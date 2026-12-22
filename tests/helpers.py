@@ -11,6 +11,7 @@ import ssl
 import threading
 import time
 from collections.abc import Callable
+from contextlib import closing
 from dataclasses import dataclass, field
 from email.message import Message
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -204,15 +205,15 @@ class Browser:
             if self.tls
             else http.client.HTTPConnection(self.host, self.port, timeout=10)
         )
-        connection.request(
-            method,
-            path,
-            None if body is None else json.dumps(body),
-            {name: value for name, value in sent.items() if value is not None},
-        )
-        response = connection.getresponse()
-        reply = Reply(response.status, response.headers, response.read())
-        connection.close()
+        with closing(connection):  # Also when Veil ends in the middle of a request.
+            connection.request(
+                method,
+                path,
+                None if body is None else json.dumps(body),
+                {name: value for name, value in sent.items() if value is not None},
+            )
+            response = connection.getresponse()
+            reply = Reply(response.status, response.headers, response.read())
         if cookie := reply.headers.get("Set-Cookie"):
             self.cookie = cookie.split(";", 1)[0]
         return reply
