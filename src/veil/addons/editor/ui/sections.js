@@ -1,0 +1,203 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// The sections next to the picture. Each has an element and learns about every change.
+
+import { followsPreset, presetValues } from './edits.js';
+import { createRow } from './row.js';
+
+/**
+ * ``set`` changes the pictures that are meant. ``name`` joins quick changes of the same kind into one step.
+ * @typedef {import('./edits.js').Recipe} Recipe
+ * @typedef {import('./edits.js').Slider} Slider
+ * @typedef {import('./edits.js').Mark} Mark
+ * @typedef {import('../../../web/static/shell/host.js').Host} Host
+ * @typedef {{ id: string, name: string, recipe: Partial<Recipe>, own: boolean }} Preset
+ * @typedef {{ host: Host, recipe: () => Recipe, file: () => string, format: () => string, set: (values: Partial<Recipe>, name?: string) => void }} Editor
+ * @typedef {{ element: HTMLElement, update: (recipe: Recipe) => void }} Section
+ */
+
+/** @type {[Slider, string, number][]} */
+const LIGHT = [['exposure', 'Brightness', -100], ['contrast', 'Contrast', -100], ['highlights', 'Highlights', -100], ['shadows', 'Shadows', -100], ['fade', 'Fade', 0], ['sharpen', 'Sharpen', 0]];
+/** @type {[Slider, string, number][]} */
+const COLOUR = [['warmth', 'Warmth', -100], ['saturation', 'Saturation', -100], ['vibrance', 'Vibrance', -100]];
+/** @type {[string, string, [number, number] | null][]} */
+const RATIOS = [['free', 'Free', null], ['1:1', '1:1', [1, 1]], ['4:3', '4:3', [4, 3]], ['16:9', '16:9', [16, 9]], ['4:5', '4:5', [4, 5]]];
+const PLACES = ['top-left', 'top-centre', 'top-right', 'middle-left', 'middle-centre', 'middle-right', 'bottom-left', 'bottom-centre', 'bottom-right'];
+const MAX_TEXT = 80;
+const MAX_NAME = 40;
+
+/** @param {number} value */
+const signed = value => (value > 0 ? `+${value}` : String(value));
+
+/**
+ * A few options side by side that can also be changed from outside, for example by undo.
+ * @template {string} T
+ * @param {Host} host
+ * @param {{ label: string, options: [T, string][], choose: (value: T) => void, className?: string }} options
+ */
+export function choices({ h }, { label, options, choose, className = 'choice' }) {
+  const buttons = options.map(([key, text]) => h('button', { type: 'button', 'aria-pressed': 'false', 'aria-label': text, data: { key }, on: { click: () => choose(key) } }, className === 'choice' && text));
+  return {
+    element: h('div', { class: 'field wide' }, h('span', { class: 'label' }, label), h('div', { class: className, role: 'group', 'aria-label': label }, buttons)),
+    /** @param {string} value */
+    set: value => { for (const item of buttons) item.setAttribute('aria-pressed', String(item.dataset.key === value)); },
+  };
+}
+
+/** @param {Editor} editor @param {[Slider, string, number][]} list @returns {Section} */
+function sliders({ host, set }, list) {
+  const fields = list.map(([name, label, min]) => ({ name, field: host.sliderField({ label, min, max: 100, value: 0, text: min ? signed : String, changed: (value, reset) => set({ [name]: value }, reset ? '' : name) }) }));
+  const reset = host.button({ label: 'Reset this section', icon: 'rotate-ccw', kind: 'quiet', onClick: () => set(Object.fromEntries(list.map(([name]) => [name, 0]))) });
+  return {
+    element: host.h('div', { class: 'stack fill stack-tight' }, fields.map(({ field }) => field.element), host.h('div', {}, reset)),
+    update: recipe => { for (const { name, field } of fields) if (Number(field.input.value) !== recipe[name]) field.set(recipe[name]); },
+  };
+}
+
+/** @param {Editor} editor */
+export const lightSection = editor => sliders(editor, LIGHT);
+/** @param {Editor} editor */
+export const colourSection = editor => sliders(editor, COLOUR);
+
+/**
+ * @param {Editor} editor
+ * @param {{ turn: (way: 1 | -1) => void, flip: (upsideDown: boolean) => void, reset: () => void }} actions
+ * @returns {Section}
+ */
+export function cropSection({ host, set, recipe: now }, { turn, flip, reset }) {
+  const { h, button } = host;
+  const ratio = choices(host, { label: 'Shape', options: RATIOS.map(([key, text]) => [key, text]), choose: key => {
+    const next = RATIOS.find(entry => entry[0] === key)?.[2] || null;
+    // Without a fixed shape, the frame stays where it is.
+    set(next ? { ratio: next, crop: null } : { ratio: null });
+  } });
+  const swap = button({ label: 'Swap width and height', icon: 'replace', onClick: () => { const { ratio: old } = now(); if (old) set({ ratio: [old[1], old[0]], crop: null }); } });
+  const straighten = host.sliderField({ label: 'Straighten', min: -45, max: 45, step: 0.5, value: 0, text: value => `${signed(value)}°`, changed: (value, reset) => set({ angle: value }, reset ? '' : 'angle') });
+  return {
+    element: h('div', { class: 'stack fill' },
+      ratio.element, h('div', {}, swap), straighten.element,
+      h('div', { class: 'ed-pairs' },
+        button({ label: 'Turn left', icon: 'rotate-ccw', onClick: () => turn(-1) }), button({ label: 'Turn right', icon: 'rotate-cw', onClick: () => turn(1) }),
+        button({ label: 'Mirror', icon: 'arrow-left-right', onClick: () => flip(false) }), button({ label: 'Upside down', icon: 'arrow-up-down', onClick: () => flip(true) })),
+      h('p', { class: 'soft small' }, 'Drag the corners of the frame. With keys or a gamepad: choose a corner, press it, move it with the arrows, and press again. The frame always counts for this picture only.'),
+      h('div', {}, button({ label: 'Reset this section', icon: 'rotate-ccw', kind: 'quiet', onClick: reset }))),
+    update: ({ ratio: value, angle }) => {
+      const same = (/** @type {[number, number] | null} */ other) => (value && other ? (value[0] === other[0] && value[1] === other[1]) || (value[0] === other[1] && value[1] === other[0]) : value === other);
+      ratio.set(RATIOS.find(entry => same(entry[2]))?.[0] || '');
+      swap.disabled = !value || value[0] === value[1];
+      if (Number(straighten.input.value) !== angle) straighten.set(angle);
+    },
+  };
+}
+
+/** @param {Editor} editor @returns {Section} */
+export function markSection({ host, set, recipe: now }) {
+  const { h, button, icon } = host;
+  /** What was used last, so that nothing has to be entered twice. @type {{ text: Mark, picture: Mark | null }} */
+  const last = { text: { kind: 'text', text: '', colour: 'light', place: 'bottom-right', size: 30, opacity: 70 }, picture: null };
+  /** The user wants a picture, but has not chosen one yet. */
+  let waiting = false;
+  /** @param {Partial<Mark>} values @param {string} [name] */
+  const change = (values, name) => { const { mark } = now(); if (mark) set({ mark: { ...mark, ...values } }, name); };
+
+  const kind = choices(host, { label: 'Watermark', options: [['none', 'None'], ['text', 'Text'], ['picture', 'Picture']], choose: key => {
+    waiting = key === 'picture' && !last.picture;
+    set({ mark: key === 'text' ? last.text : key === 'picture' ? last.picture : null });
+    update(now());
+    if (key === 'text') host.focusElement(text.input);
+    else if (waiting) host.focusElement(pick);
+  } });
+  const text = host.textField({ label: 'Text', maxLength: MAX_TEXT, placeholder: 'For example your name', autocapitalize: 'sentences', on: { input: () => change({ text: text.input.value }, 'mark-text') } });
+  const colour = choices(host, { label: 'Text colour', options: [['light', 'Light'], ['dark', 'Dark']], choose: value => change({ colour: value }) });
+  const name = h('p', { class: 'row' });
+  const pick = button({ label: 'Choose picture', icon: 'image', onClick: () => { void choosePicture(); } });
+  const place = choices(host, { label: 'Position', className: 'ed-places', options: PLACES.map(key => [key, `${key[0].toUpperCase()}${key.slice(1).replace('-', ' ')}`]), choose: key => change({ place: key }) });
+  const size = host.sliderField({ label: 'Size', min: 5, max: 100, value: 30, usual: 30, text: value => `${value} %`, changed: (value, reset) => change({ size: value }, reset ? '' : 'mark-size') });
+  const opacity = host.sliderField({ label: 'Opacity', min: 5, max: 100, value: 70, usual: 70, text: value => `${value} %`, changed: (value, reset) => change({ opacity: value }, reset ? '' : 'mark-opacity') });
+  const textPart = h('div', { class: 'stack fill' }, text.element, colour.element);
+  const picturePart = h('div', { class: 'stack fill' }, name, h('div', {}, pick), h('p', { class: 'soft small' }, 'A PNG picture with a transparent background fits best.'));
+  const common = h('div', { class: 'stack fill' }, place.element, size.element, opacity.element);
+
+  const choosePicture = async () => {
+    const field = host.fileField({ kinds: ['image'], most: 1, changed: files => {
+      if (!files.length) return;
+      const { place: at, size: wide, opacity: strong } = now().mark || last.text;
+      set({ mark: { kind: 'picture', ref: files[0].ref, name: files[0].name, place: at, size: wide, opacity: strong } });
+      dialog.close();
+    } });
+    const dialog = host.openDialog({ title: 'Picture for the watermark', content: [field.element] });
+    dialog.body.classList.add('fill');
+    try { await field.load(); } catch (error) { host.toast(host.explain(error), { problem: true }); }
+    /** @type {HTMLElement | null} */ (field.element.querySelector('button'))?.focus();
+  };
+
+  /** @param {Recipe} recipe */
+  const update = ({ mark }) => {
+    if (mark) { waiting = false; if (mark.kind === 'text') last.text = mark; else last.picture = mark; }
+    kind.set(mark?.kind || (waiting ? 'picture' : 'none'));
+    textPart.hidden = mark?.kind !== 'text';
+    picturePart.hidden = mark?.kind !== 'picture' && !waiting;
+    common.hidden = !mark;
+    host.fill(name, mark?.kind === 'picture' && [icon('image'), h('span', { class: 'cut grow' }, mark.name || 'Picture')]);
+    if (!mark) return;
+    if (mark.kind === 'text') { if (text.input.value !== mark.text) text.input.value = mark.text || ''; colour.set(mark.colour || ''); }
+    place.set(mark.place);
+    size.set(mark.size);
+    opacity.set(mark.opacity);
+  };
+  return { element: h('div', { class: 'stack fill' }, kind.element, textPart, picturePart, common), update };
+}
+
+/** @param {Editor} editor */
+export function presetSection(editor) {
+  const { host, set, recipe: now, file, format } = editor;
+  const { h, button } = host;
+  /** @type {Preset[]} */
+  let presets = [];
+  const find = (/** @type {string} */ key) => presets.find(preset => preset.id === key);
+  const row = createRow(host, {
+    label: 'Presets', className: 'ed-looks',
+    ask: key => { const preset = find(key); return preset && file() ? { file: file(), recipe: { ...now(), ...presetValues(preset.recipe) }, format: format() } : null; },
+    choose: key => { const preset = find(key); if (preset) set(presetValues(preset.recipe)); },
+  });
+  const own = h('div', { class: 'row' });
+
+  /** @param {string} path @param {Record<string, unknown>} data */
+  const send = async (path, data) => { show((await host.api(`presets/${path}`, data)).presets); };
+  /** @param {{ title: string, value: string, save: (name: string) => Promise<void> }} options */
+  const askName = ({ title, value, save }) => {
+    const field = host.textField({ label: 'Name', value, maxLength: MAX_NAME, first: true, autocapitalize: 'sentences' });
+    const problem = h('p', { class: 'problem', role: 'alert' });
+    const dialog = host.openDialog({ title, content: [h('form', { class: 'stack fill', noValidate: true, on: { submit: async (/** @type {Event} */ event) => {
+      event.preventDefault();
+      try { await save(field.input.value); dialog.close(); } catch (error) { host.fill(problem, host.explain(error)); }
+    } } }, field.element, problem, h('div', {}, button({ label: 'Save', type: 'submit', kind: 'primary' })))] });
+    dialog.body.classList.add('fill');
+  };
+  const save = button({ label: 'Save as preset', icon: 'plus', onClick: () => askName({ title: 'Save as preset', value: '', save: async name => { await send('create', { name, recipe: now() }); host.toast('Preset saved.'); } }) });
+
+  /** @param {Preset[]} next */
+  const show = next => {
+    presets = next;
+    row.set(presets.map(({ id, name }) => ({ key: id, name })));
+    update(now());
+  };
+  /** @param {Recipe} recipe */
+  const update = recipe => {
+    // Two presets may do the same. Then the user's own one is more interesting, because it can be changed.
+    const active = [...presets].reverse().find(preset => followsPreset(recipe, preset.recipe));
+    row.mark(key => key === active?.id);
+    row.later();
+    if (own.dataset.preset === (active?.own ? `${active.id} ${active.name}` : '')) return;
+    own.dataset.preset = active?.own ? `${active.id} ${active.name}` : '';
+    host.fill(own, active?.own && [
+      button({ label: 'Rename', icon: 'pencil', onClick: () => askName({ title: `Rename “${active.name}”`, value: active.name, save: name => send('rename', { id: active.id, name }) }) }),
+      button({ label: 'Delete', icon: 'trash', onClick: async () => {
+        if (!await host.ask({ title: `Delete “${active.name}”?`, text: 'Pictures that you made with it stay as they are.', confirm: 'Delete preset' })) return;
+        try { await send('remove', { id: active.id }); } catch (error) { host.toast(host.explain(error), { problem: true }); }
+        host.focusElement(save);
+      } }),
+    ]);
+  };
+  return { element: h('div', { class: 'stack fill' }, row.element, own, h('div', {}, save), h('p', { class: 'soft small' }, 'A preset keeps light, colours, shape, size and watermark, but not the frame of a single picture.')), update, show };
+}

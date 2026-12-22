@@ -1,0 +1,144 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Edits many pictures at once. The originals stay as they are."""
+
+from __future__ import annotations
+
+import io
+from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+from veil.addons.editor.engine import EDGES, Engine
+from veil.addons.editor.presets import MIGRATIONS, Presets
+from veil.addons.editor.recipe import clean
+from veil.core.contract import Accepts, Addon, AddonContext, Call, Capabilities, Reply, Route, StreamReply
+from veil.core.errors import Problem
+from veil.core.inputs import MAX_FILES, InputFile
+from veil.core.jobs import Job, JobHandler
+from veil.core.media.pictures import PICTURE_FORMATS
+from veil.core.media.work import FileTool, Made
+
+KINDS = ("image",)
+SAME = "same"
+_OWN_FORMATS = {".png": "png", ".webp": "webp", ".avif": "avif"}
+MAX_BATCH_BODY = 512 * 1024  # The edits of 100 pictures.
+
+
+def form_for(name: str, chosen: str) -> str:
+    """Return the ending of the result. Photos of phones and old formats become JPG."""
+    if chosen == SAME:
+        return _OWN_FORMATS.get(Path(name).suffix.lower(), "jpg")
+    if chosen not in PICTURE_FORMATS:
+        raise Problem("Choose a format.")
+    return chosen
+
+
+class EditorAddon(Addon):
+    id = "editor"
+    name = "Image Editor"
+    description = "Crop pictures, improve light and colours, and add a watermark. One or many at once."
+    icon = "sliders-horizontal"
+    category = "media-tools"
+    accepts = Accepts("Edit", KINDS)
+    capabilities = Capabilities(input_files=True, shared_folders=True)
+    migrations = MIGRATIONS
+
+    def __init__(self, context: AddonContext) -> None:
+        super().__init__(context)
+        self.engine = Engine(context.inputs)
+        self.presets = Presets(context.database)
+        self.tool = FileTool(context, "export", "Editing", "Edited", KINDS, self._make)
+
+    @property
+    def routes(self) -> Sequence[Route]:
+        return (
+            Route("GET", "options", self.options),
+            Route("POST", "measure", self.measure),
+            Route("POST", "preview", self.preview),
+            Route("POST", "presets/create", self.create_preset),
+            Route("POST", "presets/rename", self.rename_preset),
+            Route("POST", "presets/remove", self.remove_preset),
+            Route("POST", "start", self.start, max_body=MAX_BATCH_BODY),
+        )
+
+    @property
+    def job_handlers(self) -> Mapping[str, JobHandler]:
+        return {self.tool.kind: self.tool.handler()}
+
+    def close(self) -> None:
+        self.engine.close()
+
+    def _file(self, call: Call) -> InputFile:
+        return self.context.inputs.open_all([call.text("file", 200)], KINDS)[0]
+
+    def options(self, call: Call) -> Reply:
+        same = {
+            "id": SAME,
+            "name": "As before",
+            "help": "JPG stays JPG, PNG stays PNG. Photos of phones become JPG.",
+        }
+        formats = [{"id": key, "name": form.name, "help": form.help} for key, form in PICTURE_FORMATS.items()]
+        return {"formats": [same, *formats], "presets": self.presets.all()}
+
+    def measure(self, call: Call) -> Reply:
+        width, height = self.engine.measure(self._file(call).path, clean(call.data.get("recipe", {})))
+        return {"width": width, "height": height}
+
+    def preview(self, call: Call) -> Reply:
+        """Return a picture. The recipe can be long and private, so it is not part of an address."""
+        file = self._file(call)
+        edge = min(EDGES, key=lambda known: abs(known - call.number("edge", EDGES[1])))
+        form = form_for(file.name, call.text("format", 10) or SAME)
+        data, media_type = self.engine.preview(file.path, clean(call.data.get("recipe")), edge, form)
+        return StreamReply(
+            200, media_type, io.BytesIO(data).read, lambda: None, lambda: None, length=len(data)
+        )
+
+    # --- Presets ---
+
+    def create_preset(self, call: Call) -> Reply:
+        self.presets.create(call.text("name"), call.data.get("recipe"))
+        return {"presets": self.presets.all()}
+
+    def rename_preset(self, call: Call) -> Reply:
+        self.presets.rename(call.text("id", 20), call.text("name"))
+        return {"presets": self.presets.all()}
+
+    def remove_preset(self, call: Call) -> Reply:
+        self.presets.remove(call.text("id", 20))
+        return {"presets": self.presets.all()}
+
+    # --- Export ---
+
+    def start(self, call: Call) -> Reply:
+        """``shared`` is for all pictures. ``own`` says what is different in some of them."""
+        files = self.context.inputs.open_all(call.data.get("files"), KINDS)
+        chosen = call.text("format", 10)
+        forms = [form_for(file.name, chosen) for file in files]
+        given = call.data.get("own", {})
+        if not isinstance(given, dict) or len(given) > MAX_FILES:
+            raise Problem("Veil does not understand these edits. Please load the page again.")
+        refs = {file.ref for file in files}
+        shared, own = (
+            clean(call.data.get("shared", {})),
+            {ref: clean(edits) for ref, edits in given.items() if ref in refs},
+        )
+        for mark in {str(edits["mark"]["ref"]) for edits in (shared, *own.values())
+                     if edits.get("mark") and edits["mark"]["kind"] == "picture"}:  # fmt: skip
+            self.engine.stamp(mark)
+        needed = sum(file.size * (8 if form == "png" else 2) for file, form in zip(files, forms, strict=True))
+        options = {
+            "shared": shared, "own": own, "format": chosen, "details": call.data.get("details") is True,
+        }  # fmt: skip
+        return {"job": self.tool.submit(call, options, needed).snapshot()}
+
+    def _make(self, job: Job, file: InputFile, folder: Path, options: dict[str, Any],
+              tell: Callable[[float], None]) -> Made:  # fmt: skip
+        form = form_for(file.name, options["format"])
+        recipe = {**options["shared"], **options["own"].get(file.ref, {})}
+        data = self.engine.export(job, file.path, recipe, form, options["details"])
+        job.check(len(data))
+        path = folder / f"result.{form}"
+        path.write_bytes(data)
+        return Made(path, path.suffix)

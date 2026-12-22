@@ -2,14 +2,17 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // What the shell offers to the page of an addon. Addons import nothing themselves.
 
+import { fileField } from '../components/file-picker.js';
 import { fileTool } from '../components/file-tool.js';
 import { folderField } from '../components/folder-field.js';
 import { downloadJob, jobCard, jobProblem, sizeText } from '../components/job-card.js';
 import { presetCards } from '../components/preset-cards.js';
 import { setupCard } from '../components/programs.js';
+import { resultCard } from '../components/result-card.js';
 import { chooseReceiver, receivers } from '../components/send-to.js';
 import { chooseSharedFolder } from '../components/shared-folder.js';
-import { api } from '../kit/api.js';
+import { sliderField } from '../components/slider-field.js';
+import { api, apiPicture } from '../kit/api.js';
 import { ask, emptyState, openDialog, showLoading, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { createFeed } from '../kit/feed.js';
@@ -19,7 +22,10 @@ import { createGrid } from '../kit/grid.js';
 import { tagInput } from '../kit/tags.js';
 import { openViewer } from '../kit/viewer.js';
 import { createWindow } from '../kit/window.js';
+import { createZoom } from '../kit/zoom.js';
+import { isTextField, onAction } from '../input/actions.js';
 import { focusElement } from '../input/focus.js';
+import { definePrompts } from '../input/prompts.js';
 import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
 
 /**
@@ -49,6 +55,8 @@ export function createHost(addon, root, shell) {
     addon, root,
     /** Ask the own routes. With ``data`` it is a change. @param {string} path @param {Record<string, unknown>} [data] @returns {Promise<any>} */
     api: (path, data) => api(base + path, data),
+    /** Ask an own route for a picture. @param {string} path @param {Record<string, unknown>} data */
+    picture: (path, data) => apiPicture(base + path, data),
     /** The address of an own route, for pictures and downloads. @param {string} path @param {Record<string, string>} [query] */
     url: (path, query = {}) => `${base}${path}${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ''}`,
     /** Change the part of the address behind the name of the addon. @param {string} path */
@@ -101,8 +109,11 @@ export function createHost(addon, root, shell) {
     },
     /** The newest own job that is not finished. */
     runningJob: () => [...jobs.values()].find(job => job.addon === addon.id && !isFinished(job)),
+    /** Say what the buttons of a gamepad do while the focus is inside an element. @param {HTMLElement} element @param {[string[], string][]} set */
+    showPrompts: (element, set) => { definePrompts(addon.id, set); element.dataset.prompts = addon.id; },
     h, icon, button, fill, explain, ask, toast, openDialog, emptyState, showLoading, textField, switchField, choiceField,
-    createFeed, createWindow, createGrid, openViewer, sizeText, tagInput, focusElement, jobCard, jobProblem, downloadJob, presetCards, folderField,
+    createFeed, createWindow, createGrid, openViewer, sizeText, tagInput, focusElement, jobCard, jobProblem, downloadJob, resultCard, presetCards, folderField, fileField, sliderField,
+    createZoom, onAction, isTextField,
     /** The whole page of a tool that makes new files from chosen ones. @param {import('../components/file-tool.js').FileTool} tool @returns {Page} */
     fileTool: tool => fileTool(/** @type {any} */ (host), tool),
   };

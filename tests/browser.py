@@ -185,7 +185,8 @@ class Pad:
         """Walk towards a button like a person who sees it: first to its row, then along the row."""
         find = """name => {
           const box = document.activeElement.getBoundingClientRect();
-          const target = [...document.querySelectorAll('main button')].find(item => item.textContent.includes(name));
+          const scope = [...document.querySelectorAll('dialog[open]')].at(-1) || document.querySelector('main');
+          const target = [...scope.querySelectorAll('button')].filter(item => item.checkVisibility()).find(item => item.textContent.includes(name));
           if (target === document.activeElement) return '';
           const to = target.getBoundingClientRect(); const y = to.y + to.height / 2;
           return y < box.top ? 'UP' : y > box.bottom ? 'DOWN' : to.x < box.x ? 'LEFT' : 'RIGHT';

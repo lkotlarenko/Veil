@@ -8,6 +8,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from veil.addons.editor.draw import result_size
+from veil.addons.editor.recipe import PLAIN
 from veil.core.errors import Problem
 from veil.core.inputs import InputFiles
 from veil.core.jobs import Job
@@ -46,11 +48,11 @@ class Engine:
             raise Problem("The picture for the watermark is not there any more. Choose it again.")
         return file.path
 
-    def measure(self, path: Path) -> tuple[int, int]:
-        """Return width and height of the upright picture."""
+    def measure(self, path: Path, recipe: dict[str, Any]) -> tuple[int, int]:
+        """Return width and height of the finished picture."""
         data = ask_for_picture(self._previews, {"do": "measure", "path": str(path)}, timeout=PREVIEW_TIMEOUT)
         width, height = json.loads(data)
-        return int(width), int(height)
+        return result_size(int(width), int(height), {**PLAIN, **recipe})
 
     def preview(self, path: Path, recipe: dict[str, Any], edge: int, form: str) -> tuple[bytes, str]:
         """Return a small version of the result and its media type."""

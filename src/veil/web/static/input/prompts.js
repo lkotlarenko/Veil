@@ -23,6 +23,9 @@ const SETS = {
   keyboard: [[['south'], 'Type'], [['west'], 'Delete'], [['north'], 'Space'], [['l1', 'r1'], 'Move cursor'], [['start'], 'Done'], [['east'], 'Close']],
 };
 
+/** An addon can say what the buttons do on its page. @param {string} name @param {[string[], string][]} set */
+export function definePrompts(name, set) { SETS[name] = set; }
+
 const bar = h('div', { class: 'prompts', popover: 'manual', 'aria-hidden': 'true' });
 keepOnTop(bar);
 

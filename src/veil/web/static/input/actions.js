@@ -84,7 +84,7 @@ function usual(action, target, y) {
       break;
     case 'confirm':
       if (isTextField(target)) openKeyboard(target);
-      else if (target instanceof HTMLElement && target !== document.body) target.click();
+      else if (target instanceof HTMLElement && target !== currentScope()) target.click();
       break;
     case 'back':
       if (!dismissTop()) page.back();

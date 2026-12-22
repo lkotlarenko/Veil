@@ -29,8 +29,9 @@ export function onLoginNeeded(handler) { askForLogin = handler; }
 /**
  * @param {string} path
  * @param {unknown} data
+ * @param {(response: Response) => Promise<any>} [read] what to do with a good answer that is not JSON
  */
-async function send(path, data) {
+async function send(path, data, read) {
   /** @type {RequestInit} */
   const options = data === undefined ? {} : {
     method: 'POST',
@@ -43,6 +44,7 @@ async function send(path, data) {
   } catch {
     throw new VeilError('Veil does not answer. Check that it is still running.', 'offline');
   }
+  if (read && response.ok) return read(response);
   const reply = await response.json().catch(() => ({}));
   if (!response.ok || !reply.ok) throw new VeilError(reply.error || 'Something went wrong in Veil. Please try again.', reply.code || '');
   return reply;
@@ -55,13 +57,26 @@ async function send(path, data) {
  * @param {Record<string, unknown>} [data]
  * @returns {Promise<any>}
  */
-export async function api(path, data) {
+export function api(path, data) { return withLogin(() => send(path, data)); }
+
+/**
+ * Ask for a picture that depends on a lot of data.
+ * @param {string} path
+ * @param {Record<string, unknown>} data
+ * @returns {Promise<ImageBitmap>}
+ */
+export function apiPicture(path, data) {
+  return withLogin(() => send(path, data, async response => createImageBitmap(await response.blob())));
+}
+
+/** @param {() => Promise<any>} attempt */
+async function withLogin(attempt) {
   try {
-    return await send(path, data);
+    return await attempt();
   } catch (problem) {
     if (!(problem instanceof VeilError) || !['login_required', 'csrf'].includes(problem.code)) throw problem;
     await askForLogin();
-    return send(path, data);
+    return attempt();
   }
 }
 
@@ -92,11 +107,7 @@ export async function upload(path, file, progress, signal) {
     signal.addEventListener('abort', () => request.abort(), { once: true });
     request.send(file);
   });
-  try { return await attempt(); } catch (problem) {
-    if (!(problem instanceof VeilError) || !['login_required', 'csrf'].includes(problem.code)) throw problem;
-    await askForLogin();
-    return attempt();
-  }
+  return withLogin(attempt);
 }
 
 /**

@@ -8,7 +8,7 @@ import { h, icon } from './dom.js';
 /** @type {Record<string, string>} */
 export const KIND_ICONS = { image: 'image', video: 'film', audio: 'file-music' };
 
-/** @typedef {{ name: string, thumb?: string, kind: string, saved?: boolean }} Tile */
+/** @typedef {{ name: string, thumb?: string, kind: string, saved?: boolean, selected?: boolean }} Tile ``selected`` is only given while files are being selected */
 
 const GAP = 6;
 /** Rows that are kept ready above and below. */
@@ -52,14 +52,15 @@ export function createGrid({ label, tile, open, extra, need }) {
 
   /** @param {number} index */
   const create = index => {
-    const { name, thumb, kind, saved } = tile(index);
-    const button = h('button', { type: 'button', class: 'tile', tabIndex: index === active ? 0 : -1, 'aria-label': `${name}${saved ? ', saved' : ''}`, data: { index }, on: {
+    const { name, thumb, kind, saved, selected } = tile(index);
+    const button = h('button', { type: 'button', class: 'tile', tabIndex: index === active ? 0 : -1, 'aria-label': `${name}${saved ? ', saved' : ''}`, 'aria-pressed': selected, data: { index }, on: {
       click: () => { setActive(index); open(index); },
       focus: () => setActive(index),
       contextmenu: (/** @type {Event} */ event) => { if (extra) { event.preventDefault(); extra(index); } },
     } }, h('span', { class: 'kind' }, icon(KIND_ICONS[kind] || 'image', 'icon-large')),
     thumb && h('img', { class: 'private', alt: '', decoding: 'async', draggable: false, data: { src: thumb } }),
     h('span', { class: 'name cut' }, name),
+    selected && h('span', { class: 'chosen' }, icon('circle-check')),
     h('span', { class: 'badges' }, kind === 'video' && h('span', { class: 'badge' }, icon('play', 'icon-filled')), saved && h('span', { class: 'badge' }, icon('star', 'icon-filled'))));
     place(button, index);
     shown.set(index, button);
@@ -169,11 +170,16 @@ export function createGrid({ label, tile, open, extra, need }) {
      * @param {number} next @param {boolean} [reset] @param {boolean} [stay]
      */
     setCount: (next, reset = false, stay = false) => {
-      if (reset) { for (const index of [...shown.keys()]) remove(index); active = stay ? Math.min(active, Math.max(0, next - 1)) : 0; }
+      // Somebody who is already in the grid stays there.
+      const focused = element.contains(document.activeElement);
+      if (reset) { for (const index of [...shown.keys()]) remove(index); active = stay || focused ? Math.min(active, Math.max(0, next - 1)) : 0; }
       count = next;
+      if (reset && focused) focus(active);
       for (const index of [...shown.keys()]) if (index >= count) remove(index);
       later();
     },
+    /** Draw everything again that is visible. */
+    refreshAll: () => { for (const index of [...shown.keys()]) refresh(index); },
     /** Draw one tile again. @param {number} index */
     refresh,
     /** Draw tiles again whose content has arrived. @param {number} from @param {number} to */

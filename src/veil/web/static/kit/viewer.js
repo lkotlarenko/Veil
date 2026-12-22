@@ -7,6 +7,7 @@ import { focusables, focusElement } from '../input/focus.js';
 import { showModal, toast } from './dialog.js';
 import { button, explain, fill, h, icon } from './dom.js';
 import { prefs, setPrefs } from './prefs.js';
+import { createZoom } from './zoom.js';
 
 /**
  * ``sources`` are tried in order until one works. ``ready`` returns a promise if
@@ -17,7 +18,6 @@ import { prefs, setPrefs } from './prefs.js';
  */
 
 const HIDE_AFTER = 3000;
-const MAX_ZOOM = 8;
 const SKIP_SECONDS = 5;
 
 /** @param {number} seconds */
@@ -38,7 +38,6 @@ export async function openViewer(list, start) {
   let index = start;
   /** @type {HTMLImageElement | HTMLVideoElement | null} */
   let media = null;
-  const view = { scale: 1, x: 0, y: 0 };
   let hideTimer = 0;
   let slideTimer = 0;
   let sliding = false;
@@ -106,7 +105,7 @@ export async function openViewer(list, start) {
       return;
     }
     const item = list.item(index);
-    Object.assign(view, { scale: 1, x: 0, y: 0 });
+    reset();
     title.textContent = item.name;
     position.textContent = `${(index + 1).toLocaleString()} of ${list.count().toLocaleString()}`;
     showSaved(item.saved);
@@ -255,84 +254,24 @@ export async function openViewer(list, start) {
 
   // --- Zoom and gestures ---
 
-  const place = () => {
-    if (!media) return;
-    const limitX = ((view.scale - 1) * area.clientWidth) / 2;
-    const limitY = ((view.scale - 1) * area.clientHeight) / 2;
-    view.x = Math.max(-limitX, Math.min(limitX, view.x));
-    view.y = Math.max(-limitY, Math.min(limitY, view.y));
-    media.style.transform = view.scale === 1 ? '' : `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
-  };
-  /** Zoom around a point. @param {number} factor @param {number} [clientX] @param {number} [clientY] */
-  const zoom = (factor, clientX, clientY) => {
-    const box = area.getBoundingClientRect();
-    const x = clientX === undefined ? 0 : clientX - box.left - box.width / 2;
-    const y = clientY === undefined ? 0 : clientY - box.top - box.height / 2;
-    const scale = Math.max(1, Math.min(MAX_ZOOM, view.scale * factor));
-    const real = scale / view.scale;
-    view.x = x - (x - view.x) * real;
-    view.y = y - (y - view.y) * real;
-    view.scale = scale < 1.02 ? 1 : scale;
-    place();
-    wake();
-  };
-
-  /** @type {Map<number, { x: number, y: number }>} */
-  const fingers = new Map();
-  let startPoint = { x: 0, y: 0, time: 0 };
-  let moved = false;
   let lastTap = 0;
-  const spread = () => {
-    const [a, b] = [...fingers.values()];
-    return { distance: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-  };
-  area.addEventListener('pointerdown', event => {
-    if (event.button) return;
-    area.setPointerCapture(event.pointerId);
-    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (fingers.size === 1) { startPoint = { x: event.clientX, y: event.clientY, time: event.timeStamp }; moved = false; }
-  });
-  area.addEventListener('pointermove', event => {
-    const finger = fingers.get(event.pointerId);
-    if (!finger) return;
-    const before = fingers.size === 2 ? spread() : null;
-    const dx = event.clientX - finger.x;
-    const dy = event.clientY - finger.y;
-    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (Math.hypot(event.clientX - startPoint.x, event.clientY - startPoint.y) > 10) moved = true;
-    if (before) {
-      const now = spread();
-      moved = true;
-      view.x += now.x - before.x;
-      view.y += now.y - before.y;
-      zoom(now.distance / Math.max(1, before.distance), now.x, now.y);
-    } else if (view.scale > 1) { view.x += dx; view.y += dy; place(); }
-  });
-  /** @param {PointerEvent} event */
-  const lift = event => {
-    if (!fingers.delete(event.pointerId) || fingers.size) return;
-    const dx = event.clientX - startPoint.x;
-    const dy = event.clientY - startPoint.y;
-    if (event.type === 'pointercancel') return;
+  const { zoom, pan, reset, scale } = createZoom({ area, target: () => media, changed: () => wake(), lifted: (event, { dx, dy, time: length, moved }) => {
     if (moved) {
-      if (view.scale > 1 || event.timeStamp - startPoint.time > 800) return;
+      if (scale() > 1 || length > 800) return;
       if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
       else if (dy > 110 && dy > Math.abs(dx) * 1.5) dialog.close();
       return;
     }
     if (event.timeStamp - lastTap < 300) {
       lastTap = 0;
-      if (view.scale > 1) zoom(0); else zoom(2.5, event.clientX, event.clientY);
+      if (scale() > 1) zoom(0); else zoom(2.5, event.clientX, event.clientY);
       return;
     }
     lastTap = event.timeStamp;
     if (event.pointerType === 'mouse' && media instanceof HTMLVideoElement) togglePlay();
     else if (stage.classList.contains('quiet')) wake();
     else { clearTimeout(hideTimer); stage.classList.add('quiet'); }
-  };
-  area.addEventListener('pointerup', lift);
-  area.addEventListener('pointercancel', lift);
-  area.addEventListener('wheel', event => { event.preventDefault(); zoom(event.deltaY < 0 ? 1.15 : 1 / 1.15, event.clientX, event.clientY); }, { passive: false });
+  } });
   stage.addEventListener('pointermove', event => { if (event.pointerType === 'mouse') wake(); });
 
   // --- Keys and gamepad ---
@@ -345,7 +284,7 @@ export async function openViewer(list, start) {
     if (action === 'extra') { void save(); return true; }
     if (action === 'search') { togglePanel(); return true; }
     if (action === 'zoomIn' || action === 'zoomOut') { if (isVideo) skip(action === 'zoomIn' ? SKIP_SECONDS : -SKIP_SECONDS); else zoom(action === 'zoomIn' ? 1.25 : 0.8); return true; }
-    if (action === 'pan') { view.x -= x * 18; view.y -= y * 18; place(); return true; }
+    if (action === 'pan') { pan(x * -18, y * -18); return true; }
     if (action === 'prevTab' || action === 'nextTab') { if (!repeated) go(action === 'nextTab' ? 1 : -1); return true; }
     if (!onStage) {
       if (action !== 'up' || panel.contains(document.activeElement)) return false;
@@ -354,7 +293,7 @@ export async function openViewer(list, start) {
       if (videoRow.contains(active)) { area.focus(); return true; }
       return false;
     }
-    if (action === 'confirm') { if (isVideo) togglePlay(); else if (view.scale > 1) zoom(0); else zoom(2.5); return true; }
+    if (action === 'confirm') { if (isVideo) togglePlay(); else if (scale() > 1) zoom(0); else zoom(2.5); return true; }
     if (action === 'left' || action === 'right') { go(action === 'right' ? 1 : -1); return true; }
     if (action === 'down' || action === 'up') {
       const target = panel.isConnected ? focusables(panel)[0] : action === 'down' ? (isVideo ? playButton : saveButton) : null;
@@ -370,7 +309,7 @@ export async function openViewer(list, start) {
     const actions = /** @type {Record<string, () => void>} */ ({ s: () => { void save(); }, i: togglePanel, b: blur, f: () => { void toggleFullScreen(); }, m: mute });
     if (actions[key] && !event.repeat) actions[key]();
     else if (target !== area) return;
-    else if (key === ' ' || key === 'enter') { if (media instanceof HTMLVideoElement) togglePlay(); else if (key === ' ') slide(!sliding); else zoom(view.scale > 1 ? 0 : 2.5); }
+    else if (key === ' ' || key === 'enter') { if (media instanceof HTMLVideoElement) togglePlay(); else if (key === ' ') slide(!sliding); else zoom(scale() > 1 ? 0 : 2.5); }
     else if (key === 'home') show(0);
     else return;
     event.preventDefault();

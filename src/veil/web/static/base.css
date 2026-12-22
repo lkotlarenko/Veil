@@ -125,6 +125,11 @@
   .tool { display: grid; gap: var(--space-5); max-width: 60rem; margin-inline: auto; }
   .tool > * { min-width: 0; }
 
+  .slider { display: grid; width: 100%; }
+  .slider-head { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap); font-weight: var(--weight-medium); }
+  .slider-head > output { font-variant-numeric: tabular-nums; color: var(--text-soft); }
+  .unseen { visibility: hidden; }
+
   .range { width: 100%; min-height: var(--tap); margin: 0; accent-color: var(--accent); cursor: pointer; }
 
   .card { padding: var(--space-5); border: var(--hairline) solid var(--line); border-radius: var(--radius-2); background: var(--surface-raised); }
@@ -188,6 +193,9 @@
   .tile .badges { position: absolute; inset: var(--space-1) var(--space-1) auto auto; display: flex; gap: var(--space-1); }
   .tile .badge { display: grid; place-items: center; width: var(--space-5); height: var(--space-5); border-radius: var(--radius-round); background: var(--stage-panel); color: var(--stage-text); }
   .tile .badge .icon { width: var(--space-3); height: var(--space-3); }
+  .tile[aria-pressed="true"] { background: var(--accent-soft); }
+  .tile[aria-pressed="true"] img { padding: var(--space-2); }
+  .tile .chosen { position: absolute; inset: var(--space-1) auto auto var(--space-1); border-radius: var(--radius-round); background: var(--surface-raised); color: var(--accent); }
   .tile:focus, .tile:focus-visible { outline-offset: calc(var(--focus-width) * -1); z-index: 1; }
   :root[data-blur="on"] .private { filter: blur(var(--blur)); }
 }

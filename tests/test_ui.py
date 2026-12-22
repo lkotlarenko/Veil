@@ -224,7 +224,8 @@ def test_first_setup_and_a_forgotten_password(chromium: Any, folders: Folders, s
 
 
 def test_a_new_login_continues_where_the_user_was(open_page: OpenPage, filled: Application) -> None:
-    page = open_page("#/gallery", expect="401")
+    # 401 asks for the login. Lists belong to a login, so the old one may be answered with 409 after that.
+    page = open_page("#/gallery", expect="responded with a status of 4")
     expect(page.locator(".tile").first).to_be_visible()
     filled.end_session(None)
     page.get_by_role("searchbox").fill("beach")

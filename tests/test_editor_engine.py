@@ -385,7 +385,7 @@ def test_the_preview_shows_what_the_file_becomes(name: str, engine: Engine, tmp_
 def test_previews_have_the_wanted_size(edge: int, engine: Engine, tmp_path: Path) -> None:
     path = save(scene((2600, 1300)), tmp_path / "photo.jpg")
     assert max(Image.open(io.BytesIO(engine.preview(path, {}, edge, "jpg")[0])).size) == edge
-    assert engine.measure(path) == (2600, 1300)
+    assert engine.measure(path, {}) == (2600, 1300)
 
 
 # --- Files of all kinds ---
@@ -411,7 +411,7 @@ def test_a_phone_photo_is_never_sideways(ending: str, form: str, engine: Engine,
     path = tmp_path / f"photo.{ending}"
     save(corners(), path, exif=with_details(turned).tobytes(), quality=95)
     shape, found = ((200, 400), "BRYG") if turned == 6 else ((400, 200), "RGBY")
-    assert engine.measure(path) == shape
+    assert engine.measure(path, {}) == shape
     data = engine.export(job(tmp_path), path, {}, form, True)
     made = Image.open(io.BytesIO(data))
     assert made.size == shape and names(made) == found
@@ -511,7 +511,7 @@ def test_broken_and_huge_files_end_with_an_explanation(kind: str, engine: Engine
         path.write_bytes({"text": b"not a picture", "empty": b"", "huge": huge_png(30000, 30000), "very huge": huge_png(2**31 - 1, 2**31 - 1)}[kind])  # fmt: skip
     started = time.monotonic()
     for ask in (
-        lambda: engine.measure(path),
+        lambda: engine.measure(path, {}),
         lambda: engine.preview(path, {}, 800, "jpg"),
         lambda: engine.export(job(tmp_path), path, {}, "jpg", False),
     ):
@@ -520,7 +520,7 @@ def test_broken_and_huge_files_end_with_an_explanation(kind: str, engine: Engine
         assert "photo.png" not in str(problem.value) and str(tmp_path) not in str(problem.value)
     assert time.monotonic() - started < 10
     good = save(corners(), tmp_path / "good.png")
-    assert engine.measure(good) == (400, 200)  # Everything still works.
+    assert engine.measure(good, {}) == (400, 200)  # Everything still works.
 
 
 @pytest.mark.parametrize(

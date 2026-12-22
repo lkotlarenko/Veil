@@ -81,7 +81,7 @@ jobs:
         run: python -m tests.fetch_tools "$RUNNER_TEMP/tools"
         env:
           PYTHONPATH: src
-      - run: python -m pytest tests/test_ui.py tests/test_ui_tools.py
+      - run: python -m pytest tests/test_ui.py tests/test_ui_tools.py tests/test_ui_editor.py
         env:
           VEIL_REQUIRE_BROWSER: "1"
           VEIL_TEST_TOOLS: ${{ runner.temp }}/tools

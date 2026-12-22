@@ -1,0 +1,82 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+@layer addon {
+  .addon-editor { gap: var(--space-4); }
+  .ed-head > h1 { font-size: var(--text-title); }
+  .ed-work { display: grid; gap: var(--space-4); align-items: start; }
+  .ed-work > * { min-width: 0; }
+  .ed-head.choosing { width: 100%; max-width: 60rem; margin-inline: auto; }
+
+  /* On a phone, only the picture stays while the controls scroll. */
+  .ed-view { display: contents; }
+  .ed-frame-area { position: sticky; top: 0; z-index: 2; padding-block: var(--space-2); background: var(--surface); }
+  .ed-stage { position: relative; height: 36dvh; border-radius: var(--radius-2); background: var(--stage); color: var(--stage-text); overflow: hidden; touch-action: none; user-select: none; }
+  .ed-picture { position: absolute; inset: var(--space-3); display: grid; place-items: center; }
+  .ed-picture > canvas { grid-area: 1 / 1; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
+  .ed-status { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--space-2); padding: var(--space-4); text-align: center; pointer-events: none; }
+  .ed-badge { position: absolute; inset: var(--space-3) auto auto var(--space-3); padding: var(--space-1) var(--space-3); border-radius: var(--radius-round); background: var(--stage-panel); font-size: var(--text-small); }
+  .ed-zoom { position: absolute; inset: var(--space-4) var(--space-2) auto auto; display: flex; gap: var(--space-1); }
+  .ed-zoom > .button { border-color: transparent; background: var(--stage-panel); color: var(--stage-text); }
+  .ed-zoom > .button:hover:not(:disabled) { background: var(--stage-panel); color: var(--stage-soft); }
+  .ed-work.cropping .ed-zoom { display: none; }
+
+  .ed-crop { grid-area: 1 / 1; position: relative; overflow: hidden; }
+  .ed-frame { position: absolute; box-shadow: 0 0 0 100vmax var(--veil); outline: calc(var(--hairline) * 2) solid var(--stage-text); outline-offset: calc(var(--hairline) * -2); }
+  .ed-surface, .ed-corner { position: absolute; padding: 0; border: 0; background: transparent; touch-action: none; }
+  .ed-surface { inset: 0; width: 100%; height: 100%; cursor: move; }
+  .ed-corner { width: var(--tap); height: var(--tap); color: var(--stage-text); }
+  .ed-corner::before { content: ""; position: absolute; width: var(--space-5); height: var(--space-5); border: 0 solid currentColor; }
+  .ed-corner[aria-pressed="true"]::before { border-color: var(--focus); }
+  .ed-corner.top-left { inset: 0 auto auto 0; cursor: nwse-resize; }
+  .ed-corner.top-right { inset: 0 0 auto auto; cursor: nesw-resize; }
+  .ed-corner.bottom-left { inset: auto auto 0 0; cursor: nesw-resize; }
+  .ed-corner.bottom-right { inset: auto 0 0 auto; cursor: nwse-resize; }
+  .ed-corner.top-left::before { inset: 0 auto auto 0; border-width: var(--space-1) 0 0 var(--space-1); }
+  .ed-corner.top-right::before { inset: 0 0 auto auto; border-width: var(--space-1) var(--space-1) 0 0; }
+  .ed-corner.bottom-left::before { inset: auto auto 0 0; border-width: 0 0 var(--space-1) var(--space-1); }
+  .ed-corner.bottom-right::before { inset: auto 0 0 auto; border-width: 0 var(--space-1) var(--space-1) 0; }
+  .ed-surface:focus, .ed-corner:focus { outline-offset: calc(var(--focus-width) * -1); }
+
+  .ed-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+  .ed-bar > .button:not(.icon-only) { padding-inline: var(--space-3); }
+  .ed-bar > p { flex-basis: 6rem; text-align: end; }
+  .ed-strip { position: relative; display: flex; gap: var(--space-2); padding: var(--space-1); overflow-x: auto; overscroll-behavior-x: contain; }
+  .ed-strip > .ed-item { flex: none; width: 4rem; }
+  .ed-strip .cut { display: none; }
+  .ed-item { display: grid; gap: var(--space-1); padding: var(--space-1); border: var(--hairline) solid transparent; border-radius: var(--radius-1); background: transparent; color: var(--text); }
+  .ed-item > * { min-width: 0; }
+  .ed-item:hover { background: var(--surface-hover); }
+  .ed-item[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .ed-thumb { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: var(--radius-1); background: var(--surface-sunken); color: var(--text-soft); overflow: hidden; }
+  .ed-thumb > canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .ed-own { position: absolute; inset: auto 0 0 auto; display: grid; padding: var(--space-1); border-start-start-radius: var(--radius-1); background: var(--stage-panel); color: var(--stage-text); }
+  .ed-own > .icon { width: var(--space-4); height: var(--space-4); }
+  .ed-looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr)); gap: var(--space-2); }
+
+  .ed-tabs { position: relative; flex-wrap: nowrap; width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+  .ed-tabs > button { display: flex; flex: none; align-items: center; gap: var(--space-2); padding-inline: var(--space-3); }
+  .ed-pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-2); }
+  .ed-places { display: grid; grid-template-columns: repeat(3, var(--tap)); gap: var(--space-1); }
+  .ed-places > button { position: relative; height: var(--tap); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-1); background: var(--surface-raised); }
+  .ed-places > button::before { content: ""; position: absolute; inset: 0; width: var(--space-3); height: var(--space-3); margin: auto; border-radius: var(--radius-round); background: var(--line-strong); }
+  .ed-places > button:hover { background: var(--surface-hover); }
+  .ed-places > [aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .ed-places > [aria-pressed="true"]::before { background: var(--accent); }
+
+  /* Controls must not hide behind the picture while the page scrolls to them. */
+  .ed-panel :is(button, input) { scroll-margin-block: calc(36dvh + var(--space-7)) var(--space-4); }
+
+  @media (min-width: 60rem), (min-width: 36rem) and (max-height: 32rem) {
+    .ed-work { grid-template-columns: minmax(0, 1fr) minmax(17rem, 24rem); gap: var(--space-5); }
+    .ed-view { position: sticky; top: 0; display: grid; gap: var(--space-2); }
+    .ed-view > * { min-width: 0; }
+    .ed-frame-area { position: relative; }
+    .ed-stage { height: max(9rem, 100dvh - 19rem); }
+    .ed-panel :is(button, input) { scroll-margin-block: var(--space-6); }
+    .ed-tabs { flex-wrap: wrap; }
+  }
+}
+
+@layer state {
+  .ed-quiet { display: none; }
+}

@@ -243,3 +243,38 @@ def test_the_tools_can_be_used_with_a_gamepad_alone(
     pad.press("A")
     expect(page.get_by_role("heading", name="Finished")).to_be_visible(timeout=20_000)
     assert (media / "Converted" / "Summer film.mkv").is_file()
+
+
+def test_a_press_without_a_focus_does_not_close_a_dialog(open_page: OpenPage, media: Path) -> None:
+    """The focused file can disappear, for example because a search has found others."""
+    page = open_page("#/converter")
+    page.context.add_init_script(FAKE_PAD)
+    page.reload()
+    page.get_by_role("button", name="From the Gallery").click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog.get_by_role("button", name="holiday photo.jpg")).to_be_visible()
+    pad = Pad(page)
+    page.evaluate("() => document.activeElement.blur()")
+    pad.press("A")
+    expect(dialog).to_be_visible()
+    pad.press("DOWN")
+    assert page.evaluate("() => !!document.activeElement.closest('dialog')")
+
+
+def test_a_new_search_keeps_the_focus_on_the_same_file(open_page: OpenPage, media: Path) -> None:
+    for name in ("harbour a.jpg", "harbour b.jpg", "harbour c.jpg"):
+        photo(media / name)
+    page = open_page("#/converter")
+    page.get_by_role("button", name="From the Gallery").click()
+    file = page.get_by_role("button", name="harbour b.jpg")
+    page.get_by_role("searchbox").fill("harbour")
+    expect(page.get_by_text("3 files", exact=True)).to_be_visible()
+    file.focus()
+    # The search field only announces its text after a pause. By then, the focus is already elsewhere.
+    page.get_by_role("searchbox").evaluate(
+        "field => { field.value = 'harb'; field.dispatchEvent(new Event('input', { bubbles: true })); }"
+    )
+    with page.expect_response(lambda reply: "search=harb&" in reply.url):
+        pass
+    page.evaluate("() => new Promise(done => setTimeout(done, 100))")
+    expect(file).to_be_focused()

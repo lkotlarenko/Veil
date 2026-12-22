@@ -43,9 +43,9 @@ export async function pickFiles({ source, kinds, room }) {
   const use = button({ label: 'Choose files', kind: 'primary', disabled: true, onClick: () => { accepted = true; dialog.close(); } });
   /** @param {InputFile} file */
   const tile = file => {
-    const element = h('button', { type: 'button', class: 'pick', 'aria-pressed': chosen.has(file.ref), 'aria-label': file.name, title: file.name, on: { click: () => {
+    const element = h('button', { type: 'button', class: 'pick', 'aria-pressed': chosen.has(file.ref), 'aria-label': file.name, title: file.name, data: { ref: file.ref }, on: { click: () => {
       if (chosen.has(file.ref)) chosen.delete(file.ref);
-      else if (chosen.size >= room) { toast(`Up to ${MAX_FILES} files fit into one task.`); return; } else chosen.set(file.ref, file);
+      else if (room === 1) { chosen.clear(); chosen.set(file.ref, file); for (const other of tiles.children) other.setAttribute('aria-pressed', 'false'); } else if (chosen.size >= room) { toast(`Up to ${MAX_FILES} files fit into one task.`); return; } else chosen.set(file.ref, file);
       element.setAttribute('aria-pressed', String(chosen.has(file.ref)));
       use.disabled = !chosen.size;
       use.textContent = chosen.size ? `Use ${chosen.size} ${chosen.size === 1 ? 'file' : 'files'}` : 'Choose files';
@@ -60,11 +60,12 @@ export async function pickFiles({ source, kinds, room }) {
       const reply = await api(`/api/files?${new URLSearchParams({ source: source.id, search, kinds: kinds.join(','), from: String(shown), limit: String(PAGE) })}`);
       if (mine !== request) return;
       const next = reply.items.map(tile);
+      const focused = tiles.contains(document.activeElement) ? /** @type {HTMLElement} */ (document.activeElement).dataset.ref : '';
       if (fresh) fill(tiles, next); else tiles.append(...next);
       shown += next.length;
       more.hidden = !next.length || shown >= reply.total;
       fill(status, reply.total ? `${reply.total.toLocaleString()} ${reply.total === 1 ? 'file' : 'files'}` : search ? 'Nothing matches.' : `There are no fitting files in the ${source.name} yet.`);
-      if (!fresh && next.length && document.activeElement === document.body) next[0].focus();
+      if (next.length && document.activeElement === document.body) (next.find((/** @type {HTMLElement} */ item) => item.dataset.ref === focused) || next[0]).focus();
     } catch (error) { fill(status, explain(error)); } finally { more.disabled = false; }
   };
   let pause = 0;
@@ -83,16 +84,17 @@ const ENDINGS = { image: '.jpg,.jpeg,.png,.webp,.bmp,.avif,.heic,.heif', video: 
 
 /**
  * The part of a page in which files are chosen.
- * @param {{ kinds: string[], changed: (files: InputFile[]) => void }} options
+ * With ``most: 1``, a new file replaces the old one.
+ * @param {{ kinds: string[], changed: (files: InputFile[]) => void, most?: number }} options
  */
-export function fileField({ kinds, changed }) {
+export function fileField({ kinds, changed, most = MAX_FILES }) {
   /** @type {InputFile[]} */
   let files = [];
   const list = h('ul', { class: 'list files' });
   const sending = h('div', { class: 'stack fill' });
   const status = h('p', { class: 'soft', role: 'status' });
   const sources = h('div', { class: 'row' });
-  const input = h('input', { type: 'file', multiple: true, accept: /** @type {(keyof typeof ENDINGS)[]} */ (kinds).map(kind => ENDINGS[kind]).join(','), hidden: true, on: { change: () => { void send([...input.files || []]); input.value = ''; } } });
+  const input = h('input', { type: 'file', multiple: most > 1, accept: /** @type {(keyof typeof ENDINGS)[]} */ (kinds).map(kind => ENDINGS[kind]).join(','), hidden: true, on: { change: () => { void send([...input.files || []]); input.value = ''; } } });
   const clear = button({ label: 'Remove all', kind: 'quiet', onClick: () => { files.forEach(forget); set([]); sources.querySelector('button')?.focus(); } });
 
   /** An upload is only here for this. @param {InputFile} file */
@@ -114,14 +116,16 @@ export function fileField({ kinds, changed }) {
   };
   /** @param {InputFile[]} added */
   const add = added => {
+    if (most === 1 && added.length) { files.filter(file => file.ref !== added[0].ref).forEach(forget); files = []; }
     const known = new Set(files.map(file => file.ref));
     const next = [...files, ...added.filter(file => !known.has(file.ref) && kinds.includes(file.kind))];
-    if (next.length > MAX_FILES) toast(`Up to ${MAX_FILES} files fit into one task. The rest was left out.`);
-    set(next.slice(0, MAX_FILES));
+    if (next.length > most) toast(`Up to ${most} files fit into one task. The rest was left out.`);
+    set(next.slice(0, most));
   };
+  const room = () => (most === 1 ? 1 : most - files.length);
   /** Send files to Veil, one after another. @param {File[]} chosen */
   const send = async chosen => {
-    for (const file of chosen.slice(0, MAX_FILES - files.length)) {
+    for (const file of chosen.slice(0, room())) {
       const bar = h('progress', { class: 'progress', max: 1, value: 0, 'aria-label': `Sending ${file.name}` });
       const abort = new AbortController();
       const row = h('div', { class: 'stack stack-tight fill' }, h('div', { class: 'row row-apart' }, h('p', { class: 'grow cut' }, `Sending ${file.name}`), button({ label: 'Stop', icon: 'x', onClick: () => abort.abort() })), bar);
@@ -132,14 +136,14 @@ export function fileField({ kinds, changed }) {
     }
   };
   /** @param {{ id: string, name: string }} source */
-  const pick = async source => add(await pickFiles({ source, kinds, room: MAX_FILES - files.length }));
+  const pick = async source => add(await pickFiles({ source, kinds, room: room() }));
   const element = h('div', { class: 'stack fill drop', on: {
     dragover: (/** @type {DragEvent} */ event) => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault(); },
     drop: (/** @type {DragEvent} */ event) => { if (event.dataTransfer?.files.length) { event.preventDefault(); void send([...event.dataTransfer.files]); } },
   } }, sources, input, h('div', { class: 'row row-apart' }, status, clear), sending, list);
   const load = async () => {
     const reply = await api('/api/files');
-    fill(sources, reply.sources.map((/** @type {{ id: string, name: string }} */ source, /** @type {number} */ index) => button({ label: `From the ${source.name}`, icon: 'images', kind: index ? '' : 'primary', first: !index, onClick: () => { void pick(source); } })),
+    fill(sources, reply.sources.map((/** @type {{ id: string, name: string }} */ source, /** @type {number} */ index) => button({ label: `From the ${source.name}`, icon: 'images', kind: index || most === 1 ? '' : 'primary', first: !index && most > 1, onClick: () => { void pick(source); } })),
       button({ label: 'From this device', icon: 'upload', onClick: () => input.click() }));
   };
   set([]);

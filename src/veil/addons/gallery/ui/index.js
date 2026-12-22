@@ -7,6 +7,8 @@
 
 const CHOICE_KEY = 'veil.gallery.view';
 const REFRESH = 1500;
+/** As many files as a tool takes at once. */
+const MAX_SELECTED = 100;
 /** @type {[Choice['kind'], string][]} */
 const KINDS = [['', 'Pictures and videos'], ['image', 'Pictures'], ['video', 'Videos'], ['audio', 'Sound']];
 /** @type {[Choice['sort'], string][]} */
@@ -31,6 +33,8 @@ export default function start(host) {
   let refreshed = 0;
   let viewing = false;
   let problem = '';
+  /** The selected files, or null while files are opened as usual. @type {Map<number, GalleryItem> | null} */
+  let selected = null;
 
   const search = h('input', { class: 'input', type: 'search', placeholder: 'Search names and folders', 'aria-label': 'Search names and folders', autocomplete: 'off', spellcheck: false, data: { search: '' } });
   const note = h('p', { class: 'soft small', role: 'status' });
@@ -39,8 +43,13 @@ export default function start(host) {
   const tabs = h('nav', { class: 'choice', 'aria-label': 'Gallery' }, h('button', { type: 'button', on: { click: () => host.go('') } }, 'All files'), h('button', { type: 'button', on: { click: () => host.go('saved') } }, 'Saved'));
   const zipButton = button({ label: 'Download all', icon: 'download', onClick: () => { void downloadSaved(); } });
   const sendButton = button({ label: 'Use all in another tool', icon: 'wrench', onClick: () => { void sendSaved(); } });
+  const selectButton = button({ label: 'Select', icon: 'circle-check', pressed: false, onClick: () => setSelecting(!selected) });
+  const selectedText = h('p', { class: 'grow', role: 'status' });
+  const useButton = button({ label: 'Use in another tool', icon: 'wrench', kind: 'primary', onClick: () => { if (selected) void host.sendTo([...selected.values()]); } });
+  const selection = h('div', { class: 'addon-selection', role: 'group', 'aria-label': 'Selected files', hidden: true }, selectedText, useButton, button({ label: 'Stop selecting', icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => setSelecting(false) }));
   const form = h('form', { class: 'addon-tools', role: 'search', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); clearTimeout(typing); void find(); } } },
     h('label', { class: 'search' }, host.icon('search'), search),
+    selectButton,
     button({ label: 'Sort and filter', icon: 'funnel', onClick: () => openOptions() }),
     button({ label: 'Random', icon: 'shuffle', onClick: () => { if (files.count()) void open(Math.floor(Math.random() * files.count())); } }));
 
@@ -59,20 +68,21 @@ export default function start(host) {
     label: 'Files',
     tile: index => {
       const item = files.item(index);
-      return item ? { name: item.name, thumb: item.thumb, kind: item.kind, saved: item.saved } : { name: item === null ? 'This file no longer exists' : 'Loading', kind: 'image' };
+      return item ? { name: item.name, thumb: item.thumb, kind: item.kind, saved: item.saved, selected: selected?.has(item.id) } : { name: item === null ? 'This file no longer exists' : 'Loading', kind: 'image' };
     },
-    open: index => { void open(index); },
+    open: index => { if (selected) toggleSelected(index); else void open(index); },
     extra: index => { void toggleSaved(index).then(saved => toast(saved ? 'Saved.' : 'Removed from saved.'), error => toast(explain(error), { problem: true })); },
     need: (last, first) => files.need(first, last),
   });
 
-  fill(host.root, h('header', { class: 'addon-head' }, h('div', { class: 'row row-apart' }, h('h1', { tabIndex: -1 }, host.addon.name), h('div', { class: 'row' }, tabs, sendButton, zipButton)), form, chips, note), message, grid.element);
+  fill(host.root, h('header', { class: 'addon-head' }, h('div', { class: 'row row-apart' }, h('h1', { tabIndex: -1 }, host.addon.name), h('div', { class: 'row' }, tabs, sendButton, zipButton)), form, chips, note), selection, message, grid.element);
 
   const describe = () => {
     const count = files.count();
     note.textContent = [count ? `${count.toLocaleString()} ${count === 1 ? 'file' : 'files'}` : '', scanning ? `Looking for files… ${found ? `${found.toLocaleString()} found` : ''}` : ''].filter(Boolean).join(' · ');
     fill(chips, near && button({ label: `Only “${near.place}”`, icon: 'x', onClick: () => { near = null; void find(); } }));
     chips.hidden = !near;
+    selectButton.hidden = !['image', 'video', 'audio'].some(kind => host.canSend([kind]));
     zipButton.hidden = view !== 'saved' || !count;
     sendButton.hidden = zipButton.hidden || !(host.canSend(['image']) || host.canSend(['video']));
     const filtered = !!(search.value || choice.kind || near);
@@ -110,7 +120,7 @@ export default function start(host) {
   };
 
   /** New files may move everything, so never do this while somebody looks at them. */
-  const isFree = () => !viewing && scrollY < 50 && !grid.element.contains(document.activeElement) && !document.querySelector('dialog[open]');
+  const isFree = () => !viewing && !selected && scrollY < 50 && !grid.element.contains(document.activeElement) && !document.querySelector('dialog[open]');
 
   /** Show what a search for new files finds. @param {import('../../../web/static/kit/events.js').Job} job */
   const follow = job => {
@@ -163,6 +173,41 @@ export default function start(host) {
   const addFolder = async () => { if (await host.addFolder('folders')) void find(); };
   const changeFolders = async () => { if (await host.openSettings()) { near = null; void find(); } };
   search.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(find, 300); });
+
+  // --- Selecting ---
+
+  const describeSelection = () => {
+    selection.hidden = !selected;
+    selectButton.setAttribute('aria-pressed', String(!!selected));
+    if (!selected) return;
+    selectedText.textContent = selected.size ? `${selected.size} selected` : 'Choose the files that you want to use.';
+    useButton.disabled = !selected.size || !host.canSend([...new Set([...selected.values()].map(item => item.kind))]);
+  };
+  /** @param {boolean} on */
+  const setSelecting = on => {
+    if (on === !!selected) return;
+    const inside = selection.contains(document.activeElement);
+    selected = on ? new Map() : null;
+    describeSelection();
+    grid.refreshAll();
+    if (on && files.count()) grid.focus(0); else if (inside) host.focusElement(selectButton);
+  };
+  /** @param {number} index */
+  const toggleSelected = index => {
+    const item = files.item(index);
+    if (!item || !selected) return;
+    if (!selected.delete(item.id)) {
+      if (selected.size >= MAX_SELECTED) { toast(`Tools take up to ${MAX_SELECTED} files at once.`); return; }
+      selected.set(item.id, item);
+    }
+    describeSelection();
+    grid.refresh(index);
+  };
+  host.onAction(host.root, ({ action }) => {
+    if (action !== 'back' || !selected) return false;
+    setSelecting(false);
+    return true;
+  });
 
   // --- Files ---
 
@@ -218,9 +263,9 @@ export default function start(host) {
 
   const sendSaved = async () => {
     try {
-      const reply = await host.api(`items?${new URLSearchParams({ list, from: '0', limit: '100' })}`);
+      const reply = await host.api(`items?${new URLSearchParams({ list, from: '0', limit: String(MAX_SELECTED) })}`);
       const items = reply.items.filter(Boolean);
-      if (files.count() > 100) toast('Tools take up to 100 files at once. These are the first 100.');
+      if (files.count() > MAX_SELECTED) toast(`Tools take up to ${MAX_SELECTED} files at once. These are the first ${MAX_SELECTED}.`);
       if (host.canSend([...new Set(items.map((/** @type {GalleryItem} */ item) => item.kind))])) await host.sendTo(items);
     } catch (error) { toast(explain(error), { problem: true }); }
   };
