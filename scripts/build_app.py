@@ -124,7 +124,7 @@ def replace_links(folder: Path) -> None:
         elif not target.parent.name.endswith(".libs"):
             shutil.copy2(target, link)
     # The program loads the plain file ``Python`` on macOS. The framework it came from is left over.
-    for framework in folder.glob("*.framework"):
+    for framework in list(folder.rglob("*.framework")):
         shutil.rmtree(framework)
 
 

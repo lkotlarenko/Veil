@@ -31,7 +31,10 @@ def remove_program_files(folders: Folders) -> None:
 def remove_data(folders: Folders) -> None:
     """Remove the database, settings, password and certificates. Folders of the user are not touched."""
     for name in OWN_FILES:
-        (folders.data / name).unlink(missing_ok=True)
+        try:
+            (folders.data / name).unlink(missing_ok=True)
+        except OSError:
+            pass  # Windows keeps files that are in use, such as the lock. The uninstaller comes back for them.
     for name in OWN_FOLDERS:
         shutil.rmtree(folders.data / name, ignore_errors=True)
     for folder in (folders.cache, folders.logs):

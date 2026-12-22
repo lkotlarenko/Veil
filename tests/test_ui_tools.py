@@ -119,6 +119,20 @@ def test_files_of_this_device_become_a_download(open_page: OpenPage, filled: App
         assert image.format == "WEBP"
 
 
+def test_a_file_can_be_chosen_before_the_page_is_ready(open_page: OpenPage) -> None:
+    page = open_page()
+    held: list[Any] = []
+    page.route("**/api/addons/converter/formats", held.append)
+    page.evaluate("location.hash = '#/converter'")
+    data = io.BytesIO()
+    Image.new("RGB", (60, 40), "red").save(data, "PNG")
+    file = {"name": "early.png", "mimeType": "image/png", "buffer": data.getvalue()}
+    page.locator("input[type=file]").set_input_files([file])
+    expect(page.get_by_role("button", name="Remove early.png")).to_be_visible()
+    held[0].continue_()
+    page.get_by_role("button", name="WebP").click()
+
+
 def test_missing_programs_are_explained_where_they_are_needed(
     open_page: OpenPage, filled: Application, monkeypatch: pytest.MonkeyPatch
 ) -> None:

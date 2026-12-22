@@ -52,15 +52,16 @@ def test_a_further_path_in_such_a_file_is_still_refused(folder: Path) -> None:
 @pytest.mark.skipif(sys.platform == "win32", reason="needs links")
 def test_python_of_macos_becomes_one_plain_file(tmp_path: Path) -> None:
     """Without its links, a framework is a folder that macOS refuses to sign."""
-    versions = tmp_path / "Python.framework" / "Versions"
+    inner = tmp_path / "_internal"
+    versions = inner / "Python.framework" / "Versions"
     (versions / "3.14").mkdir(parents=True)
     (versions / "3.14" / "Python").write_bytes(b"code")
     (versions / "Current").symlink_to("3.14")
-    (tmp_path / "Python.framework" / "Python").symlink_to("Versions/Current/Python")
-    (tmp_path / "Python").symlink_to("Python.framework/Versions/3.14/Python")
+    (inner / "Python.framework" / "Python").symlink_to("Versions/Current/Python")
+    (inner / "Python").symlink_to("Python.framework/Versions/3.14/Python")
     build_app.replace_links(tmp_path)
-    assert [path.name for path in tmp_path.rglob("*")] == ["Python"]
-    assert (tmp_path / "Python").read_bytes() == b"code" and not (tmp_path / "Python").is_symlink()
+    assert [path.name for path in inner.rglob("*")] == ["Python"]
+    assert (inner / "Python").read_bytes() == b"code" and not (inner / "Python").is_symlink()
 
 
 def test_every_licence_text_of_a_package_is_included(tmp_path: Path) -> None:

@@ -16,7 +16,7 @@ export default function start(host) {
   let shown = '-';
   /** One choice for each kind of file. @param {string[]} kinds */
   const draw = kinds => {
-    if (shown === kinds.join()) return;
+    if (!formats.image || shown === kinds.join()) return; // Drawn as soon as the formats are known.
     shown = kinds.join();
     fill(area, kinds.length ? kinds.map(kind => presetCards({ label: TITLES[kind], presets: formats[kind], value: chosen[kind], onChange: id => { chosen[kind] = id; } }))
       : h('p', { class: 'soft' }, 'Choose files, and the fitting formats appear here.'));

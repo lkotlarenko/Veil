@@ -26,6 +26,7 @@ by itself if a new version does not work, and can be removed completely.
 
 ### Fixed
 - A new tag to avoid in the Booru Explorer was sometimes ignored until the next search.
+- If a file was chosen right after opening the Converter, the formats sometimes did not appear.
 
 ## 0.15.0 — Image Editor
 
