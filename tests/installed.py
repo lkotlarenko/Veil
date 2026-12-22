@@ -190,7 +190,10 @@ def main(launcher: Path, update: Path, uninstall: bool) -> None:
 
             step(f"A signed update from {first} to {good}")
             offer(installed, good, update.read_bytes(), base)
+            step("It is in place, and Veil starts again")
+            started = time.monotonic()
             installed.restart()
+            step(f"The new version answers after {time.monotonic() - started:.1f} seconds")
             assert installed.version() == good
             assert shown(installed.browser)["notice"] == {"kind": "updated", "version": good}
             program = installed.versions.updates / good / PROGRAM
