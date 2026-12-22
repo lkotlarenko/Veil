@@ -15,6 +15,7 @@ import importlib.metadata
 import importlib.util
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -97,7 +98,11 @@ def freeze(name: str, script: Path, description: str, work: Path, options: list[
         command.append("--strip")
     if sys.platform == "darwin" and name == LAUNCHER:
         command += ["--windowed", "--icon", str(work / "veil.icns"), "--osx-bundle-identifier", IDENTIFIER]
-    environment = {**os.environ, "PYTHONHASHSEED": "1", "PYTHONPATH": str(ROOT / "src")}
+    environment = {
+        **os.environ, "PYTHONHASHSEED": "1", "PYTHONPATH": str(ROOT / "src"),
+        # Builds that run at the same time must not share their half-finished files.
+        "PYINSTALLER_CONFIG_DIR": str(work / f"cache-{name}"),
+    }  # fmt: skip
     subprocess.run([*command, str(script)], check=True, env=environment)  # noqa: S603 - fixed arguments
     if sys.platform == "darwin" and name == LAUNCHER:
         return work / "dist" / f"{name}.app"  # Its links are part of how macOS signs an app.
@@ -145,18 +150,50 @@ def add_licences(folder: Path) -> None:
             shutil.copy(text, folder / f"{name}-{text.stem}.txt")
 
 
+def published_files() -> dict[str, list[Path]]:
+    """Return the files of the packages, and of Python itself, as their projects published them."""
+    files: dict[str, list[Path]] = {}
+    for name in RUNTIME:
+        try:
+            package = importlib.metadata.distribution(name)
+        except importlib.metadata.PackageNotFoundError:
+            continue
+        for file in package.files or ():
+            files.setdefault(file.name, []).append(Path(str(package.locate_file(file))))
+    if os.environ.get("GITHUB_ACTIONS") == "true":  # Elsewhere, somebody may have built their own Python.
+        for path in Path(sys.base_prefix).rglob("*"):
+            if "site-packages" not in path.parts and path.is_file():
+                files.setdefault(path.name, []).append(path)
+    return files
+
+
 def refuse_private_paths(folder: Path) -> None:
-    """Fail if a file contains where it was built. That would be a personal detail of the builder."""
+    """Fail if a file contains where it was built. That would be a personal detail of the builder.
+
+    GitHub also builds many packages, in folders with the same names as ours. A path is fine if exactly
+    this text is already in the file that the project of the package published.
+    """
     places = {str(ROOT), str(Path.home()), str(Path(tempfile.gettempdir()).resolve() / "veil-build")}
     wanted = [
         text for place in places if len(place) > 5 for text in (place.encode(), place.encode("utf-16-le"))
     ]
+    published: dict[str, list[Path]] | None = None
     for path in folder.rglob("*"):
-        if path.is_file():
-            content = path.read_bytes()
-            for text in wanted:
-                if text in content:
-                    raise SystemExit(f"{path.relative_to(folder)} contains a path of this computer.")
+        if not path.is_file():
+            continue
+        content = path.read_bytes()
+        found = {
+            content[match.start() : match.end() + 40]
+            for text in wanted
+            for match in re.finditer(re.escape(text), content)
+        }
+        if not found:
+            continue
+        if published is None:
+            published = published_files()
+        originals = [file.read_bytes() for file in published.get(path.name, []) if file.is_file()]
+        if not any(all(text in original for text in found) for original in originals):
+            raise SystemExit(f"{path.relative_to(folder)} contains a path of this computer.")
 
 
 def build(target: Path) -> Path:

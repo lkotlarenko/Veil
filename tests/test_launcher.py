@@ -26,7 +26,7 @@ from veil.desktop.instance import Instance
 SOURCE = Path(__file__).resolve().parents[1] / "src"
 # A version of Veil in a few lines: it takes the lock, changes the database and answers.
 VERSION = """
-import http.server, json, os, sqlite3, sys, time
+import http.server, json, os, sqlite3, sys, time, socketserver
 from pathlib import Path
 sys.path.insert(0, {source!r})
 from veil.desktop.instance import Instance
@@ -50,7 +50,11 @@ class Site(http.server.BaseHTTPRequestHandler):
         body = json.dumps({{"ok": kind != "sick"}}).encode()
         self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
     def log_message(self, *_): pass
-server = http.server.HTTPServer(("127.0.0.1", 0), Site)
+class Server(http.server.ThreadingHTTPServer):
+    def server_bind(self):  # Without looking up the name of this computer, which takes very long on some Macs.
+        socketserver.TCPServer.server_bind(self)
+        self.server_port = self.server_address[1]
+server = Server(("127.0.0.1", 0), Site)
 def hear(word):
     server.shutdown()
 instance.listen(hear)
