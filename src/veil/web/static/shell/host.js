@@ -2,6 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // What the shell offers to the page of an addon. Addons import nothing themselves.
 
+import { downloadJob, jobCard, jobProblem, sizeText } from '../components/job-card.js';
+import { setupCard } from '../components/programs.js';
 import { chooseReceiver, receivers } from '../components/send-to.js';
 import { chooseSharedFolder } from '../components/shared-folder.js';
 import { api } from '../kit/api.js';
@@ -15,12 +17,11 @@ import { tagInput } from '../kit/tags.js';
 import { openViewer } from '../kit/viewer.js';
 import { createWindow } from '../kit/window.js';
 import { focusElement } from '../input/focus.js';
-import { jobs, noteJob, onNews } from './events.js';
-import { sizeText } from './jobs.js';
+import { jobs, noteJob, onNews } from '../kit/events.js';
 
 /**
  * @typedef {{ id: string, name: string, description: string, icon: string, category: string, has_page: boolean,
- *   accepts: { action: string, kinds: string[] } | null,
+ *   accepts: { action: string, kinds: string[] } | null, programs: string[],
  *   settings: import('../kit/form.js').Setting[], values: Record<string, any> }} AddonInfo
  */
 
@@ -80,7 +81,12 @@ export function createHost(addon, root, shell) {
       const chosen = await chooseReceiver(receivers(shell.addons(), [...new Set(files.map(file => file.kind))], addon.id), files);
       if (chosen) shell.open(chosen.id, files);
     },
-    /** Follow a job. @param {import('./events.js').Job} job @param {(job: import('./events.js').Job) => void} [changed] */
+    /**
+     * A card that sets up the programs this addon needs, or null if they are there. ``ready`` runs afterwards.
+     * @param {string} reason @param {() => void} ready
+     */
+    setupCard: (reason, ready) => setupCard({ programs: addon.programs, reason, ready }),
+    /** Follow a job. @param {import('../kit/events.js').Job} job @param {(job: import('../kit/events.js').Job) => void} [changed] */
     watchJob: (job, changed) => {
       noteJob(job);
       if (!changed) return () => {};
@@ -89,6 +95,6 @@ export function createHost(addon, root, shell) {
       return stop;
     },
     h, icon, button, fill, explain, ask, toast, openDialog, emptyState, showLoading, textField, switchField, choiceField,
-    createFeed, createWindow, createGrid, openViewer, sizeText, tagInput, focusElement,
+    createFeed, createWindow, createGrid, openViewer, sizeText, tagInput, focusElement, jobCard, jobProblem, downloadJob,
   };
 }

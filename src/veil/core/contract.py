@@ -12,12 +12,13 @@ from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar, Literal
 
+from veil.core.binaries import OWNER, Binaries
 from veil.core.database import Database, Migration
 from veil.core.inputs import FilePage, InputFiles
 from veil.core.jobs import Job, JobEngine, JobHandler
 from veil.core.media_types import KINDS
 from veil.core.picker import FolderPicker
-from veil.core.process import ProcessResult, find_binary, run
+from veil.core.process import ProcessResult, run
 from veil.core.settings import Setting, Settings
 from veil.core.shared import SharedFolders
 from veil.core.workers import WorkerPool
@@ -107,7 +108,8 @@ class Capabilities:
     ``folders`` names settings of kind "folders". ``network`` allows public
     addresses through ``context.outbound``. ``shared_folders`` allows new files in
     folders that other addons share, and ``input_files`` the files that the user
-    hands over. ``required_binaries`` are programs without which nothing works.
+    hands over. ``required_binaries`` are other programs that it starts. Veil offers to
+    fetch those that are in ``core/binary_catalog.py``.
     """
 
     folders: tuple[str, ...] = ()
@@ -134,10 +136,11 @@ class AddonContext:
 
     def __init__(self, addon: type[Addon], database: Database, secrets: SecretStore, jobs: JobEngine,
                  outbound: OutboundClient, picker: FolderPicker, shared: SharedFolders,
-                 inputs: InputFiles) -> None:  # fmt: skip
+                 inputs: InputFiles, binaries: Binaries) -> None:  # fmt: skip
         self._addon = addon
         self._shared = shared
         self._inputs = inputs
+        self._binaries = binaries
         self._jobs = jobs
         self._outbound = outbound
         self._secrets = secrets
@@ -190,7 +193,14 @@ class AddonContext:
     def find_binary(self, name: str) -> Path | None:
         if name not in self._addon.capabilities.required_binaries:
             raise ContractError(f"{self._addon.id} did not declare the program {name}.")
-        return find_binary(name)
+        return self._binaries.find(name)
+
+    def program_files(self, name: str) -> list[Path]:
+        """Return the checked files of a program that is not started directly."""
+        package = self._binaries.package_of(name)
+        if name not in self._addon.capabilities.required_binaries or package is None:
+            raise ContractError(f"{self._addon.id} did not declare the program {name}.")
+        return self._binaries.files(package.id)
 
     def run(self, job: Job, binary: Path, options: Sequence[str], values: Sequence[str] = (), *,
             timeout: float) -> ProcessResult:  # fmt: skip
@@ -282,7 +292,7 @@ class Addon:
         for name in ("id", "name", "description", "icon"):
             if not isinstance(getattr(cls, name, None), str) or not getattr(cls, name):
                 raise ContractError(f"{cls.__name__} has no {name}.")
-        if not _ID.fullmatch(cls.id):
+        if not _ID.fullmatch(cls.id) or cls.id == OWNER:
             raise ContractError(f"{cls.id!r} is not a valid addon id.")
         if cls.category not in CATEGORIES:
             raise ContractError(f"{cls.id} has the unknown category {cls.category}.")
@@ -301,13 +311,14 @@ class AddonRegistry:
     """All addons of this Veil. Nothing else in the core or web layer knows them."""
 
     def __init__(self, addons: Sequence[type[Addon]], database: Database, secrets: SecretStore, jobs: JobEngine,
-                 outbound: OutboundClient, picker: FolderPicker | None = None) -> None:  # fmt: skip
+                 outbound: OutboundClient, picker: FolderPicker, binaries: Binaries) -> None:  # fmt: skip
         self.addons: dict[str, Addon] = {}
-        picker = picker or FolderPicker()
+        self.binaries = binaries
         self.shared = shared = SharedFolders(picker)
         self.inputs = inputs = InputFiles(jobs.folder.parent / "uploads")
         for addon in addons:
-            context = AddonContext(addon, database, secrets, jobs, outbound, picker, shared, inputs)
+            context = AddonContext(addon, database, secrets, jobs, outbound, picker, shared, inputs,
+                                   binaries)  # fmt: skip
             self.addons[addon.id] = instance = addon(context)
             seen = set()
             for route in instance.routes:
@@ -331,6 +342,14 @@ class AddonRegistry:
             raise ContractError("Two addons have the same id.")
         return {f"tool/{addon.id}": addon.migrations for addon in addons}
 
+    def programs(self) -> list[dict[str, Any]]:
+        """Describe the other programs and which addons use them."""
+        needed: dict[str, list[str]] = {}
+        for addon in self.addons.values():
+            for program in addon.capabilities.required_binaries:
+                needed.setdefault(program, []).append(addon.name)
+        return self.binaries.public(needed)
+
     def new_state(self) -> dict[str, Any]:
         return {addon.id: addon.new_state() for addon in self.addons.values()}
 
@@ -340,6 +359,7 @@ class AddonRegistry:
                 "id": addon.id, "name": addon.name, "description": addon.description, "icon": addon.icon,
                 "category": addon.category, "has_page": (addon.ui() / "index.js").is_file(),
                 "accepts": addon.accepts and {"action": addon.accepts.action, "kinds": addon.accepts.kinds},
+                "programs": self.binaries.packages_of(addon.capabilities.required_binaries),
                 "settings": [setting.public() for setting in addon.settings_schema],
                 "values": addon.context.settings.public(),
             }

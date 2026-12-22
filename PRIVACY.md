@@ -13,6 +13,7 @@ from it. The owner password is only used by your own copy of Veil.
   folders when you save a post there. Their names, sizes and dates are
   kept in the database, and small previews in the cache folder.
 - ZIP files you request are kept in a private folder for up to 6 hours.
+- Files you upload to a tool are kept in a private folder for up to a day.
 - The certificate you can download contains no personal data.
 - QR codes for other devices are drawn on your computer. No other service sees them.
 - If Veil runs in the background, its messages are in a log file without addresses of
@@ -30,3 +31,7 @@ Veil contacts a remote source only when you add it, search it or view its media.
 That server sees your IP address, your search terms and what you open. Your browser
 gets the media from Veil, so sources receive no cookies or details from it. Opening
 a source or post in a new tab visits that site directly.
+
+If you set up FFmpeg, yt-dlp or Deno, Veil downloads it from GitHub, PyPI or
+ffmpeg.martin-riedl.de. That server sees your IP address and which program you fetch.
+Veil never looks for updates of these programs by itself.

@@ -47,6 +47,7 @@ Until a device trusts that certificate, its browser shows a warning.
 | Harmful files from sources | Only known image and video types pass. SVG is refused. Pages run no inline scripts |
 | Access to files outside your folders | Clients only send numbers and random ids. Real paths never leave Veil, and links that leave a folder are refused |
 | Saving files into your folders | Only into folders you chose for the Gallery, in a folder with the name of the source. Links that lead elsewhere are refused. A file is written under a temporary name, must begin like a picture or video, and never replaces another one |
+| A changed or fake download of FFmpeg, yt-dlp or Deno | Veil only fetches these programs when you click **Set up**. The address and SHA-256 of each one are part of Veil. Anything else is deleted before it is unpacked or started |
 | Broken or hostile pictures in your folders | Previews are made in separate processes with limits for time, memory and size, which cannot write files on Linux and macOS |
 | Secrets in logs | Passwords, keys and tokens are removed from log lines and error messages |
 
@@ -55,6 +56,7 @@ Until a device trusts that certificate, its browser shows a warning.
 - Someone who can change your network traffic, if you skip the browser warning on a
   device that does not trust the certificate yet.
 - Someone who can use your unlocked computer. They can also choose a new password for Veil.
+- Programs that you installed yourself, such as FFmpeg from your system. Veil uses them as they are.
 - Someone with access to your user account on this computer. Programs that run as you
   can ask for the same keys as Veil.
 - Where no system key store exists, the key lies in `vault.key` next to the database,

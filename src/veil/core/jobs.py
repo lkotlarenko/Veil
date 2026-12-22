@@ -84,6 +84,7 @@ class Job:
     state: str = QUEUED
     done: int = 0
     total: int = 0
+    part: float = 0.0  # How much of the current item is done, from 0 to 1.
     current: str = ""
     result: dict[str, Any] = field(default_factory=dict)
     file: str = ""
@@ -111,7 +112,7 @@ class Job:
         with self._lock:
             return {
                 "id": self.id, "addon": self.addon, "kind": self.kind, "title": self.title,
-                "state": self.state, "done": self.done, "total": self.total, "current": self.current,
+                "state": self.state, "done": self.done, "total": self.total, "part": round(self.part, 3), "current": self.current,
                 "result": self.result, "file": self.file, "size": self.size, "error": self.error,
                 "created": int(self.created), "expires": int(self.expires) if self.expires else None,
             }  # fmt: skip
@@ -148,12 +149,14 @@ class Job:
         with self._lock:
             self.size -= count
 
-    def progress(self, done: int | None = None, total: int | None = None, current: str | None = None) -> None:
+    def progress(self, done: int | None = None, total: int | None = None, current: str | None = None,
+                 part: float = 0.0) -> None:  # fmt: skip
         """Tell the page how far the job is. May be called very often."""
         with self._lock:
             self.done = self.done if done is None else done
             self.total = self.total if total is None else total
             self.current = self.current if current is None else current[:200]
+            self.part = min(max(part, 0.0), 1.0)
             now = time.monotonic()
             if now < self._next_event:
                 return
@@ -423,9 +426,11 @@ class JobEngine:
         if state != SUCCEEDED:
             shutil.rmtree(job.folder, ignore_errors=True)
         with job._lock:
-            job.state, job.error, job.current = state, error, ""
+            job.state, job.error, job.current, job.part = state, error, "", 0.0
             if state != SUCCEEDED:
-                job.size, job.file = 0, ""
+                job.file = ""
+            if not job.file:
+                job.size = 0  # What the job wrote elsewhere does not fill the job folder.
             job.finished = self._clock()
             job.expires = job.finished + job.handler.keep
         # The parameters may contain private details and are no longer needed.

@@ -66,6 +66,25 @@ SOFTWARE.
   hashes in `requirements-dev.txt`, `requirements-ui.txt` and `tests/types/package-lock.json`,
   are installed for development only and are never shipped with Veil.
 
+### Programs that Veil fetches on request
+
+Nothing here is part of Veil. If you click **Set up**, Veil downloads the program from the
+address in `src/veil/core/binary_catalog.py`, compares it with the SHA-256 written there, and
+keeps it in its private data folder. Programs that are already on the computer are used first.
+
+| Program | Licence | Download | Source code | Used for |
+|---|---|---|---|---|
+| FFmpeg 9.1 | GPL-3.0-or-later | [BtbN](https://github.com/BtbN/FFmpeg-Builds) for Linux and Windows, [Martin Riedl](https://ffmpeg.martin-riedl.de) for macOS | [ffmpeg.org](https://ffmpeg.org/download.html) and the pages of both builds | Reading and writing videos and sound |
+| yt-dlp 2026.12.12 | Unlicense | [PyPI](https://pypi.org/project/yt-dlp/) | [GitHub](https://github.com/yt-dlp/yt-dlp) | Finding the videos on a page |
+| yt-dlp-ejs 0.9.0 | Unlicense, MIT and ISC | [PyPI](https://pypi.org/project/yt-dlp-ejs/) | [GitHub](https://github.com/yt-dlp/ejs) | Scripts for yt-dlp |
+| Deno 2.9.10 | MIT | [GitHub](https://github.com/denoland/deno) | the same page | Running these scripts without access to files or the network |
+
+The FFmpeg builds contain x264 and x265 (GPL-2.0-or-later), LAME (LGPL), libvpx, Opus, dav1d,
+SVT-AV1 and other libraries under licences that fit the GPL. They are built with `--enable-gpl`
+and `--enable-version3`, never with `--enable-nonfree` or `libfdk-aac`. Veil starts a new copy once
+and refuses it if it says otherwise. H.264, H.265 and AAC are patented formats, for which
+some countries ask companies that sell software for a licence.
+
 ### Runtime packages
 
 `requirements.txt` fixes these versions and their hashes. Sizes are measured on Linux.

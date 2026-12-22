@@ -2,41 +2,21 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The list of everything Veil is working on.
 
-import { api } from '../kit/api.js';
+import { downloadJob, jobBar, jobStatus, stopJob } from '../components/job-card.js';
 import { openDialog, toast } from '../kit/dialog.js';
-import { button, explain, fill, h, icon } from '../kit/dom.js';
-import { isFinished, jobs, onNews } from './events.js';
+import { button, fill, h, icon } from '../kit/dom.js';
+import { isFinished, jobs, onNews } from '../kit/events.js';
 
-/** @typedef {import('./events.js').Job} Job */
-
-const STATES = { queued: 'Waiting', running: 'Working', succeeded: 'Done', failed: 'Did not work', cancelled: 'Stopped' };
-
-/** @param {number} bytes */
-export function sizeText(bytes) {
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let index = 0;
-  while (bytes >= 1000 && index < units.length - 1) { bytes /= 1000; index += 1; }
-  return `${bytes.toLocaleString(undefined, { maximumFractionDigits: index ? 1 : 0 })} ${units[index]}`;
-}
-
-/** @param {Job} job */
-export function downloadJob(job) {
-  const link = h('a', { href: `/api/jobs/${job.id}/file`, download: job.file });
-  document.body.append(link);
-  link.click();
-  link.remove();
-}
+/** @typedef {import('../kit/events.js').Job} Job */
 
 /** @param {Job} job */
 function row(job) {
-  const details = [STATES[job.state], job.total ? `${job.done} of ${job.total}` : '', job.file && job.size ? sizeText(job.size) : ''].filter(Boolean).join(' · ');
-  const stop = async () => { try { await api('/api/jobs/cancel', { id: job.id }); } catch (error) { toast(explain(error), { problem: true }); } };
   return h('li', {}, h('div', { class: 'job' },
     h('div', { class: 'row row-apart' },
-      h('div', { class: 'grow' }, h('p', { class: 'cut' }, job.title), h('p', { class: 'soft small' }, details)),
+      h('div', { class: 'grow' }, h('p', { class: 'cut' }, job.title), h('p', { class: 'soft small' }, jobStatus(job))),
       job.state === 'succeeded' && job.file && button({ label: 'Download', icon: 'download', onClick: () => downloadJob(job) }),
-      button({ label: isFinished(job) ? `Remove ${job.title}` : `Stop ${job.title}`, icon: isFinished(job) ? 'trash' : 'x', iconOnly: true, kind: 'quiet', onClick: () => { void stop(); } })),
-    !isFinished(job) && h('progress', { class: 'progress', max: job.total || 1, value: job.total ? job.done : undefined, 'aria-label': job.title }),
+      button({ label: isFinished(job) ? `Remove ${job.title}` : `Stop ${job.title}`, icon: isFinished(job) ? 'trash' : 'x', iconOnly: true, kind: 'quiet', onClick: () => { void stopJob(job); } })),
+    !isFinished(job) && jobBar(job),
     job.error && h('p', { class: 'problem small' }, job.error)));
 }
 

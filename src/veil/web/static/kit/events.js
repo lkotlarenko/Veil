@@ -2,11 +2,11 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Live news from Veil. Only connected while the page is visible.
 
-import { api } from '../kit/api.js';
+import { api } from './api.js';
 
 /**
  * @typedef {{ id: string, addon: string, kind: string, title: string, state: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled',
- *   done: number, total: number, current: string, result: any, file: string, size: number, error: string, created: number, expires: number | null }} Job
+ *   done: number, total: number, part: number, current: string, result: any, file: string, size: number, error: string, created: number, expires: number | null }} Job
  */
 
 /** @type {Map<string, Job>} */

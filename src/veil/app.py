@@ -17,6 +17,7 @@ from veil.addons.booru.addon import BooruAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.core import jobs, settings
 from veil.core.addresses import network_addresses
+from veil.core.binaries import Binaries
 from veil.core.contract import Addon, AddonRegistry
 from veil.core.database import Database
 from veil.core.errors import Problem
@@ -141,8 +142,10 @@ class Application:
             before.move_password()
             self.owner = OwnerPassword(folders.data)
             self.picker = FolderPicker()
+            outbound = outbound or OutboundClient()
+            self.binaries = Binaries(folders.data / "programs", outbound, self.jobs)
             self.addons = AddonRegistry(
-                addons, self.database, self.secrets, self.jobs, outbound or OutboundClient(), self.picker
+                addons, self.database, self.secrets, self.jobs, outbound, self.picker, self.binaries
             )
             self.notes = before.import_into(self)
         except BaseException:
@@ -231,6 +234,7 @@ class Application:
     # --- Life ---
 
     def start(self) -> None:
+        self.binaries.clean_up()
         self.jobs.start()
 
     def close(self) -> None:

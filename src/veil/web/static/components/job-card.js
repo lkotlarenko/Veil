@@ -1,0 +1,90 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// Shows how far a task is, and lets the user stop it.
+
+import { api } from '../kit/api.js';
+import { toast } from '../kit/dialog.js';
+import { button, explain, fill, h, icon } from '../kit/dom.js';
+import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
+
+/** @typedef {import('../kit/events.js').Job} Job */
+
+const STATES = { queued: 'Waiting', running: 'Working', succeeded: 'Done', failed: 'Did not work', cancelled: 'Stopped' };
+
+/** @param {number} bytes */
+export function sizeText(bytes) {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let index = 0;
+  while (bytes >= 1000 && index < units.length - 1) { bytes /= 1000; index += 1; }
+  return `${bytes.toLocaleString(undefined, { maximumFractionDigits: index ? 1 : 0 })} ${units[index]}`;
+}
+
+/** @param {Job} job */
+export function jobStatus(job) {
+  return [STATES[job.state], job.total > 1 ? `${job.done} of ${job.total}` : '', job.part ? `${Math.floor(job.part * 100)} %` : '', job.file && job.size ? sizeText(job.size) : ''].filter(Boolean).join(' · ');
+}
+
+/** Show the progress in a bar of ``jobBar``. @param {HTMLProgressElement} bar @param {Job} job */
+function moveBar(bar, job) {
+  bar.max = job.total || 1;
+  // Without a value, the bar shows that the length is unknown.
+  if (job.done || job.part) bar.value = job.done + job.part; else bar.removeAttribute('value');
+}
+
+/** @param {Job} job */
+export function jobBar(job) {
+  const bar = h('progress', { class: 'progress', 'aria-label': job.title });
+  moveBar(bar, job);
+  return bar;
+}
+
+/** @param {Job} job */
+export async function stopJob(job) {
+  try { await api('/api/jobs/cancel', { id: job.id }); } catch (error) { toast(explain(error), { problem: true }); }
+}
+
+/** @param {Job} job */
+export function downloadJob(job) {
+  const link = h('a', { href: `/api/jobs/${job.id}/file`, download: job.file });
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
+
+/**
+ * A card that follows one task until its end. Then ``finished`` decides what it shows.
+ * @param {Job} job
+ * @param {(job: Job) => import('../kit/dom.js').Child[]} finished
+ */
+export function jobCard(job, finished) {
+  noteJob(job);
+  const status = h('p', { class: 'soft small' });
+  const current = h('p', { class: 'soft small cut' });
+  const bar = jobBar(job);
+  const stopButton = button({ label: 'Stop', icon: 'x', onClick: () => { stopButton.disabled = true; void stopJob(job).then(() => { stopButton.disabled = false; }); } });
+  const element = h('section', { class: 'card stack fill', 'aria-label': job.title },
+    h('div', { class: 'row row-apart' }, h('div', { class: 'grow' }, h('h2', {}, job.title), status), stopButton), bar, current);
+  let stop = () => {};
+  /** @param {Job} now */
+  const draw = now => {
+    if (!isFinished(now)) {
+      fill(status, jobStatus(now));
+      fill(current, now.current);
+      moveBar(bar, now);
+      return;
+    }
+    stop();
+    const focused = element.contains(document.activeElement);
+    fill(element, ...finished(now));
+    if (focused) /** @type {HTMLElement | null} */ (element.querySelector('button, a'))?.focus();
+  };
+  stop = onNews(`job:${job.id}`, draw);
+  draw(jobs.get(job.id) || job); // It may be further already.
+  return { element, stop: () => stop() };
+}
+
+/** What a card says if a task did not end well. @param {Job} job @param {{ label: string, run: () => void }} again */
+export function jobProblem(job, again) {
+  return [h('h2', { class: 'row' }, icon(job.state === 'failed' ? 'triangle-exclamation-point' : 'x'), job.state === 'failed' ? 'That did not work' : 'Stopped'),
+    h('p', {}, job.state === 'failed' ? job.error : 'Nothing was changed.'), h('div', {}, button({ label: again.label, kind: 'primary', onClick: again.run }))];
+}

@@ -112,7 +112,7 @@ export default function start(host) {
   /** New files may move everything, so never do this while somebody looks at them. */
   const isFree = () => !viewing && scrollY < 50 && !grid.element.contains(document.activeElement) && !document.querySelector('dialog[open]');
 
-  /** Show what a search for new files finds. @param {import('../../../web/static/shell/events.js').Job} job */
+  /** Show what a search for new files finds. @param {import('../../../web/static/kit/events.js').Job} job */
   const follow = job => {
     if (scanning) return;
     scanning = true;

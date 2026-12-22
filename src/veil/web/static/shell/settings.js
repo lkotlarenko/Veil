@@ -2,13 +2,14 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The settings page. Settings of addons come from the addons themselves.
 
+import { programsSection } from '../components/programs.js';
 import { api } from '../kit/api.js';
 import { ask, openDialog, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { choiceField, settingsForm, switchField, textField } from '../kit/form.js';
 import { prefs, setPrefs } from '../kit/prefs.js';
 import { deviceName, networkSwitch, openCertificateGuide, openConnect } from './connect.js';
-import { onNews } from './events.js';
+import { onNews } from '../kit/events.js';
 
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
 
@@ -158,9 +159,11 @@ function openOwnCertificate() {
  */
 export function settingsPage(addons, version, changed) {
   const device = devices();
+  const programs = programsSection();
+  void attempt(programs.load);
   const element = h('div', { class: 'settings' }, h('h1', { tabIndex: -1 }, 'Settings'),
     addons.filter(addon => addon.settings.length).map(addon => addonSection(addon, changed)),
-    device.element, appearance(), controls(), background(),
+    section('Helper programs', 'wrench', programs.element), device.element, appearance(), controls(), background(),
     section('Security', 'key-round', h('div', { class: 'row' },
       button({ label: 'Change password', onClick: () => { openPasswordDialog(); } }),
       button({ label: 'Own certificate', kind: 'quiet', onClick: openOwnCertificate }),

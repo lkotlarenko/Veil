@@ -106,6 +106,8 @@ export default function start(host) {
 - **Shared folders.** A `folders` setting with `shared=True` lets other addons put new files
   there. They need the capability `shared_folders` and only know `context.shared`. The addon
   that owns the folder hears about new files in `files_added`. Neither imports the other.
+- **Other programs** such as FFmpeg are named in `required_binaries`. `host.setupCard()`
+  returns a card with one button if one is missing, or nothing. See [Other programs](#other-programs).
 - **Category** is a key of `CATEGORIES` in `core/contract.py`. The homepage shows headings
   as soon as the addons use more than one.
 - **Handing over files.** An addon with `accepts = Accepts("Compress", ("image", "video"))`
@@ -142,6 +144,20 @@ Anything longer than about a second is a job: `queued`, `running`, then `succeed
 
 `/api/events` reports progress as server-sent events. A page that reconnects sends the
 last event it saw and receives what it missed, or is told to load everything again.
+
+If a job works on one long item, `job.progress(part=0.4)` says how much of it is done.
+
+## Other programs
+
+`core/binaries.py` finds the programs that addons start. Veil's own copy comes first, because
+the owner asked for it, then a program of the system if it is new enough and knows the common
+formats. `core/binary_catalog.py` holds the address, size and SHA-256 of every download for six
+kinds of computers. An update is a change of that file in a new version of Veil.
+
+Setting up is a job: check the disk, download, compare, copy only the expected files out of
+the archive, start the program once, and rename the folder into place. Until the rename,
+an older copy stays usable. yt-dlp is kept as it was downloaded and compared before each use.
+It never comes from the system, because it only runs inside the protections of Veil.
 
 ## Lists
 

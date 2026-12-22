@@ -7,7 +7,7 @@ import { openDialog, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon, svg } from '../kit/dom.js';
 import { choiceField, switchField } from '../kit/form.js';
 import { prefs, setPrefs } from '../kit/prefs.js';
-import { onNews } from './events.js';
+import { onNews } from '../kit/events.js';
 
 /** @typedef {{ enabled: boolean, can_change: boolean, address: string }} Network */
 /** @typedef {'iphone' | 'android' | 'windows' | 'mac' | 'other'} Device */

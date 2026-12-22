@@ -11,7 +11,7 @@ import { api, onLoginNeeded } from '../kit/api.js';
 import { closeAll, emptyState, showLoading } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { applyPrefs, prefs, setPrefs } from '../kit/prefs.js';
-import { startEvents } from './events.js';
+import { startEvents } from '../kit/events.js';
 import { homePage } from './home.js';
 import { createHost } from './host.js';
 import { jobsButton } from './jobs.js';

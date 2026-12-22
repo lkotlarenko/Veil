@@ -119,6 +119,22 @@ def addon_call(exchange: Exchange, addon_id: str, data: dict[str, Any] | None = 
     )  # fmt: skip
 
 
+# --- Other programs, such as FFmpeg ---
+
+
+def get_programs(exchange: Exchange) -> dict[str, Any]:
+    return {"programs": exchange.app.addons.programs()}
+
+
+def post_install_programs(exchange: Exchange) -> dict[str, Any]:
+    return {"job": exchange.app.binaries.install(exchange.data.get("programs")).snapshot()}
+
+
+def post_remove_program(exchange: Exchange) -> dict[str, Any]:
+    exchange.app.binaries.remove(exchange.text("program", 32))
+    return get_programs(exchange)
+
+
 # --- Network and certificates ---
 
 
@@ -284,6 +300,9 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/files", get_files),
     Endpoint("POST", "/api/files/upload", _no_handler, upload=_Upload),
     Endpoint("POST", "/api/files/remove", post_remove_upload),
+    Endpoint("GET", "/api/programs", get_programs),
+    Endpoint("POST", "/api/programs/install", post_install_programs),
+    Endpoint("POST", "/api/programs/remove", post_remove_program),
     Endpoint("GET", "/api/network", get_network),
     Endpoint("POST", "/api/network", post_network),
     Endpoint("GET", "/api/certificate", get_certificate),

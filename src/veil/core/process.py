@@ -53,7 +53,9 @@ def find_binary(name: str) -> Path | None:
     if not name or Path(name).name != name:
         raise ValueError("A program name must not contain a folder.")
     file = f"{name}.exe" if sys.platform == "win32" else name
-    for entry in os.environ.get("PATH", os.defpath).split(os.pathsep):
+    # Apps that are opened with a click do not know the folders of macOS package managers.
+    usual = ["/opt/homebrew/bin", "/usr/local/bin"] if sys.platform == "darwin" else []
+    for entry in [*os.environ.get("PATH", os.defpath).split(os.pathsep), *usual]:
         folder = Path(entry)
         if not entry or not folder.is_absolute():
             continue

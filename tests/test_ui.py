@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -32,6 +33,7 @@ from tests.files import picture
 from tests.helpers import PASSWORD, Answer, Browser, FakeWeb, Seen, finish, open_api_page
 from veil.app import Application
 from veil.core import picker
+from veil.core.binary_catalog import Package, Source
 from veil.core.folders import Folders
 from veil.core.startup import BackgroundService, MacStartup
 from veil.web import account
@@ -666,6 +668,31 @@ def test_settings_are_changed_with_clicks(open_page: OpenPage, filled: Applicati
 
 
 # --- Keyboard and gamepad ---
+
+
+def test_a_program_is_set_up_with_one_click(
+    open_page: OpenPage, filled: Application, web: FakeWeb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = b"example"
+    source = Source("https://programs.example/demo.zip", len(data), hashlib.sha256(data).hexdigest())
+    demo = Package(
+        "demo", "Demo", "Does nothing.", "3.1", "MIT", "https://demo.example", ("demo",), {"any": (source,)}
+    )
+    monkeypatch.setattr(filled.binaries, "_packages", {"demo": demo})
+    web.pages["programs.example"] = Answer(body=b"3xample")
+    page = open_page("#/settings")
+    section = page.locator("section", has=page.get_by_role("heading", name="Helper programs"))
+    expect(section).to_contain_text("Not set up")
+    section.get_by_role("button", name="Set up").click()
+    expect(section.get_by_role("heading", name="That did not work")).to_be_visible()
+    expect(section).to_contain_text("not the expected file")
+    assert page.evaluate(CHECK_DESIGN) == []
+    web.pages["programs.example"] = Answer(body=data)
+    section.get_by_role("button", name="Try again").click()
+    expect(section).to_contain_text("Set up by Veil")
+    section.get_by_role("button", name="Remove Demo").click()
+    page.get_by_role("button", name="Remove", exact=True).click()
+    expect(section).to_contain_text("Not set up")
 
 
 def test_everything_works_with_the_keyboard(open_page: OpenPage) -> None:
