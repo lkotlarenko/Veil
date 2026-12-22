@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "veil-media"
+description = "Lightweight, self-hosted media toolbox for your own computer and local network"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+authors = [{ name = "Elly (lkotlarenko)" }]
+dynamic = ["version"]
+# Veil has no runtime dependencies outside the Python standard library.
+dependencies = []
+
+[project.urls]
+Source = "https://github.com/lkotlarenko/Veil"
+Security = "https://github.com/lkotlarenko/Veil/security/policy"
+
+[dependency-groups]
+# requirements-dev.txt locks these with hashes. Regenerate it with:
+#   uv pip compile --group dev --universal --generate-hashes --python-version 3.11 -o requirements-dev.txt pyproject.toml
+dev = ["mypy", "pytest", "ruff"]
+
+[tool.setuptools]
+packages = ["veil_media"]
+py-modules = ["app"]
+
+[tool.setuptools.dynamic]
+# The only place the version is written.
+version = { attr = "veil_media.__version__" }
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "C4", "RUF", "PTH", "T10"]
+ignore = [
+  "E501",   # the formatter owns line length
+  "SIM105", # try/except/pass is often clearer in cleanup code
+  "RUF001", # titles from web pages really contain these characters
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106", "S310", "S603", "S607"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["app.py", "release_pack.py", "veil_media", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config"
+filterwarnings = ["error"]
+xfail_strict = true

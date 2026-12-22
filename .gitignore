@@ -1,0 +1,47 @@
+# --- Private data: must never be committed, printed or packaged ---
+sources.json
+sources.json.*
+auth.json
+auth.json.*
+local.path
+local.password
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+.state/
+.claude/settings.local.json
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# --- Node (developer tools only) ---
+node_modules/
+
+# --- Logs, temporary files and build output ---
+*.log
+*.tmp
+build/
+dist/
+*.tar.gz
+*.tgz
+*.zip
+*.sha256
+
+# --- Editors and operating systems ---
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

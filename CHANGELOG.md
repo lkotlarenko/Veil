@@ -1,0 +1,119 @@
+# Changelog
+
+## 0.9.25 — Foundation
+
+**Network use stays unsafe until 0.10.0. See [SECURITY.md](SECURITY.md).**
+
+### Changed
+- Veil is now licensed under AGPL-3.0-or-later.
+- Veil ships without online sources and starts with none. `sources.json` is created
+  on first start and is no longer part of the project or its releases.
+- Post APIs are selected with the `api` field instead of being tied to certain sites.
+- The Windows launcher stays on this computer, no longer turns on debug output, and
+  respects `--host` and `--port`.
+- Blur mode is remembered for each source.
+- Icons now come from Lucide, and the favicon is new.
+- `--open` opens Veil in the browser.
+
+### Fixed
+- Releases can no longer contain passwords, API keys, settings backups or Git data.
+- Sources added while Veil runs can be used in ZIP downloads.
+- Setup checks no longer fail because of missing files.
+- The temporary folder is correct on Windows and macOS.
+
+### For developers
+- Strict typing, linting, focused tests, CI on three systems and a workflow guard.
+
+## 0.9.24 — Maintainer documentation hand-off (documentation-only refresh)
+
+- Added a maintainer guide describing project goals, feature inventory, module ownership, runtime state, source mutation, Local mode, browser persistence, test strategy, limitations, and safe AI-agent workflow.
+- Added a configuration reference for `sources.json`, runtime flags, secrets, and implementation bounds.
+- Expanded source-management API documentation, including the current non-cancellable source-add job behavior.
+- Added maintainer/configuration references to the documentation index and required-file checks.
+
+
+## 0.9.24 — Mobile viewer refinements
+
+- Refined the touch viewer into an edge-to-edge media-first presentation for short landscape and portrait devices.
+- Landscape touch chrome now uses a single compact row so the search surface and viewer controls do not consume most of the video canvas.
+- Landscape video enters a compact cinema presentation when controls auto-hide, with a dedicated fullscreen route for true browser fullscreen when supported.
+- Fullscreen requests now try the viewer and document-root standards paths before WebKit-native video fullscreen, with an immersive fallback when the browser denies fullscreen.
+- Media taps always perform the expected play/pause action while briefly revealing controls.
+- Orientation and viewport changes briefly reveal controls and refit the media canvas without changing desktop behavior.
+- Restored and isolated the desktop UI visibility lifecycle after the mobile rework.
+
+## 0.9.23 — Mobile viewer rebuild
+
+- Rebuilt the touch viewer around a full-viewport media canvas instead of reserving layout space for desktop chrome.
+- Mobile video/image elements own the full touch canvas; aspect ratio is preserved by `object-fit: contain`.
+- Added a compact mobile toolbar, dedicated video HUD, safe-area-aware bottom actions, and mobile sheet behavior.
+- Added browser/PWA fullscreen metadata and synchronized native fullscreen events.
+
+## 0.9.22
+
+Source management hardening: client-side booru URL validation, asynchronous add jobs with per-source progress, and touch-safe long-press source removal. The Add Booru workflow never blocks the HTTP request thread while remote validation runs.
+
+## 0.9.18 — Source selector polish and reliable source removal
+
+- Reworked the landing-page source selector to use a constrained, scrollable source viewport so the footer never overlaps source cards.
+- Fixed source-name/meta layout so metadata stays on its own line.
+- Kept Add Booru as the first source-style card.
+- Source pins now use verified browser `localStorage` persistence and give a visible error if storage is unavailable.
+- Added clearer pinned-source treatment and an explicit `☆ pin · hold to remove` hint.
+- Reworked mobile/landscape landing layouts independently from desktop.
+- Hardened touch long-press handling by relying on pointer capture + pointer cancellation instead of `pointerleave`.
+- The 5-second destructive hold now shows a live countdown and prevents accidental cancellation from ordinary pointer movement.
+
+
+## 0.9.17
+
+### Source selector polish
+- Moved **Add Booru** into the source list as the first, source-shaped action so the landing page uses space more efficiently.
+- Added browser-local source pinning/favorites with a star control on each remote source.
+- Pinned remote sources are ordered at the top of the list, directly below Add Booru and before Local Files.
+- Source pin state is persisted in `localStorage` and automatically pruned when a source is removed.
+- Kept source removal as a separate long-press/context action; the star control never triggers source selection or removal.
+- Reworked the landing-page source layout to use a bounded internal scroll area and orientation-aware mobile layouts, preventing tall source lists from overflowing the landing card.
+- Preserved desktop source selection/open-in-new-tab behavior and all viewer/source runtime behavior.
+
+
+## 0.9.17
+
+- Added built-in booru source discovery, validation, atomic persistence, in-process registry reload, and source removal with a five-second hold confirmation.
+- Removed the need for a separate URL-list workflow; `sources.json` remains the canonical configuration file.
+
+
+All notable changes to Veil Media are recorded here. Entries describe user-visible behavior and important operational changes rather than internal commit history.
+
+## 0.9.15
+
+### Mobile viewer refresh
+
+- Reworked the touch layout around safe-area-aware, stable control regions.
+- Increased mobile hit targets and removed cramped desktop control assumptions from the touch layout.
+- Added a dedicated mobile video control rail with play/pause, mute, loop, seek, and time controls.
+- Added a large paused-video play affordance.
+- Tapping an active mobile video now toggles playback instead of only toggling viewer chrome.
+- Kept the video control rail and bottom viewer actions in separate vertical regions to prevent overlap.
+- Improved mobile search/action layout and touch-friendly dialogs.
+
+### Documentation reset
+
+- Rewrote the project documentation around the current architecture and feature set.
+- Removed obsolete historical implementation notes from operational documentation.
+- Removed legacy product branding from documentation.
+- Added clearer quickstart, API, Local mode, source configuration, hosting, security, development, and maintenance guidance.
+
+## 0.9.12
+
+- Local indexing became demand-driven instead of maintaining a permanent indexing loop.
+- Local state now distinguishes active indexing from the existence of additional files.
+- Local media loading uses bounded lifecycle handling and no longer performs the previous duplicate video probe path.
+
+## 0.9.11
+
+- Hardened Local media lifecycle handling and incremental indexing.
+
+## Earlier releases
+
+Earlier releases established the current source adapter, Local mode, saved-media storage, batch downloads, Windows launchers, client-side media caching, pagination safeguards, and security boundaries. Their detailed historical implementation notes are intentionally not reproduced in the current operational documentation.

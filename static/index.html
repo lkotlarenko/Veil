@@ -1,0 +1,188 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+     SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08090b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Minimal fullscreen media browser">
+<link id="app-favicon" rel="icon" href="./favicon.svg?v=__VEIL_VERSION__" type="image/svg+xml">
+<link rel="manifest" href="./manifest.webmanifest?v=__VEIL_VERSION__">
+<link rel="stylesheet" href="./app.css?v=__VEIL_VERSION__">
+<title>Veil Media</title>
+</head>
+<body class="landing-mode">
+<main id="app">
+  <section id="landing" class="landing" aria-label="Choose a media source">
+    <div class="landing-card">
+      <div class="landing-brand" aria-label="Veil Media">
+        <span class="landing-wordmark">VEIL</span>
+        <span class="landing-subtitle">MEDIA BROWSER</span>
+      </div>
+      <form id="source-selector" class="source-selector" autocomplete="off">
+        <div class="source-entry-wrap">
+          <span class="source-entry-mark" aria-hidden="true">⌕</span>
+          <input id="source-entry" name="source" type="text" placeholder="Enter a source…" spellcheck="false" autocapitalize="none" autocomplete="off" aria-label="Media source">
+          <button id="source-clear" class="source-clear" type="button" aria-label="Clear source">×</button>
+        </div>
+        <div id="source-options" class="source-options" aria-label="Available sources"></div>
+        <div id="source-error" class="source-error" role="alert" hidden></div>
+      </form>
+      <div class="landing-hint">Type a source name to begin.</div><div class="landing-credit">made with 🖤 by Elly · <a href="https://github.com/lkotlarenko/Veil" target="_blank" rel="noopener noreferrer">source code (AGPL-3.0)</a></div>
+    </div>
+  </section>
+
+  <header class="topbar" id="topbar" hidden>
+    <form id="search" class="searchbar" autocomplete="off">
+      <div id="search-main" class="searchbox search-main tag-editor" aria-label="Search tags">
+        <span class="search-mark" aria-hidden="true">⌕</span>
+        <div id="tag-chips" class="tag-chips" aria-label="Search tags"></div>
+        <input id="tag-entry" name="tags" placeholder="Search tags…" spellcheck="false" autocapitalize="none" autocomplete="off">
+        <button id="clear-search" class="clear-button" type="button" aria-label="Clear search">×</button>
+      </div>
+      <div id="avoid-wrap" class="searchbox avoid-box tag-editor avoid-editor" aria-label="Avoid tags">
+        <span class="search-mark avoid" aria-hidden="true">−</span>
+        <div id="avoid-chips" class="tag-chips avoid-chips" aria-label="Avoid tags"></div>
+        <input id="avoid-tags" name="avoid-tags" placeholder="Avoid tags…" spellcheck="false" autocapitalize="none" autocomplete="off">
+        <button id="clear-avoid" class="clear-button" type="button" aria-label="Clear avoid tags">×</button>
+      </div>
+      <button id="saved-bundle-download" class="soft-button saved-bundle" type="button" aria-label="Download all saved media" title="Download all saved media" hidden>↓ All saved</button><button id="saved-delete-all" class="soft-button saved-danger" type="button" aria-label="Delete all saved items from this source" title="Delete all saved items from this source" hidden>Delete all</button>
+      <button id="random-mode" class="soft-button" type="button" aria-pressed="false">Random</button>
+      <button id="search-submit" class="primary-button" type="submit">Search</button>
+    </form>
+    <nav class="top-actions" aria-label="Browser controls">
+      <button id="source-switch" class="local-return" type="button" aria-label="Change media source" title="Change media source">Veil</button>
+      <button id="save-pinned-search" class="icon-button" type="button" aria-label="Pin search" title="Pin search"><svg class="lucide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button>
+      <button id="pinned-searches" class="icon-button" type="button" aria-label="Pinned searches" title="Pinned searches">☰</button>
+      <button id="favorites-mode" class="icon-button" type="button" aria-label="Saved media" title="Saved media" aria-pressed="false">♡</button>
+      <button id="slideshow" class="icon-button" type="button" aria-label="Slideshow" title="Slideshow" aria-pressed="false">▶</button>
+      <button id="fullscreen" class="icon-button" type="button" aria-label="Fullscreen" title="Fullscreen">⛶</button>
+    </nav>
+  </header>
+
+  <section id="viewer" class="viewer" aria-label="Image viewer" hidden>
+    <div id="message" class="message">Choose a source to begin.</div>
+      <div id="saved-empty-state" class="saved-empty-state" hidden aria-live="polite">
+        <svg class="lucide saved-empty-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
+        <strong class="saved-empty-title">No saved media found</strong>
+        <span class="saved-empty-text">Save an image or video with the heart button, then open Saved media to find it here.</span>
+      </div>
+    <button id="prev" class="nav left" type="button" aria-label="Previous image"><span>‹</span></button>
+    <div id="media-stage" class="media-stage">
+      <div id="blur-overlay" class="blur-overlay" aria-hidden="true"></div>
+      <div id="media-loading-spinner" class="media-loading-spinner" aria-hidden="true"><span class="media-loading-ring"></span></div>
+      <img id="image-a" class="media-frame" alt="" draggable="false" decoding="async">
+      <img id="image-b" class="media-frame" alt="" draggable="false" decoding="async">
+      <video id="video-a" class="media-frame" playsinline muted preload="metadata"></video>
+      <video id="video-b" class="media-frame" playsinline muted preload="metadata"></video>
+    </div>
+    <button id="video-tap-toggle" class="video-tap-toggle" type="button" aria-label="Pause video" hidden><span aria-hidden="true">❚❚</span></button>
+    <div id="video-hud" class="video-hud" hidden>
+      <button id="video-play-toggle" class="video-control" type="button" aria-label="Pause video"><span aria-hidden="true">❚❚</span></button>
+      <button id="video-mute-toggle" class="video-control" type="button" aria-label="Unmute video"><span aria-hidden="true">🔇</span></button>
+      <button id="video-loop-toggle" class="video-control loop-control" type="button" aria-label="Loop off" aria-pressed="false">
+        <svg class="lucide" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg><span class="loop-dot" aria-hidden="true"></span>
+      </button>
+      <input id="video-volume" class="video-volume" type="range" min="0" max="1" step="0.02" value="1" aria-label="Video volume">
+      <input id="video-seek" class="video-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Seek video">
+      <div class="video-time"><span id="video-current-time">0:00</span><span>/</span><span id="video-duration">0:00</span></div>
+      <button id="video-fullscreen-toggle" class="video-control video-fullscreen-control" type="button" aria-label="Enter fullscreen" title="Fullscreen"><span aria-hidden="true">⛶</span></button>
+    </div>
+    <button id="next" class="nav right" type="button" aria-label="Next image"><span>›</span></button>
+
+    <div id="viewer-actions" class="viewer-actions">
+      <button id="zoom-reset" class="pill-button zoom-button" type="button" title="Reset zoom"><span aria-hidden="true">⌕</span> <span id="zoom-level">100%</span></button><button id="saved-transfer" class="pill-button saved-transfer" type="button" aria-label="Export saved items" title="Export saved items · right click or hold touch to import" hidden><span aria-hidden="true">⇅</span></button>
+      <button id="blur-mode" class="pill-button blur-button" type="button" aria-label="Toggle Blur mode" title="Blur mode" aria-pressed="false">β</button>
+      <button id="download" class="pill-button" type="button"><span aria-hidden="true">↓</span> Download</button>
+      <button id="view-tags" class="pill-button" type="button">Tags</button>
+      <button id="favorite" class="pill-button favorite-button" type="button" aria-pressed="false"><span class="favorite-icon">♡</span><span class="favorite-label">Save</span></button>
+    </div>
+
+    <div id="status" class="status" aria-live="polite">
+      <span id="status-spinner" class="status-spinner" hidden aria-hidden="true"><span class="spinner"></span></span>
+      <span id="status-dot" class="status-dot"></span>
+      <span id="status-text"></span>
+      <span id="counter"></span>
+    </div>
+    <div id="local-filename" class="local-filename" hidden></div>
+    <div id="hint" class="hint" aria-hidden="true">
+      <div id="keybind-list"></div>
+    </div>
+    <div class="progress"><span id="progress-bar"></span></div>
+  </section>
+
+  <div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="true"></div>
+  <div id="download-toast-root" class="download-toast-root" aria-live="polite" aria-atomic="true"></div>
+
+
+  <div id="add-booru-dialog" class="modal-backdrop" hidden>
+    <form id="add-booru-form" class="source-dialog" autocomplete="off">
+      <div class="source-dialog-head"><div><div class="slideshow-title">Add Booru</div><div class="source-dialog-subtitle">Paste one or more booru URLs, one per line.</div></div><button id="add-booru-close" class="icon-button source-dialog-close" type="button" aria-label="Close">×</button></div>
+      <textarea id="add-booru-input" rows="6" spellcheck="false" autocapitalize="none" autocomplete="off" placeholder="https://example.booru.org/
+https://another.example/"></textarea>
+      <div id="add-booru-results" class="source-dialog-results" aria-live="polite" hidden></div>
+      <div class="source-dialog-actions"><button id="add-booru-cancel" class="soft-button" type="button">Cancel</button><button id="add-booru-submit" class="primary-button" type="submit">Validate &amp; add</button></div>
+    </form>
+  </div>
+
+  <div id="remove-source-dialog" class="modal-backdrop" hidden>
+    <div class="danger-dialog source-remove-dialog" role="dialog" aria-modal="true" aria-labelledby="remove-source-title">
+      <div id="remove-source-title" class="slideshow-title">Remove source?</div>
+      <div id="remove-source-name" class="source-remove-name"></div>
+      <p class="danger-dialog-text">Are you sure you want to remove this source? This action is irreversible.</p>
+      <button id="remove-source-hold" class="danger-hold" type="button">Hold to remove · 5s</button>
+      <div class="danger-hold-progress" aria-hidden="true"><span id="remove-source-progress"></span></div>
+      <button id="remove-source-cancel" class="soft-button danger-cancel" type="button">Cancel</button>
+    </div>
+  </div>
+  <div id="slideshow-dialog" class="modal-backdrop" hidden>
+    <form id="slideshow-form" class="slideshow-dialog" autocomplete="off">
+      <div class="slideshow-title">Slideshow</div>
+      <label class="slideshow-field"><span>Interval</span><select id="slideshow-interval"><option value="3">3 seconds</option><option value="5" selected>5 seconds</option><option value="8">8 seconds</option><option value="12">12 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option></select></label>
+      <div class="slideshow-actions"><button id="slideshow-cancel" class="soft-button" type="button">Cancel</button><button id="slideshow-start" class="primary-button" type="submit">Start</button></div>
+    </form>
+  </div>
+
+  <div id="blur-dialog" class="modal-backdrop" hidden>
+    <form id="blur-form" class="slideshow-dialog" autocomplete="off">
+      <div class="slideshow-title">Blur Mode</div>
+      <label class="slideshow-field"><span>Blur</span><div class="blur-range-wrap"><input id="blur-level" type="range" min="0" max="25" step="1" value="8"><output id="blur-level-value">8px</output></div></label>
+      <div class="slideshow-actions"><button id="blur-close" class="soft-button" type="button">Close</button><button id="blur-apply" class="primary-button" type="submit">Apply</button></div>
+    </form>
+  </div>
+
+  <button id="mobile-panel-backdrop" class="mobile-panel-backdrop" type="button" aria-label="Close panel" hidden></button>
+
+  <aside id="tag-panel" class="side-panel" aria-hidden="true">
+    <div class="panel-head"><div><strong>Tags</strong><span id="tag-count"></span></div><button id="close-tags" type="button" aria-label="Close tags">×</button></div>
+    <div id="tag-list" class="tag-list"></div>
+    <div class="tag-help">− adds to Avoid and moves back one image · + adds to Search input only.</div>
+  </aside>
+
+  <aside id="search-panel" class="side-panel" aria-hidden="true">
+    <div class="panel-head"><div><strong>Pinned searches</strong><span id="pinned-search-count"></span></div><button id="close-pinned-searches" type="button" aria-label="Close pinned searches">×</button></div>
+    <div id="pinned-search-list" class="pinned-search-list"></div>
+    <div class="panel-foot">Pinned locally in this browser.</div>
+  </aside>
+
+  <div id="saved-delete-dialog" class="modal-backdrop" hidden><div class="danger-dialog" role="dialog" aria-modal="true" aria-labelledby="saved-delete-title"><div id="saved-delete-title" class="slideshow-title">Delete all saved items?</div><p class="danger-dialog-text">Are you sure? This action is irreversible.</p><button id="saved-delete-hold" class="danger-hold" type="button">I understand (hold)</button><div class="danger-hold-progress" aria-hidden="true"><span id="saved-delete-progress"></span></div><button id="saved-delete-cancel" class="soft-button danger-cancel" type="button">Cancel</button></div></div>
+
+  <div id="saved-import-dialog" class="modal-backdrop" hidden><form id="saved-import-form" class="slideshow-dialog" autocomplete="off"><div class="slideshow-title">Import saved items</div><label class="slideshow-field"><span>Paste exported data</span><textarea id="saved-import-input" rows="8" spellcheck="false" autocomplete="off" placeholder="Paste your Veil saved-items export here…"></textarea></label><div id="saved-import-status" class="saved-import-status" hidden></div><div class="slideshow-actions"><button id="saved-import-cancel" class="soft-button" type="button">Cancel</button><button id="saved-import-verify" class="primary-button" type="submit">Verify</button></div></form></div>
+
+  <div id="password-dialog" class="modal-backdrop" hidden>
+    <form id="password-form" class="password-dialog" autocomplete="off">
+      <input id="local-password" type="password" autocomplete="current-password" spellcheck="false" placeholder="Local password" aria-label="Local password">
+      <div id="password-error" class="password-error" hidden></div>
+      <button id="password-close" class="password-cancel" type="button" aria-label="Cancel">×</button>
+      <button class="primary-button password-submit" type="submit" aria-label="Unlock">→</button>
+    </form>
+  </div>
+</main>
+<script src="./config.js?v=__VEIL_VERSION__"></script>
+<script src="./app.js?v=__VEIL_VERSION__" defer></script>
+</body>
+</html>
