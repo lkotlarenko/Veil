@@ -195,6 +195,8 @@ def main(launcher: Path, update: Path, uninstall: bool) -> None:
             installed.restart()
             step(f"The new version answers after {time.monotonic() - started:.1f} seconds")
             assert installed.version() == good
+            # The launcher notes this as soon as the new version answers, so a moment after us.
+            wait_for(lambda: shown(installed.browser)["notice"], PATIENCE)
             assert shown(installed.browser)["notice"] == {"kind": "updated", "version": good}
             program = installed.versions.updates / good / PROGRAM
             subprocess.run([program, WARM_UP], check=True, timeout=PATIENCE)
