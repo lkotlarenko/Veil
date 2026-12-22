@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from veil.core.errors import Problem
 from veil.core.media.ffmpeg import FFmpeg, Info, threads
+from veil.core.media.pictures import PICTURE_FORMATS, PictureFormat
 
 COPIED = "Only the wrapping was changed, so nothing was lost."
 
@@ -16,10 +17,10 @@ COPIED = "Only the wrapping was changed, so nothing was lost."
 class Format:
     name: str
     help: str
-    quality: int = 0  # Of a picture.
 
 
-FORMATS = {
+FORMATS: dict[str, Format | PictureFormat] = {
+    **PICTURE_FORMATS,
     "mp4": Format("MP4", "Plays almost everywhere. The best choice for phones, TVs and messages."),
     "webm": Format("WebM", "A free format for websites. Small files, but it takes much longer to make."),
     "mkv": Format("MKV", "Keeps picture and sound exactly as they are. For video players on computers."),
@@ -28,16 +29,12 @@ FORMATS = {
     "opus": Format("Opus", "The smallest files with good sound. For newer devices."),
     "flac": Format("FLAC", "Keeps every detail of the sound. Large files."),
     "wav": Format("WAV", "Not compressed at all. For editing sound. Very large files."),
-    "jpg": Format("JPG", "Opens everywhere. The best choice for photos.", 92),
-    "png": Format("PNG", "Keeps every detail and see-through parts. Good for drawings and screenshots.", 100),
-    "webp": Format("WebP", "Smaller than JPG, and can be see-through. Opens in every browser.", 88),
-    "avif": Format("AVIF", "The smallest files. For new browsers and phones.", 70),
 }
 _SOUND = ("mp3", "m4a", "opus", "flac", "wav")
 BY_KIND: dict[str, tuple[str, ...]] = {
     "video": ("mp4", "webm", "mkv", *_SOUND),
     "audio": _SOUND,
-    "image": ("jpg", "png", "webp", "avif"),
+    "image": tuple(PICTURE_FORMATS),
 }
 _SOUND_OPTIONS = {
     "mp3": ["-c:a", "libmp3lame", "-q:a", "2", "-ac", "2"],

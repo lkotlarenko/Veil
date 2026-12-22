@@ -14,7 +14,7 @@ from veil.core.errors import Problem
 from veil.core.inputs import InputFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.media.ffmpeg import FFmpeg
-from veil.core.media.pictures import PictureOptions, picture_workers, write_picture
+from veil.core.media.pictures import PICTURE_FORMATS, PictureOptions, picture_workers, write_picture
 from veil.core.media.work import FileTool, Made
 
 KINDS = ("image", "video", "audio")
@@ -83,13 +83,13 @@ class ConverterAddon(Addon):
     def _make(self, job: Job, file: InputFile, folder: Path, options: dict[str, Any],
               tell: Callable[[float], None]) -> Made:  # fmt: skip
         name = options["formats"][file.kind]
-        chosen = FORMATS[name]
         path = folder / f"result.{name}"
         if file.kind == "image":
             data = write_picture(
                 self.pictures,
                 file.path,
-                PictureOptions(name, chosen.quality, keep_details=options["details"]),
+                PictureOptions(name, PICTURE_FORMATS[name].quality, keep_details=options["details"]),
+                job,
             )
             job.check(len(data))
             path.write_bytes(data)

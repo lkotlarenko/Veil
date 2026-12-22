@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import sys
 import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,11 @@ from veil.core.process import ProcessError, RunningProcess, passed_environment
 IDLE_SECONDS = 20.0
 MAX_TASKS = 500  # Then a new process starts, so that memory cannot grow forever.
 MAX_WAIT = 30.0
+OnStop = Callable[[Callable[[], None]], Callable[[], None]]
+
+
+def _nothing() -> None:
+    pass
 
 
 class WorkerCrash(RuntimeError):
@@ -45,6 +51,9 @@ class _Worker:
         finally:
             guard.cancel()
 
+    def stop(self) -> None:
+        self._process.stop()
+
     def close(self) -> None:
         self._process.close()
 
@@ -61,8 +70,13 @@ class WorkerPool:
         self._timer: threading.Timer | None = None
         self._closed = False
 
-    def ask(self, task: dict[str, Any], *, timeout: float, limit: int) -> bytes:
-        """Return the answer of a helper. Raises WorkerCrash if this task broke it."""
+    def ask(
+        self, task: dict[str, Any], *, timeout: float, limit: int, on_stop: OnStop = lambda stop: _nothing
+    ) -> bytes:
+        """Return the answer of a helper. Raises WorkerCrash if this task broke it.
+
+        ``on_stop`` is ``Job.on_stop``. It lets a job end the helper in the middle of its work.
+        """
         if not self._places.acquire(timeout=MAX_WAIT):
             raise Problem("Veil is busy. Please try again.", status=503)
         try:
@@ -76,11 +90,13 @@ class WorkerPool:
                 except ProcessError as exc:
                     raise Problem(str(exc), status=503) from exc
             good = False
+            withdraw = on_stop(worker.stop)
             try:
                 answer = worker.ask(task, timeout, limit)
                 good = True
                 return answer
             finally:
+                withdraw()
                 self._put_back(worker, good)
         finally:
             self._places.release()

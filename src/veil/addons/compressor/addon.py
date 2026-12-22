@@ -135,7 +135,7 @@ class CompressorAddon(Addon):
                 raise NotNeeded(SMALL_ALREADY)
             limit = min(limit, options["target"] * MEGABYTE)
         if file.kind == "image":
-            data = self._picture(file, options)
+            data = self._picture(file, options, job)
             if len(data) > limit:
                 raise NotNeeded(SMALL_ALREADY)
             path = folder / "result"
@@ -159,7 +159,7 @@ class CompressorAddon(Addon):
         self.ffmpeg.check_result(job, path, info.duration)
         return Made(path, path.suffix)
 
-    def _picture(self, file: InputFile, options: dict[str, Any]) -> bytes:
+    def _picture(self, file: InputFile, options: dict[str, Any], job: Job | None = None) -> bytes:
         """JPG for photos, WebP for everything that may be see-through."""
         preset = PRESETS.get(options["preset"], PRESETS["high"])
         ending = Path(file.name).suffix.lower()
@@ -170,6 +170,7 @@ class CompressorAddon(Addon):
                 "jpg" if photo else "webp", preset.quality, preset.edge, keep_details=options["details"],
                 limit=options["target"] * MEGABYTE if options["preset"] == "target" else 0,
             ),
+            job,
         )  # fmt: skip
 
     @staticmethod

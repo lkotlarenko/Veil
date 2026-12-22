@@ -4,16 +4,20 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
+from typing import Any
 
 from veil.core.errors import Problem
+from veil.core.jobs import Job
+from veil.core.media.picture_worker import MAX_ANSWER
 from veil.core.workers import WorkerCrash, WorkerPool
 
 SCRIPT = Path(__file__).resolve().with_name("picture_worker.py")
 MEMORY = 3 * 1024**3
 TIMEOUT = 180.0
-MAX_RESULT = 256 * 1024**2
 _PROBLEMS = {
     b"?moving": "Moving pictures cannot be changed yet.",
     b"?large": "This picture is too large for this format.",
@@ -21,8 +25,26 @@ _PROBLEMS = {
 }
 
 
-def picture_workers(parallel: int, memory: int = MEMORY) -> WorkerPool:
-    return WorkerPool(SCRIPT, parallel=parallel, memory=memory)
+@dataclass(frozen=True)
+class PictureFormat:
+    name: str
+    help: str
+    quality: int
+
+
+# What Veil writes. The keys are the endings.
+PICTURE_FORMATS = {
+    "jpg": PictureFormat("JPG", "Opens everywhere. The best choice for photos.", 92),
+    "png": PictureFormat(
+        "PNG", "Keeps every detail and see-through parts. Good for drawings and screenshots.", 100
+    ),
+    "webp": PictureFormat("WebP", "Smaller than JPG, and can be see-through. Opens in every browser.", 88),
+    "avif": PictureFormat("AVIF", "The smallest files. For new browsers and phones.", 70),
+}
+
+
+def picture_workers(parallel: int, memory: int = MEMORY, script: Path = SCRIPT) -> WorkerPool:
+    return WorkerPool(script, parallel=parallel, memory=memory)
 
 
 @dataclass(frozen=True)
@@ -39,15 +61,33 @@ class PictureOptions:
     keep_details: bool = True
 
 
-def write_picture(pool: WorkerPool, path: Path, options: PictureOptions) -> bytes:
+def ask_for_picture(
+    pool: WorkerPool,
+    task: dict[str, Any],
+    job: Job | None = None,
+    timeout: float = TIMEOUT,
+    problems: Mapping[bytes, str] = MappingProxyType({}),
+) -> bytes:
+    """Return what a helper made, or explain why it could not. Stopping the job stops the helper."""
+    try:
+        if job is None:
+            data = pool.ask(task, timeout=timeout, limit=MAX_ANSWER)
+        else:
+            data = pool.ask(task, timeout=timeout, limit=MAX_ANSWER, on_stop=job.on_stop)
+    except WorkerCrash:
+        data = b""
+    if job is not None:
+        job.check()
+    if not data or data[:1] == b"?":
+        raise Problem(
+            {**_PROBLEMS, **problems}.get(data, "This picture could not be read. It may be damaged.")
+        )
+    return data
+
+
+def write_picture(pool: WorkerPool, path: Path, options: PictureOptions, job: Job | None = None) -> bytes:
     task = {
         "do": "write", "path": str(path), "format": options.format, "quality": options.quality,
         "edge": options.edge, "limit": options.limit, "details": options.keep_details,
     }  # fmt: skip
-    try:
-        data = pool.ask(task, timeout=TIMEOUT, limit=MAX_RESULT)
-    except WorkerCrash:
-        data = b""
-    if not data or data[:1] == b"?":
-        raise Problem(_PROBLEMS.get(data, "This picture could not be read. It may be damaged."))
-    return data
+    return ask_for_picture(pool, task, job)

@@ -13,12 +13,14 @@ import json
 import os
 import sys
 import warnings
+from collections.abc import Callable
 from typing import Any
 
-from PIL import Image, ImageOps
+from PIL import ExifTags, Image, ImageOps
 
 FORMATS = ["JPEG", "PNG", "GIF", "WEBP", "BMP", "AVIF"]
 MAX_PIXELS = 120_000_000
+MAX_ANSWER = 256 * 1024**2
 MAX_PROFILE = 16 * 1024
 MAX_KEPT_PROFILE = 1024 * 1024
 SMALLEST_EDGE = 320
@@ -101,33 +103,67 @@ def fit(picture: Image.Image, edge: int) -> Image.Image:
     return picture.resize(size, Image.Resampling.LANCZOS)
 
 
-def write(path: str, name: str, quality: int, edge: int, limit: int, details: bool) -> bytes:
-    """Return the picture in another format or size, turned the right way up."""
-    form, may_see_through, longest = WRITERS[name]
+def on_paper(picture: Image.Image) -> Image.Image:
+    """Put a see-through picture on white, for formats that cannot be see-through."""
+    if picture.mode != "RGBA":
+        return picture
+    paper = Image.new("RGB", picture.size, "white")
+    paper.paste(picture, mask=picture.getchannel("A"))
+    return paper
+
+
+def details_of(picture: Image.Image, changed: bool) -> bytes:
+    """Return the EXIF details. A changed picture loses parts that show or describe the old one."""
+    exif = picture.getexif()
+    if changed:
+        exif.get_ifd(ExifTags.IFD.IFD1).clear()  # A small picture of the original, before it was cropped.
+        inner = exif.get_ifd(ExifTags.IFD.Exif)
+        for tag in (ExifTags.Base.MakerNote, ExifTags.Base.ExifImageWidth, ExifTags.Base.ExifImageHeight):
+            inner.pop(tag, None)
+        for tag in (ExifTags.Base.ImageWidth, ExifTags.Base.ImageLength):
+            exif.pop(tag, None)
+    return exif.tobytes() if exif else b""
+
+
+def open_upright(path: str, edge: int = 0, *, details: bool = False, changed: bool = False
+                 ) -> tuple[Image.Image, tuple[int, int], dict[str, Any]]:  # fmt: skip
+    """Open a picture the right way up, as RGB or RGBA.
+
+    With ``edge``, the longer side gets at most that long. Return the picture, its full
+    size and what belongs into the new file: the colour profile and the details.
+    """
     descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0))
     with os.fdopen(descriptor, "rb") as file, Image.open(file, formats=FORMATS) as image:
         if image.size[0] * image.size[1] > MAX_PIXELS:
             raise Refused("large")
         if getattr(image, "n_frames", 1) > 1 and image.format != "HEIF":
             raise Refused("moving")
+        full = image.size
+        if edge:
+            scale = min(1.0, edge / max(full))
+            image.draft("RGB", (round(full[0] * scale) * 2, round(full[1] * scale) * 2))
         profile = image.info.get("icc_profile") or b""
         turned = ImageOps.exif_transpose(image)
         extra: dict[str, Any] = {}
         if 0 < len(profile) <= MAX_KEPT_PROFILE and turned.mode != "CMYK":
             extra["icc_profile"] = profile
-        exif = turned.getexif() if details else None
-        if exif:
-            extra["exif"] = exif.tobytes()
+        if turned.size != image.size and turned.size == image.size[::-1]:
+            full = full[::-1]
+        if details and (kept := details_of(turned, changed)):
+            extra["exif"] = kept
         if turned.mode.startswith("I;16"):
             turned = turned.point(lambda value: value / 256).convert("L")
         see_through = turned.mode in {"RGBA", "LA", "PA", "La", "RGBa"} or "transparency" in turned.info
         picture = turned.convert("RGBA" if see_through else "RGB")
-        if see_through and not may_see_through:
-            paper = Image.new("RGB", picture.size, "white")
-            paper.paste(picture, mask=picture.getchannel("A"))
-            picture = paper
     picture.info.clear()  # Nothing else goes into the new file.
-    picture = fit(picture, edge)
+    return fit(picture, edge), full, extra
+
+
+def write(path: str, name: str, quality: int, edge: int, limit: int, details: bool) -> bytes:
+    """Return the picture in another format or size, turned the right way up."""
+    form, may_see_through, longest = WRITERS[name]
+    picture, _full, extra = open_upright(path, details=details)
+    picture = fit(picture if may_see_through else on_paper(picture), edge)
     if max(picture.size) > longest:
         raise Refused("large")
     data = encode(picture, form, quality, extra)
@@ -151,7 +187,8 @@ def do(task: dict[str, Any]) -> bytes:
     return shrink(task["path"], int(task["edge"]), bool(task["square"]))
 
 
-def main() -> None:
+def serve(do: Callable[[dict[str, Any]], bytes]) -> None:
+    """Answer questions until there are no more."""
     try:
         import pillow_heif
 
@@ -170,9 +207,11 @@ def main() -> None:
             answer = f"?{exc}".encode()
         except (Exception, MemoryError):  # The file is broken. The parent only needs to know that.
             answer = b""
+        if len(answer) > MAX_ANSWER:
+            answer = b"?large"
         sys.stdout.buffer.write(len(answer).to_bytes(4, "big") + answer)
         sys.stdout.buffer.flush()
 
 
 if __name__ == "__main__":
-    main()
+    serve(do)
