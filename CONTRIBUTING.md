@@ -37,6 +37,17 @@ pip install --require-hashes -r requirements-ui.txt
 playwright install --only-shell chromium
 ```
 
+To build an installer, use a separate environment with `requirements-build.txt`:
+
+```bash
+python scripts/build_app.py dist
+python scripts/build_installer.py dist update deb appimage
+```
+
+On Windows, the last words are `update setup`, on macOS `update dmg`. The setup needs
+[Inno Setup 6](https://jrsoftware.org/isinfo.php). `python -m tests.installed` then tries the result. Making a
+release is explained in [docs/SIGNING_AND_RELEASES.md](docs/SIGNING_AND_RELEASES.md).
+
 - Start a bug fix with a test that fails.
 - Test behaviour, not the text of the source code.
 - Tests may not contact other machines. The test setup blocks it.

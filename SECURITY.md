@@ -48,6 +48,10 @@ Until a device trusts that certificate, its browser shows a warning.
 | Access to files outside your folders | Clients only send numbers and random ids. Real paths never leave Veil, and links that leave a folder are refused |
 | Saving files into your folders | Only into folders you chose for the Gallery, in a folder with the name of the source. Links that lead elsewhere are refused. A file is written under a temporary name, must begin like a picture or video, and never replaces another one |
 | A changed or fake download of FFmpeg, yt-dlp or Deno | Veil only fetches these programs when you click **Set up**. The address and SHA-256 of each one are part of Veil. Anything else is deleted before it is unpacked or started |
+| Fake or changed updates | Every update needs a valid Ed25519 signature of a key that is part of Veil, over a list with the exact size and SHA-256 of each file. Veil checks it before it reads the list, and only fetches from the release pages of Veil and yt-dlp. The private key is not on any build computer: signing needs an approval by hand |
+| Old updates offered again | Every list has a number that only goes up and a last day. A signature for Veil cannot be used for yt-dlp, or the other way round |
+| Harmful archives in an update | Paths that leave the folder, links, double names and more data than announced are refused. An update goes into a folder of its own and never over the version that runs |
+| Updates that do not work | The new version gets one try of 30 seconds, with a copy of your data kept aside. If it does not answer, Veil returns to the old version and data and never tries that version again by itself |
 | Broken or hostile pictures in your folders | Pictures are read in separate processes with limits for time, memory and size, which cannot write files on Linux and macOS |
 | Harmful edits, presets or watermarks | Every edit is checked against a fixed list of names and limits. A watermark is short plain text, or a picture named by a reference that Veil looks up again, never by a path. Text only ever becomes pixels. Drawing happens in the separate processes for pictures |
 | Sharing a place by accident | The Image Editor leaves out location, camera and date unless you switch that off |
@@ -72,4 +76,9 @@ Until a device trusts that certificate, its browser shows a warning.
   with your user account, so a fault in an image library could still read your files.
 - A fault in Python, yt-dlp, FFmpeg or Deno themselves. Veil takes away what they do not need, but
   they run with your user account. This is not a full sandbox.
+- Without a paid signature from Microsoft and Apple, your system cannot tell who made the installer. Only
+  fetch it from the release page. `SHA256SUMS.txt` and the
+  [proof of origin](docs/SIGNING_AND_RELEASES.md#make-a-release) let you check a file.
+- Other programs that run as you can change an installed Veil, like every program that is installed
+  without an administrator.
 - Sources see your IP address and what you search for. Veil is not a VPN.

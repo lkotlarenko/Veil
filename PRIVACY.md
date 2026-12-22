@@ -17,6 +17,10 @@ from it. The owner password is only used by your own copy of Veil.
 - Files you upload to a tool are kept in a private folder for up to a day.
 - The certificate you can download contains no personal data.
 - QR codes for other devices are drawn on your computer. No other service sees them.
+- Before an update, Veil keeps one copy of its own data, for the case that the new version does not
+  work. Your pictures and videos are not part of it.
+- **Uninstall Veil** asks whether to delete all of this. With **keep my data**, only
+  Veil, its helper programs and the cache are removed.
 - If Veil runs in the background, its messages are in a log file without addresses of
   devices, searches or passwords. Only the last two starts are kept.
 
@@ -42,3 +46,7 @@ of tasks on your computer, which holds the newest 64.
 If you set up FFmpeg, yt-dlp or Deno, Veil downloads it from GitHub, PyPI or
 ffmpeg.martin-riedl.de. That server sees your IP address and which program you fetch.
 Veil never looks for updates of these programs by itself.
+
+If you look for updates of Veil or yt-dlp, Veil asks GitHub. GitHub sees your IP address, but
+neither your version nor anything else about you. Veil only asks when you click, or once a day after you
+switched on **Look for updates once a day**. That is off by default.

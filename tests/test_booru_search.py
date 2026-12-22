@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from typing import Any
 
 import pytest
 
 from tests.helpers import GALLERY_THUMB, open_api_page, page_offset, thumb_html
 from veil.addons.booru.addon import BooruAddon
 from veil.addons.booru.search import WINDOW_PAGES, BooruSearch
+from veil.core.contract import Call
 
 Getter = Callable[[str, float, str], bytes]
 
@@ -167,3 +169,30 @@ def test_avoided_tags_start_a_new_list_and_can_be_undone(
     assert not state.feed.page(second["cursor"])["reset"], "the same tags change nothing"
     state.update_filters([], None)
     assert len(state.feed.items) == 5
+
+
+def test_a_new_filter_wins_over_a_search_that_started_with_the_old_one(
+    booru: BooruAddon, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The page sends both at the same time, so the search may read the filter just before it changes."""
+    serve(booru, monkeypatch, "openapi", lambda url: open_api_page(url, 5))
+    state = manual_state(booru, monkeypatch)
+    source = {"source": "openapi"}
+    begin = state.start_search
+
+    def filter_changes_first(*arguments: Any, **options: Any) -> None:
+        booru.avoid(Call({**source, "tags": ["tag_1"]}, state=state))
+        begin(*arguments, **options)
+
+    monkeypatch.setattr(state, "start_search", filter_changes_first)
+    reply = booru.search(Call({**source, "tags": "cats"}, state=state))
+    assert (reply["count"], reply["hidden"]) == (4, 1)  # type: ignore[index]
+    assert not any("tag_1" in item["tags"] for item in reply["items"])  # type: ignore[index]
+
+    def rating_changes_first(*arguments: Any, **options: Any) -> None:
+        booru.set_rating(Call({"rating": "Only safe posts"}, state=state))
+        begin(*arguments, **options)
+
+    monkeypatch.setattr(state, "start_search", rating_changes_first)
+    booru.search(Call({**source, "tags": "cats"}, state=state))
+    assert state.ratings == frozenset({"safe"})

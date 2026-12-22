@@ -55,20 +55,28 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Added to the installers
+
+The installers contain the [runtime packages](#runtime-packages) and the parts below. The folder
+`licences` next to the program holds the full licence texts.
+
+| Part | Licence | In | Why |
+|---|---|---|---|
+| [Python 3.14](https://www.python.org) with OpenSSL, SQLite, zlib, libffi and others | PSF-2.0. The parts: Apache-2.0, public domain, Zlib, MIT | all | Runs Veil |
+| [PyInstaller](https://pyinstaller.org) start program | GPL-2.0-or-later with an exception for every licence | all | Starts Python |
+| [Inno Setup 6](https://jrsoftware.org/isinfo.php) setup and uninstall program | Inno Setup License | Windows | Installs and removes Veil |
+| [AppImage runtime 20251108](https://github.com/AppImage/type2-runtime) with squashfuse, libfuse, zstd, zlib and musl | MIT. The parts: BSD-2-Clause, LGPL-2.1, BSD-3-Clause, Zlib, MIT | AppImage | Opens the AppImage. `scripts/build_installer.py` compares its SHA-256 |
+
 ## Not included
 
-- **Runtime packages:** see the table. They are downloaded at the first start and are not
-  part of the repository or its release archive.
+- **Runtime packages:** see the table. They are part of the installers, but not of the repository or
+  its source archive. A copy that runs from source downloads them at the first start.
 - **Fonts:** none. The page asks for fonts already installed on the device.
 - **Favicon:** drawn for this project and covered by Veil's own licence.
 - **Developer tools:** pytest, mypy and Ruff (all MIT), Playwright (Apache-2.0) with the
   Chromium it downloads, TypeScript (Apache-2.0), and what they need. They are listed with
   hashes in `requirements-dev.txt`, `requirements-ui.txt` and `tests/types/package-lock.json`,
   are installed for development only and are never shipped with Veil.
-- **AppImage runtime 20251108:** the small program at the start of the AppImage, from
-  [AppImage/type2-runtime](https://github.com/AppImage/type2-runtime) (MIT). It contains
-  squashfuse (BSD-2-Clause), libfuse (LGPL-2.1), zstd (BSD-3-Clause), zlib and musl (MIT).
-  `scripts/build_installer.py` fetches it and compares its SHA-256.
 - **Build tool:** PyInstaller (GPL-2.0-or-later) with what it needs, listed with hashes in
   `requirements-build.txt`. Its licence has an exception that allows the small start program
   it adds to be shipped under any licence.

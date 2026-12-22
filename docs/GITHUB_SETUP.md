@@ -18,6 +18,17 @@ under `.github/` and are checked by `tests/test_workflow_security.py`.
 | Protect main | Default branch | No deletion or force push. Pull request with one approval. Required check `CI passed` | Repository admin |
 | Protect release tags | `v*` tags | No update or deletion | Nobody |
 
+## Environments
+
+**Settings → Environments**
+
+| Environment | Protection | Secret |
+|---|---|---|
+| `release-signing` | Approval by the owner. Only `main` and `v*` tags. No bypass for administrators | `VEIL_SIGNING_KEY` |
+| `installer-signing`, optional | Only `v*` tags | Those of SignPath and Apple |
+
+[SIGNING_AND_RELEASES.md](SIGNING_AND_RELEASES.md) explains both.
+
 ## Actions
 
 **Settings → Actions → General**
@@ -40,7 +51,8 @@ under `.github/` and are checked by `tests/test_workflow_security.py`.
 **Settings → General → Releases:** enable release immutability.
 
 `.github/workflows/release.yml` publishes a release for every tag `v*`. It stops if the tag,
-the version in `src/veil/__init__.py` and the notes in `CHANGELOG.md` do not agree. A
+the version in `src/veil/__init__.py` and the notes in `CHANGELOG.md` do not agree, if an installer
+fails its test, or if nobody approves the signature. A
 published release and its tag cannot be changed, so tag a commit only when CI has passed.
 Start the workflow by hand on `main` to test it without publishing.
 

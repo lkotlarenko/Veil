@@ -134,3 +134,14 @@ def test_event_data_is_not_put_into_shell_commands(workflow: str) -> None:
         assert "${{ github.event" not in command
         assert "${{ github.head_ref" not in command
         assert "${{ inputs." not in command and "${{ needs." not in command
+
+
+def test_a_job_that_calls_a_workflow_passes_on_the_rights_that_it_needs() -> None:
+    """GitHub refuses to start a whole workflow if a called job asks for more than its caller has."""
+    wanted = {
+        permission
+        for text in jobs_of(next(path for path in WORKFLOWS if path.name == "installers.yml")).values()
+        for permission in re.findall(r"^      ([\w-]+: read)\b", text, re.MULTILINE)
+    }
+    granted = set(re.findall(r"^      ([\w-]+: read)\b", job("release.yml", "installers"), re.MULTILINE))
+    assert wanted == granted == {"contents: read", "actions: read"}

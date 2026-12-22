@@ -26,6 +26,8 @@ export function createFeed({ load, changed }) {
   let run = 0;
   let pulling = false;
   let timer = 0;
+  let starting = false;
+  let outdated = false; // The filter changed while the first answer was under way.
 
   /** @param {Reply} reply */
   const take = reply => {
@@ -64,14 +66,19 @@ export function createFeed({ load, changed }) {
     start: async first => {
       run += 1;
       const mine = run;
-      pulling = true;
+      pulling = starting = true;
+      outdated = false;
       clearTimeout(timer);
       items = [];
       wanted = -1;
       Object.assign(state, { loading: true, error: '', exhausted: false, hidden: 0, total: 0 });
       changed(true);
       try {
-        const reply = await first;
+        let reply = await first;
+        while (mine === run && outdated) {
+          outdated = false;
+          reply = await load('', -1);
+        }
         if (mine !== run) return;
         take({ ...reply, reset: true });
       } catch (error) {
@@ -79,7 +86,7 @@ export function createFeed({ load, changed }) {
         Object.assign(state, { loading: false, exhausted: true, error: explain(error) });
         changed(true);
         return;
-      } finally { if (mine === run) pulling = false; }
+      } finally { if (mine === run) pulling = starting = false; }
       if (state.loading || (state.hidden && needsMore())) timer = setTimeout(pull, PAUSE);
     },
     /** Say that the item at this position will be shown soon. @param {number} position */
@@ -89,9 +96,16 @@ export function createFeed({ load, changed }) {
     },
     retry: () => { state.error = ''; void pull(); },
     /** Take over an answer to a changed filter. @param {Reply} reply */
-    replace: reply => { take({ ...reply, reset: true }); if (!items.length && needsMore()) void pull(); },
+    replace: reply => {
+      if (starting) { outdated = true; return; }
+      run += 1; // Answers that are still under way belong to the old filter.
+      pulling = false;
+      clearTimeout(timer);
+      take({ ...reply, reset: true });
+      if (state.loading || (!items.length && needsMore())) void pull();
+    },
     cursor: () => cursor,
-    stop: () => { run += 1; pulling = false; clearTimeout(timer); },
+    stop: () => { run += 1; pulling = starting = false; clearTimeout(timer); },
   };
 }
 /** @typedef {ReturnType<typeof createFeed>} Feed */

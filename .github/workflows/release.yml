@@ -54,6 +54,9 @@ jobs:
 
   installers:
     name: Installers
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/installers.yml
 
   # Describes the updates. A release without a trusted key stops here.

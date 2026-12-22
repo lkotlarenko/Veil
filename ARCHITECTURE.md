@@ -1,6 +1,6 @@
 # Architecture
 
-This describes Veil 0.13.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
+This describes Veil 0.16.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
 limits in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ## Overview
@@ -9,12 +9,15 @@ limits in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 scripts/
   start.py      sets up the packages, then starts Veil
   check.py      runs what CI runs
-  release_*.py  build the archive and the notes of a release
+  build_*.py    build the programs and installers
+  release_*.py, update_manifest.py, keygen_signing.py   what a release needs
+packaging/      what each system wants to know about an installed program
 src/veil/
   __main__.py   command line            app.py      puts everything together
   legacy.py     imports 0.10.0 data
   web/          HTTP and HTTPS, request checks, the page
-  addons/       gallery/   booru/       each with its own page in ui/
+  addons/       one folder for each addon, with its own page in ui/
+  desktop/      the launcher, the icon next to the clock, uninstalling
   core/         database, settings, jobs, events, programs, addon contract
   security/     login, secrets, certificates, files, internet access
 ```
@@ -37,6 +40,10 @@ addon, addons never import each other, and there are no import cycles.
 | `core/picker.py` | Choosing folders without showing real paths |
 | `core/workers.py` | Separate processes for risky work, ended after 20 idle seconds |
 | `core/startup.py` | Starting Veil with the user account |
+| `core/updates.py`, `core/versions.py`, `core/snapshot.py` | Fetching new versions, which one runs, a copy of the data |
+| `security/updates.py`, `security/trusted_keys.py` | Which updates are genuine |
+| `security/unpack.py` | The only way to open an archive |
+| `web/upkeep.py` | Updates, helper programs, restart and removal for the page |
 | `security/requests.py`, `security/auth.py` | Allowed `Host` and `Origin`, password, sessions |
 | `security/pairing.py`, `web/qr.py` | One-time codes for other devices, QR codes |
 | `security/outbound.py` | The only way to the internet |
@@ -158,7 +165,8 @@ If a job works on one long item, `job.progress(part=0.4)` says how much of it is
 `core/binaries.py` finds the programs that addons start. Veil's own copy comes first, because
 the owner asked for it, then a program of the system if it is new enough and knows the common
 formats. `core/binary_catalog.py` holds the address, size and SHA-256 of every download for six
-kinds of computers. An update is a change of that file in a new version of Veil.
+kinds of computers. A new version of Veil can change it. For yt-dlp, a signed manifest can name a
+newer file in between, see `core/signed_programs.py`. The version before stays as a way back.
 
 Setting up is a job: check the disk, download, compare, copy only the expected files out of
 the archive, start the program once, and rename the folder into place. Until the rename,
@@ -325,9 +333,52 @@ visible.
    stop working. Five wrong guesses also end the pairing, and guesses are slowed down
    like passwords.
 
+## Installed Veil
+
+```text
+launcher (Veil.exe, veil, Veil.app)      small, only replaced by an installer
+  versions/0.16.0/veil-app               one complete folder for each version
+  versions/0.17.0/veil-app
+state.json                               current, previous, pending, failed_versions
+```
+
+The launcher picks the version and becomes it. With a desktop, that process shows the icon and starts
+Veil itself as a child. Both talk in lines of JSON over the pipes between them, so there is
+nothing to poll and no further port. Without a desktop, only Veil itself runs. One lock in the
+data folder keeps a second copy from starting. That copy asks the first one to open the page.
+
+**An update** passes these steps. Each one can stop it, and the running version is never changed:
+
+1. Fetch the manifest and its signature. A trusted key must have signed the exact bytes for this
+   purpose. Only then is it read. Its version and number must be higher than before, and today
+   must lie between its two dates, with one day of tolerance for wrong clocks.
+2. Check the free space, then fetch the archive from exactly the address in the manifest, with
+   exactly its size and SHA-256.
+3. Unpack into a new private folder. Links, paths that lead elsewhere and double names are refused.
+   Rename the folder into place and note the version as `pending`.
+4. At the next start, the launcher copies the database, settings and certificates, writes
+   `trying` into the state and starts the new version.
+5. The new version has 30 seconds to bring the database up to date and answer `/api/health` with
+   the right version. Then it becomes `current`, and older ones than `previous` are deleted.
+6. Otherwise the launcher ends it, puts the data back, adds the version to `failed_versions` and
+   starts the old one, which shows a message. A state that still says `trying` at a start means that the try was cut
+   off, for example by a power cut, and counts as failed. So no version is ever tried in a loop.
+
+[docs/SIGNING_AND_RELEASES.md](docs/SIGNING_AND_RELEASES.md) explains the key and the workflows.
+
+| System | Versions of the installer | Updates and state |
+|---|---|---|
+| Windows | `%LOCALAPPDATA%\Programs\Veil\versions` | the same place |
+| macOS | inside `Veil.app`, whose signature must not change | `app` in the data folder |
+| Linux | `/usr/lib/veil/versions`, or inside the AppImage | `app` in the data folder |
+
+**Removing Veil** ends it, takes back the start at login and deletes only files that Veil made. The
+data goes only if the owner says so. The page offers this on the computer itself, never on a phone.
+
 ## Running in the background
 
-`core/startup.py` registers `python -m veil --background` for this user only. It is off by default.
+`core/startup.py` registers the launcher, or `python -m veil` without one, with `--background` for this
+user only. It is off by default.
 
 | System | Registration |
 |---|---|
@@ -335,22 +386,21 @@ visible.
 | macOS | `~/Library/LaunchAgents/io.github.lkotlarenko.veil.plist` |
 | Windows | `Veil.lnk` in the Startup folder of the user, a normal shortcut |
 
-Switching it off deletes the file. If Veil already runs, a second start does nothing.
-Without a window, messages go to `veil.log` in the log folder.
+Switching it off deletes the file. Without a window, messages go to `veil.log` in the log folder.
 
 ## Cost
 
-Measured on Linux with Python 3.14, as the median of 5 starts and 30 idle seconds:
+Measured on the same Linux computer with Python 3.14, as the median of 5 starts and 30 idle seconds:
 
-| | 0.10.0 | 0.11.0 | 0.12.0 | 0.13.0 |
-|---|---|---|---|---|
-| Start until the first answer | 127 ms | 379 ms | 421 ms | 427 ms |
-| Idle CPU time | 0 ms | 0 ms | 0 ms | 0 ms |
-| Idle wake-ups | 6 | 0 | 0 | 0 |
-| Idle memory (RSS) | 31 MB | 49 MB | 49 MB | 50 MB |
+| | 0.15.0 | 0.16.0 | Icon of 0.16.0 |
+|---|---|---|---|
+| Start until the first answer | 302 ms | 220 ms | 296 ms together, one start |
+| Idle CPU time | 0 ms | 0 ms | 0 ms |
+| Idle wake-ups | 0 | 0 | 0 |
+| Idle memory (RSS) | 44 MB | 44 MB | 27 MB more, 16 MB without shared parts |
 
-Since 0.11.0, extra start time and memory come from Starlette, Uvicorn and SQLite. The encryption
-library is only loaded when it is needed, which adds memory from then on.
+The encryption library and the ones for pictures are only loaded when they are needed, which adds
+memory from then on. An installed Veil takes 111 MB on the disk on Linux, and an update 35 MB to download.
 
 ## Tests
 
@@ -358,3 +408,7 @@ library is only loaded when it is needed, which adds memory from then on.
 the code. `tests/test_ui.py` uses the page in a real browser, also with a simulated
 gamepad alone. All tests use fake servers on this computer. The test setup blocks every
 other connection and never touches the real key store.
+
+`tests/test_signed_updates.py` attacks manifests, and `tests/test_launcher.py` starts versions that crash,
+hang or lie. `tests/installed.py` tries a finished installer on a real system: start, signed update,
+broken update with its way back, removal. The workflow **Installers** runs it on all three.

@@ -150,6 +150,8 @@ class BooruAddon(Addon):
             call.data.get("random_mode") is True,
             self._ratings(),
         )
+        with state.lock:  # The filters may have changed after they were read above.
+            state.update_filters(self.library.avoided(source), self._ratings())
         status = state.status()
         if not state.queue and status["error"]:
             raise SourceError(status["error"])
@@ -166,16 +168,19 @@ class BooruAddon(Addon):
         if not isinstance(tags, list):
             raise Problem("Enter the tags again.")
         clean = normalize_search_tags(",".join(map(str, tags)))
-        self.library.avoid(self.sources.client(call.text("source", 64)).source_id, clean)
-        return self._filter_again(call.state, clean)
+        source = self.sources.client(call.text("source", 64)).source_id
+        with call.state.lock:
+            self.library.avoid(source, clean)
+            return self._filter_again(call.state, clean)
 
     def _ratings(self) -> frozenset[str] | None:
         return RATING_FILTERS[self.context.settings.get("rating")]
 
     def set_rating(self, call: Call) -> Reply:
         """Remember which ratings to show, for all sources and devices."""
-        self.context.settings.set("rating", call.text("rating"))
-        return self._filter_again(call.state, sorted(call.state.avoid_tags))
+        with call.state.lock:
+            self.context.settings.set("rating", call.text("rating"))
+            return self._filter_again(call.state, sorted(call.state.avoid_tags))
 
     def _filter_again(self, state: BooruSearch, avoid: list[str]) -> Reply:
         state.update_filters(avoid, self._ratings())

@@ -58,8 +58,8 @@ def notes(changelog: str, tag: str) -> str:
     return (
         f"## What's Changed\n\n{headline}{text}\n\n"
         "## Install\n\n"
-        f"Download and unpack the archive below, then follow "
-        f"[Start]({REPOSITORY}/blob/v{match[1]}/README.md#start). "
+        f"Choose the file for your system in [Install]({REPOSITORY}/blob/v{match[1]}/README.md#install). "
+        "Veil itself uses the files that end with `update.zip` and `veil-release.json`. "
         "`SHA256SUMS.txt` holds the checksums of all files.\n"
     )
 

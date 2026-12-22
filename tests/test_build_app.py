@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import build_app
@@ -45,3 +46,17 @@ def test_a_further_path_in_such_a_file_is_still_refused(folder: Path) -> None:
     (folder / "other.pyd").write_bytes(PUBLISHED)
     with pytest.raises(SystemExit, match="contains a path"):
         build_app.refuse_private_paths(folder)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs links")
+def test_python_of_macos_becomes_one_plain_file(tmp_path: Path) -> None:
+    """Without its links, a framework is a folder that macOS refuses to sign."""
+    versions = tmp_path / "Python.framework" / "Versions"
+    (versions / "3.14").mkdir(parents=True)
+    (versions / "3.14" / "Python").write_bytes(b"code")
+    (versions / "Current").symlink_to("3.14")
+    (tmp_path / "Python.framework" / "Python").symlink_to("Versions/Current/Python")
+    (tmp_path / "Python").symlink_to("Python.framework/Versions/3.14/Python")
+    build_app.replace_links(tmp_path)
+    assert [path.name for path in tmp_path.rglob("*")] == ["Python"]
+    assert (tmp_path / "Python").read_bytes() == b"code" and not (tmp_path / "Python").is_symlink()

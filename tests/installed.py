@@ -11,6 +11,7 @@ installed launcher. All data is in a temporary folder.
 
 from __future__ import annotations
 
+import http.client
 import io
 import os
 import re
@@ -72,6 +73,13 @@ class Installed:
         except (OSError, ValueError):
             return False
 
+    def _logged_out(self) -> bool:
+        """Every start ends all logins, so this is another start than the one with our login."""
+        try:
+            return self.browser.get("/api/update").status == 401
+        except (OSError, ValueError, http.client.HTTPException):
+            return False
+
     def wait(self) -> None:
         wait_for(self.answers, PATIENCE)
 
@@ -85,8 +93,8 @@ class Installed:
 
     def restart(self) -> None:
         assert self.browser.post("/api/restart").status == 200
-        wait_for(lambda: not self.answers(), PATIENCE)
-        self.wait()
+        # The moment without an answer is easy to miss: Windows tries a refused connection again.
+        wait_for(self._logged_out, PATIENCE)
         self.login()
 
     def quit(self) -> None:

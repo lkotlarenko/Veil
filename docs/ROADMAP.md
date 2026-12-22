@@ -12,7 +12,7 @@ the [changelog](../CHANGELOG.md).
 | M3 Gallery and Booru Explorer | 0.13.0 | Several folders, index, thumbnails, fast grid, sorting, HEIC, source adapters, rating filter, save to a gallery folder | Done |
 | M4 Video addons | 0.14.0 | Video downloader, compressor, converter, one-click setup of ffmpeg and yt-dlp | Done |
 | M5 Image editor | 0.15.0 | Edits that never touch the original, presets, watermark, batch export | Done |
-| M6 Desktop app | 0.16.0 | Installers, tray icon, background service, updates, uninstall | A broken update recovers by itself on all three systems |
+| M6 Desktop app | 0.16.0 | Installers, tray icon, signed updates with a way back, uninstall | Done |
 | M7 Launch | 1.0.0 | Performance, accessibility, outside security review, documentation | No open serious findings |
 
 ## What the principles mean for each milestone
@@ -42,13 +42,21 @@ restarts, updates or uninstalls it. It also switches network access.
 | System | Installer |
 |---|---|
 | Windows | Folder build with Inno Setup |
-| macOS | `.app` in a `.dmg` |
-| Linux | AppImage and native package |
+| macOS | `.app` in a `.dmg`, for Apple silicon and Intel |
+| Linux | AppImage and `.deb` |
 
 Python and all libraries are included. No self-extracting single files, because virus
 scanners distrust them. Releases have `SHA256SUMS.txt`, build provenance and a signed
 update manifest. Signing with SignPath and Apple notarization can be switched on when
 the accounts exist.
 
-**M7.** People without technical knowledge test installing, pairing, updating and
-uninstalling on all three systems.
+**M7.** Four parts, in this order:
+
+1. *Real people and devices.* People without technical knowledge install, pair, update and
+   uninstall Veil on all three systems, with real phones, gamepads and a TV. What confuses them is
+   changed.
+2. *Accessibility.* A check with screen readers on each system, zoom of 200 % and reduced motion.
+3. *Outside security review.* Somebody who did not build Veil attacks the network, updates and
+   downloader. Every finding gets a test.
+4. *Launch.* Signatures of Windows and Apple if the accounts exist, final pictures and documents, a
+   week with a release candidate, then 1.0.0.

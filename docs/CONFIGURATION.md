@@ -16,7 +16,9 @@ The data folder holds `veil.db` with sources, saved items, settings, jobs and en
 the database from before an update. `vault.key` only exists where the system has no key
 store. Without the key store or that file, saved API keys cannot be read from a copy of
 the database and must be entered again. `programs` holds the programs that you set up under
-**Helper programs**, such as FFmpeg. You can remove them there.
+**Helper programs**, such as FFmpeg. You can remove them there. `app` holds what updates need: which
+version runs, a copy of the data from before the last update, and on macOS and Linux the updates
+themselves. On Windows, they are next to the program in `%LOCALAPPDATA%\Programs\Veil`.
 
 Set `VEIL_DATA_DIR` to keep everything in another folder. Set `VEIL_KEY_STORE=file` to
 use `vault.key` instead of the key store of the system.
@@ -47,12 +49,15 @@ Veil makes its own certificate. If you have one for your own domain, enter it un
 
 ## Command line
 
-All options are optional. Add them to `python scripts/start.py`.
+All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/start.py`.
 
 | Option | Default | Meaning |
 |---|---|---|
 | `--open`, `--no-open` | on with a desktop | Open Veil in the browser. With `--no-open`, the first start prints a setup code |
 | `--background` | off | Run without a window. The switch in the settings uses this |
+| `--headless` | off | For servers without a desktop: no icon and no browser |
+| `--tray`, `--no-tray` | on for an installed Veil with a desktop | The icon next to the clock |
+| `--quit` | – | End the Veil that runs. Only for an installed Veil |
 | `--data-dir` | – | Keep all data in this folder, like `VEIL_DATA_DIR` |
 | `--port` | `8765`, or the next free one | Port to listen on |
 | `--lan` | off | Allow other devices, whatever the switch in the settings says. Needs an owner password |
@@ -80,6 +85,8 @@ All options are optional. Add them to `python scripts/start.py`.
 | Video Downloader | 2 at a time, 8 GB and 6 hours each |
 | Uploads to Veil | 4 GiB each, 200 files and 8 GiB together. They are removed after a day |
 | Files of all jobs | 16 GiB together. 1 GiB of the disk always stays free |
+| Updates | 512 MB each, one at a time. Veil keeps the version before the running one |
+| Trying a new version | 30 seconds until it has to answer |
 | Codes for another device | One at a time, for 2 minutes and 5 wrong guesses |
 | Gallery | 32 folders and 200,000 files. 1 GB of previews. 120 megapixels for each picture |
 | Search | 2 pages ahead, 10,000 pages in total, 20 pages in a row that your filters hide |

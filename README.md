@@ -38,30 +38,34 @@ Everywhere in Veil:
 - **Made for the sofa, too.** Everything works with a gamepad alone, including typing.
 - **Light.** No CPU use while idle and about 50 MB of memory.
 
-## On the roadmap
+## Install
 
-| Version | Planned |
-|---|---|
-| 0.16.0 | Installers for Windows, macOS and Linux |
+Get the newest file from the [release page](https://github.com/lkotlarenko/Veil/releases/latest).
+It contains everything Veil needs.
 
-The details are in the [roadmap](docs/ROADMAP.md).
+| System | File | How |
+|---|---|---|
+| Windows 10 and 11 | `…-windows-x64-setup.exe` | Open it and follow the steps |
+| Mac with Apple silicon (M1 or newer) | `…-macos-arm64.dmg` | Open it and drag Veil into Applications |
+| Mac with an Intel processor | `…-macos-x64.dmg` | Open it and drag Veil into Applications |
+| Ubuntu, Debian, Mint | `…-linux-x64.deb` | Open it with the software manager |
+| Other Linux systems | `…-linux-x64.AppImage` | Allow it to run in the properties of the file, then open it |
 
-## Start
-
-You need Python 3.11 or newer. The first start needs the internet: Veil downloads the
-packages it uses into its own folder and checks them. Installers that contain everything
-are planned for 0.16.0.
-
-| System | Start |
-|---|---|
-| Windows | Open the folder `scripts` and double-click `start.py` |
-| Linux, macOS | Run `python3 scripts/start.py` in the folder of Veil |
+> [!NOTE]
+> Veil is new and has no paid signature from Microsoft or Apple yet, so your system asks once.
+> **Windows:** choose **More info**, then **Run anyway**. **Mac:** open Veil once, then choose
+> **Open Anyway** under **System Settings → Privacy & Security**. Only do this for a file from the
+> release page above.
 
 Veil opens in your browser and asks you to choose a password. If you forget it, choose
-**Forgot your password?** on the computer where Veil runs.
+**Forgot your password?** on the computer where Veil runs. The icon next to the clock opens,
+stops and restarts Veil. To start it together with your computer, switch on **Start
+automatically at login** there.
 
-To start Veil together with your computer, open **Settings** and switch on **Run Veil
-automatically in the background**. The same switch removes it again.
+**Updates** are under **Settings**. If a new version does not work, Veil goes back to the old one by itself.
+
+**To remove Veil,** choose **Uninstall Veil** in the menu of the icon. It asks whether to keep your
+settings. Your pictures and videos always stay.
 
 ## Use it on your phone, tablet or TV
 
@@ -87,9 +91,21 @@ your files. It only adds new ones when you choose **Save to a Gallery folder**. 
 
 ## Update from an older version
 
-Copy your old `sources.json` into the new folder before the first start. Veil takes over
-your sources, keys, folder and password once. It then removes the passwords and keys from
-the old file. After that, everything is changed inside Veil and the file is not used again.
+Install Veil like above. It takes over the data of version 0.11.0 and newer by itself, and you can
+delete the old folder. A `sources.json` from 0.10.0 or older is taken over if you first start
+[Veil from its source](#run-from-source) with that file in the folder.
+
+## Run from source
+
+You need Python 3.11 or newer. The first start downloads the packages Veil uses into its own
+folder and checks them. This copy does not update itself.
+
+| System | Start |
+|---|---|
+| Windows | Open the folder `scripts` and double-click `start.py` |
+| Linux, macOS | Run `python3 scripts/start.py` in the folder of Veil |
+
+The next step is version 1.0.0, see the [roadmap](docs/ROADMAP.md).
 
 ## Documentation
 
@@ -98,7 +114,8 @@ the old file. After that, everything is changed inside Veil and the file is not 
 | [Settings, folders and limits](docs/CONFIGURATION.md) | [Architecture, and how to add an addon](ARCHITECTURE.md) |
 | [Security](SECURITY.md), and how to report a problem | [Contributing](CONTRIBUTING.md) |
 | [Privacy](PRIVACY.md) | [Code of conduct](CODE_OF_CONDUCT.md) |
-| [Changelog](CHANGELOG.md) | [Software and icons from others](THIRD_PARTY_NOTICES.md) |
+| [Changelog](CHANGELOG.md) | [Signing and releases](docs/SIGNING_AND_RELEASES.md) |
+| | [Software and icons from others](THIRD_PARTY_NOTICES.md) |
 
 ## Licence
 

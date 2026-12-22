@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.16.0 — Veil as an app
+
+Veil is now a normal program: download, install, done. It updates itself when you want, goes back
+by itself if a new version does not work, and can be removed completely.
+
+### Added
+- **Installers** for Windows, macOS and Linux with everything Veil needs. Nobody needs Python or a
+  terminal any more. On Windows, no administrator is needed.
+- **An icon next to the clock** opens Veil, shows whether it runs and who can reach it, and starts,
+  stops or restarts it. It also connects a phone, looks for updates and removes Veil.
+- **Updates** with one click under **Settings**. Veil looks for new versions when you ask, or
+  once a day if you switch that on. Every update carries a digital signature, which Veil checks first.
+- **A way back:** Veil copies its data before an update. If the new version does not start or does
+  not answer, the old version and the data return, and Veil tells you what happened.
+- **Newer yt-dlp without a new Veil:** under **Helper programs**, Veil can look for a version that
+  passed all of its tests. The one before stays, and one click brings it back.
+- **Remove Veil** in the settings, the icon or your system. It asks whether to keep your settings
+  and saved items. Your pictures and videos are never touched.
+
+### Changed
+- Starting Veil a second time opens the one that already runs.
+- If another program uses the port of Veil, it takes the next free one and says so.
+- Running in the background can be switched on from the icon, too.
+
+### Fixed
+- A new tag to avoid in the Booru Explorer was sometimes ignored until the next search.
+
 ## 0.15.0 — Image Editor
 
 Edit one picture or up to 100 at once. Your originals always stay as they are, and the preview

@@ -18,9 +18,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-
 from veil.core.errors import Problem
 from veil.security.trusted_keys import RELEASES, YT_DLP, TrustedKey, key_id
 
@@ -86,6 +83,10 @@ def _refuse(code: str, message: str = "") -> UpdateRefused:
 
 def _signer(data: bytes, signature: bytes, domain: str, keys: Mapping[str, TrustedKey]) -> str:
     """Return the name of the trusted key that signed the bytes for this domain."""
+    # Only loaded when there is something to check, because it takes several MB of memory.
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
     if len(data) > MAX_MANIFEST or len(signature) > MAX_SIGNATURE:
         raise _refuse("format")
     try:

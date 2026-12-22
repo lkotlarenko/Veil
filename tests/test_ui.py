@@ -540,6 +540,40 @@ def test_looking_for_posts_that_are_not_hidden_can_go_on(open_page: OpenPage, we
     expect(page.locator(".tile")).to_have_count(10)
 
 
+LATE_ANSWERS = """
+async first => {
+  const { createFeed } = await import('/kit/feed.js');
+  const answer = (names, more) => ({ items: names, cursor: 'c', reset: false, more: false, loading: false, hidden: 0, ...more });
+  const waiting = [];
+  const seen = [];
+  const feed = createFeed({ load: () => new Promise(done => waiting.push(done)), changed: () => seen.push(...feed.items()) });
+  const pause = () => new Promise(done => setTimeout(done, 20));
+  if (first === 'search') {
+    let done;
+    void feed.start(new Promise(resolve => { done = resolve; }));
+    feed.replace(answer(['good']));   // The filter changed while the search was under way.
+    done(answer(['good', 'avoided']));
+    await pause();
+    waiting.shift()?.(answer(['good']));
+  } else {
+    await feed.start(Promise.resolve(answer(['good'])));
+    feed.need(0);
+    feed.replace(answer(['good']));   // The filter changed while more posts were under way.
+    waiting.shift()(answer(['avoided']));
+  }
+  await pause();
+  return { items: feed.items(), seen, loading: feed.state.loading };
+}
+"""
+
+
+@pytest.mark.parametrize("late", ["search", "more"])
+def test_a_late_answer_does_not_bring_hidden_posts_back(late: str, open_page: OpenPage) -> None:
+    result = open_page().evaluate(LATE_ANSWERS, late)
+    assert result["items"] == ["good"] and "avoided" not in result["seen"]
+    assert not result["loading"]
+
+
 def test_sources_are_added_and_removed(open_page: OpenPage) -> None:
     page = open_page("#/booru")
     page.get_by_role("button", name="Add a source").click()

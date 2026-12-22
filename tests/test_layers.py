@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import ast
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -91,3 +92,13 @@ def test_veil_itself_never_loads_an_image_library() -> None:
     )
     assert result.stdout.strip() == "[]"
     assert pictures.MAX_ANSWER == picture_worker.MAX_ANSWER  # Written twice for this reason.
+
+
+def test_a_start_loads_only_what_every_start_needs() -> None:
+    """These take several MB of memory, so they wait until somebody needs them."""
+    code = "import sys, veil.app, veil.__main__; print(*sys.modules)"
+    environment = {**os.environ, "PYTHONPATH": str(SOURCE.parent)}
+    result = subprocess.run(
+        [sys.executable, "-c", code], env=environment, capture_output=True, text=True, check=True
+    )
+    assert not {"cryptography", "PIL", "pillow_heif", "jeepney"} & set(result.stdout.split())
