@@ -3,6 +3,12 @@
 These settings protect the public repository. Workflow rules live in the files
 under `.github/` and are checked by `tests/test_workflow_security.py`.
 
+## Front page
+
+- **About:** one sentence, and topics that people search for.
+- **Settings → General → Features:** Issues on, Wiki and Projects off. The documents in this
+  repository take their place.
+
 ## Rulesets
 
 **Settings → Rules → Rulesets**

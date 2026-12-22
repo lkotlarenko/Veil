@@ -1,25 +1,39 @@
 # Veil
 
-Veil is a lightweight, self-hosted media toolbox. It runs on your computer and you
-use it from a browser.
+[![CI](https://github.com/lkotlarenko/Veil/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lkotlarenko/Veil/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/lkotlarenko/Veil?label=release)](https://github.com/lkotlarenko/Veil/releases/latest)
+[![Licence: AGPL-3.0-or-later](https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)
 
-## What it does today
+**A media toolbox that runs on your own computer.** Open it from any browser at home, on a
+phone, a tablet, a TV or the computer itself, and use it by touch, mouse, keyboard or gamepad.
+No account, no cloud, no tracking.
 
-Everything in Veil is an addon with its own page:
+## Available now
 
-- **Gallery:** view the pictures and videos in your folders. Veil never changes them.
-- **Booru Explorer:** search image boards that you add yourself, hide posts by their rating
-  and save posts into your Gallery. Veil ships with no sites.
+| Addon | What it does |
+|---|---|
+| **Gallery** | Shows the pictures and videos in your folders, also tens of thousands. Reads HEIC photos |
+| **Booru Explorer** | Searches image boards that you add yourself, filters by rating and saves posts into your Gallery. Veil ships with no sites |
 
-In all of them you can
+Everywhere in Veil:
 
-- save favourites, see them on all your devices and download them as a ZIP,
-- use touch, mouse, keyboard or only a gamepad, with an on-screen keyboard,
-- choose light or dark colours and blur pictures when somebody is watching.
+- **Private by default.** Only this computer can connect until you allow your Wi-Fi. Other
+  devices need your password or a code from you, and the connection is encrypted.
+- **Your files stay yours.** Veil never changes your pictures and videos.
+- **One place for all devices.** Favourites are shared and can be downloaded as a ZIP.
+- **Made for the sofa, too.** Everything works with a gamepad alone, including typing.
+- **Light.** No CPU use while idle and about 50 MB of memory.
 
-Only this computer can connect until you allow your Wi-Fi, and everybody needs your
-password or a code from you. A video downloader, compressor, converter and image editor
-are planned.
+## On the roadmap
+
+| Version | Planned |
+|---|---|
+| 0.14.0 | Video Downloader, Compressor and Converter |
+| 0.15.0 | Image editor for many pictures at once |
+| 0.16.0 | Installers for Windows, macOS and Linux |
+
+The details are in the [roadmap](docs/ROADMAP.md).
 
 ## Start
 
@@ -68,11 +82,12 @@ the old file. After that, everything is changed inside Veil and the file is not 
 
 ## Documentation
 
-- [Configuration](docs/CONFIGURATION.md)
-- [Architecture](ARCHITECTURE.md)
-- [Security](SECURITY.md) and [privacy](PRIVACY.md)
-- [Contributing](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md)
-- [Changelog](CHANGELOG.md)
+| For users | For developers |
+|---|---|
+| [Settings, folders and limits](docs/CONFIGURATION.md) | [Architecture, and how to add an addon](ARCHITECTURE.md) |
+| [Security](SECURITY.md), and how to report a problem | [Contributing](CONTRIBUTING.md) |
+| [Privacy](PRIVACY.md) | [Code of conduct](CODE_OF_CONDUCT.md) |
+| [Changelog](CHANGELOG.md) | [Software and icons from others](THIRD_PARTY_NOTICES.md) |
 
 ## Licence
 
