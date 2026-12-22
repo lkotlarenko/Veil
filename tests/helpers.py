@@ -17,10 +17,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
+from veil.addons.booru.client import SourceClient
+from veil.addons.booru.definition import SourceDefinition
 from veil.core.jobs import UNFINISHED, Job, JobEngine
 from veil.security.outbound import OutboundClient
-from veil.tools.booru.client import SourceClient
-from veil.tools.booru.definition import SourceDefinition
 
 PASSWORD = "correct-horse-ümlaut"
 PUBLIC_IP = "93.184.215.14"

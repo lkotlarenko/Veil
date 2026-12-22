@@ -1,0 +1,81 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// Live news from Veil. Only connected while the page is visible.
+
+import { api } from '../kit/api.js';
+
+/**
+ * @typedef {{ id: string, addon: string, kind: string, title: string, state: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled',
+ *   done: number, total: number, current: string, result: any, file: string, size: number, error: string, created: number, expires: number | null }} Job
+ */
+
+/** @type {Map<string, Job>} */
+export const jobs = new Map();
+const changes = new EventTarget();
+/** @type {EventSource | null} */
+let source = null;
+
+/**
+ * Run a function whenever something changes: "jobs", "paired" or "job:<id>".
+ * @param {string} kind
+ * @param {(detail: any) => void} handler
+ * @returns {() => void} stops it again
+ */
+export function onNews(kind, handler) {
+  const listener = (/** @type {Event} */ event) => handler(/** @type {CustomEvent} */ (event).detail);
+  changes.addEventListener(kind, listener);
+  return () => changes.removeEventListener(kind, listener);
+}
+
+/** @param {string} kind @param {any} [detail] */
+function tell(kind, detail) { changes.dispatchEvent(new CustomEvent(kind, { detail })); }
+
+/** @type {Record<Job['state'], number>} */
+const STAGE = { queued: 0, running: 1, succeeded: 2, failed: 2, cancelled: 2 };
+
+/** @param {Job} job */
+export function noteJob(job) {
+  const before = jobs.get(job.id)?.state;
+  // Answers and events overtake each other, so an older state may arrive late.
+  if (before && STAGE[before] > STAGE[job.state]) return;
+  jobs.set(job.id, job);
+  tell('jobs');
+  tell(`job:${job.id}`, job);
+  if (before && before !== job.state && isFinished(job)) tell('finished', job);
+}
+
+/** @param {Job} job */
+export function isFinished(job) { return !['queued', 'running'].includes(job.state); }
+
+async function loadJobs() {
+  const reply = await api('/api/jobs');
+  const known = new Set(reply.jobs.map((/** @type {Job} */ job) => job.id));
+  for (const id of jobs.keys()) if (!known.has(id)) jobs.delete(id);
+  reply.jobs.forEach(noteJob);
+  tell('jobs');
+}
+
+function connect() {
+  if (source || document.hidden) return;
+  source = new EventSource('/api/events');
+  source.addEventListener('hello', event => { if (!JSON.parse(event.data).complete) loadJobs().catch(() => {}); });
+  source.addEventListener('job', event => noteJob(JSON.parse(event.data)));
+  source.addEventListener('job-removed', event => { jobs.delete(JSON.parse(event.data).id); tell('jobs'); });
+  source.addEventListener('paired', event => tell('paired', JSON.parse(event.data)));
+  source.addEventListener('error', () => {
+    // The browser tries again by itself, except after an answer like "please log in".
+    if (source?.readyState === EventSource.CLOSED) { disconnect(); setTimeout(connect, 15000); }
+  });
+}
+
+function disconnect() {
+  source?.close();
+  source = null;
+}
+
+export function startEvents() {
+  document.addEventListener('visibilitychange', () => { if (document.hidden) disconnect(); else connect(); });
+  addEventListener('pagehide', disconnect);
+  addEventListener('pageshow', connect);
+  connect();
+}

@@ -5,7 +5,8 @@ architecture and quality, for people and AI tools alike.
 
 ## Set up
 
-You need Python 3.11 or newer. Node.js is optional and only checks JavaScript syntax.
+You need Python 3.11 or newer. Node.js is optional and only checks the
+types of the page.
 
 ```bash
 python3 -m venv .venv
@@ -15,8 +16,8 @@ pip install --require-hashes -r requirements-dev.txt
 
 On Windows, activate with `.venv\Scripts\activate`.
 
-To start your working copy, use `python app.py`. To add a tool, read
-[How to add a tool](ARCHITECTURE.md#how-to-add-a-tool).
+To start your working copy, use `python app.py`. To add an addon, read
+[How to add an addon](ARCHITECTURE.md#how-to-add-an-addon).
 
 ## Check your change
 
@@ -26,7 +27,14 @@ To start your working copy, use `python app.py`. To add a tool, read
 ruff check . && ruff format --check .
 mypy
 pytest
-for file in src/veil/web/static/*.js; do node --input-type=module --check < "$file"; done
+npm --prefix tests/types ci --ignore-scripts && npm --prefix tests/types run check
+```
+
+The tests in a real browser are skipped until you install one:
+
+```bash
+pip install --require-hashes -r requirements-ui.txt
+playwright install --only-shell chromium
 ```
 
 - Start a bug fix with a test that fails.

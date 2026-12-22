@@ -1,0 +1,8 @@
+{
+  "name": "veil-type-check",
+  "private": true,
+  "description": "Checks the types of the page. Nothing here is part of Veil.",
+  "license": "AGPL-3.0-or-later",
+  "scripts": { "check": "tsc -p ." },
+  "devDependencies": { "typescript": "7.1.2" }
+}

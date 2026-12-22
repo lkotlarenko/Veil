@@ -8,8 +8,8 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from tests.helpers import GALLERY_THUMB, make_client, thumb_html
-from veil.tools.booru.client import LISTING_CACHE_MAX
-from veil.tools.booru.definition import SourceError
+from veil.addons.booru.client import LISTING_CACHE_MAX
+from veil.addons.booru.definition import SourceError
 
 PAGE = thumb_html(9000, GALLERY_THUMB).encode()
 

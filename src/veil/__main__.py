@@ -9,7 +9,9 @@ import getpass
 import http.client
 import json
 import logging
+import os
 import signal
+import sys
 import webbrowser
 from pathlib import Path
 
@@ -17,6 +19,7 @@ from veil import __version__
 from veil.core.database import DatabaseError
 from veil.core.errors import Problem
 from veil.core.folders import Folders
+from veil.core.startup import BackgroundService, for_this_system, own_command
 from veil.security.auth import OwnerPassword, check_new_password
 from veil.security.redact import configure_logging
 from veil.security.requests import is_loopback
@@ -32,6 +35,10 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument(
         "--open", action=argparse.BooleanOptionalAction, default=False, help="open Veil in the browser"
     )
+    parser.add_argument(
+        "--background", action="store_true", help="run without a window, for automatic starts"
+    )
+    parser.add_argument("--data-dir", default="", metavar="FOLDER", help="keep all data in this folder")
     parser.add_argument("--port", type=int, default=0, help=f"port to listen on (default: {DEFAULT_PORT})")
     parser.add_argument("--lan", action="store_true", help="allow other devices on your network, over HTTPS")
     parser.add_argument("--host", default="", help="listen on this address only (other devices: add --lan)")
@@ -44,8 +51,8 @@ def parse_arguments() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def set_password() -> None:
-    owner = OwnerPassword(Folders.for_user().create().data, load=False)
+def set_password(folder: str) -> None:
+    owner = OwnerPassword(Folders.for_user(folder).create().data, load=False)
     password = getpass.getpass("New owner password: ")
     try:
         check_new_password(password)
@@ -64,6 +71,13 @@ def show_setup_code(code: str) -> None:
     )
 
 
+def write_to_log_file(path: Path) -> None:
+    """Without a window there is nowhere to print. Only the last two starts are kept."""
+    if path.exists():
+        path.replace(path.with_suffix(".old.log"))
+    sys.stdout = sys.stderr = path.open("w", encoding="utf-8", buffering=1)
+
+
 def is_veil(port: int) -> bool:
     """Tell whether another Veil of this computer already answers on the port."""
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
@@ -78,9 +92,12 @@ def is_veil(port: int) -> bool:
 
 def main() -> None:
     args = parse_arguments()
+    if args.background:
+        write_to_log_file(Folders.for_user(args.data_dir).create().logs / "veil.log")
+        args.open = False
     configure_logging(args.debug)
     if args.set_password:
-        set_password()
+        set_password(args.data_dir)
         return
     host = "127.0.0.1" if args.host == "localhost" else args.host
     if args.lan and not host:
@@ -88,9 +105,10 @@ def main() -> None:
     if host and not is_loopback(host) and not args.lan:
         raise SystemExit("Other devices can reach this address. Add --lan if you want that.")
     port = args.port or DEFAULT_PORT
-    if args.open and is_veil(port):
+    if (args.open or args.background) and is_veil(port):
         # A second click on the icon only shows the Veil that is already running.
-        webbrowser.open(f"http://127.0.0.1:{port}/")
+        if args.open:
+            webbrowser.open(f"http://127.0.0.1:{port}/")
         return
     run(host, port, args)
 
@@ -102,12 +120,17 @@ def run(host: str, port: int, args: argparse.Namespace) -> None:
     except ModuleNotFoundError as exc:
         raise SystemExit("Veil is not set up completely. Run the setup again.") from exc
 
+    folders, root = Folders.for_user(args.data_dir), Path(__file__).resolve().parents[2]
+    options = ["--port", str(args.port)] if args.port else []
+    if args.data_dir or os.environ.get("VEIL_DATA_DIR"):
+        options += ["--data-dir", str(folders.data)]
     try:
         app = Application(
-            Folders.for_user(),
-            old=Path(__file__).resolve().parents[2],
+            folders,
+            old=root,
             announce=show_setup_code,
-            open_browser=(lambda url: void(webbrowser.open(url))) if args.open else None,
+            open_browser=(lambda url: void(webbrowser.open(url))) if args.open or args.background else None,
+            background=BackgroundService(for_this_system(), own_command(root, options)),
         )
     except (OSError, ValueError, DatabaseError) as exc:
         raise SystemExit(f"Veil could not start. {exc}") from exc

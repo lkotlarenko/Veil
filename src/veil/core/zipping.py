@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Builds ZIP files for jobs. Tools decide what goes in."""
+"""Builds ZIP files for jobs. Addons decide what goes in."""
 
 from __future__ import annotations
 

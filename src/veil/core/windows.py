@@ -9,7 +9,9 @@ import sys
 if sys.platform == "win32":
     import ctypes
     import subprocess
+    import uuid
     from ctypes import wintypes
+    from pathlib import Path
 
     CREATE_SUSPENDED = 0x4
     _KILL_ON_CLOSE = 0x2000
@@ -106,3 +108,50 @@ if sys.platform == "win32":
 
     def unprotect(data: bytes, purpose: bytes) -> bytes:
         return _crypt("CryptUnprotectData", data, purpose)
+
+    class _Guid(ctypes.Structure):
+        _fields_ = (("data", ctypes.c_ubyte * 16),)
+
+    def _guid(text: str) -> _Guid:
+        return _Guid((ctypes.c_ubyte * 16)(*uuid.UUID(text).bytes_le))
+
+    _ole32 = ctypes.OleDLL("ole32")
+    _ole32.CoInitializeEx.argtypes = (ctypes.c_void_p, wintypes.DWORD)
+    _ole32.CoCreateInstance.argtypes = (
+        ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p, ctypes.c_void_p,
+    )  # fmt: skip
+
+    def _call(instance: ctypes.c_void_p, number: int, *arguments: tuple[object, object]) -> None:
+        """Call a method of a COM object by its position."""
+        table = ctypes.cast(instance, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p)))[0]
+        types = [kind for kind, _ in arguments]
+        method = ctypes.WINFUNCTYPE(ctypes.HRESULT, ctypes.c_void_p, *types)(table[number])  # type: ignore[arg-type]
+        method(instance, *(value for _, value in arguments))
+
+    def create_shortcut(file: Path, target: str, arguments: str, folder: str, description: str) -> None:
+        """Create a normal shortcut with the functions of the Windows shell."""
+        text, multithreaded, in_process = wintypes.LPCWSTR, 0, 1
+        _ole32.CoInitializeEx(None, multithreaded)
+        link, saver = ctypes.c_void_p(), ctypes.c_void_p()
+        try:
+            _ole32.CoCreateInstance(
+                ctypes.byref(_guid("00021401-0000-0000-c000-000000000046")), None, in_process,
+                ctypes.byref(_guid("000214f9-0000-0000-c000-000000000046")), ctypes.byref(link),
+            )  # fmt: skip
+            # IShellLinkW: 7 description, 9 folder, 11 arguments, 20 target.
+            for number, value in ((7, description), (9, folder), (11, arguments), (20, target)):
+                _call(link, number, (text, value))
+            persist = _guid("0000010b-0000-0000-c000-000000000046")
+            _call(
+                link,
+                0,
+                (ctypes.c_void_p, ctypes.addressof(persist)),
+                (ctypes.c_void_p, ctypes.addressof(saver)),
+            )
+            _call(saver, 6, (text, str(file)), (wintypes.BOOL, True))  # IPersistFile.Save
+        finally:
+            for instance in (saver, link):
+                if instance.value:
+                    table = ctypes.cast(instance, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p)))[0]
+                    ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)(table[2])(instance)
+            _ole32.CoUninitialize()

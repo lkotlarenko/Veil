@@ -14,7 +14,7 @@ dynamic = ["version"]
 # Reasons, licences and sizes are in THIRD_PARTY_NOTICES.md.
 # requirements.txt locks them with hashes. Regenerate it with:
 #   uv pip compile --universal --generate-hashes --python-version 3.11 -o requirements.txt pyproject.toml
-dependencies = ["cryptography>=45", "starlette>=1", "uvicorn>=0.40"]
+dependencies = ["cryptography>=45", "segno>=1.6", "starlette>=1", "uvicorn>=0.40"]
 
 [project.scripts]
 veil = "veil.__main__:main"
@@ -27,12 +27,15 @@ Security = "https://github.com/lkotlarenko/Veil/security/policy"
 # requirements-dev.txt locks these with hashes. Regenerate it with:
 #   uv pip compile --group dev --universal --generate-hashes --python-version 3.11 -o requirements-dev.txt pyproject.toml
 dev = ["mypy", "pytest", "ruff"]
+# For the tests in a real browser. requirements-ui.txt locks it:
+#   uv pip compile --group ui --universal --generate-hashes --python-version 3.11 -o requirements-ui.txt pyproject.toml
+ui = ["playwright"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-veil = ["web/static/**"]
+veil = ["web/static/**", "addons/*/ui/**"]
 
 [tool.setuptools.dynamic]
 # The only place the version is written.

@@ -40,6 +40,7 @@ ALLOWED_FILES = (
     "pyproject.toml",
     "release_pack.py",
     "requirements-dev.txt",
+    "requirements-ui.txt",
     "requirements.txt",
     "run.bat",
     "run.ps1",
@@ -52,7 +53,7 @@ ALLOWED_TREES = {
     ".github": {".md", ".yml"},
     "docs": {".md"},
     "src": {".css", ".html", ".js", ".py", ".svg", ".webmanifest"},
-    "tests": {".py"},
+    "tests": {".json", ".py"},
 }
 EXECUTABLE_SUFFIXES = {".sh"}
 

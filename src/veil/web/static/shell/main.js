@@ -1,0 +1,161 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// Starts the page, draws the navigation and shows one addon at a time.
+
+import { setPageActions, startKeyboardAndPointer } from '../input/actions.js';
+import { focusFirst } from '../input/focus.js';
+import { startGamepad } from '../input/gamepad.js';
+import { startScreenKeyboard } from '../input/keyboard.js';
+import { startPrompts } from '../input/prompts.js';
+import { api, onLoginNeeded } from '../kit/api.js';
+import { closeAll, emptyState, showLoading } from '../kit/dialog.js';
+import { button, explain, fill, h, icon } from '../kit/dom.js';
+import { applyPrefs, prefs, setPrefs } from '../kit/prefs.js';
+import { startEvents } from './events.js';
+import { homePage } from './home.js';
+import { createHost } from './host.js';
+import { jobsButton } from './jobs.js';
+import { ensureSession } from './login.js';
+import { settingsPage } from './settings.js';
+
+/** @typedef {import('./host.js').AddonInfo} AddonInfo */
+
+/** More places than this do not fit at the bottom of a phone. */
+const MAX_BAR_ADDONS = 3;
+
+const main = h('main', { id: 'main', tabIndex: -1, data: { region: 'main' } });
+/** @type {AddonInfo[]} */
+let addons = [];
+let version = '';
+/** Pages stay in memory, so that switching is instant. @type {Map<string, { root: HTMLElement, page: import('./host.js').Page, scroll: number }>} */
+const pages = new Map();
+let current = '';
+/** @type {() => void} */
+let leave = () => {};
+
+/** @param {string} id @param {string} name @param {string} iconName @param {string} [extra] */
+function navLink(id, name, iconName, extra = '') {
+  return h('a', { class: `nav-item ${extra}`, href: `#/${id}`, data: { place: id } }, icon(iconName), h('span', {}, name));
+}
+
+function drawShell() {
+  const withPage = addons.filter(addon => addon.has_page);
+  const rail = h('nav', { class: 'rail', 'aria-label': 'Main', data: { region: 'nav' } },
+    navLink('', 'Home', 'house'),
+    withPage.map((addon, index) => navLink(addon.id, addon.name, addon.icon, index < MAX_BAR_ADDONS ? '' : 'desktop')),
+    h('div', { class: 'rail-end' }, jobsButton(), navLink('settings', 'Settings', 'settings'),
+      h('button', { type: 'button', class: 'nav-item desktop', 'aria-label': 'Show or hide names', title: 'Show or hide names', on: { click: () => setPrefs({ wideRail: !prefs.wideRail }) } }, icon('panel-left'))));
+  document.body.prepend(h('a', { class: 'button primary skip', href: '#main', on: { click: (/** @type {Event} */ event) => { event.preventDefault(); main.focus(); } } }, 'Skip to the page'),
+    h('div', { class: 'shell' }, rail, main));
+}
+
+function route() {
+  const [, id = '', ...rest] = location.hash.split('/');
+  return { id, path: rest.map(decodeURIComponent).join('/') };
+}
+
+async function show() {
+  const { id, path } = route();
+  closeAll();
+  const isNew = id !== current || !main.childElementCount;
+  if (isNew) {
+    const old = pages.get(current);
+    if (old) { old.scroll = scrollY; old.page.hide?.(); }
+    leave();
+    leave = () => {};
+    current = id;
+  }
+  for (const link of document.querySelectorAll('.nav-item[data-place]')) {
+    if (/** @type {HTMLElement} */ (link).dataset.place === id) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+  }
+  const addon = addons.find(item => item.id === id && item.has_page);
+  document.title = addon ? `${addon.name} – Veil` : id === 'settings' ? 'Settings – Veil' : 'Veil';
+  main.toggleAttribute('data-wide', !!addon);
+  try {
+    if (addon) await showAddon(addon, path);
+    else if (!isNew) return;
+    else if (id === 'settings') {
+      const page = settingsPage(addons, version, changed => { pages.delete(changed.id); });
+      leave = page.stop;
+      fill(main, page.element);
+    } else await showHome();
+  } catch (error) {
+    if (current === id) fill(main, emptyState({ icon: 'triangle-exclamation-point', title: 'This page could not be opened', text: explain(error), action: { label: 'Try again', run: () => { pages.delete(id); fill(main); void show(); } } }));
+  }
+  if (current !== id) return;
+  const byButtons = ['gamepad', 'keyboard'].includes(document.documentElement.dataset.input || '');
+  // The pressed button may have disappeared together with the old view.
+  if (!isNew) { if (byButtons && document.activeElement === document.body) focusFirst(); return; }
+  scrollTo(0, pages.get(id)?.scroll || 0);
+  if (byButtons) focusFirst();
+  else /** @type {HTMLElement} */ (main.querySelector('h1') || main).focus({ preventScroll: true });
+}
+
+async function showHome() {
+  const network = await api('/api/network');
+  if (current) return;
+  fill(main, homePage(addons.filter(addon => addon.has_page), network, () => { void showHome(); }));
+}
+
+/** @param {AddonInfo} addon @param {string} path */
+async function showAddon(addon, path) {
+  let entry = pages.get(addon.id);
+  if (!entry) {
+    const root = h('div', { class: `addon addon-${addon.id}` });
+    showLoading(main);
+    await loadStyle(`/addons/${addon.id}/style.css?v=${version}`);
+    /** @type {{ default: import('./host.js').StartPage }} */
+    const module = await import(`/addons/${addon.id}/index.js`);
+    if (current !== addon.id) return;
+    entry = { root, page: module.default(createHost(addon, root)), scroll: 0 };
+    pages.set(addon.id, entry);
+  }
+  if (entry.root.parentElement !== main) fill(main, entry.root);
+  await entry.page.show(path);
+}
+
+/** @param {string} href @returns {Promise<void>} */
+function loadStyle(href) {
+  if (document.querySelector(`link[href="${href}"]`)) return Promise.resolve();
+  return new Promise(resolve => {
+    document.head.append(h('link', { rel: 'stylesheet', href, on: { load: () => resolve(), error: () => resolve() } }));
+  });
+}
+
+/** @param {number} step */
+function switchTab(step) {
+  const places = ['', ...addons.filter(addon => addon.has_page).map(addon => addon.id), 'settings'];
+  const index = places.indexOf(current);
+  location.hash = `#/${places[(index + step + places.length) % places.length]}`;
+}
+
+async function start() {
+  applyPrefs();
+  startKeyboardAndPointer();
+  startScreenKeyboard();
+  startPrompts();
+  startGamepad();
+  onLoginNeeded(ensureSession);
+  setPageActions({
+    switchTab,
+    menu: () => { location.hash = '#/settings'; },
+    back: () => {
+      if (route().path) location.hash = `#/${current}`;
+      else if (current) location.hash = '#/';
+    },
+  });
+  try {
+    await ensureSession();
+    ({ addons, version } = await api('/api/addons'));
+  } catch (error) {
+    fill(document.body, h('div', { class: 'empty' }, icon('triangle-exclamation-point'), h('h1', {}, 'Veil does not answer'), h('p', { class: 'soft' }, explain(error)),
+      button({ label: 'Try again', kind: 'primary', first: true, onClick: () => location.reload() })));
+    return;
+  }
+  drawShell();
+  startEvents();
+  addEventListener('hashchange', () => { void show(); });
+  await show();
+}
+
+void start();

@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.12.0 — New interface
+
+The page was written again from the ground up. Everything is an addon with its own page,
+and nobody needs a terminal any more, not even for a forgotten password.
+
+### Added
+- A homepage with all addons, and a navigation that fits computers, tablets and phones.
+- **Connect a phone:** one switch, a QR code or a six-digit code, and one tap. Veil then
+  shows the few steps that remove the browser warning on that kind of device.
+- Veil can be used with a gamepad alone. The page shows what each button does.
+- An on-screen keyboard with accents, for gamepads and touch screens.
+- **Run Veil automatically in the background**, off by default, for Linux, macOS and
+  Windows. **Quit Veil** ends it.
+- Change your password in the settings, or reset a forgotten one on the computer where
+  Veil runs. Both log out all other devices.
+- Results are shown as a grid. Light and dark colours. A form for an own certificate.
+- For developers: types for the page, and tests in a real browser.
+
+### Changed
+- "Sources" is now the **Booru Explorer**, and "tools" are now addons.
+- Saved items, pinned searches and avoided tags are kept by Veil, so all your devices share
+  them. Lists from the browser you use are taken over when you first open an addon.
+- Everything that needed holding or a right click has a button.
+
+### Fixed
+- While a VPN was running, Veil showed an address that phones could not reach.
+
+### Removed
+- The old page and its addresses below `/api`.
+- Recent searches, and exporting saved items as text. Use **Download all** for the files.
+- Copies of saved pictures in the browser. Saved posts are loaded from their source.
+
 ## 0.11.0 — New core
 
 Veil no longer needs a terminal for setup, settings or network access, and traffic to

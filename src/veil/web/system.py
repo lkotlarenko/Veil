@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Tools, settings, network, certificates, jobs and live events."""
+"""Addons, settings, network, certificates, jobs and live events."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from starlette.types import Receive, Scope, Send
 
 from veil import __version__
 from veil.core.contract import Call, FileReply, Reply
-from veil.core.contract import Route as ToolRoute
+from veil.core.contract import Route as AddonRoute
 from veil.core.errors import Problem
 from veil.core.jobs import SUCCEEDED, Job
 from veil.security.tls import MAX_PEM
@@ -27,39 +27,39 @@ HEARTBEAT = 30.0
 MAX_EVENT_STREAMS = 32
 
 
-# --- Tools and settings ---
+# --- Addons and settings ---
 
 
-def get_tools(exchange: Exchange) -> dict[str, Any]:
-    return {"version": __version__, "tools": exchange.app.tools.public()}
+def get_addons(exchange: Exchange) -> dict[str, Any]:
+    return {"version": __version__, "addons": exchange.app.addons.public()}
 
 
 def post_settings(exchange: Exchange) -> dict[str, Any]:
-    tool = exchange.app.tools.tools.get(exchange.text("tool"))
+    addon = exchange.app.addons.addons.get(exchange.text("addon"))
     values = exchange.data.get("values")
-    if tool is None or not isinstance(values, dict):
+    if addon is None or not isinstance(values, dict):
         raise Problem("Unknown setting.")
     for name, value in values.items():
-        tool.context.settings.set(str(name), value)
-    return {"values": tool.context.settings.public()}
+        addon.context.settings.set(str(name), value)
+    return {"values": addon.context.settings.public()}
 
 
-def tool_endpoints(app: Application) -> list[Endpoint]:
-    """Give every route of every tool an address. No tool is treated differently."""
+def addon_endpoints(app: Application) -> list[Endpoint]:
+    """Give every route of every addon an address. No addon is treated differently."""
 
-    def endpoint(tool_id: str, route: ToolRoute) -> Endpoint:
+    def endpoint(addon_id: str, route: AddonRoute) -> Endpoint:
         def handle(exchange: Exchange) -> Reply:
-            return route.handler(tool_call(exchange, tool_id))
+            return route.handler(addon_call(exchange, addon_id))
 
-        return Endpoint(route.method, f"/api/tools/{tool_id}/{route.path}", handle, max_body=route.max_body)
+        return Endpoint(route.method, f"/api/addons/{addon_id}/{route.path}", handle, max_body=route.max_body)
 
-    return [endpoint(tool.id, route) for tool in app.tools.tools.values() for route in tool.routes]
+    return [endpoint(addon.id, route) for addon in app.addons.addons.values() for route in addon.routes]
 
 
-def tool_call(exchange: Exchange, tool_id: str, data: dict[str, Any] | None = None) -> Call:
+def addon_call(exchange: Exchange, addon_id: str, data: dict[str, Any] | None = None) -> Call:
     return Call(
         data=exchange.data if data is None else data, params=exchange.params,
-        byte_range=exchange.byte_range, state=exchange.session.data[tool_id],
+        byte_range=exchange.byte_range, state=exchange.session.data[addon_id],
     )  # fmt: skip
 
 
@@ -102,6 +102,27 @@ def post_own_certificate(exchange: Exchange) -> dict[str, Any]:
 def post_remove_certificate(exchange: Exchange) -> dict[str, Any]:
     exchange.app.tls.remove_custom()
     return {"own_names": []}
+
+
+# --- This program ---
+
+
+def get_startup(exchange: Exchange) -> dict[str, Any]:
+    return {"state": exchange.app.background.state()}
+
+
+def post_startup(exchange: Exchange) -> dict[str, Any]:
+    enabled = exchange.data.get("enabled")
+    if not isinstance(enabled, bool):
+        raise Problem("Choose on or off.")
+    exchange.app.background.switch(enabled)
+    return get_startup(exchange)
+
+
+def post_quit(exchange: Exchange) -> dict[str, Any]:
+    """End Veil. The answer is still sent."""
+    exchange.app.server.stop()
+    return {}
 
 
 # --- Jobs. Every logged-in device belongs to the owner, so all see the same jobs. ---
@@ -200,7 +221,7 @@ def get_events(exchange: Exchange) -> Response:
 
 ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/health", lambda exchange: {}, public=True),
-    Endpoint("GET", "/api/tools", get_tools),
+    Endpoint("GET", "/api/addons", get_addons),
     Endpoint("POST", "/api/settings", post_settings),
     Endpoint("GET", "/api/network", get_network),
     Endpoint("POST", "/api/network", post_network),
@@ -208,6 +229,9 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/certificate/status", get_certificate_status),
     Endpoint("POST", "/api/certificate/own", post_own_certificate, max_body=3 * MAX_PEM),
     Endpoint("POST", "/api/certificate/own/remove", post_remove_certificate),
+    Endpoint("GET", "/api/startup", get_startup),
+    Endpoint("POST", "/api/startup", post_startup),
+    Endpoint("POST", "/api/quit", post_quit),
     Endpoint("GET", "/api/jobs", get_jobs),
     Endpoint("GET", "/api/jobs/{id}", get_job),
     Endpoint("GET", "/api/jobs/{id}/file", get_job_file),

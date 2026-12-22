@@ -57,6 +57,7 @@ class Guard:
 
     def __init__(self, app: Application, endpoints: Sequence[Endpoint]) -> None:
         self._app = app
+        self._pages = {addon.id: addon.ui() for addon in app.addons.addons.values()}
         self._threads = anyio.CapacityLimiter(MAX_THREADS)
         self._routes = [
             (Route(endpoint.path, lambda request: Response(), methods=[endpoint.method]), endpoint)
@@ -172,7 +173,8 @@ class Guard:
         if not exchange.path.startswith("/api/"):
             if exchange.method != "GET":
                 raise Problem("Not found.", status=404)
-            return page_response(exchange.path, request.scope["query_string"].decode("ascii", "replace"))
+            query = request.scope["query_string"].decode("ascii", "replace")
+            return page_response(exchange.path, query, self._pages)
         return await self._answer_api(request, exchange)
 
     def _find(self, scope: Scope) -> tuple[Endpoint | None, dict[str, str]]:

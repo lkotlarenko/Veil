@@ -14,13 +14,20 @@ Assume the user is not technical. These laws come first.
    Command-line options may exist for experts, never as the only way.
 2. All text a user sees is calm, professional and in plain language: what happened
    and what to do next. No jargon, internal names or raw error output.
-3. Phones and browsers are paired visually, with a QR code and a short flow.
+3. Phones and browsers are paired visually. One switch allows devices in the network,
+   a locally made QR code or a short code logs a device in, and a guide shows only the
+   steps that this device needs to trust the certificate. Pairing codes work once, for two
+   minutes, only when a logged-in owner asked for them, and guesses are limited.
 4. Install, start, stop, restart, network access, update and uninstall are clicks
    on Windows, macOS and Linux. Uninstalling removes Veil and its background
    service, and asks whether to keep or delete the user's data.
 5. Installers contain everything Veil needs. Users never install Python or run
    `pip`. Optional programs such as ffmpeg are set up inside the app with one click.
-6. Installers are friendly to virus scanners: folder-based builds, never
+6. Running in the background is a choice in the settings, off by default, for this user
+   only: `systemd --user`, a macOS LaunchAgent or a shortcut in the Windows Startup folder.
+   No hidden scripts, registry changes or administrator rights. Turning it off removes
+   every trace.
+7. Installers are friendly to virus scanners: folder-based builds, never
    self-extracting single files. Releases carry `SHA256SUMS.txt` and build
    provenance, and the build is ready for code signing and notarization.
 
@@ -64,12 +71,16 @@ Assume the user is not technical. These laws come first.
 5. Write to a temp file, verify, then rename. Never overwrite originals.
 
 ## 3. Architecture
-Dependencies point inward: `web -> tools -> core/security`. Core never imports
-a tool. Tools never import each other. No import cycles. `tests/test_layers.py`
+Everything a user can do is an addon: Gallery, Booru Explorer and every later utility.
+Dependencies point inward: `web -> addons -> core/security`. Core never imports
+an addon. Addons never import each other. No import cycles. `tests/test_layers.py`
 enforces this.
-- A tool declares: id, name, icon, settings schema, routes, job handlers, and
-  capabilities (folders, network hosts, binaries).
-- No tool-specific branches in core or the UI shell.
+- An addon declares: id, name, description, icon, group, settings schema, routes, job
+  handlers, and capabilities (folders, network hosts, binaries).
+- An addon owns its page in its `ui` folder. The shell gives it navigation, design tokens,
+  settings, jobs, messages and input. It loads addons only from the registry.
+- No addon-specific branches in core or the UI shell.
+- Group addons only when it helps. With six or fewer, show plain cards.
 - Files over 500 lines need a reason. No mutable module-level state.
 - New runtime dependencies need a stated reason, license check and size check.
 

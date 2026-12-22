@@ -8,12 +8,12 @@ from typing import Any
 import pytest
 
 from tests.helpers import GALLERY_THUMB, KEYED_THUMB, SOURCES, definition
+from veil.addons.booru.addon import BooruAddon
+from veil.addons.booru.definition import SourceDefinition, normalize_search_tags
 from veil.core.errors import Problem
-from veil.tools.booru.definition import SourceDefinition, normalize_search_tags
-from veil.tools.booru.tool import BooruTool
 
 
-def test_only_enabled_sources_are_used(booru: BooruTool) -> None:
+def test_only_enabled_sources_are_used(booru: BooruAddon) -> None:
     off = SourceDefinition.from_dict(
         "off",
         {"alias": "Off", "source_url": "https://off.example/index.php",
@@ -23,14 +23,14 @@ def test_only_enabled_sources_are_used(booru: BooruTool) -> None:
     assert set(booru.sources.clients) == {"gallery", "openapi", "keyed"}
 
 
-def test_a_name_or_host_belongs_to_one_source_only(booru: BooruTool) -> None:
+def test_a_name_or_host_belongs_to_one_source_only(booru: BooruAddon) -> None:
     copy = SourceDefinition.from_dict("copy", {**SOURCES["gallery"], "alias": "Other name"})
     with pytest.raises(Problem, match=r"gallery\.example"):
         booru.sources.add([copy])
     assert "copy" not in booru.sources.clients
 
 
-def test_a_key_is_stored_encrypted_and_deleted_with_its_source(booru: BooruTool) -> None:
+def test_a_key_is_stored_encrypted_and_deleted_with_its_source(booru: BooruAddon) -> None:
     client = booru.sources.client("keyed")
     assert client._api_credentials() == ("1234567", "test-key")
     public = {source["id"]: source for source in booru.sources.public()}

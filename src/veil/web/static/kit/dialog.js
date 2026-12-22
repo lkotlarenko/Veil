@@ -1,0 +1,140 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// Dialogs, messages, and which of them is on top.
+
+import { button, fill, h, icon } from './dom.js';
+
+/** @typedef {{ element: HTMLDialogElement, body: HTMLElement, close: () => void, closed: Promise<void> }} Dialog */
+
+/** @type {HTMLDialogElement[]} */
+const open = [];
+/** @type {Set<HTMLElement>} */
+const floating = new Set();
+
+/** The part of the page that can be used now: the top dialog or everything. */
+export function currentScope() {
+  return open.at(-1) || document.body;
+}
+
+/**
+ * Show an element above every dialog. Each new dialog would cover it, so it is
+ * shown again then.
+ * @param {HTMLElement} element
+ */
+export function keepOnTop(element) {
+  floating.add(element);
+}
+
+function raise() {
+  for (const element of floating) {
+    if (element.matches(':popover-open')) { element.hidePopover(); element.showPopover(); }
+  }
+}
+
+/**
+ * Show a dialog element. The focus goes to ``[data-first]`` and returns to
+ * where it was when the dialog closes.
+ * @param {HTMLDialogElement} element
+ * @param {{ dismissible?: boolean }} [options]
+ * @returns {Promise<void>} resolved when it is closed
+ */
+export function showModal(element, { dismissible = true } = {}) {
+  const before = document.activeElement;
+  document.body.append(element);
+  element.showModal();
+  open.push(element);
+  raise();
+  const first = /** @type {HTMLElement | null} */ (element.querySelector('[data-first]'));
+  first?.focus();
+  if (!dismissible) element.addEventListener('cancel', event => event.preventDefault());
+  return new Promise(resolve => {
+    element.addEventListener('close', () => {
+      open.splice(open.indexOf(element), 1);
+      element.remove();
+      if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+      resolve();
+    }, { once: true });
+  });
+}
+
+/** Close the top dialog like the Escape key would. Returns false if there is none. */
+export function dismissTop() {
+  const element = open.at(-1);
+  if (!element) return false;
+  if (element.dispatchEvent(new Event('cancel', { cancelable: true }))) element.close();
+  return true;
+}
+
+/** Close all dialogs, for example because the page changes. */
+export function closeAll() {
+  for (const element of [...open].reverse()) if (!element.dataset.locked) element.close();
+}
+
+/**
+ * @param {{ title: string, content: import('./dom.js').Child[], className?: string }} options
+ * @returns {Dialog}
+ */
+export function openDialog({ title, content, className = '' }) {
+  const id = `dialog-${Math.random().toString(36).slice(2)}`;
+  const body = h('div', { class: 'dialog-body' }, content);
+  const element = h('dialog', { class: `dialog ${className}`, 'aria-labelledby': id },
+    h('div', { class: 'dialog-head' }, h('h2', { id }, title),
+      button({ label: 'Close', icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => element.close() })),
+    body);
+  element.addEventListener('click', event => { if (event.target === element) element.close(); });
+  return { element, body, close: () => element.close(), closed: showModal(element) };
+}
+
+/**
+ * Ask before something that cannot be undone.
+ * @param {{ title: string, text: string, confirm: string }} options
+ * @returns {Promise<boolean>}
+ */
+export async function ask({ title, text, confirm }) {
+  let answer = false;
+  const dialog = openDialog({ title, content: [
+    h('p', {}, text),
+    h('div', { class: 'dialog-actions' },
+      button({ label: 'Cancel', first: true, onClick: () => dialog.close() }),
+      button({ label: confirm, kind: 'danger', onClick: () => { answer = true; dialog.close(); } })),
+  ] });
+  await dialog.closed;
+  return answer;
+}
+
+const MAX_TOASTS = 3;
+const region = h('div', { class: 'toasts', popover: 'manual', role: 'status', 'aria-live': 'polite' });
+keepOnTop(region);
+
+/**
+ * Show a short message.
+ * @param {string} message
+ * @param {{ problem?: boolean, action?: { label: string, run: () => void } }} [options]
+ */
+export function toast(message, { problem = false, action } = {}) {
+  if (!region.isConnected) document.body.append(region);
+  const element = h('div', { class: 'toast' }, icon(problem ? 'triangle-exclamation-point' : 'check'), h('span', {}, message),
+    action && button({ label: action.label, onClick: () => { element.remove(); action.run(); } }));
+  while (region.childElementCount >= MAX_TOASTS) region.firstElementChild?.remove();
+  region.append(element);
+  if (region.matches(':popover-open')) region.hidePopover();
+  region.showPopover();
+  setTimeout(() => {
+    element.remove();
+    if (!region.childElementCount && region.matches(':popover-open')) region.hidePopover();
+  }, action || problem ? 9000 : 3500);
+}
+
+/**
+ * The same friendly message wherever there is nothing to show.
+ * @param {{ icon: string, title: string, text?: string, action?: { label: string, icon?: string, run: () => void } }} options
+ */
+export function emptyState({ icon: name, title, text, action }) {
+  return h('div', { class: 'empty' }, icon(name), h('h2', {}, title), text && h('p', { class: 'soft' }, text),
+    action && button({ label: action.label, icon: action.icon, kind: 'primary', first: true, onClick: action.run }));
+}
+
+/** @param {Element} element */
+export function showLoading(element) {
+  fill(element, h('div', { class: 'empty', role: 'status' }, icon('loader-circle', 'spinner'), h('p', { class: 'soft' }, 'Loading…')));
+}

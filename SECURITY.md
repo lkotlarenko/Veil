@@ -13,17 +13,20 @@ for network devices.
 
 ## Use in your network
 
-By default only your own computer can reach Veil. You can allow other devices under
-**settings**, once you have an owner password.
+By default only your own computer can reach Veil. You can allow other devices with the
+switch **Allow devices on my Wi-Fi**, once you have an owner password. A device then needs
+that password or a QR code that you show it.
 
 Traffic to other devices is always encrypted with a certificate that Veil makes itself.
 Until a device trusts that certificate, its browser shows a warning.
 
 > [!IMPORTANT]
 > A browser warning means the device cannot tell your Veil from someone who pretends to
-> be it. Install the certificate from **settings** on your other devices, and copy it
-> over in a safe way, such as a USB cable. A guided setup with a QR code comes in 0.12.0.
+> be it. Connect new devices only in a network you trust, such as your home. Then choose
+> **Remove the browser warning** on the device. To be sure that you install the right
+> certificate, compare its fingerprint with the one shown on your computer.
 
+- A QR code or six-digit code logs a device in. Show it only to people who may use Veil.
 - Never forward Veil's port to the internet. Use a VPN such as WireGuard instead.
 - Do not reuse a password that protects something else.
 
@@ -34,8 +37,9 @@ Until a device trusts that certificate, its browser shows a warning.
 | Other devices use Veil without permission | Every request needs a login, except the page itself, the login and a health check. Network access needs an owner password |
 | Devices that listen in on your network | HTTPS for every other device. Plain HTTP is only answered on this computer |
 | A stolen certificate authority | It can only vouch for local names and private addresses, never for public websites |
-| Someone else choosing the password first | Setup needs a one-time code that only this computer shows |
-| Password guessing | Waiting times per address and for all addresses together. They end by themselves, so nobody can lock you out for good |
+| Someone else choosing the password first | Setup and resetting a forgotten password need a one-time code that only appears on this computer |
+| Somebody copying the QR code or guessing the short code | Both work once and for two minutes, only while the owner is connecting a device. Five wrong guesses end them. Veil draws the QR code itself and keeps only hashes |
+| Password and code guessing | Waiting times per address and for all addresses together. They end by themselves, so nobody can lock you out for good |
 | Stolen data files | API keys and private keys are encrypted, see below. Passwords are stored as salted scrypt hashes, session cookies as SHA-256 hashes in memory |
 | Hostile websites in your browser | Checks of `Host` and `Origin`, a CSRF token, and `HttpOnly`, `SameSite=Strict` cookies. This also stops DNS rebinding |
 | Sources that point Veil at your private network | Only public addresses are contacted, every redirect is checked again, and the connection goes to the checked address |
@@ -48,6 +52,7 @@ Until a device trusts that certificate, its browser shows a warning.
 
 - Someone who can change your network traffic, if you skip the browser warning on a
   device that does not trust the certificate yet.
+- Someone who can use your unlocked computer. They can also choose a new password for Veil.
 - Someone with access to your user account on this computer. Programs that run as you
   can ask for the same keys as Veil.
 - Where no system key store exists, the key lies in `vault.key` next to the database,

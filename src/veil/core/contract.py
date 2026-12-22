@@ -1,10 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a tool is, and what Veil gives it. See "How to add a tool" in ARCHITECTURE.md."""
+"""What an addon is, and what Veil gives it. See "How to add an addon" in ARCHITECTURE.md."""
 
 from __future__ import annotations
 
 import re
+import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -24,7 +25,7 @@ MAX_LIST_BODY = 4 * 1024 * 1024  # 1000 saved items with their tags.
 
 
 class ContractError(TypeError):
-    """A tool does not follow the contract. This is a programming mistake."""
+    """An addon does not follow the contract. This is a programming mistake."""
 
 
 @dataclass(frozen=True)
@@ -59,7 +60,7 @@ class Call:
     """A checked request from a logged-in browser.
 
     ``data`` is the JSON body of a POST or the query of a GET. ``state`` is what
-    the tool remembers for this browser until it logs out.
+    the addon remembers for this browser until it logs out.
     """
 
     data: dict[str, Any]
@@ -80,7 +81,7 @@ class Call:
 
 @dataclass(frozen=True)
 class Route:
-    """An address below ``/api/tools/<tool id>/``. The last part may be ``{name}``.
+    """An address below ``/api/addons/<addon id>/``. The last part may be ``{name}``.
 
     Handlers run in a thread, so they may wait for files and networks.
     """
@@ -93,7 +94,7 @@ class Route:
 
 @dataclass(frozen=True)
 class Capabilities:
-    """Everything a tool may touch. Whatever is missing here is refused.
+    """Everything an addon may touch. Whatever is missing here is refused.
 
     ``folders`` names settings of kind "folder". ``network`` allows public
     addresses through ``context.outbound``. ``binaries`` are program names.
@@ -104,28 +105,28 @@ class Capabilities:
     binaries: tuple[str, ...] = ()
 
 
-class ToolContext:
-    """The services of one tool. It only offers what the tool declared."""
+class AddonContext:
+    """The services of one addon. It only offers what the addon declared."""
 
-    def __init__(self, tool: type[Tool], database: Database, secrets: SecretStore, jobs: JobEngine,
+    def __init__(self, addon: type[Addon], database: Database, secrets: SecretStore, jobs: JobEngine,
                  outbound: OutboundClient) -> None:  # fmt: skip
-        self._tool = tool
+        self._addon = addon
         self._jobs = jobs
         self._outbound = outbound
         self._secrets = secrets
         self.database = database
-        self.settings = Settings(database, secrets, tool.id, tool.settings_schema)
+        self.settings = Settings(database, secrets, addon.id, addon.settings_schema)
 
     @property
     def outbound(self) -> OutboundClient:
-        if not self._tool.capabilities.network:
-            raise ContractError(f"{self._tool.id} did not declare network access.")
+        if not self._addon.capabilities.network:
+            raise ContractError(f"{self._addon.id} did not declare network access.")
         return self._outbound
 
     def folder(self, name: str) -> Path | None:
         """Return the folder the user chose, if it can be used now."""
-        if name not in self._tool.capabilities.folders:
-            raise ContractError(f"{self._tool.id} did not declare the folder {name}.")
+        if name not in self._addon.capabilities.folders:
+            raise ContractError(f"{self._addon.id} did not declare the folder {name}.")
         value = self.settings.get(name)
         try:
             folder = Path(value) if value else None
@@ -136,15 +137,15 @@ class ToolContext:
             return None
 
     def find_binary(self, name: str) -> Path | None:
-        if name not in self._tool.capabilities.binaries:
-            raise ContractError(f"{self._tool.id} did not declare the program {name}.")
+        if name not in self._addon.capabilities.binaries:
+            raise ContractError(f"{self._addon.id} did not declare the program {name}.")
         return find_binary(name)
 
     def run(self, job: Job, binary: Path, options: Sequence[str], values: Sequence[str] = (), *,
             timeout: float) -> ProcessResult:  # fmt: skip
         """Run a declared program inside the job's folder. Cancelling the job ends it."""
-        if binary.stem not in self._tool.capabilities.binaries:
-            raise ContractError(f"{self._tool.id} did not declare the program {binary.stem}.")
+        if binary.stem not in self._addon.capabilities.binaries:
+            raise ContractError(f"{self._addon.id} did not declare the program {binary.stem}.")
         withdraw: list[Callable[[], None]] = []
         try:
             result = run(
@@ -158,29 +159,35 @@ class ToolContext:
         return result
 
     def submit(self, kind: str, params: dict[str, Any], *, title: str, total: int = 0) -> Job:
-        return self._jobs.submit(self._tool.id, kind, params, title=title, total=total)
+        return self._jobs.submit(self._addon.id, kind, params, title=title, total=total)
 
     def get_secret(self, name: str) -> str:
-        return self._secrets.get(f"tool/{self._tool.id}/{name}") or ""
+        return self._secrets.get(f"tool/{self._addon.id}/{name}") or ""
 
     def has_secret(self, name: str) -> bool:
-        return self._secrets.has(f"tool/{self._tool.id}/{name}")
+        return self._secrets.has(f"tool/{self._addon.id}/{name}")
 
     def set_secret(self, name: str, value: str) -> None:
-        self._secrets.set(f"tool/{self._tool.id}/{name}", value)
+        self._secrets.set(f"tool/{self._addon.id}/{name}", value)
 
 
-class Tool:
-    """Base class of all tools. ``icon`` is the name of a Lucide icon."""
+class Addon:
+    """Base class of all addons. ``icon`` is the name of a Lucide icon.
+
+    The page of an addon is ``ui/index.js`` next to the module of the class.
+    ``group`` is only used when there are many addons.
+    """
 
     id: ClassVar[str]
     name: ClassVar[str]
+    description: ClassVar[str]
     icon: ClassVar[str]
+    group: ClassVar[Literal["browse", "media"]] = "browse"
     settings_schema: ClassVar[tuple[Setting, ...]] = ()
     capabilities: ClassVar[Capabilities] = Capabilities()
     migrations: ClassVar[tuple[Migration, ...]] = ()
 
-    def __init__(self, context: ToolContext) -> None:
+    def __init__(self, context: AddonContext) -> None:
         self.context = context
 
     @property
@@ -199,13 +206,18 @@ class Tool:
         """Stop everything. Called once when Veil ends."""
 
     @classmethod
+    def ui(cls) -> Path:
+        """Return the folder with the page. Everything in it is public."""
+        return Path(str(sys.modules[cls.__module__].__file__)).resolve().parent / "ui"
+
+    @classmethod
     def check(cls) -> None:
-        """Refuse a tool that does not follow the contract."""
-        for name in ("id", "name", "icon"):
+        """Refuse an addon that does not follow the contract."""
+        for name in ("id", "name", "description", "icon"):
             if not isinstance(getattr(cls, name, None), str) or not getattr(cls, name):
                 raise ContractError(f"{cls.__name__} has no {name}.")
         if not _ID.fullmatch(cls.id):
-            raise ContractError(f"{cls.id!r} is not a valid tool id.")
+            raise ContractError(f"{cls.id!r} is not a valid addon id.")
         settings = {setting.name: setting.kind for setting in cls.settings_schema}
         if len(settings) != len(cls.settings_schema):
             raise ContractError(f"{cls.id} has two settings with the same name.")
@@ -213,44 +225,45 @@ class Tool:
             raise ContractError(f"{cls.id} declares a folder without a folder setting.")
 
 
-class ToolRegistry:
-    """All tools of this Veil. Nothing else in the core or web layer knows them."""
+class AddonRegistry:
+    """All addons of this Veil. Nothing else in the core or web layer knows them."""
 
-    def __init__(self, tools: Sequence[type[Tool]], database: Database, secrets: SecretStore, jobs: JobEngine,
+    def __init__(self, addons: Sequence[type[Addon]], database: Database, secrets: SecretStore, jobs: JobEngine,
                  outbound: OutboundClient) -> None:  # fmt: skip
-        self.tools: dict[str, Tool] = {}
-        for tool in tools:
-            context = ToolContext(tool, database, secrets, jobs, outbound)
-            self.tools[tool.id] = instance = tool(context)
+        self.addons: dict[str, Addon] = {}
+        for addon in addons:
+            context = AddonContext(addon, database, secrets, jobs, outbound)
+            self.addons[addon.id] = instance = addon(context)
             seen = set()
             for route in instance.routes:
                 if not _ROUTE.fullmatch(route.path) or (route.method, route.path) in seen:
-                    raise ContractError(f"{tool.id} has an invalid route: {route.path}")
+                    raise ContractError(f"{addon.id} has an invalid route: {route.path}")
                 seen.add((route.method, route.path))
-            jobs.register(tool.id, instance.job_handlers)
+            jobs.register(addon.id, instance.job_handlers)
 
     @staticmethod
-    def migrations(tools: Sequence[type[Tool]]) -> dict[str, Sequence[Migration]]:
-        """Check all tools and return their database changes."""
-        for tool in tools:
-            tool.check()
-        if len({tool.id for tool in tools}) != len(tools):
-            raise ContractError("Two tools have the same id.")
-        return {f"tool/{tool.id}": tool.migrations for tool in tools}
+    def migrations(addons: Sequence[type[Addon]]) -> dict[str, Sequence[Migration]]:
+        """Check all addons and return their database changes."""
+        for addon in addons:
+            addon.check()
+        if len({addon.id for addon in addons}) != len(addons):
+            raise ContractError("Two addons have the same id.")
+        return {f"tool/{addon.id}": addon.migrations for addon in addons}
 
     def new_state(self) -> dict[str, Any]:
-        return {tool.id: tool.new_state() for tool in self.tools.values()}
+        return {addon.id: addon.new_state() for addon in self.addons.values()}
 
     def public(self) -> list[dict[str, Any]]:
         return [
             {
-                "id": tool.id, "name": tool.name, "icon": tool.icon,
-                "settings": [setting.public() for setting in tool.settings_schema],
-                "values": tool.context.settings.public(),
+                "id": addon.id, "name": addon.name, "description": addon.description, "icon": addon.icon,
+                "group": addon.group, "has_page": (addon.ui() / "index.js").is_file(),
+                "settings": [setting.public() for setting in addon.settings_schema],
+                "values": addon.context.settings.public(),
             }
-            for tool in self.tools.values()
+            for addon in self.addons.values()
         ]  # fmt: skip
 
     def close(self) -> None:
-        for tool in self.tools.values():
-            tool.close()
+        for addon in self.addons.values():
+            addon.close()

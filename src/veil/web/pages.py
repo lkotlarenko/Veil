@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 
 from starlette.responses import Response
@@ -27,9 +28,15 @@ PAGE_POLICY = (
 )
 
 
-def page_response(path: str, query: str) -> Response:
-    relative = "index.html" if path in {"", "/"} else path.removeprefix("/static/").removeprefix("/")
-    file = resolve_inside(STATIC, relative)
+def page_response(path: str, query: str, addons: Mapping[str, Path]) -> Response:
+    """Return a file of the shell, or of an addon below ``/addons/<id>/``."""
+    folder, relative = STATIC, "index.html" if path in {"", "/"} else path.removeprefix("/")
+    if relative.startswith("addons/"):
+        _, addon, relative = (*relative.split("/", 2), "")[:3]
+        if addon not in addons:
+            raise Problem("Not found.", status=404)
+        folder = addons[addon]
+    file = resolve_inside(folder, relative)
     content_type = STATIC_TYPES.get(file.suffix) if file else None
     if file is None or content_type is None:
         raise Problem("Not found.", status=404)

@@ -69,7 +69,7 @@ def test_everything_is_taken_over_once(start: Start, folders: Folders, old: Path
     backup.write_bytes(file.read_bytes())
 
     app = start()
-    gallery = app.tools.tools["gallery"].context
+    gallery = app.addons.addons["gallery"].context
     assert (gallery.settings.get("name"), gallery.folder("folder")) == ("Mine", media.resolve())
     assert app.owner.verify("correct horse")
     sources = booru_of(app).sources
@@ -117,7 +117,7 @@ def test_the_text_files_of_0_9_are_imported(start: Start, old: Path, tmp_path: P
     (old / "local.path").write_text(f"{media}\n", encoding="utf-8")
     (old / "local.password").write_text("old-secret\n", encoding="utf-8")
     app = start()
-    assert app.tools.tools["gallery"].context.folder("folder") == media.resolve()
+    assert app.addons.addons["gallery"].context.folder("folder") == media.resolve()
     assert app.owner.verify("old-secret")
     assert not list(old.glob("local.*"))
 

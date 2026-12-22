@@ -18,6 +18,10 @@ def test_relative_links_point_to_real_files(document: Path) -> None:
             assert (document.parent / target).exists(), f"{document.name} links to missing {target}"
 
 
+# Files from other projects keep their licence. THIRD_PARTY_NOTICES.md contains its text.
+OTHER_LICENCES = {"icons.js": "ISC AND MIT"}
+
+
 def test_source_files_state_their_licence() -> None:
     files = [*ROOT.glob("*.py"), *ROOT.glob("*.sh"), *ROOT.glob("*.ps1"), *ROOT.glob("*.bat")]
     for folder in ("src", "tests"):
@@ -29,6 +33,7 @@ def test_source_files_state_their_licence() -> None:
     missing = [
         str(path)
         for path in files
-        if "SPDX-License-Identifier: AGPL-3.0-or-later" not in path.read_text(encoding="utf-8")
+        if f"SPDX-License-Identifier: {OTHER_LICENCES.get(path.name, 'AGPL-3.0-or-later')}"
+        not in path.read_text(encoding="utf-8")
     ]
     assert missing == []

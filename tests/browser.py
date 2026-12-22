@@ -1,0 +1,258 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Everything the tests in a real browser need: example files, sites and a page."""
+
+from __future__ import annotations
+
+import base64
+import os
+import struct
+import zlib
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.helpers import Answer, Browser, FakeWeb, Seen, open_api_page
+from veil.app import Application
+
+REQUIRED = bool(os.environ.get("VEIL_REQUIRE_BROWSER"))  # CI must not skip these tests.
+if REQUIRED:
+    import playwright.sync_api as playwright  # type: ignore[import-not-found,unused-ignore]
+else:
+    playwright = pytest.importorskip("playwright.sync_api")
+
+PICTURES = 60
+RECORD_VIDEO = """async () => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 160; canvas.height = 90;
+  const context = canvas.getContext('2d');
+  const recorder = new MediaRecorder(canvas.captureStream(20), { mimeType: 'video/webm' });
+  const parts = [];
+  recorder.ondataavailable = event => parts.push(event.data);
+  const stopped = new Promise(resolve => { recorder.onstop = resolve; });
+  recorder.start();
+  for (let n = 0; n < 20; n += 1) {
+    context.fillStyle = `hsl(${n * 18} 60% 50%)`;
+    context.fillRect(0, 0, 160, 90);
+    await new Promise(resolve => setTimeout(resolve, 40));
+  }
+  recorder.stop();
+  await stopped;
+  const bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+  return btoa(String.fromCharCode(...bytes));
+}"""
+
+
+def picture(number: int, width: int = 48, height: int = 36) -> bytes:
+    """A small PNG with its own colour."""
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+
+    red, green, blue = (number * 47) % 200 + 30, (number * 83) % 200 + 30, (number * 29) % 200 + 30
+    rows = b"".join(
+        b"\0" + bytes(value for x in range(width) for value in (red, (green + x + y) % 256, blue))
+        for y in range(height)
+    )
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", header)
+        + chunk(b"IDAT", zlib.compress(rows))
+        + chunk(b"IEND", b"")
+    )
+
+
+@pytest.fixture(scope="session")
+def chromium() -> Iterator[Any]:
+    with playwright.sync_playwright() as engine:
+        try:
+            browser = engine.chromium.launch()
+        except playwright.Error as exc:
+            if REQUIRED:
+                raise
+            pytest.skip(f"No browser is installed for these tests: {str(exc).splitlines()[0]}")
+        yield browser
+        browser.close()
+
+
+@pytest.fixture(scope="session")
+def video(chromium: Any) -> bytes:
+    page = chromium.new_page()
+    try:
+        return base64.b64decode(page.evaluate(RECORD_VIDEO))
+    finally:
+        page.close()
+
+
+@pytest.fixture
+def filled(veil: Application, web: FakeWeb, tmp_path: Path, video: bytes) -> Application:
+    """Veil with a folder of pictures and a source with posts."""
+    media = tmp_path / "media"
+    (media / "holiday").mkdir(parents=True)
+    for number in range(PICTURES):
+        (media / f"picture {number:03}.png").write_bytes(picture(number))
+    (media / "holiday" / "beach.webm").write_bytes(video)
+    (media / "holiday" / "broken.jpg").write_bytes(b"not a picture")
+    veil.addons.addons["gallery"].context.settings.set("folder", str(media))
+
+    def answer(seen: Seen) -> Answer:
+        if "/index.php" in seen.path:
+            total = 0 if "nothing" in seen.path else 45
+            return Answer(headers={"Content-Type": "text/xml"}, body=open_api_page(seen.path, total))
+        return Answer(headers={"Content-Type": "image/png"}, body=picture(sum(seen.path.encode())))
+
+    web.pages["open.example"] = answer
+    return veil
+
+
+OpenPage = Callable[..., Any]
+
+
+@pytest.fixture
+def open_page(chromium: Any, filled: Application, browser: Browser) -> Iterator[OpenPage]:
+    """Open logged-in pages. The test fails if one of them reports a problem."""
+    contexts: list[Any] = []
+    problems: list[str] = []
+
+    def start(place: str = "", *, login: bool = True, expect: str = "", **options: Any) -> Any:
+        context = chromium.new_context(
+            **{"viewport": {"width": 1280, "height": 800}, "reduced_motion": "reduce", **options}
+        )
+        contexts.append(context)
+        context.set_default_timeout(8000)
+        if login:
+            name, _, value = browser.cookie.partition("=")
+            context.add_cookies([{"name": name, "value": value, "url": f"http://127.0.0.1:{browser.port}"}])
+        page = context.new_page()
+
+        def note(text: str) -> None:
+            if not expect or expect not in text:
+                problems.append(text)
+
+        page.on("console", lambda item: note(item.text) if item.type in {"error", "warning"} else None)
+        page.on("pageerror", lambda error: note(str(error)))
+        page.goto(f"http://127.0.0.1:{browser.port}/{place}")
+        return page
+
+    yield start
+    for context in contexts:
+        context.close()
+    assert problems == []
+
+
+# Replaces the gamepads of the browser with one that the test controls.
+FAKE_PAD = """(() => {
+  const pad = { id: 'Xbox Wireless Controller (Vendor: 045e)', index: 0, connected: true, mapping: 'standard',
+    axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+  navigator.getGamepads = () => [pad];
+  window.testPad = pad;
+})()"""
+PAD = {
+    "A": 0, "B": 1, "X": 2, "Y": 3, "LB": 4, "RB": 5, "LT": 6, "RT": 7, "START": 9,
+    "UP": 12, "DOWN": 13, "LEFT": 14, "RIGHT": 15,
+}  # fmt: skip
+TWO_FRAMES = "() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))"
+
+
+class Pad:
+    """Presses buttons of the fake gamepad."""
+
+    def __init__(self, page: Any) -> None:
+        self.page = page
+        page.evaluate(TWO_FRAMES)
+
+    def press(self, *names: str) -> None:
+        for name in names:
+            for state in ("true", "false"):
+                self.page.evaluate(
+                    f"() => {{ testPad.buttons[{PAD[name]}] = {{ pressed: {state}, value: {int(state == 'true')} }}; }}"
+                )
+                self.page.evaluate(TWO_FRAMES)
+
+    def focused(self) -> str:
+        """Return the name of the focused element."""
+        name = self.page.evaluate(
+            "() => { const e = document.activeElement; return e === document.body ? 'nothing' : e.getAttribute('aria-label') || e.textContent"
+            " || e.placeholder || e.closest('label')?.textContent || e.tagName; }"
+        )
+        return str(name)
+
+    def go_to(self, name: str, ways: tuple[str, ...] = ("DOWN", "RIGHT", "LEFT", "UP")) -> None:
+        """Walk with the direction buttons until the element has the focus, like a person who looks for it."""
+        for way in ways:
+            for _ in range(50):
+                if name in self.focused():
+                    return
+                self.page.evaluate("() => { window.before = document.activeElement; }")
+                self.press(way)
+                if self.page.evaluate("() => window.before === document.activeElement"):
+                    break
+        raise AssertionError(f"{name!r} cannot be reached. The focus is on {self.focused()!r}.")
+
+    def type(self, text: str) -> None:
+        """Type with the on-screen keyboard, only by moving and pressing."""
+        for char in text:
+            if char == " ":
+                self.press("Y")
+                continue
+            layer = "Accents" if not char.isascii() else "Signs" if not char.isalnum() else ""
+            if layer:
+                self.key(layer)
+            if char.isupper():
+                self.key("Capital letters")
+            self.key(char)
+            if layer:
+                self.key(layer)
+
+    def key(self, name: str) -> None:
+        find = """name => {
+          const box = element => { const r = element.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+          const target = [...document.querySelectorAll('.key')].find(key => key.dataset.key === name);
+          const [x, y] = box(target); const [ax, ay] = box(document.activeElement);
+          if (target === document.activeElement) return '';
+          return Math.abs(y - ay) > 10 ? (y > ay ? 'DOWN' : 'UP') : (x > ax ? 'RIGHT' : 'LEFT');
+        }"""
+        for _ in range(40):
+            way = self.page.evaluate(find, name)
+            if not way:
+                self.press("A")
+                return
+            self.press(way)
+        raise AssertionError(f"The key {name!r} cannot be reached.")
+
+
+# Finds text that is too small or too pale, and buttons that are too small to touch.
+CHECK_DESIGN = """() => {
+  const problems = [];
+  const parse = text => { const n = text.match(/[\\d.]+/g).map(Number); return n.length < 4 ? [...n, 1] : n; };
+  const over = (top, below) => [0, 1, 2].map(i => top[i] * top[3] + below[i] * (1 - top[3])).concat(1);
+  const light = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const behind = element => {
+    const layers = [];
+    for (let e = element; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c[3]) layers.push(c); if (c[3] === 1) break; }
+    return layers.reverse().reduce((below, top) => over(top, below), [255, 255, 255, 1]);
+  };
+  const scope = [...document.querySelectorAll('dialog[open]')].at(-1) || document.body;
+  const visible = e => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.getBoundingClientRect().width > 1;
+  const texts = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const element = texts.currentNode.parentElement; const text = texts.currentNode.textContent.trim();
+    if (!text || !visible(element) || element.closest('noscript, :disabled, .tile, option')) continue;
+    const style = getComputedStyle(element); const size = parseFloat(style.fontSize);
+    if (size < 12) problems.push(`small text: ${text}`);
+    const back = behind(element); const [a, b] = [light(over(parse(style.color), back)), light(back)].sort((x, y) => y - x);
+    const ratio = (a + 0.05) / (b + 0.05);
+    if (ratio < 4.5) problems.push(`contrast ${ratio.toFixed(2)}: ${text}`);
+  }
+  for (const element of scope.querySelectorAll('button, a[href], input, textarea, summary')) {
+    if (!visible(element) || element.closest('p') || element.matches('.skip')) continue;
+    const box = (element.closest('.switch') || element).getBoundingClientRect();
+    if (box.height < 43.5 || (box.width < 43.5 && !element.matches('.key'))) problems.push(`small target ${Math.round(box.width)}x${Math.round(box.height)}: ${element.getAttribute('aria-label') || element.textContent}`);
+  }
+  if (document.documentElement.scrollWidth > innerWidth + 1) problems.push(`wider than the screen by ${document.documentElement.scrollWidth - innerWidth}`);
+  return problems;
+}"""

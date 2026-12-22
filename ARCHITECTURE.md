@@ -1,6 +1,6 @@
 # Architecture
 
-This describes Veil 0.11.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
+This describes Veil 0.12.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
 limits in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ## Overview
@@ -11,27 +11,29 @@ src/veil/
   __main__.py   command line            app.py      puts everything together
   legacy.py     imports 0.10.0 data
   web/          HTTP and HTTPS, request checks, the page
-  tools/        gallery/   booru/       each knows nothing of the other
-  core/         database, settings, jobs, events, programs, tool contract
+  addons/       gallery/   booru/       each with its own page in ui/
+  core/         database, settings, jobs, events, programs, addon contract
   security/     login, secrets, certificates, files, internet access
 ```
 
-Imports point inward: `web -> tools -> core and security`. The core never imports a
-tool, tools never import each other, and there are no import cycles.
-`tests/test_layers.py` checks this. The one exception is `web/compat.py`, which keeps
-the addresses of the old page alive. Milestone 2 deletes it.
+Imports point inward: `web -> addons -> core and security`. The core never imports an
+addon, addons never import each other, and there are no import cycles.
+`tests/test_layers.py` checks this.
 
 | Part | Task |
 |---|---|
 | `web/server.py` | Uvicorn with one port for HTTP and HTTPS and without idle wake-ups |
 | `web/guard.py` | Every check before a request reaches a handler, and all headers |
-| `web/account.py`, `web/system.py` | Login and devices; tools, settings, network, certificate, jobs, events |
-| `core/contract.py` | What a tool is and what it may use |
+| `web/account.py`, `web/system.py` | Login, pairing and devices; addons, settings, network, certificate, jobs, events |
+| `core/contract.py` | What an addon is and what it may use |
 | `core/jobs.py`, `core/zipping.py` | Background jobs, ZIP files |
 | `core/events.py`, `core/paging.py` | Live events, lists that are never sent twice |
 | `core/database.py`, `core/settings.py` | SQLite with numbered updates, typed settings |
 | `core/process.py` | The only way to start another program |
+| `core/addresses.py` | Which address other devices can use, also while a VPN runs |
+| `core/startup.py` | Starting Veil with the user account |
 | `security/requests.py`, `security/auth.py` | Allowed `Host` and `Origin`, password, sessions |
+| `security/pairing.py`, `web/qr.py` | One-time codes for other devices, QR codes |
 | `security/outbound.py` | The only way to the internet |
 | `security/paths.py`, `security/files.py` | The only way to the user's files; private files |
 | `security/secrets.py`, `security/tls.py` | Encrypted secrets, certificates |
@@ -49,16 +51,19 @@ the addresses of the old page alive. Milestone 2 deletes it.
 6. The handler runs in a thread, so it never blocks the server. A `Problem` becomes a
    short message for the user. Any other error is logged and shown without details.
 
-## How to add a tool
+## How to add an addon
 
-1. Create `src/veil/tools/<id>/tool.py` with a subclass of `Tool`.
-2. Add the class to `TOOLS` in `src/veil/app.py`. Nothing else changes.
+1. Create `src/veil/addons/<id>/addon.py` with a subclass of `Addon`.
+2. Create `src/veil/addons/<id>/ui/index.js` with its page, and `style.css` if needed.
+3. Add the class to `ADDONS` in `src/veil/app.py`. Nothing else changes. The homepage,
+   navigation and settings show the addon by themselves.
 
 ```python
-class NotesTool(Tool):
+class NotesAddon(Addon):
     id = "notes"
     name = "Notes"
-    icon = "notebook"  # A Lucide icon.
+    description = "A place for short notes."
+    icon = "notebook"  # A Lucide icon from kit/icons.js.
     settings_schema = (Setting("folder", "folder", "Folder with your notes", default=""),)
     capabilities = Capabilities(folders=("folder",))
     migrations = (("CREATE TABLE notes (text TEXT NOT NULL)",),)
@@ -75,13 +80,26 @@ class NotesTool(Tool):
         return {"job": self.context.submit("export", {}, title="Export").snapshot()}
 ```
 
-- **Routes** appear below `/api/tools/<id>/` and are always behind the login.
-- **Settings** appear in the settings dialog by themselves. The kinds are `text`,
+```js
+/** @type {import('../../../web/static/shell/host.js').StartPage} */
+export default function start(host) {
+  const run = async () => host.watchJob((await host.api('export', {})).job);
+  host.fill(host.root, host.h('h1', { tabIndex: -1 }, host.addon.name),
+    host.button({ label: 'Export', first: true, onClick: () => { void run(); } }));
+  return { show: path => {} };
+}
+```
+
+- **Routes** appear below `/api/addons/<id>/` and are always behind the login.
+- **Settings** appear on the settings page by themselves. The kinds are `text`,
   `number`, `switch`, `choice`, `folder` and `secret`.
-- **Capabilities** list folders, internet access and programs. `ToolContext` refuses
+- **Capabilities** list folders, internet access and programs. `AddonContext` refuses
   everything that is not listed. This prevents mistakes. It is not a sandbox against
-  hostile code, so only add tools you trust.
+  hostile code, so only add addons you trust.
 - **State** from `new_state()` belongs to one logged-in browser.
+- **The page** gets everything from `host`: requests, dialogs, messages, a grid for lists of
+  any length, the viewer, and settings. It imports nothing from the shell or other addons.
+  Everything in `ui` can be read without a login, so it must not contain anything private.
 - Never change a released migration. Add a new one.
 
 `tests/test_contract.py` contains a complete example that no other file knows about.
@@ -138,26 +156,66 @@ removes the passwords and keys from them.
 
 ## Page
 
-`static/session.js` holds setup, login, devices and `apiFetch`, the one function that
-talks to the API. `static/settings.js` builds the settings dialog from the tools.
-`static/app.js` holds everything else until milestone 2 replaces the page.
+The page is made of native modules in `web/static`, without a build step or framework.
+`tests/types` checks their types.
+
+| Folder | Content |
+|---|---|
+| `tokens.css`, `base.css` | Every colour and size for both themes; shared components |
+| `kit/` | Elements, requests, dialogs, forms, lists, grid, viewer. Knows no addon |
+| `input/` | Touch, mouse, keyboard and gamepad, focus, on-screen keyboard |
+| `shell/` | Navigation, homepage, login, connecting devices, settings, tasks, addon pages |
+
+**Input.** Every device ends up as the same actions, such as `down`, `confirm` or `back`. An
+action is a `veil:action` event from the focused element upwards. A grid, the viewer or the
+keyboard can handle it. Otherwise the focus moves to the next row or neighbour, a button is
+pressed or the page goes back. Gamepads are only read while one is connected and the page is
+visible.
+
+**Grid.** Only the tiles near the visible part exist, and four pictures load at a time.
+
+**Live events** are only connected while the page is visible.
+
+## Another device
+
+1. A logged-in owner asks for a pairing. Veil keeps only hashes of a random token and a
+   six-digit code, for two minutes. The QR code is drawn on this computer.
+2. The QR code holds the address and the token behind a `#`. Browsers never send that part
+   over the network, and the page removes it from the address at once.
+3. The device sends the token or the code once and receives a normal session. Both then
+   stop working. Five wrong guesses also end the pairing, and guesses are slowed down
+   like passwords.
+
+## Running in the background
+
+`core/startup.py` registers `app.py --background` for this user only. It is off by default.
+
+| System | Registration |
+|---|---|
+| Linux | `~/.config/systemd/user/veil.service`, enabled with `systemctl --user` |
+| macOS | `~/Library/LaunchAgents/io.github.lkotlarenko.veil.plist` |
+| Windows | `Veil.lnk` in the Startup folder of the user, a normal shortcut |
+
+Switching it off deletes the file. If Veil already runs, a second start does nothing.
+Without a window, messages go to `veil.log` in the log folder.
 
 ## Cost
 
 Measured on Linux with Python 3.14, as the median of 5 starts and 30 idle seconds:
 
-| | 0.10.0 | 0.11.0 |
-|---|---|---|
-| Start until the first answer | 127 ms | 379 ms |
-| Idle CPU time | 0 ms | 0 ms |
-| Idle wake-ups | 6 | 0 |
-| Idle memory (RSS) | 31 MB | 49 MB |
+| | 0.10.0 | 0.11.0 | 0.12.0 |
+|---|---|---|---|
+| Start until the first answer | 127 ms | 379 ms | 421 ms |
+| Idle CPU time | 0 ms | 0 ms | 0 ms |
+| Idle wake-ups | 6 | 0 | 0 |
+| Idle memory (RSS) | 31 MB | 49 MB | 49 MB |
 
-The extra start time and memory come from Starlette, Uvicorn and SQLite. The encryption
+Since 0.11.0, extra start time and memory come from Starlette, Uvicorn and SQLite. The encryption
 library is only loaded when it is needed, which adds memory from then on.
 
 ## Tests
 
 `tests/test_exploits.py` attacks a running server from outside and knows nothing about
-the code. All tests use fake servers on this computer. The test setup blocks every
+the code. `tests/test_ui.py` uses the page in a real browser, also with a simulated
+gamepad alone. All tests use fake servers on this computer. The test setup blocks every
 other connection and never touches the real key store.

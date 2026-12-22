@@ -1,10 +1,10 @@
 {
-  "name": "Veil Media",
+  "name": "Veil",
   "short_name": "Veil",
   "start_url": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#070708",
-  "theme_color": "#070708",
+  "background_color": "#0f1413",
+  "theme_color": "#0f1413",
   "icons": [{"src":"/favicon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]
 }

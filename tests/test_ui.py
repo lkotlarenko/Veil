@@ -1,0 +1,533 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The interface in a real browser. Every test also fails on console and CSP errors."""
+
+from __future__ import annotations
+
+import io
+import json
+import zipfile
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.browser import (  # type: ignore[attr-defined]
+    CHECK_DESIGN,
+    FAKE_PAD,
+    OpenPage,
+    Pad,
+    chromium,
+    filled,
+    open_page,
+    playwright,
+    video,
+)
+from tests.conftest import Serve, booru_of
+from tests.helpers import PASSWORD, Browser
+from veil.app import Application
+from veil.core.folders import Folders
+from veil.core.startup import BackgroundService, MacStartup
+from veil.web import account
+
+__all__ = ["chromium", "filled", "open_page", "video"]
+
+expect = playwright.expect
+DESKTOP = {"viewport": {"width": 1280, "height": 800}}
+PHONE = {"viewport": {"width": 360, "height": 740}, "has_touch": True, "is_mobile": True}
+OPEN_API = "#/booru/openapi"
+
+
+def texts(page: Any, selector: str) -> list[str]:
+    return [str(text) for text in page.locator(selector).all_inner_texts()]
+
+
+# --- Look ---
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+@pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_every_screen_is_readable_and_easy_to_touch(
+    open_page: OpenPage, theme: str, size: dict[str, Any]
+) -> None:
+    page = open_page(color_scheme=theme, **size)
+
+    def check(place: str) -> None:
+        assert page.evaluate(CHECK_DESIGN) == [], place
+
+    expect(page.locator("html")).to_have_attribute("data-theme", theme)
+    expect(page.locator(".addon-card")).to_have_count(2)
+    check("home")
+    page.get_by_role("button", name="Connect a phone").click()
+    expect(page.get_by_text("Allow devices on my Wi-Fi")).to_be_visible()
+    check("connect")
+    page.get_by_role("button", name="Close").click()
+    page.get_by_role("link", name="Gallery").first.click()
+    expect(page.locator(".tile img.ready").first).to_be_visible()
+    check("gallery")
+    page.locator(".tile").first.click()
+    expect(page.locator(".stage img")).to_be_visible()
+    check("viewer")
+    page.get_by_role("button", name="Details", exact=True).click()
+    check("details")
+    page.get_by_role("button", name="Close details").click()
+    page.get_by_role("button", name="Close", exact=True).click()
+    page.get_by_role("navigation", name="Main").get_by_role("link", name="Booru Explorer").click()
+    expect(page.get_by_role("button", name="Open API")).to_be_visible()
+    check("sources")
+    page.get_by_role("button", name="Open API").click()
+    expect(page.locator(".tile img.ready").first).to_be_visible()
+    check("posts")
+    page.get_by_role("button", name="Sources").click()
+    check("manage sources")
+    page.get_by_role("button", name="Close").click()
+    page.get_by_role("link", name="Settings").click()
+    expect(page.get_by_text("Logged in now")).to_be_visible()
+    check("settings")
+
+
+def test_an_idle_page_asks_for_nothing(open_page: OpenPage) -> None:
+    page = open_page(OPEN_API)
+    page.get_by_role("link", name="Gallery").first.click()
+    expect(page.locator(".tile img.ready").first).to_be_visible()
+    page.wait_for_load_state("load")
+    page.wait_for_timeout(700)
+    requests: list[str] = []
+    page.on("request", lambda request: requests.append(request.url))
+    page.wait_for_timeout(1500)
+    assert requests == []
+
+
+# --- First start and login ---
+
+
+def test_first_setup_and_a_forgotten_password(chromium: Any, folders: Folders, serve: Serve) -> None:
+    opened: list[str] = []
+    app = Application(folders, open_browser=opened.append)
+    try:
+        port = serve(app).port
+        context = chromium.new_context()
+        page = context.new_page()
+        page.goto(f"http://127.0.0.1:{port}/")
+        page.get_by_role("button", name="Open setup page").click()
+        expect(page.get_by_text("opened in a new tab")).to_be_visible()
+        page.goto("about:blank")
+        page.goto(opened[-1])
+        page.get_by_label("Password", exact=True).fill(PASSWORD)
+        page.get_by_label("Repeat the password").fill("something else")
+        page.get_by_role("button", name="Save password").click()
+        expect(page.get_by_role("alert")).to_have_text("The two passwords are different.")
+        page.get_by_label("Repeat the password").fill(PASSWORD)
+        page.get_by_role("button", name="Save password").click()
+        expect(page.locator(".addon-card").first).to_be_visible()
+        assert "setup" not in page.url
+        # The gallery explains what is missing.
+        page.get_by_role("link", name="Gallery").first.click()
+        expect(page.get_by_role("button", name="Choose folder")).to_be_visible()
+
+        app._setup_opened = -1000.0
+        context.clear_cookies()
+        page.goto(f"http://127.0.0.1:{port}/")
+        page.reload()
+        page.get_by_role("button", name="Forgot your password?").click()
+        page.get_by_role("button", name="Choose a new password").click()
+        expect(page.get_by_text("opened in a new tab")).to_be_visible()
+        assert "#reset=" in opened[-1]
+        page.goto("about:blank")
+        page.goto(opened[-1])
+        page.get_by_label("Password", exact=True).fill("a brand new password")
+        page.get_by_label("Repeat the password").fill("a brand new password")
+        page.get_by_role("button", name="Save password").click()
+        expect(page.locator(".addon-card").first).to_be_visible()
+        assert app.owner.verify("a brand new password") and not app.owner.verify(PASSWORD)
+        context.close()
+    finally:
+        app.close()
+
+
+def test_a_new_login_continues_where_the_user_was(open_page: OpenPage, filled: Application) -> None:
+    page = open_page("#/gallery", expect="401")
+    expect(page.locator(".tile").first).to_be_visible()
+    filled.end_session(None)
+    page.get_by_role("searchbox").fill("beach")
+    page.get_by_label("Password").fill("wrong password")
+    page.get_by_role("button", name="Log in").click()
+    expect(page.get_by_role("alert")).to_have_text("Wrong password.")
+    page.get_by_label("Password").fill(PASSWORD)
+    page.get_by_role("button", name="Log in").click()
+    expect(page.locator(".tile")).to_have_count(1)
+
+
+# --- Gallery ---
+
+
+def test_gallery_from_search_to_zip(open_page: OpenPage, filled: Application) -> None:
+    page = open_page("#/gallery")
+    expect(page.get_by_text("62 files")).to_be_visible()
+    page.get_by_role("searchbox").fill("picture 01")
+    expect(page.locator(".tile")).to_have_count(10)
+    page.locator(".tile").first.click()
+    expect(page.get_by_text("1 of 10")).to_be_visible()
+    first = page.locator(".stage-bar.top p").inner_text()
+    page.keyboard.press("ArrowRight")
+    expect(page.get_by_text("2 of 10")).to_be_visible()
+    assert page.locator(".stage-bar.top p").inner_text() != first
+    page.keyboard.press("s")
+    expect(page.get_by_role("button", name="Remove from saved")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator(".tile .badge")).to_have_count(1)
+    page.get_by_role("button", name="Saved", exact=True).click()
+    expect(page.locator(".tile")).to_have_count(1)
+    page.get_by_role("button", name="Download all").click()
+    with page.expect_download() as download:
+        page.locator(".toast").get_by_role("button", name="Download").click()
+    names = zipfile.ZipFile(io.BytesIO(Path(download.value.path()).read_bytes())).namelist()
+    assert len(names) == 1 and names[0].startswith("picture 01")
+    page.get_by_role("button", name="Tasks").click()
+    expect(page.get_by_role("dialog")).to_contain_text("Done")
+
+
+def test_videos_play_and_broken_files_are_explained(open_page: OpenPage) -> None:
+    page = open_page("#/gallery")
+    page.get_by_role("searchbox").fill("holiday/")
+    expect(page.locator(".tile")).to_have_count(2)
+    page.get_by_role("button", name="beach.webm").click()
+    expect(page.get_by_role("button", name="Play or pause")).to_be_visible()
+    page.wait_for_function("() => document.querySelector('.stage video')?.currentTime > 0.1")
+    page.keyboard.press(" ")
+    page.wait_for_function("() => document.querySelector('.stage video').paused")
+    page.keyboard.press("Escape")
+    page.get_by_role("button", name="broken.jpg").click()
+    expect(page.get_by_text("This file cannot be shown here.")).to_be_visible()
+    expect(page.get_by_role("link", name="Download")).to_be_visible()
+
+
+def test_touch_opens_swipes_and_zooms(open_page: OpenPage) -> None:
+    page = open_page("#/gallery", **PHONE)
+    page.locator(".tile").nth(1).tap()
+    expect(page.get_by_text("2 of 62")).to_be_visible()
+    touch = page.context.new_cdp_session(page)
+
+    def drag(*points: tuple[int, int]) -> None:
+        for number, (x, y) in enumerate(points):
+            kind = "touchStart" if not number else "touchMove"
+            touch.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [{"x": x, "y": y}]})
+        touch.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
+    drag((300, 300), (200, 300), (100, 300))
+    expect(page.get_by_text("3 of 62")).to_be_visible()
+    page.touchscreen.tap(180, 300)
+    page.touchscreen.tap(180, 300)
+    page.wait_for_function(
+        "() => document.querySelector('.stage img').style.transform.includes('scale(2.5)')"
+    )
+    page.touchscreen.tap(180, 300)
+    page.touchscreen.tap(180, 300)
+    page.wait_for_function("() => !document.querySelector('.stage img').style.transform")
+    drag((180, 250), (180, 350), (180, 450))
+    expect(page.get_by_role("dialog")).to_have_count(0)
+
+
+# --- Booru Explorer ---
+
+
+def test_booru_from_search_to_saved(open_page: OpenPage, filled: Application) -> None:
+    page = open_page(OPEN_API)
+    expect(page.locator(".tile img.ready").first).to_be_visible()
+    search = page.get_by_label("Search tags")
+    search.fill("two words, cat")
+    search.press("Enter")
+    expect(page.get_by_role("button", name="Remove two_words")).to_be_visible()
+    page.get_by_role("button", name="Pin this search").click()
+    expect(page.get_by_role("group", name="Pinned searches")).to_contain_text("two_words, cat")
+    expect(page.locator(".tile").first).to_be_visible()
+    page.locator(".tile").first.click()
+    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name="Details", exact=True).click()
+    link = page.get_by_role("link", name="Open the original page").get_attribute("href")
+    assert link == "https://open.example/index.php?page=post&s=view&id=900000"
+    page.get_by_role("button", name="Avoid tag_0").click()
+    expect(page.get_by_role("button", name="Remove tag_0")).to_be_visible()
+    expect(page.get_by_role("button", name="tag_0", exact=True)).to_have_count(0)
+    page.get_by_role("button", name="Saved", exact=True).click()
+    expect(page.locator(".tile")).to_have_count(1)
+    library = booru_of(filled).library.everything("openapi")
+    assert library["pinned"] == [["two_words", "cat"]] and library["avoid"] == ["tag_0"]
+    page.get_by_role("button", name="Remove all").click()
+    page.get_by_role("dialog").get_by_role("button", name="Remove all").click()
+    expect(page.get_by_text("Nothing saved yet")).to_be_visible()
+
+
+def test_sources_are_added_and_removed(open_page: OpenPage) -> None:
+    page = open_page("#/booru")
+    page.get_by_role("button", name="Add a source").click()
+    page.get_by_label("Addresses").fill("https://nowhere.example/")
+    page.get_by_role("button", name="Add", exact=True).click()
+    expect(page.get_by_role("dialog").locator("li")).to_contain_text("https://nowhere.example/")
+    expect(page.get_by_role("dialog").locator("li .spinner")).to_have_count(0)
+    page.get_by_role("button", name="Close").click()
+    page.get_by_role("button", name="Sources").click()
+    page.get_by_role("button", name="Remove Open API").click()
+    page.get_by_role("button", name="Remove", exact=True).click()
+    page.get_by_role("button", name="Close").click()
+    expect(page.locator(".booru-sources button")).to_have_count(3)
+
+
+def test_lists_of_older_versions_are_taken_over(open_page: OpenPage, filled: Application) -> None:
+    page = open_page(expect="400")
+    post = "https://open.example//images/2601/old.jpg"
+    page.evaluate(
+        "values => { for (const [key, value] of Object.entries(values)) localStorage.setItem(key, JSON.stringify(value)); }",
+        {
+            "veil.saved.openapi.v1": [{"id": "p1", "url": post, "source": "openapi", "tags": ["cat"]}],
+            "veil.pinned.openapi.v1": [{"tags": ["cat", "dog"]}],
+            "veil.avoid.openapi.v1": ["rain"],
+            "veil.saved.gallery.v1": [{"url": "https://gone.example/a.jpg"}],
+            "veil.saved.local.v1": [{"relative": "holiday/beach.webm"}],
+        },
+    )
+    page.goto(page.url + OPEN_API)
+    expect(page.get_by_role("group", name="Pinned searches")).to_contain_text("cat, dog")
+    library = booru_of(filled).library.everything("openapi")
+    assert [item["url"] for item in library["saved"]] == [post]
+    assert library["avoid"] == ["rain"]
+    page.get_by_role("link", name="Gallery").first.click()
+    page.get_by_role("button", name="Saved", exact=True).click()
+    expect(page.get_by_role("button", name="beach.webm, saved")).to_be_visible()
+    assert not json.loads(
+        page.evaluate("JSON.stringify(Object.keys(localStorage).filter(k => k.endsWith('.v1')))")
+    )
+
+
+# --- Another device ---
+
+
+def test_a_phone_joins_with_the_qr_code_and_gets_help(
+    open_page: OpenPage, filled: Application, chromium: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    links: list[str] = []
+    draw = account.qr_code  # type: ignore[attr-defined]
+
+    def keep(text: str) -> Any:
+        links.append(text)
+        return draw(text)
+
+    monkeypatch.setattr(account, "qr_code", keep)
+    page = open_page()
+    page.get_by_role("button", name="Connect a phone").click()
+    page.get_by_text("Allow devices on my Wi-Fi").click()
+    page.wait_for_selector(".qr, .pairing .problem")
+    if not filled.network.public()["address"]:
+        pytest.skip("this computer has no network")
+    code = page.locator(".code").inner_text()
+    agent = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile Safari/604.1"
+    context = chromium.new_context(ignore_https_errors=True, user_agent=agent, **PHONE)
+    phone = context.new_page()
+    try:
+        assert links[-1].startswith("https://")
+        phone.goto(links[-1])
+        assert "pair" not in phone.url
+        phone.get_by_role("button", name="Connect this device").tap()
+        expect(phone.get_by_text("This device is connected")).to_be_visible()
+        expect(page.locator(".toast")).to_contain_text("Safari on iPhone is connected.")
+        expect(page.get_by_role("dialog")).to_have_count(0)
+        expect(page.get_by_role("button", name="Open to your Wi-Fi")).to_be_visible()
+        phone.get_by_role("button", name="Show me how").tap()
+        expect(phone.locator(".steps li")).to_have_count(3)
+        expect(phone.locator(".steps")).to_contain_text("Certificate Trust Settings")
+        assert phone.evaluate(CHECK_DESIGN) == []
+        with phone.expect_download() as download:
+            phone.get_by_role("link", name="Download certificate").tap()
+        assert b"PRIVATE" not in Path(download.value.path()).read_bytes()
+        # The short code belonged to the same pairing, so it is used up as well.
+        context.clear_cookies()
+        phone.reload()
+        phone.get_by_role("button", name="Use a code instead").tap()
+        phone.get_by_label("Six-digit code").fill(code)
+        phone.get_by_role("button", name="Connect", exact=True).tap()
+        expect(phone.get_by_role("alert")).to_contain_text("wrong or too old")
+    finally:
+        context.close()
+        filled.network.switch(False)
+
+
+# --- Settings ---
+
+
+def test_settings_are_changed_with_clicks(open_page: OpenPage, filled: Application, tmp_path: Path) -> None:
+    filled.background = BackgroundService(MacStartup(tmp_path / "agents"), ["/opt/veil"])
+    page = open_page("#/settings", color_scheme="light")
+    switch = page.get_by_role("switch", name="Run Veil automatically in the background")
+    page.get_by_text("Run Veil automatically in the background").click()
+    expect(switch).to_be_checked()
+    expect(page.get_by_text("Veil starts when you log in")).to_be_visible()
+    assert filled.background.state() == "on"
+    page.get_by_text("Run Veil automatically in the background").click()
+    expect(page.get_by_text("Veil only runs after you open it.")).to_be_visible()
+    assert not list((tmp_path / "agents").iterdir())
+    page.get_by_role("button", name="Dark").click()
+    page.reload()
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    page.get_by_role("button", name="Change password").click()
+    page.get_by_label("Current password").fill(PASSWORD)
+    page.get_by_label("New password", exact=True).fill("a brand new password")
+    page.get_by_label("Repeat the new password").fill("a brand new password")
+    page.get_by_role("dialog").get_by_role("button", name="Change password").click()
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    assert filled.owner.verify("a brand new password")
+    page.get_by_role("button", name="Quit Veil").click()
+    page.get_by_role("button", name="Quit", exact=True).click()
+    expect(page.get_by_text("Veil has ended")).to_be_visible()
+
+
+# --- Keyboard and gamepad ---
+
+
+def test_everything_works_with_the_keyboard(open_page: OpenPage) -> None:
+    page = open_page()
+    expect(page.locator(".addon-card").first).to_be_visible()
+    page.keyboard.press("ArrowDown")
+    expect(page.locator(".addon-card").first).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.locator(".tile").first).to_be_visible()
+    page.keyboard.press("/")
+    expect(page.get_by_role("searchbox")).to_be_focused()
+    page.keyboard.press("ArrowDown")
+    expect(page.locator(".tile").first).to_be_focused()
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("ArrowDown")
+    expect(page.locator('.tile[data-index="7"]')).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.get_by_text("8 of 62")).to_be_visible()
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("Escape")
+    expect(page.locator('.tile[data-index="8"]')).to_be_focused()
+    page.keyboard.press("]")
+    expect(page.get_by_role("heading", name="Booru Explorer")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator(".addon-card").first).to_be_focused()
+
+
+def test_veil_can_be_used_with_a_gamepad_alone(chromium: Any, filled: Application, server: Browser) -> None:
+    """From the login to every screen, without a single touch, click or key."""
+    filled.owner.set("Canção 7!")
+    context = chromium.new_context(**DESKTOP, reduced_motion="reduce")
+    context.add_init_script(FAKE_PAD)
+    context.set_default_timeout(8000)
+    page = context.new_page()
+    problems: list[str] = []
+    page.on("pageerror", lambda error: problems.append(str(error)))
+    try:
+        page.goto(f"http://127.0.0.1:{server.port}/")
+        expect(page.get_by_label("Password")).to_be_focused()
+        pad = Pad(page)
+
+        # Log in with the on-screen keyboard, with accents, capitals and signs.
+        pad.press("A")
+        expect(page.locator(".keys")).to_be_visible()
+        expect(page.locator(".prompts")).to_contain_text("LB")
+        pad.type("Canção 7!x")
+        pad.press("X")
+        assert page.get_by_label("Password").input_value() == "Canção 7!"
+        expect(page.locator(".keys-preview")).to_have_text("•" * 9)
+        pad.press("START")
+        expect(page.locator(".addon-card").first).to_be_focused()
+
+        # Homepage, connect dialog and back.
+        pad.go_to("Connect a phone", ("UP", "RIGHT"))
+        pad.press("A")
+        expect(page.get_by_role("dialog")).to_contain_text("Allow devices")
+        for _ in range(12):  # The focus stays inside the dialog.
+            pad.press("DOWN")
+            assert page.evaluate("() => !!document.activeElement.closest('dialog')")
+        pad.press("B")
+        expect(page.get_by_role("dialog")).to_have_count(0)
+        assert "Connect a phone" in pad.focused()
+
+        # Gallery: search, open, zoom, save, details, slide over to a video.
+        pad.press("RB")
+        expect(page.locator(".tile").first).to_be_visible()
+        pad.press("Y", "A")
+        pad.type("holiday")
+        pad.press("START")
+        expect(page.locator(".tile")).to_have_count(2)
+        pad.go_to("beach.webm", ("DOWN", "RIGHT", "LEFT"))
+        expect(page.locator(".prompts")).to_contain_text("Open")
+        pad.press("X")
+        expect(page.get_by_role("button", name="beach.webm, saved")).to_be_focused()
+        pad.press("A")
+        page.wait_for_function("() => document.querySelector('.stage video')?.readyState > 1")
+        pad.press("A")
+        page.wait_for_function("() => document.querySelector('.stage video').paused")
+        pad.press("DOWN")
+        assert pad.focused() == "Play or pause"
+        pad.press("RIGHT")
+        assert pad.focused() == "Position"
+        pad.press("UP", "Y")
+        expect(page.locator(".stage-panel")).to_be_visible()
+        pad.press("B")
+        expect(page.locator(".stage-panel")).to_have_count(0)
+        pad.press("B")
+        expect(page.get_by_role("dialog")).to_have_count(0)
+        assert "beach.webm" in pad.focused()
+
+        # Booru Explorer: choose a source, search, open a picture and zoom.
+        pad.press("RB")
+        expect(page.get_by_role("button", name="Open API")).to_be_visible()
+        pad.go_to("Open API")
+        pad.press("A")
+        expect(page.locator(".tile").first).to_be_visible()
+        pad.press("Y", "A")
+        pad.type("maçã")
+        with page.expect_response("**/api/addons/booru/search"):
+            pad.press("START")
+        expect(page.get_by_role("button", name="Remove maçã")).to_be_visible()
+        expect(page.locator(".tile").first).to_be_visible()
+        pad.go_to("tag_", ("DOWN",))
+        pad.press("A")
+        expect(page.locator(".stage img")).to_be_visible()
+        pad.press("RT")
+        page.wait_for_function("() => document.querySelector('.stage img').style.transform.includes('scale')")
+        pad.press("LT", "RB")
+        expect(page.get_by_text("2 of")).to_be_visible()
+        pad.press("B")
+
+        # Settings: every section can be reached, and the theme changed.
+        pad.press("START")
+        expect(page.get_by_role("heading", name="Settings")).to_be_visible()
+        expect(page.get_by_text("Logged in now")).to_be_visible()
+        pad.go_to("Like this device", ("DOWN",))
+        pad.go_to("Dark", ("RIGHT",))
+        pad.press("A")
+        expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+        pad.go_to("Quit Veil", ("DOWN",))
+        pad.go_to("Source code", ("DOWN",))
+        pad.press("B")
+        expect(page.locator(".addon-card").first).to_be_focused()
+        assert problems == []
+    finally:
+        context.close()
+
+
+def test_the_on_screen_keyboard_can_be_used_by_touch(open_page: OpenPage) -> None:
+    page = open_page("#/settings", **PHONE)
+    page.get_by_role("group", name="On-screen keyboard").get_by_role("button", name="Always").tap()
+    page.get_by_role("link", name="Gallery").first.tap()
+    page.get_by_role("searchbox").tap()
+    expect(page.locator(".keys")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    for char in "beach":
+        page.locator(f'.key[data-key="{char}"]').tap()
+    expect(page.get_by_role("searchbox")).to_have_value("beach")
+    expect(page.locator(".tile")).to_have_count(1)
+    page.locator('.key[data-key="Close keyboard"]').tap()
+    expect(page.locator(".keys")).to_have_count(0)
+
+
+def test_unknown_gamepads_get_a_picture_of_the_button(open_page: OpenPage) -> None:
+    page = open_page()
+    names = page.evaluate(
+        "async () => { const { padFamily } = await import('/input/gamepad.js');"
+        " return ['Xbox 360 (045e)', 'DualSense Wireless (054c)', 'Some Pad (1234)'].map(padFamily); }"
+    )
+    assert names == ["xbox", "playstation", "generic"]

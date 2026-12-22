@@ -1,0 +1,153 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// Touch, mouse, keyboard and gamepad all end up as the same few actions.
+//
+// An action is sent as a "veil:action" event from the focused element upwards.
+// Whatever handles it calls preventDefault(). Otherwise the usual thing happens.
+
+import { currentScope, dismissTop } from '../kit/dialog.js';
+import { focusElement, moveFocus } from './focus.js';
+
+/**
+ * @typedef {'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'extra' | 'search'
+ *   | 'prevTab' | 'nextTab' | 'menu' | 'zoomIn' | 'zoomOut' | 'pan'} Action
+ * @typedef {{ action: Action, x: number, y: number, repeated: boolean }} ActionDetail
+ */
+
+const NOT_TEXT = new Set(['checkbox', 'radio', 'range', 'button', 'submit', 'file', 'color']);
+
+/**
+ * @param {unknown} element
+ * @returns {element is HTMLInputElement | HTMLTextAreaElement}
+ */
+export function isTextField(element) {
+  return element instanceof HTMLTextAreaElement || (element instanceof HTMLInputElement && !NOT_TEXT.has(element.type));
+}
+
+/** @type {(field: HTMLInputElement | HTMLTextAreaElement) => void} */
+let openKeyboard = () => {};
+/** @type {{ switchTab: (step: number) => void, menu: () => void, back: () => void }} */
+let page = { switchTab: () => {}, menu: () => {}, back: () => {} };
+
+/** @param {typeof openKeyboard} open */
+export function setKeyboard(open) { openKeyboard = open; }
+
+/** @param {typeof page} handlers what the shell does */
+export function setPageActions(handlers) { page = handlers; }
+
+/**
+ * Do what the user asked for.
+ * @param {Action} action
+ * @param {{ x?: number, y?: number, repeated?: boolean }} [more]
+ */
+export function perform(action, { x = 0, y = 0, repeated = false } = {}) {
+  const scope = currentScope();
+  const active = document.activeElement;
+  const target = active && scope.contains(active) ? active : scope;
+  const event = new CustomEvent('veil:action', { bubbles: true, cancelable: true, detail: { action, x, y, repeated } });
+  if (target.dispatchEvent(event)) usual(action, target, y);
+}
+
+/**
+ * Handle actions of an element and everything inside it. The handler returns
+ * true if it did something.
+ * @param {EventTarget} element
+ * @param {(detail: ActionDetail) => boolean | void} handler
+ */
+export function onAction(element, handler) {
+  element.addEventListener('veil:action', event => {
+    if (event.defaultPrevented) return;
+    if (handler(/** @type {CustomEvent<ActionDetail>} */ (event).detail)) event.preventDefault();
+  });
+}
+
+/**
+ * @param {Action} action
+ * @param {Element} target
+ * @param {number} y
+ */
+function usual(action, target, y) {
+  switch (action) {
+    case 'left':
+    case 'right':
+      if (target instanceof HTMLInputElement && target.type === 'range') {
+        if (action === 'left') target.stepDown(); else target.stepUp();
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+        target.dispatchEvent(new Event('change', { bubbles: true }));
+        break;
+      }
+      moveFocus(action);
+      break;
+    case 'up':
+    case 'down':
+      moveFocus(action);
+      break;
+    case 'confirm':
+      if (isTextField(target)) openKeyboard(target);
+      else if (target instanceof HTMLElement && target !== document.body) target.click();
+      break;
+    case 'back':
+      if (!dismissTop()) page.back();
+      break;
+    case 'search': {
+      const field = /** @type {HTMLElement | null} */ (currentScope().querySelector('[data-search]'));
+      if (field) focusElement(field);
+      break;
+    }
+    case 'prevTab':
+    case 'nextTab':
+      if (currentScope() === document.body) page.switchTab(action === 'nextTab' ? 1 : -1);
+      break;
+    case 'menu':
+      if (currentScope() === document.body) page.menu();
+      break;
+    case 'zoomIn':
+    case 'zoomOut':
+      scroller(target).scrollBy({ top: (action === 'zoomIn' ? 0.8 : -0.8) * innerHeight });
+      break;
+    case 'pan':
+      scroller(target).scrollBy({ top: y * 24 });
+      break;
+    default:
+  }
+}
+
+/** @param {Element} target */
+function scroller(target) {
+  return target.closest('.dialog-body') || currentScope().querySelector('.dialog-body') || document.scrollingElement || document.documentElement;
+}
+
+/** @type {Record<string, Action>} */
+const KEYS = {
+  ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+  '+': 'zoomIn', '=': 'zoomIn', '-': 'zoomOut', '[': 'prevTab', ']': 'nextTab', '/': 'search',
+};
+
+/** @param {'touch' | 'mouse' | 'keyboard' | 'gamepad'} kind */
+export function setInputKind(kind) {
+  const root = document.documentElement;
+  if (root.dataset.input === kind) return;
+  root.dataset.input = kind;
+  document.dispatchEvent(new CustomEvent('veil:input'));
+}
+
+export function startKeyboardAndPointer() {
+  document.addEventListener('pointerdown', event => setInputKind(event.pointerType === 'mouse' ? 'mouse' : 'touch'), true);
+  document.addEventListener('keydown', event => {
+    if (event.isTrusted && !['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) setInputKind('keyboard');
+    if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+    const target = event.target;
+    const typing = isTextField(target);
+    if (event.key === 'Escape') {
+      // An open dialog closes by itself.
+      if (currentScope() === document.body) { event.preventDefault(); perform('back'); }
+      return;
+    }
+    const action = KEYS[event.key];
+    if (!action) return;
+    if (typing && (target instanceof HTMLTextAreaElement || !['up', 'down'].includes(action))) return;
+    if (target instanceof HTMLInputElement && target.type === 'range' && ['left', 'right'].includes(action)) return;
+    event.preventDefault();
+    perform(action, { repeated: event.repeat });
+  });
+}

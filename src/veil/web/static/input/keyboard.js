@@ -1,0 +1,203 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// The on-screen keyboard. It works for every text field, with any input.
+
+import { currentScope } from '../kit/dialog.js';
+import { fill, h, icon } from '../kit/dom.js';
+import { prefs } from '../kit/prefs.js';
+import { isTextField, onAction, setKeyboard } from './actions.js';
+import { focusables, focusElement } from './focus.js';
+
+/** @typedef {HTMLInputElement | HTMLTextAreaElement} Field */
+
+const LAYERS = {
+  letters: ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'],
+  accents: ['áàâãäçñ', 'éèêëíìî', 'óòôõöúü', 'ùïæøåßÿ'],
+  symbols: ['!?@#$%&*()', '-_=+[]{}<>', '/\\|:;"\'`~^', '.,€£ªº°'],
+};
+/** @typedef {keyof typeof LAYERS} Layer */
+
+/** @type {{ field: Field, element: HTMLElement } | null} */
+let open = null;
+let closing = false;
+
+/**
+ * @param {Field} field
+ * @param {string} text
+ */
+function insert(field, text) {
+  if (field.readOnly) return;
+  const [start, end] = selection(field);
+  replace(field, start, end, text);
+}
+
+/**
+ * Number fields have no cursor, so there everything happens at the end.
+ * @param {Field} field
+ * @returns {[number, number]}
+ */
+function selection(field) {
+  const start = field.selectionStart;
+  return start === null ? [field.value.length, field.value.length] : [start, field.selectionEnd ?? start];
+}
+
+/**
+ * @param {Field} field
+ * @param {number} start
+ * @param {number} end
+ * @param {string} text
+ */
+function replace(field, start, end, text) {
+  if (field.maxLength >= 0 && field.value.length - (end - start) + text.length > field.maxLength) return;
+  if (field.selectionStart === null) field.value = field.value.slice(0, start) + text + field.value.slice(end);
+  else field.setRangeText(text, start, end, 'end');
+  field.dispatchEvent(new InputEvent('input', { bubbles: true, data: text }));
+}
+
+/** @param {Field} field */
+function deleteBefore(field) {
+  const [start, end] = selection(field);
+  const before = [...field.value.slice(0, start)].at(-1) || '';
+  replace(field, start === end ? start - before.length : start, end, '');
+}
+
+/**
+ * @param {Field} field
+ * @param {number} step
+ */
+function moveCursor(field, step) {
+  if (field.selectionStart === null) return;
+  const position = Math.max(0, Math.min(field.value.length, (step < 0 ? field.selectionStart : field.selectionEnd || 0) + step));
+  field.setSelectionRange(position, position);
+}
+
+/** @param {Field} field */
+export function openKeyboard(field) {
+  if (prefs.keyboard === 'never' || field.disabled) return;
+  closeKeyboard(false);
+  /** @type {Layer} */
+  let layer = 'letters';
+  let upper = false;
+  const preview = h('div', { class: 'keys-preview' });
+  const rows = h('div', { class: 'keys-rows' });
+  const label = field.getAttribute('aria-label') || field.labels?.[0]?.textContent || field.placeholder || 'Text';
+  const element = h('div', { class: 'keys', role: 'group', 'aria-label': 'On-screen keyboard', data: { prompts: 'keyboard', region: 'keyboard' } },
+    h('div', { class: 'keys-head' }, h('span', { class: 'small soft' }, label), preview), rows);
+
+  const showText = () => {
+    const [cursor] = selection(field);
+    const text = field.type === 'password' ? '•'.repeat(field.value.length) : field.value;
+    fill(preview, text.slice(0, cursor), h('span', { class: 'cursor' }), text.slice(cursor));
+    preview.querySelector('.cursor')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  };
+  /** @param {() => void} change */
+  const change = change => { change(); showText(); };
+  const submit = () => {
+    const { form } = field;
+    closeKeyboard(true);
+    if (form) form.requestSubmit();
+  };
+  /**
+   * @param {string} name
+   * @param {import('../kit/dom.js').Child} content
+   * @param {() => void} run
+   * @param {string} [extra]
+   */
+  const key = (name, content, run, extra = '') => h('button', {
+    type: 'button', class: `key ${extra}`, 'aria-label': name, data: { key: name },
+    // The text field keeps its cursor when a key is touched.
+    on: { pointerdown: (/** @type {Event} */ event) => event.preventDefault(), click: () => change(run) },
+  }, content);
+
+  /** @param {string} [focus] */
+  const draw = focus => {
+    const letters = LAYERS[layer].map(row => h('div', { class: 'keys-row' }, [...row].map(char => {
+      const shown = upper && char !== 'ß' ? char.toUpperCase() : char;
+      return key(shown, shown, () => { insert(field, shown); if (upper) { upper = false; draw(shown.toLowerCase()); } });
+    })));
+    /** @param {Layer} next @param {string} name @param {string} text */
+    const toLayer = (next, name, text) => key(name, text, () => { layer = layer === next ? 'letters' : next; draw(name); }, `wide ${layer === next ? 'on' : ''}`);
+    fill(rows, letters, h('div', { class: 'keys-row' },
+      key('Capital letters', icon('arrow-big-up'), () => { upper = !upper; draw('Capital letters'); }, `wide ${upper ? 'on' : ''}`),
+      toLayer('accents', 'Accents', 'áçõ'), toLayer('symbols', 'Signs', '?#+'),
+      key('Space', 'Space', () => insert(field, ' '), 'space'),
+      field instanceof HTMLTextAreaElement && key('New line', icon('corner-down-left'), () => insert(field, '\n'), 'wide'),
+      key('Delete', icon('delete'), () => deleteBefore(field), 'wide'),
+      key('Clear', 'Clear', () => replace(field, 0, field.value.length, ''), 'wide'),
+      key('Done', 'Done', submit, 'wide done'),
+      key('Close keyboard', icon('chevron-down'), () => closeKeyboard(true), 'wide')));
+    const target = focus && [...rows.querySelectorAll('button')].find(item => item.dataset.key === focus);
+    if (target) target.focus();
+  };
+
+  onAction(element, ({ action, repeated }) => {
+    if (action === 'extra') change(() => deleteBefore(field));
+    else if (action === 'search') change(() => insert(field, ' '));
+    else if (action === 'prevTab') change(() => moveCursor(field, -1));
+    else if (action === 'nextTab') change(() => moveCursor(field, 1));
+    else if (action === 'menu') { if (!repeated) submit(); }
+    else if (action === 'back') closeKeyboard(true);
+    else if (['up', 'down', 'left', 'right'].includes(action)) return moveInside(element, action);
+    else return action === 'pan' || action === 'zoomIn' || action === 'zoomOut';
+    return true;
+  });
+  open = { field, element };
+  draw();
+  showText();
+  currentScope().append(element);
+  document.documentElement.dataset.keys = 'open';
+  if (document.documentElement.dataset.input === 'gamepad') {
+    [...rows.querySelectorAll('button')].find(item => item.dataset.key === 'g')?.focus();
+  } else field.scrollIntoView({ block: 'center' });
+}
+
+/**
+ * Rows and columns, and around the edges. The focus never leaves the keyboard.
+ * @param {HTMLElement} element
+ * @param {string} direction
+ */
+function moveInside(element, direction) {
+  const rows = [...element.querySelectorAll('.keys-row')].map(row => focusables(row));
+  const active = /** @type {HTMLElement} */ (document.activeElement);
+  const y = rows.findIndex(row => row.includes(active));
+  if (y < 0) return false;
+  const x = rows[y].indexOf(active);
+  if (direction === 'left' || direction === 'right') {
+    const next = x + (direction === 'left' ? -1 : 1);
+    focusElement(rows[y][(next + rows[y].length) % rows[y].length]);
+    return true;
+  }
+  const row = rows[(y + (direction === 'up' ? -1 : 1) + rows.length) % rows.length];
+  const box = active.getBoundingClientRect();
+  const centre = box.left + box.width / 2;
+  const nearest = row.map(item => ({ item, box: item.getBoundingClientRect() }))
+    .sort((a, b) => Math.abs(a.box.left + a.box.width / 2 - centre) - Math.abs(b.box.left + b.box.width / 2 - centre))[0];
+  focusElement(nearest.item);
+  return true;
+}
+
+/** @param {boolean} returnFocus */
+export function closeKeyboard(returnFocus) {
+  if (!open) return;
+  const { field, element } = open;
+  open = null;
+  element.remove();
+  delete document.documentElement.dataset.keys;
+  if (!returnFocus || !field.isConnected) return;
+  closing = true; // Coming back to the field must not open the keyboard again.
+  field.focus({ preventScroll: true });
+  closing = false;
+}
+
+export function startScreenKeyboard() {
+  setKeyboard(openKeyboard);
+  document.addEventListener('focusin', event => {
+    const field = event.target;
+    if (open && field instanceof Node && !open.element.contains(field) && field !== open.field) closeKeyboard(false);
+    if (prefs.keyboard === 'always' && !closing && isTextField(field) && open?.field !== field) {
+      field.inputMode = 'none'; // Keep the keyboard of the device away.
+      openKeyboard(field);
+    }
+  });
+}
+

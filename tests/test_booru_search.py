@@ -8,14 +8,14 @@ from collections.abc import Callable
 import pytest
 
 from tests.helpers import GALLERY_THUMB, open_api_page, page_offset, thumb_html
-from veil.tools.booru.search import WINDOW_PAGES, BooruSearch
-from veil.tools.booru.tool import BooruTool
+from veil.addons.booru.addon import BooruAddon
+from veil.addons.booru.search import WINDOW_PAGES, BooruSearch
 
 Getter = Callable[[str, float, bool], bytes]
 
 
 def serve(
-    booru: BooruTool, monkeypatch: pytest.MonkeyPatch, source_id: str, page: Callable[[str], bytes]
+    booru: BooruAddon, monkeypatch: pytest.MonkeyPatch, source_id: str, page: Callable[[str], bytes]
 ) -> list[int]:
     """Answer listing requests with ``page`` and record the requested offsets."""
     offsets: list[int] = []
@@ -28,11 +28,11 @@ def serve(
     return offsets
 
 
-def new_state(booru: BooruTool) -> BooruSearch:
+def new_state(booru: BooruAddon) -> BooruSearch:
     return BooruSearch(booru.sources.clients)
 
 
-def manual_state(booru: BooruTool, monkeypatch: pytest.MonkeyPatch) -> BooruSearch:
+def manual_state(booru: BooruAddon, monkeypatch: pytest.MonkeyPatch) -> BooruSearch:
     """A search whose background worker is run by the test instead of a thread."""
     state = new_state(booru)
     monkeypatch.setattr(state, "_start_worker", lambda generation: None)
@@ -51,7 +51,7 @@ def wait_until_idle(state: BooruSearch) -> None:
 
 
 def test_search_fetches_one_page_then_a_small_batch_near_the_end(
-    booru: BooruTool, monkeypatch: pytest.MonkeyPatch
+    booru: BooruAddon, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     offsets = serve(booru, monkeypatch, "openapi", lambda url: open_api_page(url, 21))
     state = new_state(booru)
@@ -63,7 +63,9 @@ def test_search_fetches_one_page_then_a_small_batch_near_the_end(
     assert len(offsets) <= 1 + WINDOW_PAGES
 
 
-def test_every_page_of_a_large_result_is_reachable(booru: BooruTool, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_every_page_of_a_large_result_is_reachable(
+    booru: BooruAddon, monkeypatch: pytest.MonkeyPatch
+) -> None:
     serve(booru, monkeypatch, "openapi", lambda url: open_api_page(url, 2400))
     state = manual_state(booru, monkeypatch)
     state.start_search("openapi", ["cats"], [], False)
@@ -75,7 +77,7 @@ def test_every_page_of_a_large_result_is_reachable(booru: BooruTool, monkeypatch
     assert state.last_pid == 2380
 
 
-def test_html_pages_are_requested_in_order(booru: BooruTool, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_html_pages_are_requested_in_order(booru: BooruAddon, monkeypatch: pytest.MonkeyPatch) -> None:
     def page(url: str) -> bytes:
         offset = page_offset(url)
         near = (offset + 20, offset + 40, offset + 60)
@@ -94,7 +96,7 @@ def test_html_pages_are_requested_in_order(booru: BooruTool, monkeypatch: pytest
 
 
 def test_a_failed_page_is_retried_without_blocking_later_pages(
-    booru: BooruTool, monkeypatch: pytest.MonkeyPatch
+    booru: BooruAddon, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     failing = {40}
 
@@ -118,7 +120,9 @@ def test_a_failed_page_is_retried_without_blocking_later_pages(
     assert 40 in state.visited_pids
 
 
-def test_a_failed_random_page_keeps_the_first_page(booru: BooruTool, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_failed_random_page_keeps_the_first_page(
+    booru: BooruAddon, monkeypatch: pytest.MonkeyPatch
+) -> None:
     def page(url: str) -> bytes:
         if page_offset(url):
             raise TimeoutError("synthetic timeout")
@@ -131,7 +135,7 @@ def test_a_failed_random_page_keeps_the_first_page(booru: BooruTool, monkeypatch
     assert state.error is None
 
 
-def test_an_old_response_cannot_change_a_newer_search(booru: BooruTool) -> None:
+def test_an_old_response_cannot_change_a_newer_search(booru: BooruAddon) -> None:
     state = new_state(booru)
     state.generation = 2
     old = [{"id": "old", "url": "https://gallery.example/old"}]
@@ -141,7 +145,7 @@ def test_an_old_response_cannot_change_a_newer_search(booru: BooruTool) -> None:
     assert [item["id"] for item in state.queue] == ["new"]
 
 
-def test_status_works_before_any_search(booru: BooruTool) -> None:
+def test_status_works_before_any_search(booru: BooruAddon) -> None:
     state = new_state(booru)
     state.maybe_fill(-1)
     status = state.status()
@@ -150,7 +154,7 @@ def test_status_works_before_any_search(booru: BooruTool) -> None:
 
 
 def test_avoided_tags_start_a_new_list_and_can_be_undone(
-    booru: BooruTool, monkeypatch: pytest.MonkeyPatch
+    booru: BooruAddon, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     serve(booru, monkeypatch, "openapi", lambda url: open_api_page(url, 5))
     state = manual_state(booru, monkeypatch)

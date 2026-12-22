@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A new tool works without any change to the core or the web layer."""
+"""A new addon works without any change to the core or the web layer."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import pytest
 from tests.conftest import Serve
 from tests.helpers import PASSWORD, Browser, finish
 from veil.app import Application
-from veil.core.contract import Call, Capabilities, ContractError, FileReply, Reply, Route, Tool, ToolContext
+from veil.core.contract import Addon, AddonContext, Call, Capabilities, ContractError, FileReply, Reply, Route
 from veil.core.folders import Folders
 from veil.core.jobs import FAILED, SUCCEEDED, Job, JobHandler
 from veil.core.settings import Setting
@@ -22,11 +22,12 @@ from veil.core.settings import Setting
 PROGRAM = Path(sys.executable)
 
 
-class NotesTool(Tool):
-    """A small tool that uses every part of the contract."""
+class NotesAddon(Addon):
+    """A small addon that uses every part of the contract."""
 
     id = "notes"
     name = "Notes"
+    description = "A place for short notes."
     icon = "notebook"
     settings_schema = (
         Setting("greeting", "text", "Greeting", default="Hello"),
@@ -76,7 +77,7 @@ class NotesTool(Tool):
 
 @pytest.fixture
 def app(folders: Folders) -> Iterator[Application]:
-    application = Application(folders, tools=[NotesTool], announce=lambda code: None)
+    application = Application(folders, addons=[NotesAddon], announce=lambda code: None)
     application.owner.set(PASSWORD)
     application.start()
     yield application
@@ -90,65 +91,65 @@ def notes(app: Application, serve: Serve) -> Browser:
     return browser
 
 
-def test_a_tool_gets_routes_settings_storage_and_a_state_per_browser(notes: Browser) -> None:
-    assert notes.post("/api/tools/notes/add", {"text": "milk"}).status == 200
+def test_a_addon_gets_routes_settings_storage_and_a_state_per_browser(notes: Browser) -> None:
+    assert notes.post("/api/addons/notes/add", {"text": "milk"}).status == 200
     other = Browser(notes.port)
-    assert other.get("/api/tools/notes/all").status == 401
+    assert other.get("/api/addons/notes/all").status == 401
     other.login()
-    assert other.get("/api/tools/notes/all").json["notes"] == ["milk"]
-    assert other.get("/api/tools/notes/all").json["mine"] == []
-    assert notes.get("/api/tools/notes/all").json["mine"] == ["milk"]
-    assert notes.get("/api/tools/notes/file/a.txt").status == 200
-    assert notes.get("/api/tools/notes/unknown").status == 404
+    assert other.get("/api/addons/notes/all").json["notes"] == ["milk"]
+    assert other.get("/api/addons/notes/all").json["mine"] == []
+    assert notes.get("/api/addons/notes/all").json["mine"] == ["milk"]
+    assert notes.get("/api/addons/notes/file/a.txt").status == 200
+    assert notes.get("/api/addons/notes/unknown").status == 404
 
 
 def test_settings_are_shown_but_secrets_are_not(app: Application, notes: Browser) -> None:
     values = {"greeting": "Hi", "token": "very-secret"}
-    assert notes.post("/api/settings", {"tool": "notes", "values": values}).status == 200
-    reply = notes.get("/api/tools")
-    (tool,) = reply.json["tools"]
-    assert (tool["name"], tool["icon"], tool["values"]["greeting"]) == ("Notes", "notebook", "Hi")
-    assert tool["values"]["token"] is True
+    assert notes.post("/api/settings", {"addon": "notes", "values": values}).status == 200
+    reply = notes.get("/api/addons")
+    (addon,) = reply.json["addons"]
+    assert (addon["name"], addon["icon"], addon["values"]["greeting"]) == ("Notes", "notebook", "Hi")
+    assert addon["values"]["token"] is True
     assert b"very-secret" not in reply.body
-    assert app.tools.tools["notes"].context.settings.get("token") == "very-secret"
+    assert app.addons.addons["notes"].context.settings.get("token") == "very-secret"
     for wrong in ({"unknown": 1}, {"greeting": 5}, {"folder": "/does/not/exist"}):
-        assert notes.post("/api/settings", {"tool": "notes", "values": wrong}).status == 400
+        assert notes.post("/api/settings", {"addon": "notes", "values": wrong}).status == 400
 
 
-def test_a_tool_runs_programs_in_jobs(app: Application, notes: Browser) -> None:
-    job = notes.post("/api/tools/notes/shout", {"text": "hello; id"}).json["job"]
+def test_a_addon_runs_programs_in_jobs(app: Application, notes: Browser) -> None:
+    job = notes.post("/api/addons/notes/shout", {"text": "hello; id"}).json["job"]
     done = finish(app.jobs, job["id"])
     assert (done.state, done.result) == (SUCCEEDED, {"greeting": "Hello"})
     assert notes.get(f"/api/jobs/{job['id']}/file").body == b"HELLO; ID"
-    job = notes.post("/api/tools/notes/shout", {"text": "--option"}).json["job"]
+    job = notes.post("/api/addons/notes/shout", {"text": "--option"}).json["job"]
     assert finish(app.jobs, job["id"]).state == FAILED
 
 
 def test_undeclared_access_is_refused(app: Application) -> None:
-    context: ToolContext = app.tools.tools["notes"].context
+    context: AddonContext = app.addons.addons["notes"].context
     for action in (lambda: context.outbound, lambda: context.folder("greeting"),
                    lambda: context.find_binary("ffmpeg")):  # fmt: skip
         with pytest.raises(ContractError):
             action()
     context.set_secret("x", "1")
-    assert app.secrets.get("tool/notes/x") == "1", "secrets of tools are kept apart"
+    assert app.secrets.get("tool/notes/x") == "1", "secrets of addons are kept apart"
 
 
-def test_invalid_tools_are_refused(folders: Folders) -> None:
-    class NoIcon(NotesTool):
+def test_invalid_addons_are_refused(folders: Folders) -> None:
+    class NoIcon(NotesAddon):
         icon = ""
 
-    class BadId(NotesTool):
+    class BadId(NotesAddon):
         id = "../x"
 
-    class NoSetting(NotesTool):
+    class NoSetting(NotesAddon):
         capabilities = Capabilities(folders=("greeting",))
 
-    class BadRoute(NotesTool):
+    class BadRoute(NotesAddon):
         @property
         def routes(self) -> Sequence[Route]:
             return (Route("GET", "../secret", self.all),)
 
-    for tools in ([NoIcon], [BadId], [NoSetting], [BadRoute], [NotesTool, NotesTool]):
+    for addons in ([NoIcon], [BadId], [NoSetting], [BadRoute], [NotesAddon, NotesAddon]):
         with pytest.raises(ContractError):
-            Application(folders, tools=tools)
+            Application(folders, addons=addons)

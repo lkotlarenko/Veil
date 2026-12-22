@@ -5,18 +5,22 @@ from it. The owner password is only used by your own copy of Veil.
 
 ## What stays on your computer
 
-- A database in your user folder holds your sources, settings and background jobs. API
-  keys and private keys in it are encrypted.
+- A database in your user folder holds your sources, settings, saved items, pinned
+  searches, avoided tags and background jobs. API keys and private keys in it are encrypted.
 - A hash of your owner password is kept in the same folder.
 - The address and browser type of logged-in devices are kept in memory only.
 - Your own media files are read, never changed or uploaded.
 - ZIP files you request are kept in a private folder for up to 6 hours.
 - The certificate you can download contains no personal data.
+- QR codes for other devices are drawn on your computer. No other service sees them.
+- If Veil runs in the background, its messages are in a log file without addresses of
+  devices, searches or passwords. Only the last two starts are kept.
 
 ## What stays in your browser
 
-Saved items, pinned searches, recent searches, volume and blur settings. Saved
-images may also be cached there. Clear the site's data to remove all of it.
+Colours, blur, volume and similar choices for this device, and which sources you used
+last. Clear the site's data to remove them. Lists that older versions kept in the browser
+are moved to your computer once.
 
 ## What other servers see
 

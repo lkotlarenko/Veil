@@ -14,10 +14,10 @@ from typing import Any
 import pytest
 
 from tests.helpers import PASSWORD, SOURCES, Browser, FakeWeb, definition
+from veil.addons.booru.addon import BooruAddon
+from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 from veil.core.folders import Folders
-from veil.tools.booru.tool import BooruTool
-from veil.tools.gallery.tool import GalleryTool
 
 
 def _is_loopback(host: object) -> bool:
@@ -72,8 +72,8 @@ def folders(tmp_path: Path) -> Folders:
 @pytest.fixture
 def veil(folders: Folders, web: FakeWeb, monkeypatch: pytest.MonkeyPatch) -> Iterator[Application]:
     """The app with the example sources. Its internet is the fake web."""
-    monkeypatch.setattr(BooruTool, "min_interval", 0.0)
-    monkeypatch.setattr("veil.tools.booru.client.KEYED_API_MIN_INTERVAL", 0.0)
+    monkeypatch.setattr(BooruAddon, "min_interval", 0.0)
+    monkeypatch.setattr("veil.addons.booru.client.KEYED_API_MIN_INTERVAL", 0.0)
     app = Application(folders, outbound=web.client(), announce=lambda code: None)
     sources = booru_of(app).sources
     sources.add([definition(name) for name in SOURCES if name != "local"])
@@ -83,25 +83,25 @@ def veil(folders: Folders, web: FakeWeb, monkeypatch: pytest.MonkeyPatch) -> Ite
     app.close()
 
 
-def booru_of(app: Application) -> BooruTool:
-    tool = app.tools.tools["booru"]
-    assert isinstance(tool, BooruTool)
-    return tool
+def booru_of(app: Application) -> BooruAddon:
+    addon = app.addons.addons["booru"]
+    assert isinstance(addon, BooruAddon)
+    return addon
 
 
 @pytest.fixture
-def booru(veil: Application) -> BooruTool:
+def booru(veil: Application) -> BooruAddon:
     return booru_of(veil)
 
 
 @pytest.fixture
-def gallery(veil: Application, tmp_path: Path) -> GalleryTool:
+def gallery(veil: Application, tmp_path: Path) -> GalleryAddon:
     """The gallery with an empty folder."""
-    tool = veil.tools.tools["gallery"]
-    assert isinstance(tool, GalleryTool)
+    addon = veil.addons.addons["gallery"]
+    assert isinstance(addon, GalleryAddon)
     (tmp_path / "media").mkdir()
-    tool.context.settings.set("folder", str(tmp_path / "media"))
-    return tool
+    addon.context.settings.set("folder", str(tmp_path / "media"))
+    return addon
 
 
 Serve = Callable[[Application], Browser]

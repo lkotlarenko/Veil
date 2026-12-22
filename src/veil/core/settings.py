@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Typed settings of Veil and its tools, stored in the database."""
+"""Typed settings of Veil and its addons, stored in the database."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ MAX_TEXT = 4096
 
 @dataclass(frozen=True)
 class Setting:
-    """One setting. The page builds its form from this, so tools need no own form."""
+    """One setting. The page builds its form from this, so addons need no own form."""
 
     name: str
     kind: Literal["switch", "number", "text", "choice", "folder", "secret"]
@@ -80,7 +80,7 @@ def usable_folder(value: str) -> Path:
 
 
 class Settings:
-    """The settings of one owner, which is Veil itself or a tool."""
+    """The settings of one owner, which is Veil itself or an addon."""
 
     def __init__(
         self, database: Database, secrets: SecretStore, owner: str, schema: Sequence[Setting]

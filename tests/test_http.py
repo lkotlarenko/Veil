@@ -14,14 +14,14 @@ import pytest
 
 from tests.helpers import GALLERY_THUMB, PASSWORD, Answer, Browser, FakeWeb, open_api_page
 from veil import __version__
+from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
-from veil.tools.gallery.tool import GalleryTool
-from veil.web import account, compat, system
+from veil.web import account, system
 from veil.web import server as server_module
 from veil.web.exchange import Endpoint, content_disposition
 
 IMAGE = "https://img.gallery.example/gallery//images/105/a.jpg"
-MEDIA = f"/api/media?source=gallery&url={IMAGE}"
+MEDIA = f"/api/addons/booru/media?source=gallery&url={IMAGE}"
 JPEG = {"Content-Type": "image/jpeg"}
 
 
@@ -29,14 +29,15 @@ JPEG = {"Content-Type": "image/jpeg"}
 
 
 def endpoints(veil: Application, method: str) -> list[Endpoint]:
-    everything = [*system.ENDPOINTS, *account.ENDPOINTS, *compat.ENDPOINTS, *system.tool_endpoints(veil)]
+    everything = [*system.ENDPOINTS, *account.ENDPOINTS, *system.addon_endpoints(veil)]
     return [item for item in everything if item.method == method and not item.public]
 
 
 def test_only_these_routes_are_open_to_strangers(veil: Application) -> None:
-    everything = [*system.ENDPOINTS, *account.ENDPOINTS, *compat.ENDPOINTS, *system.tool_endpoints(veil)]
+    everything = [*system.ENDPOINTS, *account.ENDPOINTS, *system.addon_endpoints(veil)]
     assert {item.path for item in everything if item.public} == {
         "/api/health", "/api/session", "/api/setup", "/api/setup/link", "/api/login",
+        "/api/pair", "/api/password/reset", "/api/password/reset/link",
     }  # fmt: skip
 
 
@@ -49,7 +50,7 @@ def test_first_setup_needs_the_code_from_the_terminal(veil: Application, server:
     reply = server.post("/api/setup", {"code": codes[0], "password": PASSWORD})
     assert reply.status == 200
     server.csrf = reply.json["csrf"]
-    assert server.get("/api/bootstrap").status == 200
+    assert server.get("/api/addons").status == 200
     assert server.post("/api/setup", {"code": codes[0], "password": "another password"}).status == 409
     assert veil.owner.verify(PASSWORD)
 
@@ -60,7 +61,7 @@ def test_every_api_route_needs_a_session(veil: Application, browser: Browser) ->
         assert stranger.get(endpoint.path).status == 401, endpoint.path
     for endpoint in endpoints(veil, "POST"):
         assert stranger.post(endpoint.path, {}).status == 401, endpoint.path
-    assert stranger.get("/api/local/media/x").status == 401
+    assert stranger.get("/api/addons/gallery/media/x").status == 401
     assert stranger.get("/api/unknown").status == 401
 
 
@@ -78,13 +79,16 @@ def test_every_change_needs_the_csrf_token(veil: Application, browser: Browser) 
 def test_changes_from_other_websites_are_refused(
     browser: Browser, header: str, value: str | None, status: int
 ) -> None:
-    assert browser.send("POST", "/api/sources/remove", {"id": "gallery"}, {header: value}).status == status
-    assert len(browser.get("/api/bootstrap").json["sources"]) == 3
+    assert (
+        browser.send("POST", "/api/addons/booru/sources/remove", {"id": "gallery"}, {header: value}).status
+        == status
+    )
+    assert len(browser.get("/api/addons/booru/sources").json["sources"]) == 3
 
 
 def test_other_websites_cannot_embed_answers(browser: Browser) -> None:
     for site in ("cross-site", "same-site"):
-        assert browser.get("/api/state", Sec_Fetch_Site=site).status == 403
+        assert browser.get("/api/addons/booru/items", Sec_Fetch_Site=site).status == 403
 
 
 def test_logout_ends_one_or_all_sessions(veil: Application, browser: Browser) -> None:
@@ -95,20 +99,20 @@ def test_logout_ends_one_or_all_sessions(veil: Application, browser: Browser) ->
     old_cookie = phone.cookie
     phone.post("/api/logout")
     phone.cookie = old_cookie
-    assert phone.get("/api/bootstrap").status == 401
-    assert browser.get("/api/bootstrap").status == 200
+    assert phone.get("/api/addons").status == 401
+    assert browser.get("/api/addons").status == 200
 
     phone.login()
     other = next(item["id"] for item in browser.get("/api/sessions").json["sessions"] if not item["current"])
     assert browser.post("/api/sessions/end", {"id": other}).status == 200
-    assert phone.get("/api/bootstrap").status == 401
+    assert phone.get("/api/addons").status == 401
 
     phone.login()
     old_cookie = browser.cookie
     browser.post("/api/logout-all")
     browser.cookie = old_cookie
-    assert browser.get("/api/bootstrap").status == 401
-    assert phone.get("/api/bootstrap").status == 401
+    assert browser.get("/api/addons").status == 401
+    assert phone.get("/api/addons").status == 401
     assert veil.sessions.all() == []
 
 
@@ -117,17 +121,17 @@ def test_a_new_login_replaces_the_old_cookie(browser: Browser) -> None:
     browser.login()
     assert browser.cookie != old
     browser.cookie = old
-    assert browser.get("/api/bootstrap").status == 401
+    assert browser.get("/api/addons").status == 401
 
 
 def test_strangers_use_no_memory_and_end_no_session(veil: Application, browser: Browser) -> None:
     stranger = Browser(browser.port)
     for number in range(100):
         stranger.cookie = f"veil_session_{browser.port}=made-up-{number}"
-        for path in ("/", "/app.js", "/api/state"):
+        for path in ("/", "/shell/main.js", "/addons/gallery/index.js", "/api/addons/booru/items"):
             assert "Set-Cookie" not in stranger.get(path).headers
     assert len(veil.sessions.all()) == 1
-    assert browser.get("/api/bootstrap").status == 200
+    assert browser.get("/api/addons").status == 200
 
 
 def test_wrong_passwords_are_slowed_down_and_waiting_helps(veil: Application, server: Browser) -> None:
@@ -148,12 +152,12 @@ def test_wrong_passwords_are_slowed_down_and_waiting_helps(veil: Application, se
 def test_page_and_assets_are_served_with_one_version(server: Browser) -> None:
     page = server.get("/")
     assert page.status == 200
-    assert f"app.js?v={__version__}".encode() in page.body
+    assert f"tokens.css?v={__version__}".encode() in page.body
     assert b"__VEIL_VERSION__" not in page.body
-    asset = server.get(f"/app.js?v={__version__}")
+    asset = server.get(f"/tokens.css?v={__version__}")
     assert asset.status == 200
     assert "immutable" in asset.headers["Cache-Control"]
-    assert "immutable" not in server.get("/app.js?v=0").headers["Cache-Control"]
+    assert "immutable" not in server.get("/tokens.css?v=0").headers["Cache-Control"]
 
 
 @pytest.mark.parametrize(
@@ -165,6 +169,12 @@ def test_page_and_assets_are_served_with_one_version(server: Browser) -> None:
         "/../app.py",
         "//etc/passwd",
         "/static/C:/x",
+        "/addons/booru/sources.py",
+        "/addons/booru/../sources.py",
+        "/addons/booru/%2e%2e/addon.py",
+        "/addons/gallery/../../booru/ui/index.js",
+        "/addons/unknown/index.js",
+        "/addons/booru",
     ],
 )
 def test_private_files_are_not_served(browser: Browser, path: str) -> None:
@@ -172,33 +182,39 @@ def test_private_files_are_not_served(browser: Browser, path: str) -> None:
 
 
 def test_public_source_list_has_no_credentials_or_paths(browser: Browser, tmp_path: Path) -> None:
-    body = browser.get("/api/bootstrap").body
+    body = browser.get("/api/addons").body
     assert b"test-key" not in body
     assert b"1234567" not in body
     assert tmp_path.name.encode() not in body
 
 
 def test_bad_requests_get_a_short_answer(browser: Browser) -> None:
-    assert browser.send("POST", "/api/search", None, {"Content-Length": "99999999"}).status == 413
-    assert browser.send("POST", "/api/search", None, {"Content-Length": "x"}).status == 400
-    assert browser.send("POST", "/api/search", None, {"Transfer-Encoding": "chunked"}).status == 411
-    assert browser.send("PUT", "/api/search").status == 501
-    assert browser.post("/api/search", {"source": "missing"}).status == 400
+    assert (
+        browser.send("POST", "/api/addons/booru/search", None, {"Content-Length": "99999999"}).status == 413
+    )
+    assert browser.send("POST", "/api/addons/booru/search", None, {"Content-Length": "x"}).status == 400
+    assert (
+        browser.send("POST", "/api/addons/booru/search", None, {"Transfer-Encoding": "chunked"}).status == 411
+    )
+    assert browser.send("PUT", "/api/addons/booru/search").status == 501
+    assert browser.post("/api/addons/booru/search", {"source": "missing"}).status == 400
 
 
 def test_sources_can_be_removed_even_after_using_them(
     veil: Application, browser: Browser, web: FakeWeb
 ) -> None:
     web.pages["open.example"] = lambda seen: Answer(body=open_api_page(seen.path, 5))
-    assert len(browser.post("/api/search", {"source": "openapi", "tags": "cat"}).json["items"]) == 5
-    assert browser.post("/api/sources/remove", {"id": "openapi"}).status == 200
-    assert "openapi" not in veil.tools.tools["booru"].sources.clients  # type: ignore[attr-defined]
-    assert browser.get("/api/state").status == 200
+    assert (
+        len(browser.post("/api/addons/booru/search", {"source": "openapi", "tags": "cat"}).json["items"]) == 5
+    )
+    assert browser.post("/api/addons/booru/sources/remove", {"id": "openapi"}).status == 200
+    assert "openapi" not in veil.addons.addons["booru"].sources.clients  # type: ignore[attr-defined]
+    assert browser.get("/api/addons/booru/items").status == 200
 
 
 def test_source_errors_do_not_reveal_credentials(browser: Browser, web: FakeWeb) -> None:
     web.pages["api.keyed.example"] = Answer(500)
-    reply = browser.post("/api/search", {"source": "keyed", "tags": "cat"})
+    reply = browser.post("/api/addons/booru/search", {"source": "keyed", "tags": "cat"})
     assert reply.status == 502
     assert b"test-key" not in reply.body
     assert "test-key" in web.requests[0].path
@@ -241,7 +257,7 @@ def test_dangerous_media_types_are_refused(browser: Browser, web: FakeWeb, conte
 def test_only_addresses_of_the_source_are_proxied(browser: Browser, web: FakeWeb) -> None:
     web.pages["thumbs.gallery.example"] = Answer(body=b"small", headers=JPEG)
     thumb = GALLERY_THUMB.replace("?", "%3F")
-    assert browser.get(f"/api/media?source=gallery&kind=thumb&url={thumb}").body == b"small"
+    assert browser.get(f"/api/addons/booru/media?source=gallery&kind=thumb&url={thumb}").body == b"small"
     before = len(web.requests)
     for url in (
         "https://evil.example/thumbnails/1/thumbnail_a.jpg",
@@ -249,7 +265,7 @@ def test_only_addresses_of_the_source_are_proxied(browser: Browser, web: FakeWeb
         IMAGE.replace("gallery.", "x."),
     ):
         for kind in ("", "&kind=thumb"):
-            assert browser.get(f"/api/media?source=gallery{kind}&url={url}").status == 400
+            assert browser.get(f"/api/addons/booru/media?source=gallery{kind}&url={url}").status == 400
     assert len(web.requests) == before
 
 
@@ -262,7 +278,7 @@ def test_media_redirects_stay_inside_the_source(browser: Browser, web: FakeWeb) 
 
 
 @pytest.fixture
-def media(gallery: GalleryTool, browser: Browser, tmp_path: Path) -> Path:
+def media(gallery: GalleryAddon, browser: Browser, tmp_path: Path) -> Path:
     folder = tmp_path / "media"
     (folder / "clip ä.mp4").write_bytes(b"0123456789")
     (tmp_path / "outside.jpg").write_bytes(b"outside")
@@ -270,7 +286,7 @@ def media(gallery: GalleryTool, browser: Browser, tmp_path: Path) -> Path:
 
 
 def test_local_files_are_served_with_ranges(browser: Browser, media: Path) -> None:
-    item = browser.post("/api/search", {"source": "local"}).json["items"][0]
+    item = browser.post("/api/addons/gallery/browse", {}).json["items"][0]
     assert str(media) not in str(item)
     url = item["url"]
     assert browser.get(url).body == b"0123456789"
@@ -282,38 +298,42 @@ def test_local_files_are_served_with_ranges(browser: Browser, media: Path) -> No
         "filename*=UTF-8''clip%20%C3%A4.mp4"
         in browser.get(item["download_url"]).headers["Content-Disposition"]
     )
-    assert browser.get("/api/tools/gallery/media/unknown").status == 404
+    assert browser.get("/api/addons/gallery/media/unknown").status == 404
 
 
 def test_saved_local_files_cannot_leave_the_folder(browser: Browser, media: Path) -> None:
-    browser.post("/api/search", {"source": "local"})
-    paths = [
-        "clip ä.mp4",
+    browser.post("/api/addons/gallery/browse", {})
+    unsafe = [
         "../outside.jpg",
         str(media.parent / "outside.jpg"),
         "\\\\server\\share\\a.jpg",
         "C:\\a.jpg",
         5,
     ]
-    items = browser.post("/api/local/resolve-saved", {"paths": paths}).json["items"]
+    change = "/api/addons/gallery/saved/change"
+    for path in unsafe:
+        assert browser.post(change, {"paths": ["clip ä.mp4", path], "saved": True}).status == 400
+    assert browser.post(change, {"paths": ["clip ä.mp4", "gone.jpg"], "saved": True}).status == 200
+    reply = browser.get("/api/addons/gallery/saved").json
+    assert set(reply["paths"]) == {"clip ä.mp4", "gone.jpg"}
+    items = reply["items"]
     assert [item["name"] for item in items] == ["clip ä.mp4"]
     assert browser.get(items[0]["url"]).status == 200
 
 
 def test_a_batch_can_be_downloaded_in_parts_and_twice(browser: Browser, media: Path) -> None:
-    job = browser.post("/api/batch/create", {"mode": "local", "records": [{"relative": "clip ä.mp4"}]}).json[
-        "job_id"
-    ]
+    records = [{"relative": "clip ä.mp4"}]
+    job = browser.post("/api/addons/gallery/export", {"records": records}).json["job"]["id"]
     deadline = time.monotonic() + 10
-    while not browser.get(f"/api/batch/status?job={job}").json["done"]:
+    while browser.get(f"/api/jobs/{job}").json["job"]["state"] != "succeeded":
         assert time.monotonic() < deadline
         time.sleep(0.01)
-    path = f"/api/batch/download?job={job}"
+    path = f"/api/jobs/{job}/file"
     whole = browser.get(path).body
     assert whole.startswith(b"PK")
     assert browser.get(path, Range="bytes=1-3").body == whole[1:4]
     assert browser.get(path).body == whole
-    assert browser.post("/api/batch/cancel", {"job": job}).status == 200
+    assert browser.post("/api/jobs/cancel", {"id": job}).status == 200
     assert browser.get(path).status == 404
 
 
@@ -322,7 +342,7 @@ def test_large_lists_of_saved_items_are_accepted(browser: Browser) -> None:
         {"url": IMAGE.replace("a.jpg", f"{n}.jpg"), "search_tags": ["a long tag name"] * 20}
         for n in range(1000)
     ]
-    assert browser.post("/api/batch/create", {"mode": "gallery", "records": records}).status == 200
+    assert browser.post("/api/addons/booru/export", {"source": "gallery", "records": records}).status == 200
 
 
 def test_download_names_are_safe_in_headers() -> None:

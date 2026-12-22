@@ -13,31 +13,34 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+from veil.addons.booru.addon import BooruAddon
+from veil.addons.gallery.addon import GalleryAddon
 from veil.core import jobs, settings
-from veil.core.contract import Tool, ToolRegistry
+from veil.core.addresses import network_addresses
+from veil.core.contract import Addon, AddonRegistry
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.events import EventBus
 from veil.core.folders import Folders
 from veil.core.jobs import JobEngine
 from veil.core.settings import Setting, Settings
+from veil.core.startup import BackgroundService
 from veil.legacy import OldInstallation
 from veil.security import secrets, tls
 from veil.security.auth import LoginLimiter, OwnerPassword, SessionStore, SetupCode
 from veil.security.outbound import OutboundClient
+from veil.security.pairing import PairingStore
 from veil.security.requests import RequestPolicy, is_loopback
 from veil.security.secrets import KeyKeeper, SecretStore
 from veil.security.tls import CertificateManager
-from veil.tools.booru.tool import BooruTool
-from veil.tools.gallery.tool import GalleryTool
-from veil.web import account, compat, system
+from veil.web import account, system
 from veil.web.guard import Guard
 from veil.web.server import WebServer
 
 log = logging.getLogger("veil")
 
-# To add a tool, write it and name it here. Nothing else changes.
-TOOLS: tuple[type[Tool], ...] = (GalleryTool, BooruTool)
+# To add an addon, write it and name it here. Nothing else changes.
+ADDONS: tuple[type[Addon], ...] = (GalleryAddon, BooruAddon)
 SETTINGS = (Setting("network", "switch", "Network access", default=False),)
 LOOPBACK, EVERYWHERE = "127.0.0.1", "0.0.0.0"  # noqa: S104 - used only after an opt-in
 SETUP_LINK_PAUSE = 5.0
@@ -48,16 +51,6 @@ def computer_names() -> list[str]:
     """Return the names under which other devices may know this computer."""
     name = socket.gethostname().split(".", 1)[0].lower()
     return [name, f"{name}.local"] if _NAME.fullmatch(name) and name != "localhost" else []
-
-
-def network_address() -> str:
-    """Return this computer's address in the network. No data is sent."""
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-        try:
-            probe.connect(("192.0.2.1", 9))
-            return str(probe.getsockname()[0])
-        except OSError:
-            return ""
 
 
 class Network:
@@ -82,11 +75,12 @@ class Network:
     def switch(self, enabled: bool) -> None:
         with self._lock:
             if self.fixed_host:
-                raise Problem("Network access was chosen when Veil was started and cannot be changed here.")
+                raise Problem("This was chosen when Veil was started and cannot be changed here.")
             if enabled and not self._app.owner.is_set:
                 raise Problem("Choose an owner password first.")
             before = self.allowed
             self._app.settings.set("network", enabled)
+            self._app.pairing.cancel()
             try:
                 self._app.server.listen_on(self.host)
             except Exception:
@@ -94,16 +88,20 @@ class Network:
                 raise
         self._app.events.wake_all()
 
+    def links(self) -> list[str]:
+        """Return where other devices can open Veil, the most likely address first."""
+        if not self.allowed:
+            return []
+        hosts = network_addresses() if self.host in {EVERYWHERE, "::"} else [self.host]
+        shown = (f"[{host}]" if ":" in host else host for host in hosts)
+        return [f"https://{host}:{self._app.server.port}/" for host in shown]
+
     def public(self) -> dict[str, Any]:
-        address = ""
-        if self.allowed:
-            everywhere = self.host in {EVERYWHERE, "::"}
-            address = network_address() if everywhere else self.host
-        shown = f"[{address}]" if ":" in address else address
+        links = self.links()
         return {
             "enabled": self.allowed,
             "can_change": not self.fixed_host,
-            "address": f"https://{shown}:{self._app.server.port}/" if address else "",
+            "address": links[0] if links else "",
         }
 
 
@@ -113,11 +111,12 @@ class Application:
         folders: Folders,
         *,
         old: Path | None = None,
-        tools: Sequence[type[Tool]] = TOOLS,
+        addons: Sequence[type[Addon]] = ADDONS,
         outbound: OutboundClient | None = None,
         keepers: list[KeyKeeper] | None = None,
         announce: Callable[[str], None] = print,
         open_browser: Callable[[str], None] | None = None,
+        background: BackgroundService | None = None,
     ) -> None:
         """Load everything. ``old`` is a folder that may hold files of version 0.10.0 or older.
 
@@ -131,7 +130,7 @@ class Application:
                 "secrets": secrets.MIGRATIONS,
                 "settings": settings.MIGRATIONS,
                 "jobs": jobs.MIGRATIONS,
-                **ToolRegistry.migrations(tools),
+                **AddonRegistry.migrations(addons),
             })  # fmt: skip
             self.secrets = SecretStore(self.database, keepers or secrets.system_keepers(folders.data))
             self.settings = Settings(self.database, self.secrets, "veil", SETTINGS)
@@ -140,8 +139,8 @@ class Application:
             before = OldInstallation(old, folders)
             before.move_password()
             self.owner = OwnerPassword(folders.data)
-            self.tools = ToolRegistry(
-                tools, self.database, self.secrets, self.jobs, outbound or OutboundClient()
+            self.addons = AddonRegistry(
+                addons, self.database, self.secrets, self.jobs, outbound or OutboundClient()
             )
             self.notes = before.import_into(self)
         except BaseException:
@@ -149,7 +148,9 @@ class Application:
             raise
         self.tls = CertificateManager(self.secrets, folders.data, computer_names)
         self.limiter = LoginLimiter()
-        self.sessions = SessionStore(self.tools.new_state)
+        self.pairing = PairingStore()
+        self.background = background or BackgroundService(None, [])
+        self.sessions = SessionStore(self.addons.new_state)
         self.network = Network(self)
         self.event_streams = 0
         self._open_browser = open_browser
@@ -162,9 +163,7 @@ class Application:
     def listen(self, port: int, host: str = "", names: Sequence[str] = ()) -> WebServer:
         """Open the port. ``host`` is only for people who chose an address themselves."""
         self.network.fixed_host = host
-        endpoints = [*system.ENDPOINTS, *account.ENDPOINTS, *system.tool_endpoints(self)]
-        if {"gallery", "booru"} <= set(self.tools.tools):
-            endpoints += compat.ENDPOINTS
+        endpoints = [*system.ENDPOINTS, *account.ENDPOINTS, *system.addon_endpoints(self)]
         self.server = WebServer(Guard(self, endpoints), self.tls, self.network.host, port)
         try:
             self.policy = RequestPolicy.build(self.server.port, names, self._is_own_name)
@@ -196,16 +195,16 @@ class Application:
     def _show_setup_page(self, code: str) -> None:
         # The part after # is never sent over the network.
         if self._open_browser is not None:
-            self._open_browser(f"{self.local_url}#setup={code}")
+            self._open_browser(f"{self.local_url}#{'reset' if self.owner.is_set else 'setup'}={code}")
 
     def open_setup(self) -> None:
-        """Open the setup page on this computer with a new one-time code."""
+        """Open the page for the first or a new password on this computer, with a one-time code."""
         if not self.opens_browser:
-            raise Problem("Veil cannot open a browser here. Enter the code from the window where it runs.")
+            raise Problem("Veil cannot open a browser on this computer.")
         with self._setup_lock:
             wait = self._setup_opened + SETUP_LINK_PAUSE - time.monotonic()
             if wait > 0:
-                raise Problem("The setup page was just opened.", status=429, retry_after=wait)
+                raise Problem("The page was just opened.", status=429, retry_after=wait)
             self._setup_opened = time.monotonic()
         self.setup_code.renew()
 
@@ -235,5 +234,5 @@ class Application:
     def close(self) -> None:
         self.events.close()
         self.jobs.close()
-        self.tools.close()
+        self.addons.close()
         self.database.close()

@@ -1,0 +1,124 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Every colour and size of Veil. Components only use these names. */
+
+@layer tokens, base, components, addon, state;
+
+@layer tokens {
+  :root {
+    color-scheme: light;
+    --surface: #f5f7f6;
+    --surface-raised: #ffffff;
+    --surface-sunken: #e8eceb;
+    --surface-hover: #dde4e2;
+    --text: #15201e;
+    --text-soft: #4b5a57;
+    --line: #cbd5d2;
+    --line-strong: #6c7c78;
+    --accent: #0a6157;
+    --accent-hover: #084c44;
+    --accent-soft: #d3ebe6;
+    --on-accent: #ffffff;
+    --danger: #a3261d;
+    --danger-soft: #fbe4e1;
+    --on-danger: #ffffff;
+    --good: #1c6635;
+    --warn: #7a4b00;
+    --focus: #0a6157;
+    --focus-gap: #ffffff;
+    --shadow: 0 1px 2px rgb(16 32 29 / 8%), 0 8px 24px rgb(16 32 29 / 8%);
+    --veil: rgb(16 28 26 / 55%);
+
+    /* The viewer is always dark, so that pictures look the same in both themes. */
+    --stage: #000000;
+    --stage-panel: rgb(14 19 18 / 86%);
+    --stage-text: #f2f6f5;
+    --stage-soft: #b7c4c1;
+    --stage-hover: rgb(255 255 255 / 16%);
+    --qr-paper: #ffffff;
+    --qr-ink: #000000;
+
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    --font-mono: ui-monospace, "SF Mono", Consolas, "Noto Sans Mono", monospace;
+    --text-small: 0.8125rem;
+    --text-body: 1rem;
+    --text-large: 1.125rem;
+    --text-title: 1.5rem;
+    --text-display: clamp(1.75rem, 1.4rem + 1.6vw, 2.5rem);
+    --text-code: clamp(2rem, 8vw, 2.75rem);
+    --weight-medium: 550;
+    --weight-strong: 680;
+
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.5rem;
+    --space-6: 2rem;
+    --space-7: 3rem;
+    --radius-1: 0.5rem;
+    --radius-2: 0.875rem;
+    --radius-3: 1.25rem;
+    --radius-round: 999px;
+    --hairline: 1px;
+    --focus-width: 3px;
+    --tap: 2.75rem;
+    --icon: 1.25rem;
+    --icon-large: 1.75rem;
+    --rail: 4.75rem;
+    --rail-wide: 14rem;
+    --bar: 4rem;
+    --page: 72rem;
+    --reading: 38rem;
+    --dialog: 32rem;
+    --tile: 10rem;
+    --qr: 13rem;
+    --blur: 24px;
+    --quick: 140ms;
+    --calm: 220ms;
+    --spin: 900ms;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-top: env(safe-area-inset-top, 0px);
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --surface: #0f1413;
+    --surface-raised: #181f1e;
+    --surface-sunken: #090d0c;
+    --surface-hover: #27312f;
+    --text: #eaf1ef;
+    --text-soft: #a9b8b4;
+    --line: #2f3b38;
+    --line-strong: #7d8d89;
+    --accent: #74d6c5;
+    --accent-hover: #97e4d6;
+    --accent-soft: #17403a;
+    --on-accent: #06201c;
+    --danger: #ff9d92;
+    --danger-soft: #4a1c18;
+    --on-danger: #2b0805;
+    --good: #83d69d;
+    --warn: #f0c06a;
+    --focus: #97e4d6;
+    --focus-gap: #06100e;
+    --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 35%);
+    --veil: rgb(0 0 0 / 65%);
+  }
+
+  @media (max-width: 47.99rem) {
+    :root {
+      --tile: 6.5rem;
+      --rail: 0rem;
+      --rail-wide: 0rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --quick: 0ms;
+      --calm: 0ms;
+      --spin: 4s;
+    }
+  }
+}

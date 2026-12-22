@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from veil.tools.gallery.library import iter_media, resolve_relative
+from veil.addons.gallery.library import iter_media, resolve_relative
 
 
 @pytest.fixture

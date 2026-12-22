@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from tests.helpers import wait_for
+from veil.addons.gallery.browse import BATCH, FIRST_BATCH, GalleryBrowse
 from veil.core.errors import Problem
-from veil.tools.gallery.browse import BATCH, FIRST_BATCH, GalleryBrowse
 
 
 @pytest.fixture

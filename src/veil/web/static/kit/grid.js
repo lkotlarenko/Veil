@@ -1,0 +1,172 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// A grid of any length. Only the tiles near the visible part exist.
+
+import { onAction } from '../input/actions.js';
+import { h, icon } from './dom.js';
+
+/** @typedef {{ name: string, thumb?: string, kind: string, saved?: boolean }} Tile */
+
+const GAP = 6;
+/** Rows that are kept ready above and below. */
+const EXTRA_ROWS = 2;
+/** More pictures at once would block other requests of the page. */
+const PARALLEL = 4;
+
+/**
+ * @param {{ label: string, tile: (index: number) => Tile, open: (index: number) => void, extra?: (index: number) => void, need?: (last: number) => void }} options
+ */
+export function createGrid({ label, tile, open, extra, need }) {
+  const element = h('div', { class: 'grid', role: 'group', 'aria-label': label, data: { prompts: 'grid' } });
+  /** @type {Map<number, HTMLButtonElement>} */
+  const shown = new Map();
+  /** @type {Set<HTMLImageElement>} */
+  const loading = new Set();
+  let count = 0;
+  let active = 0;
+  let columns = 1;
+  let size = 0;
+  let frame = 0;
+
+  const loadMore = () => {
+    for (const button of [...shown.entries()].sort((a, b) => a[0] - b[0]).map(entry => entry[1])) {
+      if (loading.size >= PARALLEL) return;
+      const image = button.querySelector('img');
+      const { src } = image?.dataset || {};
+      if (!image || !src) continue;
+      delete image.dataset.src;
+      loading.add(image);
+      const done = (/** @type {boolean} */ good) => {
+        loading.delete(image);
+        if (good) { image.classList.add('ready'); button.classList.add('loaded'); } else image.remove();
+        loadMore();
+      };
+      image.onload = () => done(true);
+      image.onerror = () => done(false);
+      image.src = src;
+    }
+  };
+
+  /** @param {number} index */
+  const create = index => {
+    const { name, thumb, kind, saved } = tile(index);
+    const button = h('button', { type: 'button', class: 'tile', tabIndex: index === active ? 0 : -1, 'aria-label': `${name}${saved ? ', saved' : ''}`, data: { index }, on: {
+      click: () => { setActive(index); open(index); },
+      focus: () => setActive(index),
+      contextmenu: (/** @type {Event} */ event) => { if (extra) { event.preventDefault(); extra(index); } },
+    } }, h('span', { class: 'kind' }, icon(kind === 'video' ? 'film' : 'image', 'icon-large')),
+    thumb && h('img', { class: 'private', alt: '', decoding: 'async', draggable: false, data: { src: thumb } }),
+    h('span', { class: 'name cut' }, name),
+    h('span', { class: 'badges' }, kind === 'video' && h('span', { class: 'badge' }, icon('play', 'icon-filled')), saved && h('span', { class: 'badge' }, icon('star', 'icon-filled'))));
+    place(button, index);
+    shown.set(index, button);
+    element.append(button);
+    return button;
+  };
+
+  /** @param {HTMLElement} button @param {number} index */
+  const place = (button, index) => {
+    const step = size + GAP;
+    button.style.width = button.style.height = `${size}px`;
+    button.style.transform = `translate(${(index % columns) * step}px, ${Math.floor(index / columns) * step}px)`;
+  };
+
+  /** @param {number} index */
+  const remove = index => {
+    const button = shown.get(index);
+    const image = button?.querySelector('img');
+    if (image) { image.onload = image.onerror = null; image.removeAttribute('src'); loading.delete(image); }
+    button?.remove();
+    shown.delete(index);
+  };
+
+  /** @param {number} index */
+  const setActive = index => {
+    const old = shown.get(active);
+    if (old) old.tabIndex = -1;
+    active = index;
+    const button = shown.get(index);
+    if (button) button.tabIndex = 0;
+  };
+
+  const draw = () => {
+    frame = 0;
+    if (!element.isConnected || !element.clientWidth) return;
+    const wish = parseFloat(getComputedStyle(element).getPropertyValue('--tile')) * parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const nextColumns = Math.max(2, Math.floor((element.clientWidth + GAP) / (wish + GAP)));
+    const nextSize = Math.floor((element.clientWidth - (nextColumns - 1) * GAP) / nextColumns);
+    if (nextColumns !== columns || nextSize !== size) {
+      columns = nextColumns;
+      size = nextSize;
+      for (const [index, button] of shown) place(button, index);
+    }
+    const step = size + GAP;
+    element.style.height = `${Math.max(0, Math.ceil(count / columns) * step - GAP)}px`;
+    const { top } = element.getBoundingClientRect();
+    const firstRow = Math.max(0, Math.floor(-top / step) - EXTRA_ROWS);
+    const lastRow = Math.ceil((innerHeight - top) / step) + EXTRA_ROWS;
+    const first = firstRow * columns;
+    const last = Math.min(count, lastRow * columns) - 1;
+    for (const index of shown.keys()) {
+      // The focused tile stays, so that the focus is not lost while scrolling.
+      if ((index < first || index > last) && (index >= count || shown.get(index) !== document.activeElement)) remove(index);
+    }
+    for (let index = first; index <= last; index += 1) if (!shown.has(index)) create(index);
+    if (!shown.has(active) && shown.size) setActive(Math.min(...[...shown.keys()].filter(index => index >= Math.ceil(-top / step) * columns), last));
+    loadMore();
+    need?.(lastRow * columns);
+  };
+  const later = () => { frame ||= requestAnimationFrame(draw); };
+
+  /** @param {number} index */
+  const focus = index => {
+    if (index < 0 || index >= count) return;
+    const step = size + GAP;
+    const button = shown.get(index) || create(index);
+    setActive(index);
+    button.focus({ preventScroll: true });
+    const top = element.getBoundingClientRect().top + Math.floor(index / columns) * step;
+    const margin = size / 2;
+    if (top < margin) scrollBy({ top: top - margin });
+    else if (top + size > innerHeight - margin) scrollBy({ top: top + size - innerHeight + margin });
+    later();
+  };
+
+  onAction(element, ({ action }) => {
+    if (!shown.has(active) || shown.get(active) !== document.activeElement) return false;
+    const column = active % columns;
+    if (action === 'extra' && extra) { extra(active); return true; }
+    let next = -1;
+    if (action === 'left' && column > 0) next = active - 1;
+    else if (action === 'right' && column < columns - 1) next = active + 1;
+    else if (action === 'up') next = active - columns;
+    else if (action === 'down') next = Math.floor(active / columns) < Math.floor((count - 1) / columns) ? Math.min(active + columns, count - 1) : -1;
+    if (next < 0 || next >= count) return false;
+    focus(next);
+    return true;
+  });
+  addEventListener('scroll', later, { passive: true });
+  new ResizeObserver(later).observe(element);
+
+  return {
+    element, focus,
+    /** Say how many items there are. ``reset`` means that all of them are new. @param {number} next @param {boolean} [reset] */
+    setCount: (next, reset = false) => {
+      if (reset) { for (const index of [...shown.keys()]) remove(index); active = 0; }
+      count = next;
+      for (const index of [...shown.keys()]) if (index >= count) remove(index);
+      later();
+    },
+    /** Draw one tile again. @param {number} index */
+    refresh: index => {
+      const old = shown.get(index);
+      if (!old) return;
+      const focused = old === document.activeElement;
+      remove(index);
+      const button = create(index);
+      loadMore();
+      if (focused) button.focus({ preventScroll: true });
+    },
+  };
+}
+/** @typedef {ReturnType<typeof createGrid>} Grid */

@@ -1,0 +1,16 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+@layer addon {
+  .addon { display: grid; gap: var(--space-4); }
+  .addon-head { display: grid; gap: var(--space-3); }
+  .booru-search { display: grid; grid-template-columns: 1fr 1fr auto; align-items: start; gap: var(--space-2); }
+  .booru-search > .row { flex-wrap: nowrap; }
+  .booru-sources { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--space-3); }
+  .booru-sources > button { display: flex; align-items: center; gap: var(--space-3); min-height: var(--space-7); padding: var(--space-4); border: var(--hairline) solid var(--line); border-radius: var(--radius-2); background: var(--surface-raised); color: var(--text); font-weight: var(--weight-medium); text-align: start; }
+  .booru-sources > button:hover { border-color: var(--accent); }
+  .tag-row { display: flex; gap: var(--space-1); }
+  @media (max-width: 63.99rem) {
+    .booru-search { grid-template-columns: 1fr; }
+    .booru-search > .row { flex-wrap: wrap; }
+  }
+}

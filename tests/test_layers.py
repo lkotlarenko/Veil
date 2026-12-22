@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Dependencies point inward: web -> tools -> core and security."""
+"""Dependencies point inward: web -> addons -> core and security."""
 
 from __future__ import annotations
 
@@ -17,11 +17,9 @@ MODULES = {
 ALLOWED = {
     "core": {"core", "security"},
     "security": {"core", "security"},
-    "tools": {"core", "security"},  # And its own tool, see below.
+    "addons": {"core", "security"},  # And its own addon, see below.
     "web": {"core", "security", "web"},
 }
-# The old page needs particular tools. This file is deleted in milestone 2.
-EXCEPTIONS = {("veil.web.compat", "tools")}
 
 
 def imports(path: Path, *, at_start: bool) -> set[str]:
@@ -56,10 +54,8 @@ def test_imports_point_inward(module: str) -> None:
         return  # app, legacy and __main__ put everything together.
     for target in imports(MODULES[module], at_start=False):
         other = part(target, 1)
-        same_tool = layer == other == "tools" and part(module, 2) == part(target, 2)
-        assert target == "veil" or other in ALLOWED[layer] or same_tool or (module, other) in EXCEPTIONS, (
-            f"{module} must not import {target}"
-        )
+        same_addon = layer == other == "addons" and part(module, 2) == part(target, 2)
+        assert target == "veil" or other in ALLOWED[layer] or same_addon, f"{module} must not import {target}"
 
 
 def test_there_are_no_import_cycles() -> None:

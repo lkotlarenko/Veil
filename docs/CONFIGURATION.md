@@ -1,7 +1,7 @@
 # Configuration
 
-Everything you need is in the app, under **settings**, **Add Booru** and
-**devices & logout** on the start page. This page is for people who want the details.
+Everything you need is in the app, mostly under **Settings**. This page is for people who
+want the details.
 
 ## Folders
 
@@ -11,7 +11,7 @@ Everything you need is in the app, under **settings**, **Add Booru** and
 | macOS | `~/Library/Application Support/Veil` | `~/Library/Caches/Veil` |
 | Windows | `%LOCALAPPDATA%\Veil\data` | `%LOCALAPPDATA%\Veil\cache` |
 
-The data folder holds `veil.db` with sources, settings, jobs and encrypted secrets,
+The data folder holds `veil.db` with sources, saved items, settings, jobs and encrypted secrets,
 `auth.json` with the hash of your password, and `backups` with the five newest copies of
 the database from before an update. `vault.key` only exists where the system has no key
 store. Without the key store or that file, saved API keys cannot be read from a copy of
@@ -22,8 +22,8 @@ use `vault.key` instead of the key store of the system.
 
 ## Online sources
 
-**Add Booru** works out all settings of a site. A user ID and an API key can be entered
-under **settings**. The environment variables `VEIL_<ID>_USER_ID` and
+**Add a source** works out all settings of a site. A user ID and an API key can be entered
+under **Sources**. The environment variables `VEIL_<ID>_USER_ID` and
 `VEIL_<ID>_API_KEY` replace the saved values. `<ID>` is the source's id in capitals.
 
 A `sources.json` from 0.10.0 or older is imported once, at the first start. Put it next
@@ -41,9 +41,8 @@ to `app.py`. Its fields were:
 
 ## Your own certificate
 
-Veil makes its own certificate. If you have one for your own domain, send it as JSON with
-`certificate` and `key` in PEM format to `POST /api/certificate/own`, with a logged-in
-session. It is used for the names it contains. A form for this comes in 0.12.0.
+Veil makes its own certificate. If you have one for your own domain, enter it under
+**Settings**, **Security**, **Own certificate**. It is used for the names it contains.
 
 ## Command line
 
@@ -52,6 +51,8 @@ All options are optional. `run.sh` and `run.bat` pass them on.
 | Option | Default | Meaning |
 |---|---|---|
 | `--open`, `--no-open` | on with a desktop | Open Veil in the browser. With `--no-open`, the first start prints a setup code |
+| `--background` | off | Run without a window. The switch in the settings uses this |
+| `--data-dir` | – | Keep all data in this folder, like `VEIL_DATA_DIR` |
 | `--port` | `8765`, or the next free one | Port to listen on |
 | `--lan` | off | Allow other devices, whatever the switch in the settings says. Needs an owner password |
 | `--host` | – | Listen on this address only. Other than this computer: add `--lan` |
@@ -71,7 +72,10 @@ All options are optional. `run.sh` and `run.bat` pass them on.
 | Sessions | 32. They end after 12 idle hours or 7 days |
 | Items in one answer | 500 |
 | Jobs | 6 at a time, 32 waiting, the newest 64 finished |
-| ZIP jobs | 2 at a time for each tool, 2 hours each. Finished ZIPs are kept for 6 hours |
+| ZIP jobs | 2 at a time for each addon, 2 hours each. Finished ZIPs are kept for 6 hours |
 | Files in one ZIP | 1000 files, 2 GiB each, 8 GiB together |
 | Files of all jobs | 16 GiB together. 1 GiB of the disk always stays free |
+| Codes for another device | One at a time, for 2 minutes and 5 wrong guesses |
+| Saved items | 1000 files, and 1000 posts of each source |
+| Pinned searches | 50 for each source |
 | New sources | 32 addresses at a time |

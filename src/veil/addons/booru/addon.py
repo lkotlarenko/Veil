@@ -1,0 +1,250 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The booru addon: search, show and save pictures of sites the user added."""
+
+from __future__ import annotations
+
+import re
+import urllib.parse
+from collections.abc import Mapping, Sequence
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+from veil.addons.booru.adding import add_handler, clean_urls
+from veil.addons.booru.client import SourceClient
+from veil.addons.booru.definition import SourceError, normalize_search_tags
+from veil.addons.booru.discovery import discover_booru_source
+from veil.addons.booru.library import MAX_SAVED, MIGRATION, Library
+from veil.addons.booru.search import BooruSearch
+from veil.addons.booru.sources import MIGRATIONS, SourceStore
+from veil.core.contract import (
+    MAX_LIST_BODY,
+    Addon,
+    AddonContext,
+    Call,
+    Capabilities,
+    Reply,
+    Route,
+    StreamReply,
+)
+from veil.core.errors import Problem
+from veil.core.jobs import Job, JobHandler, Stopped
+from veil.core.media_types import safe_media_type
+from veil.core.zipping import ZipExport, check_count, safe_name, unique, zip_name
+from veil.security.outbound import OutboundError
+
+DOWNLOAD_WORKERS = 5
+ATTEMPTS = 3
+_CONTENT_RANGE = re.compile(r"bytes (\d+-\d+|\*)/(\d+|\*)")
+
+
+class BooruAddon(Addon):
+    id = "booru"
+    name = "Booru Explorer"
+    description = "Search image boards that you add yourself."
+    icon = "globe"
+    capabilities = Capabilities(network=True)
+    migrations = (*MIGRATIONS, MIGRATION)
+    min_interval = 0.65
+
+    def __init__(self, context: AddonContext) -> None:
+        super().__init__(context)
+        self.sources = SourceStore(context, self.min_interval)
+        self.library = Library(context.database)
+
+    @property
+    def routes(self) -> Sequence[Route]:
+        return (
+            Route("GET", "sources", lambda call: {"sources": self.sources.public()}),
+            Route("POST", "sources/add", self.add_sources),
+            Route("POST", "sources/remove", self.remove_source),
+            Route("POST", "sources/key", self.set_key),
+            Route("GET", "library", self.get_library),
+            Route("POST", "library/save", self.save, MAX_LIST_BODY),
+            Route("POST", "library/unsave", self.unsave, MAX_LIST_BODY),
+            Route("POST", "library/pin", self.pin),
+            Route("POST", "search", self.search),
+            Route("GET", "items", self.items),
+            Route("POST", "avoid", self.avoid),
+            Route("GET", "media", lambda call: self.media(call, download=False)),
+            Route("GET", "download", lambda call: self.media(call, download=True)),
+            Route("POST", "export", self.export, MAX_LIST_BODY),
+        )
+
+    @property
+    def job_handlers(self) -> Mapping[str, JobHandler]:
+        return {
+            "add": add_handler(
+                self.sources,
+                lambda url, progress: discover_booru_source(self.context.outbound, url, progress),
+            ),
+            "export": JobHandler(run=self._run_export, parallel=2, timeout=2 * 3600.0, resume=True),
+        }
+
+    def new_state(self) -> BooruSearch:
+        return BooruSearch(self.sources.clients)
+
+    def close(self) -> None:
+        self.sources.close()
+
+    # --- Sources ---
+
+    def add_sources(self, call: Call) -> Reply:
+        urls = clean_urls(call.data.get("urls", ""))
+        job = self.context.submit("add", {"urls": urls}, title="Add sources", total=len(urls))
+        return {"job": job.snapshot()}
+
+    def remove_source(self, call: Call) -> Reply:
+        source_id = call.text("id", 64).strip().lower()
+        self.sources.remove(source_id)
+        self.library.forget(source_id)
+        return {"removed": source_id, "sources": self.sources.public()}
+
+    def set_key(self, call: Call) -> Reply:
+        self.sources.set_credentials(
+            call.text("id", 64), call.text("user_id", 600), call.text("api_key", 600)
+        )
+        return {"sources": self.sources.public()}
+
+    # --- What the user keeps ---
+
+    def get_library(self, call: Call) -> Reply:
+        return self.library.everything(self.sources.client(call.text("source", 64)).source_id)
+
+    def save(self, call: Call) -> Reply:
+        items = call.data.get("items")
+        if not isinstance(items, list) or not 1 <= len(items) <= MAX_SAVED:
+            raise Problem(f"Choose between 1 and {MAX_SAVED} posts.")
+        definition = self.sources.client(call.text("source", 64)).definition
+        return {"added": self.library.save(definition, items)}
+
+    def unsave(self, call: Call) -> Reply:
+        urls = call.data.get("urls")
+        if not isinstance(urls, list):
+            raise Problem("Choose a post first.")
+        self.library.unsave(call.text("source", 64), urls)
+        return {}
+
+    def pin(self, call: Call) -> Reply:
+        source = self.sources.client(call.text("source", 64)).source_id
+        change = self.library.pin if call.data.get("pinned") is True else self.library.unpin
+        change(source, call.text("tags", 4000))
+        return {"pinned": self.library.pinned(source)}
+
+    # --- Search ---
+
+    def search(self, call: Call) -> Reply:
+        state: BooruSearch = call.state
+        source = self.sources.client(call.text("source", 64)).source_id
+        state.start_search(
+            source,
+            normalize_search_tags(call.text("tags", 4000)),
+            self.library.avoided(source),
+            call.data.get("random_mode") is True,
+        )
+        status = state.status()
+        if not state.queue and status["error"]:
+            raise SourceError(status["error"])
+        return {**status, **state.feed.page("")}
+
+    def items(self, call: Call) -> Reply:
+        state: BooruSearch = call.state
+        state.maybe_fill(call.number("position", -1))
+        with state.lock:
+            return {**state.status(), **state.feed.page(call.text("cursor"), call.number("limit", 100))}
+
+    def avoid(self, call: Call) -> Reply:
+        tags = call.data.get("tags") or []
+        if not isinstance(tags, list):
+            raise Problem("Enter the tags again.")
+        clean = normalize_search_tags(",".join(map(str, tags)))
+        self.library.avoid(self.sources.client(call.text("source", 64)).source_id, clean)
+        state: BooruSearch = call.state
+        state.update_avoid(clean)
+        with state.lock:
+            return {"avoid_tags": sorted(state.avoid_tags), **state.status(), **state.feed.page("")}
+
+    # --- Files ---
+
+    def media(self, call: Call, download: bool) -> Reply:
+        """Pass on a picture or video, so that its server never sees the browser."""
+        client = self.sources.client(call.text("source", 64))
+        url = call.text("url", 8192)
+        thumbnail = call.data.get("kind") == "thumb"
+        allowed = client.definition.is_allowed_thumbnail if thumbnail else client.definition.is_allowed_media
+        if not allowed(url):
+            raise Problem("This file does not belong to the source.")
+        response = client.open_media(url, thumbnail=thumbnail, byte_range=call.byte_range)
+        length = response.headers.get("Content-Length") or ""
+        content_range = response.headers.get("Content-Range") or ""
+        return StreamReply(
+            status=response.status,
+            media_type=safe_media_type(response.media_type, response.url) or "application/octet-stream",
+            read=response.read,
+            close=response.close,
+            abort=response.abort,
+            length=int(length) if length.isdigit() and len(length) < 16 else None,
+            content_range=content_range if _CONTENT_RANGE.fullmatch(content_range) else "",
+            ranges=bool(call.byte_range) and response.status == 206,
+            download_name=Path(urllib.parse.unquote(urllib.parse.urlsplit(url).path)).name
+            if download
+            else "",
+        )
+
+    # --- ZIP export ---
+
+    def export(self, call: Call) -> Reply:
+        """Check everything first, so that a bad request writes nothing."""
+        client = self.sources.client(call.text("source", 64))
+        used: set[str] = set()
+        items = []
+        for number, record in enumerate(check_count(call.data.get("records")), start=1):
+            url = record.get("url")
+            if (
+                not isinstance(url, str)
+                or record.get("source", client.source_id) != client.source_id
+                or not client.definition.is_allowed_media(url)
+            ):
+                raise Problem("One of the saved items does not belong to this source.")
+            tags = record.get("search_tags")
+            words = [safe_name(str(tag), "tag")[:40] for tag in tags[:4]] if isinstance(tags, list) else []
+            name = safe_name(PurePosixPath(url.split("?", 1)[0]).name, f"media-{number:04d}")
+            items.append([unique("+".join(words) or "untagged", name, used), url])
+        params = {"source": client.source_id, "name": zip_name(client.source_id), "items": items}
+        job = self.context.submit("export", params, title=client.definition.alias, total=len(items))
+        return {"job": job.snapshot()}
+
+    def _run_export(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        client = self.sources.client(params["source"])
+        export = ZipExport(job, params["name"])
+        return export.add_downloads(
+            [
+                (name, lambda target, url=url: self._download(export, client, url, target))
+                for name, url in params["items"]
+            ],
+            DOWNLOAD_WORKERS,
+        )
+
+    def _download(self, export: ZipExport, client: SourceClient, url: str, target: Path) -> None:
+        job = export.job
+        for attempt in range(1, ATTEMPTS + 1):
+            job.check()
+            written = 0
+            try:
+                with client.open_download(url) as response, target.open("wb") as output:
+                    withdraw = job.on_stop(response.abort)
+                    try:
+                        export.copy(response.read, output)
+                        return
+                    finally:
+                        written = output.tell()
+                        withdraw()
+            except (SourceError, OutboundError) as exc:
+                if job.stopping:
+                    job.check()
+                job.forget_bytes(written)
+                if attempt == ATTEMPTS:
+                    raise Problem(str(exc)) from exc
+                job.pause(0.45 * attempt)
+            except Stopped:
+                raise

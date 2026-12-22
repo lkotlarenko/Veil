@@ -26,9 +26,9 @@ class Folders:
     before: Path
 
     @classmethod
-    def for_user(cls) -> Folders:
-        """Return the usual folders of this system. VEIL_DATA_DIR replaces them all."""
-        override = os.environ.get("VEIL_DATA_DIR")
+    def for_user(cls, override: str = "") -> Folders:
+        """Return the usual folders of this system. ``override`` or VEIL_DATA_DIR replaces them all."""
+        override = override or os.environ.get("VEIL_DATA_DIR", "")
         if override:
             base = Path(override).expanduser().resolve()
             return cls(base, base / "cache", base / "logs", base)

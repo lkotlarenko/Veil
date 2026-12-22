@@ -11,12 +11,12 @@ import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from veil.addons.booru.addon import BooruAddon
+from veil.addons.booru.definition import SourceDefinition
+from veil.addons.gallery.addon import GalleryAddon
 from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.security.files import write_private
-from veil.tools.booru.definition import SourceDefinition
-from veil.tools.booru.tool import BooruTool
-from veil.tools.gallery.tool import GalleryTool
 
 if TYPE_CHECKING:
     from veil.app import Application
@@ -115,8 +115,8 @@ class OldInstallation:
         return next((line.strip() for line in lines if line.strip()), "")
 
     def _import_folder(self, app: Application, local: dict[str, Any]) -> list[str]:
-        gallery = app.tools.tools.get("gallery")
-        if not isinstance(gallery, GalleryTool):
+        gallery = app.addons.addons.get("gallery")
+        if not isinstance(gallery, GalleryAddon):
             return []
         settings = gallery.context.settings
         if alias := str(local.get("alias") or "").strip()[:80]:
@@ -131,8 +131,8 @@ class OldInstallation:
 
     @staticmethod
     def _import_sources(app: Application, raw: dict[str, Any]) -> list[str]:
-        booru = app.tools.tools.get("booru")
-        if not isinstance(booru, BooruTool):
+        booru = app.addons.addons.get("booru")
+        if not isinstance(booru, BooruAddon):
             return []
         notes = []
         for key, entry in raw.items():

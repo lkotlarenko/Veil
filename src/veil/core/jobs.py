@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Runs long work in the background: one durable queue for all tools."""
+"""Runs long work in the background: one durable queue for all addons."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ from veil.security.files import private_folder
 log = logging.getLogger("veil")
 
 MIGRATIONS: tuple[Migration, ...] = (
-    ("CREATE TABLE jobs (id TEXT PRIMARY KEY, tool TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL,"
+    ("CREATE TABLE jobs (id TEXT PRIMARY KEY, addon TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL,"
      " state TEXT NOT NULL, params TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,"
      " done INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, result TEXT NOT NULL DEFAULT '{}',"
      " file TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '',"
@@ -53,7 +53,7 @@ class Stopped(Exception):
 
 @dataclass(frozen=True)
 class JobHandler:
-    """How a tool runs one kind of job.
+    """How an addon runs one kind of job.
 
     ``run`` gets the job and its parameters and returns details for the page. It
     must call ``job.check`` regularly. A job with ``resume`` starts again after
@@ -74,7 +74,7 @@ class Job:
     """One piece of work. The handler uses the methods, everyone else the snapshot."""
 
     id: str
-    tool: str
+    addon: str
     kind: str
     title: str
     folder: Path
@@ -100,7 +100,7 @@ class Job:
     @classmethod
     def from_row(cls, row: sqlite3.Row, engine: JobEngine, handler: JobHandler) -> Job:
         return cls(
-            id=row["id"], tool=row["tool"], kind=row["kind"], title=row["title"], state=row["state"],
+            id=row["id"], addon=row["addon"], kind=row["kind"], title=row["title"], state=row["state"],
             folder=engine.folder / row["id"], handler=handler, engine=engine, done=row["done"],
             total=row["total"], result=json.loads(row["result"]), file=row["file"], size=row["size"],
             error=row["error"], created=row["created"], finished=row["finished"], expires=row["expires"],
@@ -109,7 +109,7 @@ class Job:
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             return {
-                "id": self.id, "tool": self.tool, "kind": self.kind, "title": self.title,
+                "id": self.id, "addon": self.addon, "kind": self.kind, "title": self.title,
                 "state": self.state, "done": self.done, "total": self.total, "current": self.current,
                 "result": self.result, "file": self.file, "size": self.size, "error": self.error,
                 "created": int(self.created), "expires": int(self.expires) if self.expires else None,
@@ -225,14 +225,14 @@ class JobEngine:
         self._timer: threading.Timer | None = None
         self._closed = False
 
-    def register(self, tool: str, handlers: Mapping[str, JobHandler]) -> None:
+    def register(self, addon: str, handlers: Mapping[str, JobHandler]) -> None:
         for kind, handler in handlers.items():
-            self._handlers[tool, kind] = handler
+            self._handlers[addon, kind] = handler
 
     # --- Requests ---
 
-    def submit(self, tool: str, kind: str, params: dict[str, Any], *, title: str, total: int = 0) -> Job:
-        handler = self._handlers[tool, kind]
+    def submit(self, addon: str, kind: str, params: dict[str, Any], *, title: str, total: int = 0) -> Job:
+        handler = self._handlers[addon, kind]
         text = json.dumps(params, separators=(",", ":"))
         if len(text) > MAX_PARAMS:
             raise Problem("This is too much for one job. Choose fewer items.")
@@ -245,14 +245,14 @@ class JobEngine:
                 raise Problem("Too many jobs are waiting. Wait for one to finish or cancel it.", status=429)
             self._check_space(handler)
             job = Job(
-                id=secrets.token_hex(16), tool=tool, kind=kind, title=title[:200], folder=self.folder,
+                id=secrets.token_hex(16), addon=addon, kind=kind, title=title[:200], folder=self.folder,
                 handler=handler, engine=self, total=total, created=self._clock(),
             )  # fmt: skip
             job.folder = self.folder / job.id
             self._database.write(
-                "INSERT INTO jobs (id, tool, kind, title, state, params, total, created)"
+                "INSERT INTO jobs (id, addon, kind, title, state, params, total, created)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                job.id, tool, kind, job.title, QUEUED, text, total, job.created,
+                job.id, addon, kind, job.title, QUEUED, text, total, job.created,
             )  # fmt: skip
         self.announce(job)
         self._start_waiting()
@@ -329,10 +329,10 @@ class JobEngine:
 
     def _jobs(self, where: str, *values: Any) -> list[Job]:
         rows = self._database.read(f"SELECT * FROM jobs WHERE {where}", *values)  # noqa: S608 - fixed texts
-        # A job of a tool that no longer exists can only be deleted.
+        # A job of an addon that no longer exists can only be deleted.
         unknown = JobHandler(run=lambda job, params: {})
         return [
-            Job.from_row(row, self, self._handlers.get((row["tool"], row["kind"]), unknown)) for row in rows
+            Job.from_row(row, self, self._handlers.get((row["addon"], row["kind"]), unknown)) for row in rows
         ]
 
     def has_space(self, needed: int) -> bool:
@@ -354,11 +354,11 @@ class JobEngine:
             for job in self._jobs("state = ? ORDER BY created", QUEUED):
                 if len(self._running) >= MAX_RUNNING_JOBS:
                     return
-                if (job.tool, job.kind) not in self._handlers:
+                if (job.addon, job.kind) not in self._handlers:
                     self._finish(job, FAILED, "This feature is no longer part of Veil.")
                     continue
                 same = sum(
-                    (other.tool, other.kind) == (job.tool, job.kind) for other in self._running.values()
+                    (other.addon, other.kind) == (job.addon, job.kind) for other in self._running.values()
                 )
                 if same >= job.handler.parallel:
                     continue

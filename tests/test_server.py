@@ -28,11 +28,11 @@ def trusting(veil: Application, port: int, host: str = "127.0.0.1") -> Browser:
 def test_http_and_https_share_one_port(veil: Application, browser: Browser) -> None:
     secure = trusting(veil, browser.port)
     secure.login()
-    reply = secure.get("/api/bootstrap")
+    reply = secure.get("/api/addons")
     assert reply.status == 200
     cookies = secure.post("/api/login", {"password": PASSWORD}).headers["Set-Cookie"]
     assert "Secure" in cookies and "HttpOnly" in cookies and "SameSite=Strict" in cookies
-    assert browser.get("/api/bootstrap").status == 200
+    assert browser.get("/api/addons").status == 200
 
 
 def test_only_the_public_certificate_can_be_downloaded(veil: Application, browser: Browser) -> None:
