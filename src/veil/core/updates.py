@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import secrets
 import shutil
+import sys
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -43,6 +44,7 @@ OWNER, KIND = "veil", "update"
 NEWEST = "https://github.com/lkotlarenko/Veil/releases/latest/download/veil-release.json"
 UNPACKED_FACTOR = 5
 FIRST_USE = 300.0  # Seconds in which the system may check the files of a new version.
+WINDOWS = sys.platform == "win32"
 PAUSE = 10.0  # Between two requests, however often somebody clicks.
 FIRST_LOOK, DAY = 60.0, 24 * 3600.0
 
@@ -216,8 +218,11 @@ class Updates:
         """Let the system check the new files while the old version still runs.
 
         macOS does this on the first use, for up to a minute. Whether the new version works is
-        only decided by the launcher, so the result does not matter here.
+        only decided by the launcher, so the result does not matter here. Windows is quick, and a
+        damaged program would show a message there and wait for a click.
         """
+        if WINDOWS:
+            return
         withdraw: list[Callable[[], None]] = []
         try:
             run(

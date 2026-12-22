@@ -169,7 +169,21 @@ def test_an_update_from_the_first_look_to_the_restart(
     assert {seen.headers["User-Agent"] for seen in web.requests} == {"Veil"}, "nothing else is sent"
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="the program is a shell script")
+def test_an_update_on_windows_starts_nothing(
+    page: Browser, app: Application, github: GitHub, versions: Versions, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A damaged program shows a message there and waits for a click, in the middle of the update."""
+    started: list[Path] = []
+    monkeypatch.setattr("veil.core.updates.run", lambda program, *more, **options: started.append(program))
+    monkeypatch.setattr("veil.core.updates.WINDOWS", True)
+    github.release()
+    page.post("/api/update/look")
+    job = page.post("/api/update/install").json["job"]
+    assert finish(app.jobs, job["id"]).state == SUCCEEDED
+    assert started == [] and versions.load().pending == NEW
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows does without")
 @pytest.mark.parametrize("ending", ["exit 0", "exit 1"])
 def test_the_system_can_check_a_new_version_before_it_is_tried(
     page: Browser, app: Application, github: GitHub, versions: Versions, tmp_path: Path, ending: str

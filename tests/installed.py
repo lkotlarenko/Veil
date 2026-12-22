@@ -188,15 +188,13 @@ def main(launcher: Path, update: Path, uninstall: bool) -> None:
             assert installed.browser.get("/").status == 200
             assert len(installed.browser.get("/api/addons").json["addons"]) >= 6
 
-            folder = installed.versions.folder(first)
-            assert folder is not None
-            subprocess.run([folder / PROGRAM, WARM_UP], check=True, timeout=PATIENCE)
-
             step(f"A signed update from {first} to {good}")
             offer(installed, good, update.read_bytes(), base)
             installed.restart()
             assert installed.version() == good
             assert shown(installed.browser)["notice"] == {"kind": "updated", "version": good}
+            program = installed.versions.updates / good / PROGRAM
+            subprocess.run([program, WARM_UP], check=True, timeout=PATIENCE)
 
             step(f"A signed update to {bad}, which cannot start")
             offer(installed, bad, broken(update.read_bytes()), base)

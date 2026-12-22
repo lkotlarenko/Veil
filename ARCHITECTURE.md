@@ -357,6 +357,7 @@ data folder keeps a second copy from starting. That copy asks the first one to o
 3. Unpack into a new private folder. Links, paths that lead elsewhere and double names are refused.
    Start the new version once with `--warm-up`, which only loads its parts. macOS checks new files
    on their first use, and so does that while the old version still runs. The result does not matter.
+   Windows is quick and does without: a damaged program would show a message there and wait.
    Rename the folder into place and note the version as `pending`.
 4. At the next start, the launcher copies the database, settings and certificates, writes
    `trying` into the state and starts the new version.
