@@ -118,8 +118,10 @@ export default function start(host) {
   over, and `receive` gets them.
 - **Uploads** are streamed to a private folder and get a reference, too. They are removed
   after a day.
-- **Workers** from `context.workers()` run a Python file of the addon in separate processes
-  with a time and memory limit. Use them for files that could crash or attack a library.
+- **Tools that make new files** build on `FileTool` in `core/media/work.py`. The addon only
+  writes the function that makes one file. Checks, progress, stopping, free names, the folder
+  or the download, and files that did not work are the same for all of them. `host.fileTool()`
+  is the page for it, and the addon only brings its options. See Compressor and Converter.
 - **State** from `new_state()` belongs to one logged-in browser.
 - **The page** gets everything from `host`: requests, dialogs, messages, a grid for lists of
   any length, the viewer, and settings. It imports nothing from the shell or other addons.
@@ -169,13 +171,28 @@ comes after the cursor. A new search makes a new list, so an old cursor receives
 
 A job compares the folders with the table `gallery_media` and only writes differences. A
 request makes a list of matching numbers, and the page asks for the hundred files around the
-visible part. Previews are made on first sight by `picture_worker.py`, at most four at a time,
+visible part. Previews are made on first sight by `core/media/picture_worker.py`, at most four at a time,
 and kept in the cache folder under a name that changes with the file. The page can also
 prepare all of them in a job.
 
 Measured on Linux with 50,000 files on a memory disk: 0.7 s for the first search for files,
 0.3 s for later ones, 40 ms for a list and 74 ms for the preview of a 12-megapixel photo.
 Veil then uses about 6 MB more memory.
+
+## Compressor and Converter
+
+Both run through `FileTool`, one file after another, in the folder of the job. A finished file
+is copied to the chosen folder under a temporary name, then gets a free name, and the owner of
+the folder hears about it at once. A damaged file is reported and the others go on.
+
+- **Videos and sound** go through `core/media/ffmpeg.py`. FFmpeg only reads the containers
+  listed there, only from the disk, and never decides from a file's content what else to open.
+  Stopping a job ends FFmpeg and everything it started.
+- **Pictures** are written by `core/media/picture_worker.py` in a separate process.
+- **Compressor.** A preset stands for a quality and a largest height. A certain size is
+  reached in two passes, with the bitrate worked out from the length. FFmpeg is stopped as soon
+  as the result is larger than the original, which then stays as it is.
+- **Converter.** If the new format can hold the video as it is, it is copied without loss.
 
 ## Booru Explorer
 
@@ -238,7 +255,7 @@ The page is made of native modules in `web/static`, without a build step or fram
 |---|---|
 | `tokens.css`, `base.css` | Every colour and size for both themes; shared components |
 | `kit/` | Elements, requests, dialogs, forms, lists, grid, viewer. Knows no addon |
-| `components/` | Larger parts that several addons use, such as choosing files or folders |
+| `components/` | Larger parts that several addons use, such as choosing files or folders, tasks and the page for tools |
 | `input/` | Touch, mouse, keyboard and gamepad, focus, on-screen keyboard |
 | `shell/` | Navigation, homepage, login, connecting devices, settings, tasks, addon pages |
 

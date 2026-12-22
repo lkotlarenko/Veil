@@ -76,6 +76,7 @@ All options are optional. Add them to `python scripts/start.py`.
 | ZIP jobs | 2 at a time for each addon, 2 hours each. Finished ZIPs are kept for 6 hours |
 | Files in one ZIP | 1000 files, 2 GiB each, 8 GiB together |
 | Saving to a Gallery folder | 1000 posts at once, 2 GiB each, 8 GiB together, 2 hours |
+| Compressor and Converter | 100 files and 12 hours for each task. A certain size can be 1 to 4,000 MB. Downloads are kept for 6 hours |
 | Uploads to Veil | 4 GiB each, 200 files and 8 GiB together. They are removed after a day |
 | Files of all jobs | 16 GiB together. 1 GiB of the disk always stays free |
 | Codes for another device | One at a time, for 2 minutes and 5 wrong guesses |

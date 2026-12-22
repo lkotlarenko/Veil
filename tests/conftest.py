@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import ipaddress
 import socket
 import threading
@@ -18,6 +19,9 @@ from veil.addons.booru.addon import BooruAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 from veil.core.folders import Folders
+
+# One browser for all files with tests of the page.
+pytest_plugins = ["tests.browser"] if importlib.util.find_spec("playwright") else []
 
 
 def _is_loopback(host: object) -> bool:

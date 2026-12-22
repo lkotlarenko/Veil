@@ -18,6 +18,7 @@ from veil.core.contract import CATEGORIES, Call, FileReply, Reply
 from veil.core.contract import Route as AddonRoute
 from veil.core.errors import Problem
 from veil.core.jobs import SUCCEEDED, Job
+from veil.core.media_types import local_type
 from veil.security.tls import MAX_PEM
 from veil.web.exchange import Endpoint, Exchange
 
@@ -210,7 +211,7 @@ def find_job(exchange: Exchange, job_id: str) -> Job:
 def job_file(job: Job) -> FileReply:
     if job.state != SUCCEEDED or not job.file:
         raise Problem("The file is not ready.", status=404)
-    return FileReply(job.folder / job.file, "application/zip", job.file)
+    return FileReply(job.folder / job.file, local_type(job.file) or "application/zip", job.file)
 
 
 def get_jobs(exchange: Exchange) -> dict[str, Any]:

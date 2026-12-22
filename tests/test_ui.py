@@ -22,23 +22,17 @@ from tests.browser import (  # type: ignore[attr-defined]
     FAKE_PAD,
     OpenPage,
     Pad,
-    chromium,
-    filled,
-    open_page,
     playwright,
-    video,
 )
 from tests.conftest import Serve, booru_of
 from tests.files import picture
 from tests.helpers import PASSWORD, Answer, Browser, FakeWeb, Seen, finish, open_api_page
-from veil.app import Application
+from veil.app import ADDONS, Application
 from veil.core import picker
 from veil.core.binary_catalog import Package, Source
 from veil.core.folders import Folders
 from veil.core.startup import BackgroundService, MacStartup
 from veil.web import account
-
-__all__ = ["chromium", "filled", "open_page", "video"]
 
 expect = playwright.expect
 DESKTOP = {"viewport": {"width": 1280, "height": 800}}
@@ -64,7 +58,7 @@ def test_every_screen_is_readable_and_easy_to_touch(
         assert page.evaluate(CHECK_DESIGN) == [], place
 
     expect(page.locator("html")).to_have_attribute("data-theme", theme)
-    expect(page.locator(".addon-card")).to_have_count(2)
+    expect(page.locator(".addon-card")).to_have_count(len(ADDONS))
     check("home")
     page.get_by_role("button", name="Connect a phone").click()
     expect(page.get_by_text("Allow devices on my Wi-Fi")).to_be_visible()

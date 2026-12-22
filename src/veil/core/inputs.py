@@ -105,6 +105,11 @@ class InputFiles:
         self._arriving: dict[str, int] = {}
         self.clean_up()
 
+    @property
+    def folder(self) -> Path:
+        """On the same disk as the jobs."""
+        return self._folder
+
     def offer(self, source_id: str, name: str, source: FileSource) -> None:
         self._sources[source_id] = name, source
 

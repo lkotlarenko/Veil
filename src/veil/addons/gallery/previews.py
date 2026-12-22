@@ -12,6 +12,7 @@ from pathlib import Path
 
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
+from veil.core.media.pictures import picture_workers
 from veil.core.workers import WorkerCrash
 from veil.security.files import private_folder
 
@@ -30,9 +31,7 @@ class Previews:
 
     def __init__(self, context: AddonContext) -> None:
         self._folder = context.cache / "previews"
-        self._pool = context.workers(
-            "picture_worker.py", parallel=max(1, min(4, (os.cpu_count() or 2) - 1)), memory=MEMORY
-        )
+        self._pool = picture_workers(max(1, min(4, (os.cpu_count() or 2) - 1)), MEMORY)
         self._lock = threading.Lock()
         self._written = 0
 

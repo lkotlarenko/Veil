@@ -3,6 +3,15 @@
 ## 0.14.0 — Media tools (in progress)
 
 ### Added
+- **Compressor** makes videos, pictures and sound smaller: for sharing, balanced, in high
+  quality, or down to a certain size. It estimates the size first. If a file would not get
+  smaller, Veil says so and leaves it as it is.
+- **Converter** changes the format of videos (MP4, WebM, MKV), sound (MP3, M4A, FLAC, WAV,
+  Opus) and pictures (JPG, PNG, WebP, AVIF, and HEIC as a source), and explains each format.
+- Both take up to 100 files at once, from the Gallery or from your device. Results go into a
+  folder of your Gallery, where they appear at once, or become a download. Your files are
+  never changed or replaced. You can remove details such as the place from the results.
+- **Use in another tool** in the Gallery hands a file to these tools.
 - **Helper programs** in the settings: Veil finds FFmpeg on your computer, or sets up FFmpeg,
   yt-dlp and Deno with one click. It checks each download against a fixed checksum, shows
   version and licence, and can remove the programs again.

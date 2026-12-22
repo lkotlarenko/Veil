@@ -103,6 +103,28 @@
   .choice > button:hover { color: var(--text); }
   .choice > [aria-pressed="true"], .choice > [aria-current="page"] { background: var(--surface-raised); border-color: var(--line-strong); color: var(--text); }
 
+  .field.wide { max-width: none; }
+  .presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: var(--space-2); }
+  .preset {
+    display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); padding: var(--space-3) var(--space-4); text-align: start;
+    border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-2); background: var(--surface-raised); color: var(--text);
+  }
+  .preset:hover, .pick:hover { background: var(--surface-hover); }
+  .preset[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .tick { color: var(--accent); visibility: hidden; }
+  [aria-pressed="true"] > .tick { visibility: visible; }
+
+  .thumb { position: relative; display: grid; place-items: center; flex: none; width: var(--space-7); aspect-ratio: 1; border-radius: var(--radius-1); background: var(--surface-sunken); color: var(--text-soft); overflow: hidden; }
+  .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: var(--space-2); }
+  .pick { position: relative; display: grid; gap: var(--space-1); padding: var(--space-1); border: var(--hairline) solid transparent; border-radius: var(--radius-1); background: transparent; color: var(--text); }
+  .pick > * { min-width: 0; }
+  .pick > .thumb { width: 100%; }
+  .pick[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .pick > .tick { position: absolute; inset: var(--space-2) var(--space-2) auto auto; border-radius: var(--radius-round); background: var(--surface-raised); }
+  .tool { display: grid; gap: var(--space-5); max-width: 60rem; margin-inline: auto; }
+  .tool > * { min-width: 0; }
+
   .range { width: 100%; min-height: var(--tap); margin: 0; accent-color: var(--accent); cursor: pointer; }
 
   .card { padding: var(--space-5); border: var(--hairline) solid var(--line); border-radius: var(--radius-2); background: var(--surface-raised); }
@@ -140,6 +162,8 @@
     border: var(--hairline) solid var(--line); border-radius: var(--radius-3); background: var(--surface-raised); color: var(--text); box-shadow: var(--shadow);
     overflow: hidden; animation: appear var(--calm) ease-out;
   }
+  .dialog.large { width: min(60rem, 100vw - var(--space-5)); }
+  .dialog-actions.sticky { position: sticky; bottom: calc(var(--space-5) * -1); margin-bottom: calc(var(--space-5) * -1); padding-block: var(--space-3); background: var(--surface-raised); }
   .dialog::backdrop { background: var(--veil); }
   .dialog[open] { display: flex; flex-direction: column; }
   .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-3) 0 var(--space-5); }

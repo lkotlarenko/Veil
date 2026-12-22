@@ -190,7 +190,8 @@ export default function start(host) {
       },
       need: position => files.need(position - 1, position),
       save: async position => { await toggleSaved(position); },
-      actions: host.canSend(['image']) || host.canSend(['video']) ? [{ label: 'Use in another tool', icon: 'wrench', run: position => {
+      actions: host.canSend(['image']) || host.canSend(['video']) ? [{ label: 'Use in another tool', icon: 'wrench', run: async position => {
+        await files.ready(position);
         const item = files.item(position);
         if (item && host.canSend([item.kind])) void host.sendTo([item]);
       } }] : [],

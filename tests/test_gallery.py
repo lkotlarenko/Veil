@@ -382,3 +382,20 @@ def test_a_folder_with_too_many_files_is_explained(
     add(media, "a.jpg")
     job = finish(veil.jobs, gallery.start_scan()["id"])
     assert job.state == FAILED and "Choose smaller folders" in job.error
+
+
+def test_a_search_for_files_that_had_to_wait_does_not_block_later_ones(
+    veil: Application, gallery: GalleryAddon, media: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("veil.core.jobs.MAX_RUNNING_JOBS", 0)
+    first = gallery.start_scan()["id"]
+    assert gallery.start_scan()["id"] == first  # It is still waiting.
+    monkeypatch.setattr("veil.core.jobs.MAX_RUNNING_JOBS", 6)
+    veil.jobs._start_waiting()
+    finish(veil.jobs, first)
+    assert gallery.start_scan()["id"] != first
+
+
+def test_other_addons_see_files_that_were_just_added(gallery: GalleryAddon, media: Path) -> None:
+    add(media, "new.png")
+    assert gallery.find_files("", ["image"], 0, 10).total == 1

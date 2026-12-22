@@ -84,8 +84,9 @@ def _check(binary: Path, options: Sequence[str], values: Sequence[str]) -> list[
 class _Collector(threading.Thread):
     """Reads everything a program writes and keeps the first part."""
 
-    def __init__(self, stream: IO[bytes], limit: int) -> None:
+    def __init__(self, stream: IO[bytes], limit: int, watch: Callable[[bytes], None] | None = None) -> None:
         super().__init__(daemon=True)
+        self._watch = watch
         self._stream = stream
         self._limit = limit
         self.data = bytearray()
@@ -98,6 +99,8 @@ class _Collector(threading.Thread):
                 room = self._limit - len(self.data)
                 self.data += chunk[:room]
                 self.truncated |= len(chunk) > room
+                if self._watch is not None:
+                    self._watch(chunk)
         except (OSError, ValueError):
             pass
 
@@ -115,6 +118,7 @@ class RunningProcess:
         *,
         talk: bool = False,
         memory: int = 0,
+        watch: Callable[[bytes], None] | None = None,
     ) -> None:
         """Start the program. With ``talk`` it stays open for questions, see ``ask``."""
         options: dict[str, Any] = {}
@@ -144,7 +148,7 @@ class RunningProcess:
         if not talk:
             assert self._process.stdout is not None and self._process.stderr is not None  # noqa: S101
             self._collectors = [
-                _Collector(self._process.stdout, limit), _Collector(self._process.stderr, limit),
+                _Collector(self._process.stdout, limit, watch), _Collector(self._process.stderr, limit),
             ]  # fmt: skip
 
     @property
@@ -232,16 +236,17 @@ def run(
     environment: Mapping[str, str] | None = None,
     max_output: int = MAX_OUTPUT,
     on_start: Callable[[RunningProcess], None] | None = None,
+    watch: Callable[[bytes], None] | None = None,
 ) -> ProcessResult:
     """Run a program to its end.
 
     ``options`` come from Veil's own code. ``values`` come from the user and are
     refused if the program could take them for options. ``on_start`` receives the
-    process, so that another thread can stop it.
+    process, so that another thread can stop it. ``watch`` gets the output while it arrives.
     """
     command = _check(binary, options, values)
     passed = passed_environment({"PATH": str(binary.parent), **(environment or {})})
-    process = RunningProcess(command, folder, passed, max_output, data is not None)
+    process = RunningProcess(command, folder, passed, max_output, data is not None, watch=watch)
     try:
         if on_start is not None:
             on_start(process)

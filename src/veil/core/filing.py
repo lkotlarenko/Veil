@@ -22,7 +22,10 @@ OLD = 24 * 3600.0
 
 
 def save_new(
-    folder: Path, name: str, fill: Callable[[IO[bytes]], object], check: Callable[[bytes], bool]
+    folder: Path,
+    name: str,
+    fill: Callable[[IO[bytes]], object],
+    check: Callable[[bytes], bool] = lambda head: True,
 ) -> bool:
     """Write a new file, or return False if there is one with this name already.
 
@@ -61,9 +64,9 @@ def save_new(
         temporary.unlink(missing_ok=True)
 
 
-def has_room(folder: Path) -> bool:
-    """Tell whether the disk of this folder keeps its reserve."""
-    return shutil.disk_usage(folder).free >= DISK_RESERVE
+def has_room(folder: Path, needed: int = 0) -> bool:
+    """Tell whether the disk of this folder keeps its reserve after ``needed`` more bytes."""
+    return shutil.disk_usage(folder).free >= DISK_RESERVE + needed
 
 
 def clean_up(folder: Path) -> None:

@@ -36,6 +36,7 @@ from veil.security.paths import is_safe_relative
 MAX_LISTS = 3
 MAX_PAGE = 200
 RESCAN_AFTER = 60.0
+SHORT_WAIT = 1.5  # Seconds that a list for other addons waits for new files.
 
 
 class GalleryLists:
@@ -85,7 +86,7 @@ class GalleryAddon(Addon):
         self.index = MediaIndex(context.database, lambda: context.folders("folders"))
         self.previews = Previews(context)
         self._scan_lock = threading.Lock()
-        self._scan: Job | None = None
+        self._scan = ""  # The id of the last search for files.
         self._scanned = -RESCAN_AFTER
         context.settings.on_change.append(self._folders_changed)
 
@@ -120,11 +121,18 @@ class GalleryAddon(Addon):
     def close(self) -> None:
         self.previews.close()
 
-    # --- Finding new files ---
-
     # --- Files for other addons ---
 
     def find_files(self, search: str, kinds: Sequence[str], start: int, limit: int) -> FilePage:
+        if start == 0 and (scan := self._scan_if_old()):
+            # Mostly this ends at once. Otherwise the known files are shown.
+            deadline = time.monotonic() + SHORT_WAIT
+            while (
+                time.monotonic() < deadline
+                and (job := self.context.job(scan["id"]))
+                and job.state in UNFINISHED
+            ):
+                time.sleep(0.02)
         ids = self.index.find(search=search, kinds=kinds)
         items = self.index.describe(ids[start : start + limit])
         return FilePage([item for item in items if item is not None], len(ids))
@@ -146,12 +154,23 @@ class GalleryAddon(Addon):
     def start_scan(self) -> dict[str, Any]:
         """Look for new files. There is only one search at a time."""
         with self._scan_lock:
-            if self._scan is not None and self._scan.state in UNFINISHED:
-                return self._scan.snapshot()
+            running = self.context.job(self._scan)
+            if running is not None and running.state in UNFINISHED:
+                return running.snapshot()
             if not self.index.folders():
                 raise Problem("Choose the folders with your pictures and videos first.")
-            self._scan = self.context.submit("scan", {}, title="Looking for new files")
-            return self._scan.snapshot()
+            job = self.context.submit("scan", {}, title="Looking for new files")
+            self._scan = job.id
+            return job.snapshot()
+
+    def _scan_if_old(self) -> dict[str, Any] | None:
+        """Look for new files if the last search was a while ago."""
+        if not self.context.settings.get("folders") or time.monotonic() - self._scanned <= RESCAN_AFTER:
+            return None
+        try:
+            return self.start_scan()
+        except Problem:
+            return None  # The files that are already known can still be shown.
 
     def files_added(self, folder: Path, files: Sequence[Path]) -> None:
         if files:
@@ -175,12 +194,7 @@ class GalleryAddon(Addon):
         """Make a list. The page then asks for the parts that are visible."""
         version = self._version  # Before the list is made, so that no change is missed.
         chosen = bool(self.context.settings.get("folders"))
-        scan = None
-        if chosen and time.monotonic() - self._scanned > RESCAN_AFTER:
-            try:
-                scan = self.start_scan()
-            except Problem:
-                pass  # The files that are already known can still be shown.
+        scan = self._scan_if_old()
         kind, saved = call.text("kind", 10), call.data.get("saved") is True
         ids = self.index.find(
             search=call.text("search"), kinds=[kind] if kind in KINDS else KINDS if saved else SHOWN, sort=call.text("sort", 10),

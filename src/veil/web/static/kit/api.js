@@ -66,6 +66,40 @@ export async function api(path, data) {
 }
 
 /**
+ * Send a file. Only this kind of request reports how far it is.
+ * @param {string} path
+ * @param {File} file
+ * @param {(part: number) => void} progress
+ * @param {AbortSignal} signal
+ * @returns {Promise<any>}
+ */
+export async function upload(path, file, progress, signal) {
+  const attempt = () => new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    const lost = () => reject(new VeilError('The file could not be sent. Please try again.', 'offline'));
+    request.open('POST', path);
+    request.setRequestHeader('Content-Type', 'application/octet-stream');
+    request.setRequestHeader('X-Veil-CSRF', csrf);
+    request.setRequestHeader('X-Veil-Name', encodeURIComponent(file.name));
+    request.upload.onprogress = event => progress(event.total ? event.loaded / event.total : 0);
+    request.onerror = lost;
+    request.onabort = lost;
+    request.onload = () => {
+      let reply;
+      try { reply = JSON.parse(request.responseText); } catch { reply = {}; }
+      if (reply.ok) resolve(reply); else reject(new VeilError(reply.error || 'The file could not be sent. Please try again.', reply.code || ''));
+    };
+    signal.addEventListener('abort', () => request.abort(), { once: true });
+    request.send(file);
+  });
+  try { return await attempt(); } catch (problem) {
+    if (!(problem instanceof VeilError) || !['login_required', 'csrf'].includes(problem.code)) throw problem;
+    await askForLogin();
+    return attempt();
+  }
+}
+
+/**
  * A request that must not open the login page, because it belongs to it.
  * @param {string} path
  * @param {Record<string, unknown>} [data]

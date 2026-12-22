@@ -2,7 +2,9 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // What the shell offers to the page of an addon. Addons import nothing themselves.
 
+import { fileTool } from '../components/file-tool.js';
 import { downloadJob, jobCard, jobProblem, sizeText } from '../components/job-card.js';
+import { presetCards } from '../components/preset-cards.js';
 import { setupCard } from '../components/programs.js';
 import { chooseReceiver, receivers } from '../components/send-to.js';
 import { chooseSharedFolder } from '../components/shared-folder.js';
@@ -20,7 +22,7 @@ import { focusElement } from '../input/focus.js';
 import { jobs, noteJob, onNews } from '../kit/events.js';
 
 /**
- * @typedef {{ id: string, name: string, description: string, icon: string, category: string, has_page: boolean,
+ * @typedef {{ id: string, name: string, description: string, icon: string, category: string, has_page: boolean, has_style: boolean,
  *   accepts: { action: string, kinds: string[] } | null, programs: string[],
  *   settings: import('../kit/form.js').Setting[], values: Record<string, any> }} AddonInfo
  */
@@ -42,7 +44,7 @@ import { jobs, noteJob, onNews } from '../kit/events.js';
  */
 export function createHost(addon, root, shell) {
   const base = `/api/addons/${addon.id}/`;
-  return {
+  const host = {
     addon, root,
     /** Ask the own routes. With ``data`` it is a change. @param {string} path @param {Record<string, unknown>} [data] @returns {Promise<any>} */
     api: (path, data) => api(base + path, data),
@@ -95,6 +97,9 @@ export function createHost(addon, root, shell) {
       return stop;
     },
     h, icon, button, fill, explain, ask, toast, openDialog, emptyState, showLoading, textField, switchField, choiceField,
-    createFeed, createWindow, createGrid, openViewer, sizeText, tagInput, focusElement, jobCard, jobProblem, downloadJob,
+    createFeed, createWindow, createGrid, openViewer, sizeText, tagInput, focusElement, jobCard, jobProblem, downloadJob, presetCards,
+    /** The whole page of a tool that makes new files from chosen ones. @param {import('../components/file-tool.js').FileTool} tool @returns {Page} */
+    fileTool: tool => fileTool(/** @type {any} */ (host), tool),
   };
+  return host;
 }

@@ -48,7 +48,8 @@ Until a device trusts that certificate, its browser shows a warning.
 | Access to files outside your folders | Clients only send numbers and random ids. Real paths never leave Veil, and links that leave a folder are refused |
 | Saving files into your folders | Only into folders you chose for the Gallery, in a folder with the name of the source. Links that lead elsewhere are refused. A file is written under a temporary name, must begin like a picture or video, and never replaces another one |
 | A changed or fake download of FFmpeg, yt-dlp or Deno | Veil only fetches these programs when you click **Set up**. The address and SHA-256 of each one are part of Veil. Anything else is deleted before it is unpacked or started |
-| Broken or hostile pictures in your folders | Previews are made in separate processes with limits for time, memory and size, which cannot write files on Linux and macOS |
+| Broken or hostile pictures in your folders | Pictures are read in separate processes with limits for time, memory and size, which cannot write files on Linux and macOS |
+| Files that only look like videos | FFmpeg may only read listed video and sound formats from the disk. Playlists and lists that would make it open other files or addresses are refused. Names never become options. It runs as a separate program with a time limit |
 | Secrets in logs | Passwords, keys and tokens are removed from log lines and error messages |
 
 ## What Veil does not protect against

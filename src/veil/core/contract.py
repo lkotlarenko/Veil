@@ -18,12 +18,10 @@ from veil.core.inputs import FilePage, InputFiles
 from veil.core.jobs import Job, JobEngine, JobHandler
 from veil.core.media_types import KINDS
 from veil.core.picker import FolderPicker
-from veil.core.process import ProcessResult, run
+from veil.core.process import ProcessResult, RunningProcess, run
 from veil.core.settings import Setting, Settings
 from veil.core.shared import SharedFolders
-from veil.core.workers import WorkerPool
 from veil.security.outbound import OutboundClient
-from veil.security.paths import resolve_inside
 from veil.security.secrets import SecretStore
 
 _ID = re.compile(r"[a-z][a-z0-9-]{1,30}")
@@ -182,14 +180,6 @@ class AddonContext:
             raise ContractError(f"{self._addon.id} did not declare input files.")
         return self._inputs
 
-    def workers(self, script: str, *, parallel: int, memory: int) -> WorkerPool:
-        """Run a Python file of this addon in separate processes with a memory limit."""
-        folder = Path(str(sys.modules[self._addon.__module__].__file__)).resolve().parent
-        path = resolve_inside(folder, script)
-        if path is None or path.suffix != ".py":
-            raise ContractError(f"{self._addon.id} has no file {script}.")
-        return WorkerPool(path, parallel=parallel, memory=memory)
-
     def find_binary(self, name: str) -> Path | None:
         if name not in self._addon.capabilities.required_binaries:
             raise ContractError(f"{self._addon.id} did not declare the program {name}.")
@@ -202,16 +192,27 @@ class AddonContext:
             raise ContractError(f"{self._addon.id} did not declare the program {name}.")
         return self._binaries.files(package.id)
 
-    def run(self, job: Job, binary: Path, options: Sequence[str], values: Sequence[str] = (), *,
-            timeout: float) -> ProcessResult:  # fmt: skip
-        """Run a declared program inside the job's folder. Cancelling the job ends it."""
+    def run(self, job: Job | None, binary: Path, options: Sequence[str], values: Sequence[str] = (), *,
+            timeout: float, watch: Callable[[bytes], None] | None = None,
+            on_start: Callable[[RunningProcess], None] = lambda process: None) -> ProcessResult:  # fmt: skip
+        """Run a declared program inside the job's folder. Cancelling the job ends it.
+
+        Only short questions may go without a job. ``watch`` sees the output while it arrives.
+        """
         if binary.stem not in self._addon.capabilities.required_binaries:
             raise ContractError(f"{self._addon.id} did not declare the program {binary.stem}.")
+        if job is None:
+            return run(binary, options, values, timeout=timeout, watch=watch, on_start=on_start)
         withdraw: list[Callable[[], None]] = []
+
+        def started(process: RunningProcess) -> None:
+            withdraw.append(job.on_stop(process.stop))
+            on_start(process)
+
         try:
             result = run(
-                binary, options, values, timeout=timeout, folder=job.folder,
-                on_start=lambda process: withdraw.append(job.on_stop(process.stop)),
+                binary, options, values, timeout=timeout, folder=job.folder, watch=watch,
+                on_start=started,
             )  # fmt: skip
         finally:
             for action in withdraw:
@@ -221,6 +222,11 @@ class AddonContext:
 
     def submit(self, kind: str, params: dict[str, Any], *, title: str, total: int = 0) -> Job:
         return self._jobs.submit(self._addon.id, kind, params, title=title, total=total)
+
+    def job(self, job_id: str) -> Job | None:
+        """Return the present state of an own job."""
+        job = self._jobs.get(job_id)
+        return job if job is not None and job.addon == self._addon.id else None
 
     def get_secret(self, name: str) -> str:
         return self._secrets.get(f"tool/{self._addon.id}/{name}") or ""
@@ -358,6 +364,7 @@ class AddonRegistry:
             {
                 "id": addon.id, "name": addon.name, "description": addon.description, "icon": addon.icon,
                 "category": addon.category, "has_page": (addon.ui() / "index.js").is_file(),
+                "has_style": (addon.ui() / "style.css").is_file(),
                 "accepts": addon.accepts and {"action": addon.accepts.action, "kinds": addon.accepts.kinds},
                 "programs": self.binaries.packages_of(addon.capabilities.required_binaries),
                 "settings": [setting.public() for setting in addon.settings_schema],

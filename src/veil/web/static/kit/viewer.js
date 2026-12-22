@@ -13,7 +13,7 @@ import { prefs, setPrefs } from './prefs.js';
  * an item must be loaded first. ``actions`` are more buttons, such as for putting an item somewhere else.
  * @typedef {{ name: string, sources: { url: string, kind: string }[], saved: boolean, download?: string, link?: string }} ViewerItem
  * @typedef {{ count: () => number, item: (index: number) => ViewerItem, need?: (index: number) => void, ready?: (index: number) => Promise<void> | undefined,
- *   save: (index: number) => Promise<void>, actions?: { label: string, icon: string, run: (index: number) => void }[], details?: (index: number, close: () => void) => import('./dom.js').Child[] }} ViewerList
+ *   save: (index: number) => Promise<void>, actions?: { label: string, icon: string, run: (index: number) => unknown }[], details?: (index: number, close: () => void) => import('./dom.js').Child[] }} ViewerList
  */
 
 const HIDE_AFTER = 3000;

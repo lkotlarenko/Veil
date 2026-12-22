@@ -128,7 +128,7 @@ def open_page(chromium: Any, filled: Application, browser: Browser) -> Iterator[
     yield start
     for context in contexts:
         context.close()
-    assert problems == []
+    assert not problems, "\n".join(problems)
 
 
 # Replaces the gamepads of the browser with one that the test controls.
@@ -240,6 +240,7 @@ CHECK_DESIGN = """() => {
     const box = (element.closest('.switch') || element).getBoundingClientRect();
     if (box.height < 43.5 || (box.width < 43.5 && !element.matches('.key'))) problems.push(`small target ${Math.round(box.width)}x${Math.round(box.height)}: ${element.getAttribute('aria-label') || element.textContent}`);
   }
+  for (const element of scope.querySelectorAll('button, .nav-item, .addon-card')) if (visible(element) && element.scrollWidth > element.clientWidth + 1) problems.push(`text wider than its place: ${element.textContent}`);
   if (document.documentElement.scrollWidth > innerWidth + 1) problems.push(`wider than the screen by ${document.documentElement.scrollWidth - innerWidth}`);
   return problems;
 }"""

@@ -8,7 +8,7 @@ import { startGamepad } from '../input/gamepad.js';
 import { startScreenKeyboard } from '../input/keyboard.js';
 import { startPrompts } from '../input/prompts.js';
 import { api, onLoginNeeded } from '../kit/api.js';
-import { closeAll, emptyState, showLoading } from '../kit/dialog.js';
+import { closeAll, currentScope, emptyState, showLoading } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { applyPrefs, prefs, setPrefs } from '../kit/prefs.js';
 import { startEvents } from '../kit/events.js';
@@ -21,7 +21,7 @@ import { settingsPage } from './settings.js';
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
 
 /** More places than this do not fit at the bottom of a phone. */
-const MAX_BAR_ADDONS = 3;
+const MAX_BAR_ADDONS = 2; // With home, tasks and settings, more do not fit on a small phone.
 
 const main = h('main', { id: 'main', tabIndex: -1, data: { region: 'main' } });
 /** @type {AddonInfo[]} */
@@ -91,7 +91,7 @@ async function show() {
   // The pressed button may have disappeared together with the old view.
   if (!isNew) { if (byButtons && document.activeElement === document.body) focusFirst(); return; }
   // Somebody may already type or press buttons while the rest is loading.
-  if (document.activeElement !== main && main.contains(document.activeElement)) return;
+  if (currentScope() !== document.body || (document.activeElement !== main && main.contains(document.activeElement))) return;
   scrollTo(0, pages.get(id)?.scroll || 0);
   if (byButtons) focusFirst();
   else /** @type {HTMLElement} */ (main.querySelector('h1') || main).focus({ preventScroll: true });
@@ -115,7 +115,7 @@ async function showAddon(addon, path) {
   if (!entry) {
     const root = h('div', { class: `addon addon-${addon.id}` });
     showLoading(main);
-    await loadStyle(`/addons/${addon.id}/style.css?v=${version}`);
+    if (addon.has_style) await loadStyle(`/addons/${addon.id}/style.css?v=${version}`);
     /** @type {{ default: import('./host.js').StartPage }} */
     const module = await import(`/addons/${addon.id}/index.js`);
     if (current !== addon.id) return;
