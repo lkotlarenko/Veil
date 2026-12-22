@@ -116,6 +116,11 @@ enforces this.
 - `tests/test_workflow_security.py` enforces these rules.
 
 ## 8. Working rules
+- Keep the root folder clean. It holds only the standard documents, the licence,
+  `pyproject.toml`, the locked requirements and Git files. Scripts go to `scripts/`, and every
+  script needs a present use. `tests/test_docs.py` enforces this.
+- Every tag `v*` becomes a GitHub release through `.github/workflows/release.yml`, with the
+  notes of its version from `CHANGELOG.md`. Finish the notes before tagging.
 - Read before editing. Keep changes inside the milestone.
 - Never push, publish or change GitHub settings without approval.
 - Finish by reporting: what changed, test output, what was not verified.

@@ -15,6 +15,13 @@
   for new files when you open the Gallery.
 - Your folder and saved files are taken over from 0.12.0.
 - The page never receives real paths of your folders, only their names.
+- Veil starts with one file on every system, `scripts/start.py`. If Veil starts by itself in
+  the background, that is updated the next time you start it.
+- For developers: `python scripts/check.py` runs all checks, and every version becomes a
+  GitHub release with these notes, checksums and proof of where it was built.
+
+### Removed
+- `run.bat`, `run.sh`, the setup, debug and doctor scripts, `app.py` and `bootstrap.py`.
 
 ## 0.12.0 — New interface
 

@@ -27,7 +27,7 @@ under **Sources**. The environment variables `VEIL_<ID>_USER_ID` and
 `VEIL_<ID>_API_KEY` replace the saved values. `<ID>` is the source's id in capitals.
 
 A `sources.json` from 0.10.0 or older is imported once, at the first start. Put it next
-to `app.py`. Its fields were:
+to the folders `src` and `scripts`. Its fields were:
 
 | Field | Meaning |
 |---|---|
@@ -46,7 +46,7 @@ Veil makes its own certificate. If you have one for your own domain, enter it un
 
 ## Command line
 
-All options are optional. `run.sh` and `run.bat` pass them on.
+All options are optional. Add them to `python scripts/start.py`.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -61,7 +61,7 @@ All options are optional. `run.sh` and `run.bat` pass them on.
 | `--debug` | off | Print requests and errors |
 | `--version` | – | Print the version and exit |
 
-`app.py` takes the same options but does not open the browser unless you add `--open`.
+`python -m veil` takes the same options, but does not open the browser unless you add `--open`.
 
 ## Limits
 

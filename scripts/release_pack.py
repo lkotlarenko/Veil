@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Build the Veil release archive from an explicit allowlist.
+"""Builds the release archive from an explicit list: ``python scripts/release_pack.py``.
 
 A file is packaged only if it is listed here. New private files are therefore
 left out by default instead of having to be remembered and excluded.
@@ -10,14 +10,13 @@ left out by default instead of having to be remembered and excluded.
 from __future__ import annotations
 
 import gzip
-import hashlib
 import io
 import re
 import sys
 import tarfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 
 ALLOWED_FILES = (
     ".gitattributes",
@@ -32,30 +31,19 @@ ALLOWED_FILES = (
     "README.md",
     "SECURITY.md",
     "THIRD_PARTY_NOTICES.md",
-    "app.py",
-    "bootstrap.py",
-    "debug.sh",
-    "doctor.sh",
-    "install.sh",
     "pyproject.toml",
-    "release_pack.py",
     "requirements-dev.txt",
     "requirements-ui.txt",
     "requirements.txt",
-    "run.bat",
-    "run.ps1",
-    "run.sh",
-    "setup.bat",
-    "setup.ps1",
 )
 # Folder -> file types that may be packaged from it, including subfolders.
 ALLOWED_TREES = {
     ".github": {".md", ".yml"},
     "docs": {".md"},
+    "scripts": {".py"},
     "src": {".css", ".html", ".js", ".py", ".svg", ".webmanifest"},
     "tests": {".json", ".py"},
 }
-EXECUTABLE_SUFFIXES = {".sh"}
 
 sys.path.insert(0, str(ROOT / "src"))
 from veil import __version__  # noqa: E402 - needs the path above
@@ -86,12 +74,11 @@ def release_files(root: Path) -> list[Path]:
     return sorted(selected, key=lambda item: item.as_posix())
 
 
-def build(root: Path, out_dir: Path) -> tuple[Path, Path]:
-    """Write the archive and its checksum. The same input gives the same bytes."""
+def build(root: Path, out_dir: Path) -> Path:
+    """Write the archive. The same input gives the same bytes."""
     top = f"veil-media-v{__version__}"
     out_dir.mkdir(parents=True, exist_ok=True)
     archive = out_dir / f"{top}.tar.gz"
-    checksum = out_dir / f"{top}.tar.gz.sha256"
     buffer = io.BytesIO()
     with (
         gzip.GzipFile(filename="", mode="wb", fileobj=buffer, mtime=0) as zipped,
@@ -101,14 +88,11 @@ def build(root: Path, out_dir: Path) -> tuple[Path, Path]:
             data = (root / relative).read_bytes()
             info = tarfile.TarInfo(f"{top}/{relative.as_posix()}")
             info.size = len(data)
-            info.mode = 0o755 if relative.suffix in EXECUTABLE_SUFFIXES else 0o644
+            info.mode = 0o644
             tar.addfile(info, io.BytesIO(data))
     archive.write_bytes(buffer.getvalue())
-    digest = hashlib.sha256(buffer.getvalue()).hexdigest()
-    checksum.write_text(f"{digest}  {archive.name}\n", encoding="utf-8")
-    return archive, checksum
+    return archive
 
 
 if __name__ == "__main__":
-    for output in build(ROOT, ROOT / "dist"):
-        print(output)
+    print(build(ROOT, ROOT / "dist"))

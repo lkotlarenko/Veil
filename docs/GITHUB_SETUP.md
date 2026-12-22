@@ -33,6 +33,11 @@ under `.github/` and are checked by `tests/test_workflow_security.py`.
 
 **Settings → General → Releases:** enable release immutability.
 
+`.github/workflows/release.yml` publishes a release for every tag `v*`. It stops if the tag,
+the version in `src/veil/__init__.py` and the notes in `CHANGELOG.md` do not agree. A
+published release and its tag cannot be changed, so tag a commit only when CI has passed.
+Start the workflow by hand on `main` to test it without publishing.
+
 ## Your account
 
 - Use two-factor authentication or a passkey.

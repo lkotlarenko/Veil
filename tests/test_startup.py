@@ -131,12 +131,23 @@ def test_windows_creates_a_real_shortcut(tmp_path: Path) -> None:
     assert service.state() == "off"
 
 
-def test_the_command_starts_this_copy_without_a_window(tmp_path: Path) -> None:
-    (tmp_path / "app.py").touch()
-    command = own_command(tmp_path, ["--port", "9000"])
-    assert command[1:] == [str(tmp_path / "app.py"), "--background", "--port", "9000"]
+def test_the_command_starts_this_copy_without_a_window() -> None:
+    command = own_command(["--port", "9000"])
+    assert command[1:] == ["-m", "veil", "--background", "--port", "9000"]
     assert Path(command[0]).is_absolute()
-    assert own_command(tmp_path / "missing", [])[1:3] == ["-m", "veil"]
+
+
+def test_the_command_of_an_older_version_is_replaced(startup: Startup) -> None:
+    old, new = ["/python", "/veil/app.py", "--background"], ["/python", "-m", "veil", "--background"]
+    service = BackgroundService(startup, new)
+    service.update(old)
+    assert service.state() == "off", "it stays off"
+    BackgroundService(startup, ["/python", "/another/app.py", "--background"]).switch(True)
+    service.update(old)
+    assert service.state() == "other", "another copy keeps its place"
+    BackgroundService(startup, old).switch(True)
+    service.update(old)
+    assert service.state() == "on"
 
 
 def test_the_settings_show_and_change_it(veil: Application, browser: Browser, tmp_path: Path) -> None:

@@ -29,7 +29,6 @@ jobs:
       - run: ruff check --output-format github .
       - run: ruff format --check .
       - run: mypy
-      - run: bash -n run.sh debug.sh doctor.sh install.sh
 
   tests:
     name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
@@ -50,14 +49,9 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install --require-hashes -r requirements-dev.txt
       - run: python -m pytest
-      - run: python release_pack.py
-      - name: Launcher sets everything up
-        if: runner.os != 'Windows'
-        run: ./install.sh && ./run.sh --version
-      - name: Windows launchers
-        if: runner.os == 'Windows'
-        shell: cmd
-        run: call setup.bat && call run.bat --version
+      - run: python scripts/release_pack.py
+      - name: The first start sets everything up
+        run: python scripts/start.py --version
 
   interface:
     name: Interface in a real browser

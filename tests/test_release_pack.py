@@ -7,7 +7,6 @@ import tarfile
 from pathlib import Path
 
 import pytest
-
 import release_pack
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,7 +54,7 @@ def test_private_files_never_enter_the_archive(project: Path, tmp_path: Path, pr
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text("MARKER", encoding="utf-8")
     try:
-        archive, _checksum = release_pack.build(project, tmp_path / "out")
+        archive = release_pack.build(project, tmp_path / "out")
     except SystemExit as refused:
         assert "private file" in str(refused)
         return
@@ -70,12 +69,11 @@ def test_listing_a_private_file_by_mistake_is_refused(project: Path, monkeypatch
 
 
 def test_archive_is_complete_and_repeatable(project: Path, tmp_path: Path) -> None:
-    first, checksum = release_pack.build(project, tmp_path / "one")
-    second, _checksum = release_pack.build(project, tmp_path / "two")
+    first = release_pack.build(project, tmp_path / "one")
+    second = release_pack.build(project, tmp_path / "two")
     assert first.read_bytes() == second.read_bytes()
-    assert checksum.read_text(encoding="utf-8").endswith(f"  {first.name}\n")
     assert {
-        "app.py",
+        "scripts/start.py",
         "LICENSE",
         "THIRD_PARTY_NOTICES.md",
         "src/veil/web/static/shell/main.js",

@@ -124,13 +124,17 @@ def run(host: str, port: int, args: argparse.Namespace) -> None:
     options = ["--port", str(args.port)] if args.port else []
     if args.data_dir or os.environ.get("VEIL_DATA_DIR"):
         options += ["--data-dir", str(folders.data)]
+    command = own_command(options)
+    background = BackgroundService(for_this_system(), command)
+    # Up to 0.12.0, a file that no longer exists was registered.
+    background.update([command[0], str(root / "app.py"), *command[3:]])
     try:
         app = Application(
             folders,
             old=root,
             announce=show_setup_code,
             open_browser=(lambda url: void(webbrowser.open(url))) if args.open or args.background else None,
-            background=BackgroundService(for_this_system(), own_command(root, options)),
+            background=background,
         )
     except (OSError, ValueError, DatabaseError) as exc:
         raise SystemExit(f"Veil could not start. {exc}") from exc

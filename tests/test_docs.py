@@ -23,8 +23,8 @@ OTHER_LICENCES = {"icons.js": "ISC AND MIT"}
 
 
 def test_source_files_state_their_licence() -> None:
-    files = [*ROOT.glob("*.py"), *ROOT.glob("*.sh"), *ROOT.glob("*.ps1"), *ROOT.glob("*.bat")]
-    for folder in ("src", "tests"):
+    files: list[Path] = []
+    for folder in ("scripts", "src", "tests"):
         files += [
             path
             for path in (ROOT / folder).rglob("*")
@@ -37,3 +37,9 @@ def test_source_files_state_their_licence() -> None:
         not in path.read_text(encoding="utf-8")
     ]
     assert missing == []
+
+
+def test_the_root_folder_holds_no_scripts() -> None:
+    """Scripts belong into the folder scripts. See section 8 of CLAUDE.md."""
+    scripts = {".bat", ".cmd", ".command", ".js", ".ps1", ".py", ".sh"}
+    assert [path.name for path in ROOT.iterdir() if path.suffix in scripts] == []

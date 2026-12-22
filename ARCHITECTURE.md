@@ -6,7 +6,10 @@ limits in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 ## Overview
 
 ```text
-bootstrap.py ─ sets up the packages, then starts app.py
+scripts/
+  start.py      sets up the packages, then starts Veil
+  check.py      runs what CI runs
+  release_*.py  build the archive and the notes of a release
 src/veil/
   __main__.py   command line            app.py      puts everything together
   legacy.py     imports 0.10.0 data
@@ -206,7 +209,7 @@ visible.
 
 ## Running in the background
 
-`core/startup.py` registers `app.py --background` for this user only. It is off by default.
+`core/startup.py` registers `python -m veil --background` for this user only. It is off by default.
 
 | System | Registration |
 |---|---|

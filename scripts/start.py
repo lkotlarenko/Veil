@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Sets Veil up on the first start, then runs it. The launchers call this file.
+"""Sets Veil up on the first start, then runs it: ``python scripts/start.py``.
 
-The packages from requirements.txt go into the folder .venv next to this file.
+On Windows, a double-click is enough. The packages from requirements.txt go into
+the folder .venv of this copy.
 Nothing on the rest of the computer changes. pip checks every download against
 the hashes in requirements.txt. This only uses the Python standard library.
 """
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import os
 import shutil
@@ -17,7 +19,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]
 ENVIRONMENT = ROOT / ".venv"
 REQUIREMENTS = ROOT / "requirements.txt"
 STAMP = ENVIRONMENT / "veil-setup"
@@ -38,7 +40,19 @@ def is_ready() -> bool:
 
 
 def fail(message: str) -> None:
-    raise SystemExit(f"\n{message}")
+    print(f"\n{message}", file=sys.stderr, flush=True)
+    if sys.platform == "win32" and len(sys.argv) == 1 and sys.stdin.isatty():
+        input("\nPress Enter to close this window.")  # A double-click opened it.
+    raise SystemExit(1)
+
+
+def add_veil() -> None:
+    """Let the Python of the environment find Veil in the folder src."""
+    folder = subprocess.run(  # noqa: S603
+        [str(PYTHON), "-c", "import sysconfig; print(ascii(sysconfig.get_path('purelib')))"],
+        capture_output=True, text=True, check=True,
+    ).stdout  # fmt: skip
+    (Path(ast.literal_eval(folder)) / "veil.pth").write_text(f"{ROOT / 'src'}\n", encoding="utf-8")
 
 
 def set_up() -> None:
@@ -68,6 +82,7 @@ def set_up() -> None:
                 )
                 fail(f"Veil could not be set up. {hint}\nDetails are in {log}.")
     log.unlink()
+    add_veil()
     STAMP.write_text(wanted(), encoding="utf-8")
     print("Veil is ready.", flush=True)
 
@@ -88,7 +103,7 @@ def main() -> None:
         set_up()
     if arguments == ["--setup-only"]:
         return
-    command = [str(PYTHON), str(ROOT / "app.py"), *(["--open"] if has_desktop() else []), *arguments]
+    command = [str(PYTHON), "-m", "veil", *(["--open"] if has_desktop() else []), *arguments]
     if os.name == "posix":
         os.execv(command[0], command)  # noqa: S606 - replaces this process, so signals reach Veil
     try:

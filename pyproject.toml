@@ -59,12 +59,12 @@ ignore = [
 [tool.mypy]
 python_version = "3.11"
 strict = true
-files = ["app.py", "bootstrap.py", "release_pack.py", "src/veil", "tests"]
-mypy_path = "src"
+files = ["scripts", "src/veil", "tests"]
+mypy_path = "src:scripts"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src", "."]
+pythonpath = ["src", ".", "scripts"]
 addopts = "-ra --strict-markers --strict-config"
 filterwarnings = ["error"]
 # Show where a test hangs, instead of waiting for the time limit of CI.

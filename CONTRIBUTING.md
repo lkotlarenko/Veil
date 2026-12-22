@@ -16,12 +16,12 @@ pip install --require-hashes -r requirements-dev.txt
 
 On Windows, activate with `.venv\Scripts\activate`.
 
-To start your working copy, use `python app.py`. To add an addon, read
+To start your working copy, use `python scripts/start.py`. To add an addon, read
 [How to add an addon](ARCHITECTURE.md#how-to-add-an-addon).
 
 ## Check your change
 
-`./doctor.sh` runs everything CI runs. The single steps are:
+`python scripts/check.py` runs what CI runs. The single steps are:
 
 ```bash
 ruff check . && ruff format --check .

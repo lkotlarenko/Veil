@@ -172,12 +172,11 @@ def for_this_system() -> Startup | None:
     return None
 
 
-def own_command(root: Path, options: Sequence[str]) -> list[str]:
+def own_command(options: Sequence[str]) -> list[str]:
     """Return how to start this copy of Veil without a window."""
     python = Path(sys.executable)
     quiet = python.with_name("pythonw.exe")
-    entry = [str(root / "app.py")] if (root / "app.py").is_file() else ["-m", "veil"]
-    return [str(quiet if quiet.is_file() else python), *entry, "--background", *options]
+    return [str(quiet if quiet.is_file() else python), "-m", "veil", "--background", *options]
 
 
 class BackgroundService:
@@ -197,6 +196,14 @@ class BackgroundService:
             return "off"
         except OSError:
             return "other"
+
+    def update(self, old: Sequence[str]) -> None:
+        """Register the present command if an older version registered ``old``."""
+        try:
+            if self._startup is not None and self._startup.matches(old):
+                self._startup.register(self._command)
+        except (OSError, Problem):
+            pass  # The switch in the settings shows that this copy is not registered.
 
     def switch(self, enabled: bool) -> None:
         if self._startup is None:

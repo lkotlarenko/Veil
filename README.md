@@ -28,8 +28,8 @@ are planned for 0.16.0.
 
 | System | Start |
 |---|---|
-| Windows | Double-click `run.bat` |
-| Linux, macOS | Run `./run.sh` |
+| Windows | Open the folder `scripts` and double-click `start.py` |
+| Linux, macOS | Run `python3 scripts/start.py` in the folder of Veil |
 
 Veil opens in your browser and asks you to choose a password. If you forget it, choose
 **Forgot your password?** on the computer where Veil runs.

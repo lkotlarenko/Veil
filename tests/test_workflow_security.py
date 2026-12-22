@@ -38,8 +38,35 @@ def test_token_is_read_only_by_default(workflow: str) -> None:
     assert "write-all" not in workflow
 
 
-def test_only_code_scanning_may_write(workflow: str) -> None:
-    assert set(re.findall(r"^\s+([\w-]+): write\s*$", workflow, re.MULTILINE)) <= {"security-events"}
+# Every permission to write, by file and job. Everything else is read-only.
+MAY_WRITE = {
+    ("codeql.yml", "analyze"): {"security-events"},
+    ("release.yml", "publish"): {"contents", "id-token", "attestations"},
+}
+
+
+def jobs_of(path: Path) -> dict[str, str]:
+    text = path.read_text(encoding="utf-8").split("\njobs:\n", 1)[1]
+    parts = re.split(r"^  ([\w-]+):$", text, flags=re.MULTILINE)
+    return dict(zip(parts[1::2], parts[2::2], strict=True))
+
+
+def test_only_listed_jobs_may_write() -> None:
+    found = {
+        (path.name, job): set(permissions)
+        for path in WORKFLOWS
+        for job, text in jobs_of(path).items()
+        if (permissions := re.findall(r"^\s+([\w-]+): write\b", text, re.MULTILINE))
+    }
+    assert found == MAY_WRITE
+
+
+def test_the_job_that_publishes_runs_no_code_of_the_repository() -> None:
+    path = next(path for path in WORKFLOWS if path.name == "release.yml")
+    publish = jobs_of(path)["publish"]
+    assert "actions/checkout@" not in publish
+    assert not re.search(r"\b(python|pip|npm|scripts/)", publish)
+    assert "if: github.ref_type == 'tag'" in publish
 
 
 def test_checkout_does_not_keep_credentials(workflow: str) -> None:
