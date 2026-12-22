@@ -14,7 +14,7 @@ from typing import Any
 
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
-from veil.core.media_types import type_for_name
+from veil.core.media_types import local_type
 from veil.security.paths import resolve_inside
 
 MIGRATION: Migration = (
@@ -37,6 +37,7 @@ MIGRATION: Migration = (
     "DROP TABLE gallery_saved_old",
 )
 MAX_FILES = 200_000
+SHOWN = ("image", "video")  # Without sound, unless somebody asks for it.
 MAX_WORDS = 10
 BATCH = 500
 SORTS = {
@@ -62,7 +63,7 @@ def _sort_name(name: str) -> str:
 def _row(folder: int, root: Path, relative: str, size: int, modified: float) -> tuple[Any, ...]:
     directory, _, name = relative.rpartition("/")
     search = f"{root.name}/{relative}".casefold()
-    return folder, relative, directory, _sort_name(name), search, type_for_name(name), size, modified
+    return folder, relative, directory, _sort_name(name), search, local_type(name), size, modified
 
 
 def _text(value: str) -> str:
@@ -176,7 +177,7 @@ class MediaIndex:
 
     # --- Finding ---
 
-    def find(self, *, search: str = "", kind: str = "", sort: str = "newest", near: int = 0,
+    def find(self, *, search: str = "", kinds: Sequence[str] = SHOWN, sort: str = "newest", near: int = 0,
              saved: bool = False) -> array[int]:  # fmt: skip
         """Return the ids of all files that match, in order. ``near`` limits it to the folder of a file."""
         folders = list(self.folders())
@@ -187,9 +188,8 @@ class MediaIndex:
         for word in search.casefold().replace("\\", "/").split()[:MAX_WORDS]:
             where.append("instr(m.search, ?) > 0")
             values.append(word)
-        if kind in {"image", "video"}:
-            where.append("substr(m.mime, 1, 6) = ?")
-            values.append(f"{kind}/")
+        where.append(f"substr(m.mime, 1, 5) IN ({','.join('?' * len(kinds))})")
+        values += kinds
         if near:
             place = self._database.read("SELECT folder, directory FROM gallery_media WHERE id = ?", near)
             if not place:
@@ -236,7 +236,7 @@ class MediaIndex:
         rows = self._database.read("SELECT * FROM gallery_media WHERE id = ?", media_id)
         root = self.folders().get(rows[0]["folder"]) if rows else None
         path = resolve_inside(root, rows[0]["relative"]) if root is not None else None
-        mime = type_for_name(path.name) if path is not None else None
+        mime = local_type(path.name) if path is not None else None
         if path is None or mime is None:
             return None
         info = path.stat()
@@ -246,7 +246,7 @@ class MediaIndex:
         """Find a file again for a job that may run later."""
         root = self.folders().get(folder)
         path = resolve_inside(root, relative) if root is not None else None
-        return path if path is not None and type_for_name(path.name) else None
+        return path if path is not None and local_type(path.name) else None
 
     def is_broken(self, media_id: int) -> bool:
         rows = self._database.read("SELECT broken FROM gallery_media WHERE id = ?", media_id)
@@ -273,7 +273,7 @@ def _public(row: Any) -> dict[str, Any]:
         "id": media_id,
         "name": _text(row["relative"].rpartition("/")[2]),
         "place": _text("/".join(part for part in (root.name or str(root), row["directory"]) if part)),
-        "kind": "image" if picture else "video",
+        "kind": row["mime"].partition("/")[0],
         "size": row["size"],
         "modified": version,
         "saved": row["saved"] is not None,
@@ -300,7 +300,7 @@ def _walk(root: Path) -> Iterator[tuple[str, dict[str, tuple[int, float]] | None
                             entry.name.encode()
                             if not entry.name.startswith("."):
                                 inside.append(Path(entry.path))
-                        elif type_for_name(entry.name) and entry.is_file(follow_symlinks=False):
+                        elif local_type(entry.name) and entry.is_file(follow_symlinks=False):
                             info = entry.stat(follow_symlinks=False)
                             name = f"{directory}/{entry.name}" if directory else entry.name
                             name.encode()  # Names that are not valid text cannot be stored.

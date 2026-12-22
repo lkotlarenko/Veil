@@ -10,10 +10,10 @@ import { prefs, setPrefs } from './prefs.js';
 
 /**
  * ``sources`` are tried in order until one works. ``ready`` returns a promise if
- * an item must be loaded first. ``keep`` is one more button, for putting an item somewhere else.
- * @typedef {{ name: string, sources: { url: string, kind: 'image' | 'video' }[], saved: boolean, download?: string, link?: string }} ViewerItem
+ * an item must be loaded first. ``actions`` are more buttons, such as for putting an item somewhere else.
+ * @typedef {{ name: string, sources: { url: string, kind: string }[], saved: boolean, download?: string, link?: string }} ViewerItem
  * @typedef {{ count: () => number, item: (index: number) => ViewerItem, need?: (index: number) => void, ready?: (index: number) => Promise<void> | undefined,
- *   save: (index: number) => Promise<void>, keep?: { label: string, run: (index: number) => void }, details?: (index: number, close: () => void) => import('./dom.js').Child[] }} ViewerList
+ *   save: (index: number) => Promise<void>, actions?: { label: string, icon: string, run: (index: number) => void }[], details?: (index: number, close: () => void) => import('./dom.js').Child[] }} ViewerList
  */
 
 const HIDE_AFTER = 3000;
@@ -73,7 +73,7 @@ export async function openViewer(list, start) {
     h('button', { type: 'button', class: 'button icon-only stage-step next', tabIndex: -1, 'aria-label': 'Next', on: { click: () => go(1) } }, icon('chevron-right')),
     h('div', { class: 'stage-bar top' }, title, position, blurButton, button({ label: 'Close', icon: 'x', iconOnly: true, onClick: () => dialog.close() })),
     h('div', { class: 'stage-bar' }, videoRow, h('div', { class: 'stage-buttons' },
-      tool('Previous', 'chevron-left', () => go(-1)), saveButton, list.keep && tool(list.keep.label, 'folder-down', () => list.keep?.run(index)), list.details && detailsButton, slideButton,
+      tool('Previous', 'chevron-left', () => go(-1)), saveButton, (list.actions || []).map(action => tool(action.label, action.icon, () => action.run(index))), list.details && detailsButton, slideButton,
       zoomButtons, downloadLink, postLink, document.fullscreenEnabled && fullButton, tool('Next', 'chevron-right', () => go(1)))));
   const dialog = h('dialog', { class: 'viewer', 'aria-label': 'Viewer', data: { prompts: 'viewer' } }, stage);
 
@@ -131,7 +131,8 @@ export async function openViewer(list, start) {
   /** @param {ViewerItem} item @param {number} attempt */
   const load = (item, attempt) => {
     const source = item.sources[attempt];
-    videoRow.hidden = source?.kind !== 'video';
+    const plays = source?.kind === 'video' || source?.kind === 'audio';
+    videoRow.hidden = !plays;
     if (!source) {
       media = null;
       const wasVideo = item.sources.at(-1)?.kind === 'video';
@@ -150,9 +151,9 @@ export async function openViewer(list, start) {
     };
     /** @type {HTMLImageElement | HTMLVideoElement} */
     let element;
-    if (source.kind === 'video') {
+    if (plays) {
       const video = h('video', { class: 'private', playsInline: true, preload: 'auto', src: source.url, 'aria-label': item.name, on: {
-        error: failed, loadeddata: () => { if (video.videoWidth) ready(); else failed(); }, // Only the sound can be played.
+        error: failed, loadeddata: () => { if (video.videoWidth || source.kind === 'audio') ready(); else failed(); }, // Only the sound can be played.
         timeupdate: showTime, durationchange: showTime,
         play: showPlaying, pause: showPlaying, ended: () => { if (sliding) go(1); },
       } });
@@ -167,6 +168,7 @@ export async function openViewer(list, start) {
     }
     fill(area, h('div', { class: 'empty' }, icon('loader-circle', 'spinner')));
     area.append(element);
+    if (source.kind === 'audio') area.prepend(h('div', { class: 'stage-sound' }, icon('file-music')));
   };
 
   const prepareNext = () => {

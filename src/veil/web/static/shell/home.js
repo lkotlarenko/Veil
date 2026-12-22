@@ -7,10 +7,6 @@ import { offerCertificateGuide, openConnect } from './connect.js';
 
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
 
-const GROUPS = { browse: 'Browse', media: 'Media tools' };
-/** Fewer cards than this are easier to read without headings. */
-const GROUP_FROM = 7;
-
 /** @param {AddonInfo} addon */
 function card(addon) {
   return h('a', { class: 'addon-card', href: `#/${addon.id}` },
@@ -20,14 +16,14 @@ function card(addon) {
 
 /**
  * @param {AddonInfo[]} addons
+ * @param {Record<string, string>} categories their names, in order
  * @param {import('./connect.js').Network} network
  * @param {() => void} refresh
  */
-export function homePage(addons, network, refresh) {
-  const grouped = addons.length >= GROUP_FROM;
-  const groups = grouped
-    ? Object.entries(GROUPS).map(([key, name]) => ({ name, items: addons.filter(addon => addon.group === key) })).filter(group => group.items.length)
-    : [{ name: '', items: addons }];
+export function homePage(addons, categories, network, refresh) {
+  const filled = Object.entries(categories).map(([key, name]) => ({ name, items: addons.filter(addon => addon.category === key) })).filter(group => group.items.length);
+  // Headings only help if there is more than one.
+  const groups = filled.length > 1 ? filled : [{ name: '', items: addons }];
   const open = () => { void openConnect(refresh); };
   const connect = button({ label: 'Connect a phone', icon: 'smartphone', onClick: open });
   connect.className = 'pill';

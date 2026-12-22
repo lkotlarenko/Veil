@@ -1,0 +1,58 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// Asks into which folder new files go. Addons such as the Gallery share theirs.
+
+import { api } from '../kit/api.js';
+import { openDialog, toast } from '../kit/dialog.js';
+import { h, icon } from '../kit/dom.js';
+
+/** @typedef {import('../kit/folders.js').Folder} Folder */
+
+const LAST = 'veil.last-folder';
+
+/** @returns {Promise<{ folders: Folder[], owners: { id: string, name: string }[] }>} */
+export async function sharedFolders() { return api('/api/shared-folders'); }
+
+/** The folder that was used last, or the only one. @param {Folder[]} folders */
+export function usualFolder(folders) {
+  if (folders.length === 1) return folders[0];
+  const known = folders.filter(folder => folder.name === localStorage.getItem(LAST));
+  return known.length === 1 ? known[0] : null;
+}
+
+/** @param {Folder} folder */
+export function rememberFolder(folder) { localStorage.setItem(LAST, folder.name); }
+
+/** Explain that there is no folder yet. @param {{ id: string, name: string }[]} owners */
+export function askForFolders(owners) {
+  const owner = owners[0];
+  if (owner) toast(`Choose a folder in the ${owner.name} first. Then you can save files there.`, { action: { label: `Open the ${owner.name}`, run: () => { location.hash = `#/${owner.id}`; } } });
+  else toast('There is no folder to save files in.', { problem: true });
+}
+
+/** @param {Folder[]} folders @param {string} inside the folder that Veil makes there @returns {Promise<Folder | null>} */
+export async function askFolder(folders, inside) {
+  /** @type {Folder | null} */
+  let chosen = null;
+  const dialog = openDialog({ title: 'Save to which folder?', content: [
+    h('div', { class: 'folder-list' }, folders.map((folder, index) => h('button', { type: 'button', class: 'folder', data: index ? {} : { first: '' }, on: { click: () => { chosen = folder; dialog.close(); } } }, icon('folder'), h('span', { class: 'cut' }, folder.name)))),
+    h('p', { class: 'soft small' }, `Veil makes a folder “${inside}” inside and never replaces your files.`),
+  ] });
+  await dialog.closed;
+  return chosen;
+}
+
+/**
+ * Return the usual folder, or ask. ``several`` tells whether there is another choice.
+ * @param {{ inside: string, choose?: boolean }} options
+ * @returns {Promise<{ folder: Folder, several: boolean } | null>}
+ */
+export async function chooseSharedFolder({ inside, choose = false }) {
+  const { folders, owners } = await sharedFolders();
+  if (!folders.length) { askForFolders(owners); return null; }
+  const several = folders.length > 1;
+  const folder = (!choose || !several) && usualFolder(folders) || await askFolder(folders, inside);
+  if (!folder) return null;
+  rememberFolder(folder);
+  return { folder, several };
+}

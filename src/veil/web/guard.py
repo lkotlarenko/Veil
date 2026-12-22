@@ -9,9 +9,10 @@ import logging
 import secrets
 import time
 import urllib.parse
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from functools import partial
 from http.cookies import CookieError, SimpleCookie
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeVar
 
 import anyio
 import anyio.to_thread
@@ -25,13 +26,23 @@ from veil.core.contract import FileReply, Reply, StreamReply
 from veil.core.errors import Problem
 from veil.security.redact import redact
 from veil.security.requests import is_loopback
-from veil.web.exchange import Endpoint, Exchange, StreamInterruptedError, file_response, stream_response
+from veil.web.exchange import (
+    ACCEPTED,
+    Endpoint,
+    Exchange,
+    Receiver,
+    StreamInterruptedError,
+    file_response,
+    stream_response,
+)
 from veil.web.pages import page_response
 
 if TYPE_CHECKING:
     from veil.app import Application
 
 log = logging.getLogger("veil")
+
+T = TypeVar("T")
 
 MAX_THREADS = 24
 COOKIE_AGE = 7 * 24 * 3600
@@ -198,7 +209,8 @@ class Guard:
                 headers.get("origin"), headers.get("host"), secure=exchange.secure
             ):
                 raise _foreign()
-            if headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+            uploading = endpoint is not None and endpoint.upload is not None  # Checked in _receive.
+            if not uploading and _content_type(headers) != "application/json":
                 raise Problem("Veil could not read this request.", status=415)
         if not public:
             session = exchange.session  # Raises if nobody is logged in.
@@ -208,6 +220,8 @@ class Guard:
                     raise Problem("Please reload the page.", status=403, code="csrf")
         if endpoint is None:
             raise Problem("Not found.", status=404)
+        if endpoint.upload is not None:
+            return await self._receive(request, exchange, endpoint.upload)
         if exchange.method == "POST":
             exchange.data = await self._read_json(request, endpoint.max_body)
         else:
@@ -222,6 +236,35 @@ class Guard:
             lambda: self._respond(handler(exchange), exchange), limiter=self._threads
         )
 
+    async def _receive(
+        self, request: Request, exchange: Exchange, start: Callable[[Exchange, int], Receiver]
+    ) -> Response:
+        """Pass a file on piece by piece. It never lies in memory as a whole."""
+
+        async def work(action: Callable[[], T]) -> T:
+            return await anyio.to_thread.run_sync(action, limiter=self._threads)
+
+        # Like JSON, this type makes a browser ask first before another website may send it.
+        if _content_type(request.headers) != "application/octet-stream":
+            raise Problem("Veil could not read this request.", status=415)
+        length = self._length(request, 13)
+        receiver = await work(lambda: start(exchange, length))
+        try:
+            request.scope[ACCEPTED] = True  # From now on, only silence ends the connection.
+            async for chunk in request.stream():
+                await work(partial(receiver.write, chunk))
+            return self._respond(await work(receiver.finish), exchange)
+        finally:
+            with anyio.CancelScope(shield=True):
+                await work(receiver.close)
+
+    @staticmethod
+    def _length(request: Request, digits: int) -> int:
+        length = request.headers.get("content-length", "")
+        if "transfer-encoding" in request.headers or not length.isascii() or not length.isdigit():
+            raise Problem("Veil could not read this request.", status=411)
+        return int(length) if len(length) <= digits else 10**digits
+
     def _cookie(self, headers: Headers, secure: bool) -> str:
         try:
             cookie = SimpleCookie(headers.get("cookie", "")).get(self._cookie_name(secure))
@@ -229,12 +272,9 @@ class Guard:
             return ""
         return cookie.value if cookie else ""
 
-    @staticmethod
-    async def _read_json(request: Request, limit: int) -> dict[str, Any]:
-        length = request.headers.get("content-length", "")
-        if "transfer-encoding" in request.headers or not length.isascii() or not length.isdigit():
-            raise Problem("Veil could not read this request.", status=411)
-        if len(length) > 12 or int(length) > limit:
+    @classmethod
+    async def _read_json(cls, request: Request, limit: int) -> dict[str, Any]:
+        if cls._length(request, 12) > limit:
             raise Problem("This is too much at once. Choose fewer items.", status=413)
         try:
             payload = json.loads(await request.body() or b"{}")
@@ -253,6 +293,10 @@ class Guard:
         if isinstance(reply, StreamReply):
             return stream_response(reply)
         return json_response({"ok": True, **reply})
+
+
+def _content_type(headers: Headers) -> str:
+    return headers.get("content-type", "").split(";", 1)[0].strip().lower()
 
 
 _UNEXPECTED = "Something went wrong in Veil. Please try again."

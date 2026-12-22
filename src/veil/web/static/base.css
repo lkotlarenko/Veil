@@ -95,6 +95,8 @@
 
   .folder-list { display: grid; gap: var(--space-1); min-height: 12rem; align-content: start; }
   .folder { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-1); background: transparent; color: var(--text); text-align: start; }
+  .folder-list.short { min-height: 0; }
+  .stack-none { gap: 0; }
   .folder:hover { background: var(--surface-hover); }
   .choice { display: flex; flex-wrap: wrap; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-1); background: var(--surface-sunken); width: fit-content; max-width: 100%; }
   .choice > button { min-height: var(--tap); padding: var(--space-1) var(--space-4); border: var(--hairline) solid transparent; border-radius: var(--radius-1); background: transparent; color: var(--text-soft); font-weight: var(--weight-medium); }

@@ -25,6 +25,7 @@ from uvicorn.protocols.http.h11_impl import H11Protocol
 from veil.core.errors import Problem
 from veil.security.requests import is_loopback
 from veil.security.tls import CertificateManager
+from veil.web.exchange import ACCEPTED
 
 log = logging.getLogger("veil")
 
@@ -43,6 +44,7 @@ class Connection(H11Protocol):
 
     A request has to arrive completely within READ_DEADLINE, no matter how
     slowly its bytes drip in, and the client has to keep taking the answer.
+    Only uploads that a logged-in owner started may last longer, while data arrives.
     """
 
     def __init__(self, on_close: Callable[[], None], **options: Any) -> None:
@@ -75,6 +77,9 @@ class Connection(H11Protocol):
         if self._read_timer is None and self.conn.their_state is h11.IDLE:
             self._read_timer = self.loop.call_later(READ_DEADLINE, self.transport.abort)
         super().data_received(data)
+        if self._read_timer is not None and (self.scope or {}).get(ACCEPTED):
+            self._stop_reading_clock()
+            self._read_timer = self.loop.call_later(READ_DEADLINE, self.transport.abort)
         if self.conn.their_state not in (h11.IDLE, h11.SEND_BODY):
             self._stop_reading_clock()
 

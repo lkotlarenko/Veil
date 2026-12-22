@@ -2,6 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // What the shell offers to the page of an addon. Addons import nothing themselves.
 
+import { chooseReceiver, receivers } from '../components/send-to.js';
+import { chooseSharedFolder } from '../components/shared-folder.js';
 import { api } from '../kit/api.js';
 import { ask, emptyState, openDialog, showLoading, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
@@ -17,24 +19,27 @@ import { jobs, noteJob, onNews } from './events.js';
 import { sizeText } from './jobs.js';
 
 /**
- * @typedef {{ id: string, name: string, description: string, icon: string, group: string, has_page: boolean,
+ * @typedef {{ id: string, name: string, description: string, icon: string, category: string, has_page: boolean,
+ *   accepts: { action: string, kinds: string[] } | null,
  *   settings: import('../kit/form.js').Setting[], values: Record<string, any> }} AddonInfo
  */
 
 /**
  * The page of an addon is ``ui/index.js``. Its default export receives this host
  * and returns ``show``, which is called every time the page appears. If it needs
- * time until there is something to focus, it returns a promise.
+ * time until there is something to focus, it returns a promise. ``receive`` gets
+ * files that another addon handed over, after ``show``.
  * @typedef {ReturnType<typeof createHost>} Host
- * @typedef {{ show: (path: string) => void | Promise<unknown>, hide?: () => void }} Page
+ * @typedef {{ show: (path: string) => void | Promise<unknown>, hide?: () => void, receive?: (files: import('../components/send-to.js').InputFile[]) => void }} Page
  * @typedef {(host: Host) => Page} StartPage
  */
 
 /**
  * @param {AddonInfo} addon
  * @param {HTMLElement} root where the page draws itself
+ * @param {{ addons: () => AddonInfo[], open: (id: string, files: import('../components/send-to.js').InputFile[]) => void }} shell
  */
-export function createHost(addon, root) {
+export function createHost(addon, root, shell) {
   const base = `/api/addons/${addon.id}/`;
   return {
     addon, root,
@@ -64,6 +69,16 @@ export function createHost(addon, root) {
       const ids = addon.values[name].map((/** @type {{ id: string }} */ item) => item.id);
       try { addon.values = (await api('/api/settings', { addon: addon.id, values: { [name]: [...ids, folder.id] } })).values; } catch (error) { toast(explain(error), { problem: true }); return false; }
       return true;
+    },
+    /** Ask into which folder new files go. */
+    chooseSharedFolder,
+    /** Whether another addon can use files of these kinds. @param {string[]} kinds */
+    canSend: kinds => receivers(shell.addons(), kinds, addon.id).length > 0,
+    /** Open own files in another addon. @param {{ id: string | number, name: string, kind: string, size: number, thumb: string }[]} items */
+    sendTo: async items => {
+      const files = items.map(({ id, name, kind, size, thumb }) => ({ ref: `${addon.id}:${id}`, name, kind, size, thumb }));
+      const chosen = await chooseReceiver(receivers(shell.addons(), [...new Set(files.map(file => file.kind))], addon.id), files);
+      if (chosen) shell.open(chosen.id, files);
     },
     /** Follow a job. @param {import('./events.js').Job} job @param {(job: import('./events.js').Job) => void} [changed] */
     watchJob: (job, changed) => {

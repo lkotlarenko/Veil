@@ -209,7 +209,7 @@ class Browser:
             connection.request(
                 method,
                 path,
-                None if body is None else json.dumps(body),
+                body if body is None or isinstance(body, bytes) else json.dumps(body),
                 {name: value for name, value in sent.items() if value is not None},
             )
             response = connection.getresponse()

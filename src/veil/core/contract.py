@@ -13,7 +13,9 @@ from pathlib import Path
 from typing import Any, ClassVar, Literal
 
 from veil.core.database import Database, Migration
+from veil.core.inputs import FilePage, InputFiles
 from veil.core.jobs import Job, JobEngine, JobHandler
+from veil.core.media_types import KINDS
 from veil.core.picker import FolderPicker
 from veil.core.process import ProcessResult, find_binary, run
 from veil.core.settings import Setting, Settings
@@ -104,22 +106,38 @@ class Capabilities:
 
     ``folders`` names settings of kind "folders". ``network`` allows public
     addresses through ``context.outbound``. ``shared_folders`` allows new files in
-    folders that other addons share. ``binaries`` are program names.
+    folders that other addons share, and ``input_files`` the files that the user
+    hands over. ``required_binaries`` are programs without which nothing works.
     """
 
     folders: tuple[str, ...] = ()
     network: bool = False
     shared_folders: bool = False
-    binaries: tuple[str, ...] = ()
+    input_files: bool = False
+    required_binaries: tuple[str, ...] = ()
+
+
+# Shown as groups on the homepage, in this order, as soon as addons use more than one.
+CATEGORIES = {"browse": "Browse", "media-tools": "Media tools"}
+
+
+@dataclass(frozen=True)
+class Accepts:
+    """What other addons can hand over. ``action`` is a verb for a button, such as "Compress"."""
+
+    action: str
+    kinds: tuple[str, ...]
 
 
 class AddonContext:
     """The services of one addon. It only offers what the addon declared."""
 
     def __init__(self, addon: type[Addon], database: Database, secrets: SecretStore, jobs: JobEngine,
-                 outbound: OutboundClient, picker: FolderPicker, shared: SharedFolders) -> None:  # fmt: skip
+                 outbound: OutboundClient, picker: FolderPicker, shared: SharedFolders,
+                 inputs: InputFiles) -> None:  # fmt: skip
         self._addon = addon
         self._shared = shared
+        self._inputs = inputs
         self._jobs = jobs
         self._outbound = outbound
         self._secrets = secrets
@@ -154,6 +172,13 @@ class AddonContext:
             raise ContractError(f"{self._addon.id} did not declare shared folders.")
         return self._shared
 
+    @property
+    def inputs(self) -> InputFiles:
+        """The files that the user handed over."""
+        if not self._addon.capabilities.input_files:
+            raise ContractError(f"{self._addon.id} did not declare input files.")
+        return self._inputs
+
     def workers(self, script: str, *, parallel: int, memory: int) -> WorkerPool:
         """Run a Python file of this addon in separate processes with a memory limit."""
         folder = Path(str(sys.modules[self._addon.__module__].__file__)).resolve().parent
@@ -163,14 +188,14 @@ class AddonContext:
         return WorkerPool(path, parallel=parallel, memory=memory)
 
     def find_binary(self, name: str) -> Path | None:
-        if name not in self._addon.capabilities.binaries:
+        if name not in self._addon.capabilities.required_binaries:
             raise ContractError(f"{self._addon.id} did not declare the program {name}.")
         return find_binary(name)
 
     def run(self, job: Job, binary: Path, options: Sequence[str], values: Sequence[str] = (), *,
             timeout: float) -> ProcessResult:  # fmt: skip
         """Run a declared program inside the job's folder. Cancelling the job ends it."""
-        if binary.stem not in self._addon.capabilities.binaries:
+        if binary.stem not in self._addon.capabilities.required_binaries:
             raise ContractError(f"{self._addon.id} did not declare the program {binary.stem}.")
         withdraw: list[Callable[[], None]] = []
         try:
@@ -201,14 +226,18 @@ class Addon:
     """Base class of all addons. ``icon`` is the name of a Lucide icon.
 
     The page of an addon is ``ui/index.js`` next to the module of the class.
-    ``group`` is only used when there are many addons.
+    ``category`` is a key of ``CATEGORIES``. With ``accepts``, other addons offer to
+    hand over files, which reach ``receive`` of the page. With ``offers_files``,
+    the addon answers ``find_files`` and ``locate_file``.
     """
 
     id: ClassVar[str]
     name: ClassVar[str]
     description: ClassVar[str]
     icon: ClassVar[str]
-    group: ClassVar[Literal["browse", "media"]] = "browse"
+    category: ClassVar[str] = "browse"
+    accepts: ClassVar[Accepts | None] = None
+    offers_files: ClassVar[bool] = False
     settings_schema: ClassVar[tuple[Setting, ...]] = ()
     capabilities: ClassVar[Capabilities] = Capabilities()
     migrations: ClassVar[tuple[Migration, ...]] = ()
@@ -231,6 +260,14 @@ class Addon:
     def files_added(self, folder: Path, files: Sequence[Path]) -> None:
         """Learn about new files in a folder that this addon shares."""
 
+    def find_files(self, search: str, kinds: Sequence[str], start: int, limit: int) -> FilePage:
+        """Return files that the user can hand to other addons."""
+        return FilePage([], 0)
+
+    def locate_file(self, item_id: str) -> Path | None:
+        """Return the checked path of an offered file. ``item_id`` comes from a browser."""
+        return None
+
     def close(self) -> None:
         """Stop everything. Called once when Veil ends."""
 
@@ -247,6 +284,12 @@ class Addon:
                 raise ContractError(f"{cls.__name__} has no {name}.")
         if not _ID.fullmatch(cls.id):
             raise ContractError(f"{cls.id!r} is not a valid addon id.")
+        if cls.category not in CATEGORIES:
+            raise ContractError(f"{cls.id} has the unknown category {cls.category}.")
+        if cls.accepts and (
+            not cls.capabilities.input_files or not cls.accepts.kinds or set(cls.accepts.kinds) - set(KINDS)
+        ):
+            raise ContractError(f"{cls.id} accepts files without declaring them correctly.")
         settings = {setting.name: setting.kind for setting in cls.settings_schema}
         if len(settings) != len(cls.settings_schema):
             raise ContractError(f"{cls.id} has two settings with the same name.")
@@ -261,9 +304,10 @@ class AddonRegistry:
                  outbound: OutboundClient, picker: FolderPicker | None = None) -> None:  # fmt: skip
         self.addons: dict[str, Addon] = {}
         picker = picker or FolderPicker()
-        shared = SharedFolders(picker)
+        self.shared = shared = SharedFolders(picker)
+        self.inputs = inputs = InputFiles(jobs.folder.parent / "uploads")
         for addon in addons:
-            context = AddonContext(addon, database, secrets, jobs, outbound, picker, shared)
+            context = AddonContext(addon, database, secrets, jobs, outbound, picker, shared, inputs)
             self.addons[addon.id] = instance = addon(context)
             seen = set()
             for route in instance.routes:
@@ -271,9 +315,12 @@ class AddonRegistry:
                     raise ContractError(f"{addon.id} has an invalid route: {route.path}")
                 seen.add((route.method, route.path))
             jobs.register(addon.id, instance.job_handlers)
+            if addon.offers_files:
+                inputs.offer(addon.id, addon.name, instance)
             for setting in addon.settings_schema:
                 if setting.shared:
-                    shared.offer(partial(context.folders, setting.name), instance.files_added)
+                    owner = {"id": addon.id, "name": addon.name}
+                    shared.offer(owner, partial(context.folders, setting.name), instance.files_added)
 
     @staticmethod
     def migrations(addons: Sequence[type[Addon]]) -> dict[str, Sequence[Migration]]:
@@ -291,7 +338,8 @@ class AddonRegistry:
         return [
             {
                 "id": addon.id, "name": addon.name, "description": addon.description, "icon": addon.icon,
-                "group": addon.group, "has_page": (addon.ui() / "index.js").is_file(),
+                "category": addon.category, "has_page": (addon.ui() / "index.js").is_file(),
+                "accepts": addon.accepts and {"action": addon.accepts.action, "kinds": addon.accepts.kinds},
                 "settings": [setting.public() for setting in addon.settings_schema],
                 "values": addon.context.settings.public(),
             }

@@ -9,7 +9,7 @@ import urllib.parse
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from email.utils import formatdate
-from typing import TYPE_CHECKING, Any, BinaryIO
+from typing import TYPE_CHECKING, Any, BinaryIO, Protocol
 
 import anyio
 import anyio.to_thread
@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from veil.app import Application
 
 CHUNK = 256 * 1024
+ACCEPTED = "veil.accepted"  # The guard tells the server that a long upload is welcome.
 MAX_STREAMS = 48
 _RANGE = re.compile(r"bytes=(\d{0,18})-(\d{0,18})")
 _streams = anyio.CapacityLimiter(MAX_STREAMS)
@@ -73,6 +74,18 @@ class Endpoint:
     handler: Callable[[Exchange], Reply | Response]
     public: bool = False
     max_body: int = MAX_BODY
+    upload: Callable[[Exchange, int], Receiver] | None = None  # Instead of JSON, the body is a file.
+
+
+class Receiver(Protocol):
+    """Takes a file while it arrives."""
+
+    def write(self, data: bytes) -> None: ...
+
+    def finish(self) -> Reply: ...
+
+    def close(self) -> None:
+        """Called in the end, whatever happened."""
 
 
 class StreamInterruptedError(Exception):

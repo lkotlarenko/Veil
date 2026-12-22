@@ -1,0 +1,207 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Files that the user hands to an addon: from another addon or uploaded.
+
+An addon only sees references such as ``gallery:12``. Whoever offers a file finds
+and checks it again each time it is opened, so a reference is never a path.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import secrets
+import shutil
+import threading
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, BinaryIO, Protocol
+
+from veil.core.errors import Problem
+from veil.core.jobs import DISK_RESERVE
+from veil.core.media_types import KINDS, kind_of
+from veil.core.zipping import safe_name
+from veil.security.files import private_folder
+from veil.security.paths import new_file_flags, resolve_inside
+
+UPLOADS = "upload"
+MAX_FILES = 100
+MAX_PAGE = 60
+MAX_UPLOAD = 4 * 1024**3
+MAX_UPLOADS = 200
+MAX_ALL_UPLOADS = 8 * 1024**3
+KEEP_UPLOADS = 24 * 3600.0
+_UPLOAD_ID = re.compile(r"[0-9a-f]{32}")
+
+
+@dataclass(frozen=True)
+class InputFile:
+    ref: str
+    name: str
+    kind: str
+    size: int
+    path: Path  # Never leaves Veil.
+
+    def public(self) -> dict[str, Any]:
+        return {"ref": self.ref, "name": self.name, "kind": self.kind, "size": self.size, "thumb": ""}
+
+
+@dataclass(frozen=True)
+class FilePage:
+    """A part of what an addon offers. An item has an id, name, kind, size and thumb."""
+
+    items: list[dict[str, Any]]
+    total: int
+
+
+class FileSource(Protocol):
+    """The part of an addon that offers files."""
+
+    def find_files(self, search: str, kinds: Sequence[str], start: int, limit: int) -> FilePage: ...
+
+    def locate_file(self, item_id: str) -> Path | None: ...
+
+
+class Upload:
+    """A file that is arriving. It only counts once it is complete."""
+
+    def __init__(self, folder: Path, name: str, length: int) -> None:
+        self._folder = folder
+        self._final = folder / name
+        self._temporary = folder / ".part"
+        self._length = length
+        self._size = 0
+        self._file: BinaryIO = os.fdopen(os.open(self._temporary, new_file_flags(), 0o600), "wb")
+
+    def write(self, data: bytes) -> None:
+        self._size += len(data)
+        if self._size > self._length:
+            raise Problem("The file is larger than announced.", status=413)
+        self._file.write(data)
+
+    def finish(self) -> InputFile:
+        self._file.close()
+        if self._size != self._length:
+            raise Problem("The file did not arrive completely. Please try again.")
+        self._temporary.replace(self._final)
+        kind = kind_of(self._final.name) or ""
+        return InputFile(f"{UPLOADS}:{self._folder.name}", self._final.name, kind, self._size, self._final)
+
+    def discard(self) -> None:
+        self._file.close()
+        shutil.rmtree(self._folder, ignore_errors=True)
+
+
+class InputFiles:
+    """Everything the user can hand to an addon."""
+
+    def __init__(self, folder: Path, *, clock: Callable[[], float] = time.time) -> None:
+        self._folder = private_folder(folder).resolve()
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._sources: dict[str, tuple[str, FileSource]] = {}
+        self._arriving: dict[str, int] = {}
+        self.clean_up()
+
+    def offer(self, source_id: str, name: str, source: FileSource) -> None:
+        self._sources[source_id] = name, source
+
+    def sources(self) -> list[dict[str, str]]:
+        return [{"id": source_id, "name": name} for source_id, (name, _source) in self._sources.items()]
+
+    def find(
+        self, source_id: str, search: str, kinds: Sequence[str], start: int, limit: int
+    ) -> dict[str, Any]:
+        if source_id not in self._sources:
+            raise Problem("Not found.", status=404)
+        wanted = [kind for kind in kinds if kind in KINDS] or list(KINDS)
+        source = self._sources[source_id][1]
+        page = source.find_files(search, wanted, max(0, start), max(1, min(limit, MAX_PAGE)))
+        items = [
+            {
+                "ref": f"{source_id}:{item['id']}", "name": item["name"], "kind": item["kind"],
+                "size": item["size"], "thumb": item["thumb"],
+            }
+            for item in page.items
+        ]  # fmt: skip
+        return {"items": items, "total": page.total}
+
+    def open(self, ref: str) -> InputFile:
+        """Find and check a file. Do this again right before using it."""
+        source_id, _, item_id = ref.partition(":")
+        path: Path | None = None
+        if source_id == UPLOADS:
+            path = self._uploaded(item_id)
+        elif source_id in self._sources:
+            path = self._sources[source_id][1].locate_file(item_id)
+        if path is None:
+            raise Problem("One of the files is not there any more. Please choose it again.")
+        return InputFile(ref, path.name, kind_of(path.name) or "", path.stat().st_size, path)
+
+    def open_all(self, refs: object, kinds: Sequence[str]) -> list[InputFile]:
+        """Check what a page sent: a list of references to files of the right kinds."""
+        if not isinstance(refs, list) or not refs or any(not isinstance(ref, str) for ref in refs):
+            raise Problem("Choose at least one file.")
+        if len(refs) > MAX_FILES:
+            raise Problem(f"Choose up to {MAX_FILES} files at once.")
+        files = [self.open(ref[:200]) for ref in dict.fromkeys(refs)]
+        for file in files:
+            if file.kind not in kinds:
+                raise Problem(f"“{file.name}” cannot be used here.")
+        return files
+
+    # --- Uploads ---
+
+    def _uploaded(self, upload_id: str) -> Path | None:
+        if not _UPLOAD_ID.fullmatch(upload_id) or upload_id in self._arriving:
+            return None
+        try:
+            (name,) = (entry.name for entry in os.scandir(self._folder / upload_id))
+        except (OSError, ValueError):
+            return None
+        return resolve_inside(self._folder / upload_id, name)
+
+    def upload(self, name: str, length: int) -> Upload:
+        """Make room for a file from another device."""
+        name = safe_name(name.strip(), "file").lstrip(".") or "file"
+        if kind_of(name) is None:
+            raise Problem(f"Veil does not know this kind of file: “{name}”.", status=415)
+        if not 0 < length <= MAX_UPLOAD:
+            raise Problem("The file is empty or larger than 4 GB.", status=413)
+        with self._lock:
+            self.clean_up()
+            sizes = [
+                sum(entry.stat().st_size for entry in os.scandir(folder)) for folder in self._folder.iterdir()
+            ]
+            coming = sum(self._arriving.values())
+            if len(sizes) >= MAX_UPLOADS or sum(sizes) + coming + length > MAX_ALL_UPLOADS:
+                raise Problem("There are too many uploaded files. Remove some or wait a day.", status=507)
+            if shutil.disk_usage(self._folder).free - coming - length < DISK_RESERVE:
+                raise Problem("There is not enough free disk space.", status=507)
+            upload_id = secrets.token_hex(16)
+            folder = self._folder / upload_id
+            folder.mkdir(mode=0o700)
+            self._arriving[upload_id] = length
+        return Upload(folder, name, length)
+
+    def arrived(self, upload: Upload) -> None:
+        """Call this when an upload has ended, well or not."""
+        with self._lock:
+            self._arriving.pop(upload._folder.name, None)
+
+    def remove(self, ref: str) -> None:
+        upload_id = ref.removeprefix(f"{UPLOADS}:")
+        with self._lock:
+            if _UPLOAD_ID.fullmatch(upload_id) and upload_id not in self._arriving:
+                shutil.rmtree(self._folder / upload_id, ignore_errors=True)
+
+    def clean_up(self) -> None:
+        """Remove what is old, and what never arrived completely."""
+        for folder in self._folder.iterdir():
+            if folder.name in self._arriving:
+                continue
+            old = self._clock() - folder.lstat().st_mtime > KEEP_UPLOADS
+            if old or (folder / ".part").exists():
+                shutil.rmtree(folder, ignore_errors=True)

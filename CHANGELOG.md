@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0 — Media tools (in progress)
+
+### Added
+- The homepage shows addons in groups as soon as there is more than one kind.
+- The Gallery can show sound files, if you choose **Sound** under **Sort and filter**.
+
 ## 0.13.0 — Gallery and Booru Explorer
 
 The Gallery stays fast with tens of thousands of files, and the Booru Explorer can save posts

@@ -18,15 +18,25 @@ class SharedFolder:
     name: str
     path: Path
 
+    def public(self) -> dict[str, str]:
+        return {"id": self.id, "name": self.name}
+
 
 class SharedFolders:
     def __init__(self, picker: FolderPicker) -> None:
         self._picker = picker
         self._offers: list[tuple[Callable[[], list[Path]], Callable[[Path, Sequence[Path]], None]]] = []
+        self.owners: list[dict[str, str]] = []  # Where the user can choose such folders.
 
-    def offer(self, folders: Callable[[], list[Path]], added: Callable[[Path, Sequence[Path]], None]) -> None:
+    def offer(
+        self,
+        owner: dict[str, str],
+        folders: Callable[[], list[Path]],
+        added: Callable[[Path, Sequence[Path]], None],
+    ) -> None:
         """Share folders. ``added`` is told about every new file."""
         self._offers.append((folders, added))
+        self.owners.append(owner)
 
     def all(self) -> list[SharedFolder]:
         paths = dict.fromkeys(path for folders, _added in self._offers for path in folders())

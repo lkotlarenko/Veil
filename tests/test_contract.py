@@ -34,7 +34,7 @@ class NotesAddon(Addon):
         Setting("token", "secret", "Access token"),
         Setting("folder", "folders", "Folder", default=(), maximum=1),
     )
-    capabilities = Capabilities(folders=("folder",), binaries=(PROGRAM.stem,))
+    capabilities = Capabilities(folders=("folder",), required_binaries=(PROGRAM.stem,))
     migrations = (("CREATE TABLE notes (text TEXT NOT NULL)",),)
 
     @property

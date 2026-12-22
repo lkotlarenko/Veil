@@ -12,7 +12,6 @@ import { moveOldLists } from './old.js';
  */
 
 const LAST_SOURCES = 'veil.booru.last-sources';
-const LAST_FOLDER = 'veil.booru.last-folder';
 const MANY_TAGS = 60;
 /** @type {[string, string][]} */
 const RATINGS = [['Everything', 'Everything'], ['Hide explicit posts', 'Hide explicit'], ['Only safe posts', 'Only safe']];
@@ -234,20 +233,12 @@ export default function start(host) {
 
   /** @param {Post[]} posts @param {boolean} [choose] ask for the folder, even if one was used before */
   const keepPosts = (posts, choose = false) => attempt(async () => {
-    /** @type {import('../../../web/static/kit/folders.js').Folder[]} */
-    const folders = (await host.api('folders')).folders;
-    if (!folders.length) {
-      toast('Choose a folder in the Gallery first. Then you can save posts there.', { action: { label: 'Open the Gallery', run: () => { location.hash = '#/gallery'; } } });
-      return;
-    }
-    const known = folders.filter(folder => folder.name === localStorage.getItem(LAST_FOLDER));
-    let folder = folders.length === 1 ? folders[0] : !choose && known.length === 1 ? known[0] : null;
-    folder ||= await askFolder(folders);
-    if (!folder || !source) return;
-    localStorage.setItem(LAST_FOLDER, folder.name);
+    const target = await host.chooseSharedFolder({ inside: source?.alias || '', choose });
+    if (!target || !source) return;
+    const { folder, several } = target;
     const { name } = folder;
     const { job } = await host.api('keep', { source: source.id, folder: folder.id, posts: posts.map(post => ({ url: post.url, id: String(post.id) })) });
-    const again = folders.length > 1 ? { action: { label: 'Other folder', run: () => { void keepPosts(posts, true); } } } : {};
+    const again = several ? { action: { label: 'Other folder', run: () => { void keepPosts(posts, true); } } } : {};
     if (posts.length > 1) toast(`Saving ${posts.length} posts to “${name}”. You can go on in the meantime.`);
     const stop = host.watchJob(job, now => {
       if (now.state === 'queued' || now.state === 'running') return;
@@ -260,18 +251,6 @@ export default function start(host) {
       toast(parts.filter(Boolean).join(' '), { problem: !!failed, ...again });
     });
   });
-  /** @param {import('../../../web/static/kit/folders.js').Folder[]} folders @returns {Promise<import('../../../web/static/kit/folders.js').Folder | null>} */
-  const askFolder = async folders => {
-    /** @type {import('../../../web/static/kit/folders.js').Folder | null} */
-    let chosen = null;
-    const dialog = host.openDialog({ title: 'Save to which folder?', content: [
-      h('div', { class: 'folder-list' }, folders.map(folder => h('button', { type: 'button', class: 'folder', on: { click: () => { chosen = folder; dialog.close(); } } }, host.icon('folder'), h('span', { class: 'cut' }, folder.name)))),
-      h('p', { class: 'soft small' }, `Veil makes a folder “${source?.alias}” inside and never replaces your files.`),
-    ] });
-    /** @type {HTMLElement | null} */ (dialog.body.querySelector('.folder'))?.focus();
-    await dialog.closed;
-    return chosen;
-  };
 
   // --- Viewer ---
 
@@ -296,7 +275,7 @@ export default function start(host) {
       },
       need: position => { if (view === 'posts') feed.need(position); },
       save: toggleSaved,
-      keep: { label: 'Save to a Gallery folder', run: position => { void keepPosts([items()[position]]); } },
+      actions: [{ label: 'Save to a Gallery folder', icon: 'folder-down', run: position => { void keepPosts([items()[position]]); } }],
       details: (position, close) => {
         const all = items()[position].tags || [];
         return [h('h3', {}, all.length ? 'Tags' : 'This post has no tags.'), h('div', { class: 'stack stack-tight' }, all.slice(0, MANY_TAGS).map(tag => h('div', { class: 'tag-row' },

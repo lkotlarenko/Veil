@@ -36,9 +36,7 @@ def keep(veil: Application, booru: BooruAddon, media: Path) -> Callable[..., str
     """Start saving posts and return the id of the job."""
 
     def start(*names: str) -> str:
-        listed = booru.shared_folders(Call({}))
-        assert isinstance(listed, dict)
-        (folder,) = listed["folders"]
+        (folder,) = [folder.public() for folder in veil.addons.shared.all()]
         assert folder["name"] == "media" and str(media) not in str(folder)
         posts = [{"url": IMAGE + name, "id": str(number)} for number, name in enumerate(names, start=1)]
         reply = booru.keep(Call({"source": "gallery", "folder": folder["id"], "posts": posts}))

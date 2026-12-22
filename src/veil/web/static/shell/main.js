@@ -26,6 +26,10 @@ const MAX_BAR_ADDONS = 3;
 const main = h('main', { id: 'main', tabIndex: -1, data: { region: 'main' } });
 /** @type {AddonInfo[]} */
 let addons = [];
+/** @type {Record<string, string>} */
+let categories = {};
+/** Files on their way to the page of an addon. @type {Map<string, import('../components/send-to.js').InputFile[]>} */
+const incoming = new Map();
 let version = '';
 /** Pages stay in memory, so that switching is instant. @type {Map<string, { root: HTMLElement, page: import('./host.js').Page, scroll: number }>} */
 const pages = new Map();
@@ -96,8 +100,14 @@ async function show() {
 async function showHome() {
   const network = await api('/api/network');
   if (current) return;
-  fill(main, homePage(addons.filter(addon => addon.has_page), network, () => { void showHome(); }));
+  fill(main, homePage(addons.filter(addon => addon.has_page), categories, network, () => { void showHome(); }));
 }
+
+const shell = {
+  addons: () => addons,
+  /** @param {string} id @param {import('../components/send-to.js').InputFile[]} files */
+  open: (id, files) => { incoming.set(id, files); if (current === id) void show(); else location.hash = `#/${id}`; },
+};
 
 /** @param {AddonInfo} addon @param {string} path */
 async function showAddon(addon, path) {
@@ -109,11 +119,14 @@ async function showAddon(addon, path) {
     /** @type {{ default: import('./host.js').StartPage }} */
     const module = await import(`/addons/${addon.id}/index.js`);
     if (current !== addon.id) return;
-    entry = { root, page: module.default(createHost(addon, root)), scroll: 0 };
+    entry = { root, page: module.default(createHost(addon, root, shell)), scroll: 0 };
     pages.set(addon.id, entry);
   }
   if (entry.root.parentElement !== main) fill(main, entry.root);
   await entry.page.show(path);
+  const files = incoming.get(addon.id);
+  incoming.delete(addon.id);
+  if (files) entry.page.receive?.(files);
 }
 
 /** @param {string} href @returns {Promise<void>} */
@@ -148,7 +161,7 @@ async function start() {
   });
   try {
     await ensureSession();
-    ({ addons, version } = await api('/api/addons'));
+    ({ addons, categories, version } = await api('/api/addons'));
   } catch (error) {
     fill(document.body, h('div', { class: 'empty' }, icon('triangle-exclamation-point'), h('h1', {}, 'Veil does not answer'), h('p', { class: 'soft' }, explain(error)),
       button({ label: 'Try again', kind: 'primary', first: true, onClick: () => location.reload() })));

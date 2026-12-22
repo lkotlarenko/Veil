@@ -74,7 +74,6 @@ class BooruAddon(Addon):
             Route("GET", "media", lambda call: self.media(call, download=False)),
             Route("GET", "download", lambda call: self.media(call, download=True)),
             Route("POST", "export", self.export, MAX_LIST_BODY),
-            Route("GET", "folders", self.shared_folders),
             Route("POST", "keep", self.keep, MAX_LIST_BODY),
         )
 
@@ -234,9 +233,6 @@ class BooruAddon(Addon):
         return to_zip(self.sources.client(params["source"]), job, params["name"], params["items"])
 
     # --- Saving into a folder ---
-
-    def shared_folders(self, call: Call) -> Reply:
-        return {"folders": [{"id": folder.id, "name": folder.name} for folder in self.context.shared.all()]}
 
     def keep(self, call: Call) -> Reply:
         """Save posts into a folder that another addon shows. Existing files are never changed."""

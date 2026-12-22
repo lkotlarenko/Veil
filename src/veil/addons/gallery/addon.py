@@ -13,7 +13,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from veil.addons.gallery.index import MIGRATION, MediaIndex
+from veil.addons.gallery.index import MIGRATION, SHOWN, MediaIndex
 from veil.addons.gallery.previews import Previews
 from veil.core.contract import (
     MAX_LIST_BODY,
@@ -26,7 +26,9 @@ from veil.core.contract import (
     Route,
 )
 from veil.core.errors import Problem
+from veil.core.inputs import FilePage
 from veil.core.jobs import UNFINISHED, Job, JobHandler
+from veil.core.media_types import KINDS
 from veil.core.settings import Setting
 from veil.core.zipping import MAX_ITEMS, ZipExport, safe_name, unique, zip_name
 from veil.security.paths import is_safe_relative
@@ -70,6 +72,7 @@ class GalleryAddon(Addon):
                 help="Veil never changes your files. Other addons only add new ones here, when you ask them to."),
     )  # fmt: skip
     capabilities = Capabilities(folders=("folders",))
+    offers_files = True
     migrations = (
         ("CREATE TABLE gallery_saved (relative TEXT PRIMARY KEY, created REAL NOT NULL) WITHOUT ROWID",),
         MIGRATION,
@@ -119,6 +122,17 @@ class GalleryAddon(Addon):
 
     # --- Finding new files ---
 
+    # --- Files for other addons ---
+
+    def find_files(self, search: str, kinds: Sequence[str], start: int, limit: int) -> FilePage:
+        ids = self.index.find(search=search, kinds=kinds)
+        items = self.index.describe(ids[start : start + limit])
+        return FilePage([item for item in items if item is not None], len(ids))
+
+    def locate_file(self, item_id: str) -> Path | None:
+        found = self.index.locate(item_id)
+        return found[0] if found is not None else None
+
     def _list_changed(self) -> None:
         """Pages that stay open compare this number to see whether their list is old."""
         with self._version_lock:
@@ -167,9 +181,10 @@ class GalleryAddon(Addon):
                 scan = self.start_scan()
             except Problem:
                 pass  # The files that are already known can still be shown.
+        kind, saved = call.text("kind", 10), call.data.get("saved") is True
         ids = self.index.find(
-            search=call.text("search"), kind=call.text("kind", 10), sort=call.text("sort", 10),
-            near=call.number("near", 0), saved=call.data.get("saved") is True,
+            search=call.text("search"), kinds=[kind] if kind in KINDS else KINDS if saved else SHOWN, sort=call.text("sort", 10),
+            near=call.number("near", 0), saved=saved,
         )  # fmt: skip
         return {
             "list": call.state.add(ids), "count": len(ids), "scan": scan, "chosen": chosen,
@@ -260,7 +275,7 @@ class GalleryAddon(Addon):
 
     def export(self, call: Call) -> Reply:
         """Put all saved files into a ZIP."""
-        ids = self.index.find(saved=True)
+        ids = self.index.find(kinds=KINDS, saved=True)
         if not ids:
             raise Problem("There are no saved files.")
         marks = ",".join("?" * len(ids))

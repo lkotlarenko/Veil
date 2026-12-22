@@ -5,6 +5,9 @@
 import { onAction } from '../input/actions.js';
 import { h, icon } from './dom.js';
 
+/** @type {Record<string, string>} */
+export const KIND_ICONS = { image: 'image', video: 'film', audio: 'file-music' };
+
 /** @typedef {{ name: string, thumb?: string, kind: string, saved?: boolean }} Tile */
 
 const GAP = 6;
@@ -54,7 +57,7 @@ export function createGrid({ label, tile, open, extra, need }) {
       click: () => { setActive(index); open(index); },
       focus: () => setActive(index),
       contextmenu: (/** @type {Event} */ event) => { if (extra) { event.preventDefault(); extra(index); } },
-    } }, h('span', { class: 'kind' }, icon(kind === 'video' ? 'film' : 'image', 'icon-large')),
+    } }, h('span', { class: 'kind' }, icon(KIND_ICONS[kind] || 'image', 'icon-large')),
     thumb && h('img', { class: 'private', alt: '', decoding: 'async', draggable: false, data: { src: thumb } }),
     h('span', { class: 'name cut' }, name),
     h('span', { class: 'badges' }, kind === 'video' && h('span', { class: 'badge' }, icon('play', 'icon-filled')), saved && h('span', { class: 'badge' }, icon('star', 'icon-filled'))));

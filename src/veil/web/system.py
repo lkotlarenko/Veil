@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import urllib.parse
 from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING, Any
 
@@ -13,7 +14,7 @@ from starlette.responses import Response
 from starlette.types import Receive, Scope, Send
 
 from veil import __version__
-from veil.core.contract import Call, FileReply, Reply
+from veil.core.contract import CATEGORIES, Call, FileReply, Reply
 from veil.core.contract import Route as AddonRoute
 from veil.core.errors import Problem
 from veil.core.jobs import SUCCEEDED, Job
@@ -31,7 +32,7 @@ MAX_EVENT_STREAMS = 32
 
 
 def get_addons(exchange: Exchange) -> dict[str, Any]:
-    return {"version": __version__, "addons": exchange.app.addons.public()}
+    return {"version": __version__, "categories": CATEGORIES, "addons": exchange.app.addons.public()}
 
 
 def post_settings(exchange: Exchange) -> dict[str, Any]:
@@ -42,6 +43,56 @@ def post_settings(exchange: Exchange) -> dict[str, Any]:
     for name, value in values.items():
         addon.context.settings.set_from_page(str(name), value)
     return {"values": addon.context.settings.public()}
+
+
+def get_shared_folders(exchange: Exchange) -> dict[str, Any]:
+    """List the folders in which addons may put new files."""
+    shared = exchange.app.addons.shared
+    return {"folders": [folder.public() for folder in shared.all()], "owners": shared.owners}
+
+
+def get_files(exchange: Exchange) -> dict[str, Any]:
+    """List files that the user can hand to an addon, or who offers some."""
+    inputs = exchange.app.addons.inputs
+    source = exchange.text("source", 32)
+    if not source:
+        return {"sources": inputs.sources()}
+    numbers = [
+        int(value) if value.isdigit() else 0
+        for value in (exchange.text("from", 9), exchange.text("limit", 3))
+    ]
+    kinds = exchange.text("kinds", 40).split(",")
+    return inputs.find(source, exchange.text("search"), kinds, *numbers)
+
+
+class _Upload:
+    def __init__(self, exchange: Exchange, length: int) -> None:
+        self._inputs = exchange.app.addons.inputs
+        name = urllib.parse.unquote(exchange.headers.get("x-veil-name", "")[:2000])
+        self._upload = self._inputs.upload(name, length)
+        self._complete = False
+
+    def write(self, data: bytes) -> None:
+        self._upload.write(data)
+
+    def finish(self) -> dict[str, Any]:
+        file = self._upload.finish()
+        self._complete = True
+        return {"file": file.public()}
+
+    def close(self) -> None:
+        if not self._complete:
+            self._upload.discard()
+        self._inputs.arrived(self._upload)
+
+
+def _no_handler(exchange: Exchange) -> dict[str, Any]:
+    raise Problem("Not found.", status=404)
+
+
+def post_remove_upload(exchange: Exchange) -> dict[str, Any]:
+    exchange.app.addons.inputs.remove(exchange.text("ref"))
+    return {}
 
 
 def post_folders(exchange: Exchange) -> dict[str, Any]:
@@ -229,6 +280,10 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/addons", get_addons),
     Endpoint("POST", "/api/settings", post_settings),
     Endpoint("POST", "/api/folders", post_folders),
+    Endpoint("GET", "/api/shared-folders", get_shared_folders),
+    Endpoint("GET", "/api/files", get_files),
+    Endpoint("POST", "/api/files/upload", _no_handler, upload=_Upload),
+    Endpoint("POST", "/api/files/remove", post_remove_upload),
     Endpoint("GET", "/api/network", get_network),
     Endpoint("POST", "/api/network", post_network),
     Endpoint("GET", "/api/certificate", get_certificate),

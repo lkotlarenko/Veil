@@ -2,13 +2,13 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The page of the Gallery.
 
-/** @typedef {{ id: number, name: string, place: string, kind: 'image' | 'video', size: number, modified: number, saved: boolean, thumb: string, url: string, download_url: string }} GalleryItem */
-/** @typedef {{ kind: '' | 'image' | 'video', sort: 'newest' | 'oldest' | 'name' | 'largest' | 'random' }} Choice */
+/** @typedef {{ id: number, name: string, place: string, kind: 'image' | 'video' | 'audio', size: number, modified: number, saved: boolean, thumb: string, url: string, download_url: string }} GalleryItem */
+/** @typedef {{ kind: '' | 'image' | 'video' | 'audio', sort: 'newest' | 'oldest' | 'name' | 'largest' | 'random' }} Choice */
 
 const CHOICE_KEY = 'veil.gallery.view';
 const REFRESH = 1500;
 /** @type {[Choice['kind'], string][]} */
-const KINDS = [['', 'Everything'], ['image', 'Pictures'], ['video', 'Videos']];
+const KINDS = [['', 'Pictures and videos'], ['image', 'Pictures'], ['video', 'Videos'], ['audio', 'Sound']];
 /** @type {[Choice['sort'], string][]} */
 const SORTS = [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['name', 'Name'], ['largest', 'Largest first'], ['random', 'Shuffled']];
 
@@ -38,6 +38,7 @@ export default function start(host) {
   const chips = h('div', { class: 'row' });
   const tabs = h('nav', { class: 'choice', 'aria-label': 'Gallery' }, h('button', { type: 'button', on: { click: () => host.go('') } }, 'All files'), h('button', { type: 'button', on: { click: () => host.go('saved') } }, 'Saved'));
   const zipButton = button({ label: 'Download all', icon: 'download', onClick: () => { void downloadSaved(); } });
+  const sendButton = button({ label: 'Use all in another tool', icon: 'wrench', onClick: () => { void sendSaved(); } });
   const form = h('form', { class: 'addon-tools', role: 'search', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); clearTimeout(typing); void find(); } } },
     h('label', { class: 'search' }, host.icon('search'), search),
     button({ label: 'Sort and filter', icon: 'funnel', onClick: () => openOptions() }),
@@ -65,7 +66,7 @@ export default function start(host) {
     need: (last, first) => files.need(first, last),
   });
 
-  fill(host.root, h('header', { class: 'addon-head' }, h('div', { class: 'row row-apart' }, h('h1', { tabIndex: -1 }, host.addon.name), h('div', { class: 'row' }, tabs, zipButton)), form, chips, note), message, grid.element);
+  fill(host.root, h('header', { class: 'addon-head' }, h('div', { class: 'row row-apart' }, h('h1', { tabIndex: -1 }, host.addon.name), h('div', { class: 'row' }, tabs, sendButton, zipButton)), form, chips, note), message, grid.element);
 
   const describe = () => {
     const count = files.count();
@@ -73,6 +74,7 @@ export default function start(host) {
     fill(chips, near && button({ label: `Only “${near.place}”`, icon: 'x', onClick: () => { near = null; void find(); } }));
     chips.hidden = !near;
     zipButton.hidden = view !== 'saved' || !count;
+    sendButton.hidden = zipButton.hidden || !(host.canSend(['image']) || host.canSend(['video']));
     const filtered = !!(search.value || choice.kind || near);
     if (count) fill(message);
     else if (problem) fill(message, host.emptyState({ icon: 'triangle-exclamation-point', title: 'That did not work', text: problem, action: { label: 'Try again', icon: 'refresh-cw', run: () => { void find(); } } }));
@@ -188,6 +190,10 @@ export default function start(host) {
       },
       need: position => files.need(position - 1, position),
       save: async position => { await toggleSaved(position); },
+      actions: host.canSend(['image']) || host.canSend(['video']) ? [{ label: 'Use in another tool', icon: 'wrench', run: position => {
+        const item = files.item(position);
+        if (item && host.canSend([item.kind])) void host.sendTo([item]);
+      } }] : [],
       details: (position, close) => {
         const item = files.item(position);
         if (!item) return [];
@@ -206,6 +212,15 @@ export default function start(host) {
     try {
       host.watchJob((await host.api('export', {})).job);
       toast('Preparing a ZIP file with all saved files.');
+    } catch (error) { toast(explain(error), { problem: true }); }
+  };
+
+  const sendSaved = async () => {
+    try {
+      const reply = await host.api(`items?${new URLSearchParams({ list, from: '0', limit: '100' })}`);
+      const items = reply.items.filter(Boolean);
+      if (files.count() > 100) toast('Tools take up to 100 files at once. These are the first 100.');
+      if (host.canSend([...new Set(items.map((/** @type {GalleryItem} */ item) => item.kind))])) await host.sendTo(items);
     } catch (error) { toast(explain(error), { problem: true }); }
   };
 

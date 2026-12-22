@@ -69,6 +69,7 @@ class NotesAddon(Addon):
     name = "Notes"
     description = "A place for short notes."
     icon = "notebook"  # A Lucide icon from kit/icons.js.
+    category = "browse"
     settings_schema = (Setting("folders", "folders", "Folder with your notes", default=(), maximum=1),)
     capabilities = Capabilities(folders=("folders",))
     migrations = (("CREATE TABLE notes (text TEXT NOT NULL)",),)
@@ -105,6 +106,16 @@ export default function start(host) {
 - **Shared folders.** A `folders` setting with `shared=True` lets other addons put new files
   there. They need the capability `shared_folders` and only know `context.shared`. The addon
   that owns the folder hears about new files in `files_added`. Neither imports the other.
+- **Category** is a key of `CATEGORIES` in `core/contract.py`. The homepage shows headings
+  as soon as the addons use more than one.
+- **Handing over files.** An addon with `accepts = Accepts("Compress", ("image", "video"))`
+  appears as a choice wherever another addon shows such files. An addon with `offers_files`
+  answers `find_files` and `locate_file`. Between them only references travel, such as
+  `gallery:12`. `context.inputs.open()` asks the owner of the file to find and check it
+  again each time, so a reference is never a path. In the page, `host.sendTo()` hands files
+  over, and `receive` gets them.
+- **Uploads** are streamed to a private folder and get a reference, too. They are removed
+  after a day.
 - **Workers** from `context.workers()` run a Python file of the addon in separate processes
   with a time and memory limit. Use them for files that could crash or attack a library.
 - **State** from `new_state()` belongs to one logged-in browser.
@@ -211,6 +222,7 @@ The page is made of native modules in `web/static`, without a build step or fram
 |---|---|
 | `tokens.css`, `base.css` | Every colour and size for both themes; shared components |
 | `kit/` | Elements, requests, dialogs, forms, lists, grid, viewer. Knows no addon |
+| `components/` | Larger parts that several addons use, such as choosing files or folders |
 | `input/` | Touch, mouse, keyboard and gamepad, focus, on-screen keyboard |
 | `shell/` | Navigation, homepage, login, connecting devices, settings, tasks, addon pages |
 

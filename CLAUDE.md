@@ -75,12 +75,13 @@ Everything a user can do is an addon: Gallery, Booru Explorer and every later ut
 Dependencies point inward: `web -> addons -> core/security`. Core never imports
 an addon. Addons never import each other. No import cycles. `tests/test_layers.py`
 enforces this.
-- An addon declares: id, name, description, icon, group, settings schema, routes, job
-  handlers, and capabilities (folders, shared folders, network hosts, binaries).
+- An addon declares: id, name, description, icon, settings schema, routes, job
+  handlers, category, what files it accepts, and capabilities (folders, shared folders, input
+  files, network, required binaries).
 - An addon owns its page in its `ui` folder. The shell gives it navigation, design tokens,
   settings, jobs, messages and input. It loads addons only from the registry.
 - No addon-specific branches in core or the UI shell.
-- Group addons only when it helps. With six or fewer, show plain cards.
+- Show groups on the homepage only when addons use more than one category.
 - Files over 500 lines need a reason. No mutable module-level state.
 - New runtime dependencies need a stated reason, license check and size check.
 

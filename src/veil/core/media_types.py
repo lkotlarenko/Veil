@@ -28,6 +28,17 @@ EXTENSIONS = {
     ".avi": "video/x-msvideo",
 }
 SAFE_TYPES = frozenset(EXTENSIONS.values())
+# Sound is only shown when somebody looks for it, and never taken from online sources.
+AUDIO = {
+    ".mp3": "audio/mpeg",
+    ".m4a": "audio/mp4",
+    ".aac": "audio/aac",
+    ".flac": "audio/flac",
+    ".wav": "audio/wav",
+    ".ogg": "audio/ogg",
+    ".opus": "audio/ogg",
+}
+KINDS = ("image", "video", "audio")
 _OTHER_NAMES = {
     "image/jpg": "image/jpeg",
     "image/pjpeg": "image/jpeg",
@@ -59,6 +70,17 @@ def ending_for(url: str, media_type: str) -> str:
 
 def type_for_name(name: str) -> str | None:
     return EXTENSIONS.get(PurePosixPath(name).suffix.lower())
+
+
+def local_type(name: str) -> str | None:
+    """Return the type of a file on this computer, also for sound."""
+    return type_for_name(name) or AUDIO.get(PurePosixPath(name).suffix.lower())
+
+
+def kind_of(name: str) -> str | None:
+    """Return "image", "video" or "audio"."""
+    mime = local_type(name)
+    return mime.partition("/")[0] if mime else None
 
 
 def safe_media_type(content_type: str, url: str) -> str | None:

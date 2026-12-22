@@ -112,7 +112,7 @@ def test_files_can_be_sorted_searched_and_filtered(gallery: GalleryAddon, media:
     assert names(gallery, sort="name") == ["film 100%.mp4", "picture 9.jpg", "picture 10.jpg", "x.jpg"]
     assert names(gallery, sort="largest")[0] == "film 100%.mp4"
     assert sorted(names(gallery, sort="random")) == sorted(names(gallery))
-    assert names(gallery, kind="video") == ["film 100%.mp4"]
+    assert names(gallery, kinds=["video"]) == ["film 100%.mp4"]
     assert names(gallery, search="PICTURE trip", sort="name") == ["picture 9.jpg", "picture 10.jpg"]
     assert names(gallery, search="100%") == ["film 100%.mp4"]
     assert names(gallery, search="' OR 1=1 --") == []
