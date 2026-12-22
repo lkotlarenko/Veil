@@ -64,6 +64,16 @@ def test_only_listed_jobs_may_write() -> None:
     assert found == MAY_WRITE
 
 
+def test_installers_contain_only_locked_packages() -> None:
+    """A package that is built from source could fetch build tools that nobody locked."""
+    text = next(path for path in WORKFLOWS if path.name == "installers.yml").read_text("utf-8")
+    commands = re.findall(r"pip\"? install (.*)", text)
+    locked = "--require-hashes --only-binary :all:"
+    assert commands and all(locked in line or '"${packages[@]}"' in line for line in commands)
+    assert f"packages=({locked})" in text
+    assert text.count("--no-binary") == text.count("--no-binary cryptography --no-build-isolation") == 1
+
+
 PUBLISHING = ("release.yml", "ytdlp-manifest.yml")
 
 

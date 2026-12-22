@@ -14,6 +14,7 @@ import threading
 import time
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from veil import __version__
@@ -21,7 +22,8 @@ from veil.core.binaries import this_computer
 from veil.core.errors import Problem
 from veil.core.fetch import fetch_exactly, fetch_small
 from veil.core.jobs import DISK_RESERVE, UNFINISHED, Job, JobEngine, JobHandler
-from veil.core.versions import PROTOCOL, Versions
+from veil.core.process import ProcessError, run
+from veil.core.versions import PROGRAM, PROTOCOL, WARM_UP, Versions
 from veil.security.files import private_folder
 from veil.security.outbound import OutboundClient
 from veil.security.trusted_keys import RELEASES, TRUSTED_KEYS, TrustedKey
@@ -40,6 +42,7 @@ from veil.security.updates import (
 OWNER, KIND = "veil", "update"
 NEWEST = "https://github.com/lkotlarenko/Veil/releases/latest/download/veil-release.json"
 UNPACKED_FACTOR = 5
+FIRST_USE = 300.0  # Seconds in which the system may check the files of a new version.
 PAUSE = 10.0  # Between two requests, however often somebody clicks.
 FIRST_LOOK, DAY = 60.0, 24 * 3600.0
 
@@ -194,6 +197,8 @@ class Updates:
         try:
             unpack_zip(archive, new, job.check)
             archive.unlink()
+            job.progress(part=0.85)
+            self._warm_up(job, new / PROGRAM)
             job.progress(part=0.95)
             job.check()
             versions.install(new, manifest.version, manifest.sequence)
@@ -205,6 +210,25 @@ class Updates:
             shutil.rmtree(new, ignore_errors=True)
         self._changed()
         return {"version": manifest.version}
+
+    @staticmethod
+    def _warm_up(job: Job, program: Path) -> None:
+        """Let the system check the new files while the old version still runs.
+
+        macOS does this on the first use, for up to a minute. Whether the new version works is
+        only decided by the launcher, so the result does not matter here.
+        """
+        withdraw: list[Callable[[], None]] = []
+        try:
+            run(
+                program, [WARM_UP], timeout=FIRST_USE, folder=job.folder,
+                on_start=lambda process: withdraw.append(job.on_stop(process.stop)),
+            )  # fmt: skip
+        except (OSError, ProcessError):
+            pass
+        finally:
+            for action in withdraw:
+                action()
 
     def clean_up(self) -> None:
         """Remove what an interrupted update left behind."""

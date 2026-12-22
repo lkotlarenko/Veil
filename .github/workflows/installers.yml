@@ -51,9 +51,9 @@ jobs:
           python-version: "3.14"
       - name: Install the build tools and, apart from them, the test tools
         run: |
-          python -m pip install --require-hashes -r requirements-build.txt &
+          python -m pip install --require-hashes --only-binary :all: -r requirements-build.txt &
           python -m venv "$RUNNER_TEMP/test"
-          "$RUNNER_TEMP/test/bin/pip" install --require-hashes -r requirements-dev.txt
+          "$RUNNER_TEMP/test/bin/python" -m pip install --require-hashes --only-binary :all: -r requirements-dev.txt
           wait
       - name: Build this version, and a later one for the test
         run: |
@@ -101,9 +101,9 @@ jobs:
           python-version: "3.14"
       - name: Install the build tools and, apart from them, the test tools
         run: |
-          python -m pip install --require-hashes -r requirements-build.txt &
+          python -m pip install --require-hashes --only-binary :all: -r requirements-build.txt &
           python -m venv "$RUNNER_TEMP/test"
-          "$RUNNER_TEMP/test/Scripts/python" -m pip install --require-hashes -r requirements-dev.txt
+          "$RUNNER_TEMP/test/Scripts/python" -m pip install --require-hashes --only-binary :all: -r requirements-dev.txt
           wait
       - name: Build this version, and a later one for the test
         run: |
@@ -152,7 +152,7 @@ jobs:
           foreach ($file in @(Get-ChildItem dist/*-setup.exe) + (Get-Item dist/Veil/Veil.exe) + @(Get-ChildItem dist/Veil/versions/*/veil-app.exe)) {
             $facts = $file.VersionInfo
             $facts | Format-List ProductName, FileDescription, CompanyName, LegalCopyright, FileVersion, ProductVersion, OriginalFilename
-            if ($facts.ProductName.Trim() -ne 'Veil' -or $facts.CompanyName.Trim() -ne 'Elly (lkotlarenko)') { throw "$file does not say what it is" }
+            if ($facts.ProductName.Trim() -ne 'Veil' -or $facts.CompanyName.Trim() -ne 'Elly (lkotlarenko)' -or $facts.OriginalFilename.Trim() -ne $file.Name) { throw "$file does not say what it is" }
           }
       - name: Try the installer
         run: |
@@ -210,11 +210,21 @@ jobs:
         with:
           python-version: "3.14"
       - name: Install the build tools and, apart from them, the test tools
+        env:
+          COMPUTER: ${{ matrix.name }}
         run: |
-          python -m pip install --require-hashes -r requirements-build.txt &
           python -m venv "$RUNNER_TEMP/test"
-          "$RUNNER_TEMP/test/bin/pip" install --require-hashes -r requirements-dev.txt
-          wait
+          install() {
+            packages=(--require-hashes --only-binary :all:)
+            if [ "$COMPUTER" = x64 ]; then
+              # There is no finished cryptography for Intel, so it is built with tools that are locked, too.
+              "$1" -m pip install "${packages[@]}" -r requirements-mac-intel.txt
+              packages+=(--no-binary cryptography --no-build-isolation)
+            fi
+            "$1" -m pip install "${packages[@]}" -r "$2"
+          }
+          install python requirements-build.txt
+          install "$RUNNER_TEMP/test/bin/python" requirements-dev.txt
       - name: Build this version, and a later one for the test
         run: |
           python scripts/build_app.py dist & first=$!

@@ -86,7 +86,7 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Uploads to Veil | 4 GiB each, 200 files and 8 GiB together. They are removed after a day |
 | Files of all jobs | 16 GiB together. 1 GiB of the disk always stays free |
 | Updates | 512 MB each, one at a time. Veil keeps the version before the running one |
-| Trying a new version | 30 seconds until it has to answer |
+| Trying a new version | 90 seconds until it has to answer |
 | Codes for another device | One at a time, for 2 minutes and 5 wrong guesses |
 | Gallery | 32 folders and 200,000 files. 1 GB of previews. 120 megapixels for each picture |
 | Search | 2 pages ahead, 10,000 pages in total, 20 pages in a row that your filters hide |

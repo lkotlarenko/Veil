@@ -34,6 +34,7 @@ ALLOWED_FILES = (
     "pyproject.toml",
     "requirements-build.txt",
     "requirements-dev.txt",
+    "requirements-mac-intel.txt",
     "requirements-ui.txt",
     "requirements.txt",
 )

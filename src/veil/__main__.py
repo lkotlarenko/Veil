@@ -14,6 +14,7 @@ if __name__ == "__main__" and run_part(sys.argv[1:]):
 import argparse
 import getpass
 import http.client
+import importlib
 import json
 import logging
 import os
@@ -30,7 +31,7 @@ from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.process import become
 from veil.core.startup import BackgroundService, for_this_system, own_command
-from veil.core.versions import READY, Versions, launcher_command
+from veil.core.versions import READY, WARM_UP, Versions, launcher_command
 from veil.desktop import uninstall
 from veil.desktop.companion import RESTART, Companion, server_command
 from veil.desktop.control import Control
@@ -64,6 +65,8 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--headless", action="store_true", help="for servers: no icon and no browser")
     # Only the tray program uses this. It then talks to Veil through its input and output.
     parser.add_argument("--supervised", action="store_true", help=argparse.SUPPRESS)
+    # Loads what Veil needs and ends. The version before it uses this while it installs an update.
+    parser.add_argument(WARM_UP, action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--data-dir", default="", metavar="FOLDER", help="keep all data in this folder")
     parser.add_argument("--port", type=int, default=0, help=f"port to listen on (default: {DEFAULT_PORT})")
     parser.add_argument("--lan", action="store_true", help="allow other devices on your network, over HTTPS")
@@ -88,6 +91,12 @@ def set_password(folder: str) -> None:
         raise SystemExit("The passwords do not match.")
     owner.set(password)
     print("The password is set. Restart Veil if it is running, which also logs out every device.")
+
+
+def warm_up() -> None:
+    """Load the parts with machine code, so that the system has checked them before they are needed."""
+    for name in ("veil.app", "cryptography.hazmat.primitives.asymmetric.ed25519", "PIL.Image", "pillow_heif"):
+        importlib.import_module(name)
 
 
 def show_setup_code(code: str) -> None:
@@ -138,6 +147,9 @@ def start_again(args: argparse.Namespace) -> None:
 
 def main() -> None:
     args = parse_arguments()
+    if args.warm_up:
+        warm_up()
+        return
     if args.set_password:
         set_password(args.data_dir)
         return

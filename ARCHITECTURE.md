@@ -355,10 +355,12 @@ data folder keeps a second copy from starting. That copy asks the first one to o
 2. Check the free space, then fetch the archive from exactly the address in the manifest, with
    exactly its size and SHA-256.
 3. Unpack into a new private folder. Links, paths that lead elsewhere and double names are refused.
+   Start the new version once with `--warm-up`, which only loads its parts. macOS checks new files
+   on their first use, and so does that while the old version still runs. The result does not matter.
    Rename the folder into place and note the version as `pending`.
 4. At the next start, the launcher copies the database, settings and certificates, writes
    `trying` into the state and starts the new version.
-5. The new version has 30 seconds to bring the database up to date and answer `/api/health` with
+5. The new version has 90 seconds to bring the database up to date and answer `/api/health` with
    the right version. Then it becomes `current`, and older ones than `previous` are deleted.
 6. Otherwise the launcher ends it, puts the data back, adds the version to `failed_versions` and
    starts the old one, which shows a message. A state that still says `trying` at a start means that the try was cut

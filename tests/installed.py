@@ -33,13 +33,13 @@ from veil.core.folders import Folders
 from veil.core.jobs import MIGRATIONS, SUCCEEDED, JobEngine
 from veil.core.process import end_process
 from veil.core.updates import Updates
-from veil.core.versions import PROGRAM, Versions, numbers
+from veil.core.versions import PROGRAM, WARM_UP, Versions, numbers
 from veil.desktop.instance import Instance
 from veil.desktop.launcher import places
 from veil.security.auth import OwnerPassword
 
 PORT = 18765
-PATIENCE = 90.0
+PATIENCE = 150.0  # Longer than the launcher waits for a new version.
 
 
 def step(text: str) -> None:
@@ -187,6 +187,10 @@ def main(launcher: Path, update: Path, uninstall: bool) -> None:
             assert numbers(first) < numbers(good) and shown(installed.browser)["installed"]
             assert installed.browser.get("/").status == 200
             assert len(installed.browser.get("/api/addons").json["addons"]) >= 6
+
+            folder = installed.versions.folder(first)
+            assert folder is not None
+            subprocess.run([folder / PROGRAM, WARM_UP], check=True, timeout=PATIENCE)
 
             step(f"A signed update from {first} to {good}")
             offer(installed, good, update.read_bytes(), base)

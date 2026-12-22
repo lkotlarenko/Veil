@@ -41,6 +41,10 @@ ui = ["playwright"]
 # For the installers. requirements-build.txt locks it:
 #   uv pip compile --group build --universal --generate-hashes --python-version 3.11 -o requirements-build.txt pyproject.toml
 build = ["pyinstaller>=6.16"]
+# cryptography offers no finished package for Macs with an Intel processor. requirements-mac-intel.txt
+# locks what is needed to build it:
+#   uv pip compile --group mac-intel --universal --generate-hashes --python-version 3.14 --no-emit-package veil --no-emit-package cryptography -o requirements-mac-intel.txt pyproject.toml
+mac-intel = ["maturin>=1.14.1,<2", "cffi>=2.1.1", "setuptools"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

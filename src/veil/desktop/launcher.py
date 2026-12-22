@@ -29,7 +29,7 @@ from veil.core.versions import BUNDLED, HOME, LAUNCHER, PROGRAM, PROTOCOL, READY
 from veil.desktop import dialogs, uninstall
 from veil.desktop.instance import Instance
 
-PATIENCE = 30.0
+PATIENCE = 90.0  # A slow computer may check every new file first.
 ENDING = 8.0
 INSTALLED = "--installed"  # Only installers use this and the next two.
 FORGET_DATA, FORGET_PROGRAMS = "--forget-data", "--forget-programs"

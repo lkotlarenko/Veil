@@ -18,6 +18,7 @@ VersionInfoVersion={#Version}
 VersionInfoCompany=Elly (lkotlarenko)
 VersionInfoDescription=Setup of Veil
 VersionInfoProductName=Veil
+VersionInfoOriginalFileName=Veil-{#Version}-windows-x64-setup.exe
 ; Only for this person, so Windows never asks for an administrator.
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\Programs\Veil

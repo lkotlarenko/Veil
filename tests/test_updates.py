@@ -7,6 +7,8 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import stat
+import sys
 import time
 import zipfile
 from collections.abc import Callable, Iterator
@@ -37,11 +39,13 @@ ADDRESS = NEWEST.removeprefix("https://")
 NEW = "9.0.0"
 
 
-def archive(files: dict[str, bytes] | None = None) -> bytes:
+def archive(files: dict[str, bytes] | None = None, mode: int = 0o600) -> bytes:
     data = io.BytesIO()
     with zipfile.ZipFile(data, "w") as zipped:
         for name, content in ({PROGRAM: b"program", "lib/x": b"y"} if files is None else files).items():
-            zipped.writestr(name, content)
+            entry = zipfile.ZipInfo(name)
+            entry.external_attr = (stat.S_IFREG | mode) << 16
+            zipped.writestr(entry, content)
     return data.getvalue()
 
 
@@ -163,6 +167,22 @@ def test_an_update_from_the_first_look_to_the_restart(
     assert page.post("/api/restart").status == 200
     assert app.restarting
     assert {seen.headers["User-Agent"] for seen in web.requests} == {"Veil"}, "nothing else is sent"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the program is a shell script")
+@pytest.mark.parametrize("ending", ["exit 0", "exit 1"])
+def test_the_system_can_check_a_new_version_before_it_is_tried(
+    page: Browser, app: Application, github: GitHub, versions: Versions, tmp_path: Path, ending: str
+) -> None:
+    """macOS checks every new file on its first use. That must not count as a slow start."""
+    seen = tmp_path / "seen"
+    script = f"#!/bin/sh\necho \"$@\" >> '{seen}'\n{ending}\n"
+    github.release(content=archive({PROGRAM: script.encode()}, mode=0o700))
+    page.post("/api/update/look")
+    job = page.post("/api/update/install").json["job"]
+    assert finish(app.jobs, job["id"]).state == SUCCEEDED
+    assert seen.read_text() == "--warm-up\n"
+    assert versions.load().pending == NEW, "only the launcher decides whether it works"
 
 
 def test_the_newest_version_needs_nothing(page: Browser, github: GitHub) -> None:

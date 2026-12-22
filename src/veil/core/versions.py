@@ -26,6 +26,8 @@ MAX_FAILED = 20
 _VERSION = re.compile(r"\d{1,4}\.\d{1,4}\.\d{1,4}")
 # Written into manifests. A version that needs a newer launcher has to come with its installer.
 PROTOCOL = 1
+# The option with which an installed version starts a new one for the first time, see core/updates.py.
+WARM_UP = "--warm-up"
 # What the launcher tells the version that it starts.
 LAUNCHER, HOME, BUNDLED, READY = "VEIL_LAUNCHER", "VEIL_APP_HOME", "VEIL_BUNDLED", "VEIL_READY"
 

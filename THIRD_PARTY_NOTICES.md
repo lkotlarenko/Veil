@@ -80,6 +80,8 @@ The installers contain the [runtime packages](#runtime-packages) and the parts b
 - **Build tool:** PyInstaller (GPL-2.0-or-later) with what it needs, listed with hashes in
   `requirements-build.txt`. Its licence has an exception that allows the small start program
   it adds to be shipped under any licence.
+- **For the Intel app only:** maturin (MIT OR Apache-2.0) and setuptools (MIT) build `cryptography`,
+  listed with hashes in `requirements-mac-intel.txt`. They are not part of the app.
 
 ### Programs that Veil fetches on request
 
@@ -121,7 +123,9 @@ some countries ask companies that sell software for a licence.
 | CFFI 2.1.1 | MIT-0 | 760 KB | Needed by cryptography |
 | pycparser 3.12 | BSD-3-Clause | 256 KB | Needed by CFFI |
 
-The `cryptography` package contains OpenSSL (Apache-2.0). Pillow contains libjpeg-turbo,
+The `cryptography` package contains OpenSSL (Apache-2.0). There is no finished package for Macs with
+an Intel processor, so there it is built from its source with locked tools and uses the OpenSSL of
+[Homebrew](https://brew.sh) from GitHub's build computer, which needs macOS 15. Pillow contains libjpeg-turbo,
 libpng, libwebp, libavif and other libraries under permissive licences. pillow-heif contains
 libheif and libde265 (LGPL-3.0-or-later) and x265 (GPL-2.0-or-later). x265 only writes files
 and is not used by Veil. HEIC uses a patented format, for which some countries ask companies
