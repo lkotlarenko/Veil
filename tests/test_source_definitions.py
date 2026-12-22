@@ -8,6 +8,9 @@ from typing import Any
 import pytest
 
 from tests.helpers import GALLERY_THUMB, KEYED_THUMB, SOURCES, definition
+from veil.addons.booru.adapters import adapter_for
+from veil.addons.booru.adapters.dapi import DapiAdapter
+from veil.addons.booru.adapters.listing import ListingAdapter
 from veil.addons.booru.addon import BooruAddon
 from veil.addons.booru.definition import SourceDefinition, normalize_search_tags
 from veil.core.errors import Problem
@@ -79,28 +82,30 @@ def test_media_allowlist(url: str, allowed: bool) -> None:
 
 
 def test_listing_url_replaces_only_the_query() -> None:
-    source = definition("gallery")
-    assert source.build_listing_url(["cats"], 20) == (
+    adapter = adapter_for(definition("gallery"))
+    assert adapter.address(["cats"], 20) == (
         "https://gallery.example/index.php?page=post&s=list&tags=cats&pid=20"
     )
-    assert source.build_listing_url([], 0) == "https://gallery.example/index.php?page=post&s=list&tags=all"
+    assert adapter.address([], 0) == "https://gallery.example/index.php?page=post&s=list&tags=all"
 
 
 def test_api_urls() -> None:
-    keyed = definition("keyed").build_api_url(["all"], 0)
+    keyed = adapter_for(definition("keyed")).address(["all"], 0, ("42", "a&b"))
     assert keyed.startswith("https://api.keyed.example/index.php?")
-    assert "json=1" in keyed
+    assert "json=1" in keyed and keyed.endswith("&user_id=42&api_key=a%26b")
     assert "tags=all" not in keyed
-    open_url = definition("openapi").build_dapi_page(["cats"], 40)
+    open_url = adapter_for(definition("openapi")).address(["cats"], 40)
     assert open_url.startswith("https://open.example/index.php?")
     assert "json=1" not in open_url
     assert "pid=2" in open_url
 
 
 def test_api_mode_is_chosen_by_configuration() -> None:
-    assert not definition("gallery").api_supported
-    assert definition("openapi").api_supported
-    assert definition("keyed").api_supported, "0.9.24 entries with credential fields must keep working"
+    assert isinstance(adapter_for(definition("gallery")), ListingAdapter)
+    assert isinstance(adapter_for(definition("openapi")), DapiAdapter)
+    assert isinstance(adapter_for(definition("keyed")), DapiAdapter), (
+        "0.9.24 entries with credential fields must keep working"
+    )
 
 
 @pytest.mark.parametrize(

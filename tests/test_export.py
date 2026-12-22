@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.helpers import Answer, FakeWeb, finish, wait_for
+from tests.helpers import Answer, FakeWeb, Seen, finish, wait_for
 from veil.addons.booru.addon import BooruAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
@@ -177,3 +177,33 @@ def test_a_broken_download_is_tried_again(veil: Application, booru: BooruAddon, 
     web.pages["img.gallery.example"] = lambda seen: answers.pop(0)
     job = finish(veil.jobs, export_images(booru, "1.jpg"))
     assert content(job) == {"untagged/1.jpg": b"good"}
+
+
+def test_a_file_with_another_ending_than_its_preview_is_found(
+    veil: Application, booru: BooruAddon, web: FakeWeb
+) -> None:
+    """A preview is always a JPEG, so for some sites the ending of the file is a guess."""
+
+    def answer(seen: Seen) -> Answer:
+        if seen.path.endswith("/1.png"):
+            return Answer(body=b"png", headers={"Content-Type": "image/png"})
+        if seen.path.endswith("/2.mp4"):
+            return Answer(body=b"mp4", headers={"Content-Type": "video/mp4"})
+        missing = (
+            Answer(404)
+            if "/1." in seen.path
+            else Answer(body=b"Not found", headers={"Content-Type": "text/html"})
+        )
+        return missing
+
+    web.pages["img.gallery.example"] = answer
+    job = finish(veil.jobs, export_images(booru, "1.jpg", "2.jpg", search_tags=["cat"]))
+    assert content(job) == {"cat/1.png": b"png", "cat/2.mp4": b"mp4"}
+    assert job.result["failed"] == 0
+
+
+def test_a_file_that_exists_nowhere_is_named(veil: Application, booru: BooruAddon, web: FakeWeb) -> None:
+    web.pages["img.gallery.example/gallery//images/105/1.jpg"] = Answer(body=b"1", headers=JPEG)
+    job = finish(veil.jobs, export_images(booru, "1.jpg", "2.jpg"))
+    assert set(content(job)) == {"untagged/1.jpg"}
+    assert [failure["name"] for failure in job.result["failures"]] == ["untagged/2.jpg"]

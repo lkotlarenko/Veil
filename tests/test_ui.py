@@ -8,6 +8,7 @@ import io
 import json
 import os
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +28,7 @@ from tests.browser import (  # type: ignore[attr-defined]
 )
 from tests.conftest import Serve, booru_of
 from tests.files import picture
-from tests.helpers import PASSWORD, Browser
+from tests.helpers import PASSWORD, Answer, Browser, FakeWeb, Seen, open_api_page
 from veil.app import Application
 from veil.core import picker
 from veil.core.folders import Folders
@@ -360,6 +361,56 @@ def test_booru_from_search_to_saved(open_page: OpenPage, filled: Application) ->
     page.get_by_role("button", name="Remove all").click()
     page.get_by_role("dialog").get_by_role("button", name="Remove all").click()
     expect(page.get_by_text("Nothing saved yet")).to_be_visible()
+
+
+def rate(web: FakeWeb, rating: Callable[[int], str], total: int) -> None:
+    """Give every post of the example source a rating and a matching tag."""
+
+    def page(seen: Seen) -> Answer:
+        if "/index.php" not in seen.path:
+            return Answer(headers={"Content-Type": "image/png"}, body=picture(1))
+        body = open_api_page(seen.path, total).decode()
+        for number in range(total):
+            word = rating(number)
+            body = body.replace(f'tags="tag_{number}"', f'tags="{word}_{number} {word}" rating="{word}"')
+        return Answer(headers={"Content-Type": "text/xml"}, body=body.encode())
+
+    web.pages["open.example"] = page
+
+
+def test_hidden_posts_never_look_like_an_empty_search(open_page: OpenPage, web: FakeWeb) -> None:
+    rate(web, lambda number: "safe" if number >= 60 else "explicit", 70)
+    page = open_page(OPEN_API)
+    expect(page.locator(".tile").first).to_be_visible()
+    # With the keyboard alone, as with a gamepad.
+    page.get_by_role("button", name="Filter by rating").focus()
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("dialog").get_by_role("button", name="Everything")).to_be_focused()
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("Enter")
+    assert page.evaluate(CHECK_DESIGN) == []
+    page.keyboard.press("Escape")
+    expect(page.locator(".tile")).to_have_count(10)
+    expect(page.get_by_text("10 posts · 60 hidden by your filters")).to_be_visible()
+    page.reload()
+    expect(page.locator(".tile")).to_have_count(10)
+    # Tags to avoid work the same way.
+    page.get_by_label("Tags to avoid").fill("safe")
+    page.get_by_label("Tags to avoid").press("Enter")
+    expect(page.get_by_text("Your filters hide all 70 posts")).to_be_visible()
+    page.get_by_role("button", name="Remove safe").click()
+    expect(page.locator(".tile")).to_have_count(10)
+
+
+def test_looking_for_posts_that_are_not_hidden_can_go_on(open_page: OpenPage, web: FakeWeb) -> None:
+    rate(web, lambda number: "safe" if number >= 460 else "explicit", 470)
+    page = open_page(OPEN_API)
+    page.get_by_label("Tags to avoid").fill("explicit")
+    page.get_by_label("Tags to avoid").press("Enter")
+    expect(page.get_by_text("Your filters hide everything that was found so far.")).to_be_visible()
+    page.get_by_role("button", name="Try again").click()
+    expect(page.locator(".tile")).to_have_count(10)
 
 
 def test_sources_are_added_and_removed(open_page: OpenPage) -> None:

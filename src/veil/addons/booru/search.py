@@ -10,8 +10,9 @@ import time
 from collections.abc import Mapping
 from typing import Any
 
+from veil.addons.booru.adapters.base import Adapter
 from veil.addons.booru.client import SourceClient
-from veil.addons.booru.definition import LISTING_PAGE_SIZE, SourceError
+from veil.addons.booru.definition import SourceError
 from veil.core.errors import Problem
 from veil.core.paging import Feed
 
@@ -19,6 +20,10 @@ PREFETCH_THRESHOLD = 5
 WINDOW_PAGES = 2
 RETRY_COOLDOWN = 12.0
 MAX_SEARCH_PAGES = 10000
+MAX_BARREN_PAGES = 20
+ALL_HIDDEN = (
+    "Your filters hide everything that was found so far. Change them, or look further with “Try again”."
+)
 
 
 class BooruSearch:
@@ -33,6 +38,7 @@ class BooruSearch:
         self.lock = threading.RLock()
         self.tags: list[str] = []
         self.avoid_tags: set[str] = set()
+        self.ratings: frozenset[str] | None = None  # None shows everything.
         self.queue: list[dict[str, Any]] = []
         self.feed = Feed()
         self._known: set[str] = set()
@@ -51,6 +57,7 @@ class BooruSearch:
         self._worker_running = False
         self._retry_at = 0.0
         self._center_pid = 0
+        self._barren_pages = 0  # Pages in a row without anything to show.
 
     def _client(self) -> SourceClient:
         client = self._clients.get(self.remote_source)
@@ -58,17 +65,13 @@ class BooruSearch:
             raise SourceError("The source was removed.")
         return client
 
-    def _uses_api(self) -> bool:
-        client = self._clients.get(self.remote_source)
-        return client is not None and client.definition.api_supported
-
     def _remote_busy(self) -> bool:
         client = self._clients.get(self.remote_source)
         return client is not None and client.is_busy()
 
     def _remote_page_size(self) -> int:
         client = self._clients.get(self.remote_source)
-        return client.page_size if client is not None else LISTING_PAGE_SIZE
+        return client.page_size if client is not None else Adapter.page_size
 
     def _estimated_total(self) -> int | None:
         if self.last_pid is None and not self.visited_pids:
@@ -76,6 +79,8 @@ class BooruSearch:
         return max(0, self.last_pid or 0, *self.visited_pids) + self._remote_page_size()
 
     def _is_wanted(self, item: dict[str, Any]) -> bool:
+        if self.ratings is not None and item.get("rating") not in self.ratings:
+            return False
         return not self.avoid_tags.intersection(item.get("tags", []))
 
     def _show(self, items: list[dict[str, Any]]) -> None:
@@ -91,6 +96,7 @@ class BooruSearch:
                 "tags": list(self.tags),
                 "avoid_tags": sorted(self.avoid_tags),
                 "count": len(self.feed.items),
+                "hidden": len(self.queue) - len(self.feed.items),
                 "loading": self.loading,
                 "error": self.error,
                 "generation": self.generation,
@@ -121,6 +127,7 @@ class BooruSearch:
             self._worker_running = False
             self._retry_at = 0.0
             self._center_pid = 0
+            self._barren_pages = 0
             return self.generation
 
     def _install_page(
@@ -139,6 +146,7 @@ class BooruSearch:
             if last_pid is not None:
                 self.last_pid = max(0, int(last_pid))
                 self.last_pid_exact = self.last_pid_exact or bool(last_pid_exact)
+            shown = len(self.feed.items)
             for item in items:
                 key = str(item.get("id") or "")
                 url = str(item.get("url") or "")
@@ -150,12 +158,12 @@ class BooruSearch:
                 self._known.add(key)
                 if self._is_wanted(tagged):
                     self.feed.items.append(tagged)
+            self._barren_pages = 0 if len(self.feed.items) > shown else self._barren_pages + 1
             self.visited_pids.add(pid)
             self.pending_pids = [p for p in self.pending_pids if p not in self.visited_pids]
-            # HTML "last page" links are only hints: themes can expose a stale or
-            # incomplete navigation window. DAPI sources, however, provide an
-            # authoritative count, so their exact final PID is a safe hard stop.
-            if self.last_pid_exact and self.last_pid is not None and self._uses_api():
+            # Links to a last page are only hints, because themes can show old ones.
+            # Only a certain end stops the search.
+            if self.last_pid_exact and self.last_pid is not None:
                 self.exhausted = not self.pending_pids and any(p >= self.last_pid for p in self.visited_pids)
             else:
                 self.exhausted = False
@@ -176,10 +184,8 @@ class BooruSearch:
                 frontier = candidate
                 if candidate in existing:
                     continue
-                # HTML last_pid is a soft estimate, never a hard scheduling boundary.
-                # Continue in exact page-size increments until the source returns an
-                # actual terminal response. DAPI sources stop naturally at their exact
-                # count because their last_pid is authoritative.
+                # An uncertain last page is no boundary. Go on until the site says that
+                # there is nothing more.
                 additions.append(candidate)
                 existing.add(candidate)
             self.pending_pids.extend(additions)
@@ -192,7 +198,7 @@ class BooruSearch:
             tags = list(self.tags)
             step = max(1, self._remote_page_size())
         try:
-            items, last_pid, empty, last_pid_exact = self._client().fetch_listing(tags, pid)
+            page = self._client().fetch_listing(tags, pid)
         except SourceError as exc:
             with self.lock:
                 if generation == self.generation:
@@ -203,12 +209,12 @@ class BooruSearch:
                     if not self.queue:
                         self.error = str(exc)
             return False
-        if not self._install_page(generation, pid, items, last_pid, last_pid_exact):
+        if not self._install_page(generation, pid, page.posts, page.last, page.exact):
             return False
         with self.lock:
             if generation != self.generation:
                 return False
-            if empty and not self.last_pid_exact and pid > 0:
+            if page.empty and not self.last_pid_exact and pid > 0:
                 self.last_pid = max(0, pid - step)
                 self.last_pid_exact = True
                 self.exhausted = True
@@ -269,7 +275,8 @@ class BooruSearch:
         self._schedule_forward_pages(count)
         self._start_worker(generation)
 
-    def start_search(self, source_id: str, tags: list[str], avoid: list[str], random_mode: bool) -> None:
+    def start_search(self, source_id: str, tags: list[str], avoid: list[str], random_mode: bool,
+                     ratings: frozenset[str] | None = None) -> None:  # fmt: skip
         source_id = str(source_id or "").strip().lower()
         if source_id not in self._clients:
             raise Problem("This source does not exist. Choose another one.")
@@ -277,6 +284,7 @@ class BooruSearch:
         with self.lock:
             self.tags = list(tags)
             self.avoid_tags = set(avoid)
+            self.ratings = ratings
             self.random_mode = bool(random_mode)
             self.loading = True
 
@@ -290,7 +298,7 @@ class BooruSearch:
         if self.random_mode:
             with self.lock:
                 page_size = max(1, self._remote_page_size())
-                if self.last_pid_exact and self.last_pid is not None:
+                if self.last_pid:
                     max_page = max(0, int(self.last_pid) // page_size)
                     center = secrets.SystemRandom().randint(0, max_page) * page_size if max_page else 0
                 else:
@@ -320,11 +328,17 @@ class BooruSearch:
             self.exhausted = bool(
                 self.last_pid_exact and self.last_pid is not None and self.last_pid in self.visited_pids
             )
+            all_hidden = bool(self.queue) and not self.feed.items and not self.exhausted
+        if all_hidden:
+            self._request_more_pages(generation, WINDOW_PAGES)
 
-    def update_avoid(self, tags: list[str]) -> None:
+    def update_filters(self, avoid: list[str], ratings: frozenset[str] | None) -> None:
         with self.lock:
-            if set(tags) != self.avoid_tags:
-                self.avoid_tags = set(tags)
+            if set(avoid) != self.avoid_tags or ratings != self.ratings:
+                self.avoid_tags = set(avoid)
+                self.ratings = ratings
+                self._barren_pages = 0
+                self.error = None
                 self._show(self.queue)
 
     def maybe_fill(self, position: int) -> None:
@@ -332,6 +346,14 @@ class BooruSearch:
         with self.lock:
             if not self.remote_source or self.exhausted or self._worker_running:
                 return
+            if self._barren_pages >= MAX_BARREN_PAGES:
+                if len(self.queue) == len(self.feed.items):
+                    self.exhausted = True  # The site only repeats itself.
+                    return
+                if self.error is None:
+                    self.error = ALL_HIDDEN  # The page stops asking until the user wants more.
+                    return
+                self._barren_pages, self.error = 0, None
             remaining = len(self.feed.items) - 1 - position
             if time.monotonic() < self._retry_at or (self.feed.items and remaining > PREFETCH_THRESHOLD):
                 return

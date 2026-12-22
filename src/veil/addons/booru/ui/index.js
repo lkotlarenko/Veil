@@ -13,6 +13,8 @@ import { moveOldLists } from './old.js';
 
 const LAST_SOURCES = 'veil.booru.last-sources';
 const MANY_TAGS = 60;
+/** @type {[string, string][]} */
+const RATINGS = [['Everything', 'Everything'], ['Hide explicit posts', 'Hide explicit'], ['Only safe posts', 'Only safe']];
 
 /** @param {string} url @param {string} [mime] @returns {'image' | 'video'} */
 function kindOf(url, mime = '') {
@@ -47,8 +49,26 @@ export default function start(host) {
   const avoid = host.tagInput({ label: 'Tags to avoid', placeholder: 'Tags to avoid', avoid: true, onChange: list => { void attempt(async () => {
     if (!source) return;
     const reply = await host.api('avoid', { source: source.id, tags: list });
-    if (feed.items().length) feed.take({ ...reply, reset: true });
+    if (view === 'posts') feed.replace(reply);
   }); } });
+  const filterButton = button({ label: 'Filter by rating', icon: 'funnel', iconOnly: true, pressed: false, onClick: () => openFilter() });
+  const showFilter = () => {
+    const { rating } = host.addon.values;
+    filterButton.setAttribute('aria-pressed', String(rating !== RATINGS[0][0]));
+    filterButton.title = `Filter by rating: ${rating}`;
+  };
+  const openFilter = () => {
+    const dialog = host.openDialog({ title: 'Filter by rating', content: [
+      host.choiceField({ label: 'Posts to show', options: RATINGS, value: host.addon.values.rating, onChange: rating => { void attempt(async () => {
+        const reply = await host.api('rating', { rating });
+        host.addon.values.rating = rating;
+        showFilter();
+        if (source && view === 'posts') feed.replace(reply);
+      }); } }),
+      h('p', { class: 'soft small' }, 'Sites rate their posts themselves. Posts without a rating only appear under “Everything”. This applies to all sources and devices, but not to posts you saved.'),
+    ] });
+    /** @type {HTMLElement | null} */ (dialog.body.querySelector('[aria-pressed="true"]'))?.focus();
+  };
   const randomButton = button({ label: 'Random order', icon: 'shuffle', iconOnly: true, pressed: false, onClick: () => { random = !random; randomButton.setAttribute('aria-pressed', String(random)); find(); } });
   const pinButton = button({ label: 'Pin this search', icon: 'pin', iconOnly: true, onClick: () => { void attempt(async () => {
     tags.take();
@@ -58,7 +78,7 @@ export default function start(host) {
     toast(isPinned() ? 'Search pinned.' : 'Search is no longer pinned.');
   }); } });
   const form = h('form', { class: 'booru-search', role: 'search', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); tags.take(); avoid.take(); find(); } } },
-    tags.element, avoid.element, h('div', { class: 'row' }, button({ label: 'Search', type: 'submit', kind: 'primary' }), randomButton, pinButton));
+    tags.element, avoid.element, h('div', { class: 'row' }, button({ label: 'Search', type: 'submit', kind: 'primary' }), filterButton, randomButton, pinButton));
   const pins = h('div', { class: 'chips', role: 'group', 'aria-label': 'Pinned searches' });
   const zipButton = button({ label: 'Download all', icon: 'download', onClick: () => { void attempt(downloadSaved); } });
   const clearButton = button({ label: 'Remove all', icon: 'trash', kind: 'danger', onClick: () => { void attempt(removeAllSaved); } });
@@ -92,13 +112,15 @@ export default function start(host) {
 
   const describe = () => {
     const count = items().length;
-    const { loading, error, exhausted, total } = feed.state;
+    const { loading, error, exhausted, hidden, total } = feed.state;
     note.textContent = !source || !count ? '' : view === 'saved' ? `${count} saved` : exhausted ? `${count.toLocaleString()} posts` : `${count.toLocaleString()} posts loaded${total > count ? ` of about ${total.toLocaleString()}` : ''}`;
+    if (note.textContent && view === 'posts' && hidden) note.textContent += ` · ${hidden.toLocaleString()} hidden by your filters`;
     if (!source) return;
     if (view === 'saved') fill(message, !count && host.emptyState({ icon: 'star', title: 'Nothing saved yet', text: 'Open a post and choose the star to find it here, on all your devices.' }));
-    else if (error) fill(message, host.emptyState({ icon: 'triangle-exclamation-point', title: count ? 'No more posts for now' : 'This did not work', text: error, action: { label: 'Try again', icon: 'refresh-cw', run: count ? feed.retry : find } }));
+    else if (error) fill(message, host.emptyState({ icon: 'triangle-exclamation-point', title: count ? 'No more posts for now' : hidden ? 'Everything is hidden' : 'This did not work', text: error, action: { label: 'Try again', icon: 'refresh-cw', run: count || hidden ? feed.retry : find } }));
     else if (count) fill(message);
-    else if (loading) host.showLoading(message);
+    else if (loading || (hidden && !exhausted)) host.showLoading(message);
+    else if (hidden) fill(message, host.emptyState({ icon: 'funnel', title: 'Everything is hidden', text: `Your filters hide all ${hidden.toLocaleString()} posts of this search.`, action: { label: 'Change the rating filter', run: openFilter } }));
     else fill(message, host.emptyState({ icon: 'search', title: 'No posts', text: 'Nothing matches this search. Try fewer or other tags.' }));
   };
 
@@ -247,6 +269,7 @@ export default function start(host) {
     describe();
   };
 
+  showFilter();
   for (const element of [sourceButton, tabs, manageButton, form, pins, savedTools]) element.hidden = true;
   host.showLoading(message);
   const ready = loadSources().then(() => moveOldLists(host, sources)).catch(error => { toast(explain(error), { problem: true }); });

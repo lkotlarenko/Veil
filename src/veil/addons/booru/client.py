@@ -12,17 +12,13 @@ import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 from urllib import parse
 
-from veil.addons.booru.definition import (
-    DAPI_PAGE_SIZE,
-    LISTING_PAGE_SIZE,
-    SourceDefinition,
-    SourceError,
-    normalize_search_tags,
-)
-from veil.addons.booru.parsers import DapiParser, ListingParser
+from veil.addons.booru.adapters import adapter_for
+from veil.addons.booru.adapters.base import Page
+from veil.addons.booru.definition import NoSuchFile, SourceDefinition, SourceError, normalize_search_tags
 from veil.core.media_types import safe_media_type
 from veil.security.outbound import OutboundClient, OutboundError, OutboundResponse
 
@@ -39,8 +35,6 @@ LISTING_CACHE_SWEEP_INTERVAL = 300.0
 KEYED_API_MIN_INTERVAL = 1.05
 
 
-# (items, last page offset, page said it was empty, last page offset is exact)
-ListingResult = tuple[list[dict[str, Any]], int | None, bool, bool]
 # Returns user id and API key. Both are read only when they are needed.
 Credentials = Callable[[], tuple[str, str]]
 
@@ -52,10 +46,10 @@ class _PendingListing:
 
     def __init__(self) -> None:
         self.event = threading.Event()
-        self.result: ListingResult | None = None
+        self.result: Page | None = None
         self.error: BaseException | None = None
 
-    def resolve(self, result: ListingResult) -> None:
+    def resolve(self, result: Page) -> None:
         if self.event.is_set():
             return
         self.result = result
@@ -67,7 +61,7 @@ class _PendingListing:
         self.error = error_value
         self.event.set()
 
-    def wait(self) -> ListingResult:
+    def wait(self) -> Page:
         self.event.wait()
         if self.error is not None:
             raise self.error
@@ -87,6 +81,7 @@ class SourceClient:
         credentials: Credentials = lambda: ("", ""),
     ) -> None:
         self.definition = source
+        self.adapter = adapter_for(source)
         self._credentials = credentials
         self.outbound = outbound or OutboundClient()
         requested_interval = max(0.0, float(min_interval))
@@ -96,12 +91,12 @@ class SourceClient:
         self._last_request = 0.0
         self._lock = threading.RLock()
         self._request_lock = threading.Lock()
-        self._listing_cache: OrderedDict[str, tuple[float, ListingResult]] = OrderedDict()
+        self._listing_cache: OrderedDict[str, tuple[float, Page]] = OrderedDict()
         self._pending_listings: dict[str, _PendingListing] = {}
         self._cache_sweeper: threading.Timer | None = None
         self._closed = False
         self._active_outbound = threading.Event()
-        self._page_size = LISTING_PAGE_SIZE
+        self._page_size = self.adapter.page_size
         self._download_lock = threading.RLock()
         self._last_download_request = 0.0
 
@@ -116,17 +111,15 @@ class SourceClient:
             return max(1, int(self._page_size))
 
     @staticmethod
-    def _clone_result(result: ListingResult) -> ListingResult:
-        items, last_pid, empty, last_pid_explicit = result
-        cloned_items = []
-        for item in items:
-            cloned = dict(item)
-            if isinstance(cloned.get("tags"), list):
-                cloned["tags"] = list(cloned["tags"])
-            if isinstance(cloned.get("url_candidates"), list):
-                cloned["url_candidates"] = list(cloned["url_candidates"])
-            cloned_items.append(cloned)
-        return cloned_items, last_pid, empty, last_pid_explicit
+    def _clone_result(result: Page) -> Page:
+        """Copy the posts, so that nobody changes the ones in the cache."""
+        return replace(
+            result,
+            posts=[
+                {name: list(value) if isinstance(value, list) else value for name, value in post.items()}
+                for post in result.posts
+            ],
+        )
 
     @staticmethod
     def _normalize_tag_list(tags: list[str]) -> list[str]:
@@ -191,15 +184,9 @@ class SourceClient:
             and item.get("source") == self.source_id
         )
 
-    def _validate_listing_result(self, result: ListingResult) -> bool:
-        items, last_pid, empty, last_pid_explicit = result
-        if not isinstance(items, list) or not items:
-            return False
-        if last_pid is not None and (not isinstance(last_pid, int) or last_pid < 0):
-            return False
-        if not isinstance(empty, bool) or not isinstance(last_pid_explicit, bool):
-            return False
-        return all(self._valid_item(item) for item in items)
+    def _is_valid(self, page: Page) -> bool:
+        """Adapters read what a stranger wrote, so check that every address belongs to the source."""
+        return (page.last is None or page.last >= 0) and all(self._valid_item(post) for post in page.posts)
 
     def _schedule_cache_sweeper_locked(self) -> None:
         if self._closed or not self._listing_cache:
@@ -246,7 +233,7 @@ class SourceClient:
         while len(self._listing_cache) > LISTING_CACHE_MAX:
             self._listing_cache.popitem(last=False)
 
-    def _cache_get(self, key: str) -> ListingResult | None:
+    def _cache_get(self, key: str) -> Page | None:
         now = time.monotonic()
         with self._lock:
             entry = self._listing_cache.get(key)
@@ -257,9 +244,9 @@ class SourceClient:
                 return None
             return self._clone_result(entry[1])
 
-    def _cache_put(self, key: str, result: ListingResult) -> None:
+    def _cache_put(self, key: str, result: Page) -> None:
         with self._lock:
-            if self._closed or not self._validate_listing_result(result):
+            if self._closed or not result.posts:
                 return
             self._listing_cache[key] = (time.monotonic() + LISTING_CACHE_TTL, self._clone_result(result))
             self._listing_cache.move_to_end(key)
@@ -269,9 +256,9 @@ class SourceClient:
     def _trusts_page(self, url: str) -> bool:
         """Pages may redirect only within the source's own site."""
         host = (parse.urlsplit(url).hostname or "").casefold().rstrip(".")
-        return host == self.definition.api_host_name or self.definition.trusts_host(host)
+        return bool(host) and (host == self.definition.api_host or self.definition.trusts_host(host))
 
-    def _get(self, url: str, timeout: float, dapi: bool = False) -> bytes:
+    def _get(self, url: str, timeout: float, accept: str = "*/*") -> bytes:
         with self._request_lock:
             wait = self.min_interval - (time.monotonic() - self._last_request)
             if wait > 0:
@@ -280,11 +267,7 @@ class SourceClient:
         log.debug("[%s] GET %s", self.source_id, url.split("?", 1)[0])
         headers = {
             "User-Agent": USER_AGENT,
-            "Accept": (
-                "application/xml,text/xml;q=0.9,application/json;q=0.8,*/*;q=0.7"
-                if dapi
-                else "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
-            ),
+            "Accept": accept,
             "Accept-Encoding": "gzip, deflate",
             "Accept-Language": "en-US,en;q=0.8",
             "Referer": self.definition.referer_url,
@@ -317,63 +300,25 @@ class SourceClient:
             return user_id, api_key
         return None
 
-    def _fetch_dapi_listing(self, tags: list[str], pid: int) -> ListingResult:
-        limit = DAPI_PAGE_SIZE
-        url = self.definition.build_dapi_page(tags, pid, limit)
+    def _load(self, tags: list[str], offset: int) -> Page:
+        credentials = None
         if self.definition.api_requires_key:
             credentials = self._api_credentials()
             if credentials is None:
                 raise SourceError(
                     f"{self.definition.alias} needs a user ID and an API key. Add them under Settings."
                 )
-            user_id, api_key = credentials
-            separator = "&" if "?" in url else "?"
-            url = f"{url}{separator}user_id={parse.quote(user_id)}&api_key={parse.quote(api_key)}"
-        body = self._get(url, LISTING_TIMEOUT, dapi=True)
-        if not body.strip():
-            return ([], None, True, False)
-        parser = DapiParser(self.definition)
-        items, total_count = parser.parse(body)
-        log.debug("[%s] %d posts, count %s", self.source_id, len(items), total_count)
-        if not items:
-            return ([], None, True, False)
-        with self._lock:
-            self._page_size = DAPI_PAGE_SIZE
-        last_pid = None
-        last_exact = False
-        if isinstance(total_count, int) and total_count > 0:
-            last_pid = max(0, ((total_count - 1) // DAPI_PAGE_SIZE) * DAPI_PAGE_SIZE)
-            last_exact = True
-        result = ([item.as_dict() for item in items], last_pid, False, last_exact)
-        if not self._validate_listing_result(result):
+        address = self.adapter.address(tags, offset, credentials)
+        page = self.adapter.read(self._get(address, LISTING_TIMEOUT, self.adapter.accept))
+        log.debug("[%s] %d posts, last %s", self.source_id, len(page.posts), page.last)
+        if not self._is_valid(page):
             raise SourceError("The site sent an answer that Veil cannot read.")
-        return result
+        if page.step:
+            with self._lock:
+                self._page_size = page.step
+        return page
 
-    def _fetch_and_parse_listing(self, tags: list[str], pid: int) -> ListingResult:
-        if self.definition.api_supported:
-            return self._fetch_dapi_listing(tags, pid)
-        url = self.definition.build_listing_url(tags, pid)
-        body = self._get(url, LISTING_TIMEOUT)
-        parser = ListingParser(self.definition)
-        try:
-            parser.feed(body.decode("utf-8", "replace"))
-            parser.finish()
-        except Exception as exc:
-            raise SourceError("The site sent a page that Veil cannot read.") from exc
-        with self._lock:
-            if parser.page_size_hint and parser.page_size_hint > 0:
-                self._page_size = parser.page_size_hint
-        result = (
-            [item.as_dict() for item in parser.items],
-            parser.last_pid,
-            parser.empty_markers,
-            parser.last_pid_explicit,
-        )
-        if result[0] and not self._validate_listing_result(result):
-            raise SourceError("The site sent a page that Veil cannot read.")
-        return result
-
-    def fetch_listing(self, tags: list[str], pid: int) -> ListingResult:
+    def fetch_listing(self, tags: list[str], pid: int) -> Page:
         normalized_tags = self._normalize_tag_list(tags)
         normalized_pid = max(0, int(pid))
         key = self._canonical_listing_key(normalized_tags, normalized_pid)
@@ -401,9 +346,7 @@ class SourceClient:
             except Exception as exc:
                 raise SourceError("The site could not be read.") from exc
         try:
-            result = self._fetch_and_parse_listing(normalized_tags, normalized_pid)
-            if result[0] and not self._validate_listing_result(result):
-                raise SourceError("The site sent a page that Veil cannot read.")
+            result = self._load(normalized_tags, normalized_pid)
             self._cache_put(key, result)
             pending.resolve(self._clone_result(result))
             return self._clone_result(result)
@@ -443,23 +386,34 @@ class SourceClient:
             )
         except OutboundError as exc:
             raise SourceError(str(exc)) from exc
-        problem = ""
-        if response.status not in ({200, 206, 416} if byte_range else {200}):
-            problem = f"The site refused the file (status {response.status})."
+        problem: SourceError | None = None
+        if response.status in {403, 404, 410}:  # Some storage services answer 403 for missing files.
+            problem = NoSuchFile("The site does not have this file.")
+        elif response.status not in ({200, 206, 416} if byte_range else {200}):
+            problem = SourceError(f"The site refused the file (status {response.status}).")
         elif (response.headers.get("Content-Encoding") or "identity").strip().lower() != "identity":
-            problem = "The site sent the file in a form that Veil cannot show."
+            problem = SourceError("The site sent the file in a form that Veil cannot show.")
         elif response.status != 416 and safe_media_type(response.media_type, response.url) is None:
-            problem = "The site did not send a supported picture or video."
+            problem = NoSuchFile("The site did not send a supported picture or video.")
         if problem:
             response.close()
-            raise SourceError(problem)
+            raise problem
         return response
 
-    def open_download(self, url: str) -> OutboundResponse:
-        """Like open_media, but at most about five new downloads per second."""
-        with self._download_lock:
-            wait = 0.18 - (time.monotonic() - self._last_download_request)
-            if wait > 0:
-                time.sleep(wait)
-            self._last_download_request = time.monotonic()
-        return self.open_media(url)
+    def open_file(self, url: str) -> tuple[OutboundResponse, str]:
+        """Open the original file for keeping, and return its real address too.
+
+        Tries the other addresses the file may have, at most about five requests per second.
+        """
+        missing: NoSuchFile | None = None
+        for address in self.definition.addresses_of(url):
+            with self._download_lock:
+                wait = min(0.18, self.min_interval) - (time.monotonic() - self._last_download_request)
+                if wait > 0:
+                    time.sleep(wait)
+                self._last_download_request = time.monotonic()
+            try:
+                return self.open_media(address), address
+            except NoSuchFile as exc:
+                missing = missing or exc
+        raise missing or SourceError("This file does not belong to the source.")

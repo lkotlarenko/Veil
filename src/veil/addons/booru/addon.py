@@ -10,9 +10,10 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from veil.addons.booru.adapters.base import RATING_FILTERS
 from veil.addons.booru.adding import add_handler, clean_urls
 from veil.addons.booru.client import SourceClient
-from veil.addons.booru.definition import SourceError, normalize_search_tags
+from veil.addons.booru.definition import NoSuchFile, SourceError, normalize_search_tags
 from veil.addons.booru.discovery import discover_booru_source
 from veil.addons.booru.library import MAX_SAVED, MIGRATION, Library
 from veil.addons.booru.search import BooruSearch
@@ -28,8 +29,9 @@ from veil.core.contract import (
     StreamReply,
 )
 from veil.core.errors import Problem
-from veil.core.jobs import Job, JobHandler, Stopped
+from veil.core.jobs import Job, JobHandler
 from veil.core.media_types import safe_media_type
+from veil.core.settings import Setting
 from veil.core.zipping import ZipExport, check_count, safe_name, unique, zip_name
 from veil.security.outbound import OutboundError
 
@@ -43,6 +45,10 @@ class BooruAddon(Addon):
     name = "Booru Explorer"
     description = "Search image boards that you add yourself."
     icon = "globe"
+    settings_schema = (
+        Setting("rating", "choice", "Posts to show", default="Everything", choices=tuple(RATING_FILTERS),
+                help="Sites rate their posts themselves. Posts without a rating only appear under “Everything”."),
+    )  # fmt: skip
     capabilities = Capabilities(network=True)
     migrations = (*MIGRATIONS, MIGRATION)
     min_interval = 0.65
@@ -66,6 +72,7 @@ class BooruAddon(Addon):
             Route("POST", "search", self.search),
             Route("GET", "items", self.items),
             Route("POST", "avoid", self.avoid),
+            Route("POST", "rating", self.set_rating),
             Route("GET", "media", lambda call: self.media(call, download=False)),
             Route("GET", "download", lambda call: self.media(call, download=True)),
             Route("POST", "export", self.export, MAX_LIST_BODY),
@@ -141,6 +148,7 @@ class BooruAddon(Addon):
             normalize_search_tags(call.text("tags", 4000)),
             self.library.avoided(source),
             call.data.get("random_mode") is True,
+            self._ratings(),
         )
         status = state.status()
         if not state.queue and status["error"]:
@@ -159,10 +167,20 @@ class BooruAddon(Addon):
             raise Problem("Enter the tags again.")
         clean = normalize_search_tags(",".join(map(str, tags)))
         self.library.avoid(self.sources.client(call.text("source", 64)).source_id, clean)
-        state: BooruSearch = call.state
-        state.update_avoid(clean)
+        return self._filter_again(call.state, clean)
+
+    def _ratings(self) -> frozenset[str] | None:
+        return RATING_FILTERS[self.context.settings.get("rating")]
+
+    def set_rating(self, call: Call) -> Reply:
+        """Remember which ratings to show, for all sources and devices."""
+        self.context.settings.set("rating", call.text("rating"))
+        return self._filter_again(call.state, sorted(call.state.avoid_tags))
+
+    def _filter_again(self, state: BooruSearch, avoid: list[str]) -> Reply:
+        state.update_filters(avoid, self._ratings())
         with state.lock:
-            return {"avoid_tags": sorted(state.avoid_tags), **state.status(), **state.feed.page("")}
+            return {**state.status(), **state.feed.page("")}
 
     # --- Files ---
 
@@ -174,7 +192,10 @@ class BooruAddon(Addon):
         allowed = client.definition.is_allowed_thumbnail if thumbnail else client.definition.is_allowed_media
         if not allowed(url):
             raise Problem("This file does not belong to the source.")
-        response = client.open_media(url, thumbnail=thumbnail, byte_range=call.byte_range)
+        if download:
+            response, url = client.open_file(url)
+        else:
+            response = client.open_media(url, thumbnail=thumbnail, byte_range=call.byte_range)
         length = response.headers.get("Content-Length") or ""
         content_range = response.headers.get("Content-Range") or ""
         return StreamReply(
@@ -225,17 +246,19 @@ class BooruAddon(Addon):
             DOWNLOAD_WORKERS,
         )
 
-    def _download(self, export: ZipExport, client: SourceClient, url: str, target: Path) -> None:
+    def _download(self, export: ZipExport, client: SourceClient, url: str, target: Path) -> str:
+        """Return the ending of the file, which may differ from the one of its preview."""
         job = export.job
         for attempt in range(1, ATTEMPTS + 1):
             job.check()
             written = 0
             try:
-                with client.open_download(url) as response, target.open("wb") as output:
+                response, address = client.open_file(url)
+                with response, target.open("wb") as output:
                     withdraw = job.on_stop(response.abort)
                     try:
                         export.copy(response.read, output)
-                        return
+                        return PurePosixPath(urllib.parse.urlsplit(address).path).suffix
                     finally:
                         written = output.tell()
                         withdraw()
@@ -243,8 +266,7 @@ class BooruAddon(Addon):
                 if job.stopping:
                     job.check()
                 job.forget_bytes(written)
-                if attempt == ATTEMPTS:
+                if attempt == ATTEMPTS or isinstance(exc, NoSuchFile):
                     raise Problem(str(exc)) from exc
                 job.pause(0.45 * attempt)
-            except Stopped:
-                raise
+        raise AssertionError("every attempt returns or raises")

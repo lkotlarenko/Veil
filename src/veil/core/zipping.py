@@ -116,9 +116,13 @@ class ZipExport:
         return self._build(len(items), fill)
 
     def add_downloads(
-        self, items: Sequence[tuple[str, Callable[[Path], None]]], workers: int
+        self, items: Sequence[tuple[str, Callable[[Path], str]]], workers: int
     ) -> dict[str, Any]:
-        """Download several files at the same time, then add each to the ZIP."""
+        """Download several files at the same time, then add each to the ZIP.
+
+        A download returns the ending that its file really has.
+        """
+        used: set[str] = set()
 
         def fill(archive: zipfile.ZipFile) -> None:
             pool = ThreadPoolExecutor(min(workers, len(items)), "job-file")
@@ -131,8 +135,9 @@ class ZipExport:
                     name, target = futures[future]
 
                     def add(name: str = name, target: Path = target, wait: Any = future.result) -> None:
-                        wait()
-                        archive.write(target, name)
+                        path = PurePosixPath(name)
+                        path = path.with_suffix(wait() or path.suffix)
+                        archive.write(target, unique(str(path.parent), path.name, used))
 
                     self._count(name, add)
                     target.unlink(missing_ok=True)

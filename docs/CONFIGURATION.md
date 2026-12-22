@@ -77,6 +77,7 @@ All options are optional. Add them to `python scripts/start.py`.
 | Files of all jobs | 16 GiB together. 1 GiB of the disk always stays free |
 | Codes for another device | One at a time, for 2 minutes and 5 wrong guesses |
 | Gallery | 32 folders and 200,000 files. 1 GB of previews. 120 megapixels for each picture |
+| Search | 2 pages ahead, 10,000 pages in total, 20 pages in a row that your filters hide |
 | Saved items | 1000 files, and 1000 posts of each source |
 | Pinned searches | 50 for each source |
 | New sources | 32 addresses at a time |

@@ -11,7 +11,7 @@ from tests.helpers import GALLERY_THUMB, open_api_page, page_offset, thumb_html
 from veil.addons.booru.addon import BooruAddon
 from veil.addons.booru.search import WINDOW_PAGES, BooruSearch
 
-Getter = Callable[[str, float, bool], bytes]
+Getter = Callable[[str, float, str], bytes]
 
 
 def serve(
@@ -20,7 +20,7 @@ def serve(
     """Answer listing requests with ``page`` and record the requested offsets."""
     offsets: list[int] = []
 
-    def get(url: str, timeout: float, dapi: bool = False) -> bytes:
+    def get(url: str, timeout: float, accept: str = "") -> bytes:
         offsets.append(page_offset(url))
         return page(url)
 
@@ -160,10 +160,10 @@ def test_avoided_tags_start_a_new_list_and_can_be_undone(
     state = manual_state(booru, monkeypatch)
     state.start_search("openapi", ["cats"], [], False)
     first = state.feed.page("")
-    state.update_avoid(["tag_1", "tag_2"])
+    state.update_filters(["tag_1", "tag_2"], None)
     second = state.feed.page(first["cursor"])
     assert second["reset"] and len(second["items"]) == 3
-    state.update_avoid(["tag_2", "tag_1"])
+    state.update_filters(["tag_2", "tag_1"], None)
     assert not state.feed.page(second["cursor"])["reset"], "the same tags change nothing"
-    state.update_avoid([])
+    state.update_filters([], None)
     assert len(state.feed.items) == 5

@@ -147,6 +147,24 @@ Measured on Linux with 50,000 files on a memory disk: 0.7 s for the first search
 0.3 s for later ones, 40 ms for a list and 74 ms for the preview of a 12-megapixel photo.
 Veil then uses about 6 MB more memory.
 
+## Booru Explorer
+
+| Part | Task |
+|---|---|
+| `adapters/` | One class for each kind of site: `listing.py` reads result pages, `dapi.py` the common post interface |
+| `definition.py` | The addresses of a source, and which addresses belong to it |
+| `client.py` | Pace, cache, identical requests, credentials and errors, the same for all kinds |
+| `search.py` | One browser's search: loads the next pages, filters by tags and ratings |
+| `discovery.py`, `adding.py` | Checking a new site and adding it |
+
+An adapter only builds an address and turns an answer into a `Page` of posts. It has no
+access to the network. The client checks every address in the answer again. To support
+another kind of site, add an adapter and its name to `ADAPTERS`.
+
+If filters hide whole pages, the search goes on by itself for up to 20 pages in a row and
+then asks. A preview does not tell the ending of the original file. For keeping a file,
+the client therefore tries up to 12 endings at the same place.
+
 ## Encryption
 
 **Between devices.** On first use, Veil creates its own certificate authority and a

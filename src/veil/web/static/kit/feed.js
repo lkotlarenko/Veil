@@ -7,8 +7,8 @@ import { explain } from './dom.js';
 const PAUSE = 400;
 
 /**
- * @typedef {{ items: any[], cursor: string, reset: boolean, more: boolean, loading?: boolean, error?: string | null, exhausted?: boolean, estimated_total?: number | null }} Reply
- * @typedef {{ loading: boolean, error: string, exhausted: boolean, total: number }} FeedState
+ * @typedef {{ items: any[], cursor: string, reset: boolean, more: boolean, loading?: boolean, error?: string | null, exhausted?: boolean, hidden?: number, estimated_total?: number | null }} Reply
+ * @typedef {{ loading: boolean, error: string, exhausted: boolean, hidden: number, total: number }} FeedState
  */
 
 /**
@@ -20,7 +20,7 @@ export function createFeed({ load, changed }) {
   /** @type {any[]} */
   let items = [];
   /** @type {FeedState} */
-  const state = { loading: false, error: '', exhausted: false, total: 0 };
+  const state = { loading: false, error: '', exhausted: false, hidden: 0, total: 0 };
   let cursor = '';
   let wanted = -1;
   let run = 0;
@@ -32,7 +32,7 @@ export function createFeed({ load, changed }) {
     if (reply.reset) items = [];
     items.push(...reply.items);
     cursor = reply.cursor;
-    Object.assign(state, { loading: !!reply.loading, error: reply.error || '', exhausted: !!reply.exhausted, total: Math.max(reply.estimated_total || 0, items.length) });
+    Object.assign(state, { loading: !!reply.loading, error: reply.error || '', exhausted: !!reply.exhausted, hidden: reply.hidden || 0, total: Math.max(reply.estimated_total || 0, items.length) });
     changed(reply.reset);
   };
   const needsMore = () => !state.exhausted && !state.error && wanted >= items.length - 1;
@@ -68,7 +68,7 @@ export function createFeed({ load, changed }) {
       clearTimeout(timer);
       items = [];
       wanted = -1;
-      Object.assign(state, { loading: true, error: '', exhausted: false, total: 0 });
+      Object.assign(state, { loading: true, error: '', exhausted: false, hidden: 0, total: 0 });
       changed(true);
       try {
         const reply = await first;
@@ -80,7 +80,7 @@ export function createFeed({ load, changed }) {
         changed(true);
         return;
       } finally { if (mine === run) pulling = false; }
-      if (state.loading) timer = setTimeout(pull, PAUSE);
+      if (state.loading || (state.hidden && needsMore())) timer = setTimeout(pull, PAUSE);
     },
     /** Say that the item at this position will be shown soon. @param {number} position */
     need: position => {
@@ -88,8 +88,8 @@ export function createFeed({ load, changed }) {
       if (needsMore()) void pull();
     },
     retry: () => { state.error = ''; void pull(); },
-    /** Take over an answer that was asked for elsewhere. */
-    take,
+    /** Take over an answer to a changed filter. @param {Reply} reply */
+    replace: reply => { take({ ...reply, reset: true }); if (!items.length && needsMore()) void pull(); },
     cursor: () => cursor,
     stop: () => { run += 1; pulling = false; clearTimeout(timer); },
   };

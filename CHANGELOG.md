@@ -9,6 +9,8 @@
 - Sorting by date, name or size, shuffling, and showing only pictures or only videos.
 - Photos of iPhones (HEIC) are shown in every browser. Downloads are the original files.
 - Videos that a browser cannot play are explained.
+- The Booru Explorer can hide explicit posts or show only safe ones, for all sources and
+  devices. Posts without a rating are hidden then, too.
 
 ### Changed
 - Veil remembers which files exist. A library with 50,000 files opens at once, and Veil looks
@@ -19,6 +21,12 @@
   the background, that is updated the next time you start it.
 - For developers: `python scripts/check.py` runs all checks, and every version becomes a
   GitHub release with these notes, checksums and proof of where it was built.
+
+### Fixed
+- If your tags to avoid hid the whole first page of a search, Veil said that there were no
+  posts. Now it looks further, and tells you when your filters hide everything.
+- **Download all** and **Download** missed files whose preview has another ending, such as
+  a PNG or a video behind a JPEG preview.
 
 ### Removed
 - `run.bat`, `run.sh`, the setup, debug and doctor scripts, `app.py` and `bootstrap.py`.

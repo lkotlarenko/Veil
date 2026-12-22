@@ -17,31 +17,31 @@ PAGE = thumb_html(9000, GALLERY_THUMB).encode()
 def test_cache_ignores_tag_order_and_protects_its_contents(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[str] = []
 
-    def get(url: str, timeout: float, dapi: bool = False) -> bytes:
+    def get(url: str, timeout: float, accept: str = "") -> bytes:
         calls.append(url)
         return PAGE
 
     client = make_client("gallery")
     monkeypatch.setattr(client, "_get", get)
     first = client.fetch_listing(["tag_b", "tag_a"], 20)
-    first[0][0]["tags"].append("changed_by_caller")
+    first.posts[0]["tags"].append("changed_by_caller")
     second = client.fetch_listing(["tag_a", "tag_b"], 20)
     assert len(calls) == 1
-    assert "changed_by_caller" not in second[0][0]["tags"]
+    assert "changed_by_caller" not in second.posts[0]["tags"]
     client.close()
 
 
 def test_empty_pages_are_not_cached(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[str] = []
 
-    def get(url: str, timeout: float, dapi: bool = False) -> bytes:
+    def get(url: str, timeout: float, accept: str = "") -> bytes:
         calls.append(url)
         return b"<html>No posts found</html>"
 
     client = make_client("gallery")
     monkeypatch.setattr(client, "_get", get)
-    assert client.fetch_listing(["rare"], 60)[0] == []
-    assert client.fetch_listing(["rare"], 60)[0] == []
+    assert client.fetch_listing(["rare"], 60).posts == []
+    assert client.fetch_listing(["rare"], 60).posts == []
     assert len(calls) == 2
     client.close()
 
@@ -49,7 +49,7 @@ def test_empty_pages_are_not_cached(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_identical_requests_share_one_download(monkeypatch: pytest.MonkeyPatch) -> None:
     started, release, calls = threading.Event(), threading.Event(), []
 
-    def get(url: str, timeout: float, dapi: bool = False) -> bytes:
+    def get(url: str, timeout: float, accept: str = "") -> bytes:
         calls.append(url)
         started.set()
         assert release.wait(5)
@@ -61,7 +61,7 @@ def test_identical_requests_share_one_download(monkeypatch: pytest.MonkeyPatch) 
         futures = [pool.submit(client.fetch_listing, ["same"], 80) for _ in range(12)]
         assert started.wait(5)
         release.set()
-        assert all(len(future.result(5)[0]) == 1 for future in futures)
+        assert all(len(future.result(5).posts) == 1 for future in futures)
     assert len(calls) == 1
     client.close()
 
@@ -69,7 +69,7 @@ def test_identical_requests_share_one_download(monkeypatch: pytest.MonkeyPatch) 
 def test_closing_releases_waiting_requests(monkeypatch: pytest.MonkeyPatch) -> None:
     started, release = threading.Event(), threading.Event()
 
-    def get(url: str, timeout: float, dapi: bool = False) -> bytes:
+    def get(url: str, timeout: float, accept: str = "") -> bytes:
         started.set()
         assert release.wait(5)
         return PAGE
@@ -88,7 +88,7 @@ def test_closing_releases_waiting_requests(monkeypatch: pytest.MonkeyPatch) -> N
 
 def test_cache_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
     client = make_client("gallery")
-    monkeypatch.setattr(client, "_get", lambda url, timeout, dapi=False: PAGE)
+    monkeypatch.setattr(client, "_get", lambda url, timeout, accept="": PAGE)
     for number in range(LISTING_CACHE_MAX + 12):
         client.fetch_listing([f"tag-{number}"], 0)
     assert len(client._listing_cache) == LISTING_CACHE_MAX

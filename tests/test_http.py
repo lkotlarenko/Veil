@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import re
 import socket
 import threading
 import time
@@ -13,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from tests.helpers import GALLERY_THUMB, PASSWORD, Answer, Browser, FakeWeb, open_api_page
+from tests.helpers import GALLERY_THUMB, PASSWORD, Answer, Browser, FakeWeb, Seen, open_api_page
 from veil import __version__
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
@@ -426,3 +427,68 @@ def wait_until(ready: Callable[[], bool]) -> None:
     while not ready():
         assert time.monotonic() < deadline
         time.sleep(0.02)
+
+
+def read_until(browser: Browser, ready: Callable[[dict[str, Any]], bool]) -> dict[str, Any]:
+    """Ask for more posts like the page does, until something is there."""
+    for _ in range(400):
+        reply: dict[str, Any] = browser.get("/api/addons/booru/items").json
+        if ready(reply):
+            return reply
+        time.sleep(0.02)
+    raise AssertionError("nothing was found")
+
+
+def test_a_first_page_full_of_avoided_posts_is_skipped(browser: Browser, web: FakeWeb) -> None:
+    def page(seen: Seen) -> Answer:
+        body = open_api_page(seen.path, 100)
+        return Answer(body=re.sub(rb'tags="tag_(\d|[1-4]\d)"', b'tags="rain"', body))
+
+    web.pages["open.example"] = page
+    assert browser.post("/api/addons/booru/avoid", {"source": "openapi", "tags": ["rain"]}).status == 200
+    first = browser.post("/api/addons/booru/search", {"source": "openapi", "tags": "cat"}).json
+    assert first["items"] or first["loading"], "the page must learn that more is coming"
+    reply = read_until(browser, lambda reply: bool(reply["items"]))
+    assert reply["items"][0]["tags"] == ["tag_50"]
+
+
+def test_looking_for_posts_that_are_not_hidden_ends(browser: Browser, web: FakeWeb) -> None:
+    def page(seen: Seen) -> Answer:
+        return Answer(body=re.sub(rb'tags="[^"]*"', b'tags="rain"', open_api_page(seen.path, 100_000)))
+
+    web.pages["open.example"] = page
+    browser.post("/api/addons/booru/avoid", {"source": "openapi", "tags": ["rain"]})
+    browser.post("/api/addons/booru/search", {"source": "openapi", "tags": "cat"})
+    reply = read_until(browser, lambda reply: bool(reply["error"]))
+    assert "hide" in reply["error"] and not reply["loading"]
+    pages = len(web.requests)
+    assert 10 < pages < 40
+    time.sleep(0.2)
+    assert len(web.requests) == pages, "it does not go on by itself"
+    browser.get("/api/addons/booru/items")  # The user asked to look further.
+    read_until(browser, lambda reply: bool(reply["error"]))
+    assert len(web.requests) > pages
+
+
+def test_ratings_are_filtered_and_remembered(browser: Browser, web: FakeWeb, veil: Application) -> None:
+    ratings = ["safe", "questionable", "explicit", "sensitive", ""]
+
+    def page(seen: Seen) -> Answer:
+        body = open_api_page(seen.path, 5).decode()
+        for number, rating in enumerate(ratings):
+            body = body.replace(f'tags="tag_{number}"', f'tags="{rating or "none"}" rating="{rating}"')
+        return Answer(body=body.encode())
+
+    def shown(reply: dict[str, Any]) -> set[str]:
+        return {item["tags"][0] for item in reply["items"]}
+
+    web.pages["open.example"] = page
+    search = {"source": "openapi", "tags": "cat"}
+    assert len(browser.post("/api/addons/booru/search", search).json["items"]) == 5
+    reply = browser.post("/api/addons/booru/rating", {"rating": "Hide explicit posts"}).json
+    assert shown(reply) == {"safe", "sensitive", "questionable"} and reply["reset"] and reply["hidden"] == 2
+    assert browser.post("/api/addons/booru/rating", {"rating": "Only safe posts"}).status == 200
+    assert shown(browser.post("/api/addons/booru/search", search).json) == {"safe"}, "also for new searches"
+    assert browser.post("/api/addons/booru/rating", {"rating": "Nonsense"}).status == 400
+    values = {addon["id"]: addon["values"] for addon in browser.get("/api/addons").json["addons"]}
+    assert values["booru"]["rating"] == "Only safe posts"

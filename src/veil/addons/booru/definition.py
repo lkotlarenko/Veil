@@ -13,8 +13,10 @@ from urllib import parse
 
 from veil.core.errors import Problem
 
-LISTING_PAGE_SIZE = 20
-DAPI_PAGE_SIZE = 20
+MAX_CANDIDATES = 12
+FILE_ENDINGS = ("png", "jpg", "jpeg", "webp", "gif", "avif", "webm", "mp4", "m4v", "mov")
+# Hosting services that give every board a name of its own and keep the pictures of all on others.
+SHARED_HOSTS = ("booru.org",)
 
 
 def normalize_url(value: str, base_scheme: str = "https:") -> str:
@@ -77,9 +79,10 @@ def host_matches_source(host: str, source_host: str) -> bool:
         return False
     if host == source_host or host.endswith("." + source_host):
         return True
-    # Classic booru.org installs commonly use sibling CDN hosts such as
-    # img.booru.org / thumbs.booru.org for a source at foo.booru.org.
-    return source_host.endswith(".booru.org") and (host == "booru.org" or host.endswith(".booru.org"))
+    return any(
+        source_host.endswith(f".{shared}") and (host == shared or host.endswith(f".{shared}"))
+        for shared in SHARED_HOSTS
+    )
 
 
 class SourceError(Problem):
@@ -89,14 +92,18 @@ class SourceError(Problem):
     code = "source"
 
 
+class NoSuchFile(SourceError):
+    """There is no picture or video at this address. It may exist with another ending."""
+
+
 @dataclass(frozen=True, slots=True)
 class SourceDefinition:
     """Small, validated configuration for one remote Veil source.
 
-    The public configuration intentionally stays tiny: an ``alias`` for UI,
-    a ``source_url`` listing entry point, and a ``source_img_path`` base URL for
-    original media. Booru-style thumbnail/post conventions are derived by the
-    shared adapter instead of being duplicated per source.
+    The configuration stays tiny on purpose: an ``alias`` for the page, a
+    ``source_url`` with a list of posts, a ``source_img_path`` with the files and
+    ``api``, the kind of site. This class knows the addresses of a source and which
+    of them belong to it. The package ``adapters`` knows how to search.
     """
 
     id: str
@@ -167,16 +174,6 @@ class SourceDefinition:
         )
 
     @property
-    def page_size(self) -> int:
-        """Return the conservative default listing stride for legacy callers."""
-        return LISTING_PAGE_SIZE
-
-    @property
-    def name(self) -> str:
-        """Return the user-facing alias for compatibility with older callers."""
-        return self.alias
-
-    @property
     def aliases(self) -> tuple[str, ...]:
         """Return automatically derived source tokens for discovery."""
         hostname = self._source_parts.hostname or ""
@@ -205,13 +202,6 @@ class SourceDefinition:
         """Return the source origin used to resolve relative links in listing HTML."""
         return parse.urlunsplit((self._source_parts.scheme, self._source_parts.netloc, "", "", ""))
 
-    @property
-    def source_root_url(self) -> str:
-        """Return the source origin plus the listing page path."""
-        return parse.urlunsplit(
-            (self._source_parts.scheme, self._source_parts.netloc, self._source_parts.path, "", "")
-        )
-
     def matches_name(self, value: str) -> bool:
         """Return whether an input token refers to this source."""
         token = str(value or "").strip().casefold()
@@ -227,60 +217,6 @@ class SourceDefinition:
             "source_url": self.source_url,
             "enabled": self.enabled if enabled is None else bool(enabled),
         }
-
-    @property
-    def api_supported(self) -> bool:
-        """Return whether this source is configured to use the standard post API."""
-        return self.api == "dapi"
-
-    def build_api_url(self, tags: list[str], page: int, limit: int = DAPI_PAGE_SIZE) -> str:
-        """Build a standard Danbooru-style DAPI post-list URL.
-
-        The human-facing listing UI uses ``all`` as a convenient sentinel for
-        an unrestricted search. The DAPI does not: a literal ``all`` is treated
-        as a real tag and can produce an empty or unexpectedly tiny result set.
-        Therefore the shared API adapter translates the sentinel to an empty
-        tag query while preserving every other user-supplied tag unchanged.
-        """
-        if not self.api_supported:
-            raise ValueError(f"Source {self.id!r} does not expose a supported DAPI")
-        normalized_tags = [str(tag).strip() for tag in tags if str(tag).strip()]
-        if len(normalized_tags) == 1 and normalized_tags[0].casefold() == "all":
-            normalized_tags = []
-        query_values = {
-            "page": "dapi",
-            "s": "post",
-            "q": "index",
-            "limit": max(1, min(1000, int(limit))),
-            "pid": max(0, int(page)),
-            "tags": " ".join(normalized_tags),
-        }
-        if self.api_requires_key:
-            query_values["json"] = "1"
-        query = parse.urlencode(query_values)
-        return parse.urlunsplit(
-            (self._source_parts.scheme, self.api_host, self._source_parts.path or "/index.php", query, "")
-        )
-
-    def build_dapi_page(self, tags: list[str], offset: int, limit: int = DAPI_PAGE_SIZE) -> str:
-        """Build a DAPI URL using the viewer's offset semantics."""
-        page_size = max(1, int(limit))
-        return self.build_api_url(tags, max(0, int(offset)) // page_size, page_size)
-
-    def build_listing_url(self, tags: list[str], pid: int) -> str:
-        """Build a listing URL by replacing only the standard booru query fields."""
-        values = parse.parse_qs(self._source_parts.query, keep_blank_values=True)
-        values["page"] = ["post"]
-        values["s"] = ["list"]
-        values["tags"] = [" ".join(tags) if tags else "all"]
-        values.pop("pid", None)
-        normalized_pid = max(0, int(pid))
-        if normalized_pid:
-            values["pid"] = [str(normalized_pid)]
-        query = parse.urlencode(values, doseq=True)
-        return parse.urlunsplit(
-            (self._source_parts.scheme, self._source_parts.netloc, self._source_parts.path, query, "")
-        )
 
     def post_url(self, post_id: str) -> str:
         """Build the canonical post URL from the numeric id and source listing path."""
@@ -316,15 +252,25 @@ class SourceDefinition:
         if not bucket or not stem or not thumb_ext:
             return []
 
-        extensions = [thumb_ext, "png", "jpg", "jpeg", "webp", "gif", "avif", "webm", "mp4", "m4v", "mov"]
         base_path = self._image_parts.path.rstrip("/")
         candidates: list[str] = []
-        for ext in dedupe(extensions):
+        for ext in dedupe([thumb_ext, *FILE_ENDINGS]):
             path = f"{base_path}/{bucket}/{stem}.{ext}"
             candidate = parse.urlunsplit(("https", self.media_host, path, "", ""))
             if self.is_allowed_media(candidate):
                 candidates.append(candidate)
         return candidates
+
+    def addresses_of(self, media_url: str) -> list[str]:
+        """Return where a file may be: at this address, or beside it with another ending.
+
+        Many sites only show a preview, which is a JPEG even if the file is a PNG or a video.
+        """
+        parts = parse.urlsplit(media_url)
+        stem, dot, _ending = parts.path.rpartition(".")
+        others = [parse.urlunsplit(parts._replace(path=f"{stem}.{ending}")) for ending in FILE_ENDINGS]
+        found = dedupe([media_url, *(others if dot and "/" not in _ending else [])])
+        return [url for url in found if self.is_allowed_media(url)][:MAX_CANDIDATES]
 
     @property
     def _source_domain(self) -> str:
@@ -339,10 +285,6 @@ class SourceDefinition:
             host in {self.media_host.casefold().rstrip("."), domain}
             or bool(domain and host.endswith("." + domain))
         )
-
-    @property
-    def api_host_name(self) -> str:
-        return (parse.urlsplit(self.build_api_url([], 0)).hostname or "") if self.api_supported else ""
 
     def is_allowed_thumbnail(self, value: str) -> bool:
         """Return whether a thumbnail URL belongs to this source."""

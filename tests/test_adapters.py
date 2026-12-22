@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -10,13 +11,17 @@ from tests.helpers import (
     GALLERY_THUMB,
     KEYED_THUMB,
     OPEN_THUMB,
+    SOURCES,
     definition,
     make_client,
     open_api_page,
     thumb_html,
 )
-from veil.addons.booru.definition import SourceError
-from veil.addons.booru.parsers import DapiParser, ListingParser
+from veil.addons.booru.adapters import ADAPTERS, adapter_for
+from veil.addons.booru.adapters.base import rating_from
+from veil.addons.booru.adapters.dapi import DapiParser
+from veil.addons.booru.adapters.listing import ListingParser
+from veil.addons.booru.definition import SourceDefinition, SourceError
 
 
 def parse(source_id: str, html: str) -> ListingParser:
@@ -59,12 +64,12 @@ def test_page_size_comes_from_the_distance_between_links() -> None:
 
 def test_xml_api_pages(monkeypatch: pytest.MonkeyPatch) -> None:
     client = make_client("openapi")
-    monkeypatch.setattr(client, "_get", lambda url, timeout, dapi=False: open_api_page(url, 60))
+    monkeypatch.setattr(client, "_get", lambda url, timeout, accept="": open_api_page(url, 60))
     pages = [client.fetch_listing(["cats"], offset) for offset in (0, 20, 40)]
-    assert [len(page[0]) for page in pages] == [20, 20, 20]
-    assert len({item["id"] for page in pages for item in page[0]}) == 60
-    assert {page[1] for page in pages} == {40}
-    assert all(page[3] for page in pages), "an API count gives an exact last page"
+    assert [len(page.posts) for page in pages] == [20, 20, 20]
+    assert len({item["id"] for page in pages for item in page.posts}) == 60
+    assert {page.last for page in pages} == {40}
+    assert all(page.exact for page in pages), "an API count gives an exact last page"
     client.close()
 
 
@@ -73,7 +78,7 @@ def test_json_api_page_sends_credentials_from_the_environment_first(monkeypatch:
     body = {"count": 1, "posts": [{"id": 1900, "preview_url": KEYED_THUMB, "tags": "a b",
                                    "file_url": "https://api-cdn.keyed.example//images/1351/1900.png"}]}  # fmt: skip
 
-    def get(url: str, timeout: float, dapi: bool = False) -> bytes:
+    def get(url: str, timeout: float, accept: str = "") -> bytes:
         requested.append(url)
         return json.dumps(body).encode()
 
@@ -81,7 +86,7 @@ def test_json_api_page_sends_credentials_from_the_environment_first(monkeypatch:
     monkeypatch.setattr(client, "_get", get)
     monkeypatch.setenv("VEIL_KEYED_USER_ID", "42")
     monkeypatch.setenv("VEIL_KEYED_API_KEY", "env-key")
-    item = client.fetch_listing(["cats"], 0)[0][0]
+    item = client.fetch_listing(["cats"], 0).posts[0]
     assert item["url"] == "https://api-cdn.keyed.example//images/1351/1900.png"
     assert "user_id=42&api_key=env-key" in requested[0]
     client.close()
@@ -92,3 +97,32 @@ def test_xml_with_a_document_type_is_refused() -> None:
     for body in (bomb, bomb.decode().encode("utf-16")):
         with pytest.raises(SourceError):
             DapiParser(definition("openapi")).parse(body)
+
+
+@pytest.mark.parametrize("kind", sorted(ADAPTERS))
+def test_every_adapter_stays_with_its_source_and_survives_nonsense(kind: str) -> None:
+    source = SourceDefinition.from_dict("any", {**SOURCES["openapi"], "api": kind})
+    adapter = adapter_for(source)
+    host = urlsplit(adapter.address(["../x", "a&b=c#d"], -5)).hostname or ""
+    assert source.trusts_host(host)
+    for body in (b"", b"<html></html>", b"{}", b"[]", b"null", b'{"post": 5}', b"\xff\xfe\x00", b"<posts/>"):
+        try:
+            assert adapter.read(body).posts == []
+        except SourceError as problem:
+            assert "<" not in str(problem)
+
+
+def test_ratings_of_all_sites_get_the_same_names() -> None:
+    assert [rating_from(value) for value in ("s", "General", "sensitive", "q", "e", "explicit")] == [
+        "safe", "safe", "sensitive", "questionable", "explicit", "explicit",
+    ]  # fmt: skip
+    assert rating_from("something") == rating_from(None) == ""
+    assert (
+        parse("openapi", thumb_html(1, OPEN_THUMB, "a b score:3 rating:Explicit")).items[0].rating
+        == "explicit"
+    )
+    body = b'<posts count="2"><post id="1" rating="q" file_url="https://open.example//images/1/a.jpg"/>'
+    posts, _count = DapiParser(definition("openapi")).parse(
+        body + b'<post id="2" file_url="https://open.example//images/1/b.jpg"/></posts>'
+    )
+    assert [post.as_dict().get("rating") for post in posts] == ["questionable", None]
