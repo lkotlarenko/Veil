@@ -1,0 +1,63 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Data of released versions keeps working. The layouts below are copies and must never change."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+from pathlib import Path
+
+from tests.conftest import booru_of
+from tests.helpers import FakeWeb, finish
+from veil.app import Application
+from veil.core.folders import Folders
+
+VERSION_0_11 = """
+CREATE TABLE migrations (component TEXT, number INTEGER, applied_at REAL, PRIMARY KEY (component, number));
+INSERT INTO migrations VALUES ('secrets', 1, 0), ('settings', 1, 0), ('jobs', 1, 0), ('tool/booru', 1, 0);
+CREATE TABLE secrets (name TEXT PRIMARY KEY, sealed BLOB NOT NULL) WITHOUT ROWID;
+CREATE TABLE vault (id TEXT PRIMARY KEY, keeper TEXT NOT NULL, sealed BLOB NOT NULL);
+CREATE TABLE settings (owner TEXT NOT NULL, name TEXT NOT NULL, value TEXT NOT NULL,
+  PRIMARY KEY (owner, name)) WITHOUT ROWID;
+CREATE TABLE jobs (id TEXT PRIMARY KEY, tool TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL,
+  state TEXT NOT NULL, params TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+  done INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, result TEXT NOT NULL DEFAULT '{}',
+  file TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '',
+  created REAL NOT NULL, finished REAL, expires REAL);
+CREATE INDEX jobs_by_state ON jobs (state, created);
+CREATE TABLE booru_sources (id TEXT PRIMARY KEY, alias TEXT NOT NULL, source_url TEXT NOT NULL,
+  source_img_path TEXT NOT NULL, api TEXT NOT NULL DEFAULT '', api_host TEXT NOT NULL DEFAULT '',
+  api_requires_key INTEGER NOT NULL DEFAULT 0, enabled INTEGER NOT NULL DEFAULT 1) WITHOUT ROWID;
+"""
+
+
+def test_everything_of_0_11_is_kept(folders: Folders, web: FakeWeb, tmp_path: Path) -> None:
+    media = tmp_path / "media"
+    media.mkdir()
+    (media / "a.jpg").write_bytes(b"picture")
+    params = {"name": "mine.zip", "items": [["a.jpg", "a.jpg"]]}
+    folders.create()
+    with sqlite3.connect(folders.data / "veil.db") as old:
+        old.executescript(VERSION_0_11)
+        old.execute("INSERT INTO settings VALUES ('gallery', 'folder', ?)", (json.dumps(str(media)),))
+        old.execute(
+            "INSERT INTO booru_sources (id, alias, source_url, source_img_path) VALUES ('one', 'One',"
+            " 'https://one.example/index.php?page=post&s=list&tags=all', 'https://one.example/images/')"
+        )
+        old.execute(
+            "INSERT INTO jobs (id, tool, kind, title, state, params, created) VALUES (?, 'gallery', 'export',"
+            " 'Waiting', 'queued', ?, ?)",
+            ("a" * 32, json.dumps(params), time.time()),
+        )
+    old.close()
+    app = Application(folders, outbound=web.client(), announce=lambda code: None)
+    try:
+        app.start()
+        job = finish(app.jobs, "a" * 32)
+        assert (job.addon, job.state, job.done) == ("gallery", "succeeded", 1)
+        sources = booru_of(app).sources.public()
+        assert [source["alias"] for source in sources] == ["One"]
+    finally:
+        app.close()

@@ -25,12 +25,13 @@ from veil.security.files import private_folder
 log = logging.getLogger("veil")
 
 MIGRATIONS: tuple[Migration, ...] = (
-    ("CREATE TABLE jobs (id TEXT PRIMARY KEY, addon TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL,"
+    ("CREATE TABLE jobs (id TEXT PRIMARY KEY, tool TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL,"
      " state TEXT NOT NULL, params TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,"
      " done INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, result TEXT NOT NULL DEFAULT '{}',"
      " file TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '',"
      " created REAL NOT NULL, finished REAL, expires REAL)",
      "CREATE INDEX jobs_by_state ON jobs (state, created)"),
+    ("ALTER TABLE jobs RENAME COLUMN tool TO addon",),
 )  # fmt: skip
 
 QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED = "queued", "running", "succeeded", "failed", "cancelled"

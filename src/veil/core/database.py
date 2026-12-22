@@ -82,6 +82,15 @@ class Database:
                 raise
             self._connection.execute("COMMIT")
 
+    def next_times(self, table: str, count: int = 1) -> list[float]:
+        """Return times for new rows, newest first. They always come after all rows of ``table``.
+
+        The clock alone gives no order: on Windows it often stands still for 16 ms.
+        """
+        newest = self.read(f"SELECT MAX(created) AS newest FROM {table}")[0]["newest"]  # noqa: S608 - fixed names
+        start = max(time.time(), newest or 0.0)
+        return [start + (count - number) / 1000 for number in range(count)]
+
     def migrate(self, components: dict[str, Sequence[Migration]]) -> None:
         """Bring all tables up to date. An existing database is backed up first."""
         applied: dict[str, int] = {

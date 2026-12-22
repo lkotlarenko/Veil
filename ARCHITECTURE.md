@@ -151,7 +151,8 @@ a random password, loads it and deletes the file at once.
 
 The folders are listed in [docs/CONFIGURATION.md](docs/CONFIGURATION.md#folders). Before
 a database update Veil makes a backup and keeps the newest five. An older Veil refuses
-newer data instead of damaging it. `legacy.py` imports the files of 0.10.0 once and
+newer data instead of damaging it. `tests/test_update.py` starts with the database of a
+released version, so a new version cannot break it. `legacy.py` imports the files of 0.10.0 once and
 removes the passwords and keys from them.
 
 ## Page

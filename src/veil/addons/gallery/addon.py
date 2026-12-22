@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -97,11 +96,11 @@ class GalleryAddon(Addon):
         if not isinstance(paths, list) or not 1 <= len(paths) <= MAX_ITEMS:
             raise Problem(f"Choose between 1 and {MAX_ITEMS} files.")
         with database.transaction():
-            for number, path in enumerate(paths):
+            times = database.next_times("gallery_saved", len(paths))
+            for path, created in zip(paths, times, strict=True):
                 if call.data.get("saved") is not True:
                     database.write("DELETE FROM gallery_saved WHERE relative = ?", str(path))
                 elif is_safe_relative(path):
-                    created = time.time() - number / 1000
                     database.write("INSERT OR IGNORE INTO gallery_saved VALUES (?, ?)", path, created)
                 else:
                     raise Problem("One of the files has an invalid name.")

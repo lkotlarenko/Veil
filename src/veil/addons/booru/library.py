@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import json
-import time
 from collections.abc import Iterable
 from typing import Any
 
@@ -70,13 +69,13 @@ class Library:
         if not clean:
             raise Problem("This post cannot be saved.")
         with self._database.transaction():
-            now = time.time()
+            times = self._database.next_times("booru_saved", len(clean))
             added = sum(
                 self._database.write(
                     "INSERT OR IGNORE INTO booru_saved VALUES (?, ?, ?, ?)",
-                    definition.id, item["url"], json.dumps(item), now - number / 1000,
+                    definition.id, item["url"], json.dumps(item), created,
                 )
-                for number, item in enumerate(clean)
+                for item, created in zip(clean, times, strict=True)
             )  # fmt: skip
             count = self._database.read(
                 "SELECT COUNT(*) AS n FROM booru_saved WHERE source = ?", definition.id
@@ -104,7 +103,9 @@ class Library:
             raise Problem("Enter a tag first.")
         if len(self.pinned(source)) >= MAX_PINNED:
             raise Problem(f"You can pin up to {MAX_PINNED} searches of each source.")
-        self._database.write("INSERT OR IGNORE INTO booru_pinned VALUES (?, ?, ?)", source, text, time.time())
+        with self._database.transaction():
+            (created,) = self._database.next_times("booru_pinned")
+            self._database.write("INSERT OR IGNORE INTO booru_pinned VALUES (?, ?, ?)", source, text, created)
 
     def unpin(self, source: str, tags: str) -> None:
         text = " ".join(normalize_search_tags(tags)[:MAX_TAGS])

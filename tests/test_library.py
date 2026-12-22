@@ -11,6 +11,9 @@ import pytest
 from tests.helpers import GALLERY_THUMB, definition
 from veil.addons.booru import library
 from veil.addons.booru.addon import BooruAddon
+from veil.addons.gallery.addon import GalleryAddon
+from veil.app import Application
+from veil.core.contract import Call
 from veil.core.errors import Problem
 
 IMAGE = "https://img.gallery.example/gallery//images/105/"
@@ -29,6 +32,28 @@ def test_posts_are_saved_once_and_newest_first(booru: BooruAddon) -> None:
     assert booru.library.saved("openapi") == []
     booru.library.unsave("gallery", [f"{IMAGE}1.jpg", None])
     assert [item["id"] for item in booru.library.saved("gallery")] == ["3", "2"]
+
+
+def test_the_order_does_not_depend_on_the_clock(
+    veil: Application, booru: BooruAddon, gallery: GalleryAddon, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("time.time", lambda: 1000.0)  # The clock of Windows often stands still for 16 ms.
+    source, names = definition("gallery"), [f"{number}.jpg" for number in range(5)]
+    booru.library.save(source, [post(name) for name in names[:3]])
+    for name in names[3:]:
+        booru.library.save(source, [post(name)])
+        booru.library.pin("gallery", name)
+    assert [item["id"] for item in booru.library.saved("gallery")] == [
+        "4.jpg",
+        "3.jpg",
+        "0.jpg",
+        "1.jpg",
+        "2.jpg",
+    ]
+    assert booru.library.pinned("gallery") == [["4.jpg"], ["3.jpg"]]
+    for name in names:
+        gallery.change_saved(Call({"paths": [name], "saved": True}))
+    assert gallery.saved(Call({}, state=gallery.new_state()))["paths"] == names[::-1]  # type: ignore[index]
 
 
 def test_only_safe_fields_are_kept(booru: BooruAddon) -> None:
