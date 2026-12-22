@@ -86,6 +86,8 @@ async function show() {
   const byButtons = ['gamepad', 'keyboard'].includes(document.documentElement.dataset.input || '');
   // The pressed button may have disappeared together with the old view.
   if (!isNew) { if (byButtons && document.activeElement === document.body) focusFirst(); return; }
+  // Somebody may already type or press buttons while the rest is loading.
+  if (document.activeElement !== main && main.contains(document.activeElement)) return;
   scrollTo(0, pages.get(id)?.scroll || 0);
   if (byButtons) focusFirst();
   else /** @type {HTMLElement} */ (main.querySelector('h1') || main).focus({ preventScroll: true });

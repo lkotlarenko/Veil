@@ -138,6 +138,47 @@ def test_a_short_task_ends_even_if_answers_overtake_each_other(
     expect(page.get_by_text("Looking for files")).to_have_count(0)
 
 
+def test_loading_never_takes_the_focus_from_somebody_who_types(open_page: OpenPage) -> None:
+    page = open_page("#/")
+    held: list[Any] = []
+    page.route("**/browse", held.append)
+    page.get_by_role("link", name="Gallery").first.click()
+    page.get_by_role("searchbox").click()
+    page.keyboard.type("pict")
+    until = time.monotonic() + 5
+    while not held and time.monotonic() < until:
+        page.wait_for_timeout(20)
+    page.unroute("**/browse")  # This also lets the held request go on.
+    expect(page.locator(".tile img.ready").first).to_be_visible()
+    page.keyboard.type("ure")
+    expect(page.get_by_role("searchbox")).to_have_value("picture")
+
+
+def test_a_source_never_shows_the_tags_of_the_one_before(open_page: OpenPage, filled: Application) -> None:
+    booru_of(filled).library.avoid("openapi", ["old_tag"])
+    page = open_page(OPEN_API, expect="Failed to load resource")
+    expect(page.get_by_role("button", name="Remove old_tag")).to_be_visible()
+    held: list[Any] = []
+    page.route("**/library?*", held.append)
+    page.evaluate("location.hash = '#/booru/gallery'")
+    expect(page.get_by_role("button", name="Source: Gallery")).to_be_visible()
+    expect(page.get_by_role("button", name="Remove old_tag")).to_have_count(0)
+    expect(page.get_by_label("Tags to avoid")).to_be_hidden()  # It could not be saved correctly yet.
+    page.unroute("**/library?*")
+    page.get_by_label("Tags to avoid").fill("new_tag")
+    page.get_by_label("Tags to avoid").press("Enter")
+    expect(page.get_by_role("button", name="Remove new_tag")).to_be_visible()
+    assert booru_of(filled).library.avoided("openapi") == ["old_tag"]
+    # If that fails, the same source can be chosen again.
+    page.route("**/library?*", lambda route: route.fulfill(json={"error": "Please try again."}, status=400))
+    page.evaluate("location.hash = '#/booru/openapi'")
+    choice = page.locator(".booru-sources").get_by_role("button", name="Open API")
+    expect(choice).to_be_visible()
+    page.unroute("**/library?*")
+    choice.click()
+    expect(page.get_by_role("button", name="Remove old_tag")).to_be_visible()
+
+
 # --- First start and login ---
 
 

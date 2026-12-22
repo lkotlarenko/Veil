@@ -35,6 +35,8 @@ into it. Everything is taken over from 0.12.0 at the first start.
 - **Download all** and **Download** missed files whose preview has another ending, such as
   a PNG or a video behind a JPEG preview.
 - A task that ended very quickly could be shown as running until the page was loaded again.
+- A page that finished loading took the focus from somebody who was already typing.
+- While another source was opening, tags to avoid of the source before could be saved to it.
 - Buttons in short messages did nothing while a dialog or the viewer was open.
 
 ### Removed

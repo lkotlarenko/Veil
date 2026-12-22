@@ -29,6 +29,7 @@ export default function start(host) {
   let sources = [];
   /** @type {Source | null} */
   let source = null;
+  let opened = false; // Whether the saved lists of this source are here.
   /** @type {Post[]} */
   let saved = [];
   let savedUrls = new Set();
@@ -152,15 +153,25 @@ export default function start(host) {
   /** @param {Source} next */
   const useSource = async next => {
     source = next;
+    opened = false;
     feed.stop();
+    // Nothing of the source before may be shown or saved here.
+    [saved, savedUrls, pinned] = [[], new Set(), []];
+    avoid.set([], true);
     tags.set([], true);
     random = false;
     randomButton.setAttribute('aria-pressed', 'false');
     fill(sourceButton, next.alias, host.icon('chevron-down'));
     sourceButton.setAttribute('aria-label', `Source: ${next.alias}. Choose another one`);
     try { localStorage.setItem(LAST_SOURCES, JSON.stringify([next.id, ...lastSources().filter(id => id !== next.id)].slice(0, 20))); } catch { /* Only for the order. */ }
-    const library = await host.api(`library?source=${encodeURIComponent(next.id)}`);
+    /** @type {any} */
+    let library;
+    try { library = await host.api(`library?source=${encodeURIComponent(next.id)}`); } catch (error) {
+      if (source === next) host.go(''); // Back to the choice, where it can be tried again.
+      throw error;
+    }
     if (source !== next) return;
+    opened = true;
     saved = library.saved;
     savedUrls = new Set(saved.map(post => post.url));
     pinned = library.pinned;
@@ -305,11 +316,12 @@ export default function start(host) {
     title.hidden = false;
     sourceButton.hidden = tabs.hidden = !chosen;
     manageButton.hidden = !sources.length;
-    form.hidden = !chosen || view !== 'posts';
+    form.hidden = !chosen || !opened || view !== 'posts';
     savedTools.hidden = !chosen || view !== 'saved' || !saved.length;
     [...tabs.children].forEach((tab, index) => { if ((view === 'saved') === (index === 1)) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current'); });
     showPinned();
     if (!chosen) { note.textContent = ''; showChoice(); return; }
+    if (!opened) { note.textContent = ''; grid.setCount(0, true); host.showLoading(message); return; }
     if (view === 'saved') dropUnsaved();
     grid.setCount(items().length, true);
     describe();
