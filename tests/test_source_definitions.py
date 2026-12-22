@@ -3,35 +3,45 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
 
 from tests.helpers import GALLERY_THUMB, KEYED_THUMB, SOURCES, definition
-from veil_media.source import SourceDefinition, load_source_definitions, normalize_search_tags
+from veil.core.errors import Problem
+from veil.tools.booru.definition import SourceDefinition, normalize_search_tags
+from veil.tools.booru.tool import BooruTool
 
 
-def test_no_remote_source_is_a_valid_configuration(tmp_path: Path) -> None:
-    path = tmp_path / "sources.json"
-    for content in ({}, {"local": {"alias": "Local Files"}}):
-        path.write_text(json.dumps(content), encoding="utf-8")
-        assert load_source_definitions(path) == {}
+def test_only_enabled_sources_are_used(booru: BooruTool) -> None:
+    off = SourceDefinition.from_dict(
+        "off",
+        {"alias": "Off", "source_url": "https://off.example/index.php",
+         "source_img_path": "https://off.example/images/", "enabled": False},
+    )  # fmt: skip
+    booru.sources.add([off])
+    assert set(booru.sources.clients) == {"gallery", "openapi", "keyed"}
 
 
-def test_all_configured_sources_load_and_disabled_ones_do_not(tmp_path: Path) -> None:
-    path = tmp_path / "sources.json"
-    path.write_text(
-        json.dumps({**SOURCES, "off": {**SOURCES["gallery"], "enabled": False}}), encoding="utf-8"
-    )
-    assert set(load_source_definitions(path)) == {"gallery", "openapi", "keyed"}
+def test_a_name_or_host_belongs_to_one_source_only(booru: BooruTool) -> None:
+    copy = SourceDefinition.from_dict("copy", {**SOURCES["gallery"], "alias": "Other name"})
+    with pytest.raises(Problem, match=r"gallery\.example"):
+        booru.sources.add([copy])
+    assert "copy" not in booru.sources.clients
 
 
-def test_duplicate_aliases_are_rejected(tmp_path: Path) -> None:
-    path = tmp_path / "sources.json"
-    path.write_text(json.dumps({"one": SOURCES["gallery"], "two": SOURCES["gallery"]}), encoding="utf-8")
-    with pytest.raises(ValueError, match="Duplicate source alias"):
-        load_source_definitions(path)
+def test_a_key_is_stored_encrypted_and_deleted_with_its_source(booru: BooruTool) -> None:
+    client = booru.sources.client("keyed")
+    assert client._api_credentials() == ("1234567", "test-key")
+    public = {source["id"]: source for source in booru.sources.public()}
+    assert public["keyed"]["has_key"] and not public["gallery"]["needs_key"]
+    assert "test-key" not in str(public)
+    for user_id, key in (("abc", "key"), ("1", ""), ("", "key"), ("1", "x" * 600)):
+        with pytest.raises(Problem):
+            booru.sources.set_credentials("keyed", user_id, key)
+    booru.sources.remove("keyed")
+    booru.sources.add([definition("keyed")])
+    assert booru.sources.client("keyed")._api_credentials() is None
 
 
 @pytest.mark.parametrize("name", ["keyed", "Keyed API", "KEYED.EXAMPLE"])

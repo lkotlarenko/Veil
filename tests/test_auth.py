@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from veil_media.security.auth import (
+from veil.security.auth import (
     SETUP_CODE_LIFETIME,
     LoginLimiter,
     OwnerPassword,
@@ -56,7 +56,7 @@ def test_the_hash_is_salted_and_private(tmp_path: Path) -> None:
 def test_without_a_password_nobody_gets_in(tmp_path: Path) -> None:
     assert not OwnerPassword(tmp_path).verify("")
     (tmp_path / "auth.json").write_text("{}", encoding="utf-8")
-    with pytest.raises(ValueError, match="--set-password"):
+    with pytest.raises(ValueError, match="damaged"):
         OwnerPassword(tmp_path)
 
 

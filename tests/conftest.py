@@ -5,20 +5,19 @@
 from __future__ import annotations
 
 import ipaddress
-import json
 import socket
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tests.helpers import EXAMPLE, PASSWORD, SOURCES, Browser, FakeWeb
-from veil_media.application import Application
-from veil_media.config import ConfigStore
-from veil_media.security.auth import OwnerPassword
-from veil_media.web import VeilServer
+from tests.helpers import PASSWORD, SOURCES, Browser, FakeWeb, definition
+from veil.app import Application
+from veil.core.folders import Folders
+from veil.tools.booru.tool import BooruTool
+from veil.tools.gallery.tool import GalleryTool
 
 
 def _is_loopback(host: object) -> bool:
@@ -37,7 +36,8 @@ def _block_network(monkeypatch: pytest.MonkeyPatch) -> None:
     real_getaddrinfo = socket.getaddrinfo
 
     def connect(self: socket.socket, address: Any) -> None:
-        if isinstance(address, tuple) and not _is_loopback(address[0]):
+        # Connecting a UDP socket sends nothing. Veil uses it to find its own address.
+        if self.type == socket.SOCK_STREAM and isinstance(address, tuple) and not _is_loopback(address[0]):
             raise AssertionError(f"Test tried to connect to {address[0]}")
         real_connect(self, address)
 
@@ -50,11 +50,10 @@ def _block_network(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
 
 
-@pytest.fixture
-def config_file(tmp_path: Path) -> Path:
-    path = tmp_path / "sources.json"
-    path.write_text(json.dumps(SOURCES), encoding="utf-8")
-    return path
+@pytest.fixture(autouse=True)
+def _private_key_store(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Never touch the real key store of the person who runs the tests."""
+    monkeypatch.setenv("VEIL_KEY_STORE", "file")
 
 
 @pytest.fixture
@@ -65,31 +64,71 @@ def web() -> Iterator[FakeWeb]:
 
 
 @pytest.fixture
-def veil(config_file: Path, tmp_path: Path, web: FakeWeb) -> Iterator[Application]:
+def folders(tmp_path: Path) -> Folders:
+    base = tmp_path / "veil"
+    return Folders(base / "data", base / "cache", base / "logs", base / "data")
+
+
+@pytest.fixture
+def veil(folders: Folders, web: FakeWeb, monkeypatch: pytest.MonkeyPatch) -> Iterator[Application]:
     """The app with the example sources. Its internet is the fake web."""
-    app = Application(
-        ConfigStore(config_file, EXAMPLE),
-        OwnerPassword(tmp_path / "data"),
-        tmp_path / "scratch",
-        outbound=web.client(),
-        announce=lambda code: None,
-        min_interval=0,
-    )
-    for client in app.registry.clients.values():
-        client.min_interval = 0
+    monkeypatch.setattr(BooruTool, "min_interval", 0.0)
+    monkeypatch.setattr("veil.tools.booru.client.KEYED_API_MIN_INTERVAL", 0.0)
+    app = Application(folders, outbound=web.client(), announce=lambda code: None)
+    sources = booru_of(app).sources
+    sources.add([definition(name) for name in SOURCES if name != "local"])
+    sources.set_credentials("keyed", SOURCES["keyed"]["user_id"], SOURCES["keyed"]["api_key"])
+    app.start()
     yield app
     app.close()
 
 
+def booru_of(app: Application) -> BooruTool:
+    tool = app.tools.tools["booru"]
+    assert isinstance(tool, BooruTool)
+    return tool
+
+
 @pytest.fixture
-def server(veil: Application) -> Iterator[Browser]:
-    running = VeilServer(("127.0.0.1", 0), veil)
-    thread = threading.Thread(target=running.serve_forever, kwargs={"poll_interval": 0.01})
-    thread.start()
-    yield Browser(running.policy.port)
-    running.shutdown()
-    running.server_close()
-    thread.join(5)
+def booru(veil: Application) -> BooruTool:
+    return booru_of(veil)
+
+
+@pytest.fixture
+def gallery(veil: Application, tmp_path: Path) -> GalleryTool:
+    """The gallery with an empty folder."""
+    tool = veil.tools.tools["gallery"]
+    assert isinstance(tool, GalleryTool)
+    (tmp_path / "media").mkdir()
+    tool.context.settings.set("folder", str(tmp_path / "media"))
+    return tool
+
+
+Serve = Callable[[Application], Browser]
+
+
+@pytest.fixture
+def serve() -> Iterator[Serve]:
+    """Run apps as real servers on free ports."""
+    running: list[tuple[Any, threading.Thread]] = []
+
+    def start(app: Application) -> Browser:
+        server = app.listen(0)
+        thread = threading.Thread(target=server.run)
+        thread.start()
+        running.append((server, thread))
+        return Browser(server.port)
+
+    yield start
+    for server, thread in running:
+        server.stop()
+        thread.join(10)
+        assert not thread.is_alive(), "the server did not stop"
+
+
+@pytest.fixture
+def server(veil: Application, serve: Serve) -> Browser:
+    return serve(veil)
 
 
 @pytest.fixture

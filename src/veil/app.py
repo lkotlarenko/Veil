@@ -1,0 +1,239 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Puts one running Veil together. There are no global variables."""
+
+from __future__ import annotations
+
+import logging
+import re
+import socket
+import threading
+import time
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Any
+
+from veil.core import jobs, settings
+from veil.core.contract import Tool, ToolRegistry
+from veil.core.database import Database
+from veil.core.errors import Problem
+from veil.core.events import EventBus
+from veil.core.folders import Folders
+from veil.core.jobs import JobEngine
+from veil.core.settings import Setting, Settings
+from veil.legacy import OldInstallation
+from veil.security import secrets, tls
+from veil.security.auth import LoginLimiter, OwnerPassword, SessionStore, SetupCode
+from veil.security.outbound import OutboundClient
+from veil.security.requests import RequestPolicy, is_loopback
+from veil.security.secrets import KeyKeeper, SecretStore
+from veil.security.tls import CertificateManager
+from veil.tools.booru.tool import BooruTool
+from veil.tools.gallery.tool import GalleryTool
+from veil.web import account, compat, system
+from veil.web.guard import Guard
+from veil.web.server import WebServer
+
+log = logging.getLogger("veil")
+
+# To add a tool, write it and name it here. Nothing else changes.
+TOOLS: tuple[type[Tool], ...] = (GalleryTool, BooruTool)
+SETTINGS = (Setting("network", "switch", "Network access", default=False),)
+LOOPBACK, EVERYWHERE = "127.0.0.1", "0.0.0.0"  # noqa: S104 - used only after an opt-in
+SETUP_LINK_PAUSE = 5.0
+_NAME = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
+
+
+def computer_names() -> list[str]:
+    """Return the names under which other devices may know this computer."""
+    name = socket.gethostname().split(".", 1)[0].lower()
+    return [name, f"{name}.local"] if _NAME.fullmatch(name) and name != "localhost" else []
+
+
+def network_address() -> str:
+    """Return this computer's address in the network. No data is sent."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.connect(("192.0.2.1", 9))
+            return str(probe.getsockname()[0])
+        except OSError:
+            return ""
+
+
+class Network:
+    """The switch that lets other devices in. It is off until the owner turns it on."""
+
+    def __init__(self, app: Application) -> None:
+        self._app = app
+        self._lock = threading.Lock()
+        # An address from the command line wins over the switch.
+        self.fixed_host = ""
+
+    @property
+    def allowed(self) -> bool:
+        if self.fixed_host:
+            return not is_loopback(self.fixed_host)
+        return self._app.owner.is_set and bool(self._app.settings.get("network"))
+
+    @property
+    def host(self) -> str:
+        return self.fixed_host or (EVERYWHERE if self.allowed else LOOPBACK)
+
+    def switch(self, enabled: bool) -> None:
+        with self._lock:
+            if self.fixed_host:
+                raise Problem("Network access was chosen when Veil was started and cannot be changed here.")
+            if enabled and not self._app.owner.is_set:
+                raise Problem("Choose an owner password first.")
+            before = self.allowed
+            self._app.settings.set("network", enabled)
+            try:
+                self._app.server.listen_on(self.host)
+            except Exception:
+                self._app.settings.set("network", before)
+                raise
+        self._app.events.wake_all()
+
+    def public(self) -> dict[str, Any]:
+        address = ""
+        if self.allowed:
+            everywhere = self.host in {EVERYWHERE, "::"}
+            address = network_address() if everywhere else self.host
+        shown = f"[{address}]" if ":" in address else address
+        return {
+            "enabled": self.allowed,
+            "can_change": not self.fixed_host,
+            "address": f"https://{shown}:{self._app.server.port}/" if address else "",
+        }
+
+
+class Application:
+    def __init__(
+        self,
+        folders: Folders,
+        *,
+        old: Path | None = None,
+        tools: Sequence[type[Tool]] = TOOLS,
+        outbound: OutboundClient | None = None,
+        keepers: list[KeyKeeper] | None = None,
+        announce: Callable[[str], None] = print,
+        open_browser: Callable[[str], None] | None = None,
+    ) -> None:
+        """Load everything. ``old`` is a folder that may hold files of version 0.10.0 or older.
+
+        With ``open_browser``, first-time setup opens by itself. Without it,
+        ``announce`` receives a code to type.
+        """
+        self.folders = folders.create()
+        self.database = Database(folders.data / "veil.db")
+        try:
+            self.database.migrate({
+                "secrets": secrets.MIGRATIONS,
+                "settings": settings.MIGRATIONS,
+                "jobs": jobs.MIGRATIONS,
+                **ToolRegistry.migrations(tools),
+            })  # fmt: skip
+            self.secrets = SecretStore(self.database, keepers or secrets.system_keepers(folders.data))
+            self.settings = Settings(self.database, self.secrets, "veil", SETTINGS)
+            self.events = EventBus()
+            self.jobs = JobEngine(self.database, self.events, folders.cache / "jobs")
+            before = OldInstallation(old, folders)
+            before.move_password()
+            self.owner = OwnerPassword(folders.data)
+            self.tools = ToolRegistry(
+                tools, self.database, self.secrets, self.jobs, outbound or OutboundClient()
+            )
+            self.notes = before.import_into(self)
+        except BaseException:
+            self.database.close()
+            raise
+        self.tls = CertificateManager(self.secrets, folders.data, computer_names)
+        self.limiter = LoginLimiter()
+        self.sessions = SessionStore(self.tools.new_state)
+        self.network = Network(self)
+        self.event_streams = 0
+        self._open_browser = open_browser
+        self._setup_opened = -SETUP_LINK_PAUSE
+        self._setup_lock = threading.Lock()
+        self.setup_code = SetupCode(self._show_setup_page if open_browser else announce)
+
+    # --- Web ---
+
+    def listen(self, port: int, host: str = "", names: Sequence[str] = ()) -> WebServer:
+        """Open the port. ``host`` is only for people who chose an address themselves."""
+        self.network.fixed_host = host
+        endpoints = [*system.ENDPOINTS, *account.ENDPOINTS, *system.tool_endpoints(self)]
+        if {"gallery", "booru"} <= set(self.tools.tools):
+            endpoints += compat.ENDPOINTS
+        self.server = WebServer(Guard(self, endpoints), self.tls, self.network.host, port)
+        try:
+            self.policy = RequestPolicy.build(self.server.port, names, self._is_own_name)
+        except BaseException:
+            self.server.close()
+            raise
+        self.server.before_stop = self.events.close
+        return self.server
+
+    def _is_own_name(self, name: str) -> bool:
+        """Names that only count together with a valid certificate."""
+        return name in computer_names() or tls.matches(name, self.tls.custom_names())
+
+    @property
+    def local_url(self) -> str:
+        host = self.network.host
+        host = LOOPBACK if host == EVERYWHERE else "[::1]" if host == "::" else host
+        if is_loopback(host.strip("[]")):
+            # Without a trusted certificate, HTTPS would start with a warning.
+            return f"http://{f'[{host}]' if ':' in host and '[' not in host else host}:{self.server.port}/"
+        return f"https://{f'[{host}]' if ':' in host else host}:{self.server.port}/"
+
+    # --- First start ---
+
+    @property
+    def opens_browser(self) -> bool:
+        return self._open_browser is not None
+
+    def _show_setup_page(self, code: str) -> None:
+        # The part after # is never sent over the network.
+        if self._open_browser is not None:
+            self._open_browser(f"{self.local_url}#setup={code}")
+
+    def open_setup(self) -> None:
+        """Open the setup page on this computer with a new one-time code."""
+        if not self.opens_browser:
+            raise Problem("Veil cannot open a browser here. Enter the code from the window where it runs.")
+        with self._setup_lock:
+            wait = self._setup_opened + SETUP_LINK_PAUSE - time.monotonic()
+            if wait > 0:
+                raise Problem("The setup page was just opened.", status=429, retry_after=wait)
+            self._setup_opened = time.monotonic()
+        self.setup_code.renew()
+
+    # --- Sessions ---
+
+    def end_session(self, session_id: str | None) -> bool:
+        """Log out one device, or all of them."""
+        found = True
+        if session_id is None:
+            self.sessions.end_all()
+        else:
+            found = self.sessions.end(session_id)
+        self.events.wake_all()
+        return found
+
+    def may_listen(self, exchange: Any) -> bool:
+        """Tell whether an open event stream may go on."""
+        session = exchange.session_or_none
+        allowed = is_loopback(exchange.address) or self.network.allowed
+        return allowed and session is not None and self.sessions.is_open(session.id)
+
+    # --- Life ---
+
+    def start(self) -> None:
+        self.jobs.start()
+
+    def close(self) -> None:
+        self.events.close()
+        self.jobs.close()
+        self.tools.close()
+        self.database.close()

@@ -7,7 +7,7 @@ powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%ROOT%setup.ps1
 set "RC=%ERRORLEVEL%"
 if not "%RC%"=="0" (
   echo.
-  echo Veil Media setup failed with exit code %RC%.
+  echo Veil could not be set up. The message above explains why.
   pause
 )
 exit /b %RC%

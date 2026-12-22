@@ -29,7 +29,7 @@ jobs:
       - run: ruff check --output-format github .
       - run: ruff format --check .
       - run: mypy
-      - run: for file in static/*.js; do node --input-type=module --check < "$file"; done
+      - run: for file in src/veil/web/static/*.js; do node --input-type=module --check < "$file"; done
       - run: bash -n run.sh debug.sh doctor.sh install.sh
 
   tests:
@@ -52,10 +52,13 @@ jobs:
       - run: python -m pip install --require-hashes -r requirements-dev.txt
       - run: python -m pytest
       - run: python release_pack.py
+      - name: Launcher sets everything up
+        if: runner.os != 'Windows'
+        run: ./install.sh && ./run.sh --version
       - name: Windows launchers
         if: runner.os == 'Windows'
         shell: cmd
-        run: call run.bat --help && call setup.bat
+        run: call setup.bat && call run.bat --version
 
   passed:
     name: CI passed

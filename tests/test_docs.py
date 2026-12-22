@@ -20,7 +20,7 @@ def test_relative_links_point_to_real_files(document: Path) -> None:
 
 def test_source_files_state_their_licence() -> None:
     files = [*ROOT.glob("*.py"), *ROOT.glob("*.sh"), *ROOT.glob("*.ps1"), *ROOT.glob("*.bat")]
-    for folder in ("veil_media", "tests", "static"):
+    for folder in ("src", "tests"):
         files += [
             path
             for path in (ROOT / folder).rglob("*")

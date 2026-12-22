@@ -7,7 +7,7 @@ powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%ROOT%run.ps1" 
 set "RC=%ERRORLEVEL%"
 if not "%RC%"=="0" (
   echo.
-  echo Veil Media stopped with exit code %RC%.
+  echo Veil has stopped. The message above explains why.
   pause
 )
 exit /b %RC%

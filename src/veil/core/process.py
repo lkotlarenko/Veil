@@ -1,0 +1,221 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The only place where Veil starts other programs."""
+
+from __future__ import annotations
+
+import os
+import signal
+import subprocess
+import sys
+import threading
+import time
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import IO, Any
+
+KILL_GRACE = 2.0
+MAX_OUTPUT = 1024 * 1024
+MAX_ARGUMENTS = 256
+# Everything else, such as API keys in variables, stays hidden from other programs.
+_PASSED_ON = (
+    "SYSTEMROOT",
+    "WINDIR",
+    "TEMP",
+    "TMP",
+    "TMPDIR",
+    "HOME",
+    "USERPROFILE",
+    "LOCALAPPDATA",
+    "APPDATA",
+)
+
+
+class ProcessError(RuntimeError):
+    """The program could not be started or did not finish. The message is for the user."""
+
+
+@dataclass(frozen=True)
+class ProcessResult:
+    code: int
+    output: bytes
+    errors: bytes
+    truncated: bool
+
+
+def find_binary(name: str) -> Path | None:
+    """Look for a program in the folders of PATH, and only there.
+
+    The system's own search also looks in the current folder on Windows, where a
+    planted file would be started.
+    """
+    if not name or Path(name).name != name:
+        raise ValueError("A program name must not contain a folder.")
+    file = f"{name}.exe" if sys.platform == "win32" else name
+    for entry in os.environ.get("PATH", os.defpath).split(os.pathsep):
+        folder = Path(entry)
+        if not entry or not folder.is_absolute():
+            continue
+        try:
+            found = (folder / file).resolve(strict=True)
+            if found.is_file() and os.access(found, os.X_OK):
+                # Keep the name: some programs act differently depending on it.
+                return folder / file
+        except OSError:
+            continue
+    return None
+
+
+def _check(binary: Path, options: Sequence[str], values: Sequence[str]) -> list[str]:
+    if not binary.is_absolute() or binary.suffix.lower() in {".bat", ".cmd"}:
+        raise ValueError("Programs need an absolute path and must not be batch files.")
+    for value in values:
+        if value.startswith(("-", "@")) or (sys.platform == "win32" and value.startswith("/")):
+            raise ValueError("This value could be mistaken for an option.")
+    command = [str(binary), *options, *values]
+    if len(command) > MAX_ARGUMENTS or any("\0" in part for part in command):
+        raise ValueError("Invalid arguments.")
+    return command
+
+
+class _Collector(threading.Thread):
+    """Reads everything a program writes and keeps the first part."""
+
+    def __init__(self, stream: IO[bytes], limit: int) -> None:
+        super().__init__(daemon=True)
+        self._stream = stream
+        self._limit = limit
+        self.data = bytearray()
+        self.truncated = False
+        self.start()
+
+    def run(self) -> None:
+        try:
+            while chunk := self._stream.read1(65536):  # type: ignore[attr-defined]
+                room = self._limit - len(self.data)
+                self.data += chunk[:room]
+                self.truncated |= len(chunk) > room
+        except (OSError, ValueError):
+            pass
+
+
+class RunningProcess:
+    """A program together with every program it starts."""
+
+    def __init__(
+        self,
+        command: list[str],
+        folder: Path | None,
+        environment: dict[str, str],
+        limit: int,
+        has_input: bool,
+    ) -> None:
+        options: dict[str, Any] = {}
+        if sys.platform == "win32":
+            from veil.core import windows
+
+            # Start paused, so that no child can escape before the group exists.
+            options["creationflags"] = windows.CREATE_SUSPENDED | subprocess.CREATE_NO_WINDOW
+        else:
+            options["start_new_session"] = True
+        try:
+            self._process = subprocess.Popen(  # noqa: S603 - a checked list, never a shell
+                command, cwd=folder, env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                stdin=subprocess.PIPE if has_input else subprocess.DEVNULL, close_fds=True, **options,
+            )  # fmt: skip
+        except OSError as exc:
+            raise ProcessError(f"{Path(command[0]).stem} could not be started.") from exc
+        self._stopping = threading.Lock()
+        if sys.platform == "win32":
+            try:
+                self._group = windows.ProcessGroup(self._process)
+            except OSError as exc:
+                self._process.kill()
+                raise ProcessError(f"{Path(command[0]).stem} could not be started safely.") from exc
+        assert self._process.stdout is not None and self._process.stderr is not None  # noqa: S101
+        self.output = _Collector(self._process.stdout, limit)
+        self.errors = _Collector(self._process.stderr, limit)
+
+    def send(self, data: bytes) -> None:
+        assert self._process.stdin is not None  # noqa: S101
+        try:
+            self._process.stdin.write(data)
+            self._process.stdin.close()
+        except OSError:
+            pass  # The program ended without reading its input.
+
+    def wait(self, seconds: float) -> int | None:
+        try:
+            return self._process.wait(max(0.0, seconds))
+        except subprocess.TimeoutExpired:
+            return None
+
+    def stop(self) -> None:
+        """End the program and all its children, politely first where possible."""
+        with self._stopping:
+            if sys.platform == "win32":
+                self._group.kill()
+                self._process.wait(KILL_GRACE)
+                return
+            # The group outlives its first program, so always signal the group.
+            for number in (signal.SIGTERM, signal.SIGKILL):
+                try:
+                    os.killpg(self._process.pid, number)
+                except (ProcessLookupError, PermissionError):
+                    break
+                if number == signal.SIGTERM:
+                    self.wait(KILL_GRACE)
+            self.wait(KILL_GRACE)
+
+    def close(self) -> None:
+        self.stop()
+        for collector in (self.output, self.errors):
+            collector.join(KILL_GRACE)
+        for stream in (self._process.stdin, self._process.stdout, self._process.stderr):
+            if stream is not None:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
+
+
+def run(
+    binary: Path,
+    options: Sequence[str] = (),
+    values: Sequence[str] = (),
+    *,
+    timeout: float,
+    folder: Path | None = None,
+    data: bytes | None = None,
+    environment: Mapping[str, str] | None = None,
+    max_output: int = MAX_OUTPUT,
+    on_start: Callable[[RunningProcess], None] | None = None,
+) -> ProcessResult:
+    """Run a program to its end.
+
+    ``options`` come from Veil's own code. ``values`` come from the user and are
+    refused if the program could take them for options. ``on_start`` receives the
+    process, so that another thread can stop it.
+    """
+    command = _check(binary, options, values)
+    passed = {name: os.environ[name] for name in _PASSED_ON if name in os.environ}
+    passed |= {"PATH": str(binary.parent), "LC_ALL": "C.UTF-8", **(environment or {})}
+    process = RunningProcess(command, folder, passed, max_output, data is not None)
+    try:
+        if on_start is not None:
+            on_start(process)
+        if data is not None:
+            threading.Thread(target=process.send, args=(data,), daemon=True).start()
+        end = time.monotonic() + timeout
+        code = process.wait(timeout)
+        if code is None:
+            raise ProcessError(f"{binary.stem} took too long and was stopped.")
+        for collector in (process.output, process.errors):
+            collector.join(max(0.1, min(KILL_GRACE, end - time.monotonic())))
+    finally:
+        process.close()
+    return ProcessResult(
+        code, bytes(process.output.data), bytes(process.errors.data),
+        process.output.truncated or process.errors.truncated,
+    )  # fmt: skip

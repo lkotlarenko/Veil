@@ -2,13 +2,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from __future__ import annotations
 
-import time
-
 import pytest
 
-from tests.helpers import Answer, FakeWeb
-from veil_media.application import Application
-from veil_media.discovery import BOORU_PROBE_MAX_IMAGE, discover_booru_source, normalize_booru_input
+from tests.helpers import Answer, FakeWeb, finish
+from veil.app import Application
+from veil.core.contract import Call
+from veil.core.jobs import SUCCEEDED
+from veil.tools.booru.discovery import BOORU_PROBE_MAX_IMAGE, discover_booru_source, normalize_booru_input
+from veil.tools.booru.tool import BooruTool
 
 THUMB = "https://thumbs.site.example/thumbnails/105/thumbnail_abcdef.jpg"
 LISTING = (
@@ -56,16 +57,14 @@ def test_a_site_inside_the_home_network_is_refused(web: FakeWeb) -> None:
     assert web.connections == []
 
 
-def test_sources_are_added_in_the_background(veil: Application, web: FakeWeb) -> None:
+def test_sources_are_added_in_the_background(veil: Application, booru: BooruTool, web: FakeWeb) -> None:
     web.pages["site.example"] = Answer(body=LISTING, headers={"Content-Type": "text/html"})
     web.pages["thumbs.site.example"] = Answer(body=b"\xff\xd8\xff", headers={"Content-Type": "image/jpeg"})
-    job_id = veil.source_jobs.start("me", ["https://site.example/", "https://offline.example/"])
-    deadline = time.monotonic() + 10
-    while not (snapshot := veil.source_jobs.snapshot(job_id, "me") or {}).get("done"):
-        assert time.monotonic() < deadline
-        time.sleep(0.01)
-    assert [result["status"] for result in snapshot["results"]] == ["valid", "failed"]
-    assert snapshot["added"] == 1
-    assert "site_example" in veil.registry.clients
-    assert "site_example" in veil.batches.sources, "new sources must work in downloads without a restart"
-    assert veil.source_jobs.snapshot(job_id, "someone-else") is None
+    urls = "https://site.example/\nhttps://offline.example/"
+    reply = booru.add_sources(Call({"urls": urls}))
+    assert isinstance(reply, dict)
+    job = finish(veil.jobs, reply["job"]["id"])
+    assert job.state == SUCCEEDED
+    assert [result["status"] for result in job.result["results"]] == ["valid", "failed"]
+    assert job.result["added"] == 1
+    assert "site_example" in booru.sources.clients

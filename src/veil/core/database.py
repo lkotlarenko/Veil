@@ -1,0 +1,126 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The SQLite database: numbered migrations, backups and short transactions."""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+import threading
+import time
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from veil.security.files import make_private, private_folder
+
+MAX_BACKUPS = 5
+BUSY_TIMEOUT = 5.0
+# One migration is a list of SQL statements. Released migrations never change.
+Migration = tuple[str, ...]
+
+
+class DatabaseError(RuntimeError):
+    """A problem that keeps Veil from starting. The message is for the user."""
+
+
+class Database:
+    """One connection, shared by all threads and guarded by a lock."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        private_folder(path.parent)
+        # Create the file ourselves, so that it is private from the first moment.
+        os.close(os.open(path, os.O_RDWR | os.O_CREAT, 0o600))
+        make_private(path)
+        self._lock = threading.RLock()
+        self._connection = sqlite3.connect(
+            path, timeout=BUSY_TIMEOUT, isolation_level=None, check_same_thread=False
+        )
+        self._connection.row_factory = sqlite3.Row
+        try:
+            for pragma in ("journal_mode = WAL", "synchronous = NORMAL", "foreign_keys = ON",
+                           "cache_size = -1024", "secure_delete = ON", "trusted_schema = OFF"):  # fmt: skip
+                self._connection.execute(f"PRAGMA {pragma}")
+            self._connection.execute(
+                "CREATE TABLE IF NOT EXISTS migrations (component TEXT, number INTEGER, applied_at REAL,"
+                " PRIMARY KEY (component, number))"
+            )
+        except sqlite3.DatabaseError as exc:
+            self._connection.close()
+            raise DatabaseError(
+                f"Veil's database is damaged. Restore a copy from {self._backup_folder}."
+            ) from exc
+
+    @property
+    def _backup_folder(self) -> Path:
+        return self.path.parent / "backups"
+
+    def read(self, sql: str, *values: Any) -> list[sqlite3.Row]:
+        with self._lock:
+            return self._connection.execute(sql, values).fetchall()
+
+    def write(self, sql: str, *values: Any) -> int:
+        """Run one statement and return the number of changed rows."""
+        with self._lock:
+            return self._connection.execute(sql, values).rowcount
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        """Run several statements completely or not at all. May be nested."""
+        with self._lock:
+            if self._connection.in_transaction:
+                yield
+                return
+            self._connection.execute("BEGIN IMMEDIATE")
+            try:
+                yield
+            except BaseException:
+                self._connection.execute("ROLLBACK")
+                raise
+            self._connection.execute("COMMIT")
+
+    def migrate(self, components: dict[str, Sequence[Migration]]) -> None:
+        """Bring all tables up to date. An existing database is backed up first."""
+        applied: dict[str, int] = {
+            row["component"]: row["newest"]
+            for row in self.read("SELECT component, MAX(number) AS newest FROM migrations GROUP BY component")
+        }
+        for component, migrations in components.items():
+            if applied.get(component, 0) > len(migrations):
+                raise DatabaseError(
+                    "Your data was saved by a newer version of Veil. Install the newest version again."
+                )
+        if not any(len(steps) > applied.get(name, 0) for name, steps in components.items()):
+            return
+        if applied:
+            self.backup("before-update")
+        with self.transaction():
+            for component, migrations in components.items():
+                for number, statements in enumerate(migrations, start=1):
+                    if number <= applied.get(component, 0):
+                        continue
+                    for statement in statements:
+                        self._connection.execute(statement)
+                    self.write("INSERT INTO migrations VALUES (?, ?, ?)", component, number, time.time())
+
+    def backup(self, reason: str) -> Path:
+        """Copy the database while it is in use. Only the newest copies are kept."""
+        folder = private_folder(self._backup_folder)
+        path = folder / f"veil-{datetime.now(UTC):%Y%m%d-%H%M%S-%f}-{reason}.db"
+        os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+        with self._lock:
+            target = sqlite3.connect(path)
+            try:
+                self._connection.backup(target)
+            finally:
+                target.close()
+        for old in sorted(folder.glob("veil-*.db"))[:-MAX_BACKUPS]:
+            old.unlink(missing_ok=True)
+        return path
+
+    def close(self) -> None:
+        with self._lock:
+            self._connection.close()

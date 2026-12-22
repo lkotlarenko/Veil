@@ -17,57 +17,44 @@ support are planned.
 
 ## Start
 
-You need Python 3.11 or newer. Nothing else is installed.
+You need Python 3.11 or newer. The first start needs the internet: Veil downloads the
+packages it uses into its own folder and checks them. Installers that contain everything
+are planned for 0.16.0.
 
-| System | Command |
+| System | Start |
 |---|---|
-| Linux, macOS | `./run.sh --open` |
-| Windows | `run.bat` |
+| Windows | Double-click `run.bat` |
+| Linux, macOS | Run `./run.sh` |
 
-Veil opens at `http://127.0.0.1:8765/`. On the first start, enter the code from the
-terminal and choose your owner password. Forgot it? Run `./run.sh --set-password`, or
-`run.bat --set-password` on Windows.
+Veil opens in your browser and asks you to choose an owner password. Forgot it? For now
+this needs a command: `./run.sh --set-password`, or `run.bat --set-password` on Windows.
 
 ## Use it from your phone or TV
 
-```bash
-./run.sh --lan
-```
+Open **settings** on the start page and turn on **Allow phones and computers in my
+network to open Veil**. Veil shows the address for your other devices.
 
-Veil prints the address for your other devices. **The connection is not encrypted.**
-Use this only in a home network you trust, and read
-[SECURITY.md](SECURITY.md#network-use-is-not-encrypted) first. You can see and log out
-devices under **devices & logout** on the start page.
+The connection is encrypted. Until a device trusts the certificate you can download in
+the same place, its browser shows a warning. [SECURITY.md](SECURITY.md#use-in-your-network)
+explains what it means. You can see and log out devices under **devices & logout**.
 
 ## Add an online source
 
 Choose **Add Booru** on the start page and paste one or more HTTPS addresses. Veil
-checks each site before saving it. You are responsible for following the rules of
+checks each site before saving it. If a site needs a user ID and an API key, enter them
+under **settings**. They are stored encrypted. You are responsible for following the rules of
 the sites you add and the law where you live.
 
 ## Show your own files
 
-The first start creates `sources.json`. Set a folder there, then restart
-Veil:
+Open **settings** and enter the folder with your pictures and videos. Veil never changes
+your files. All options are in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
-```json
-{
-  "local": {
-    "alias": "Local Files",
-    "local_path": "/absolute/path/to/media"
-  }
-}
-```
+## Update from an older version
 
-Veil never changes your files. All settings are in
-[docs/CONFIGURATION.md](docs/CONFIGURATION.md).
-
-## Upgrade from 0.9.x
-
-Copy your `sources.json` into the new folder. Your sources stay, including keyed
-ones. If a source used the site's post API without a key, add `"api": "dapi"` to it.
-
-Your old Local password becomes the owner password, and its plain text is deleted.
+Copy your old `sources.json` into the new folder before the first start. Veil takes over
+your sources, keys, folder and password once. It then removes the passwords and keys from
+the old file. After that, everything is changed inside Veil and the file is not used again.
 
 ## Documentation
 

@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from veil_media.media_types import safe_media_type
-from veil_media.security.paths import is_safe_relative, open_regular, resolve_inside
-from veil_media.security.redact import RedactingFormatter, redact
-from veil_media.security.requests import RequestPolicy
+from veil.core.media_types import safe_media_type
+from veil.security.paths import is_safe_relative, open_regular, resolve_inside
+from veil.security.redact import RedactingFormatter, redact
+from veil.security.requests import RequestPolicy
 
 
 @pytest.mark.parametrize(

@@ -15,7 +15,8 @@ from tests.helpers import (
     open_api_page,
     thumb_html,
 )
-from veil_media.source import DapiParser, ListingParser, SourceError
+from veil.tools.booru.definition import SourceError
+from veil.tools.booru.parsers import DapiParser, ListingParser
 
 
 def parse(source_id: str, html: str) -> ListingParser:

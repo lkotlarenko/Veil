@@ -7,8 +7,8 @@ in the repository that comes from someone else.
 
 ### Lucide 1.95.0
 
-The `archive`, `pin`, `repeat` and `star` icons in `static/index.html` and
-`static/app.js` come from [Lucide](https://lucide.dev). None of them is on
+The `archive`, `pin`, `repeat` and `star` icons in `index.html` and `app.js`
+of the page come from [Lucide](https://lucide.dev). None of them is on
 Lucide's list of icons derived from the Feather project.
 
 ```text
@@ -31,9 +31,30 @@ OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ## Not included
 
-- **Runtime packages:** none. Veil uses only the Python standard library.
+- **Runtime packages:** see the table. They are downloaded at the first start and are not
+  part of the repository or its release archive.
 - **Fonts:** none. The page asks for fonts already installed on the device.
 - **Favicon:** drawn for this project and covered by Veil's own licence.
-- **Developer tools:** pytest, mypy and Ruff (all MIT) are listed with hashes in
+- **Developer tools:** pytest, mypy and Ruff (all MIT) and what they need are listed with hashes in
   `requirements-dev.txt`. They are installed for development only and are never
   shipped with Veil.
+
+### Runtime packages
+
+`requirements.txt` fixes these versions and their hashes. Sizes are measured on Linux.
+
+| Package | Licence | Size | Why Veil needs it |
+|---|---|---|---|
+| Starlette 1.11.2 | BSD-3-Clause | 348 KB | Requests and answers for the web server |
+| Uvicorn 0.58.0 | BSD-3-Clause | 380 KB | Web server |
+| cryptography 51.0.1 | Apache-2.0 OR BSD-3-Clause | 16 MB | Certificates and encrypted secrets. Python has neither |
+| AnyIO 4.16.0 | MIT | 608 KB | Needed by Starlette |
+| h11 0.16.0 | MIT | 124 KB | Needed by Uvicorn |
+| Click 8.5.1 | BSD-3-Clause | 468 KB | Needed by Uvicorn |
+| idna 3.22 | BSD-3-Clause | 356 KB | Needed by AnyIO |
+| typing_extensions 4.16.0 | PSF-2.0 | 164 KB | Needed by AnyIO and Starlette before Python 3.15 |
+| CFFI 2.1.1 | MIT-0 | 760 KB | Needed by cryptography |
+| pycparser 3.12 | BSD-3-Clause | 256 KB | Needed by CFFI |
+
+The `cryptography` package contains OpenSSL (Apache-2.0). All of these licences are
+compatible with AGPL-3.0-or-later.

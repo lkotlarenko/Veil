@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Starts Veil on this computer only (http://127.0.0.1) and opens it in the browser.
-# Every argument is passed to app.py, for example: .\run.bat --port 9000 --no-open
+# Starts Veil and opens it in the browser. The first start sets everything up.
+# Every argument is passed on, for example: .\run.bat --port 9000 --no-open
 $ErrorActionPreference = 'Stop'
-$App = Join-Path $PSScriptRoot 'app.py'
+$App = Join-Path $PSScriptRoot 'bootstrap.py'
 
 $python = $null
 foreach ($candidate in @(@('py', '-3'), @('python'), @('python3'))) {
@@ -21,5 +21,5 @@ if ($null -eq $python) {
     exit 1
 }
 
-& $python @prefix $App --open @args
+& $python @prefix $App @args
 exit $LASTEXITCODE

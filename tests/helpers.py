@@ -7,18 +7,21 @@ from __future__ import annotations
 import http.client
 import json
 import socket
+import ssl
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from email.message import Message
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from veil_media.security.outbound import OutboundClient
-from veil_media.source import SourceClient, SourceDefinition
+from veil.core.jobs import UNFINISHED, Job, JobEngine
+from veil.security.outbound import OutboundClient
+from veil.tools.booru.client import SourceClient
+from veil.tools.booru.definition import SourceDefinition
 
-EXAMPLE = Path(__file__).resolve().parents[1] / "sources.example.json"
 PASSWORD = "correct-horse-ümlaut"
 PUBLIC_IP = "93.184.215.14"
 
@@ -57,7 +60,7 @@ def definition(source_id: str) -> SourceDefinition:
 
 
 def make_client(source_id: str) -> SourceClient:
-    client = SourceClient(definition(source_id), min_interval=0)
+    client = SourceClient(definition(source_id), min_interval=0, credentials=lambda: ("1234567", "test-key"))
     client.min_interval = 0
     return client
 
@@ -165,7 +168,7 @@ class FakeWeb:
 @dataclass
 class Reply:
     status: int
-    headers: dict[str, str]
+    headers: Message  # Finds names in any case, like a browser.
     body: bytes
 
     @property
@@ -178,8 +181,10 @@ class Reply:
 class Browser:
     """Talks to Veil like its own page does: with Origin, cookie and CSRF token."""
 
-    def __init__(self, port: int) -> None:
+    def __init__(self, port: int, tls: ssl.SSLContext | None = None, host: str = "127.0.0.1") -> None:
         self.port = port
+        self.tls = tls
+        self.host = host
         self.cookie = ""
         self.csrf = ""
 
@@ -189,12 +194,16 @@ class Browser:
         sent: dict[str, str | None] = {"Cookie": self.cookie or None}
         if method == "POST":
             sent |= {
-                "Origin": f"http://127.0.0.1:{self.port}",
+                "Origin": f"{'https' if self.tls else 'http'}://{self.host}:{self.port}",
                 "Content-Type": "application/json",
                 "X-Veil-CSRF": self.csrf or None,
             }
         sent |= headers or {}
-        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        connection = (
+            http.client.HTTPSConnection(self.host, self.port, timeout=10, context=self.tls)
+            if self.tls
+            else http.client.HTTPConnection(self.host, self.port, timeout=10)
+        )
         connection.request(
             method,
             path,
@@ -202,7 +211,7 @@ class Browser:
             {name: value for name, value in sent.items() if value is not None},
         )
         response = connection.getresponse()
-        reply = Reply(response.status, dict(response.getheaders()), response.read())
+        reply = Reply(response.status, response.headers, response.read())
         connection.close()
         if cookie := reply.headers.get("Set-Cookie"):
             self.cookie = cookie.split(";", 1)[0]
@@ -220,3 +229,22 @@ class Browser:
         reply = self.post("/api/login", {"password": password})
         self.csrf = reply.json.get("csrf", "")
         return reply
+
+
+def wait_for(ready: Callable[[], object], seconds: float = 15) -> None:
+    deadline = time.monotonic() + seconds
+    while not ready():
+        assert time.monotonic() < deadline, "waited too long"
+        time.sleep(0.005)
+
+
+def finish(engine: JobEngine, job_id: str) -> Job:
+    """Wait for the end of a job."""
+
+    def current() -> Job:
+        job = engine.get(job_id)
+        assert job is not None
+        return job
+
+    wait_for(lambda: current().state not in UNFINISHED and job_id not in engine._running)
+    return current()

@@ -13,10 +13,9 @@ import gzip
 import hashlib
 import io
 import re
+import sys
 import tarfile
 from pathlib import Path
-
-from veil_media import __version__
 
 ROOT = Path(__file__).resolve().parent
 
@@ -34,31 +33,35 @@ ALLOWED_FILES = (
     "SECURITY.md",
     "THIRD_PARTY_NOTICES.md",
     "app.py",
+    "bootstrap.py",
     "debug.sh",
     "doctor.sh",
     "install.sh",
     "pyproject.toml",
     "release_pack.py",
     "requirements-dev.txt",
+    "requirements.txt",
     "run.bat",
     "run.ps1",
     "run.sh",
     "setup.bat",
     "setup.ps1",
-    "sources.example.json",
 )
 # Folder -> file types that may be packaged from it, including subfolders.
 ALLOWED_TREES = {
     ".github": {".md", ".yml"},
     "docs": {".md"},
-    "static": {".css", ".html", ".js", ".svg", ".webmanifest"},
+    "src": {".css", ".html", ".js", ".py", ".svg", ".webmanifest"},
     "tests": {".py"},
-    "veil_media": {".py"},
 }
 EXECUTABLE_SUFFIXES = {".sh"}
+
+sys.path.insert(0, str(ROOT / "src"))
+from veil import __version__  # noqa: E402 - needs the path above
+
 # Second line of defence, in case someone adds a private file to the lists above.
 FORBIDDEN_NAME = re.compile(
-    r"^(\.env.*|sources\.json.*|auth\.json.*|local\.(path|password)|.*\.(pem|key|p12|pfx|log|tmp))$",
+    r"^(\.env.*|sources\.json.*|auth\.json.*|local\.(path|password)|.*\.(pem|key|p12|pfx|log|tmp|db|db-wal|db-shm))$",
     re.IGNORECASE,
 )
 

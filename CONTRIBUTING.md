@@ -15,6 +15,9 @@ pip install --require-hashes -r requirements-dev.txt
 
 On Windows, activate with `.venv\Scripts\activate`.
 
+To start your working copy, use `python app.py`. To add a tool, read
+[How to add a tool](ARCHITECTURE.md#how-to-add-a-tool).
+
 ## Check your change
 
 `./doctor.sh` runs everything CI runs. The single steps are:
@@ -23,7 +26,7 @@ On Windows, activate with `.venv\Scripts\activate`.
 ruff check . && ruff format --check .
 mypy
 pytest
-for file in static/*.js; do node --input-type=module --check < "$file"; done
+for file in src/veil/web/static/*.js; do node --input-type=module --check < "$file"; done
 ```
 
 - Start a bug fix with a test that fails.

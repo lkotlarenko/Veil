@@ -5,13 +5,13 @@ from it. The owner password is only used by your own copy of Veil.
 
 ## What stays on your computer
 
-- `sources.json` holds your sources, optional API keys and local folder. Git
-  ignores it and the release packer refuses to include it.
-- A hash of your owner password is kept in your user settings folder.
+- A database in your user folder holds your sources, settings and background jobs. API
+  keys and private keys in it are encrypted.
+- A hash of your owner password is kept in the same folder.
 - The address and browser type of logged-in devices are kept in memory only.
 - Your own media files are read, never changed or uploaded.
-- ZIP files you request are kept in a temporary folder for up to 6 hours, or until
-  Veil stops.
+- ZIP files you request are kept in a private folder for up to 6 hours.
+- The certificate you can download contains no personal data.
 
 ## What stays in your browser
 

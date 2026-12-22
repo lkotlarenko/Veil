@@ -1,0 +1,260 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Checks every request before a route sees it, and protects every answer."""
+
+from __future__ import annotations
+
+import json
+import logging
+import secrets
+import time
+import urllib.parse
+from collections.abc import Sequence
+from http.cookies import CookieError, SimpleCookie
+from typing import TYPE_CHECKING, Any
+
+import anyio
+import anyio.to_thread
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.requests import ClientDisconnect, Request
+from starlette.responses import Response
+from starlette.routing import Match, Route
+from starlette.types import Message, Receive, Scope, Send
+
+from veil.core.contract import FileReply, Reply, StreamReply
+from veil.core.errors import Problem
+from veil.security.redact import redact
+from veil.security.requests import is_loopback
+from veil.web.exchange import Endpoint, Exchange, StreamInterruptedError, file_response, stream_response
+from veil.web.pages import page_response
+
+if TYPE_CHECKING:
+    from veil.app import Application
+
+log = logging.getLogger("veil")
+
+MAX_THREADS = 24
+COOKIE_AGE = 7 * 24 * 3600
+DATA_POLICY = "default-src 'none'; frame-ancestors 'none'"
+PROTECTION = {
+    "content-security-policy": DATA_POLICY,
+    "x-content-type-options": "nosniff",
+    "x-frame-options": "DENY",
+    "referrer-policy": "no-referrer",
+    "cross-origin-opener-policy": "same-origin",
+    "cross-origin-resource-policy": "same-origin",
+    "permissions-policy": "camera=(), microphone=(), geolocation=(), usb=(), fullscreen=(self)",
+}
+
+
+def json_response(payload: dict[str, Any], status: int = 200) -> Response:
+    body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8", "replace")
+    return Response(body, status, {"cache-control": "no-store"}, media_type="application/json; charset=utf-8")
+
+
+class Guard:
+    """The ASGI application. A route is closed to strangers unless it says otherwise."""
+
+    def __init__(self, app: Application, endpoints: Sequence[Endpoint]) -> None:
+        self._app = app
+        self._threads = anyio.CapacityLimiter(MAX_THREADS)
+        self._routes = [
+            (Route(endpoint.path, lambda request: Response(), methods=[endpoint.method]), endpoint)
+            for endpoint in endpoints
+        ]
+        paths = [(endpoint.method, endpoint.path) for endpoint in endpoints]
+        if len(set(paths)) != len(paths):
+            raise ValueError("Two routes have the same address.")
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            return
+        request = Request(scope, receive)
+        exchange = Exchange(
+            app=self._app, method=scope["method"], path=scope["path"], address=str(scope["client"][0]),
+            secure=scope["scheme"] == "https", headers=request.headers,
+        )  # fmt: skip
+        started = False
+        begin = time.perf_counter()
+
+        async def protected(message: Message) -> None:
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+                self._protect(MutableHeaders(scope=message), exchange)
+                # Without the query and the address of the device: both are private.
+                log.debug(
+                    "%s %s %s %.0f ms",
+                    exchange.method, exchange.path, message["status"], (time.perf_counter() - begin) * 1000,
+                )  # fmt: skip
+            await send(message)
+
+        try:
+            try:
+                response = await self._answer(request, exchange)
+            except Exception as exc:
+                response = self._explain(exc, exchange)
+                await self._finish_reading(request)
+            await response(scope, receive, protected)
+        except (ClientDisconnect, StreamInterruptedError):
+            raise
+        except Exception:
+            log.exception("An answer failed")
+            if started:
+                raise
+            await json_response({"ok": False, "error": _UNEXPECTED}, 500)(scope, receive, protected)
+
+    # --- Answers ---
+
+    def _cookie_name(self, secure: bool) -> str:
+        # Cookies ignore the port, so two Veils on one computer need two names. The prefix
+        # makes the browser refuse a cookie that was not set over HTTPS by this address.
+        return f"{'__Host-' if secure else ''}veil_session_{self._app.policy.port}"
+
+    def _protect(self, headers: MutableHeaders, exchange: Exchange) -> None:
+        for name, value in PROTECTION.items():
+            headers.setdefault(name, value)
+        cookie, age = (exchange.new_cookie, COOKIE_AGE) if not exchange.forget_cookie else ("", 0)
+        if cookie or exchange.forget_cookie:
+            secure = "; Secure" if exchange.secure else ""
+            headers.append(
+                "set-cookie",
+                f"{self._cookie_name(exchange.secure)}={cookie}; Path=/; Max-Age={age}; HttpOnly;"
+                f" SameSite=Strict{secure}",
+            )
+
+    @staticmethod
+    def _explain(exc: Exception, exchange: Exchange) -> Response:
+        """Turn every error into an answer that contains no internals."""
+        if isinstance(exc, Problem):
+            payload: dict[str, Any] = {"ok": False, "error": redact(exc)}
+            if exc.code:
+                payload["code"] = exc.code
+            response = json_response(payload, exc.status)
+            if exc.retry_after:
+                response.headers["retry-after"] = str(max(1, round(exc.retry_after + 0.5)))
+            return response
+        if not isinstance(exc, ClientDisconnect):
+            log.error("%s %s failed", exchange.method, exchange.path, exc_info=exc)
+        return json_response({"ok": False, "error": _UNEXPECTED}, 500)
+
+    @staticmethod
+    async def _finish_reading(request: Request) -> None:
+        """Read a small body before refusing it. Otherwise the browser may miss the answer."""
+        length = request.headers.get("content-length", "")
+        if length.isascii() and length.isdigit() and len(length) < 6:
+            try:
+                await request.body()
+            except (ClientDisconnect, RuntimeError):
+                pass
+
+    # --- Checks ---
+
+    async def _answer(self, request: Request, exchange: Exchange) -> Response:
+        app, headers, local = self._app, request.headers, str(request.scope["server"][0])
+        hosts = headers.getlist("host")
+        here = is_loopback(exchange.address) and is_loopback(local)
+        # Someone who typed the address without https:// is only sent to the encrypted one.
+        encrypted = exchange.secure or not here
+        if len(hosts) != 1 or not app.policy.allows_host(hosts[0], local, secure=encrypted):
+            raise Problem("This address does not belong to Veil.", status=403, code="wrong_host")
+        if not here and not app.network.allowed:
+            raise Problem("Network access is switched off.", status=403, code="network_off")
+        if exchange.method not in {"GET", "POST"}:
+            raise Problem("This is not supported.", status=501)
+        if encrypted and not exchange.secure:
+            if exchange.method != "GET":
+                raise Problem("Open Veil with https://.", status=403, code="not_encrypted")
+            query = request.scope["query_string"].decode("ascii", "replace")
+            target = request.scope["raw_path"].decode("ascii", "replace") + (f"?{query}" if query else "")
+            address = f"https://{hosts[0]}/{target.lstrip('/')}"
+            return Response(status_code=307, headers={"location": address, "cache-control": "no-store"})
+        if not exchange.path.startswith("/api/"):
+            if exchange.method != "GET":
+                raise Problem("Not found.", status=404)
+            return page_response(exchange.path, request.scope["query_string"].decode("ascii", "replace"))
+        return await self._answer_api(request, exchange)
+
+    def _find(self, scope: Scope) -> tuple[Endpoint | None, dict[str, str]]:
+        for route, endpoint in self._routes:
+            match, found = route.matches(scope)
+            if match is Match.FULL:
+                return endpoint, found["path_params"]
+        return None, {}
+
+    async def _answer_api(self, request: Request, exchange: Exchange) -> Response:
+        headers = request.headers
+        if exchange.method == "GET" and headers.get("sec-fetch-site", "none") not in {"same-origin", "none"}:
+            raise _foreign()
+        endpoint, exchange.params = self._find(request.scope)
+        public = endpoint is not None and endpoint.public
+        exchange.session_or_none, exchange.new_cookie = self._app.sessions.use(
+            self._cookie(headers, exchange.secure)
+        )
+        if exchange.method == "POST":
+            if not self._app.policy.allows_origin(
+                headers.get("origin"), headers.get("host"), secure=exchange.secure
+            ):
+                raise _foreign()
+            if headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+                raise Problem("Veil could not read this request.", status=415)
+        if not public:
+            session = exchange.session  # Raises if nobody is logged in.
+            if exchange.method == "POST":
+                given = headers.get("x-veil-csrf", "").encode("utf-8", "replace")
+                if not secrets.compare_digest(given, session.csrf.encode("ascii")):
+                    raise Problem("Please reload the page.", status=403, code="csrf")
+        if endpoint is None:
+            raise Problem("Not found.", status=404)
+        if exchange.method == "POST":
+            exchange.data = await self._read_json(request, endpoint.max_body)
+        else:
+            query = request.scope["query_string"].decode("ascii", "replace")
+            try:
+                values = urllib.parse.parse_qs(query, max_num_fields=20)
+            except ValueError:
+                raise Problem("Veil could not read this request.") from None
+            exchange.data = {key: value[0] for key, value in values.items()}
+        handler = endpoint.handler
+        return await anyio.to_thread.run_sync(
+            lambda: self._respond(handler(exchange), exchange), limiter=self._threads
+        )
+
+    def _cookie(self, headers: Headers, secure: bool) -> str:
+        try:
+            cookie = SimpleCookie(headers.get("cookie", "")).get(self._cookie_name(secure))
+        except CookieError:
+            return ""
+        return cookie.value if cookie else ""
+
+    @staticmethod
+    async def _read_json(request: Request, limit: int) -> dict[str, Any]:
+        length = request.headers.get("content-length", "")
+        if "transfer-encoding" in request.headers or not length.isascii() or not length.isdigit():
+            raise Problem("Veil could not read this request.", status=411)
+        if len(length) > 12 or int(length) > limit:
+            raise Problem("This is too much at once. Choose fewer items.", status=413)
+        try:
+            payload = json.loads(await request.body() or b"{}")
+        except (ValueError, RecursionError):
+            raise Problem("Veil could not read this request.") from None
+        if not isinstance(payload, dict):
+            raise Problem("Veil could not read this request.")
+        return payload
+
+    @staticmethod
+    def _respond(reply: Reply | Response, exchange: Exchange) -> Response:
+        if isinstance(reply, Response):
+            return reply
+        if isinstance(reply, FileReply):
+            return file_response(reply, exchange.byte_range)
+        if isinstance(reply, StreamReply):
+            return stream_response(reply)
+        return json_response({"ok": True, **reply})
+
+
+_UNEXPECTED = "Something went wrong in Veil. Please try again."
+
+
+def _foreign() -> Problem:
+    return Problem("The request came from another website.", status=403, code="wrong_origin")

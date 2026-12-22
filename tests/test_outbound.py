@@ -19,8 +19,8 @@ from pathlib import Path
 import pytest
 
 from tests.helpers import PUBLIC_IP, Answer, FakeWeb
-from veil_media.security import outbound
-from veil_media.security.outbound import OutboundClient, OutboundError, OutboundResponse, is_public_address
+from veil.security import outbound
+from veil.security.outbound import OutboundClient, OutboundError, OutboundResponse, is_public_address
 
 
 def fetch(web: FakeWeb, url: str, *, max_bytes: int = 10_000, total: float = 5.0) -> OutboundResponse:

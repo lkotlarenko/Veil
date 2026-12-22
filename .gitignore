@@ -12,6 +12,8 @@ local.password
 *.p12
 *.pfx
 .state/
+veil.db*
+vault.key
 .claude/settings.local.json
 
 # --- Python ---

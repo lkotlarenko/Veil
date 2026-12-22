@@ -13,10 +13,12 @@ from pathlib import Path
 import pytest
 
 from tests.helpers import GALLERY_THUMB, PASSWORD, Answer, Browser, FakeWeb, open_api_page
-from veil_media import __version__
-from veil_media import web as web_module
-from veil_media.application import Application
-from veil_media.web import Handler
+from veil import __version__
+from veil.app import Application
+from veil.tools.gallery.tool import GalleryTool
+from veil.web import account, compat, system
+from veil.web import server as server_module
+from veil.web.exchange import Endpoint, content_disposition
 
 IMAGE = "https://img.gallery.example/gallery//images/105/a.jpg"
 MEDIA = f"/api/media?source=gallery&url={IMAGE}"
@@ -24,6 +26,18 @@ JPEG = {"Content-Type": "image/jpeg"}
 
 
 # --- Login and sessions ---
+
+
+def endpoints(veil: Application, method: str) -> list[Endpoint]:
+    everything = [*system.ENDPOINTS, *account.ENDPOINTS, *compat.ENDPOINTS, *system.tool_endpoints(veil)]
+    return [item for item in everything if item.method == method and not item.public]
+
+
+def test_only_these_routes_are_open_to_strangers(veil: Application) -> None:
+    everything = [*system.ENDPOINTS, *account.ENDPOINTS, *compat.ENDPOINTS, *system.tool_endpoints(veil)]
+    assert {item.path for item in everything if item.public} == {
+        "/api/health", "/api/session", "/api/setup", "/api/setup/link", "/api/login",
+    }  # fmt: skip
 
 
 def test_first_setup_needs_the_code_from_the_terminal(veil: Application, server: Browser) -> None:
@@ -40,18 +54,18 @@ def test_first_setup_needs_the_code_from_the_terminal(veil: Application, server:
     assert veil.owner.verify(PASSWORD)
 
 
-def test_every_api_route_needs_a_session(browser: Browser) -> None:
+def test_every_api_route_needs_a_session(veil: Application, browser: Browser) -> None:
     stranger = Browser(browser.port)
-    for path in Handler.GET_ROUTES:
-        assert stranger.get(path).status == 401, path
-    for path in Handler.POST_ROUTES:
-        assert stranger.post(path, {}).status == 401, path
+    for endpoint in endpoints(veil, "GET"):
+        assert stranger.get(endpoint.path).status == 401, endpoint.path
+    for endpoint in endpoints(veil, "POST"):
+        assert stranger.post(endpoint.path, {}).status == 401, endpoint.path
     assert stranger.get("/api/local/media/x").status == 401
     assert stranger.get("/api/unknown").status == 401
 
 
-def test_every_change_needs_the_csrf_token(browser: Browser) -> None:
-    for path in Handler.POST_ROUTES:
+def test_every_change_needs_the_csrf_token(veil: Application, browser: Browser) -> None:
+    for path in [endpoint.path for endpoint in endpoints(veil, "POST")]:
         for token in (None, "", "wrong", "ümlaut".encode().decode("latin-1")):
             assert browser.send("POST", path, {}, {"X-Veil-CSRF": token}).status == 403, path
 
@@ -166,7 +180,8 @@ def test_public_source_list_has_no_credentials_or_paths(browser: Browser, tmp_pa
 
 def test_bad_requests_get_a_short_answer(browser: Browser) -> None:
     assert browser.send("POST", "/api/search", None, {"Content-Length": "99999999"}).status == 413
-    assert browser.send("POST", "/api/search", None, {"Content-Length": "x"}).status == 411
+    assert browser.send("POST", "/api/search", None, {"Content-Length": "x"}).status == 400
+    assert browser.send("POST", "/api/search", None, {"Transfer-Encoding": "chunked"}).status == 411
     assert browser.send("PUT", "/api/search").status == 501
     assert browser.post("/api/search", {"source": "missing"}).status == 400
 
@@ -177,7 +192,7 @@ def test_sources_can_be_removed_even_after_using_them(
     web.pages["open.example"] = lambda seen: Answer(body=open_api_page(seen.path, 5))
     assert len(browser.post("/api/search", {"source": "openapi", "tags": "cat"}).json["items"]) == 5
     assert browser.post("/api/sources/remove", {"id": "openapi"}).status == 200
-    assert "openapi" not in veil.registry.clients
+    assert "openapi" not in veil.tools.tools["booru"].sources.clients  # type: ignore[attr-defined]
     assert browser.get("/api/state").status == 200
 
 
@@ -247,12 +262,10 @@ def test_media_redirects_stay_inside_the_source(browser: Browser, web: FakeWeb) 
 
 
 @pytest.fixture
-def media(veil: Application, browser: Browser, tmp_path: Path) -> Path:
+def media(gallery: GalleryTool, browser: Browser, tmp_path: Path) -> Path:
     folder = tmp_path / "media"
-    folder.mkdir()
     (folder / "clip ä.mp4").write_bytes(b"0123456789")
     (tmp_path / "outside.jpg").write_bytes(b"outside")
-    veil.config.update(lambda raw: {**raw, "local": {"local_path": str(folder)}}, lambda: None)
     return folder
 
 
@@ -269,7 +282,7 @@ def test_local_files_are_served_with_ranges(browser: Browser, media: Path) -> No
         "filename*=UTF-8''clip%20%C3%A4.mp4"
         in browser.get(item["download_url"]).headers["Content-Disposition"]
     )
-    assert browser.get("/api/local/media/unknown").status == 404
+    assert browser.get("/api/tools/gallery/media/unknown").status == 404
 
 
 def test_saved_local_files_cannot_leave_the_folder(browser: Browser, media: Path) -> None:
@@ -313,7 +326,7 @@ def test_large_lists_of_saved_items_are_accepted(browser: Browser) -> None:
 
 
 def test_download_names_are_safe_in_headers() -> None:
-    header = Handler._content_disposition("video \N{CRAB}\r\nX: y.mp4")
+    header = content_disposition("video \N{CRAB}\r\nX: y.mp4")
     assert header.isascii()
     assert "\r" not in header
     assert 'filename="video _X: y.mp4"' in header
@@ -332,7 +345,7 @@ def closed_by_server(connection: socket.socket) -> bool:
 
 
 def test_slow_requests_are_cut_off(server: Browser, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(web_module, "READ_DEADLINE", 0.4)
+    monkeypatch.setattr(server_module, "READ_DEADLINE", 0.4)
     with socket.create_connection(("127.0.0.1", server.port)) as connection:
         stop = threading.Event()
 
@@ -353,7 +366,7 @@ def test_slow_requests_are_cut_off(server: Browser, monkeypatch: pytest.MonkeyPa
 
 
 def test_the_number_of_connections_is_limited(server: Browser, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(web_module, "MAX_CONNECTIONS", 5)
+    monkeypatch.setattr(server_module, "MAX_CONNECTIONS", 5)
     address = ("127.0.0.1", server.port)
     waiting = [socket.create_connection(address) for _ in range(5)]
     time.sleep(0.2)

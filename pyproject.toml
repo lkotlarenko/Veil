@@ -11,8 +11,13 @@ license = "AGPL-3.0-or-later"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 authors = [{ name = "Elly (lkotlarenko)" }]
 dynamic = ["version"]
-# Veil has no runtime dependencies outside the Python standard library.
-dependencies = []
+# Reasons, licences and sizes are in THIRD_PARTY_NOTICES.md.
+# requirements.txt locks them with hashes. Regenerate it with:
+#   uv pip compile --universal --generate-hashes --python-version 3.11 -o requirements.txt pyproject.toml
+dependencies = ["cryptography>=45", "starlette>=1", "uvicorn>=0.40"]
+
+[project.scripts]
+veil = "veil.__main__:main"
 
 [project.urls]
 Source = "https://github.com/lkotlarenko/Veil"
@@ -23,13 +28,15 @@ Security = "https://github.com/lkotlarenko/Veil/security/policy"
 #   uv pip compile --group dev --universal --generate-hashes --python-version 3.11 -o requirements-dev.txt pyproject.toml
 dev = ["mypy", "pytest", "ruff"]
 
-[tool.setuptools]
-packages = ["veil_media"]
-py-modules = ["app"]
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+veil = ["web/static/**"]
 
 [tool.setuptools.dynamic]
 # The only place the version is written.
-version = { attr = "veil_media.__version__" }
+version = { attr = "veil.__version__" }
 
 [tool.ruff]
 line-length = 110
@@ -49,10 +56,12 @@ ignore = [
 [tool.mypy]
 python_version = "3.11"
 strict = true
-files = ["app.py", "release_pack.py", "veil_media", "tests"]
+files = ["app.py", "bootstrap.py", "release_pack.py", "src/veil", "tests"]
+mypy_path = "src"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src", "."]
 addopts = "-ra --strict-markers --strict-config"
 filterwarnings = ["error"]
 xfail_strict = true

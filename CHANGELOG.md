@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.11.0 — New core
+
+Veil no longer needs a terminal for setup, settings or network access, and traffic to
+other devices is encrypted. **Copy your old `sources.json` into the new folder before the
+first start.** Everything in it is taken over once.
+
+### Security
+- Other devices always use HTTPS, with a certificate Veil makes and renews itself.
+- API keys and private keys are encrypted. The key is kept by Windows, the macOS Keychain
+  or the Linux Secret Service, or in a file only you can read.
+- Passwords and API keys are removed from `sources.json` and its backups after the import.
+- Packages are fixed by version and hash.
+
+### Added
+- The first start opens the setup page by itself. There is no code to type.
+- **Settings** on the start page: folder, name, API keys, network access and certificate.
+- Downloads continue after a restart of Veil.
+- If the usual port is taken, Veil uses the next free one. Starting Veil twice opens the
+  one that is already running.
+- The launchers download the packages Veil needs into its own folder.
+- For developers: a contract for tools, a job engine, live events and a database with
+  numbered updates and backups. See [ARCHITECTURE.md](ARCHITECTURE.md).
+
+### Changed
+- Settings and sources are kept in a database in your user folder. `sources.json` is only
+  read once.
+- Downloads belong to Veil instead of one browser, so all your logged-in devices share them.
+- Long lists are sent once instead of again with every update.
+- Starting takes about 0.25 seconds longer and Veil uses about 17 MB more memory. Idle,
+  it now does nothing at all.
+
+### Removed
+- `sources.example.json`.
+
 ## 0.10.0 — Secure base
 
 This release makes it possible to use Veil from other devices in a trusted network.

@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Where Veil keeps its files on each system."""
+
+from __future__ import annotations
+
+import os
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+from veil.security.files import private_folder
+
+
+@dataclass(frozen=True)
+class Folders:
+    """All folders are private to the user.
+
+    ``data`` must be kept: database, certificates and backups. ``cache`` can be
+    deleted at any time. ``before`` is where 0.10.0 kept the password.
+    """
+
+    data: Path
+    cache: Path
+    logs: Path
+    before: Path
+
+    @classmethod
+    def for_user(cls) -> Folders:
+        """Return the usual folders of this system. VEIL_DATA_DIR replaces them all."""
+        override = os.environ.get("VEIL_DATA_DIR")
+        if override:
+            base = Path(override).expanduser().resolve()
+            return cls(base, base / "cache", base / "logs", base)
+        home = Path.home()
+        if sys.platform == "win32":
+            base = Path(os.environ.get("LOCALAPPDATA") or home / "AppData" / "Local") / "Veil"
+            return cls(base / "data", base / "cache", base / "logs", base)
+        if sys.platform == "darwin":
+            library = home / "Library"
+            data = library / "Application Support" / "Veil"
+            return cls(data, library / "Caches" / "Veil", library / "Logs" / "Veil", data)
+
+        def xdg(variable: str, default: str) -> Path:
+            value = Path(os.environ.get(variable, ""))
+            return (value if value.is_absolute() else home / default) / "veil"
+
+        return cls(
+            xdg("XDG_DATA_HOME", ".local/share"),
+            xdg("XDG_CACHE_HOME", ".cache"),
+            xdg("XDG_STATE_HOME", ".local/state"),
+            xdg("XDG_CONFIG_HOME", ".config"),
+        )
+
+    def create(self) -> Folders:
+        for folder in (self.data, self.cache, self.logs):
+            private_folder(folder)
+        return self

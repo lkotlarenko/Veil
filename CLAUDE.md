@@ -7,6 +7,23 @@ below, stop and ask.
 Some laws describe the target. `SECURITY.md` and `ARCHITECTURE.md` say what the
 current version really does. New and changed code must follow the laws.
 
+## 0. For everyone
+Assume the user is not technical. These laws come first.
+1. Nobody needs a terminal, a command-line option or a code from a console to
+   install, set up, run, pair a phone, change settings, update or uninstall Veil.
+   Command-line options may exist for experts, never as the only way.
+2. All text a user sees is calm, professional and in plain language: what happened
+   and what to do next. No jargon, internal names or raw error output.
+3. Phones and browsers are paired visually, with a QR code and a short flow.
+4. Install, start, stop, restart, network access, update and uninstall are clicks
+   on Windows, macOS and Linux. Uninstalling removes Veil and its background
+   service, and asks whether to keep or delete the user's data.
+5. Installers contain everything Veil needs. Users never install Python or run
+   `pip`. Optional programs such as ffmpeg are set up inside the app with one click.
+6. Installers are friendly to virus scanners: folder-based builds, never
+   self-extracting single files. Releases carry `SHA256SUMS.txt` and build
+   provenance, and the build is ready for code signing and notarization.
+
 ## 1. Security
 1. Bind to loopback by default. LAN access is an explicit opt-in.
 2. Every route requires an authenticated session, except static login assets,
@@ -24,12 +41,19 @@ current version really does. New and changed code must follow the laws.
    absolute binary paths, timeouts, process-tree kill. User values can never
    become options.
 8. Secrets live outside the repo with owner-only permissions. Hash passwords
-   with scrypt or Argon2id.
+   with scrypt or Argon2id. API keys, private keys and session secrets are stored
+   only through `security/secrets.py`: encrypted, with the key kept by Windows
+   DPAPI, the macOS Keychain or the Linux Secret Service, or in an owner-only file
+   where none of them exists. Never encrypt or change the user's own media.
 9. Secrets, API keys, personal data and local machine paths may never be
    committed, printed, logged, returned by the API or packaged in a release.
    Scan tracked files and Git history before every push.
 10. HTML responses carry a strict CSP with no inline script.
 11. Never weaken a check to make a test pass.
+12. Traffic to other devices is always HTTPS. Veil creates its own certificates
+    through `security/tls.py` and renews them without asking. Private keys never
+    leave the computer and are never stored unencrypted. Plain HTTP is answered only
+    on this computer, until its browser trusts Veil's certificate.
 
 ## 2. Lightweight and robust
 1. Stream media. Never load a whole video or unbounded response into memory.
@@ -41,7 +65,8 @@ current version really does. New and changed code must follow the laws.
 
 ## 3. Architecture
 Dependencies point inward: `web -> tools -> core/security`. Core never imports
-a tool. Tools never import each other.
+a tool. Tools never import each other. No import cycles. `tests/test_layers.py`
+enforces this.
 - A tool declares: id, name, icon, settings schema, routes, job handlers, and
   capabilities (folders, network hosts, binaries).
 - No tool-specific branches in core or the UI shell.

@@ -26,8 +26,11 @@ PRIVATE = [
     ".git/config",
     ".claude/settings.local.json",
     "docs/sources.json",
-    "static/.env.js",
-    "veil_media/__pycache__/source.cpython-311.pyc",
+    "src/veil/web/static/.env.js",
+    "src/veil/__pycache__/app.cpython-311.pyc",
+    "veil.db",
+    "src/veil/veil.db",
+    "vault.key",
 ]
 
 
@@ -71,9 +74,7 @@ def test_archive_is_complete_and_repeatable(project: Path, tmp_path: Path) -> No
     second, _checksum = release_pack.build(project, tmp_path / "two")
     assert first.read_bytes() == second.read_bytes()
     assert checksum.read_text(encoding="utf-8").endswith(f"  {first.name}\n")
-    assert {"app.py", "LICENSE", "THIRD_PARTY_NOTICES.md", "sources.example.json", "static/app.js"} <= names(
-        first
-    )
+    assert {"app.py", "LICENSE", "THIRD_PARTY_NOTICES.md", "src/veil/web/static/app.js"} <= names(first)
 
 
 def test_a_missing_file_stops_the_release(project: Path) -> None:

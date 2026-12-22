@@ -1,0 +1,475 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Runs long work in the background: one durable queue for all tools."""
+
+from __future__ import annotations
+
+import errno
+import json
+import logging
+import secrets
+import shutil
+import sqlite3
+import threading
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from veil.core.database import Database, Migration
+from veil.core.errors import Problem
+from veil.core.events import EventBus
+from veil.security.files import private_folder
+
+log = logging.getLogger("veil")
+
+MIGRATIONS: tuple[Migration, ...] = (
+    ("CREATE TABLE jobs (id TEXT PRIMARY KEY, tool TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL,"
+     " state TEXT NOT NULL, params TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,"
+     " done INTEGER NOT NULL DEFAULT 0, total INTEGER NOT NULL DEFAULT 0, result TEXT NOT NULL DEFAULT '{}',"
+     " file TEXT NOT NULL DEFAULT '', size INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '',"
+     " created REAL NOT NULL, finished REAL, expires REAL)",
+     "CREATE INDEX jobs_by_state ON jobs (state, created)"),
+)  # fmt: skip
+
+QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED = "queued", "running", "succeeded", "failed", "cancelled"
+UNFINISHED = (QUEUED, RUNNING)
+MAX_WAITING_JOBS = 32
+MAX_RUNNING_JOBS = 6
+MAX_FINISHED_JOBS = 64
+MAX_PARAMS = 4 * 1024 * 1024
+MAX_ATTEMPTS = 2  # A job that crashes Veil must not do so again on every start.
+MAX_STORED_BYTES = 16 * 1024**3
+DISK_RESERVE = 1024**3
+SPACE_CHECK_INTERVAL = 32 * 1024**2
+EVENT_INTERVAL = 0.25
+STOP_TIMEOUT = 8.0
+
+
+class Stopped(Exception):
+    """The whole job has to end now."""
+
+
+@dataclass(frozen=True)
+class JobHandler:
+    """How a tool runs one kind of job.
+
+    ``run`` gets the job and its parameters and returns details for the page. It
+    must call ``job.check`` regularly. A job with ``resume`` starts again after
+    Veil was closed. Other jobs are reported as interrupted.
+    """
+
+    run: Callable[[Job, dict[str, Any]], dict[str, Any]]
+    parallel: int = 1
+    timeout: float = 3600.0
+    keep: float = 6 * 3600.0
+    needs_space: int = 0
+    max_bytes: int = 8 * 1024**3
+    resume: bool = False
+
+
+@dataclass
+class Job:
+    """One piece of work. The handler uses the methods, everyone else the snapshot."""
+
+    id: str
+    tool: str
+    kind: str
+    title: str
+    folder: Path
+    handler: JobHandler = field(repr=False)
+    engine: JobEngine = field(repr=False)
+    state: str = QUEUED
+    done: int = 0
+    total: int = 0
+    current: str = ""
+    result: dict[str, Any] = field(default_factory=dict)
+    file: str = ""
+    size: int = 0
+    error: str = ""
+    created: float = 0.0
+    finished: float | None = None
+    expires: float | None = None
+    _stop: str = ""
+    _stopping: threading.Event = field(default_factory=threading.Event, repr=False)
+    _stoppers: dict[int, Callable[[], None]] = field(default_factory=dict, repr=False)
+    _lock: threading.RLock = field(default_factory=threading.RLock, repr=False)
+    _next_event: float = 0.0
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row, engine: JobEngine, handler: JobHandler) -> Job:
+        return cls(
+            id=row["id"], tool=row["tool"], kind=row["kind"], title=row["title"], state=row["state"],
+            folder=engine.folder / row["id"], handler=handler, engine=engine, done=row["done"],
+            total=row["total"], result=json.loads(row["result"]), file=row["file"], size=row["size"],
+            error=row["error"], created=row["created"], finished=row["finished"], expires=row["expires"],
+        )  # fmt: skip
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            return {
+                "id": self.id, "tool": self.tool, "kind": self.kind, "title": self.title,
+                "state": self.state, "done": self.done, "total": self.total, "current": self.current,
+                "result": self.result, "file": self.file, "size": self.size, "error": self.error,
+                "created": int(self.created), "expires": int(self.expires) if self.expires else None,
+            }  # fmt: skip
+
+    # --- For handlers ---
+
+    @property
+    def stopping(self) -> bool:
+        return self._stopping.is_set()
+
+    def pause(self, seconds: float) -> None:
+        """Wait, but end at once if the job has to stop."""
+        self._stopping.wait(seconds)
+        self.check()
+
+    def check(self, written: int = 0) -> None:
+        """Count written bytes, and raise Stopped if the job must end."""
+        if self._stopping.is_set():
+            raise Stopped(self._stop)
+        if not written:
+            return
+        with self._lock:
+            before, self.size = self.size, self.size + written
+            after = self.size
+        if after > self.handler.max_bytes:
+            raise Stopped(
+                f"The result is larger than {self.handler.max_bytes // 1024**3} GB. Choose fewer items."
+            )
+        if before // SPACE_CHECK_INTERVAL != after // SPACE_CHECK_INTERVAL and not self.engine.has_space(0):
+            raise Stopped("There is not enough free disk space.")
+
+    def forget_bytes(self, count: int) -> None:
+        """Take back bytes of a failed attempt that were deleted."""
+        with self._lock:
+            self.size -= count
+
+    def progress(self, done: int | None = None, total: int | None = None, current: str | None = None) -> None:
+        """Tell the page how far the job is. May be called very often."""
+        with self._lock:
+            self.done = self.done if done is None else done
+            self.total = self.total if total is None else total
+            self.current = self.current if current is None else current[:200]
+            now = time.monotonic()
+            if now < self._next_event:
+                return
+            self._next_event = now + EVENT_INTERVAL
+        self.engine.announce(self)
+
+    def on_stop(self, action: Callable[[], None]) -> Callable[[], None]:
+        """Run ``action`` when the job must stop, such as closing a connection.
+
+        Return a function that withdraws it.
+        """
+        key = id(action)
+        with self._lock:
+            self._stoppers[key] = action
+            stopping = self._stopping.is_set()
+        if stopping:
+            action()
+
+        def withdraw() -> None:
+            with self._lock:
+                self._stoppers.pop(key, None)
+
+        return withdraw
+
+    def stop(self, reason: str) -> None:
+        """Ask the handler to end and interrupt what it waits for."""
+        with self._lock:
+            if self._stopping.is_set():
+                return
+            self._stop = reason
+            self._stopping.set()
+            actions = list(self._stoppers.values())
+        for action in actions:
+            try:
+                action()
+            except Exception:
+                log.exception("A job could not be interrupted")
+
+
+def _free_space(folder: Path) -> int:
+    return shutil.disk_usage(folder).free
+
+
+_CANCELLED = "Cancelled."
+_TIMEOUT = "This took too long and was stopped."
+_CLOSING = "Veil was closed before this was finished. Please start it again."
+
+
+class JobEngine:
+    """Starts jobs in order. Uses one thread per running job and none while idle."""
+
+    def __init__(
+        self,
+        database: Database,
+        events: EventBus,
+        folder: Path,
+        *,
+        free_space: Callable[[Path], int] = _free_space,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        self._database = database
+        self._events = events
+        self.folder = private_folder(folder).resolve()
+        self._free_space = free_space
+        self._clock = clock
+        self._handlers: dict[tuple[str, str], JobHandler] = {}
+        self._lock = threading.RLock()
+        self._running: dict[str, Job] = {}
+        self._threads: set[threading.Thread] = set()
+        self._timer: threading.Timer | None = None
+        self._closed = False
+
+    def register(self, tool: str, handlers: Mapping[str, JobHandler]) -> None:
+        for kind, handler in handlers.items():
+            self._handlers[tool, kind] = handler
+
+    # --- Requests ---
+
+    def submit(self, tool: str, kind: str, params: dict[str, Any], *, title: str, total: int = 0) -> Job:
+        handler = self._handlers[tool, kind]
+        text = json.dumps(params, separators=(",", ":"))
+        if len(text) > MAX_PARAMS:
+            raise Problem("This is too much for one job. Choose fewer items.")
+        with self._lock:
+            if self._closed:
+                raise Problem("Veil is closing.", status=503)
+            self._remove_expired()
+            waiting = self._database.read("SELECT COUNT(*) AS n FROM jobs WHERE state = ?", QUEUED)[0]["n"]
+            if waiting >= MAX_WAITING_JOBS:
+                raise Problem("Too many jobs are waiting. Wait for one to finish or cancel it.", status=429)
+            self._check_space(handler)
+            job = Job(
+                id=secrets.token_hex(16), tool=tool, kind=kind, title=title[:200], folder=self.folder,
+                handler=handler, engine=self, total=total, created=self._clock(),
+            )  # fmt: skip
+            job.folder = self.folder / job.id
+            self._database.write(
+                "INSERT INTO jobs (id, tool, kind, title, state, params, total, created)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                job.id, tool, kind, job.title, QUEUED, text, total, job.created,
+            )  # fmt: skip
+        self.announce(job)
+        self._start_waiting()
+        return self.get(job.id) or job
+
+    def get(self, job_id: str) -> Job | None:
+        with self._lock:
+            if job := self._running.get(job_id):
+                return job
+            self._remove_expired()
+            jobs = self._jobs("id = ?", job_id)
+            return jobs[0] if jobs else None
+
+    def all(self) -> list[Job]:
+        """Return all jobs, newest first."""
+        with self._lock:
+            self._remove_expired()
+            return [self._running.get(job.id, job) for job in self._jobs("1 ORDER BY created DESC")]
+
+    def cancel(self, job_id: str) -> bool:
+        """Stop an unfinished job, or delete a finished one with its file."""
+        with self._lock:
+            running = self._running.get(job_id)
+            if running is None:
+                found = self._jobs("id = ?", job_id)
+                if not found:
+                    return False
+                if found[0].state == QUEUED:
+                    self._finish(found[0], CANCELLED, _CANCELLED)
+                else:
+                    self._remove(found[0])
+                return True
+        running.stop(_CANCELLED)
+        return True
+
+    def announce(self, job: Job) -> None:
+        self._events.publish("job", job.snapshot())
+
+    # --- Start and end of Veil ---
+
+    def start(self) -> None:
+        """Continue after a restart or a crash."""
+        with self._lock:
+            for job in self._jobs("state = ?", RUNNING):
+                shutil.rmtree(job.folder, ignore_errors=True)
+                row = self._database.read("SELECT attempts FROM jobs WHERE id = ?", job.id)[0]
+                if job.handler.resume and row["attempts"] < MAX_ATTEMPTS:
+                    self._database.write("UPDATE jobs SET state = ?, size = 0 WHERE id = ?", QUEUED, job.id)
+                else:
+                    self._finish(job, FAILED, _CLOSING)
+            known = {
+                row["id"] for row in self._database.read("SELECT id FROM jobs WHERE state = ?", SUCCEEDED)
+            }
+            for folder in self.folder.iterdir():
+                if folder.name not in known and folder.is_dir() and not folder.is_symlink():
+                    shutil.rmtree(folder, ignore_errors=True)
+            self._remove_expired()
+            self._schedule_clean_up()
+        self._start_waiting()
+
+    def close(self) -> None:
+        with self._lock:
+            self._closed = True
+            if self._timer is not None:
+                self._timer.cancel()
+            jobs, threads = list(self._running.values()), list(self._threads)
+        for job in jobs:
+            job.stop(_CLOSING)
+        deadline = time.monotonic() + STOP_TIMEOUT
+        for thread in threads:
+            thread.join(max(0.0, deadline - time.monotonic()))
+
+    # --- Work. Methods below that change jobs need the lock. ---
+
+    def _jobs(self, where: str, *values: Any) -> list[Job]:
+        rows = self._database.read(f"SELECT * FROM jobs WHERE {where}", *values)  # noqa: S608 - fixed texts
+        # A job of a tool that no longer exists can only be deleted.
+        unknown = JobHandler(run=lambda job, params: {})
+        return [
+            Job.from_row(row, self, self._handlers.get((row["tool"], row["kind"]), unknown)) for row in rows
+        ]
+
+    def has_space(self, needed: int) -> bool:
+        return self._free_space(self.folder) >= DISK_RESERVE + needed
+
+    def _check_space(self, handler: JobHandler) -> None:
+        stored = self._database.read(
+            "SELECT COALESCE(SUM(size), 0) AS n FROM jobs WHERE state = ?", SUCCEEDED
+        )
+        if stored[0]["n"] + sum(job.size for job in self._running.values()) > MAX_STORED_BYTES:
+            raise Problem("Finished downloads use too much space. Delete some of them first.")
+        if not self.has_space(handler.needs_space):
+            raise Problem("There is not enough free disk space.")
+
+    def _start_waiting(self) -> None:
+        with self._lock:
+            if self._closed:
+                return
+            for job in self._jobs("state = ? ORDER BY created", QUEUED):
+                if len(self._running) >= MAX_RUNNING_JOBS:
+                    return
+                if (job.tool, job.kind) not in self._handlers:
+                    self._finish(job, FAILED, "This feature is no longer part of Veil.")
+                    continue
+                same = sum(
+                    (other.tool, other.kind) == (job.tool, job.kind) for other in self._running.values()
+                )
+                if same >= job.handler.parallel:
+                    continue
+                job.state = RUNNING
+                self._running[job.id] = job
+                self._database.write(
+                    "UPDATE jobs SET state = ?, attempts = attempts + 1 WHERE id = ?", RUNNING, job.id
+                )
+                thread = threading.Thread(target=self._run, args=(job,), daemon=True, name=f"job-{job.kind}")
+                self._threads.add(thread)
+                thread.start()
+
+    def _run(self, job: Job) -> None:
+        state, error = SUCCEEDED, ""
+        timer = threading.Timer(job.handler.timeout, job.stop, (_TIMEOUT,))
+        timer.daemon = True
+        timer.start()
+        self.announce(job)
+        try:
+            params = json.loads(
+                self._database.read("SELECT params FROM jobs WHERE id = ?", job.id)[0]["params"]
+            )
+            private_folder(job.folder)
+            result = job.handler.run(job, params)
+            job.check()
+            with job._lock:
+                job.result = result
+            if job.file and not (job.folder / job.file).is_file():
+                raise FileNotFoundError("The job announced a file that does not exist.")
+        except Stopped as exc:
+            state, error = CANCELLED if str(exc) == _CANCELLED else FAILED, str(exc)
+        except Problem as exc:
+            state, error = FAILED, str(exc)
+        except Exception as exc:
+            if job.stopping:  # Stopping often causes other errors, such as a closed connection.
+                state, error = CANCELLED if job._stop == _CANCELLED else FAILED, job._stop
+            elif isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
+                state, error = FAILED, "There is not enough free disk space."
+            else:
+                log.exception("A job failed")
+                state, error = FAILED, "Something went wrong. Please try again."
+        finally:
+            timer.cancel()
+        try:
+            with self._lock:
+                if state == FAILED and error == _CLOSING and job.handler.resume:
+                    # Closing Veil is no failure: the next start continues, without counting this attempt.
+                    shutil.rmtree(job.folder, ignore_errors=True)
+                    self._database.write(
+                        "UPDATE jobs SET state = ?, attempts = attempts - 1 WHERE id = ?", QUEUED, job.id
+                    )
+                else:
+                    self._finish(job, state, error)
+                self._running.pop(job.id, None)
+        finally:
+            with self._lock:
+                self._threads.discard(threading.current_thread())
+        self._start_waiting()
+
+    def _finish(self, job: Job, state: str, error: str) -> None:
+        if state != SUCCEEDED:
+            shutil.rmtree(job.folder, ignore_errors=True)
+        with job._lock:
+            job.state, job.error, job.current = state, error, ""
+            if state != SUCCEEDED:
+                job.size, job.file = 0, ""
+            job.finished = self._clock()
+            job.expires = job.finished + job.handler.keep
+        # The parameters may contain private details and are no longer needed.
+        self._database.write(
+            "UPDATE jobs SET state = ?, params = '{}', done = ?, total = ?, result = ?, file = ?, size = ?,"
+            " error = ?, finished = ?, expires = ? WHERE id = ?",
+            state, job.done, job.total, json.dumps(job.result), job.file, job.size, error, job.finished,
+            job.expires, job.id,
+        )  # fmt: skip
+        self._remove_expired()
+        self._schedule_clean_up()
+        self.announce(job)
+
+    def _remove(self, job: Job) -> None:
+        shutil.rmtree(job.folder, ignore_errors=True)
+        # Windows cannot delete a file that is being sent. Then try again later.
+        if not job.folder.exists():
+            self._database.write("DELETE FROM jobs WHERE id = ?", job.id)
+            self._events.publish("job-removed", {"id": job.id})
+
+    def _remove_expired(self) -> None:
+        for job in self._jobs("expires IS NOT NULL AND expires <= ?", self._clock()):
+            self._remove(job)
+        # Failed jobs have no file, so they are the first to go.
+        for job in self._jobs(
+            "finished IS NOT NULL ORDER BY state = ? DESC, finished DESC LIMIT -1 OFFSET ?",
+            SUCCEEDED, MAX_FINISHED_JOBS,
+        ):  # fmt: skip
+            self._remove(job)
+
+    def _schedule_clean_up(self) -> None:
+        """Set one timer while there are finished jobs. Without jobs nothing runs."""
+        if self._timer is not None:
+            self._timer.cancel()
+            self._timer = None
+        first = self._database.read("SELECT MIN(expires) AS first FROM jobs")[0]["first"]
+        if first is not None and not self._closed:
+            # Look at least once a day: a computer may sleep in between.
+            wait = min(86400.0, max(60.0, first - self._clock() + 1))
+            self._timer = threading.Timer(wait, self._clean_up)
+            self._timer.daemon = True
+            self._timer.start()
+
+    def _clean_up(self) -> None:
+        with self._lock:
+            if not self._closed:
+                self._remove_expired()
+                self._schedule_clean_up()

@@ -4,4 +4,5 @@
 set -euo pipefail
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 cd "$ROOT"
-exec python3 "$ROOT/app.py" "$@"
+command -v python3 >/dev/null || { echo "Veil needs Python 3.11 or newer." >&2; exit 1; }
+exec python3 "$ROOT/bootstrap.py" "$@"

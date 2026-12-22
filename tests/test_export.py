@@ -1,0 +1,156 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""ZIP exports of both tools, running as jobs."""
+
+from __future__ import annotations
+
+import threading
+import time
+import zipfile
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from tests.helpers import Answer, FakeWeb, finish, wait_for
+from veil.app import Application
+from veil.core import zipping
+from veil.core.contract import Call
+from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job
+from veil.tools.booru.tool import BooruTool
+from veil.tools.gallery.tool import GalleryTool
+
+IMAGE = "https://img.gallery.example/gallery//images/105/"
+JPEG = {"Content-Type": "image/jpeg"}
+
+
+@pytest.fixture
+def media(gallery: GalleryTool) -> Path:
+    folder = gallery.root()
+    assert folder is not None
+    return folder
+
+
+def export_files(tool: GalleryTool, *paths: object) -> str:
+    reply = tool.export(Call({"records": [{"relative": path} for path in paths]}))
+    assert isinstance(reply, dict)
+    return str(reply["job"]["id"])
+
+
+def export_images(tool: BooruTool, *names: str, **extra: object) -> str:
+    records = [{"url": IMAGE + name, "source": "gallery", **extra} for name in names]
+    reply = tool.export(Call({"source": "gallery", "records": records}))
+    assert isinstance(reply, dict)
+    return str(reply["job"]["id"])
+
+
+def content(job: Job) -> dict[str, bytes]:
+    assert job.state == SUCCEEDED, job.error
+    with zipfile.ZipFile(job.folder / job.file) as archive:
+        assert archive.testzip() is None
+        return {name: archive.read(name) for name in archive.namelist()}
+
+
+def folders(veil: Application) -> list[Path]:
+    return list((veil.folders.cache / "jobs").iterdir())
+
+
+def test_local_files_keep_their_folders_and_names(
+    veil: Application, gallery: GalleryTool, media: Path
+) -> None:
+    for name in ("a.jpg", "one/a.jpg", "two/ä 猫.jpg"):
+        (media / name).parent.mkdir(exist_ok=True)
+        (media / name).write_bytes(name.encode())
+    job = finish(veil.jobs, export_files(gallery, "a.jpg", "one/a.jpg", "two/ä 猫.jpg", "one/a.jpg"))
+    assert content(job) == {
+        "a.jpg": b"a.jpg",
+        "one/a.jpg": b"one/a.jpg",
+        "two/ä 猫.jpg": "two/ä 猫.jpg".encode(),
+        "one/a_2.jpg": b"one/a.jpg",
+    }
+
+
+def test_remote_files_are_grouped_by_search(veil: Application, booru: BooruTool, web: FakeWeb) -> None:
+    web.pages["img.gallery.example"] = lambda seen: Answer(body=seen.path.encode(), headers=JPEG)
+    job = finish(veil.jobs, export_images(booru, "1.jpg", "2.jpg", search_tags=["cat", "../dog"]))
+    assert set(content(job)) == {"cat+_dog/1.jpg", "cat+_dog/2.jpg"}
+    assert [file.name for file in job.folder.iterdir()] == [job.file], "only the ZIP is left"
+
+
+@pytest.mark.parametrize(
+    "path", ["../outside.jpg", "/etc/passwd", "C:\\Windows\\a.jpg", "\\\\server\\share\\a.jpg", "", None]
+)
+def test_unsafe_paths_are_refused_before_anything_starts(
+    veil: Application, gallery: GalleryTool, path: object
+) -> None:
+    with pytest.raises(ValueError):
+        export_files(gallery, path)
+    assert veil.jobs.all() == []
+
+
+def test_foreign_addresses_are_refused_before_anything_starts(veil: Application, booru: BooruTool) -> None:
+    for record in ({"url": "https://evil.example/a.jpg"}, {"url": IMAGE + "1.jpg", "source": "keyed"}, {}):
+        with pytest.raises(ValueError):
+            booru.export(Call({"source": "gallery", "records": [record]}))
+    assert veil.jobs.all() == []
+
+
+def test_one_missing_file_does_not_spoil_the_rest(
+    veil: Application, gallery: GalleryTool, media: Path
+) -> None:
+    (media / "a.jpg").write_bytes(b"a")
+    job = finish(veil.jobs, export_files(gallery, "a.jpg", "gone.jpg"))
+    assert content(job) == {"a.jpg": b"a"}
+    assert job.result["failures"] == [{"name": "gone.jpg", "error": "The file no longer exists."}]
+
+
+def test_failed_jobs_do_not_block_later_ones(veil: Application, gallery: GalleryTool, media: Path) -> None:
+    for _ in range(20):
+        assert finish(veil.jobs, export_files(gallery, "gone.jpg")).state == FAILED
+    (media / "a.jpg").write_bytes(b"a")
+    assert finish(veil.jobs, export_files(gallery, "a.jpg")).state == SUCCEEDED
+    assert len(folders(veil)) == 1, "failed jobs must leave no files behind"
+
+
+def test_cancelling_does_not_wait_for_a_slow_server(
+    veil: Application, booru: BooruTool, web: FakeWeb
+) -> None:
+    release, sending = threading.Event(), threading.Event()
+
+    def slowly(write: Callable[[bytes], None]) -> None:
+        write(b"x" * 1000)
+        sending.set()
+        release.wait(20)
+
+    web.pages["img.gallery.example"] = Answer(chunks=slowly, headers=JPEG)
+    job_id = export_images(booru, "1.jpg")
+    assert sending.wait(10)
+    wait_for(lambda: veil.jobs._running[job_id]._stoppers)
+    started = time.monotonic()
+    veil.jobs.cancel(job_id)
+    job = finish(veil.jobs, job_id)
+    assert job.state == CANCELLED
+    assert time.monotonic() - started < 5, "cancelling must not wait for the server"
+    assert not job.folder.exists()
+    release.set()
+
+
+def test_a_file_that_is_too_large_is_left_out(
+    veil: Application, gallery: GalleryTool, media: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(zipping, "MAX_FILE_BYTES", 1500)
+    (media / "a.jpg").write_bytes(b"x" * 1000)
+    (media / "b.jpg").write_bytes(b"x" * 2000)
+    job = finish(veil.jobs, export_files(gallery, "a.jpg", "b.jpg"))
+    assert set(content(job)) == {"a.jpg"}
+
+
+def test_a_broken_download_is_tried_again(veil: Application, booru: BooruTool, web: FakeWeb) -> None:
+    answers = [
+        Answer(503),
+        Answer(body=b"short", headers={**JPEG, "Content-Length": "99"}),
+        Answer(body=b"good", headers=JPEG),
+    ]
+    web.pages["img.gallery.example"] = lambda seen: answers.pop(0)
+    job = finish(veil.jobs, export_images(booru, "1.jpg"))
+    assert content(job) == {"untagged/1.jpg": b"good"}
