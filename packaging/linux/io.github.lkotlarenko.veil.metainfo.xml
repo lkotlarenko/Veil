@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<component type="desktop-application">
+  <id>io.github.lkotlarenko.veil</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-or-later</project_license>
+  <name>Veil</name>
+  <summary>Your own gallery and media tools, in the browser</summary>
+  <developer id="io.github.lkotlarenko">
+    <name>Elly (lkotlarenko)</name>
+  </developer>
+  <description>
+    <p>Veil is a small toolbox that runs on your own computer. You use it in the browser, also from your phone or tablet at home.</p>
+    <ul>
+      <li>Look at the pictures and videos in your folders</li>
+      <li>Convert and shrink videos, pictures and sound</li>
+      <li>Crop and improve pictures, one or many at once</li>
+      <li>Save videos from web pages</li>
+    </ul>
+    <p>Your files stay on your computer. There is no account and no tracking.</p>
+  </description>
+  <launchable type="desktop-id">io.github.lkotlarenko.veil.desktop</launchable>
+  <url type="homepage">https://github.com/lkotlarenko/Veil</url>
+  <url type="bugtracker">https://github.com/lkotlarenko/Veil/issues</url>
+  <url type="vcs-browser">https://github.com/lkotlarenko/Veil</url>
+  <categories>
+    <category>Graphics</category>
+    <category>Photography</category>
+    <category>Viewer</category>
+  </categories>
+  <provides>
+    <binary>veil</binary>
+  </provides>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+    <control>gamepad</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>@RELEASES@</releases>
+</component>

@@ -1,0 +1,195 @@
+name: Review yt-dlp
+
+# Offers a newer yt-dlp to everybody who uses Veil, without a new version of Veil. The file is
+# compared with the checksums of the project, has to pass all tests of the downloader, and is only
+# signed after the owner approved it.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of yt-dlp, for example 2026.12.12. Empty for the newest one.
+        type: string
+        default: ""
+      dry_run:
+        description: Only test it. Sign and publish nothing.
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ytdlp-manifest
+
+jobs:
+  candidate:
+    name: Fetch and compare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.fetch.outputs.version }}
+      number: ${{ steps.fetch.outputs.number }}
+    steps:
+      - name: Fetch the release and its checksums
+        id: fetch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WANTED: ${{ inputs.version }}
+        run: |
+          version="${WANTED:-$(gh api repos/yt-dlp/yt-dlp/releases/latest --jq .tag_name)}"
+          [[ "$version" =~ ^20[0-9]{2}\.[0-9]{2}\.[0-9]{2}$ ]] || { echo "This is not a version of yt-dlp."; exit 1; }
+          mkdir candidate && cd candidate
+          gh release download "$version" --repo yt-dlp/yt-dlp --pattern yt-dlp --pattern SHA2-256SUMS
+          grep -E '^[0-9a-f]{64}  yt-dlp$' SHA2-256SUMS | sha256sum --check --strict -
+          newest="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/ytdlp-" --paginate --jq '.[].ref' | sed -nE 's#^refs/tags/ytdlp-([0-9]+)$#\1#p' | sort -n | tail -1)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "number=$(( ${newest:-0} + 1 ))" >> "$GITHUB_OUTPUT"
+        shell: bash
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate
+          path: candidate/yt-dlp
+          if-no-files-found: error
+
+  test:
+    name: Attack and use it (${{ matrix.os }})
+    needs: [candidate]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --require-hashes -r requirements-dev.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate
+          path: candidate
+      - run: python -m tests.fetch_tools "$RUNNER_TEMP/tools"
+      - name: Use exactly this file
+        env:
+          VERSION: ${{ needs.candidate.outputs.version }}
+        run: python -m tests.candidate "$RUNNER_TEMP/tools" candidate/yt-dlp "$VERSION"
+      - run: python -m pytest tests/test_downloader.py tests/test_proxy.py tests/test_outbound.py tests/test_exploits.py
+        env:
+          VEIL_TEST_TOOLS: ${{ runner.temp }}/tools
+
+  manifest:
+    name: Describe it
+    needs: [candidate, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --require-hashes -r requirements.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: candidate
+          path: candidate
+      - name: Write the manifest
+        if: ${{ !inputs.dry_run }}
+        env:
+          VERSION: ${{ needs.candidate.outputs.version }}
+          NUMBER: ${{ needs.candidate.outputs.number }}
+        run: mkdir manifest && python scripts/update_manifest.py ytdlp candidate/yt-dlp "$VERSION" "$NUMBER" > manifest/veil-ytdlp.json && cat manifest/veil-ytdlp.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !inputs.dry_run }}
+        with:
+          name: unsigned-manifest
+          path: manifest/veil-ytdlp.json
+          if-no-files-found: error
+
+  # The only job that sees the key, after the owner approved it. It runs nothing but OpenSSL.
+  sign:
+    name: Sign it
+    if: ${{ !inputs.dry_run && github.ref == 'refs/heads/main' }}
+    needs: [manifest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release-signing
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-manifest
+          path: manifest
+      - name: Sign
+        working-directory: manifest
+        env:
+          VEIL_SIGNING_KEY: ${{ secrets.VEIL_SIGNING_KEY }}
+        run: |
+          umask 077
+          key="$(mktemp)"; message="$(mktemp)"; trap 'rm -f "$key" "$message"' EXIT
+          printf '%s\n' "$VEIL_SIGNING_KEY" > "$key"
+          { printf 'veil-ytdlp-manifest-v1\n'; cat veil-ytdlp.json; } > "$message"
+          openssl pkeyutl -sign -rawin -inkey "$key" -in "$message" | base64 -w 0 > veil-ytdlp.json.sig
+        shell: bash
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-manifest
+          path: manifest
+          if-no-files-found: error
+
+  verify:
+    name: Check the signature
+    needs: [sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --require-hashes -r requirements.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-manifest
+          path: manifest
+      - run: python scripts/update_manifest.py check manifest/veil-ytdlp.json
+
+  # The only job that may write. It runs no code of the repository.
+  publish:
+    name: Publish
+    needs: [candidate, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-manifest
+          path: files
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: files/*
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.candidate.outputs.version }}
+          NUMBER: ${{ needs.candidate.outputs.number }}
+        run: >-
+          gh release create "ytdlp-$NUMBER" files/* --target "$GITHUB_SHA" --latest=false
+          --title "yt-dlp $VERSION for Veil"
+          --notes "Tells Veil that yt-dlp $VERSION passed all tests. Veil offers it in the settings under Helper programs. There is nothing to download here by hand."

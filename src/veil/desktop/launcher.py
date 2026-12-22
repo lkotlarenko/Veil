@@ -26,12 +26,13 @@ from veil.core import snapshot
 from veil.core.folders import Folders
 from veil.core.process import OwnProgram, ProcessError, become, end_process
 from veil.core.versions import BUNDLED, HOME, LAUNCHER, PROGRAM, PROTOCOL, READY, State, Versions
-from veil.desktop import dialogs
+from veil.desktop import dialogs, uninstall
 from veil.desktop.instance import Instance
 
 PATIENCE = 30.0
 ENDING = 8.0
-INSTALLED = "--installed"  # Only installers use this.
+INSTALLED = "--installed"  # Only installers use this and the next two.
+FORGET_DATA, FORGET_PROGRAMS = "--forget-data", "--forget-programs"
 PAUSE = 0.05
 
 log = logging.getLogger("veil.launcher")
@@ -199,6 +200,16 @@ def main() -> None:
         # Installers use this. A Veil that does not answer is left to them.
         instance.ring("quit")
         raise SystemExit(0 if instance.wait_until_free(15) else 1)
+    if FORGET_DATA in options or FORGET_PROGRAMS in options:
+        # The uninstaller of Windows asked the person before.
+        logging.shutdown()
+        if instance.is_running():
+            raise SystemExit(1)
+        if FORGET_DATA in options:
+            uninstall.remove_data(folders)
+        else:
+            uninstall.remove_program_files(folders)
+        return
     if instance.is_running():
         # A second click on the icon shows the Veil that is already running.
         if "--background" not in options:

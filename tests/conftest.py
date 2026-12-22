@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib.util
 import ipaddress
+import os
 import socket
 import threading
 from collections.abc import Callable, Iterator
@@ -18,6 +19,7 @@ from tests.helpers import PASSWORD, SOURCES, Browser, FakeWeb, definition
 from veil.addons.booru.addon import BooruAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
+from veil.core import packaged
 from veil.core.folders import Folders
 
 # One browser for all files with tests of the page.
@@ -58,6 +60,19 @@ def _block_network(monkeypatch: pytest.MonkeyPatch) -> None:
 def _private_key_store(monkeypatch: pytest.MonkeyPatch) -> None:
     """Never touch the real key store of the person who runs the tests."""
     monkeypatch.setenv("VEIL_KEY_STORE", "file")
+
+
+@pytest.fixture(autouse=True)
+def _packaged_parts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With VEIL_TEST_PROGRAM, the parts of an installed Veil do the work instead of the source files."""
+    if program := os.environ.get("VEIL_TEST_PROGRAM"):
+
+        def command(script: Path, options: list[str]) -> list[str]:
+            monkeypatch.setattr(packaged, "is_packaged", lambda: True)
+            return [program, *packaged.part_command(script, options)[1:]]
+
+        for module in ("contract", "workers"):
+            monkeypatch.setattr(f"veil.core.{module}.part_command", command)
 
 
 @pytest.fixture

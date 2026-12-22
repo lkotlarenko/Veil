@@ -78,8 +78,11 @@ class LinuxStartup:
     def _unit(self, command: Sequence[str]) -> bytes:
         # Only arguments can contain variables, so only there a $ must be doubled.
         arguments = [self._quote(value).replace("$", "$$") for value in command[1:]]
+        # Only an installed Veil has a program of its own here. After its removal, the unit does nothing.
+        path = command[0].replace("%", "%%")
+        installed = f"ConditionPathExists={path}\n" if command[1:2] == ["--background"] else ""
         return (
-            "[Unit]\nDescription=Veil\n\n"
+            f"[Unit]\nDescription=Veil\n{installed}\n"
             f"[Service]\nExecStart={' '.join([self._quote(command[0]), *arguments])}\nRestart=on-failure\nRestartSec=5\n\n"
             "[Install]\nWantedBy=default.target\n"
         ).encode()

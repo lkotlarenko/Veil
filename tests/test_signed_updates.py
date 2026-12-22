@@ -7,7 +7,11 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import stat
+import subprocess
+import sys
+import textwrap
 from collections.abc import Callable
 from datetime import timedelta
 from functools import partial
@@ -24,6 +28,8 @@ from tests.signing import BASE, FILE, NOW, Signer
 from veil.security import updates
 from veil.security.trusted_keys import DOMAINS, RELEASES, TRUSTED_KEYS, YT_DLP, TrustedKey, key_id
 from veil.security.updates import UpdateRefused, require_newer
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture
@@ -253,3 +259,48 @@ def test_the_key_script_refuses_every_git_folder(tmp_path: Path) -> None:
 def test_the_built_in_keys_are_well_formed() -> None:
     for name, key in TRUSTED_KEYS.items():
         assert name == key_id(key.raw) and len(key.raw) == 32 and set(key.domains) <= set(DOMAINS)
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the workflows sign on Linux")
+@pytest.mark.parametrize(
+    ("workflow", "name"), [("release.yml", "veil-release.json"), ("ytdlp-manifest.yml", "veil-ytdlp.json")]
+)
+def test_the_commands_of_the_workflows_make_signatures_that_veil_accepts(
+    workflow: str, name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Runs exactly what is written in the job ``sign``, with a key that only this test has."""
+    text = (ROOT / ".github" / "workflows" / workflow).read_text("utf-8")
+    block = text.split("VEIL_SIGNING_KEY: ${{ secrets.VEIL_SIGNING_KEY }}\n        run: |\n", 1)[1]
+    assert "        shell: bash\n" in block.split("- uses:", 1)[0], (
+        "or a failure in the middle is not noticed"
+    )
+    commands = textwrap.dedent(re.match(r"(?: {10}.*\n)+", block)[0])  # type: ignore[index]
+    file, identity, public = keygen_signing.create(tmp_path / "key")
+    keys = {identity: TrustedKey(public)}
+    monkeypatch.setattr(update_manifest, "TRUSTED_KEYS", keys)
+    if workflow == "release.yml":
+        (tmp_path / "Veil-0.17.0-linux-x64-update.zip").write_bytes(b"zip")
+        content = update_manifest.for_release(tmp_path, update_manifest.newest_key(RELEASES, keys), "0.17.0")
+    else:
+        (tmp_path / "yt-dlp").write_bytes(b"zip")
+        content = update_manifest.for_ytdlp(tmp_path / "yt-dlp", "2027.01.02", 3, identity)
+    (tmp_path / name).write_bytes(content)
+    environment = {**os.environ, "VEIL_SIGNING_KEY": file.read_text().strip(), "TMPDIR": str(tmp_path)}
+    result = subprocess.run(
+        ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", commands],
+        cwd=tmp_path, env=environment, capture_output=True, check=False,
+    )  # fmt: skip
+    assert result.returncode == 0 and result.stdout == b"", result.stderr.decode()
+    assert update_manifest.check(tmp_path / name).key_id in keys
+    assert not list(tmp_path.glob("tmp.*")), "the key is deleted again"
+
+
+def test_without_a_trusted_key_nothing_can_be_released() -> None:
+    with pytest.raises(SystemExit, match="no trusted key"):
+        update_manifest.newest_key(RELEASES, {})
+    keys = {
+        "old": TrustedKey("", (RELEASES,)),
+        "new": TrustedKey("", (RELEASES,)),
+        "yt": TrustedKey("", (YT_DLP,)),
+    }
+    assert update_manifest.newest_key(RELEASES, keys) == "new"

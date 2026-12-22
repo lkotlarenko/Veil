@@ -26,6 +26,8 @@ def test_actions_are_pinned_to_full_commits(workflow: str) -> None:
     uses = re.findall(r"^\s*(?:-\s+)?uses:\s*(.+)$", workflow, re.MULTILINE)
     assert uses
     for value in uses:
+        if value == "./.github/workflows/installers.yml":
+            continue  # Our own file, from the same commit.
         assert re.fullmatch(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}\s+# v\d+(\.\d+)*", value), value
 
 
@@ -42,6 +44,7 @@ def test_token_is_read_only_by_default(workflow: str) -> None:
 MAY_WRITE = {
     ("codeql.yml", "analyze"): {"security-events"},
     ("release.yml", "publish"): {"contents", "id-token", "attestations"},
+    ("ytdlp-manifest.yml", "publish"): {"contents", "id-token", "attestations"},
 }
 
 
@@ -61,12 +64,58 @@ def test_only_listed_jobs_may_write() -> None:
     assert found == MAY_WRITE
 
 
-def test_the_job_that_publishes_runs_no_code_of_the_repository() -> None:
-    path = next(path for path in WORKFLOWS if path.name == "release.yml")
-    publish = jobs_of(path)["publish"]
+PUBLISHING = ("release.yml", "ytdlp-manifest.yml")
+
+
+def job(file: str, name: str) -> str:
+    return jobs_of(next(path for path in WORKFLOWS if path.name == file))[name]
+
+
+@pytest.mark.parametrize("file", PUBLISHING)
+def test_the_job_that_publishes_runs_no_code_of_the_repository(file: str) -> None:
+    publish = job(file, "publish")
     assert "actions/checkout@" not in publish
     assert not re.search(r"\b(python|pip|npm|scripts/)", publish)
-    assert "if: github.ref_type == 'tag'" in publish
+    assert re.search(r"needs: \[.*\bverify\]", publish), "only what was checked is published"
+
+
+def test_releases_only_come_from_tags() -> None:
+    for name in ("manifest", "sign", "verify", "publish"):
+        assert "    if: github.ref_type == 'tag'\n" in job("release.yml", name)
+
+
+@pytest.mark.parametrize("file", PUBLISHING)
+def test_the_signing_key_only_meets_openssl(file: str) -> None:
+    """The job with the key needs an approval, has no rights, and runs no code of anybody else."""
+    sign = job(file, "sign")
+    assert "    environment: release-signing\n" in sign and "    permissions: {}\n" in sign
+    assert "actions/checkout@" not in sign
+    assert not re.search(r"\b(python|pip|npm|curl|wget|gh|scripts/)\b", sign)
+    actions = set(re.findall(r"uses: ([\w./-]+)@", sign))
+    assert actions == {"actions/download-artifact", "actions/upload-artifact"}
+
+
+def test_secrets_are_only_where_they_are_needed() -> None:
+    found = {
+        (path.name, name, secret)
+        for path in WORKFLOWS
+        for name, text in jobs_of(path).items()
+        for secret in re.findall(r"secrets\.(\w+)", text)
+    }
+    assert found == {
+        *((file, "sign", "VEIL_SIGNING_KEY") for file in PUBLISHING),
+        ("installers.yml", "windows", "SIGNPATH_API_TOKEN"),
+        ("installers.yml", "macos", "APPLE_CERTIFICATE"),
+        ("installers.yml", "macos", "APPLE_CERTIFICATE_PASSWORD"),
+        ("installers.yml", "macos", "APPLE_API_KEY"),
+    }
+    assert not any("secrets: inherit" in path.read_text("utf-8") for path in WORKFLOWS)
+    for name in ("windows", "macos"):
+        text = job("installers.yml", name)
+        assert re.search(
+            r"environment: \$\{\{ github.ref_type == 'tag' && vars\.\w+ && 'installer-signing' \|\| '' \}\}",
+            text,
+        )
 
 
 def test_checkout_does_not_keep_credentials(workflow: str) -> None:
@@ -75,10 +124,13 @@ def test_checkout_does_not_keep_credentials(workflow: str) -> None:
 
 def test_every_job_has_a_timeout(workflow: str) -> None:
     jobs = workflow.split("\njobs:\n", 1)[1]
-    assert len(re.findall(r"^  [\w-]+:$", jobs, re.MULTILINE)) == jobs.count("timeout-minutes:")
+    # A job that only calls another workflow has the limits of the jobs there.
+    called = len(re.findall(r"^    uses: \./", jobs, re.MULTILINE))
+    assert len(re.findall(r"^  [\w-]+:$", jobs, re.MULTILINE)) - called == jobs.count("timeout-minutes:")
 
 
 def test_event_data_is_not_put_into_shell_commands(workflow: str) -> None:
     for command in re.findall(r"run:.*(?:\n {10,}.*)*", workflow):
         assert "${{ github.event" not in command
         assert "${{ github.head_ref" not in command
+        assert "${{ inputs." not in command and "${{ needs." not in command

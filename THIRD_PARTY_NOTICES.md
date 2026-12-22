@@ -65,6 +65,10 @@ SOFTWARE.
   Chromium it downloads, TypeScript (Apache-2.0), and what they need. They are listed with
   hashes in `requirements-dev.txt`, `requirements-ui.txt` and `tests/types/package-lock.json`,
   are installed for development only and are never shipped with Veil.
+- **AppImage runtime 20251108:** the small program at the start of the AppImage, from
+  [AppImage/type2-runtime](https://github.com/AppImage/type2-runtime) (MIT). It contains
+  squashfuse (BSD-2-Clause), libfuse (LGPL-2.1), zstd (BSD-3-Clause), zlib and musl (MIT).
+  `scripts/build_installer.py` fetches it and compares its SHA-256.
 - **Build tool:** PyInstaller (GPL-2.0-or-later) with what it needs, listed with hashes in
   `requirements-build.txt`. Its licence has an exception that allows the small start program
   it adds to be shipped under any licence.

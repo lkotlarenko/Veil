@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Makes and checks the manifests of updates. The workflows for releases use it.
 
-``release FOLDER KEY_ID`` describes the update files of this version, ``ytdlp FILE VERSION
-SEQUENCE KEY_ID`` one copy of yt-dlp. ``check MANIFEST`` compares a manifest and the signature
+``release FOLDER`` describes the update files of this version, ``ytdlp FILE VERSION SEQUENCE``
+one copy of yt-dlp. Both name the newest trusted key. ``check MANIFEST`` compares a manifest and the signature
 next to it with the trusted keys. The signature itself is made without any code of Veil.
 """
 
@@ -14,6 +14,7 @@ import hashlib
 import json
 import re
 import sys
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -24,7 +25,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from veil import __version__  # noqa: E402 - needs the path above
 from veil.core.versions import PROTOCOL  # noqa: E402
 from veil.security import updates  # noqa: E402
-from veil.security.trusted_keys import RELEASES, TRUSTED_KEYS, YT_DLP  # noqa: E402
+from veil.security.trusted_keys import RELEASES, TRUSTED_KEYS, YT_DLP, TrustedKey  # noqa: E402
 
 VALID = {RELEASES: timedelta(days=365), YT_DLP: timedelta(days=120)}
 _UPDATE = re.compile(r"Veil-(?P<version>[\d.]+)-(?P<computer>[a-z]+-[a-z0-9]+)-update\.zip")
@@ -78,12 +79,23 @@ def check(file: Path) -> updates.Manifest:
     return updates.read_manifest(data, signature, domain, TRUSTED_KEYS, now=datetime.now(UTC))
 
 
+def newest_key(domain: str, keys: Mapping[str, TrustedKey] = TRUSTED_KEYS) -> str:
+    """Return the key to sign with: the last one in the list. The older ones are only still accepted."""
+    usable = [name for name, key in keys.items() if domain in key.domains]
+    if not usable:
+        raise SystemExit(
+            "There is no trusted key, so nobody could install this. See docs/SIGNING_AND_RELEASES.md."
+        )
+    return usable[-1]
+
+
 def main(arguments: list[str]) -> None:
     match arguments:
-        case ["release", folder, key]:
-            sys.stdout.buffer.write(for_release(Path(folder), key))
-        case ["ytdlp", file, version, sequence, key]:
-            sys.stdout.buffer.write(for_ytdlp(Path(file), version, int(sequence), key))
+        case ["release", folder]:
+            sys.stdout.buffer.write(for_release(Path(folder), newest_key(RELEASES)))
+        case ["ytdlp", file, version, sequence]:
+            content = for_ytdlp(Path(file), version, int(sequence), newest_key(YT_DLP))
+            sys.stdout.buffer.write(content)
         case ["check", file]:
             found = check(Path(file))
             print(f"{found.domain}: {found.version}, number {found.sequence}, signed by {found.key_id}")

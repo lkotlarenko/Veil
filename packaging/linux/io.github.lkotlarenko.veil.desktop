@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+[Desktop Entry]
+Type=Application
+Name=Veil
+GenericName=Media toolbox
+Comment=Your own gallery and media tools, in the browser
+Exec=veil
+Icon=io.github.lkotlarenko.veil
+Terminal=false
+Categories=Graphics;Photography;Viewer;
+Keywords=gallery;pictures;photos;video;converter;downloader;
+StartupNotify=false
+Actions=quit;
+
+[Desktop Action quit]
+Name=Quit Veil
+Exec=veil --quit

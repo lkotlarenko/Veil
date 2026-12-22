@@ -13,8 +13,7 @@ concurrency:
   group: release-${{ github.ref }}
 
 jobs:
-  # Every job that makes files uploads them as "release-<name>". The installers for Windows,
-  # macOS and Linux become more such jobs, and "publish" then also waits for them.
+  # Every job that makes files uploads them as "release-<name>".
   source:
     name: Source archive and notes
     runs-on: ubuntu-latest
@@ -53,11 +52,94 @@ jobs:
           path: notes/notes.md
           if-no-files-found: error
 
+  installers:
+    name: Installers
+    uses: ./.github/workflows/installers.yml
+
+  # Describes the updates. A release without a trusted key stops here.
+  manifest:
+    name: Describe the updates
+    if: github.ref_type == 'tag'
+    needs: [source, installers]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --require-hashes -r requirements.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          path: files
+          merge-multiple: true
+      - run: mkdir manifest && python scripts/update_manifest.py release files > manifest/veil-release.json && cat manifest/veil-release.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-manifest
+          path: manifest/veil-release.json
+          if-no-files-found: error
+
+  # The only job that sees the key, after the owner approved it. It runs nothing but OpenSSL.
+  sign:
+    name: Sign the updates
+    if: github.ref_type == 'tag'
+    needs: [manifest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release-signing
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-manifest
+          path: manifest
+      - name: Sign
+        working-directory: manifest
+        env:
+          VEIL_SIGNING_KEY: ${{ secrets.VEIL_SIGNING_KEY }}
+        run: |
+          umask 077
+          key="$(mktemp)"; message="$(mktemp)"; trap 'rm -f "$key" "$message"' EXIT
+          printf '%s\n' "$VEIL_SIGNING_KEY" > "$key"
+          { printf 'veil-release-manifest-v1\n'; cat veil-release.json; } > "$message"
+          openssl pkeyutl -sign -rawin -inkey "$key" -in "$message" | base64 -w 0 > veil-release.json.sig
+        shell: bash
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-manifest
+          path: manifest
+          if-no-files-found: error
+
+  # Reads the result exactly like Veil will, with the keys that this version trusts.
+  verify:
+    name: Check the signature
+    if: github.ref_type == 'tag'
+    needs: [sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install --require-hashes -r requirements.txt
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-manifest
+          path: manifest
+      - run: python scripts/update_manifest.py check manifest/veil-release.json
+
   # The only job that may write. It runs no code of the repository.
   publish:
     name: Publish
     if: github.ref_type == 'tag'
-    needs: [source]
+    needs: [source, installers, verify]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -70,6 +152,10 @@ jobs:
           pattern: release-*
           path: files
           merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-manifest
+          path: files
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: notes

@@ -41,6 +41,7 @@ ALLOWED_FILES = (
 ALLOWED_TREES = {
     ".github": {".md", ".yml"},
     "docs": {".md", ".png"},
+    "packaging": {"", ".desktop", ".iss", ".manifest", ".plist", ".xml"},
     "scripts": {".py"},
     "src": {".css", ".html", ".js", ".py", ".svg", ".webmanifest"},
     "tests": {".json", ".py"},

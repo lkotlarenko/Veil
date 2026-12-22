@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Ends Veil before its files are replaced or removed. Every person on the computer may run one.
+set -e
+for running in /proc/[0-9]*; do
+    program=$(readlink "$running/exe" 2>/dev/null) || continue
+    case "$program" in
+        /usr/lib/veil/* | */veil/app/versions/*/veil-app)
+            kill -TERM "${running#/proc/}" 2>/dev/null || true ;;
+    esac
+done
+# Veil saves what it has to within a moment.
+sleep 2
+exit 0

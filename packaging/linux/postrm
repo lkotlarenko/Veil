@@ -1,0 +1,10 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Settings and saved items are in the home folders of the people who use Veil, and a package must
+# not touch those. "Uninstall Veil" in the settings of Veil deletes them if somebody wants that.
+set -e
+if [ "$1" = purge ]; then
+    rm -rf /usr/lib/veil
+fi
+exit 0

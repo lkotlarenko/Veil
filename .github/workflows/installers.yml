@@ -1,0 +1,245 @@
+name: Installers
+
+# Builds the installers and tries each one like a person would: install, start, update, go back from
+# a broken update, uninstall. The release uses the files of exactly these jobs.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packaging/**"
+      - "scripts/build_*.py"
+      - "src/veil/__init__.py"
+      - "src/veil/__main__.py"
+      - "src/veil/core/**"
+      - "src/veil/desktop/**"
+      - "tests/installed.py"
+      - "requirements*.txt"
+      - ".github/workflows/installers.yml"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A newer commit makes a waiting build pointless, but never the one of a release.
+  group: installers-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+
+jobs:
+  linux:
+    name: Linux
+    # The oldest system that GitHub offers, so the programs also run on older computers.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install the build tools and, apart from them, the test tools
+        run: |
+          python -m pip install --require-hashes -r requirements-build.txt &
+          python -m venv "$RUNNER_TEMP/test"
+          "$RUNNER_TEMP/test/bin/pip" install --require-hashes -r requirements-dev.txt
+          wait
+      - name: Build this version, and a later one for the test
+        run: |
+          python scripts/build_app.py dist & first=$!
+          python scripts/build_later.py later & second=$!
+          wait $first && wait $second
+      - run: python scripts/build_installer.py dist update deb appimage
+      - name: Try the package
+        run: |
+          dpkg-deb --info dist/*.deb
+          sudo apt-get install --yes ./dist/*.deb
+          test "$(command -v veil)" = /usr/bin/veil
+          PYTHONPATH=src "$RUNNER_TEMP/test/bin/python" -m tests.installed /usr/lib/veil/veil later/*-update.zip
+          sudo apt-get purge --yes veil
+          test ! -e /usr/lib/veil && test ! -e /usr/bin/veil
+      - name: Try the AppImage
+        run: |
+          mkdir apps && cp dist/*.AppImage apps/Veil.AppImage
+          PYTHONPATH=src "$RUNNER_TEMP/test/bin/python" -m tests.installed apps/Veil.AppImage later/*-update.zip --uninstall
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-linux
+          path: dist/Veil-*.*
+          if-no-files-found: error
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read # SignPath compares the files with this run.
+    environment: ${{ github.ref_type == 'tag' && vars.SIGNPATH_ORGANIZATION_ID && 'installer-signing' || '' }}
+    env:
+      SIGNPATH: ${{ github.ref_type == 'tag' && vars.SIGNPATH_ORGANIZATION_ID || '' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install the build tools and, apart from them, the test tools
+        run: |
+          python -m pip install --require-hashes -r requirements-build.txt &
+          python -m venv "$RUNNER_TEMP/test"
+          "$RUNNER_TEMP/test/Scripts/python" -m pip install --require-hashes -r requirements-dev.txt
+          wait
+      - name: Build this version, and a later one for the test
+        run: |
+          python scripts/build_app.py dist & first=$!
+          python scripts/build_later.py later & second=$!
+          wait $first && wait $second
+      # Signing needs an agreement with the SignPath Foundation. Without it, these steps are skipped.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: programs
+        if: env.SIGNPATH != ''
+        with:
+          name: unsigned-windows-programs
+          path: dist/Veil
+      - uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        if: env.SIGNPATH != ''
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: Veil
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: programs
+          github-artifact-id: ${{ steps.programs.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist/Veil
+      - run: python scripts/build_installer.py dist update setup
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: setup
+        if: env.SIGNPATH != ''
+        with:
+          name: unsigned-windows-setup
+          path: dist/*-setup.exe
+      - uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        if: env.SIGNPATH != ''
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: Veil
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: setup
+          github-artifact-id: ${{ steps.setup.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist
+      - name: Check what Windows shows about the programs
+        shell: pwsh
+        run: |
+          foreach ($file in @(Get-ChildItem dist/*-setup.exe) + (Get-Item dist/Veil/Veil.exe) + @(Get-ChildItem dist/Veil/versions/*/veil-app.exe)) {
+            $facts = $file.VersionInfo
+            $facts | Format-List ProductName, FileDescription, CompanyName, LegalCopyright, FileVersion, ProductVersion, OriginalFilename
+            if ($facts.ProductName.Trim() -ne 'Veil' -or $facts.CompanyName.Trim() -ne 'Elly (lkotlarenko)') { throw "$file does not say what it is" }
+          }
+      - name: Try the installer
+        run: |
+          installed="$LOCALAPPDATA/Programs/Veil"
+          MSYS2_ARG_CONV_EXCL='*' ./dist/*-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=setup.log || { cat setup.log; exit 1; }
+          test -f "$installed/Veil.exe" && test -f "$APPDATA/Microsoft/Windows/Start Menu/Programs/Veil.lnk"
+          PYTHONPATH=src "$RUNNER_TEMP/test/Scripts/python" -m tests.installed "$installed/Veil.exe" later/*-update.zip --uninstall
+          for _ in $(seq 30); do test -e "$installed" || break; sleep 1; done
+          test ! -e "$installed" || { find "$installed" | head -50; exit 1; }
+          test ! -e "$APPDATA/Microsoft/Windows/Start Menu/Programs/Veil.lnk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-windows
+          path: dist/Veil-*.*
+          if-no-files-found: error
+
+  macos:
+    name: macOS (${{ matrix.computer }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            computer: Apple silicon
+            name: arm64
+          - os: macos-15-intel
+            computer: Intel
+            name: x64
+    environment: ${{ github.ref_type == 'tag' && vars.APPLE_TEAM_ID && 'installer-signing' || '' }}
+    env:
+      APPLE: ${{ github.ref_type == 'tag' && vars.APPLE_TEAM_ID || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install the build tools and, apart from them, the test tools
+        run: |
+          python -m pip install --require-hashes -r requirements-build.txt &
+          python -m venv "$RUNNER_TEMP/test"
+          "$RUNNER_TEMP/test/bin/pip" install --require-hashes -r requirements-dev.txt
+          wait
+      - name: Build this version, and a later one for the test
+        run: |
+          python scripts/build_app.py dist & first=$!
+          python scripts/build_later.py later & second=$!
+          wait $first && wait $second
+      # Signing needs a paid Apple account. Without it, macOS asks the user to confirm the first start.
+      - name: Open the certificate of the developer
+        if: env.APPLE != ''
+        env:
+          CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          umask 077
+          keychain="$RUNNER_TEMP/veil.keychain-db"; opened="$(uuidgen)"
+          printf '%s' "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$opened" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$opened" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$PASSWORD" -f pkcs12 -T /usr/bin/codesign -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$opened" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm "$RUNNER_TEMP/certificate.p12"
+          echo "VEIL_MAC_IDENTITY=Developer ID Application" >> "$GITHUB_ENV"
+      - run: python scripts/build_installer.py dist dmg update
+      - name: Let Apple check the app
+        if: env.APPLE != ''
+        env:
+          KEY: ${{ secrets.APPLE_API_KEY }}
+          KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
+          ISSUER: ${{ vars.APPLE_API_ISSUER }}
+        run: |
+          umask 077
+          printf '%s' "$KEY" > "$RUNNER_TEMP/key.p8"
+          xcrun notarytool submit dist/*.dmg --wait --timeout 20m --key "$RUNNER_TEMP/key.p8" --key-id "$KEY_ID" --issuer "$ISSUER"
+          rm "$RUNNER_TEMP/key.p8"
+          xcrun stapler staple dist/*.dmg
+      - name: Close the certificate
+        if: always() && env.APPLE != ''
+        run: security delete-keychain "$RUNNER_TEMP/veil.keychain-db"
+      - name: Try the app
+        run: |
+          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/disk" dist/*.dmg
+          test "$(readlink "$RUNNER_TEMP/disk/Applications")" = /Applications
+          cp -R "$RUNNER_TEMP/disk/Veil.app" /Applications/
+          hdiutil detach "$RUNNER_TEMP/disk"
+          plutil -p /Applications/Veil.app/Contents/Info.plist
+          codesign --verify --strict --verbose=2 /Applications/Veil.app
+          PYTHONPATH=src "$RUNNER_TEMP/test/bin/python" -m tests.installed /Applications/Veil.app/Contents/MacOS/Veil later/*-update.zip --uninstall
+          test ! -e /Applications/Veil.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-macos-${{ matrix.name }}
+          path: dist/Veil-*.*
+          if-no-files-found: error

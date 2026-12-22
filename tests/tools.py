@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import socket
 import subprocess
@@ -13,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from veil.app import Application
+from veil.security.trusted_keys import TrustedKey
 
 FOLDER = os.environ.get("VEIL_TEST_TOOLS", "")
 needs_tools = pytest.mark.skipif(not FOLDER, reason="VEIL_TEST_TOOLS does not name a folder with FFmpeg")
@@ -20,7 +22,11 @@ needs_tools = pytest.mark.skipif(not FOLDER, reason="VEIL_TEST_TOOLS does not na
 
 def use_tools(app: Application) -> None:
     """Let this Veil use the fetched programs, as if its owner had set them up."""
-    app.binaries._folder = Path(FOLDER).resolve()
+    folder = Path(FOLDER).resolve()
+    app.binaries._folder = folder
+    if (folder / "candidate.json").is_file():  # See candidate.py.
+        key = json.loads((folder / "candidate.json").read_bytes())
+        app.binaries._signed["yt-dlp"]._keys = {key["id"]: TrustedKey(key["public"])}
 
 
 def film(path: Path, *options: str, seconds: float = 2, size: str = "320x240", sound: bool = True) -> Path:
