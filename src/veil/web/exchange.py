@@ -168,7 +168,7 @@ def file_response(reply: FileReply, byte_range: str) -> Response:
     headers = {
         "accept-ranges": "bytes",
         "last-modified": formatdate(info.st_mtime, usegmt=True),
-        "cache-control": "private, no-store",
+        "cache-control": "private, max-age=31536000, immutable" if reply.immutable else "private, no-store",
     }
     try:
         wanted = requested_range(byte_range, size)

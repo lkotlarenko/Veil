@@ -14,7 +14,7 @@ const EXTRA_ROWS = 2;
 const PARALLEL = 4;
 
 /**
- * @param {{ label: string, tile: (index: number) => Tile, open: (index: number) => void, extra?: (index: number) => void, need?: (last: number) => void }} options
+ * @param {{ label: string, tile: (index: number) => Tile, open: (index: number) => void, extra?: (index: number) => void, need?: (last: number, first: number) => void }} options
  */
 export function createGrid({ label, tile, open, extra, need }) {
   const element = h('div', { class: 'grid', role: 'group', 'aria-label': label, data: { prompts: 'grid' } });
@@ -114,7 +114,7 @@ export function createGrid({ label, tile, open, extra, need }) {
     for (let index = first; index <= last; index += 1) if (!shown.has(index)) create(index);
     if (!shown.has(active) && shown.size) setActive(Math.min(...[...shown.keys()].filter(index => index >= Math.ceil(-top / step) * columns), last));
     loadMore();
-    need?.(lastRow * columns);
+    if (count) need?.(lastRow * columns, first);
   };
   const later = () => { frame ||= requestAnimationFrame(draw); };
 
@@ -130,6 +130,17 @@ export function createGrid({ label, tile, open, extra, need }) {
     if (top < margin) scrollBy({ top: top - margin });
     else if (top + size > innerHeight - margin) scrollBy({ top: top + size - innerHeight + margin });
     later();
+  };
+
+  /** @param {number} index */
+  const refresh = index => {
+    const old = shown.get(index);
+    if (!old) return;
+    const focused = old === document.activeElement;
+    remove(index);
+    const button = create(index);
+    loadMore();
+    if (focused) button.focus({ preventScroll: true });
   };
 
   onAction(element, ({ action }) => {
@@ -150,23 +161,20 @@ export function createGrid({ label, tile, open, extra, need }) {
 
   return {
     element, focus,
-    /** Say how many items there are. ``reset`` means that all of them are new. @param {number} next @param {boolean} [reset] */
-    setCount: (next, reset = false) => {
-      if (reset) { for (const index of [...shown.keys()]) remove(index); active = 0; }
+    /**
+     * Say how many items there are. ``reset`` means that all of them are new, ``stay`` that the place is kept.
+     * @param {number} next @param {boolean} [reset] @param {boolean} [stay]
+     */
+    setCount: (next, reset = false, stay = false) => {
+      if (reset) { for (const index of [...shown.keys()]) remove(index); active = stay ? Math.min(active, Math.max(0, next - 1)) : 0; }
       count = next;
       for (const index of [...shown.keys()]) if (index >= count) remove(index);
       later();
     },
     /** Draw one tile again. @param {number} index */
-    refresh: index => {
-      const old = shown.get(index);
-      if (!old) return;
-      const focused = old === document.activeElement;
-      remove(index);
-      const button = create(index);
-      loadMore();
-      if (focused) button.focus({ preventScroll: true });
-    },
+    refresh,
+    /** Draw tiles again whose content has arrived. @param {number} from @param {number} to */
+    refreshRange: (from, to) => { for (const index of [...shown.keys()]) if (index >= from && index < to) refresh(index); },
   };
 }
 /** @typedef {ReturnType<typeof createGrid>} Grid */

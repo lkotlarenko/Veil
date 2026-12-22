@@ -9,9 +9,10 @@ import { button, explain, fill, h, icon } from './dom.js';
 import { prefs, setPrefs } from './prefs.js';
 
 /**
- * ``sources`` are tried in order until one works.
+ * ``sources`` are tried in order until one works. ``ready`` returns a promise if
+ * an item must be loaded first.
  * @typedef {{ name: string, sources: { url: string, kind: 'image' | 'video' }[], saved: boolean, download?: string, link?: string }} ViewerItem
- * @typedef {{ count: () => number, item: (index: number) => ViewerItem, need?: (index: number) => void,
+ * @typedef {{ count: () => number, item: (index: number) => ViewerItem, need?: (index: number) => void, ready?: (index: number) => Promise<void> | undefined,
  *   save: (index: number) => Promise<void>, details?: (index: number, close: () => void) => import('./dom.js').Child[] }} ViewerList
  */
 
@@ -97,11 +98,17 @@ export async function openViewer(list, start) {
   /** @param {number} next */
   const show = next => {
     index = next;
-    const item = list.item(index);
+    const waiting = list.ready?.(index);
     drop();
+    if (waiting) {
+      fill(area, h('div', { class: 'empty' }, icon('loader-circle', 'spinner')));
+      void waiting.then(() => { if (index === next && dialog.open && !media && !list.ready?.(next)) show(next); });
+      return;
+    }
+    const item = list.item(index);
     Object.assign(view, { scale: 1, x: 0, y: 0 });
     title.textContent = item.name;
-    position.textContent = `${index + 1} of ${list.count()}`;
+    position.textContent = `${(index + 1).toLocaleString()} of ${list.count().toLocaleString()}`;
     showSaved(item.saved);
     downloadLink.hidden = !item.download;
     if (item.download) downloadLink.href = item.download;
@@ -127,8 +134,10 @@ export async function openViewer(list, start) {
     videoRow.hidden = source?.kind !== 'video';
     if (!source) {
       media = null;
-      fill(area, h('div', { class: 'empty' }, icon('image'), h('p', {}, 'This file cannot be shown here. Your browser may not know its format, or it no longer exists.'),
-        item.download && h('p', { class: 'small' }, 'You can still download it.')));
+      const wasVideo = item.sources.at(-1)?.kind === 'video';
+      fill(area, h('div', { class: 'empty' }, icon(wasVideo ? 'film' : 'image'),
+        h('p', {}, wasVideo ? 'This browser cannot play this video. It probably does not know the format.' : 'This file cannot be shown here. Your browser may not know its format, or it no longer exists.'),
+        item.download && h('p', { class: 'small' }, wasVideo ? 'Download it and open it with a video player such as the one of your system.' : 'You can still download it.')));
       if (sliding) slideTimer = setTimeout(() => go(1), prefs.slideSeconds * 1000);
       return;
     }
@@ -143,7 +152,8 @@ export async function openViewer(list, start) {
     let element;
     if (source.kind === 'video') {
       const video = h('video', { class: 'private', playsInline: true, preload: 'auto', src: source.url, 'aria-label': item.name, on: {
-        error: failed, loadeddata: ready, timeupdate: showTime, durationchange: showTime,
+        error: failed, loadeddata: () => { if (video.videoWidth) ready(); else failed(); }, // Only the sound can be played.
+        timeupdate: showTime, durationchange: showTime,
         play: showPlaying, pause: showPlaying, ended: () => { if (sliding) go(1); },
       } });
       element = video;

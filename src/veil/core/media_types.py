@@ -18,6 +18,8 @@ EXTENSIONS = {
     ".webp": "image/webp",
     ".bmp": "image/bmp",
     ".avif": "image/avif",
+    ".heic": "image/heic",
+    ".heif": "image/heic",
     ".mp4": "video/mp4",
     ".webm": "video/webm",
     ".mkv": "video/x-matroska",

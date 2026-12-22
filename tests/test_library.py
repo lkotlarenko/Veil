@@ -52,8 +52,12 @@ def test_the_order_does_not_depend_on_the_clock(
     ]
     assert booru.library.pinned("gallery") == [["4.jpg"], ["3.jpg"]]
     for name in names:
-        gallery.change_saved(Call({"paths": [name], "saved": True}))
-    assert gallery.saved(Call({}, state=gallery.new_state()))["paths"] == names[::-1]  # type: ignore[index]
+        (gallery.context.folders("folders")[0] / name).write_bytes(b"x")
+    gallery.index.scan(lambda: None, lambda seen: None)
+    in_order = gallery.index.find(sort="name")
+    for media_id in in_order:
+        gallery.change_saved(Call({"ids": [media_id], "saved": True}))
+    assert gallery.index.find(saved=True) == in_order[::-1]
 
 
 def test_only_safe_fields_are_kept(booru: BooruAddon) -> None:

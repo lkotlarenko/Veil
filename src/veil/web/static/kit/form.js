@@ -2,10 +2,11 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Builds a form from the settings that an addon declares.
 
-import { button, explain, fill, h } from './dom.js';
+import { button, explain, fill, h, icon } from './dom.js';
+import { pickFolder } from './folders.js';
 
 /**
- * @typedef {{ name: string, kind: 'switch' | 'number' | 'text' | 'choice' | 'folder' | 'secret', label: string,
+ * @typedef {{ name: string, kind: 'switch' | 'number' | 'text' | 'choice' | 'folders' | 'secret', label: string,
  *   help: string, choices: string[], minimum: number, maximum: number }} Setting
  */
 
@@ -52,6 +53,32 @@ export function choiceField({ label, options, value, onChange }) {
 
 /**
  * @param {Setting} setting
+ * @param {import('./folders.js').Folder[]} value
+ */
+function foldersField({ label, help, maximum }, value) {
+  let folders = value;
+  let ids = folders.map(folder => folder.id);
+  const { id, note } = helpText(help);
+  const list = h('ul', { class: 'stack stack-tight' });
+  const add = button({ label: maximum === 1 ? 'Choose folder' : 'Add folder', icon: 'plus', onClick: async () => {
+    const folder = await pickFolder();
+    if (folder && !ids.includes(folder.id)) change(maximum === 1 ? [folder] : [...folders, folder]);
+    add.focus();
+  } });
+  /** @param {import('./folders.js').Folder[]} next */
+  const change = next => { folders = next; ids = next.map(folder => folder.id); draw(); };
+  const draw = () => {
+    fill(list, folders.map(folder => h('li', { class: 'row row-apart' },
+      h('span', { class: 'row grow' }, icon(folder.missing ? 'triangle-exclamation-point' : 'folder'), h('span', {}, folder.name, folder.missing && h('span', { class: 'soft small' }, ' – cannot be opened now'))),
+      button({ label: `Remove ${folder.name}`, icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { change(folders.filter(item => item !== folder)); add.focus(); } }))));
+    add.hidden = maximum > 1 && folders.length >= maximum;
+  };
+  draw();
+  return { element: h('div', { class: 'field', role: 'group', 'aria-labelledby': id, 'aria-describedby': note && `${id}-help` }, h('span', { class: 'label', id }, label), list, h('div', {}, add), note), read: () => ids };
+}
+
+/**
+ * @param {Setting} setting
  * @param {any} value
  * @returns {{ element: HTMLElement, read: () => unknown }}
  */
@@ -65,11 +92,12 @@ function field(setting, value) {
     let chosen = String(value);
     return { element: choiceField({ label, options: setting.choices.map(choice => [choice, choice]), value: chosen, onChange: next => { chosen = next; } }), read: () => chosen };
   }
+  if (setting.kind === 'folders') return foldersField(setting, value || []);
   const { input, element } = textField({
     label, help,
     type: { number: 'number', secret: 'password' }[/** @type {string} */ (setting.kind)] || 'text',
     ...(setting.kind === 'number' ? { min: setting.minimum, max: setting.maximum, inputMode: 'numeric' } : {}),
-    placeholder: setting.kind === 'secret' && value ? 'Saved. Enter a new value to change it.' : setting.kind === 'folder' ? 'For example D:\\Pictures or /media/pictures' : '',
+    placeholder: setting.kind === 'secret' && value ? 'Saved. Enter a new value to change it.' : '',
     value: setting.kind === 'secret' ? '' : value ?? '',
   });
   return { element, read: () => (setting.kind === 'number' ? Number(input.value) : input.value) };

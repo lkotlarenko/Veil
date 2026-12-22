@@ -32,7 +32,7 @@ class NotesAddon(Addon):
     settings_schema = (
         Setting("greeting", "text", "Greeting", default="Hello"),
         Setting("token", "secret", "Access token"),
-        Setting("folder", "folder", "Folder", default=""),
+        Setting("folder", "folders", "Folder", default=(), maximum=1),
     )
     capabilities = Capabilities(folders=("folder",), binaries=(PROGRAM.stem,))
     migrations = (("CREATE TABLE notes (text TEXT NOT NULL)",),)
@@ -112,7 +112,7 @@ def test_settings_are_shown_but_secrets_are_not(app: Application, notes: Browser
     assert addon["values"]["token"] is True
     assert b"very-secret" not in reply.body
     assert app.addons.addons["notes"].context.settings.get("token") == "very-secret"
-    for wrong in ({"unknown": 1}, {"greeting": 5}, {"folder": "/does/not/exist"}):
+    for wrong in ({"unknown": 1}, {"greeting": 5}, {"folder": "/does/not/exist"}, {"folder": ["/media"]}):
         assert notes.post("/api/settings", {"addon": "notes", "values": wrong}).status == 400
 
 
@@ -127,7 +127,7 @@ def test_a_addon_runs_programs_in_jobs(app: Application, notes: Browser) -> None
 
 def test_undeclared_access_is_refused(app: Application) -> None:
     context: AddonContext = app.addons.addons["notes"].context
-    for action in (lambda: context.outbound, lambda: context.folder("greeting"),
+    for action in (lambda: context.outbound, lambda: context.folders("greeting"),
                    lambda: context.find_binary("ffmpeg")):  # fmt: skip
         with pytest.raises(ContractError):
             action()

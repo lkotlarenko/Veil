@@ -76,6 +76,8 @@ SOFTWARE.
 | Uvicorn 0.58.0 | BSD-3-Clause | 380 KB | Web server |
 | cryptography 51.0.1 | Apache-2.0 OR BSD-3-Clause | 16 MB | Certificates and encrypted secrets. Python has neither |
 | Segno 1.6.6 | BSD-3-Clause | 288 KB | Draws the QR code on this computer. No other package is needed |
+| Pillow 13.0.0 | MIT-CMU | 20 MB | Makes the previews of the Gallery. Python cannot read pictures itself |
+| pillow-heif 1.9.0 | BSD-3-Clause | 26 MB | Photos of iPhones (HEIC). Most browsers cannot show them |
 | AnyIO 4.16.0 | MIT | 608 KB | Needed by Starlette |
 | h11 0.16.0 | MIT | 124 KB | Needed by Uvicorn |
 | Click 8.5.1 | BSD-3-Clause | 468 KB | Needed by Uvicorn |
@@ -84,5 +86,9 @@ SOFTWARE.
 | CFFI 2.1.1 | MIT-0 | 760 KB | Needed by cryptography |
 | pycparser 3.12 | BSD-3-Clause | 256 KB | Needed by CFFI |
 
-The `cryptography` package contains OpenSSL (Apache-2.0). All of these licences are
+The `cryptography` package contains OpenSSL (Apache-2.0). Pillow contains libjpeg-turbo,
+libpng, libwebp, libavif and other libraries under permissive licences. pillow-heif contains
+libheif and libde265 (LGPL-3.0-or-later) and x265 (GPL-2.0-or-later). x265 only writes files
+and is not used by Veil. HEIC uses a patented format, for which some countries ask companies
+that sell software for a licence. All of these licences are
 compatible with AGPL-3.0-or-later.

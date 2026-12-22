@@ -6,12 +6,15 @@ import { api } from '../kit/api.js';
 import { ask, emptyState, openDialog, showLoading, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { createFeed } from '../kit/feed.js';
+import { pickFolder } from '../kit/folders.js';
 import { choiceField, settingsForm, switchField, textField } from '../kit/form.js';
 import { createGrid } from '../kit/grid.js';
 import { tagInput } from '../kit/tags.js';
 import { openViewer } from '../kit/viewer.js';
+import { createWindow } from '../kit/window.js';
 import { focusElement } from '../input/focus.js';
 import { jobs, noteJob, onNews } from './events.js';
+import { sizeText } from './jobs.js';
 
 /**
  * @typedef {{ id: string, name: string, description: string, icon: string, group: string, has_page: boolean,
@@ -50,9 +53,17 @@ export function createHost(addon, root) {
         dialog.close();
       } })] });
       dialog.body.classList.add('fill');
-      dialog.body.querySelector('input')?.focus();
+      /** @type {HTMLElement | null} */ (dialog.body.querySelector('input, button'))?.focus();
       await dialog.closed;
       return saved;
+    },
+    /** Let the owner choose a folder and add it to a setting. @param {string} name @returns {Promise<boolean>} whether one was added */
+    addFolder: async name => {
+      const folder = await pickFolder();
+      if (!folder) return false;
+      const ids = addon.values[name].map((/** @type {{ id: string }} */ item) => item.id);
+      try { addon.values = (await api('/api/settings', { addon: addon.id, values: { [name]: [...ids, folder.id] } })).values; } catch (error) { toast(explain(error), { problem: true }); return false; }
+      return true;
     },
     /** Follow a job. @param {import('./events.js').Job} job @param {(job: import('./events.js').Job) => void} [changed] */
     watchJob: (job, changed) => {
@@ -63,6 +74,6 @@ export function createHost(addon, root) {
       return stop;
     },
     h, icon, button, fill, explain, ask, toast, openDialog, emptyState, showLoading, textField, switchField, choiceField,
-    createFeed, createGrid, openViewer, tagInput, focusElement,
+    createFeed, createWindow, createGrid, openViewer, sizeText, tagInput, focusElement,
   };
 }

@@ -40,8 +40,13 @@ def post_settings(exchange: Exchange) -> dict[str, Any]:
     if addon is None or not isinstance(values, dict):
         raise Problem("Unknown setting.")
     for name, value in values.items():
-        addon.context.settings.set(str(name), value)
+        addon.context.settings.set_from_page(str(name), value)
     return {"values": addon.context.settings.public()}
+
+
+def post_folders(exchange: Exchange) -> dict[str, Any]:
+    """List folders to choose from. The owner's page knows them only by name and id."""
+    return exchange.app.picker.open(exchange.text("id", 64))
 
 
 def addon_endpoints(app: Application) -> list[Endpoint]:
@@ -223,6 +228,7 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/health", lambda exchange: {}, public=True),
     Endpoint("GET", "/api/addons", get_addons),
     Endpoint("POST", "/api/settings", post_settings),
+    Endpoint("POST", "/api/folders", post_folders),
     Endpoint("GET", "/api/network", get_network),
     Endpoint("POST", "/api/network", post_network),
     Endpoint("GET", "/api/certificate", get_certificate),

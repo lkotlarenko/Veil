@@ -100,7 +100,7 @@ def gallery(veil: Application, tmp_path: Path) -> GalleryAddon:
     addon = veil.addons.addons["gallery"]
     assert isinstance(addon, GalleryAddon)
     (tmp_path / "media").mkdir()
-    addon.context.settings.set("folder", str(tmp_path / "media"))
+    addon.context.settings.set("folders", [str(tmp_path / "media")])
     return addon
 
 

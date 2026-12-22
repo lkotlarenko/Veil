@@ -6,11 +6,13 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import zipfile
 from pathlib import Path
 from typing import Any
 
 import pytest
+from PIL import Image
 
 from tests.browser import (  # type: ignore[attr-defined]
     CHECK_DESIGN,
@@ -24,8 +26,10 @@ from tests.browser import (  # type: ignore[attr-defined]
     video,
 )
 from tests.conftest import Serve, booru_of
+from tests.files import picture
 from tests.helpers import PASSWORD, Browser
 from veil.app import Application
+from veil.core import picker
 from veil.core.folders import Folders
 from veil.core.startup import BackgroundService, MacStartup
 from veil.web import account
@@ -165,12 +169,12 @@ def test_gallery_from_search_to_zip(open_page: OpenPage, filled: Application) ->
     page = open_page("#/gallery")
     expect(page.get_by_text("62 files")).to_be_visible()
     page.get_by_role("searchbox").fill("picture 01")
-    expect(page.locator(".tile")).to_have_count(10)
+    expect(page.locator(".tile")).to_have_count(11)
     page.locator(".tile").first.click()
-    expect(page.get_by_text("1 of 10")).to_be_visible()
+    expect(page.get_by_text("1 of 11")).to_be_visible()
     first = page.locator(".stage-bar.top p").inner_text()
     page.keyboard.press("ArrowRight")
-    expect(page.get_by_text("2 of 10")).to_be_visible()
+    expect(page.get_by_text("2 of 11")).to_be_visible()
     assert page.locator(".stage-bar.top p").inner_text() != first
     page.keyboard.press("s")
     expect(page.get_by_role("button", name="Remove from saved")).to_be_visible()
@@ -200,6 +204,106 @@ def test_videos_play_and_broken_files_are_explained(open_page: OpenPage) -> None
     page.get_by_role("button", name="broken.jpg").click()
     expect(page.get_by_text("This file cannot be shown here.")).to_be_visible()
     expect(page.get_by_role("link", name="Download")).to_be_visible()
+
+
+def test_a_video_the_browser_does_not_know_is_explained(
+    open_page: OpenPage, filled: Application, tmp_path: Path
+) -> None:
+    (tmp_path / "media" / "old film.avi").write_bytes(b"RIFF" + bytes(500))
+    page = open_page("#/gallery")
+    page.get_by_role("button", name="old film.avi").click()
+    expect(page.get_by_text("This browser cannot play this video.")).to_be_visible()
+    expect(page.get_by_text("open it with a video player")).to_be_visible()
+
+
+def test_folders_are_chosen_by_clicking(
+    open_page: OpenPage, filled: Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    summer = tmp_path / "Pictures" / "Summer"
+    summer.mkdir(parents=True)
+    (summer / "sun.png").write_bytes(picture(7))
+    heif = pytest.importorskip("pillow_heif")
+    heif.from_pillow(Image.new("RGB", (300, 200), (9, 99, 200))).save(summer / "phone.heic")
+    monkeypatch.setattr(picker, "places", lambda: [tmp_path / "Pictures"])
+    filled.addons.addons["gallery"].context.settings.set("folders", [])
+    page = open_page("#/gallery")
+    page.get_by_role("button", name="Choose folder").click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog.get_by_role("button", name="Pictures")).to_be_focused()
+    expect(dialog.get_by_role("button", name="Choose this folder")).to_be_disabled()
+    page.keyboard.press("Enter")
+    dialog.get_by_role("button", name="Summer").click()
+    expect(dialog.get_by_text("There are no more folders inside.")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    dialog.get_by_role("button", name="Back").click()
+    expect(dialog.get_by_role("button", name="Summer")).to_be_focused()
+    page.keyboard.press("Enter")
+    dialog.get_by_role("button", name="Choose this folder").click()
+    expect(page.locator(".tile img.ready")).to_have_count(2)
+    # A photo of an iPhone is shown in a browser that does not know its format.
+    page.get_by_role("button", name="phone.heic").click()
+    page.wait_for_function("() => document.querySelector('.stage img')?.naturalWidth === 300")
+    page.keyboard.press("Escape")
+    page.get_by_role("button", name="Sort and filter").click()
+    assert page.evaluate(CHECK_DESIGN) == []
+    page.get_by_role("button", name="Change folders").click()
+    page.get_by_role("button", name="Remove Summer").click()
+    page.get_by_role("button", name="Save", exact=True).click()
+    expect(page.get_by_role("button", name="Choose folder")).to_be_visible()
+
+
+def test_order_filter_and_folder(open_page: OpenPage, tmp_path: Path) -> None:
+    page = open_page("#/gallery")
+    expect(page.locator(".tile").first).to_have_attribute("aria-label", "picture 000.png")
+    page.get_by_role("button", name="Sort and filter").click()
+    page.get_by_role("button", name="Oldest first").click()
+    page.get_by_role("button", name="Videos").click()
+    page.get_by_role("button", name="Close").click()
+    expect(page.locator(".tile")).to_have_count(1)
+    page.reload()
+    expect(page.locator(".tile")).to_have_count(1)  # The choice is kept.
+    page.locator(".tile").first.click()
+    page.get_by_role("button", name="Details", exact=True).click()
+    page.get_by_role("button", name="Show this folder").click()
+    expect(page.get_by_role("button", name="Only “media/holiday”")).to_be_visible()
+    page.get_by_role("button", name="Sort and filter").click()
+    page.get_by_role("button", name="Everything").click()
+    page.get_by_role("button", name="Close").click()
+    expect(page.locator(".tile")).to_have_count(2)
+    page.get_by_role("button", name="Only “media/holiday”").click()
+    expect(page.get_by_text("62 files")).to_be_visible()
+    # New files appear, but never while somebody is looking at others.
+    (tmp_path / "media" / "new.png").write_bytes(picture(99))
+    page.locator(".tile").nth(3).focus()
+    page.get_by_role("button", name="Sort and filter").click()
+    page.get_by_role("button", name="Look for new files").click()
+    expect(page.get_by_text("63 files")).to_be_visible()
+
+
+def test_a_long_list_loads_only_what_is_visible(
+    open_page: OpenPage, filled: Application, tmp_path: Path
+) -> None:
+    many = tmp_path / "media" / "many"
+    many.mkdir()
+    for number in range(3000):
+        (many / f"{number:04}.png").touch()
+        os.utime(many / f"{number:04}.png", (1_800_000_000 - number, 1_800_000_000 - number))
+    index = filled.addons.addons["gallery"].index  # type: ignore[attr-defined]
+    index.scan(lambda: None, lambda seen: None)
+    asked: list[str] = []
+    page = open_page()
+    page.on("request", lambda request: asked.append(request.url) if "/items?" in request.url else None)
+    page.get_by_role("link", name="Gallery").first.click()
+    expect(page.get_by_text("3,062 files")).to_be_visible()
+    expect(page.get_by_role("button", name="0000.png")).to_be_visible()
+    page.evaluate("() => scrollTo(0, document.documentElement.scrollHeight)")
+    expect(page.get_by_role("button", name="picture 059.png")).to_be_visible()
+    assert len(asked) <= 4, "the middle of the list is never loaded"
+    assert page.locator(".tile").count() < 120
+    page.get_by_role("button", name="picture 059.png").click()
+    for _ in range(3):
+        page.keyboard.press("ArrowLeft")
+    expect(page.get_by_text("3,057 of 3,062")).to_be_visible()
 
 
 def test_touch_opens_swipes_and_zooms(open_page: OpenPage) -> None:

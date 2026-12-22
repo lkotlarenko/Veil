@@ -108,9 +108,13 @@ class RunningProcess:
         command: list[str],
         folder: Path | None,
         environment: dict[str, str],
-        limit: int,
-        has_input: bool,
+        limit: int = 0,
+        has_input: bool = False,
+        *,
+        talk: bool = False,
+        memory: int = 0,
     ) -> None:
+        """Start the program. With ``talk`` it stays open for questions, see ``ask``."""
         options: dict[str, Any] = {}
         if sys.platform == "win32":
             from veil.core import windows
@@ -121,21 +125,50 @@ class RunningProcess:
             options["start_new_session"] = True
         try:
             self._process = subprocess.Popen(  # noqa: S603 - a checked list, never a shell
-                command, cwd=folder, env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                stdin=subprocess.PIPE if has_input else subprocess.DEVNULL, close_fds=True, **options,
+                command, cwd=folder, env=environment, stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL if talk else subprocess.PIPE,
+                stdin=subprocess.PIPE if has_input or talk else subprocess.DEVNULL, close_fds=True, **options,
             )  # fmt: skip
         except OSError as exc:
             raise ProcessError(f"{Path(command[0]).stem} could not be started.") from exc
         self._stopping = threading.Lock()
         if sys.platform == "win32":
             try:
-                self._group = windows.ProcessGroup(self._process)
+                self._group = windows.ProcessGroup(self._process, memory)
             except OSError as exc:
                 self._process.kill()
                 raise ProcessError(f"{Path(command[0]).stem} could not be started safely.") from exc
-        assert self._process.stdout is not None and self._process.stderr is not None  # noqa: S101
-        self.output = _Collector(self._process.stdout, limit)
-        self.errors = _Collector(self._process.stderr, limit)
+        self._collectors: list[_Collector] = []
+        if not talk:
+            assert self._process.stdout is not None and self._process.stderr is not None  # noqa: S101
+            self._collectors = [
+                _Collector(self._process.stdout, limit), _Collector(self._process.stderr, limit),
+            ]  # fmt: skip
+
+    @property
+    def output(self) -> _Collector:
+        return self._collectors[0]
+
+    @property
+    def errors(self) -> _Collector:
+        return self._collectors[1]
+
+    def ask(self, question: bytes, limit: int) -> bytes:
+        """Send one question and read one answer: four bytes for its length, then the answer."""
+        assert self._process.stdin is not None and self._process.stdout is not None  # noqa: S101
+        self._process.stdin.write(question)
+        self._process.stdin.flush()
+        size = int.from_bytes(self._read(4), "big")
+        if size > limit:
+            raise ValueError("The answer is too long.")
+        return self._read(size)
+
+    def _read(self, size: int) -> bytes:
+        assert self._process.stdout is not None  # noqa: S101
+        data: bytes = self._process.stdout.read(size)
+        if len(data) != size:
+            raise OSError("The program ended.")
+        return data
 
     def send(self, data: bytes) -> None:
         assert self._process.stdin is not None  # noqa: S101
@@ -170,7 +203,7 @@ class RunningProcess:
 
     def close(self) -> None:
         self.stop()
-        for collector in (self.output, self.errors):
+        for collector in self._collectors:
             collector.join(KILL_GRACE)
         for stream in (self._process.stdin, self._process.stdout, self._process.stderr):
             if stream is not None:
@@ -178,6 +211,12 @@ class RunningProcess:
                     stream.close()
                 except OSError:
                     pass
+
+
+def passed_environment(extra: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Return the few variables that other programs may see."""
+    passed = {name: os.environ[name] for name in _PASSED_ON if name in os.environ}
+    return passed | {"LC_ALL": "C.UTF-8", **(extra or {})}
 
 
 def run(
@@ -199,8 +238,7 @@ def run(
     process, so that another thread can stop it.
     """
     command = _check(binary, options, values)
-    passed = {name: os.environ[name] for name in _PASSED_ON if name in os.environ}
-    passed |= {"PATH": str(binary.parent), "LC_ALL": "C.UTF-8", **(environment or {})}
+    passed = passed_environment({"PATH": str(binary.parent), **(environment or {})})
     process = RunningProcess(command, folder, passed, max_output, data is not None)
     try:
         if on_start is not None:

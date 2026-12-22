@@ -12,6 +12,7 @@ from typing import Any, Literal
 
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
+from veil.core.picker import FolderPicker
 from veil.security.secrets import SecretStore
 
 MIGRATIONS: tuple[Migration, ...] = (
@@ -19,14 +20,19 @@ MIGRATIONS: tuple[Migration, ...] = (
      " PRIMARY KEY (owner, name)) WITHOUT ROWID",),
 )  # fmt: skip
 MAX_TEXT = 4096
+MAX_FOLDERS = 32
 
 
 @dataclass(frozen=True)
 class Setting:
-    """One setting. The page builds its form from this, so addons need no own form."""
+    """One setting. The page builds its form from this, so addons need no own form.
+
+    ``folders`` is a list of folders on this computer, at most ``maximum``. The
+    page chooses them by clicking and only knows their names.
+    """
 
     name: str
-    kind: Literal["switch", "number", "text", "choice", "folder", "secret"]
+    kind: Literal["switch", "number", "text", "choice", "folders", "secret"]
     label: str
     default: Any = None
     choices: tuple[str, ...] = ()
@@ -48,14 +54,29 @@ class Setting:
             ):
                 return value
             raise Problem(f"{self.label}: enter a number from {self.minimum} to {self.maximum}.")
+        if self.kind == "folders":
+            return self._check_folders(value)
         if not isinstance(value, str) or len(value) > MAX_TEXT or "\0" in value:
             raise Problem(f"{self.label}: enter a shorter text.")
         value = value.strip()
         if self.kind == "choice" and value not in self.choices:
             raise Problem(f"{self.label}: choose one of the options.")
-        if self.kind == "folder" and value:
-            return str(usable_folder(value))
         return value
+
+    def _check_folders(self, value: Any, keep: Sequence[str] = ()) -> list[str]:
+        """``keep`` are folders chosen earlier. Their drive may not be connected now."""
+        if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+            raise Problem(f"{self.label}: choose a folder.")
+        if len(value) > min(self.maximum, MAX_FOLDERS):
+            raise Problem(f"{self.label}: choose at most {min(self.maximum, MAX_FOLDERS)}.")
+        paths = list(dict.fromkeys(Path(item) if item in keep else usable_folder(item) for item in value))
+        for path in paths:
+            for other in paths:
+                if path != other and path.is_relative_to(other):
+                    raise Problem(
+                        f"“{path.name}” is already part of “{other.name or other}”. Choose only one of them."
+                    )
+        return [str(path) for path in paths]
 
     def public(self) -> dict[str, Any]:
         return {
@@ -83,8 +104,10 @@ class Settings:
     """The settings of one owner, which is Veil itself or an addon."""
 
     def __init__(
-        self, database: Database, secrets: SecretStore, owner: str, schema: Sequence[Setting]
-    ) -> None:
+        self, database: Database, secrets: SecretStore, owner: str, schema: Sequence[Setting],
+        picker: FolderPicker | None = None,
+    ) -> None:  # fmt: skip
+        self._picker = picker or FolderPicker()
         self._database = database
         self._secrets = secrets
         self.owner = owner
@@ -104,7 +127,7 @@ class Settings:
         if not rows:
             return setting.default
         value = json.loads(rows[0]["value"])
-        if setting.kind == "folder":
+        if setting.kind == "folders":
             return value  # A folder on a drive that is not connected stays chosen.
         try:
             return setting.check(value)
@@ -115,7 +138,11 @@ class Settings:
         setting = self.schema.get(name)
         if setting is None:
             raise Problem("Unknown setting.")
-        clean = setting.check(value)
+        clean: Any
+        if setting.kind == "folders":
+            clean = setting._check_folders(value, keep=self.get(name) or ())
+        else:
+            clean = setting.check(value)
         if setting.kind == "secret":
             self._secrets.set(self._secret_name(name), clean)
         else:
@@ -126,9 +153,24 @@ class Settings:
         for changed in self.on_change:
             changed(name)
 
+    def set_from_page(self, name: str, value: Any) -> None:
+        """Change a setting for the page, which names folders by their ids."""
+        setting = self.schema.get(name)
+        if setting is not None and setting.kind == "folders" and isinstance(value, list):
+            value = [str(self._picker.find(item)) for item in value]
+        self.set(name, value)
+
+    def _public_value(self, name: str, setting: Setting) -> Any:
+        value = self.get(name)
+        if setting.kind == "secret":
+            return bool(value)
+        if setting.kind == "folders":
+            return [
+                {**self._picker.describe(Path(item)), "missing": not Path(item).is_dir()}
+                for item in value or ()
+            ]
+        return value
+
     def public(self) -> dict[str, Any]:
-        """Return all values for the page. Secrets only say whether they are set."""
-        return {
-            name: bool(self.get(name)) if setting.kind == "secret" else self.get(name)
-            for name, setting in self.schema.items()
-        }
+        """Return all values for the page: secrets only as set or not, folders without their path."""
+        return {name: self._public_value(name, setting) for name, setting in self.schema.items()}

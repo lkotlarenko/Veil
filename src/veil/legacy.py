@@ -119,12 +119,10 @@ class OldInstallation:
         if not isinstance(gallery, GalleryAddon):
             return []
         settings = gallery.context.settings
-        if alias := str(local.get("alias") or "").strip()[:80]:
-            settings.set("name", alias)
         folder = str(local.get("local_path") or "").strip() or self._first_line("local.path")
         if folder:
             try:
-                settings.set("folder", folder)
+                settings.set("folders", [folder])
             except Problem:
                 return ["The folder with your files was not found. Choose it again under Settings."]
         return []

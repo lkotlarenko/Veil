@@ -31,6 +31,8 @@ addon, addons never import each other, and there are no import cycles.
 | `core/database.py`, `core/settings.py` | SQLite with numbered updates, typed settings |
 | `core/process.py` | The only way to start another program |
 | `core/addresses.py` | Which address other devices can use, also while a VPN runs |
+| `core/picker.py` | Choosing folders without showing real paths |
+| `core/workers.py` | Separate processes for risky work, ended after 20 idle seconds |
 | `core/startup.py` | Starting Veil with the user account |
 | `security/requests.py`, `security/auth.py` | Allowed `Host` and `Origin`, password, sessions |
 | `security/pairing.py`, `web/qr.py` | One-time codes for other devices, QR codes |
@@ -64,8 +66,8 @@ class NotesAddon(Addon):
     name = "Notes"
     description = "A place for short notes."
     icon = "notebook"  # A Lucide icon from kit/icons.js.
-    settings_schema = (Setting("folder", "folder", "Folder with your notes", default=""),)
-    capabilities = Capabilities(folders=("folder",))
+    settings_schema = (Setting("folders", "folders", "Folder with your notes", default=(), maximum=1),)
+    capabilities = Capabilities(folders=("folders",))
     migrations = (("CREATE TABLE notes (text TEXT NOT NULL)",),)
 
     @property
@@ -92,10 +94,13 @@ export default function start(host) {
 
 - **Routes** appear below `/api/addons/<id>/` and are always behind the login.
 - **Settings** appear on the settings page by themselves. The kinds are `text`,
-  `number`, `switch`, `choice`, `folder` and `secret`.
+  `number`, `switch`, `choice`, `folders` and `secret`. Folders are chosen by clicking. The
+  page only knows their names and random ids.
 - **Capabilities** list folders, internet access and programs. `AddonContext` refuses
   everything that is not listed. This prevents mistakes. It is not a sandbox against
   hostile code, so only add addons you trust.
+- **Workers** from `context.workers()` run a Python file of the addon in separate processes
+  with a time and memory limit. Use them for files that could crash or attack a library.
 - **State** from `new_state()` belongs to one logged-in browser.
 - **The page** gets everything from `host`: requests, dialogs, messages, a grid for lists of
   any length, the viewer, and settings. It imports nothing from the shell or other addons.
@@ -126,6 +131,18 @@ last event it saw and receives what it missed, or is told to load everything aga
 A list has an identity, and a page keeps a cursor into it. The server only sends what
 comes after the cursor. A new search makes a new list, so an old cursor receives
 `reset` and starts over.
+
+## Gallery
+
+A job compares the folders with the table `gallery_media` and only writes differences. A
+request makes a list of matching numbers, and the page asks for the hundred files around the
+visible part. Previews are made on first sight by `picture_worker.py`, at most four at a time,
+and kept in the cache folder under a name that changes with the file. The page can also
+prepare all of them in a job.
+
+Measured on Linux with 50,000 files on a memory disk: 0.7 s for the first search for files,
+0.3 s for later ones, 40 ms for a list and 74 ms for the preview of a 12-megapixel photo.
+Veil then uses about 6 MB more memory.
 
 ## Encryption
 

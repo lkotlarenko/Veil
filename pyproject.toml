@@ -14,7 +14,7 @@ dynamic = ["version"]
 # Reasons, licences and sizes are in THIRD_PARTY_NOTICES.md.
 # requirements.txt locks them with hashes. Regenerate it with:
 #   uv pip compile --universal --generate-hashes --python-version 3.11 -o requirements.txt pyproject.toml
-dependencies = ["cryptography>=45", "segno>=1.6", "starlette>=1", "uvicorn>=0.40"]
+dependencies = ["cryptography>=45", "pillow>=13", "pillow-heif>=1.9", "segno>=1.6", "starlette>=1", "uvicorn>=0.40"]
 
 [project.scripts]
 veil = "veil.__main__:main"

@@ -45,7 +45,8 @@ Until a device trusts that certificate, its browser shows a warning.
 | Sources that point Veil at your private network | Only public addresses are contacted, every redirect is checked again, and the connection goes to the checked address |
 | Oversized or endless answers | Limits on size after unpacking, on time, on connections and on disk use |
 | Harmful files from sources | Only known image and video types pass. SVG is refused. Pages run no inline scripts |
-| Access to files outside your folder | Clients never send paths for viewing. Saved paths are checked, and links that leave the folder are refused |
+| Access to files outside your folders | Clients only send numbers and random ids. Real paths never leave Veil, and links that leave a folder are refused |
+| Broken or hostile pictures in your folders | Previews are made in separate processes with limits for time, memory and size, which cannot write files on Linux and macOS |
 | Secrets in logs | Passwords, keys and tokens are removed from log lines and error messages |
 
 ## What Veil does not protect against
@@ -59,5 +60,6 @@ Until a device trusts that certificate, its browser shows a warning.
   readable only by you. Whoever copies the whole folder can then read the secrets.
 - Names of sources, folders and settings are not encrypted.
 - Another person who uses the same Veil: there is one owner and one password.
-- Faults in the browser's own image and video decoders.
+- Faults in the browser's own image and video decoders. The processes that make previews run
+  with your user account, so a fault in an image library could still read your files.
 - Sources see your IP address and what you search for. Veil is not a VPN.

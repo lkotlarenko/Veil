@@ -13,9 +13,12 @@ from typing import Any, ClassVar, Literal
 
 from veil.core.database import Database, Migration
 from veil.core.jobs import Job, JobEngine, JobHandler
+from veil.core.picker import FolderPicker
 from veil.core.process import ProcessResult, find_binary, run
 from veil.core.settings import Setting, Settings
+from veil.core.workers import WorkerPool
 from veil.security.outbound import OutboundClient
+from veil.security.paths import resolve_inside
 from veil.security.secrets import SecretStore
 
 _ID = re.compile(r"[a-z][a-z0-9-]{1,30}")
@@ -35,6 +38,7 @@ class FileReply:
     path: Path
     media_type: str
     download_name: str = ""
+    immutable: bool = False  # The address changes with the content, so browsers may keep it.
 
 
 @dataclass(frozen=True)
@@ -96,7 +100,7 @@ class Route:
 class Capabilities:
     """Everything an addon may touch. Whatever is missing here is refused.
 
-    ``folders`` names settings of kind "folder". ``network`` allows public
+    ``folders`` names settings of kind "folders". ``network`` allows public
     addresses through ``context.outbound``. ``binaries`` are program names.
     """
 
@@ -109,13 +113,14 @@ class AddonContext:
     """The services of one addon. It only offers what the addon declared."""
 
     def __init__(self, addon: type[Addon], database: Database, secrets: SecretStore, jobs: JobEngine,
-                 outbound: OutboundClient) -> None:  # fmt: skip
+                 outbound: OutboundClient, picker: FolderPicker | None = None) -> None:  # fmt: skip
         self._addon = addon
         self._jobs = jobs
         self._outbound = outbound
         self._secrets = secrets
         self.database = database
-        self.settings = Settings(database, secrets, addon.id, addon.settings_schema)
+        self.settings = Settings(database, secrets, addon.id, addon.settings_schema, picker)
+        self.cache = jobs.folder.parent / addon.id  # Can be deleted by the user at any time.
 
     @property
     def outbound(self) -> OutboundClient:
@@ -123,18 +128,27 @@ class AddonContext:
             raise ContractError(f"{self._addon.id} did not declare network access.")
         return self._outbound
 
-    def folder(self, name: str) -> Path | None:
-        """Return the folder the user chose, if it can be used now."""
+    def folders(self, name: str) -> list[Path]:
+        """Return the folders the user chose, as far as they can be used now."""
         if name not in self._addon.capabilities.folders:
             raise ContractError(f"{self._addon.id} did not declare the folder {name}.")
-        value = self.settings.get(name)
-        try:
-            folder = Path(value) if value else None
-            return (
-                folder.resolve(strict=True) if folder and folder.is_absolute() and folder.is_dir() else None
-            )
-        except (OSError, RuntimeError):
-            return None
+        found = []
+        for value in self.settings.get(name) or ():
+            try:
+                folder = Path(value)
+                if folder.is_absolute() and folder.is_dir():
+                    found.append(folder.resolve(strict=True))
+            except (OSError, RuntimeError):
+                continue
+        return found
+
+    def workers(self, script: str, *, parallel: int, memory: int) -> WorkerPool:
+        """Run a Python file of this addon in separate processes with a memory limit."""
+        folder = Path(str(sys.modules[self._addon.__module__].__file__)).resolve().parent
+        path = resolve_inside(folder, script)
+        if path is None or path.suffix != ".py":
+            raise ContractError(f"{self._addon.id} has no file {script}.")
+        return WorkerPool(path, parallel=parallel, memory=memory)
 
     def find_binary(self, name: str) -> Path | None:
         if name not in self._addon.capabilities.binaries:
@@ -221,7 +235,7 @@ class Addon:
         settings = {setting.name: setting.kind for setting in cls.settings_schema}
         if len(settings) != len(cls.settings_schema):
             raise ContractError(f"{cls.id} has two settings with the same name.")
-        if any(settings.get(name) != "folder" for name in cls.capabilities.folders):
+        if any(settings.get(name) != "folders" for name in cls.capabilities.folders):
             raise ContractError(f"{cls.id} declares a folder without a folder setting.")
 
 
@@ -229,10 +243,10 @@ class AddonRegistry:
     """All addons of this Veil. Nothing else in the core or web layer knows them."""
 
     def __init__(self, addons: Sequence[type[Addon]], database: Database, secrets: SecretStore, jobs: JobEngine,
-                 outbound: OutboundClient) -> None:  # fmt: skip
+                 outbound: OutboundClient, picker: FolderPicker | None = None) -> None:  # fmt: skip
         self.addons: dict[str, Addon] = {}
         for addon in addons:
-            context = AddonContext(addon, database, secrets, jobs, outbound)
+            context = AddonContext(addon, database, secrets, jobs, outbound, picker)
             self.addons[addon.id] = instance = addon(context)
             seen = set()
             for route in instance.routes:

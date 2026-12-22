@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.13.0 — Gallery and Booru Explorer (in progress)
+
+### Added
+- The Gallery shows several folders. You choose them by clicking, also from a phone.
+- Small previews, so that large photos appear quickly. They are made in separate processes
+  that a broken file cannot use to harm Veil, and use up to 1 GB of the cache.
+- Sorting by date, name or size, shuffling, and showing only pictures or only videos.
+- Photos of iPhones (HEIC) are shown in every browser. Downloads are the original files.
+- Videos that a browser cannot play are explained.
+
+### Changed
+- Veil remembers which files exist. A library with 50,000 files opens at once, and Veil looks
+  for new files when you open the Gallery.
+- Your folder and saved files are taken over from 0.12.0.
+- The page never receives real paths of your folders, only their names.
+
 ## 0.12.0 — New interface
 
 The page was written again from the ground up. Everything is an addon with its own page,

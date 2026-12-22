@@ -15,6 +15,7 @@ if sys.platform == "win32":
 
     CREATE_SUSPENDED = 0x4
     _KILL_ON_CLOSE = 0x2000
+    _LIMIT_MEMORY = 0x100
     _EXTENDED_LIMITS = 9
 
     _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -61,12 +62,13 @@ if sys.platform == "win32":
     class ProcessGroup:
         """A job object. Closing it ends every program inside, even if Veil crashes."""
 
-        def __init__(self, process: subprocess.Popen[bytes]) -> None:
+        def __init__(self, process: subprocess.Popen[bytes], memory: int = 0) -> None:
             self._handle: int | None = _kernel32.CreateJobObjectW(None, None)
             if not self._handle:
                 raise ctypes.WinError(ctypes.get_last_error())
             limits = _ExtendedLimits()
-            limits.Basic.LimitFlags = _KILL_ON_CLOSE
+            limits.Basic.LimitFlags = _KILL_ON_CLOSE | (_LIMIT_MEMORY if memory else 0)
+            limits.ProcessMemoryLimit = memory
             handle = int(process._handle)  # type: ignore[attr-defined]
             if not (
                 _kernel32.SetInformationJobObject(

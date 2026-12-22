@@ -26,13 +26,20 @@ JPEG = {"Content-Type": "image/jpeg"}
 
 @pytest.fixture
 def media(gallery: GalleryAddon) -> Path:
-    folder = gallery.root()
-    assert folder is not None
-    return folder
+    return gallery.context.folders("folders")[0]
 
 
-def export_files(addon: GalleryAddon, *paths: object) -> str:
-    reply = addon.export(Call({"records": [{"relative": path} for path in paths]}))
+def export_files(addon: GalleryAddon, *names: str) -> str:
+    """Save files and export them. Files that do not exist are deleted after Veil has found them."""
+    media = addon.context.folders("folders")[0]
+    gone = [media / name for name in names if not (media / name).exists()]
+    for path in gone:
+        path.write_bytes(b"x")
+    addon.index.scan(lambda: None, lambda seen: None)
+    for path in gone:
+        path.unlink()
+    addon.change_saved(Call({"ids": list(addon.index.find()), "saved": True}))
+    reply = addon.export(Call({}))
     assert isinstance(reply, dict)
     return str(reply["job"]["id"])
 
@@ -61,12 +68,11 @@ def test_local_files_keep_their_folders_and_names(
     for name in ("a.jpg", "one/a.jpg", "two/ä 猫.jpg"):
         (media / name).parent.mkdir(exist_ok=True)
         (media / name).write_bytes(name.encode())
-    job = finish(veil.jobs, export_files(gallery, "a.jpg", "one/a.jpg", "two/ä 猫.jpg", "one/a.jpg"))
+    job = finish(veil.jobs, export_files(gallery, "a.jpg", "one/a.jpg", "two/ä 猫.jpg"))
     assert content(job) == {
         "a.jpg": b"a.jpg",
         "one/a.jpg": b"one/a.jpg",
         "two/ä 猫.jpg": "two/ä 猫.jpg".encode(),
-        "one/a_2.jpg": b"one/a.jpg",
     }
 
 
@@ -77,15 +83,32 @@ def test_remote_files_are_grouped_by_search(veil: Application, booru: BooruAddon
     assert [file.name for file in job.folder.iterdir()] == [job.file], "only the ZIP is left"
 
 
+def test_files_of_two_folders_with_the_same_name_are_both_kept(
+    veil: Application, gallery: GalleryAddon, media: Path, tmp_path: Path
+) -> None:
+    second = tmp_path / "second"
+    second.mkdir()
+    (media / "a.jpg").write_bytes(b"1")
+    (second / "a.jpg").write_bytes(b"2")
+    gallery.context.settings.set("folders", [str(media), str(second)])
+    assert content(finish(veil.jobs, export_files(gallery))) == {"a.jpg": b"1", "a_2.jpg": b"2"}
+
+
 @pytest.mark.parametrize(
     "path", ["../outside.jpg", "/etc/passwd", "C:\\Windows\\a.jpg", "\\\\server\\share\\a.jpg", "", None]
 )
-def test_unsafe_paths_are_refused_before_anything_starts(
-    veil: Application, gallery: GalleryAddon, path: object
+def test_unsafe_paths_are_refused_everywhere(
+    veil: Application, gallery: GalleryAddon, media: Path, path: object
 ) -> None:
+    (media.parent / "outside.jpg").write_bytes(b"outside")
     with pytest.raises(ValueError):
-        export_files(gallery, path)
+        gallery.import_saved(Call({"paths": [path], "saved": True}))
+    with pytest.raises(ValueError):
+        gallery.export(Call({"paths": [path], "records": [{"relative": path}]}))
     assert veil.jobs.all() == []
+    # Even a damaged database or task cannot name a file outside the folder.
+    (folder_id,) = gallery.index.folders()
+    assert gallery.index.resolve(folder_id, str(path)) is None
 
 
 def test_foreign_addresses_are_refused_before_anything_starts(veil: Application, booru: BooruAddon) -> None:

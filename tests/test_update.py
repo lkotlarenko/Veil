@@ -11,6 +11,7 @@ from pathlib import Path
 
 from tests.conftest import booru_of
 from tests.helpers import FakeWeb, finish
+from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 from veil.core.folders import Folders
 
@@ -30,6 +31,18 @@ CREATE INDEX jobs_by_state ON jobs (state, created);
 CREATE TABLE booru_sources (id TEXT PRIMARY KEY, alias TEXT NOT NULL, source_url TEXT NOT NULL,
   source_img_path TEXT NOT NULL, api TEXT NOT NULL DEFAULT '', api_host TEXT NOT NULL DEFAULT '',
   api_requires_key INTEGER NOT NULL DEFAULT 0, enabled INTEGER NOT NULL DEFAULT 1) WITHOUT ROWID;
+"""
+
+# What 0.12.0 added.
+VERSION_0_12 = """
+ALTER TABLE jobs RENAME COLUMN tool TO addon;
+CREATE TABLE gallery_saved (relative TEXT PRIMARY KEY, created REAL NOT NULL) WITHOUT ROWID;
+CREATE TABLE booru_saved (source TEXT NOT NULL, url TEXT NOT NULL, item TEXT NOT NULL,
+  created REAL NOT NULL, PRIMARY KEY (source, url)) WITHOUT ROWID;
+CREATE TABLE booru_pinned (source TEXT NOT NULL, tags TEXT NOT NULL, created REAL NOT NULL,
+  PRIMARY KEY (source, tags)) WITHOUT ROWID;
+CREATE TABLE booru_avoid (source TEXT PRIMARY KEY, tags TEXT NOT NULL) WITHOUT ROWID;
+INSERT INTO migrations VALUES ('jobs', 2, 0), ('tool/gallery', 1, 0), ('tool/booru', 2, 0);
 """
 
 
@@ -59,5 +72,31 @@ def test_everything_of_0_11_is_kept(folders: Folders, web: FakeWeb, tmp_path: Pa
         assert (job.addon, job.state, job.done) == ("gallery", "succeeded", 1)
         sources = booru_of(app).sources.public()
         assert [source["alias"] for source in sources] == ["One"]
+    finally:
+        app.close()
+
+
+def test_the_folder_and_saved_files_of_0_12_are_kept(folders: Folders, web: FakeWeb, tmp_path: Path) -> None:
+    media = tmp_path / "media"
+    (media / "sub").mkdir(parents=True)
+    for name in ("a.jpg", "sub/b.jpg", "c.jpg"):
+        (media / name).write_bytes(b"picture")
+    folders.create()
+    with sqlite3.connect(folders.data / "veil.db") as old:
+        old.executescript(VERSION_0_11 + VERSION_0_12)
+        old.execute("INSERT INTO settings VALUES ('gallery', 'folder', ?)", (json.dumps(str(media)),))
+        old.execute("INSERT INTO settings VALUES ('gallery', 'name', '\"Mine\"')")
+        old.execute("INSERT INTO gallery_saved VALUES ('a.jpg', 1), ('sub/b.jpg', 2)")
+    old.close()
+    app = Application(folders, outbound=web.client(), announce=lambda code: None)
+    try:
+        app.start()
+        gallery = app.addons.addons["gallery"]
+        assert isinstance(gallery, GalleryAddon)
+        assert gallery.context.folders("folders") == [media.resolve()]
+        gallery.index.scan(lambda: None, lambda seen: None)
+        saved = gallery.index.describe(gallery.index.find(saved=True))
+        assert [item["name"] for item in saved if item] == ["b.jpg", "a.jpg"]
+        assert gallery.index.count() == 3
     finally:
         app.close()

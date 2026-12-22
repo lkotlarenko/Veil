@@ -6,14 +6,13 @@ from __future__ import annotations
 
 import base64
 import os
-import struct
-import zlib
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from tests.files import picture
 from tests.helpers import Answer, Browser, FakeWeb, Seen, open_api_page
 from veil.app import Application
 
@@ -45,27 +44,6 @@ RECORD_VIDEO = """async () => {
 }"""
 
 
-def picture(number: int, width: int = 48, height: int = 36) -> bytes:
-    """A small PNG with its own colour."""
-
-    def chunk(kind: bytes, data: bytes) -> bytes:
-        body = kind + data
-        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
-
-    red, green, blue = (number * 47) % 200 + 30, (number * 83) % 200 + 30, (number * 29) % 200 + 30
-    rows = b"".join(
-        b"\0" + bytes(value for x in range(width) for value in (red, (green + x + y) % 256, blue))
-        for y in range(height)
-    )
-    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
-    return (
-        b"\x89PNG\r\n\x1a\n"
-        + chunk(b"IHDR", header)
-        + chunk(b"IDAT", zlib.compress(rows))
-        + chunk(b"IEND", b"")
-    )
-
-
 @pytest.fixture(scope="session")
 def chromium() -> Iterator[Any]:
     with playwright.sync_playwright() as engine:
@@ -94,10 +72,14 @@ def filled(veil: Application, web: FakeWeb, tmp_path: Path, video: bytes) -> App
     media = tmp_path / "media"
     (media / "holiday").mkdir(parents=True)
     for number in range(PICTURES):
-        (media / f"picture {number:03}.png").write_bytes(picture(number))
+        path = media / f"picture {number:03}.png"
+        path.write_bytes(picture(number))
+        os.utime(path, (1_700_000_000 - number, 1_700_000_000 - number))
     (media / "holiday" / "beach.webm").write_bytes(video)
     (media / "holiday" / "broken.jpg").write_bytes(b"not a picture")
-    veil.addons.addons["gallery"].context.settings.set("folder", str(media))
+    for path in (media / "holiday").iterdir():
+        os.utime(path, (1_600_000_000, 1_600_000_000))
+    veil.addons.addons["gallery"].context.settings.set("folders", [str(media)])
 
     def answer(seen: Seen) -> Answer:
         if "/index.php" in seen.path:
@@ -133,7 +115,12 @@ def open_page(chromium: Any, filled: Application, browser: Browser) -> Iterator[
             if not expect or expect not in text:
                 problems.append(text)
 
-        page.on("console", lambda item: note(item.text) if item.type in {"error", "warning"} else None)
+        def console(item: Any) -> None:
+            # A picture without a preview is an answer like any other, but browsers report it.
+            if item.type in {"error", "warning"} and "/gallery/tile/" not in item.location["url"]:
+                note(item.text)
+
+        page.on("console", console)
         page.on("pageerror", lambda error: note(str(error)))
         page.goto(f"http://127.0.0.1:{browser.port}/{place}")
         return page

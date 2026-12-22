@@ -4,19 +4,59 @@
 
 from __future__ import annotations
 
+import secrets
+import threading
+import time
+from array import array
+from collections import OrderedDict
 from collections.abc import Mapping, Sequence
-from pathlib import Path
 from typing import Any
 
-from veil.addons.gallery.browse import GalleryBrowse
-from veil.addons.gallery.library import resolve_relative
-from veil.core.contract import MAX_LIST_BODY, Addon, Call, Capabilities, FileReply, Reply, Route
+from veil.addons.gallery.index import MIGRATION, MediaIndex
+from veil.addons.gallery.previews import Previews
+from veil.core.contract import (
+    MAX_LIST_BODY,
+    Addon,
+    AddonContext,
+    Call,
+    Capabilities,
+    FileReply,
+    Reply,
+    Route,
+)
 from veil.core.errors import Problem
-from veil.core.jobs import Job, JobHandler
-from veil.core.media_types import type_for_name
+from veil.core.jobs import UNFINISHED, Job, JobHandler
 from veil.core.settings import Setting
-from veil.core.zipping import MAX_ITEMS, ZipExport, check_count, safe_name, unique, zip_name
+from veil.core.zipping import MAX_ITEMS, ZipExport, safe_name, unique, zip_name
 from veil.security.paths import is_safe_relative
+
+MAX_LISTS = 3
+MAX_PAGE = 200
+RESCAN_AFTER = 60.0
+
+
+class GalleryLists:
+    """The newest results of one browser: only numbers, so that long lists stay small."""
+
+    def __init__(self) -> None:
+        self._lists: OrderedDict[str, array[int]] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def add(self, ids: array[int]) -> str:
+        name = secrets.token_hex(8)
+        with self._lock:
+            self._lists[name] = ids
+            while len(self._lists) > MAX_LISTS:
+                self._lists.popitem(last=False)
+        return name
+
+    def part(self, name: str, start: int, count: int) -> list[int]:
+        with self._lock:
+            ids = self._lists.get(name)
+        if ids is None:
+            raise Problem("This list is out of date.", status=409, code="list_gone")
+        start = max(0, start)
+        return ids[start : start + max(1, min(count, MAX_PAGE))].tolist()
 
 
 class GalleryAddon(Addon):
@@ -25,119 +65,206 @@ class GalleryAddon(Addon):
     description = "View the pictures and videos on this computer."
     icon = "images"
     settings_schema = (
-        Setting("name", "text", "Name", default="Local Files"),
-        Setting("folder", "folder", "Folder with your pictures and videos", default="",
-                help="Veil only reads this folder. It never changes your files."),
+        Setting("folders", "folders", "Folders with your pictures and videos", default=(), maximum=32,
+                help="Veil only reads these folders. It never changes your files."),
     )  # fmt: skip
-    capabilities = Capabilities(folders=("folder",))
+    capabilities = Capabilities(folders=("folders",))
     migrations = (
         ("CREATE TABLE gallery_saved (relative TEXT PRIMARY KEY, created REAL NOT NULL) WITHOUT ROWID",),
+        MIGRATION,
     )
+
+    def __init__(self, context: AddonContext) -> None:
+        super().__init__(context)
+        self.index = MediaIndex(context.database, lambda: context.folders("folders"))
+        self.previews = Previews(context)
+        self._scan_lock = threading.Lock()
+        self._scan: Job | None = None
+        self._scanned = -RESCAN_AFTER
+        context.settings.on_change.append(self._folders_changed)
 
     @property
     def routes(self) -> Sequence[Route]:
         return (
             Route("POST", "browse", self.browse),
             Route("GET", "items", self.items),
-            Route("POST", "query", self.query),
-            Route("POST", "random", self.random),
-            Route("GET", "saved", self.saved),
+            Route("POST", "scan", lambda call: {"job": self.start_scan()}),
+            Route("POST", "prepare", self.prepare),
             Route("POST", "saved/change", self.change_saved, MAX_LIST_BODY),
-            Route("GET", "media/{token}", lambda call: self.file(call, download=False)),
-            Route("GET", "download/{token}", lambda call: self.file(call, download=True)),
+            Route("POST", "saved/import", self.import_saved, MAX_LIST_BODY),
+            Route("GET", "media/{id}", lambda call: self.file(call, download=False)),
+            Route("GET", "download/{id}", lambda call: self.file(call, download=True)),
+            Route("GET", "tile/{id}", lambda call: self.preview(call, tile=True)),
+            Route("GET", "view/{id}", lambda call: self.preview(call, tile=False)),
             Route("POST", "export", self.export, MAX_LIST_BODY),
         )
 
     @property
     def job_handlers(self) -> Mapping[str, JobHandler]:
-        return {"export": JobHandler(run=self._run_export, parallel=2, timeout=2 * 3600.0, resume=True)}
+        return {
+            "export": JobHandler(run=self._run_export, parallel=2, timeout=2 * 3600.0, resume=True),
+            "scan": JobHandler(run=self._run_scan, timeout=3600.0, keep=1.0),
+            "prepare": JobHandler(run=self._run_prepare, timeout=12 * 3600.0, keep=600.0),
+        }
 
-    def new_state(self) -> GalleryBrowse:
-        return GalleryBrowse(self.root)
+    def new_state(self) -> GalleryLists:
+        return GalleryLists()
 
-    def root(self) -> Path | None:
-        return self.context.folder("folder")
+    def close(self) -> None:
+        self.previews.close()
+
+    # --- Finding new files ---
+
+    def _folders_changed(self, name: str) -> None:
+        self._scanned = -RESCAN_AFTER
+        self.index.forget_except(self.context.settings.get("folders"))
+
+    def start_scan(self) -> dict[str, Any]:
+        """Look for new files. There is only one search at a time."""
+        with self._scan_lock:
+            if self._scan is not None and self._scan.state in UNFINISHED:
+                return self._scan.snapshot()
+            if not self.index.folders():
+                raise Problem("Choose the folders with your pictures and videos first.")
+            self._scan = self.context.submit("scan", {}, title="Looking for new files")
+            return self._scan.snapshot()
+
+    def _run_scan(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        before = self.context.settings.get("folders")
+        result = self.index.scan(job.check, lambda seen: job.progress(done=seen, current=f"{seen:,} files"))
+        if self.context.settings.get("folders") == before:
+            self._scanned = time.monotonic()
+        else:  # The user chose other folders in the meantime.
+            self.index.forget_except(self.context.settings.get("folders"))
+        return result
 
     # --- Browsing ---
 
     def browse(self, call: Call) -> Reply:
-        state: GalleryBrowse = call.state
-        state.start(call.text("query"))
-        return self._page(state, "")
+        """Make a list. The page then asks for the parts that are visible."""
+        chosen = bool(self.context.settings.get("folders"))
+        scan = None
+        if chosen and time.monotonic() - self._scanned > RESCAN_AFTER:
+            try:
+                scan = self.start_scan()
+            except Problem:
+                pass  # The files that are already known can still be shown.
+        ids = self.index.find(
+            search=call.text("search"), kind=call.text("kind", 10), sort=call.text("sort", 10),
+            near=call.number("near", 0), saved=call.data.get("saved") is True,
+        )  # fmt: skip
+        return {
+            "list": call.state.add(ids), "count": len(ids), "scan": scan, "chosen": chosen,
+            "available": bool(self.index.folders()), "total": self.index.count(),
+        }  # fmt: skip
 
     def items(self, call: Call) -> Reply:
-        state: GalleryBrowse = call.state
-        state.fill(call.number("position", -1))
-        return self._page(state, call.text("cursor"), call.number("limit", 100))
+        ids = call.state.part(call.text("list", 32), call.number("from", 0), call.number("limit", 100))
+        return {"items": self.index.describe(ids)}
 
-    def query(self, call: Call) -> Reply:
-        state: GalleryBrowse = call.state
-        state.set_query(call.text("query"))
-        return self._page(state, "")
-
-    def random(self, call: Call) -> Reply:
-        state: GalleryBrowse = call.state
-        position = state.random()
-        return {**self._page(state, call.text("cursor")), "position": position}
-
-    @staticmethod
-    def _page(state: GalleryBrowse, cursor: str, limit: int | None = None) -> dict[str, Any]:
-        with state.lock:
-            return {**state.status(), **state.feed.page(cursor, limit)}
-
-    def saved(self, call: Call) -> Reply:
-        """Return saved files that still exist, and the names of all saved ones."""
-        rows = self.context.database.read("SELECT relative FROM gallery_saved ORDER BY created DESC")
-        paths = [row["relative"] for row in rows]
-        return {"items": call.state.resolve(paths), "paths": paths}
-
-    def change_saved(self, call: Call) -> Reply:
-        paths, database = call.data.get("paths"), self.context.database
-        if not isinstance(paths, list) or not 1 <= len(paths) <= MAX_ITEMS:
-            raise Problem(f"Choose between 1 and {MAX_ITEMS} files.")
-        with database.transaction():
-            times = database.next_times("gallery_saved", len(paths))
-            for path, created in zip(paths, times, strict=True):
-                if call.data.get("saved") is not True:
-                    database.write("DELETE FROM gallery_saved WHERE relative = ?", str(path))
-                elif is_safe_relative(path):
-                    database.write("INSERT OR IGNORE INTO gallery_saved VALUES (?, ?)", path, created)
-                else:
-                    raise Problem("One of the files has an invalid name.")
-            if database.read("SELECT COUNT(*) AS n FROM gallery_saved")[0]["n"] > MAX_ITEMS:
-                raise Problem(f"You can save up to {MAX_ITEMS} files.")
-        return {}
+    # --- Files ---
 
     def file(self, call: Call, download: bool) -> Reply:
-        relative = call.state.file(call.params["token"])
-        path = resolve_relative(self.root(), relative)
-        mime = type_for_name(path.name) if path else None
-        if path is None or mime is None:
+        found = self.index.locate(call.params["id"])
+        if found is None:
             raise Problem("The file no longer exists.", status=404)
+        path, _, mime = found
         return FileReply(path, mime, path.name if download else "")
+
+    def preview(self, call: Call, tile: bool) -> Reply:
+        found = self.index.locate(call.params["id"])
+        if found is None or not found[2].startswith("image/"):
+            raise Problem("The file no longer exists.", status=404)
+        media_id = int(call.params["id"])
+        picture = None if self.index.is_broken(media_id) else self.previews.get(found[0], found[1], tile=tile)
+        if picture is None:
+            self.index.mark_broken(media_id)
+            raise Problem("This picture cannot be shown.", status=404)
+        return FileReply(picture, "image/webp", immutable=True)
+
+    def prepare(self, call: Call) -> Reply:
+        """Make all previews now instead of when they are first seen."""
+        total = len(list(self.index.pictures()))
+        return {"job": self.context.submit("prepare", {}, title="Preparing previews", total=total).snapshot()}
+
+    def _run_prepare(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        for number, media_id in enumerate(self.index.pictures(), start=1):
+            job.check()
+            found = self.index.locate(media_id)
+            if found is not None and self.previews.get(found[0], found[1], tile=True) is None:
+                self.index.mark_broken(media_id)
+            job.progress(done=number)
+        return {}
+
+    # --- Saved files ---
+
+    def change_saved(self, call: Call) -> Reply:
+        ids, database = call.data.get("ids"), self.context.database
+        if (
+            not isinstance(ids, list)
+            or not 1 <= len(ids) <= MAX_ITEMS
+            or not all(type(i) is int for i in ids)
+        ):
+            raise Problem(f"Choose between 1 and {MAX_ITEMS} files.")
+        with database.transaction():
+            for media_id, created in zip(ids, database.next_times("gallery_saved", len(ids)), strict=True):
+                if call.data.get("saved") is True:
+                    database.write("INSERT OR IGNORE INTO gallery_saved SELECT folder, relative, ? FROM gallery_media"
+                                   " WHERE id = ?", created, media_id)  # fmt: skip
+                else:
+                    database.write("DELETE FROM gallery_saved WHERE (folder, relative) IN"
+                                   " (SELECT folder, relative FROM gallery_media WHERE id = ?)", media_id)  # fmt: skip
+            self._check_saved()
+        return {}
+
+    def _check_saved(self) -> None:
+        if self.context.database.read("SELECT COUNT(*) AS n FROM gallery_saved")[0]["n"] > MAX_ITEMS:
+            raise Problem(f"You can save up to {MAX_ITEMS} files.")
+
+    def import_saved(self, call: Call) -> Reply:
+        """Take over the names that versions before 0.12.0 kept in the browser. They knew one folder."""
+        paths, database = call.data.get("paths"), self.context.database
+        folders = list(self.index.folders())
+        if not isinstance(paths, list) or not 1 <= len(paths) <= MAX_ITEMS or not folders:
+            raise Problem(f"Choose between 1 and {MAX_ITEMS} files.")
+        with database.transaction():
+            for path, created in zip(paths, database.next_times("gallery_saved", len(paths)), strict=True):
+                if not is_safe_relative(path):
+                    raise Problem("One of the files has an invalid name.")
+                database.write(
+                    "INSERT OR IGNORE INTO gallery_saved VALUES (?, ?, ?)", folders[0], path, created
+                )
+            self._check_saved()
+        return {}
 
     # --- ZIP export ---
 
     def export(self, call: Call) -> Reply:
-        """Check everything first, so that a bad request writes nothing."""
-        if self.root() is None:
-            raise Problem("Choose the folder with your pictures and videos under Settings first.")
+        """Put all saved files into a ZIP."""
+        ids = self.index.find(saved=True)
+        if not ids:
+            raise Problem("There are no saved files.")
+        marks = ",".join("?" * len(ids))
+        rows = self.context.database.read(
+            f"SELECT folder, relative FROM gallery_media WHERE id IN ({marks})",  # noqa: S608 - question marks
+            *ids,
+        )
         used: set[str] = set()
         items = []
-        for record in check_count(call.data.get("records")):
-            # An unsafe path is a bad request. A deleted file is only a failed item.
-            relative = record.get("relative")
-            parts = str(relative).replace("\\", "/").split("/")
-            names = [safe_name(part, "media") for part in parts if part.strip(" .")]
-            if not is_safe_relative(relative) or not names:
-                raise Problem("One of the saved items has an invalid name.")
-            items.append([unique("/".join(names[:-1]), names[-1], used), relative])
-        params = {"name": zip_name("local"), "items": items}
-        job = self.context.submit("export", params, title=self.context.settings.get("name"), total=len(items))
+        for row in rows:
+            names = [safe_name(part, "media") for part in row["relative"].split("/") if part.strip(" .")]
+            items.append([unique("/".join(names[:-1]), names[-1], used), row["folder"], row["relative"]])
+        params = {"name": zip_name("gallery"), "files": items}
+        job = self.context.submit("export", params, title="Saved files of the Gallery", total=len(items))
         return {"job": job.snapshot()}
 
     def _run_export(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
-        root = self.root()
+        # Tasks that 0.12.0 or older left waiting only know one folder.
+        folders = list(self.index.folders()) or [0]
+        files = params.get("files") or [[name, folders[0], relative] for name, relative in params["items"]]
         return ZipExport(job, params["name"]).add_files(
-            [(name, lambda path=path: resolve_relative(root, path)) for name, path in params["items"]]
+            [
+                (name, lambda f=folder, r=relative: self.index.resolve(f, r))
+                for name, folder, relative in files
+            ]
         )

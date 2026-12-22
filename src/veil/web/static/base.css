@@ -93,6 +93,9 @@
   .switch > input:checked { background: var(--accent); border-color: var(--accent); }
   .switch > input:checked::before { background: var(--on-accent); transform: translateX(calc(var(--space-4) + var(--space-1) / 2)); }
 
+  .folder-list { display: grid; gap: var(--space-1); min-height: 12rem; align-content: start; }
+  .folder { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-1); background: transparent; color: var(--text); text-align: start; }
+  .folder:hover { background: var(--surface-hover); }
   .choice { display: flex; flex-wrap: wrap; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-1); background: var(--surface-sunken); width: fit-content; max-width: 100%; }
   .choice > button { min-height: var(--tap); padding: var(--space-1) var(--space-4); border: var(--hairline) solid transparent; border-radius: var(--radius-1); background: transparent; color: var(--text-soft); font-weight: var(--weight-medium); }
   .choice > button:hover { color: var(--text); }

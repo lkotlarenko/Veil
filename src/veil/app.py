@@ -23,6 +23,7 @@ from veil.core.errors import Problem
 from veil.core.events import EventBus
 from veil.core.folders import Folders
 from veil.core.jobs import JobEngine
+from veil.core.picker import FolderPicker
 from veil.core.settings import Setting, Settings
 from veil.core.startup import BackgroundService
 from veil.legacy import OldInstallation
@@ -139,8 +140,9 @@ class Application:
             before = OldInstallation(old, folders)
             before.move_password()
             self.owner = OwnerPassword(folders.data)
+            self.picker = FolderPicker()
             self.addons = AddonRegistry(
-                addons, self.database, self.secrets, self.jobs, outbound or OutboundClient()
+                addons, self.database, self.secrets, self.jobs, outbound or OutboundClient(), self.picker
             )
             self.notes = before.import_into(self)
         except BaseException:

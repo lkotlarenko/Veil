@@ -9,6 +9,7 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -285,8 +286,14 @@ def media(gallery: GalleryAddon, browser: Browser, tmp_path: Path) -> Path:
     return folder
 
 
-def test_local_files_are_served_with_ranges(browser: Browser, media: Path) -> None:
-    item = browser.post("/api/addons/gallery/browse", {}).json["items"][0]
+def gallery_items(browser: Browser, gallery: GalleryAddon, **query: object) -> list[dict[str, Any]]:
+    gallery.index.scan(lambda: None, lambda seen: None)
+    name = browser.post("/api/addons/gallery/browse", query).json["list"]
+    return list(browser.get(f"/api/addons/gallery/items?list={name}").json["items"])
+
+
+def test_local_files_are_served_with_ranges(browser: Browser, gallery: GalleryAddon, media: Path) -> None:
+    (item,) = gallery_items(browser, gallery)
     assert str(media) not in str(item)
     url = item["url"]
     assert browser.get(url).body == b"0123456789"
@@ -298,11 +305,15 @@ def test_local_files_are_served_with_ranges(browser: Browser, media: Path) -> No
         "filename*=UTF-8''clip%20%C3%A4.mp4"
         in browser.get(item["download_url"]).headers["Content-Disposition"]
     )
-    assert browser.get("/api/addons/gallery/media/unknown").status == 404
+    for unknown in ("unknown", "0", "999", "-1", "1e3", "..%2Foutside.jpg", "9" * 30):
+        for kind in ("media", "download", "tile", "view"):
+            assert browser.get(f"/api/addons/gallery/{kind}/{unknown}").status == 404, unknown
+    assert Browser(browser.port).get(url).status == 401
 
 
-def test_saved_local_files_cannot_leave_the_folder(browser: Browser, media: Path) -> None:
-    browser.post("/api/addons/gallery/browse", {})
+def test_saved_local_files_cannot_leave_the_folder(
+    browser: Browser, gallery: GalleryAddon, media: Path
+) -> None:
     unsafe = [
         "../outside.jpg",
         str(media.parent / "outside.jpg"),
@@ -310,20 +321,26 @@ def test_saved_local_files_cannot_leave_the_folder(browser: Browser, media: Path
         "C:\\a.jpg",
         5,
     ]
-    change = "/api/addons/gallery/saved/change"
+    old = "/api/addons/gallery/saved/import"
     for path in unsafe:
-        assert browser.post(change, {"paths": ["clip ä.mp4", path], "saved": True}).status == 400
-    assert browser.post(change, {"paths": ["clip ä.mp4", "gone.jpg"], "saved": True}).status == 200
-    reply = browser.get("/api/addons/gallery/saved").json
-    assert set(reply["paths"]) == {"clip ä.mp4", "gone.jpg"}
-    items = reply["items"]
-    assert [item["name"] for item in items] == ["clip ä.mp4"]
+        assert browser.post(old, {"paths": ["clip ä.mp4", path]}).status == 400
+        assert browser.post("/api/addons/gallery/saved/change", {"ids": [path], "saved": True}).status in {
+            200,
+            400,
+        }
+        assert gallery_items(browser, gallery, saved=True) == []
+    assert browser.post(old, {"paths": ["clip ä.mp4", "gone.jpg"]}).status == 200
+    items = gallery_items(browser, gallery, saved=True)
+    assert [(item["name"], item["saved"]) for item in items] == [("clip ä.mp4", True)]
     assert browser.get(items[0]["url"]).status == 200
 
 
-def test_a_batch_can_be_downloaded_in_parts_and_twice(browser: Browser, media: Path) -> None:
-    records = [{"relative": "clip ä.mp4"}]
-    job = browser.post("/api/addons/gallery/export", {"records": records}).json["job"]["id"]
+def test_a_batch_can_be_downloaded_in_parts_and_twice(
+    browser: Browser, gallery: GalleryAddon, media: Path
+) -> None:
+    (item,) = gallery_items(browser, gallery)
+    browser.post("/api/addons/gallery/saved/change", {"ids": [item["id"]], "saved": True})
+    job = browser.post("/api/addons/gallery/export", {}).json["job"]["id"]
     deadline = time.monotonic() + 10
     while browser.get(f"/api/jobs/{job}").json["job"]["state"] != "succeeded":
         assert time.monotonic() < deadline
