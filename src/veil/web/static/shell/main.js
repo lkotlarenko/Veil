@@ -17,6 +17,7 @@ import { createHost } from './host.js';
 import { jobsButton } from './jobs.js';
 import { ensureSession } from './login.js';
 import { settingsPage } from './settings.js';
+import { updateNotice } from './upkeep.js';
 
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
 
@@ -36,6 +37,8 @@ const pages = new Map();
 let current = '';
 /** @type {() => void} */
 let leave = () => {};
+/** @type {(path: string) => void} */
+let openSetting = () => {};
 
 /** @param {string} id @param {string} name @param {string} iconName @param {string} [extra] */
 function navLink(id, name, iconName, extra = '') {
@@ -77,12 +80,15 @@ async function show() {
   main.toggleAttribute('data-wide', !!addon);
   try {
     if (addon) await showAddon(addon, path);
-    else if (!isNew) return;
     else if (id === 'settings') {
-      const page = settingsPage(addons, version, changed => { pages.delete(changed.id); });
-      leave = page.stop;
-      fill(main, page.element);
-    } else await showHome();
+      if (isNew) {
+        const page = settingsPage(addons, version, changed => { pages.delete(changed.id); });
+        leave = page.stop;
+        openSetting = page.show;
+        fill(main, page.element);
+      }
+      if (path) { openSetting(path); return; }
+    } else if (isNew) await showHome();
   } catch (error) {
     if (current === id) fill(main, emptyState({ icon: 'triangle-exclamation-point', title: 'This page could not be opened', text: explain(error), action: { label: 'Try again', run: () => { pages.delete(id); fill(main); void show(); } } }));
   }
@@ -98,9 +104,9 @@ async function show() {
 }
 
 async function showHome() {
-  const network = await api('/api/network');
+  const [network, update] = await Promise.all([api('/api/network'), api('/api/update')]);
   if (current) return;
-  fill(main, homePage(addons.filter(addon => addon.has_page), categories, network, () => { void showHome(); }));
+  fill(main, updateNotice(update), homePage(addons.filter(addon => addon.has_page), categories, network, () => { void showHome(); }));
 }
 
 const shell = {

@@ -10,6 +10,7 @@ import { choiceField, settingsForm, switchField, textField } from '../kit/form.j
 import { prefs, setPrefs } from '../kit/prefs.js';
 import { deviceName, networkSwitch, openCertificateGuide, openConnect } from './connect.js';
 import { onNews } from '../kit/events.js';
+import { openUninstall, updatesSection } from './upkeep.js';
 
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
 
@@ -79,7 +80,7 @@ function devices() {
     h('div', {}, button({ label: 'Log out all devices', kind: 'danger', onClick: () => { void attempt(async () => {
       if (await ask({ title: 'Log out all devices?', text: 'Every device, also this one, has to log in again.', confirm: 'Log out all' })) { await api('/api/logout-all', {}); location.reload(); }
     }); } })));
-  return { element, stop: onNews('paired', () => { void attempt(loadSessions); }) };
+  return { element, connect: () => { void openConnect(showNetwork); }, stop: onNews('paired', () => { void attempt(loadSessions); }) };
 }
 
 const STARTUP = {
@@ -101,14 +102,18 @@ function background() {
     });
     fill(area, element, state === 'other' && h('div', {}, button({ label: 'Remove the other one', onClick: () => { void attempt(async () => show(await api('/api/startup', { enabled: false }))); } })));
   };
+  const uninstall = h('div', {});
   void attempt(async () => show(await api('/api/startup')));
+  void attempt(async () => {
+    if ((await api('/api/update')).can_remove) fill(uninstall, button({ label: 'Uninstall Veil', icon: 'trash', kind: 'danger', onClick: () => { void attempt(openUninstall); } }));
+  });
   return section('This computer', 'power', area,
     h('div', { class: 'stack stack-tight' }, h('p', { class: 'soft small' }, 'Closing this page does not end Veil.'),
       button({ label: 'Quit Veil', icon: 'power', kind: 'danger', onClick: () => { void attempt(async () => {
         if (!await ask({ title: 'Quit Veil?', text: 'All devices lose the connection until Veil is opened again on the computer.', confirm: 'Quit' })) return;
         await api('/api/quit', {});
         fill(document.body, h('div', { class: 'empty' }, icon('power'), h('h1', {}, 'Veil has ended'), h('p', { class: 'soft' }, 'You can close this page.')));
-      }); } })));
+      }); } })), uninstall);
 }
 
 function openPasswordDialog() {
@@ -160,15 +165,27 @@ function openOwnCertificate() {
 export function settingsPage(addons, version, changed) {
   const device = devices();
   const programs = programsSection();
+  const updates = updatesSection();
+  const updatesCard = section('Updates', 'refresh-cw', updates.element);
+  void attempt(updates.load);
   void attempt(programs.load);
   const element = h('div', { class: 'settings' }, h('h1', { tabIndex: -1 }, 'Settings'),
     addons.filter(addon => addon.settings.length).map(addon => addonSection(addon, changed)),
-    section('Helper programs', 'wrench', programs.element), device.element, appearance(), controls(), background(),
+    section('Helper programs', 'wrench', programs.element), device.element, appearance(), controls(), updatesCard, background(),
     section('Security', 'key-round', h('div', { class: 'row' },
       button({ label: 'Change password', onClick: () => { openPasswordDialog(); } }),
       button({ label: 'Own certificate', kind: 'quiet', onClick: openOwnCertificate }),
       button({ label: 'Log out', icon: 'log-out', onClick: () => { void attempt(async () => { await api('/api/logout', {}); location.reload(); }); } }))),
     section('About', 'info', h('p', {}, `Veil ${version}`), h('p', { class: 'soft' }, 'Free software by Elly and contributors, under the AGPL-3.0. ',
       h('a', { href: 'https://github.com/lkotlarenko/Veil', target: '_blank', rel: 'noopener noreferrer' }, 'Source code'))));
-  return { element, stop: device.stop };
+  /** Go to one part of the settings. The icon next to the clock links to them. @param {string} path */
+  const show = path => {
+    if (path === 'updates') {
+      updatesCard.tabIndex = -1;
+      updatesCard.focus();
+      updatesCard.scrollIntoView({ block: 'start' });
+    } else if (path === 'connect') device.connect();
+    else if (path === 'uninstall') void attempt(openUninstall);
+  };
+  return { element, show, stop: device.stop };
 }

@@ -346,10 +346,9 @@ def test_a_second_start_talks_to_the_first(tmp_path: Path) -> None:
     assert heard == ["open"]
 
 
-def test_the_doorbell_survives_silence_and_noise(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_doorbell_survives_silence_and_noise(tmp_path: Path) -> None:
     import socket
 
-    monkeypatch.setattr("veil.desktop.instance.TIMEOUT", 0.2)
     instance = Instance(tmp_path)
     heard: list[str] = []
     assert instance.acquire()
@@ -359,7 +358,6 @@ def test_the_doorbell_survives_silence_and_noise(tmp_path: Path, monkeypatch: py
         for noise in (b"\xff" * 5000, b"\n", b"GET / HTTP/1.1\r\n\r\n"):
             with socket.create_connection(("127.0.0.1", port)) as line:
                 line.sendall(noise)
-        monkeypatch.setattr("veil.desktop.instance.TIMEOUT", 5.0)
         assert Instance(tmp_path).ring("open")
         silent.close()
     wait_for(lambda: heard == ["open"])

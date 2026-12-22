@@ -1,0 +1,147 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Updates and removal in a real browser. Nothing is really replaced or removed here."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad, playwright  # type: ignore[attr-defined]
+from tests.helpers import FakeWeb
+from tests.signing import Signer
+from tests.test_updates import NEW, GitHub
+from veil.app import Application
+from veil.core import updates as module
+from veil.core.versions import State, Versions
+
+expect = playwright.expect
+PHONE: dict[str, object] = {"viewport": {"width": 360, "height": 740}, "has_touch": True, "is_mobile": True}
+
+
+@pytest.fixture
+def github(web: FakeWeb) -> GitHub:
+    return GitHub(web, Signer())
+
+
+@pytest.fixture
+def installed(
+    filled: Application, github: GitHub, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Versions:
+    """Make the example Veil believe that it came from an installer."""
+    versions = Versions(filled.folders.data / "app", tmp_path / "installed")
+    versions.save(State(current="0.16.0"))
+    monkeypatch.setattr(module, "PAUSE", 0.0)
+    monkeypatch.setattr(filled.updates, "_versions", versions)
+    monkeypatch.setattr(filled.updates, "_keys", github.signer.keys)
+    monkeypatch.setattr(filled.updates, "_computer", "linux-x64")
+    return versions
+
+
+@pytest.mark.parametrize("options", [{}, PHONE], ids=["computer", "phone"])
+def test_an_update_takes_three_clicks(
+    open_page: OpenPage, filled: Application, installed: Versions, github: GitHub, options: dict[str, object]
+) -> None:
+    github.release()
+    page = open_page("#/settings/updates", **options)
+    section = page.locator("section", has=page.get_by_role("heading", name="Updates"))
+    expect(section).to_be_focused()
+    section.get_by_role("button", name="Check for updates").click()
+    expect(section).to_contain_text(f"Veil {NEW} is available")
+    assert page.evaluate(CHECK_DESIGN) == []
+    section.get_by_role("button", name="Get it").click()
+    expect(section).to_contain_text(f"Veil {NEW} is ready.")
+    assert installed.load().pending == NEW
+    section.get_by_role("button", name="Restart now").click()
+    expect(page.get_by_role("heading", name="Veil is restarting")).to_be_visible()
+    assert filled.restarting
+
+
+def test_a_download_that_is_not_genuine_is_explained(
+    open_page: OpenPage, installed: Versions, github: GitHub
+) -> None:
+    github.release(served=b"something else")
+    page = open_page("#/settings/updates")
+    page.get_by_role("button", name="Check for updates").click()
+    page.get_by_role("button", name="Get it").click()
+    expect(page.get_by_role("heading", name="That did not work")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    assert installed.load().pending == ""
+
+
+def test_the_homepage_says_when_an_update_did_not_work(open_page: OpenPage, installed: Versions) -> None:
+    installed.save(State(current="0.16.0", notice={"kind": "failed", "version": NEW, "reason": "late"}))
+    page = open_page()
+    notice = page.get_by_role("region", name="Update of Veil")
+    expect(notice).to_contain_text(f"Veil {NEW} did not start on this computer")
+    assert page.evaluate(CHECK_DESIGN) == []
+    notice.get_by_role("button", name="OK").click()
+    expect(notice).to_have_count(0)
+    assert installed.load().notice == {}
+
+
+def test_removing_veil_asks_about_the_data_first(
+    open_page: OpenPage, filled: Application, installed: Versions
+) -> None:
+    page = open_page("#/settings/uninstall")
+    dialog = page.get_by_role("dialog", name="Uninstall Veil")
+    expect(dialog.get_by_role("button", name="Cancel")).to_be_focused()
+    expect(dialog).to_contain_text("never touched")
+    assert page.evaluate(CHECK_DESIGN) == []
+    dialog.get_by_role("button", name="Cancel").click()
+    before = filled.removing
+    page.get_by_role("button", name="Uninstall Veil").click()
+    dialog.get_by_role("button", name="Remove Veil, keep my data").click()
+    expect(page.get_by_role("heading", name="Veil is being removed")).to_be_visible()
+    assert (before, filled.removing) == ("", "program")
+
+
+def test_a_copy_without_an_installer_offers_no_removal(open_page: OpenPage, filled: Application) -> None:
+    page = open_page("#/settings/uninstall")
+    expect(page.get_by_role("dialog")).to_contain_text("delete its folder")
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("button", name="Quit Veil")).to_be_visible()
+    expect(page.get_by_role("button", name="Uninstall Veil")).to_have_count(0)
+
+
+def test_ytdlp_can_be_renewed_and_put_back(
+    open_page: OpenPage, filled: Application, installed: Versions, github: GitHub,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:  # fmt: skip
+    monkeypatch.setattr(filled.binaries._signed["yt-dlp"], "_keys", github.signer.keys)
+    github.ytdlp("2099.01.02", 3, b"first")
+    filled.binaries.look("yt-dlp")
+    page = open_page("#/settings")
+    row = page.locator("li", has=page.locator("strong", has_text="yt-dlp"))
+    row.get_by_role("button", name="Set up").click()
+    expect(row).to_contain_text("yt-dlp 2099.01.02")
+    row.get_by_role("button", name="Look for a newer version").click()
+    expect(page.get_by_text("yt-dlp is up to date.")).to_be_visible()
+    github.ytdlp("2099.02.03", 4, b"second")
+    row.get_by_role("button", name="Look for a newer version").click()
+    expect(row).to_contain_text("Version 2099.02.03 is ready")
+    row.get_by_role("button", name="Update").click()
+    row.get_by_role("button", name="Go back to 2099.01.02").click()
+    expect(row).to_contain_text("yt-dlp 2099.01.02")
+    assert page.evaluate(CHECK_DESIGN) == []
+
+
+def test_an_update_works_with_a_gamepad_alone(
+    open_page: OpenPage, installed: Versions, github: GitHub
+) -> None:
+    github.release()
+    page = open_page()
+    page.context.add_init_script(FAKE_PAD)
+    page.reload()
+    expect(page.locator(".addon-card").first).to_be_visible()
+    pad = Pad(page)
+    pad.press("START")
+    expect(page.get_by_role("heading", name="Settings")).to_be_visible()
+    pad.go_to("Check for updates")
+    pad.press("A")
+    expect(page.get_by_text(f"Veil {NEW} is available")).to_be_visible()
+    pad.go_to("Get it")
+    pad.press("A")
+    expect(page.get_by_text(f"Veil {NEW} is ready.")).to_be_visible()
+    pad.go_to("Restart now")

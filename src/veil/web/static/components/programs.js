@@ -10,7 +10,7 @@ import { jobCard, jobProblem, sizeText } from './job-card.js';
 
 /**
  * @typedef {{ id: string, name: string, purpose: string, licence: string, homepage: string, state: 'own' | 'system' | 'missing',
- *   version: string, newest: string, size: number, offered: boolean, outdated: boolean, job: string, needed_by: string[] }} Program
+ *   version: string, newest: string, size: number, offered: boolean, outdated: boolean, can_look: boolean, previous: string, job: string, needed_by: string[] }} Program
  */
 
 /** @returns {Promise<Program[]>} */
@@ -82,11 +82,25 @@ export function programsSection() {
     if (!await ask({ title: `Remove ${program.name}?`, text: 'Tools that need it ask you to set it up again. Your files are not touched.', confirm: 'Remove' })) return;
     try { await api('/api/programs/remove', { program: program.id }); await load(); } catch (error) { toast(explain(error), { problem: true }); }
   };
+  /** @param {Program} program @param {string} action @param {(now: Program) => string} say */
+  const change = async (program, action, say) => {
+    try {
+      const { programs } = await api(`/api/programs/${action}`, { program: program.id });
+      fill(list, programs.map(row));
+      toast(say(programs.find((/** @type {Program} */ now) => now.id === program.id)));
+    } catch (error) { toast(explain(error), { problem: true }); }
+  };
+  /** Newer versions, for programs that change often. @param {Program} program */
+  const versions = program => program.state === 'own' && (program.can_look || program.previous) && h('div', { class: 'row' },
+    program.can_look && !program.outdated && button({ label: 'Look for a newer version', kind: 'quiet', onClick: () => {
+      void change(program, 'look', now => (now.outdated ? `Version ${now.newest} is ready.` : `${now.name} is up to date.`));
+    } }),
+    program.previous && button({ label: `Go back to ${program.previous}`, kind: 'quiet', onClick: () => { void change(program, 'previous', now => `${now.name} ${now.version} is in use again.`); } }));
   /** @param {Program} program */
   const row = program => h('li', {}, h('div', { class: 'row row-apart' },
     h('div', { class: 'grow' }, h('p', {}, h('strong', {}, program.name), program.version && ` ${program.version}`), h('p', { class: 'soft small' }, program.purpose, ' ', facts(program)),
       h('p', { class: 'small' }, STATES[program.state], program.outdated && ` · Version ${program.newest} is ready`, program.needed_by.length > 0 && ` · Used by ${program.needed_by.join(', ')}`)),
     program.offered && (program.state === 'missing' || program.outdated) && button({ label: program.outdated ? 'Update' : 'Set up', icon: 'cloud-download', onClick: () => { void setUp(progress, [program.id], done); } }),
-    program.state === 'own' && button({ label: `Remove ${program.name}`, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => { void remove(program); } })));
+    program.state === 'own' && button({ label: `Remove ${program.name}`, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => { void remove(program); } })), versions(program));
   return { element: h('div', { class: 'stack fill' }, h('p', { class: 'soft' }, 'Free programs that some tools use. Veil checks each download before it uses it.'), progress, list), load };
 }

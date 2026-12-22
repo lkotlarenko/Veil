@@ -23,7 +23,8 @@ from veil.security.files import private_folder, write_private
 
 WORDS = {"open", "quit", "restart"}
 MAX_MESSAGE = 200
-TIMEOUT = 5.0
+TIMEOUT = 5.0  # A second start waits this long for an answer.
+SILENCE = 1.0  # Must be much shorter, or one silent caller keeps everybody else waiting.
 
 
 def _lock(descriptor: int) -> bool:
@@ -77,7 +78,7 @@ class Instance:
                     return  # Closed.
                 with caller:
                     try:
-                        caller.settimeout(TIMEOUT)
+                        caller.settimeout(SILENCE)
                         said, _, word = (
                             caller.makefile("rb").readline(MAX_MESSAGE).decode("ascii").partition(" ")
                         )

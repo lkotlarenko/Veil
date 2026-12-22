@@ -19,6 +19,7 @@ from tests.browser import (  # type: ignore[attr-defined]
     Pad,
     playwright,
 )
+from tests.helpers import wait_for
 from tests.test_editor_engine import corners, save, with_details
 from veil.app import Application
 
@@ -418,7 +419,7 @@ def test_files_are_selected_in_the_gallery_with_a_gamepad(open_page: OpenPage, m
     expect(page.get_by_role("button", name="trip one.jpg")).to_be_visible()
     pad.walk_to("Select")
     pad.press("A")
-    assert pad.focused().startswith("trip")
+    wait_for(lambda: pad.focused().startswith("trip"))  # The list may just load again.
     pad.press("A", "RIGHT", "A", "RIGHT", "A", "A")  # The last one is taken back.
     expect(page.get_by_text("2 selected", exact=True)).to_be_visible()
     assert page.locator('.tile[aria-pressed="true"]').count() == 2
