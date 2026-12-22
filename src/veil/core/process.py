@@ -159,6 +159,18 @@ class RunningProcess:
     def errors(self) -> _Collector:
         return self._collectors[1]
 
+    @property
+    def questions(self) -> IO[bytes]:
+        """What the program reads. Only with ``talk``."""
+        assert self._process.stdin is not None  # noqa: S101
+        return self._process.stdin
+
+    @property
+    def messages(self) -> IO[bytes]:
+        """What the program writes. Only with ``talk``."""
+        assert self._process.stdout is not None  # noqa: S101
+        return self._process.stdout
+
     def ask(self, question: bytes, limit: int) -> bytes:
         """Send one question and read one answer: four bytes for its length, then the answer."""
         assert self._process.stdin is not None and self._process.stdout is not None  # noqa: S101
@@ -264,3 +276,64 @@ def run(
         code, bytes(process.output.data), bytes(process.errors.data),
         process.output.truncated or process.errors.truncated,
     )  # fmt: skip
+
+
+class OwnProgram:
+    """Another part of Veil itself, such as a new version. It may outlive the one that started it."""
+
+    def __init__(self, command: Sequence[str], environment: Mapping[str, str]) -> None:
+        options: dict[str, Any] = {} if sys.platform == "win32" else {"start_new_session": True}
+        if not Path(command[0]).is_absolute():
+            raise ValueError("Programs need an absolute path.")
+        try:
+            self._process = subprocess.Popen(  # noqa: S603 - only Veil's own files
+                list(command), env=dict(environment), stdin=subprocess.DEVNULL, close_fds=True, **options
+            )
+        except OSError as exc:
+            raise ProcessError("Veil could not be started.") from exc
+
+    @property
+    def code(self) -> int | None:
+        """Return how it ended, or None while it runs."""
+        return self._process.poll()
+
+    def wait(self) -> int:
+        return self._process.wait()
+
+    def ask_to_end(self) -> None:
+        self._process.terminate()
+
+    def end(self, patience: float) -> None:
+        """Ask it to end, then make sure."""
+        self._process.terminate()
+        try:
+            self._process.wait(patience)
+        except subprocess.TimeoutExpired:
+            pass
+        if sys.platform != "win32":
+            try:
+                os.killpg(self._process.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+        elif self._process.poll() is None:
+            self._process.kill()
+        self._process.wait(patience)
+
+
+def end_process(pid: int) -> None:
+    """End a leftover part of Veil at once."""
+    try:
+        if sys.platform == "win32":
+            os.kill(pid, signal.SIGTERM)  # Leaves a program no choice on Windows.
+        else:
+            os.kill(pid, signal.SIGKILL)
+    except OSError:
+        pass
+
+
+def become(command: Sequence[str], environment: Mapping[str, str]) -> None:
+    """Continue as another part of Veil. On Windows, the other one is a new process."""
+    if sys.platform == "win32":
+        OwnProgram(command, environment)
+        raise SystemExit(0)
+    os.execve(command[0], list(command), dict(environment))  # noqa: S606 - only Veil's own files

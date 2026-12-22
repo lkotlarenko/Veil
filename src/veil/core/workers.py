@@ -9,13 +9,13 @@ the length and then the result. An empty result means that the task is impossibl
 from __future__ import annotations
 
 import json
-import sys
 import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from veil.core.errors import Problem
+from veil.core.packaged import part_command
 from veil.core.process import ProcessError, RunningProcess, passed_environment
 
 IDLE_SECONDS = 20.0
@@ -35,7 +35,7 @@ class WorkerCrash(RuntimeError):
 class _Worker:
     def __init__(self, script: Path, memory: int) -> None:
         # -I: no user packages, no variables, and nothing from the current folder.
-        command = [sys.executable, "-I", str(script), str(memory)]
+        command = [*part_command(script, ["-I"]), str(memory)]
         self._process = RunningProcess(command, script.parent, passed_environment(), talk=True, memory=memory)
         self.tasks = 0
 

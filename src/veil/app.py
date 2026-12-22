@@ -9,7 +9,7 @@ import re
 import socket
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +31,8 @@ from veil.core.jobs import JobEngine
 from veil.core.picker import FolderPicker
 from veil.core.settings import Setting, Settings
 from veil.core.startup import BackgroundService
+from veil.core.updates import Updates
+from veil.core.versions import Versions
 from veil.legacy import OldInstallation
 from veil.security import secrets, tls
 from veil.security.auth import LoginLimiter, OwnerPassword, SessionStore, SetupCode
@@ -39,7 +41,8 @@ from veil.security.pairing import PairingStore
 from veil.security.requests import RequestPolicy, is_loopback
 from veil.security.secrets import KeyKeeper, SecretStore
 from veil.security.tls import CertificateManager
-from veil.web import account, system
+from veil.security.trusted_keys import TRUSTED_KEYS, TrustedKey
+from veil.web import account, system, upkeep
 from veil.web.guard import Guard
 from veil.web.server import WebServer
 
@@ -54,7 +57,10 @@ ADDONS: tuple[type[Addon], ...] = (
     EditorAddon,
     DownloaderAddon,
 )
-SETTINGS = (Setting("network", "switch", "Network access", default=False),)
+SETTINGS = (
+    Setting("network", "switch", "Network access", default=False),
+    Setting("look_for_updates", "switch", "Look for new versions once a day", default=False),
+)
 LOOPBACK, EVERYWHERE = "127.0.0.1", "0.0.0.0"  # noqa: S104 - used only after an opt-in
 SETUP_LINK_PAUSE = 5.0
 _NAME = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
@@ -100,6 +106,7 @@ class Network:
                 self._app.settings.set("network", before)
                 raise
         self._app.events.wake_all()
+        self._app.changed()
 
     def links(self) -> list[str]:
         """Return where other devices can open Veil, the most likely address first."""
@@ -130,13 +137,21 @@ class Application:
         announce: Callable[[str], None] = print,
         open_browser: Callable[[str], None] | None = None,
         background: BackgroundService | None = None,
+        versions: Versions | None = None,
+        keys: Mapping[str, TrustedKey] = TRUSTED_KEYS,
     ) -> None:
         """Load everything. ``old`` is a folder that may hold files of version 0.10.0 or older.
 
         With ``open_browser``, first-time setup opens by itself. Without it,
-        ``announce`` receives a code to type.
+        ``announce`` receives a code to type. ``versions`` is only there if an installer
+        installed Veil.
         """
         self.folders = folders.create()
+        # Whoever wants to know when the network, an update or the start at login changes.
+        self.listeners: list[Callable[[], None]] = []
+        # What to do after Veil has ended: start the newest version, or remove Veil.
+        self.restarting = False
+        self.removing = ""
         self.database = Database(folders.data / "veil.db")
         try:
             self.database.migrate({
@@ -154,7 +169,8 @@ class Application:
             self.owner = OwnerPassword(folders.data)
             self.picker = FolderPicker()
             outbound = outbound or OutboundClient()
-            self.binaries = Binaries(folders.data / "programs", outbound, self.jobs)
+            self.binaries = Binaries(folders.data / "programs", outbound, self.jobs, keys=keys)
+            self.updates = Updates(versions, outbound, self.jobs, self.changed, keys=keys)
             self.addons = AddonRegistry(
                 addons, self.database, self.secrets, self.jobs, outbound, self.picker, self.binaries
             )
@@ -179,7 +195,7 @@ class Application:
     def listen(self, port: int, host: str = "", names: Sequence[str] = ()) -> WebServer:
         """Open the port. ``host`` is only for people who chose an address themselves."""
         self.network.fixed_host = host
-        endpoints = [*system.ENDPOINTS, *account.ENDPOINTS, *system.addon_endpoints(self)]
+        endpoints = [*system.ENDPOINTS, *account.ENDPOINTS, *upkeep.ENDPOINTS, *system.addon_endpoints(self)]
         self.server = WebServer(Guard(self, endpoints), self.tls, self.network.host, port)
         try:
             self.policy = RequestPolicy.build(self.server.port, names, self._is_own_name)
@@ -209,6 +225,7 @@ class Application:
         return self._open_browser is not None
 
     def _show_setup_page(self, code: str) -> None:
+        self._setup_opened = time.monotonic()
         # The part after # is never sent over the network.
         if self._open_browser is not None:
             self._open_browser(f"{self.local_url}#{'reset' if self.owner.is_set else 'setup'}={code}")
@@ -244,12 +261,37 @@ class Application:
 
     # --- Life ---
 
+    def changed(self) -> None:
+        for listener in self.listeners:
+            listener()
+
+    def restart(self) -> None:
+        """End Veil, so that the launcher starts the newest version."""
+        if not self.updates.public()["installed"]:
+            raise Problem("Veil can only restart by itself after an installation with an installer.")
+        self.restarting = True
+        self.server.stop()
+
+    def remove(self, *, delete_data: bool) -> None:
+        """End Veil, so that it can be removed from this computer."""
+        if self.background.state() == "on":
+            self.background.switch(False)
+        self.removing = "everything" if delete_data else "program"
+        self.server.stop()
+
+    def look_for_updates(self, enabled: bool) -> None:
+        self.settings.set("look_for_updates", enabled)
+        self.updates.look_regularly(enabled)
+
     def start(self) -> None:
         self.binaries.clean_up()
+        self.updates.clean_up()
+        self.updates.look_regularly(bool(self.settings.get("look_for_updates")))
         self.jobs.start()
 
     def close(self) -> None:
         self.events.close()
+        self.updates.close()
         self.jobs.close()
         self.addons.close()
         self.database.close()

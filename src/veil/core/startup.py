@@ -20,6 +20,7 @@ from typing import Protocol
 from veil.core import windows
 from veil.core.errors import Problem
 from veil.core.process import ProcessError, find_binary, run
+from veil.core.versions import launcher_command
 
 LABEL = "io.github.lkotlarenko.veil"
 UNIT = "veil.service"
@@ -174,6 +175,8 @@ def for_this_system() -> Startup | None:
 
 def own_command(options: Sequence[str]) -> list[str]:
     """Return how to start this copy of Veil without a window."""
+    if launcher := launcher_command():
+        return [*launcher, "--background", *options]
     python = Path(sys.executable)
     quiet = python.with_name("pythonw.exe")
     return [str(quiet if quiet.is_file() else python), "-m", "veil", "--background", *options]

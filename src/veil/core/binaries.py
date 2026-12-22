@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Finds the programs that addons need, and fetches missing ones if the owner wants that.
 
-A download only counts if its SHA-256 is the one in ``binary_catalog.py``. Nothing is
-unpacked or started before that.
+A download only counts if its SHA-256 is the one in ``binary_catalog.py``, or for yt-dlp the one in a
+signed manifest, see ``signed_programs.py``. Nothing is unpacked or started before that.
 """
 
 from __future__ import annotations
@@ -21,21 +21,24 @@ import tarfile
 import threading
 import time
 import zipfile
-from collections.abc import Iterator, Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import IO, Any
 
 from veil.core.binary_catalog import ANY, PACKAGES, Package, Source
 from veil.core.errors import Problem
+from veil.core.fetch import CHUNK, fetch_exactly
 from veil.core.jobs import DISK_RESERVE, UNFINISHED, Job, JobEngine, JobHandler
 from veil.core.process import ProcessError, find_binary, run
+from veil.core.signed_programs import SignedProgram
 from veil.security.files import private_folder, write_private
-from veil.security.outbound import OutboundClient, OutboundError
+from veil.security.outbound import OutboundClient
 from veil.security.paths import new_file_flags
+from veil.security.trusted_keys import TRUSTED_KEYS, TrustedKey
+from veil.security.updates import only
 
 OWNER = "veil"  # The jobs belong to Veil itself, not to an addon.
 KIND = "programs"
-CHUNK = 1024 * 1024
 MAX_UNPACKED = 512 * 1024**2  # For one file.
 UNPACKED_FACTOR = 5  # How much larger the programs are than their download, generously.
 CHECK_TIMEOUT = 60.0  # Virus scanners look at a new program first.
@@ -48,6 +51,10 @@ def this_computer() -> str:
     """Return the kind of this computer as used in the catalogue."""
     system = _SYSTEMS.get(sys.platform, sys.platform)
     return f"{system}-{_MACHINES.get(platform.machine().lower(), 'other')}"
+
+
+def _anywhere(url: str) -> bool:
+    return True
 
 
 def _numbers(version: str) -> tuple[int, ...]:
@@ -69,11 +76,17 @@ class Binaries:
         jobs: JobEngine,
         packages: Sequence[Package] = PACKAGES,
         computer: str = "",
+        keys: Mapping[str, TrustedKey] = TRUSTED_KEYS,
     ) -> None:
         self._folder = folder
         self._outbound = outbound
         self._jobs = jobs
         self._packages = {package.id: package for package in packages}
+        self._signed = {
+            package.id: SignedProgram(folder, outbound, package, keys)
+            for package in packages
+            if package.signed_updates
+        }
         self._computer = computer or this_computer()
         self._lock = threading.RLock()
         self._versions: dict[tuple[str, int, int], str | None] = {}
@@ -97,8 +110,8 @@ class Binaries:
         return self._own(package, program) or self._of_system(package).get(program)
 
     def files(self, package_id: str) -> list[Path]:
-        """Return the unpacked downloads of a package. They are compared with the catalogue each time."""
-        package = self._packages[package_id]
+        """Return the unpacked downloads of a package. They are compared with their checksums each time."""
+        package = self._present(package_id)
         paths = [self._folder / package.id / source.name for source in self._sources(package)]
         for path, source in zip(paths, self._sources(package), strict=True):
             try:
@@ -109,13 +122,26 @@ class Binaries:
                 raise Problem(f"{package.name} is missing or damaged. Set it up again in the settings.")
         return paths
 
+    def _present(self, package_id: str) -> Package:
+        """Describe the version that is set up, which can be newer than the one in the catalogue."""
+        signed = self._signed.get(package_id)
+        return signed.of_folder(self._folder / package_id) if signed else self._packages[package_id]
+
+    def _newest(self, package_id: str) -> Package:
+        signed = self._signed.get(package_id)
+        return signed.newest if signed else self._packages[package_id]
+
     def _sources(self, package: Package) -> tuple[Source, ...]:
         return package.sources.get(self._computer) or package.sources.get(ANY) or ()
 
     def _own_version(self, package: Package) -> str:
         """Return the version of Veil's own copy, or an empty text."""
+        return self._version_in(self._folder / package.id)
+
+    @staticmethod
+    def _version_in(folder: Path) -> str:
         try:
-            manifest = json.loads((self._folder / package.id / _MANIFEST).read_text("utf-8"))
+            manifest = json.loads((folder / _MANIFEST).read_text("utf-8"))
             return str(manifest["version"])
         except (OSError, ValueError, KeyError, TypeError):
             return ""
@@ -183,13 +209,15 @@ class Binaries:
         for package in self._packages.values():
             own = self._own_version(package)
             system = None if own else next(iter(self._of_system(package).values()), None)
-            size = sum(source.size for source in self._sources(package))
+            newest = self._newest(package.id)
+            size = sum(source.size for source in self._sources(newest))
             described.append({
                 "id": package.id, "name": package.name, "purpose": package.purpose, "licence": package.licence,
                 "homepage": package.homepage, "state": "own" if own else "system" if system else "missing",
                 "version": own or (self._version(package, system) if system else "") or "",
-                "newest": package.version, "size": size, "offered": bool(size),
-                "outdated": bool(own) and own != package.version, "job": busy.get(package.id, ""),
+                "newest": newest.version, "size": size, "offered": bool(size),
+                "outdated": bool(own) and _numbers(own) < _numbers(newest.version), "job": busy.get(package.id, ""),
+                "can_look": package.id in self._signed, "previous": self._previous(package.id),
                 "needed_by": sorted({name for program in package.programs for name in needed_by.get(program, ())}),
             })  # fmt: skip
         return described
@@ -201,7 +229,7 @@ class Binaries:
         if not isinstance(package_ids, list) or not package_ids or len(package_ids) > len(self._packages):
             raise Problem("Unknown program.")
         wanted = list(dict.fromkeys(item for item in package_ids if isinstance(item, str)))
-        packages = [self._packages[item] for item in wanted if item in self._packages]
+        packages = [self._newest(item) for item in wanted if item in self._packages]
         if len(packages) != len(package_ids):
             raise Problem("Unknown program.")
         for package in packages:
@@ -225,6 +253,34 @@ class Binaries:
         if package is None:
             raise Problem("Unknown program.")
         self._take_away(package)
+        shutil.rmtree(self._before(package_id), ignore_errors=True)
+
+    # --- Newer versions of yt-dlp, and the way back ---
+
+    def look(self, package_id: str) -> None:
+        """Look for a newer version than the one in the catalogue."""
+        if package_id not in self._signed:
+            raise Problem("Unknown program.")
+        self._signed[package_id].look()
+
+    def _before(self, package_id: str) -> Path:
+        return self._folder / f"{package_id}.before"
+
+    def _previous(self, package_id: str) -> str:
+        """Return the version before the present one, if it can still be checked."""
+        signed, folder = self._signed.get(package_id), self._before(package_id)
+        if signed is None or not folder.is_dir():
+            return ""
+        version = signed.of_folder(folder).version
+        return version if version == self._version_in(folder) else ""
+
+    def go_back(self, package_id: str) -> None:
+        """Use the version before the present one again."""
+        if not self._previous(package_id):
+            raise Problem("There is no older version to go back to.")
+        with self._lock:
+            self._take_away(self._packages[package_id])
+            _rename(self._before(package_id), self._folder / package_id)
 
     def clean_up(self) -> None:
         """Remove what an interrupted set-up left behind."""
@@ -233,7 +289,7 @@ class Binaries:
                 shutil.rmtree(path, ignore_errors=True)
 
     def _install_all(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
-        packages = [self._packages[package_id] for package_id in params["programs"]]
+        packages = [self._newest(package_id) for package_id in params["programs"]]
         job.result = {"programs": params["programs"]}
         private_folder(self._folder)
         self.clean_up()
@@ -253,7 +309,10 @@ class Binaries:
         try:
             for source in sources:
                 archive = job.folder / source.name
-                for count in self._download(job, package, source, archive):
+                # Where a file of the catalogue really is may change. What it contains may not.
+                allow = only(source.url) if package != self._packages[package.id] else _anywhere
+                for count in fetch_exactly(job, self._outbound, source.url, archive, name=package.name,
+                                           size=source.size, sha256=source.sha256, allow=allow):  # fmt: skip
                     received += count
                     job.progress(part=received / size * 0.95)
                 if source.members:
@@ -265,46 +324,12 @@ class Binaries:
                 self._try_out(job, package, new)
             job.check()
             write_private(new / _MANIFEST, json.dumps({"version": package.version}).encode())
-            self._take_away(package)
+            if signed := self._signed.get(package.id):
+                signed.write_proof(package, new)
+            self._take_away(package, keep=package.id in self._signed)
             _rename(new, self._folder / package.id)
         finally:
             shutil.rmtree(new, ignore_errors=True)
-
-    def _download(self, job: Job, package: Package, source: Source, target: Path) -> Iterator[int]:
-        """Write the file and compare it with the catalogue. Yield the size of each part."""
-        digest, received = hashlib.sha256(), 0
-        try:
-            # Where the file really is may change. What it contains may not.
-            response = self._outbound.open(
-                source.url, headers={"User-Agent": "Veil"}, allow=lambda url: True, max_bytes=source.size,
-                idle_timeout=30.0, connect_deadline=30.0, total_timeout=job.handler.timeout,
-            )  # fmt: skip
-        except OutboundError as exc:
-            raise Problem(
-                f"{package.name} could not be downloaded. {exc} Check the internet connection and try again."
-            ) from exc
-        withdraw = job.on_stop(response.abort)
-        try:
-            with response, target.open("xb") as file:
-                if response.status != 200:
-                    raise Problem(f"{package.name} is not available at the moment. Try again later.")
-                while chunk := response.read(CHUNK):
-                    job.check(len(chunk))
-                    digest.update(chunk)
-                    received += len(chunk)
-                    file.write(chunk)
-                    yield len(chunk)
-                job.check()
-        except OutboundError as exc:
-            job.check()
-            raise Problem(f"The download of {package.name} was interrupted. Please try again.") from exc
-        finally:
-            withdraw()
-        if received != source.size or not secrets.compare_digest(digest.hexdigest(), source.sha256):
-            target.unlink()
-            raise Problem(
-                f"The download of {package.name} is not the expected file, so Veil deleted it. Please try again later."
-            )
 
     @staticmethod
     def _unpack(job: Job, package: Package, source: Source, archive: Path, folder: Path) -> None:
@@ -343,7 +368,7 @@ class Binaries:
             if "--enable-nonfree" in answer:
                 raise Problem(f"This copy of {package.name} must not be passed on, so Veil does not use it.")
 
-    def _take_away(self, package: Package) -> None:
+    def _take_away(self, package: Package, *, keep: bool = False) -> None:
         folder = self._folder / package.id
         if not folder.exists():
             return
@@ -352,6 +377,9 @@ class Binaries:
             _rename(folder, old)
         except OSError as exc:
             raise Problem(f"{package.name} is being used. Try again when no task is running.") from exc
+        if keep:
+            shutil.rmtree(self._before(package.id), ignore_errors=True)
+            _rename(old, self._before(package.id))
         shutil.rmtree(old, ignore_errors=True)
 
 

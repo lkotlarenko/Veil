@@ -9,7 +9,7 @@ import json
 import os
 import stat
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -20,43 +20,10 @@ import update_manifest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import load_pem_private_key
 
+from tests.signing import BASE, FILE, NOW, Signer
 from veil.security import updates
 from veil.security.trusted_keys import DOMAINS, RELEASES, TRUSTED_KEYS, YT_DLP, TrustedKey, key_id
-from veil.security.updates import UpdateRefused, read_manifest, require_newer, signed_bytes
-
-NOW = datetime(2027, 1, 15, 12, tzinfo=UTC)
-BASE = "https://github.com/lkotlarenko/Veil/releases/download/v0.17.0/"
-FILE = {
-    "name": "Veil-0.17.0-linux-x64-update.zip",
-    "url": f"{BASE}Veil-0.17.0-linux-x64-update.zip",
-    "size": 1000,
-    "sha256": "ab" * 32,
-}
-
-
-class Signer:
-    """A key that exists only in this test."""
-
-    def __init__(self) -> None:
-        self._key = Ed25519PrivateKey.generate()
-        raw = self._key.public_key().public_bytes_raw()
-        self.id = key_id(raw)
-        self.trusted = TrustedKey(base64.b64encode(raw).decode())
-        self.keys = {self.id: self.trusted}
-
-    def sign(self, data: bytes, domain: str = RELEASES) -> bytes:
-        return base64.b64encode(self._key.sign(signed_bytes(domain, data))) + b"\n"
-
-    def content(self, **changes: Any) -> dict[str, Any]:
-        return {
-            "schema_version": 1, "domain": RELEASES, "key_id": self.id, "version": "0.17.0", "sequence": 170000,
-            "published_at": "2027-01-10T00:00:00Z", "expires_at": "2028-01-10T00:00:00Z", "launcher": 1,
-            "files": {"linux-x64": FILE}, **changes,
-        }  # fmt: skip
-
-    def read(self, data: bytes, signature: bytes | None = None, **options: Any) -> updates.Manifest:
-        options = {"now": NOW, "domain": RELEASES, "keys": self.keys, **options}
-        return read_manifest(data, self.sign(data) if signature is None else signature, **options)
+from veil.security.updates import UpdateRefused, require_newer
 
 
 @pytest.fixture
@@ -186,15 +153,21 @@ def test_files_only_come_from_the_page_of_their_release(signer: Signer, url: str
 
 
 def test_redirects_only_lead_to_the_storage_of_github() -> None:
-    assert updates.from_github(FILE["url"])  # type: ignore[arg-type]
-    assert updates.from_github("https://release-assets.githubusercontent.com/github-production/1?sig=2")
+    newest = "https://github.com/lkotlarenko/Veil/releases/latest/download/veil-release.json"
+    storage = "https://release-assets.githubusercontent.com/github-production/1?sig=2"
+    file = str(FILE["url"])
+    assert all(updates.only(file)(url) for url in (file, storage))
+    assert all(updates.newest_release(newest)(url) for url in (newest, f"{BASE}veil-release.json", storage))
     for url in (
         "https://evil.example/file",
-        "https://github.com/someone/else/releases/download/v1/file",
+        f"{file}.other",
+        "https://github.com/someone/else/releases/download/v0.17.0/veil-release.json",
         "https://release-assets.githubusercontent.com.evil.example/file",
         "http://release-assets.githubusercontent.com/file",
+        f"{BASE}other.json",
+        "https://github.com/lkotlarenko/Veil/releases/download/ytdlp-5/veil-release.json",
     ):
-        assert not updates.from_github(url)
+        assert not updates.only(file)(url) and not updates.newest_release(newest)(url)
 
 
 @pytest.mark.parametrize(

@@ -32,6 +32,7 @@ ALLOWED_FILES = (
     "SECURITY.md",
     "THIRD_PARTY_NOTICES.md",
     "pyproject.toml",
+    "requirements-build.txt",
     "requirements-dev.txt",
     "requirements-ui.txt",
     "requirements.txt",

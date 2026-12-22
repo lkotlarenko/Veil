@@ -120,22 +120,6 @@ def addon_call(exchange: Exchange, addon_id: str, data: dict[str, Any] | None = 
     )  # fmt: skip
 
 
-# --- Other programs, such as FFmpeg ---
-
-
-def get_programs(exchange: Exchange) -> dict[str, Any]:
-    return {"programs": exchange.app.addons.programs()}
-
-
-def post_install_programs(exchange: Exchange) -> dict[str, Any]:
-    return {"job": exchange.app.binaries.install(exchange.data.get("programs")).snapshot()}
-
-
-def post_remove_program(exchange: Exchange) -> dict[str, Any]:
-    exchange.app.binaries.remove(exchange.text("program", 32))
-    return get_programs(exchange)
-
-
 # --- Network and certificates ---
 
 
@@ -175,27 +159,6 @@ def post_own_certificate(exchange: Exchange) -> dict[str, Any]:
 def post_remove_certificate(exchange: Exchange) -> dict[str, Any]:
     exchange.app.tls.remove_custom()
     return {"own_names": []}
-
-
-# --- This program ---
-
-
-def get_startup(exchange: Exchange) -> dict[str, Any]:
-    return {"state": exchange.app.background.state()}
-
-
-def post_startup(exchange: Exchange) -> dict[str, Any]:
-    enabled = exchange.data.get("enabled")
-    if not isinstance(enabled, bool):
-        raise Problem("Choose on or off.")
-    exchange.app.background.switch(enabled)
-    return get_startup(exchange)
-
-
-def post_quit(exchange: Exchange) -> dict[str, Any]:
-    """End Veil. The answer is still sent."""
-    exchange.app.server.stop()
-    return {}
 
 
 # --- Jobs. Every logged-in device belongs to the owner, so all see the same jobs. ---
@@ -301,18 +264,12 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/files", get_files),
     Endpoint("POST", "/api/files/upload", _no_handler, upload=_Upload),
     Endpoint("POST", "/api/files/remove", post_remove_upload),
-    Endpoint("GET", "/api/programs", get_programs),
-    Endpoint("POST", "/api/programs/install", post_install_programs),
-    Endpoint("POST", "/api/programs/remove", post_remove_program),
     Endpoint("GET", "/api/network", get_network),
     Endpoint("POST", "/api/network", post_network),
     Endpoint("GET", "/api/certificate", get_certificate),
     Endpoint("GET", "/api/certificate/status", get_certificate_status),
     Endpoint("POST", "/api/certificate/own", post_own_certificate, max_body=3 * MAX_PEM),
     Endpoint("POST", "/api/certificate/own/remove", post_remove_certificate),
-    Endpoint("GET", "/api/startup", get_startup),
-    Endpoint("POST", "/api/startup", post_startup),
-    Endpoint("POST", "/api/quit", post_quit),
     Endpoint("GET", "/api/jobs", get_jobs),
     Endpoint("GET", "/api/jobs/{id}", get_job),
     Endpoint("GET", "/api/jobs/{id}/file", get_job_file),

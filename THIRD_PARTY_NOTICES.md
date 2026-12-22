@@ -65,6 +65,9 @@ SOFTWARE.
   Chromium it downloads, TypeScript (Apache-2.0), and what they need. They are listed with
   hashes in `requirements-dev.txt`, `requirements-ui.txt` and `tests/types/package-lock.json`,
   are installed for development only and are never shipped with Veil.
+- **Build tool:** PyInstaller (GPL-2.0-or-later) with what it needs, listed with hashes in
+  `requirements-build.txt`. Its licence has an exception that allows the small start program
+  it adds to be shipped under any licence.
 
 ### Programs that Veil fetches on request
 
@@ -97,6 +100,7 @@ some countries ask companies that sell software for a licence.
 | Segno 1.6.6 | BSD-3-Clause | 288 KB | Draws the QR code on this computer. No other package is needed |
 | Pillow 13.0.0 | MIT-CMU | 20 MB | Makes the previews of the Gallery, and smaller or converted pictures. Python cannot read pictures itself |
 | pillow-heif 1.9.0 | BSD-3-Clause | 26 MB | Photos of iPhones (HEIC). Most browsers cannot show them |
+| jeepney 0.9.0 | MIT | 488 KB | Shows the icon next to the clock on Linux through the message bus of the desktop. It needs no window toolkit. Not used on Windows and macOS |
 | AnyIO 4.16.0 | MIT | 608 KB | Needed by Starlette |
 | h11 0.16.0 | MIT | 124 KB | Needed by Uvicorn |
 | Click 8.5.1 | BSD-3-Clause | 468 KB | Needed by Uvicorn |

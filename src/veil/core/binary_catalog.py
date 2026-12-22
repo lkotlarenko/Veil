@@ -3,7 +3,7 @@
 """The free programs that Veil can fetch with one click.
 
 Every address belongs to one unchanging file, and its SHA-256 is written here. A new
-version therefore always comes with a new version of Veil. FFmpeg builds must be free to
+version therefore comes with a new version of Veil, or for yt-dlp with a signed manifest. FFmpeg builds must be free to
 pass on: with ``--enable-gpl``, and without ``--enable-nonfree`` and ``libfdk``.
 Each entry is described in THIRD_PARTY_NOTICES.md.
 """
@@ -51,6 +51,7 @@ class Package:
     programs: tuple[str, ...]
     sources: Mapping[str, tuple[Source, ...]]
     from_system: bool = True
+    signed_updates: bool = False  # A signed manifest may name a newer version.
     version_options: tuple[str, ...] = ()
     version_pattern: str = ""
     minimum: tuple[int, ...] = ()
@@ -184,6 +185,7 @@ YT_DLP = Package(
     programs=("yt-dlp",),
     # Veil runs it with its own protections, which a copy of the system would not have.
     from_system=False,
+    signed_updates=True,
     sources={
         ANY: (
             Source(

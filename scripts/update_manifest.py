@@ -22,10 +22,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from veil import __version__  # noqa: E402 - needs the path above
+from veil.core.versions import PROTOCOL  # noqa: E402
 from veil.security import updates  # noqa: E402
 from veil.security.trusted_keys import RELEASES, TRUSTED_KEYS, YT_DLP  # noqa: E402
 
-LAUNCHER = 1  # See src/veil/desktop/launcher.py.
 VALID = {RELEASES: timedelta(days=365), YT_DLP: timedelta(days=120)}
 _UPDATE = re.compile(r"Veil-(?P<version>[\d.]+)-(?P<computer>[a-z]+-[a-z0-9]+)-update\.zip")
 
@@ -49,7 +49,7 @@ def manifest(
     content = {
         "schema_version": updates.SCHEMA, "domain": domain, "key_id": key, "version": version, "sequence": sequence,
         "published_at": f"{now:%Y-%m-%dT%H:%M:%SZ}", "expires_at": f"{now + VALID[domain]:%Y-%m-%dT%H:%M:%SZ}",
-        "launcher": LAUNCHER, "files": files,
+        "launcher": PROTOCOL, "files": files,
     }  # fmt: skip
     return json.dumps(content, indent=2).encode() + b"\n"
 

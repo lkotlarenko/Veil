@@ -23,6 +23,7 @@ ALLOWED = {
     "security": {"core", "security"},
     "addons": {"core", "security"},  # And its own addon, see below.
     "web": {"core", "security", "web"},
+    "desktop": {"core", "security", "desktop"},
 }
 
 

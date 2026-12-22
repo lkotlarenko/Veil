@@ -1,0 +1,130 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Looking after Veil itself: new versions, helper programs, start at login, end and removal."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import Any
+
+from veil.core.errors import Problem
+from veil.security.requests import is_loopback
+from veil.web.exchange import Endpoint, Exchange
+
+
+def _switch(exchange: Exchange) -> bool:
+    enabled = exchange.data.get("enabled")
+    if not isinstance(enabled, bool):
+        raise Problem("Choose on or off.")
+    return enabled
+
+
+# --- Other programs, such as FFmpeg ---
+
+
+def get_programs(exchange: Exchange) -> dict[str, Any]:
+    return {"programs": exchange.app.addons.programs()}
+
+
+def post_install_programs(exchange: Exchange) -> dict[str, Any]:
+    return {"job": exchange.app.binaries.install(exchange.data.get("programs")).snapshot()}
+
+
+def post_remove_program(exchange: Exchange) -> dict[str, Any]:
+    exchange.app.binaries.remove(exchange.text("program", 32))
+    return get_programs(exchange)
+
+
+def post_look_for_program(exchange: Exchange) -> dict[str, Any]:
+    exchange.app.binaries.look(exchange.text("program", 32))
+    return get_programs(exchange)
+
+
+def post_previous_program(exchange: Exchange) -> dict[str, Any]:
+    exchange.app.binaries.go_back(exchange.text("program", 32))
+    return get_programs(exchange)
+
+
+# --- New versions of Veil ---
+
+
+def get_update(exchange: Exchange) -> dict[str, Any]:
+    app = exchange.app
+    return {
+        **app.updates.public(),
+        "regularly": bool(app.settings.get("look_for_updates")),
+        "can_remove": app.updates.public()["installed"] and is_loopback(exchange.address),
+    }
+
+
+def post_look(exchange: Exchange) -> dict[str, Any]:
+    exchange.app.updates.look()
+    return get_update(exchange)
+
+
+def post_look_regularly(exchange: Exchange) -> dict[str, Any]:
+    exchange.app.look_for_updates(_switch(exchange))
+    return get_update(exchange)
+
+
+def post_install_update(exchange: Exchange) -> dict[str, Any]:
+    return {"job": exchange.app.updates.install().snapshot()}
+
+
+def post_dismiss_notice(exchange: Exchange) -> dict[str, Any]:
+    exchange.app.updates.dismiss_notice()
+    return get_update(exchange)
+
+
+# --- Start, end and removal ---
+
+
+def get_startup(exchange: Exchange) -> dict[str, Any]:
+    return {"state": exchange.app.background.state()}
+
+
+def post_startup(exchange: Exchange) -> dict[str, Any]:
+    exchange.app.background.switch(_switch(exchange))
+    exchange.app.changed()
+    return get_startup(exchange)
+
+
+def post_quit(exchange: Exchange) -> dict[str, Any]:
+    """End Veil. The answer is still sent."""
+    exchange.app.server.stop()
+    return {}
+
+
+def post_restart(exchange: Exchange) -> dict[str, Any]:
+    exchange.app.restart()
+    return {}
+
+
+def post_uninstall(exchange: Exchange) -> dict[str, Any]:
+    """Remove Veil after it has ended. Only at the computer itself, so that no phone can do it."""
+    if not get_update(exchange)["can_remove"]:
+        raise Problem("Veil can only be removed on the computer where it is installed.", status=403)
+    delete = exchange.data.get("delete_data")
+    if not isinstance(delete, bool):
+        raise Problem("Choose whether to keep your data.")
+    exchange.app.remove(delete_data=delete)
+    return {}
+
+
+ENDPOINTS: Iterable[Endpoint] = (
+    Endpoint("GET", "/api/programs", get_programs),
+    Endpoint("POST", "/api/programs/install", post_install_programs),
+    Endpoint("POST", "/api/programs/remove", post_remove_program),
+    Endpoint("POST", "/api/programs/look", post_look_for_program),
+    Endpoint("POST", "/api/programs/previous", post_previous_program),
+    Endpoint("GET", "/api/update", get_update),
+    Endpoint("POST", "/api/update/look", post_look),
+    Endpoint("POST", "/api/update/regularly", post_look_regularly),
+    Endpoint("POST", "/api/update/install", post_install_update),
+    Endpoint("POST", "/api/update/dismiss", post_dismiss_notice),
+    Endpoint("GET", "/api/startup", get_startup),
+    Endpoint("POST", "/api/startup", post_startup),
+    Endpoint("POST", "/api/quit", post_quit),
+    Endpoint("POST", "/api/restart", post_restart),
+    Endpoint("POST", "/api/uninstall", post_uninstall),
+)

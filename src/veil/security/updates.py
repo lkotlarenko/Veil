@@ -13,7 +13,7 @@ import base64
 import binascii
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -178,6 +178,14 @@ def require_newer(manifest: Manifest, version: str, sequence: int) -> None:
         raise _refuse("old", "This version is not newer than the one you have.")
 
 
-def from_github(url: str) -> bool:
-    """Tell whether a request for a file of a manifest may go to this address."""
-    return url.startswith((*(start for start, _ in _DOWNLOADS.values()), *_STORAGE))
+def only(*addresses: str) -> Callable[[str], bool]:
+    """Allow exactly these addresses, and the storage of GitHub to which they lead."""
+    return lambda url: url in addresses or url.startswith(_STORAGE)
+
+
+def newest_release(address: str) -> Callable[[str], bool]:
+    """Allow an address that leads to the same file of the newest release of Veil."""
+    name = re.escape(address.rsplit("/", 1)[-1])
+    version = _DOWNLOADS[RELEASES][1].pattern
+    file = re.compile(rf"{re.escape(VEIL_DOWNLOADS)}v{version}/{name}")
+    return lambda url: url == address or bool(file.fullmatch(url)) or url.startswith(_STORAGE)

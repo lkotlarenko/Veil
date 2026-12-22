@@ -18,6 +18,7 @@ from veil.core.database import Database, Migration
 from veil.core.inputs import FilePage, InputFiles
 from veil.core.jobs import Job, JobEngine, JobHandler
 from veil.core.media_types import KINDS
+from veil.core.packaged import part_command
 from veil.core.picker import FolderPicker
 from veil.core.process import ProcessResult, RunningProcess, run
 from veil.core.settings import Setting, Settings
@@ -248,8 +249,8 @@ class AddonContext:
             "DENO_DIR",
         )
         # -I: no variables, no user packages, nothing from the current folder. -S: no installed packages.
-        options = ["-I", "-S", "-B", "-X", "utf8", str(path)]
-        return self._run_in(job, Path(sys.executable), options, timeout=timeout, watch=watch, data=question,
+        program, *options = part_command(path, ["-I", "-S", "-B", "-X", "utf8"])
+        return self._run_in(job, Path(program), options, timeout=timeout, watch=watch, data=question,
                             environment=dict.fromkeys(names, home))  # fmt: skip
 
     def submit(self, kind: str, params: dict[str, Any], *, title: str, total: int = 0) -> Job:

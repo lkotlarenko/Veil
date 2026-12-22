@@ -14,7 +14,15 @@ dynamic = ["version"]
 # Reasons, licences and sizes are in THIRD_PARTY_NOTICES.md.
 # requirements.txt locks them with hashes. Regenerate it with:
 #   uv pip compile --universal --generate-hashes --python-version 3.11 -o requirements.txt pyproject.toml
-dependencies = ["cryptography>=45", "pillow>=13", "pillow-heif>=1.9", "segno>=1.6", "starlette>=1", "uvicorn>=0.40"]
+dependencies = [
+  "cryptography>=45",
+  "jeepney>=0.9; sys_platform == 'linux'",
+  "pillow>=13",
+  "pillow-heif>=1.9",
+  "segno>=1.6",
+  "starlette>=1",
+  "uvicorn>=0.40",
+]
 
 [project.scripts]
 veil = "veil.__main__:main"
@@ -30,6 +38,9 @@ dev = ["mypy", "pytest", "ruff"]
 # For the tests in a real browser. requirements-ui.txt locks it:
 #   uv pip compile --group ui --universal --generate-hashes --python-version 3.11 -o requirements-ui.txt pyproject.toml
 ui = ["playwright"]
+# For the installers. requirements-build.txt locks it:
+#   uv pip compile --group build --universal --generate-hashes --python-version 3.11 -o requirements-build.txt pyproject.toml
+build = ["pyinstaller>=6.16"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -61,6 +72,10 @@ python_version = "3.11"
 strict = true
 files = ["scripts", "src/veil", "tests"]
 mypy_path = "src:scripts"
+
+[[tool.mypy.overrides]]
+module = "jeepney.*"  # Has no types, and is only there on Linux.
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

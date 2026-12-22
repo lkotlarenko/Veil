@@ -199,7 +199,8 @@ def main() -> None:
         resource.setrlimit(resource.RLIMIT_FSIZE, (task["max_bytes"], task["max_bytes"]))
         resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     mimetypes.init([])  # Otherwise it would look for lists on this computer later.
-    own = [*sys.path, *task["libraries"]]
+    # An installed Veil keeps the modules of Python inside its own program file.
+    own = [*sys.path, *task["libraries"], sys.executable if getattr(sys, "frozen", False) else ""]
     sys.path[:0] = task["libraries"]
     os.environ["YTDLP_NO_PLUGINS"] = "1"
     lock(folder, own, int(task["port"]), task["deno"])
