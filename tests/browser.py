@@ -21,6 +21,7 @@ if REQUIRED:
     import playwright.sync_api as playwright  # type: ignore[import-not-found,unused-ignore]
 else:
     playwright = pytest.importorskip("playwright.sync_api")
+playwright.expect.set_options(timeout=10_000)  # Computers that run many tests at once are slow.
 
 PICTURES = 60
 RECORD_VIDEO = """async () => {

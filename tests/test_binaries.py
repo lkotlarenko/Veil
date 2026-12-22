@@ -86,7 +86,9 @@ def install(veil: Application, binaries: Binaries) -> Job:
 
 
 def left(tmp_path: Path) -> list[str]:
-    return sorted(str(path.relative_to(tmp_path / "programs")) for path in (tmp_path / "programs").rglob("*"))
+    return sorted(
+        path.relative_to(tmp_path / "programs").as_posix() for path in (tmp_path / "programs").rglob("*")
+    )
 
 
 @posix_only
