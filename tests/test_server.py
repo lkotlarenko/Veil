@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import gc
 import http.client
+import selectors
 import socket
 import ssl
 import time
@@ -183,3 +184,26 @@ def test_connections_that_arrive_while_stopping_are_closed(veil: Application, se
         client.close()
     wait_for(lambda: not veil.server._open)
     gc.collect()
+
+
+def test_the_loop_never_watches_a_closed_socket(
+    veil: Application, browser: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows stops the whole server in this case. Linux says nothing."""
+    closed: list[int] = []
+    real_select = selectors.DefaultSelector.select
+
+    def select(self: selectors.BaseSelector, timeout: float | None = None) -> object:
+        closed.extend(
+            key.fd
+            for key in self.get_map().values()
+            if isinstance(key.fileobj, socket.socket) and key.fileobj.fileno() < 0
+        )
+        return real_select(self, timeout)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(selectors.DefaultSelector, "select", select)
+    assert browser.post("/api/network", {"enabled": True}).status == 200
+    assert browser.post("/api/network", {"enabled": False}).status == 200
+    veil.server.stop()
+    wait_for(lambda: veil.server._listener.fileno() < 0)
+    assert closed == []

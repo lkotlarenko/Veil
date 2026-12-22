@@ -212,7 +212,7 @@ class WebServer(uvicorn.Server):
                 self._loop.call_soon_threadsafe(self._stopped.set)
 
     async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
-        self._stop_listening()
+        await self._stop_listening()
         self.before_stop()
         for task in self._welcoming:
             task.cancel()
@@ -222,9 +222,11 @@ class WebServer(uvicorn.Server):
         """Free the port if the server never ran."""
         self._listener.close()
 
-    def _stop_listening(self) -> None:
+    async def _stop_listening(self) -> None:
+        """Close the port once the loop no longer watches it. Windows fails on closed sockets."""
         if self._accepting is not None:
             self._accepting.cancel()
+            await asyncio.wait([self._accepting])
         self._listener.close()
 
     # --- Another address ---
@@ -240,7 +242,7 @@ class WebServer(uvicorn.Server):
             return
         assert self._loop is not None  # noqa: S101 - set in startup
         # The old address must be free first, because one contains the other.
-        self._stop_listening()
+        await self._stop_listening()
         try:
             self._listener = open_socket(host, self.port)
             self.host = host
