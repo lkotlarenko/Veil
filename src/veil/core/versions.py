@@ -18,7 +18,7 @@ import time
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
-from veil.security.files import private_folder, write_private
+from veil.security.files import patiently, private_folder, replace, write_private
 
 PROGRAM = "veil-app.exe" if sys.platform == "win32" else "veil-app"
 MAX_STATE = 64 * 1024
@@ -127,7 +127,7 @@ class Versions:
 
     def load(self) -> State:
         try:
-            with self._file.open("rb") as file:
+            with patiently(lambda: self._file.open("rb")) as file:
                 return State.from_json(file.read(MAX_STATE))
         except (OSError, ValueError):
             return State()
@@ -149,7 +149,7 @@ class Versions:
             raise ValueError("This version is already there.")
         self._remove(target)
         private_folder(self.updates)
-        folder.replace(target)
+        replace(folder, target)
         state.pending, state.trying, state.pending_sequence = version, False, sequence
         state.failed_versions.pop(version, None)
         state.notice = {}

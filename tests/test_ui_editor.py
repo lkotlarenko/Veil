@@ -187,6 +187,30 @@ def test_every_step_can_be_taken_back(open_page: OpenPage, media: Path) -> None:
     assert edits(page) == {"shared": {"contrast": 40, "shadows": 30, "fade": 50}, "own": {}}
 
 
+def test_a_late_preview_does_not_undo_a_drag(open_page: OpenPage, media: Path) -> None:
+    page = open_page("#/gallery")
+    from_gallery(page, "trip one")
+    expect(page.get_by_role("group", name="Pictures")).to_be_hidden()
+    held: list[Any] = []
+    page.route("**/api/addons/editor/preview", held.append)
+    section(page, "Colour")
+    slide(page, "Saturation", -100)
+    section(page, "Crop")
+    box = page.get_by_role("button", name="Bottom right corner").bounding_box()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(box["x"] - 100, box["y"] - 60, steps=4)
+    assert held
+    for route in held:
+        route.continue_()
+    page.wait_for_function(
+        f"() => {{ const [r, g, b] = ({PIXEL})([0.1, 0.1]); return Math.abs(r - b) < 8; }}"
+    )
+    page.mouse.up()
+    frame = next(iter(edits(page)["own"].values()))["crop"]
+    assert 0.4 < frame[2] < 0.95 and 0.4 < frame[3] < 0.95
+
+
 def test_before_and_after_zoom_and_the_frame(open_page: OpenPage, media: Path) -> None:
     page = open_page("#/gallery")
     from_gallery(page, "trip one")

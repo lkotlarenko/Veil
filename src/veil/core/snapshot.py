@@ -12,7 +12,7 @@ import os
 import shutil
 from pathlib import Path
 
-from veil.security.files import private_folder
+from veil.security.files import private_folder, replace
 
 RESERVE = 50 * 1024**2
 # Folders and files in the data folder that have nothing to do with a version.
@@ -43,7 +43,7 @@ def _copy(source: Path, target: Path) -> None:
         shutil.copyfileobj(old, new, 1024 * 1024)
         new.flush()
         os.fsync(new.fileno())
-    temporary.replace(target)
+    replace(temporary, target)
 
 
 def take(data: Path, folder: Path) -> None:
@@ -59,7 +59,7 @@ def take(data: Path, folder: Path) -> None:
     for file in files:
         _copy(data / file, new / file)
     shutil.rmtree(folder, ignore_errors=True)
-    new.replace(folder)
+    replace(new, folder)
 
 
 def put_back(folder: Path, data: Path) -> None:

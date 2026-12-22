@@ -106,6 +106,7 @@ export function createStage(host, { cropped }) {
   let frame = [0, 0, 1, 1];
   /** What the arrow keys move. */
   let held = '';
+  let dragged = false;
   const surface = h('button', { type: 'button', class: 'ed-surface', 'aria-label': 'Move the frame', data: { part: 'all' } });
   const corners = CORNERS.map(([part, label]) => h('button', { type: 'button', class: `ed-corner ${part}`, 'aria-label': label, data: { part } }));
   const box = h('div', { class: 'ed-frame' }, surface, corners);
@@ -122,6 +123,7 @@ export function createStage(host, { cropped }) {
   };
   const showFrame = () => {
     if (!shown || !cropping) return;
+    if (dragged) { placeFrame(); return; } // A picture that arrives now must not take the frame out of the hand.
     const { crop, ratio } = shown.recipe;
     frame = crop || (ratio ? middleFrame(canvas.width / canvas.height, ratio) : [0, 0, 1, 1]);
     placeFrame();
@@ -145,9 +147,10 @@ export function createStage(host, { cropped }) {
       event.stopPropagation();
       item.setPointerCapture(event.pointerId);
       const from = frame;
+      dragged = true;
       const start = { x: event.clientX, y: event.clientY };
       const slide = (/** @type {PointerEvent} */ now) => move(part, (now.clientX - start.x) / layer.clientWidth, (now.clientY - start.y) / layer.clientHeight, from);
-      const end = () => { item.removeEventListener('pointermove', slide); if (frame !== from) cropped(frame); };
+      const end = () => { dragged = false; item.removeEventListener('pointermove', slide); if (frame !== from) cropped(frame); };
       item.addEventListener('pointermove', slide);
       item.addEventListener('lostpointercapture', end, { once: true });
     });
@@ -171,7 +174,7 @@ export function createStage(host, { cropped }) {
     element, zoom,
     /** @param {Shown} next */
     show: next => {
-      if (next.ref !== shown?.ref) { zoom.reset(); canvas.hidden = true; drawn = ''; hold(''); }
+      if (next.ref !== shown?.ref) { zoom.reset(); canvas.hidden = true; drawn = ''; dragged = false; hold(''); }
       shown = next;
       canvas.setAttribute('aria-label', next.name);
       refresh();

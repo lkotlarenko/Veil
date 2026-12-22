@@ -27,6 +27,8 @@ by itself if a new version does not work, and can be removed completely.
 ### Fixed
 - A new tag to avoid in the Booru Explorer was sometimes ignored until the next search.
 - If a file was chosen right after opening the Converter, the formats sometimes did not appear.
+- In the Image Editor, the frame for cropping sometimes jumped back while it was being moved.
+- On Windows, Veil waits a moment if another program, such as a virus scanner, has one of its files open.
 
 ## 0.15.0 — Image Editor
 
