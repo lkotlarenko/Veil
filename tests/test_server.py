@@ -63,7 +63,7 @@ def test_the_network_switch_opens_and_closes_the_port(veil: Application, browser
     assert veil.server.host == "127.0.0.1"
     reply = browser.post("/api/network", {"enabled": True})
     assert reply.status == 200 and reply.json["enabled"]
-    assert veil.server.host == "0.0.0.0"  # noqa: S104
+    assert veil.server.host == "0.0.0.0"
     assert browser.get("/api/network").json["address"].startswith("https://")
     assert browser.post("/api/network", {"enabled": False}).status == 200
     assert veil.server.host == "127.0.0.1"

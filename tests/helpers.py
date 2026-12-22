@@ -137,6 +137,8 @@ class FakeWeb:
                 except OSError:
                     pass
 
+            do_POST = do_HEAD = do_GET
+
             def _write(self, data: bytes) -> None:
                 self.wfile.write(data)
 
@@ -153,7 +155,7 @@ class FakeWeb:
         answers = self.addresses.get(host, [[PUBLIC_IP]])
         return answers.pop(0) if len(answers) > 1 else answers[0]
 
-    def connect(self, address: str, timeout: float) -> socket.socket:
+    def connect(self, address: str, timeout: float, port: int = 443) -> socket.socket:
         self.connections.append(address)
         return socket.create_connection(("127.0.0.1", self._server.server_address[1]), timeout)
 

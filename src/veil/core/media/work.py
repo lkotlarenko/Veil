@@ -80,7 +80,7 @@ class Delivery:
 
     def add(self, made: Path, name: str) -> str:
         """Move a finished file to its place and return the name it got."""
-        name = safe_name(name, "file").lstrip(".") or "file"
+        name = safe_name(name, "file").lstrip(".- ") or "file"
         if self.folder is None:
             name = unique("", name, self._used)
             made.replace(self.target / name)

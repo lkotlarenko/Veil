@@ -16,6 +16,7 @@ from typing import Any
 from veil.addons.booru.addon import BooruAddon
 from veil.addons.compressor.addon import CompressorAddon
 from veil.addons.converter.addon import ConverterAddon
+from veil.addons.downloader.addon import DownloaderAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.core import jobs, settings
 from veil.core.addresses import network_addresses
@@ -44,7 +45,7 @@ from veil.web.server import WebServer
 log = logging.getLogger("veil")
 
 # To add an addon, write it and name it here. Nothing else changes.
-ADDONS: tuple[type[Addon], ...] = (GalleryAddon, BooruAddon, CompressorAddon, ConverterAddon)
+ADDONS: tuple[type[Addon], ...] = (GalleryAddon, BooruAddon, CompressorAddon, ConverterAddon, DownloaderAddon)
 SETTINGS = (Setting("network", "switch", "Network access", default=False),)
 LOOPBACK, EVERYWHERE = "127.0.0.1", "0.0.0.0"  # noqa: S104 - used only after an opt-in
 SETUP_LINK_PAUSE = 5.0

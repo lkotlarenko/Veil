@@ -45,6 +45,20 @@ CREATE TABLE booru_avoid (source TEXT PRIMARY KEY, tags TEXT NOT NULL) WITHOUT R
 INSERT INTO migrations VALUES ('jobs', 2, 0), ('tool/gallery', 1, 0), ('tool/booru', 2, 0);
 """
 
+# What 0.13.0 added.
+VERSION_0_13 = """
+CREATE TABLE gallery_folders (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE);
+CREATE TABLE gallery_media (id INTEGER PRIMARY KEY AUTOINCREMENT, folder INTEGER NOT NULL, relative TEXT NOT NULL,
+  directory TEXT NOT NULL, sort_name TEXT NOT NULL, search TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL,
+  modified REAL NOT NULL, broken INTEGER NOT NULL DEFAULT 0, UNIQUE (folder, relative));
+CREATE INDEX gallery_by_directory ON gallery_media (folder, directory);
+CREATE INDEX gallery_by_time ON gallery_media (modified);
+DROP TABLE gallery_saved;
+CREATE TABLE gallery_saved (folder INTEGER NOT NULL, relative TEXT NOT NULL, created REAL NOT NULL,
+  PRIMARY KEY (folder, relative)) WITHOUT ROWID;
+INSERT INTO migrations VALUES ('tool/gallery', 2, 0);
+"""
+
 
 def test_everything_of_0_11_is_kept(folders: Folders, web: FakeWeb, tmp_path: Path) -> None:
     media = tmp_path / "media"
@@ -98,5 +112,42 @@ def test_the_folder_and_saved_files_of_0_12_are_kept(folders: Folders, web: Fake
         saved = gallery.index.describe(gallery.index.find(saved=True))
         assert [item["name"] for item in saved if item] == ["b.jpg", "a.jpg"]
         assert gallery.index.count() == 3
+    finally:
+        app.close()
+
+
+def test_folders_saved_files_and_tasks_of_0_13_are_kept(
+    folders: Folders, web: FakeWeb, tmp_path: Path
+) -> None:
+    media = [tmp_path / "one", tmp_path / "two"]
+    for folder in media:
+        folder.mkdir()
+        (folder / "a.jpg").write_bytes(b"picture")
+    folders.create()
+    with sqlite3.connect(folders.data / "veil.db") as old:
+        old.executescript(VERSION_0_11 + VERSION_0_12 + VERSION_0_13)
+        paths = [str(folder.resolve()) for folder in media]
+        old.execute("INSERT INTO settings VALUES ('gallery', 'folders', ?)", (json.dumps(paths),))
+        old.executemany("INSERT INTO gallery_folders VALUES (?, ?)", [(1, paths[0]), (2, paths[1])])
+        old.execute("INSERT INTO gallery_saved VALUES (2, 'a.jpg', 1)")
+        old.execute(
+            "INSERT INTO jobs (id, addon, kind, title, state, params, created) VALUES (?, 'gallery', 'export',"
+            " 'Waiting', 'queued', ?, ?)",
+            ("b" * 32, json.dumps({"name": "mine.zip", "files": [["a.jpg", 2, "a.jpg"]]}), time.time()),
+        )
+    old.close()
+    app = Application(folders, outbound=web.client(), announce=lambda code: None)
+    try:
+        app.start()
+        assert finish(app.jobs, "b" * 32).state == "succeeded"
+        gallery = app.addons.addons["gallery"]
+        assert isinstance(gallery, GalleryAddon)
+        gallery.index.scan(lambda: None, lambda seen: None)
+        assert gallery.index.count() == 2 and len(gallery.index.find(saved=True)) == 1
+        assert [folder.name for folder in app.addons.addons["compressor"].context.shared.all()] == [
+            "one",
+            "two",
+        ]
+        assert app.addons.addons["downloader"].context.settings.get("enabled") is False
     finally:
         app.close()

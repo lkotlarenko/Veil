@@ -49,6 +49,8 @@ Until a device trusts that certificate, its browser shows a warning.
 | Saving files into your folders | Only into folders you chose for the Gallery, in a folder with the name of the source. Links that lead elsewhere are refused. A file is written under a temporary name, must begin like a picture or video, and never replaces another one |
 | A changed or fake download of FFmpeg, yt-dlp or Deno | Veil only fetches these programs when you click **Set up**. The address and SHA-256 of each one are part of Veil. Anything else is deleted before it is unpacked or started |
 | Broken or hostile pictures in your folders | Pictures are read in separate processes with limits for time, memory and size, which cannot write files on Linux and macOS |
+| Video pages that point Veil at your private network or files | Before anything starts, the address must be a usual web address on the public internet. yt-dlp then runs in its own process that can only reach a small proxy of Veil. The proxy connects to public addresses only, to exactly the address it checked, and counts every byte |
+| Video pages that try to take over yt-dlp | It is used as a library, so there are no options to smuggle in. It ignores all settings files, extensions and cookies, can only write into the folder of its task, only read Python's own files, and only start Deno, which gets no rights. Names of videos are cleaned and never reach another program |
 | Files that only look like videos | FFmpeg may only read listed video and sound formats from the disk. Playlists and lists that would make it open other files or addresses are refused. Names never become options. It runs as a separate program with a time limit |
 | Secrets in logs | Passwords, keys and tokens are removed from log lines and error messages |
 
@@ -66,4 +68,6 @@ Until a device trusts that certificate, its browser shows a warning.
 - Another person who uses the same Veil: there is one owner and one password.
 - Faults in the browser's own image and video decoders. The processes that make previews run
   with your user account, so a fault in an image library could still read your files.
+- A fault in Python, yt-dlp, FFmpeg or Deno themselves. Veil takes away what they do not need, but
+  they run with your user account. This is not a full sandbox.
 - Sources see your IP address and what you search for. Veil is not a VPN.

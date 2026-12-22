@@ -20,6 +20,7 @@ import threading
 import time
 import zlib
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from email.message import Message
 from types import TracebackType
 from typing import Any
@@ -63,12 +64,45 @@ def is_public_address(value: str) -> bool:
     return address.is_global and not address.is_multicast
 
 
+@dataclass(frozen=True)
+class PageAddress:
+    """The checked parts of a web address."""
+
+    host: str
+    port: int
+    name: str  # For the Host header.
+    target: str  # The path and query.
+
+
+def page_address(url: str) -> PageAddress:
+    """Take apart the address of a web page. Refuses everything that is not a usual one."""
+    if not url.isprintable() or any(character.isspace() or character == "\\" for character in url):
+        raise OutboundError("The address is not valid.")
+    try:
+        parts = urlsplit(url)
+        host, port = (parts.hostname or "").rstrip("."), parts.port
+        host = host if ":" in host else host.encode("idna").decode("ascii")
+    except (ValueError, UnicodeError) as exc:
+        raise OutboundError("The address is not valid.") from exc
+    usual = {"http": 80, "https": 443}.get(parts.scheme)
+    if usual is None:
+        raise OutboundError("Only addresses that begin with https:// or http:// are allowed.")
+    if not host or "%" in host or parts.username is not None or parts.password is not None:
+        raise OutboundError("The address is not valid.")
+    if port not in {None, 80, 443}:
+        raise OutboundError("Only the usual web addresses are allowed, without a number after the name.")
+    name = f"[{host}]" if ":" in host else host
+    port = port or usual
+    target = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+    return PageAddress(host, port, name if port == usual else f"{name}:{port}", target)
+
+
 def _system_resolver(host: str) -> list[str]:
     return [str(entry[4][0]) for entry in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)]
 
 
-def _system_connector(address: str, timeout: float) -> socket.socket:
-    return socket.create_connection((address, 443), timeout)
+def _system_connector(address: str, timeout: float, port: int = 443) -> socket.socket:
+    return socket.create_connection((address, port), timeout)
 
 
 def _tls_context() -> ssl.SSLContext:
@@ -232,7 +266,7 @@ class OutboundClient:
     def __init__(
         self,
         resolver: Callable[[str], list[str]] = _system_resolver,
-        connector: Callable[[str, float], socket.socket] = _system_connector,
+        connector: Callable[[str, float, int], socket.socket] = _system_connector,
         tls: Callable[[socket.socket, str], socket.socket] | None = None,
     ) -> None:
         self._resolve = resolver
@@ -270,14 +304,18 @@ class OutboundClient:
             raise OutboundError("Private and local network addresses are not allowed.")
         return addresses
 
-    def _dial(self, host: str, idle: float, deadline: float) -> socket.socket:
+    def connect(self, host: str, port: int, timeout: float) -> socket.socket:
+        """Open a plain connection to a public address. Only for security/proxy.py."""
+        return self._dial(host, timeout, time.monotonic() + timeout, port)
+
+    def _dial(self, host: str, idle: float, deadline: float, port: int = 443) -> socket.socket:
         problem: OSError | None = None
         for address in self.public_addresses(host)[:4]:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 break
             try:
-                return self._connect(address, min(idle, remaining))
+                return self._connect(address, min(idle, remaining), port)
             except OSError as exc:
                 problem = exc
         raise OutboundError(f"{host} could not be reached.") from problem

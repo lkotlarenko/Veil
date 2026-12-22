@@ -3,6 +3,7 @@
 // What the shell offers to the page of an addon. Addons import nothing themselves.
 
 import { fileTool } from '../components/file-tool.js';
+import { folderField } from '../components/folder-field.js';
 import { downloadJob, jobCard, jobProblem, sizeText } from '../components/job-card.js';
 import { presetCards } from '../components/preset-cards.js';
 import { setupCard } from '../components/programs.js';
@@ -19,7 +20,7 @@ import { tagInput } from '../kit/tags.js';
 import { openViewer } from '../kit/viewer.js';
 import { createWindow } from '../kit/window.js';
 import { focusElement } from '../input/focus.js';
-import { jobs, noteJob, onNews } from '../kit/events.js';
+import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
 
 /**
  * @typedef {{ id: string, name: string, description: string, icon: string, category: string, has_page: boolean, has_style: boolean,
@@ -65,6 +66,8 @@ export function createHost(addon, root, shell) {
       await dialog.closed;
       return saved;
     },
+    /** Change some settings of this addon without a dialog. @param {Record<string, unknown>} values */
+    saveSettings: async values => { addon.values = (await api('/api/settings', { addon: addon.id, values })).values; },
     /** Let the owner choose a folder and add it to a setting. @param {string} name @returns {Promise<boolean>} whether one was added */
     addFolder: async name => {
       const folder = await pickFolder();
@@ -96,8 +99,10 @@ export function createHost(addon, root, shell) {
       queueMicrotask(() => changed(jobs.get(job.id) || job)); // It may be further already.
       return stop;
     },
+    /** The newest own job that is not finished. */
+    runningJob: () => [...jobs.values()].find(job => job.addon === addon.id && !isFinished(job)),
     h, icon, button, fill, explain, ask, toast, openDialog, emptyState, showLoading, textField, switchField, choiceField,
-    createFeed, createWindow, createGrid, openViewer, sizeText, tagInput, focusElement, jobCard, jobProblem, downloadJob, presetCards,
+    createFeed, createWindow, createGrid, openViewer, sizeText, tagInput, focusElement, jobCard, jobProblem, downloadJob, presetCards, folderField,
     /** The whole page of a tool that makes new files from chosen ones. @param {import('../components/file-tool.js').FileTool} tool @returns {Page} */
     fileTool: tool => fileTool(/** @type {any} */ (host), tool),
   };

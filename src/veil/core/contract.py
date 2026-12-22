@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import inspect
 import re
 import sys
 from collections.abc import Callable, Mapping, Sequence
@@ -21,6 +22,7 @@ from veil.core.picker import FolderPicker
 from veil.core.process import ProcessResult, RunningProcess, run
 from veil.core.settings import Setting, Settings
 from veil.core.shared import SharedFolders
+from veil.security.files import private_folder
 from veil.security.outbound import OutboundClient
 from veil.security.secrets import SecretStore
 
@@ -203,6 +205,12 @@ class AddonContext:
             raise ContractError(f"{self._addon.id} did not declare the program {binary.stem}.")
         if job is None:
             return run(binary, options, values, timeout=timeout, watch=watch, on_start=on_start)
+        return self._run_in(job, binary, options, values, timeout=timeout, watch=watch, on_start=on_start)
+
+    @staticmethod
+    def _run_in(job: Job, binary: Path, options: Sequence[str], values: Sequence[str] = (), *, timeout: float,
+                watch: Callable[[bytes], None] | None, on_start: Callable[[RunningProcess], None] = lambda process: None,
+                data: bytes | None = None, environment: Mapping[str, str] | None = None) -> ProcessResult:  # fmt: skip
         withdraw: list[Callable[[], None]] = []
 
         def started(process: RunningProcess) -> None:
@@ -212,13 +220,37 @@ class AddonContext:
         try:
             result = run(
                 binary, options, values, timeout=timeout, folder=job.folder, watch=watch,
-                on_start=started,
+                on_start=started, data=data, environment=environment,
             )  # fmt: skip
         finally:
             for action in withdraw:
                 action()
         job.check()
         return result
+
+    def run_script(self, job: Job, script: str, question: bytes, *, timeout: float,
+                   watch: Callable[[bytes], None]) -> ProcessResult:  # fmt: skip
+        """Run a Python file of the addon in its own process, without any installed packages.
+
+        It gets ``question`` as input, and an empty home folder inside the job's folder.
+        """
+        path = Path(inspect.getfile(self._addon)).with_name(script)
+        home = str(private_folder(job.folder / "home"))
+        names = (
+            "HOME",
+            "USERPROFILE",
+            "APPDATA",
+            "LOCALAPPDATA",
+            "TEMP",
+            "TMP",
+            "TMPDIR",
+            "PATH",
+            "DENO_DIR",
+        )
+        # -I: no variables, no user packages, nothing from the current folder. -S: no installed packages.
+        options = ["-I", "-S", "-B", "-X", "utf8", str(path)]
+        return self._run_in(job, Path(sys.executable), options, timeout=timeout, watch=watch, data=question,
+                            environment=dict.fromkeys(names, home))  # fmt: skip
 
     def submit(self, kind: str, params: dict[str, Any], *, title: str, total: int = 0) -> Job:
         return self._jobs.submit(self._addon.id, kind, params, title=title, total=total)

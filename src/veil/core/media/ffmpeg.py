@@ -23,7 +23,7 @@ from veil.core.jobs import Job, Stopped
 from veil.core.process import ProcessError
 
 ONLY_FILES = ("-protocol_whitelist", "file", "-format_whitelist",
-              "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mp3,aac,flac,wav,ogg")  # fmt: skip
+              "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,mp3,aac,flac,wav,ogg")  # fmt: skip
 PROBE_TIMEOUT = 20.0
 MAX_REMEMBERED = 500
 MAX_SIDE = 16384
@@ -197,7 +197,7 @@ class FFmpeg:
     def write(
         self,
         job: Job,
-        source: Path,
+        source: Path | Sequence[Path],
         target: Path | None,
         options: Sequence[str],
         *,
@@ -205,14 +205,16 @@ class FFmpeg:
         tell: Callable[[float], None],
         limit: int = 0,
     ) -> None:
-        """Make ``target`` from ``source``. Without a target, only the measurements of ``options`` are made.
+        """Make ``target`` from one or more files. Without a target, only the measurements of ``options`` are made.
 
         ``options`` come from Veil's own code. Raises TooLarge once the result has more than ``limit`` bytes.
         """
         progress = _Progress(job, duration, tell, limit)
+        sources = [source] if isinstance(source, Path) else source
+        inputs = [part for path in sources for part in (*ONLY_FILES, "-i", _file(path))]
         command = [
             "-hide_banner", "-nostdin", "-v", "error", "-progress", "pipe:1", "-stats_period", "0.5",
-            *ONLY_FILES, "-i", _file(source), "-sn", "-dn", *options,
+            *inputs, "-sn", "-dn", *options,
             *(["-f", "null", "-"] if target is None else ["-n", _file(target)]),
         ]  # fmt: skip
         withdraw: list[Callable[[], None]] = []

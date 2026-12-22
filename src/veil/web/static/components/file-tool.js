@@ -4,7 +4,6 @@
 
 import { toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
-import { isFinished, jobs } from '../kit/events.js';
 import { switchField } from '../kit/form.js';
 import { fileField } from './file-picker.js';
 import { folderField } from './folder-field.js';
@@ -118,7 +117,7 @@ export function fileTool(host, { kinds, inside, action, reason, options, estimat
   return {
     show: async () => {
       await Promise.all([files.load(), folder.load(), checkPrograms()]);
-      const running = [...jobs.values()].find(job => job.addon === host.addon.id && !isFinished(job));
+      const running = host.runningJob();
       if (running && !work.dataset.job) follow(running);
       else update();
     },

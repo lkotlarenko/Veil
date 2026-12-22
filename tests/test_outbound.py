@@ -32,7 +32,7 @@ def fetch(web: FakeWeb, url: str, *, max_bytes: int = 10_000, total: float = 5.0
 @pytest.mark.parametrize(
     "address",
     ["127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "100.127.255.255",
-     "0.0.0.0", "224.0.0.1", "240.0.0.1", "255.255.255.255", "192.0.0.8", "192.0.2.1", "192.88.99.1", "198.18.0.1",  # noqa: S104
+     "0.0.0.0", "224.0.0.1", "240.0.0.1", "255.255.255.255", "192.0.0.8", "192.0.2.1", "192.88.99.1", "198.18.0.1",
      "::", "::1", "fe80::1", "fe80::1%eth0", "fc00::1", "fd00:ec2::254", "fec0::1", "ff02::1", "2001:db8::1",
      "::ffff:127.0.0.1", "::ffff:8.8.8.8", "::127.0.0.1", "64:ff9b::7f00:1", "64:ff9b:1::1", "2002:7f00:1::", "2001:0:1::1",
      "3fff::1", "localhost", ""],
@@ -174,7 +174,7 @@ def test_dripping_headers_hit_the_deadline() -> None:
     thread.start()
     client = OutboundClient(
         lambda host: [PUBLIC_IP],
-        lambda address, timeout: socket.create_connection(listener.getsockname(), timeout),
+        lambda address, timeout, port: socket.create_connection(listener.getsockname(), timeout),
         lambda connection, host: connection,
     )
     started = time.monotonic()
@@ -237,7 +237,7 @@ def test_certificates_are_checked_against_the_name(
     thread.start()
     client = OutboundClient(
         lambda name: [PUBLIC_IP],
-        lambda address, timeout: socket.create_connection(listener.getsockname(), timeout),
+        lambda address, timeout, port: socket.create_connection(listener.getsockname(), timeout),
     )
     if trusted:
         monkeypatch.setenv("SSL_CERT_FILE", f"{certificate}.crt")

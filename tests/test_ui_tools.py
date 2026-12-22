@@ -13,11 +13,14 @@ from PIL import Image
 
 from tests.browser import (  # type: ignore[attr-defined]
     CHECK_DESIGN,
+    FAKE_PAD,
     OpenPage,
+    Pad,
     playwright,
 )
+from tests.helpers import Answer, FakeWeb
 from tests.test_media_tools import photo
-from tests.tools import needs_tools, use_tools
+from tests.tools import film, needs_tools, use_tools
 from veil.app import Application
 
 expect = playwright.expect
@@ -123,3 +126,98 @@ def test_files_are_picked_with_the_keyboard(open_page: OpenPage, media: Path, fi
     expect(page.get_by_text("3 files, ")).to_be_visible()
     page.locator(".files").get_by_role("button").first.click()
     expect(page.get_by_text("2 files, ")).to_be_visible()
+
+
+@pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_names_fit_with_a_wide_font(open_page: OpenPage, size: dict[str, Any]) -> None:
+    """Every system has its own font. This one is among the widest."""
+    page = open_page("#/settings", **size)
+    page.get_by_role("group", name="On-screen keyboard").get_by_role("button", name="Always").click()
+    page.evaluate("document.documentElement.style.setProperty('--font', '\"DejaVu Sans\", Verdana')")
+    page.evaluate("location.hash = '#/gallery'")
+    page.get_by_role("searchbox").click()
+    expect(page.locator(".keys")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+
+
+@pytest.fixture
+def film_site(web: FakeWeb, tmp_path: Path) -> str:
+    """A website with one video."""
+    data = film(tmp_path / "source" / "clip.mp4", "-c:v", "libx264", "-c:a", "aac").read_bytes()
+    text = b'<html><head><title>Summer film</title></head><video src="/film.mp4"></video></html>'
+    web.pages["videos.example/watch"] = Answer(200, {"Content-Type": "text/html"}, text)
+    web.pages["videos.example/film.mp4"] = Answer(200, {"Content-Type": "video/mp4"}, data)
+    return "http://videos.example/watch"
+
+
+@needs_tools
+@pytest.mark.parametrize("theme", ["light", "dark"])
+@pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_a_video_is_saved_from_a_page(
+    open_page: OpenPage, filled: Application, media: Path, film_site: str, theme: str, size: dict[str, Any]
+) -> None:
+    use_tools(filled)
+    page = open_page("#/downloader", expect="400", color_scheme=theme, **size)
+    expect(page.get_by_text("does not get around copy protection")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == [], "switched off"
+    page.get_by_role("button", name="Switch it on").click()
+    address = page.get_by_label("Address of the page")
+    expect(address).to_be_focused()
+    page.keyboard.type(film_site)
+    assert page.evaluate(CHECK_DESIGN) == [], "form"
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("heading", name="Summer film")).to_be_visible(timeout=20_000)
+    assert page.evaluate(CHECK_DESIGN) == [], "choices"
+    page.get_by_role("button", name="Save", exact=True).click()
+    expect(page.get_by_role("heading", name="Saved")).to_be_visible(timeout=20_000)
+    assert page.evaluate(CHECK_DESIGN) == [], "saved"
+    assert (media / "Downloads" / "Summer film.mp4").is_file()
+    page.get_by_role("button", name="Another video").click()
+    address.fill("file:///etc/passwd")
+    page.get_by_role("button", name="Look for the video").click()
+    expect(page.get_by_text("Only addresses that begin with https")).to_be_visible()
+
+
+@needs_tools
+def test_the_tools_can_be_used_with_a_gamepad_alone(
+    open_page: OpenPage, filled: Application, media: Path, film_site: str
+) -> None:
+    """Load a video, find it in the Gallery, hand it over and convert it, without a click or key."""
+    use_tools(filled)
+    page = open_page("#/")
+    page.context.add_init_script(FAKE_PAD)
+    page.reload()
+    expect(page.locator(".addon-card").first).to_be_visible()
+    pad = Pad(page)
+    pad.go_to("Video Downloader", ("DOWN", "RIGHT", "LEFT"))
+    pad.press("A")
+    expect(page.get_by_role("button", name="Switch it on")).to_be_focused()
+    pad.press("A")
+    expect(page.get_by_label("Address of the page")).to_be_focused()
+    pad.press("A")
+    pad.type(film_site)
+    pad.press("START")
+    expect(page.get_by_role("heading", name="Summer film")).to_be_visible(timeout=20_000)
+    pad.walk_to("Save")
+    pad.press("A")
+    expect(page.get_by_role("button", name="Open the Gallery")).to_be_focused(timeout=20_000)
+    pad.press("A")
+    expect(page.locator(".tile").first).to_be_visible()
+    pad.press("Y", "A")
+    pad.type("summer")
+    pad.press("START")
+    expect(page.locator(".tile")).to_have_count(1)
+    pad.go_to("Summer film", ("DOWN",))
+    pad.press("A")
+    pad.go_to("Use in another tool", ("DOWN", "RIGHT"))
+    pad.press("A")
+    pad.go_to("Change the format", ("DOWN",))
+    pad.press("A")
+    expect(page.get_by_role("heading", name="Converter")).to_be_visible()
+    expect(page.get_by_text("1 file, ")).to_be_visible()
+    pad.walk_to("MKV")
+    pad.press("A")
+    pad.walk_to("Convert")
+    pad.press("A")
+    expect(page.get_by_role("heading", name="Finished")).to_be_visible(timeout=20_000)
+    assert (media / "Converted" / "Summer film.mkv").is_file()

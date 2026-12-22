@@ -5,7 +5,9 @@
 from __future__ import annotations
 
 import os
+import socket
 import subprocess
+import threading
 from pathlib import Path
 
 import pytest
@@ -31,3 +33,28 @@ def film(path: Path, *options: str, seconds: float = 2, size: str = "320x240", s
         command += ["-f", "lavfi", "-i", f"sine=frequency=440:duration={seconds}"]
     subprocess.run([*command, *options, str(path)], check=True, timeout=60)
     return path
+
+
+class Listener:
+    """A private server on this computer that nobody may reach."""
+
+    def __init__(self, seen: list[str]) -> None:
+        self._seen = seen
+        self._socket = socket.create_server(("127.0.0.1", 0))
+        self._thread = threading.Thread(target=self._accept, daemon=True)
+
+    def _accept(self) -> None:
+        try:
+            while True:
+                connection, address = self._socket.accept()
+                connection.close()
+                self._seen.append(str(address))
+        except OSError:
+            pass
+
+    def __enter__(self) -> int:
+        self._thread.start()
+        return int(self._socket.getsockname()[1])
+
+    def __exit__(self, *_: object) -> None:
+        self._socket.close()

@@ -9,7 +9,6 @@ import io
 import os
 import random
 import shutil
-import threading
 import time
 import zipfile
 from collections import namedtuple
@@ -22,7 +21,7 @@ from PIL import Image
 
 from tests.files import picture
 from tests.helpers import Browser, finish, wait_for
-from tests.tools import film, needs_tools, use_tools
+from tests.tools import Listener, film, needs_tools, use_tools
 from veil.addons.compressor.addon import CompressorAddon
 from veil.addons.compressor.plan import MEGABYTE, plan_target, shrink
 from veil.addons.gallery.addon import GalleryAddon
@@ -382,7 +381,7 @@ def test_a_film_cannot_make_ffmpeg_open_other_files(
     """Such files look like films, but are lists of addresses."""
     secret = film(tmp_path / "secret.ts", "-c:v", "mpeg2video", "-c:a", "mp2")
     seen: list[str] = []
-    with _listener(seen) as port:
+    with Listener(seen) as port:
         (studio.media / name).write_text(HOSTILE[name].format(secret=secret, port=port), "utf-8")
         for tool, options in (
             ("compressor", {"preset": "small"}),
@@ -409,34 +408,9 @@ def test_veil_itself_limits_what_ffmpeg_opens(studio: Desk, tmp_path: Path, prot
 
     assert opens(f"file:{tmp_path / 'list.m3u8'}") is not protected
     seen: list[str] = []
-    with _listener(seen) as port:
+    with Listener(seen) as port:
         assert not opens(f"http://127.0.0.1:{port}/film.mp4")
         assert bool(seen) is not protected
-
-
-class _listener:
-    def __init__(self, seen: list[str]) -> None:
-        import socket
-
-        self._seen = seen
-        self._socket = socket.create_server(("127.0.0.1", 0))
-        self._thread = threading.Thread(target=self._accept, daemon=True)
-
-    def _accept(self) -> None:
-        try:
-            while True:
-                connection, address = self._socket.accept()
-                connection.close()
-                self._seen.append(str(address))
-        except OSError:
-            pass
-
-    def __enter__(self) -> int:
-        self._thread.start()
-        return int(self._socket.getsockname()[1])
-
-    def __exit__(self, *_: object) -> None:
-        self._socket.close()
 
 
 @needs_tools

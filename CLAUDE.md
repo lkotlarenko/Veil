@@ -43,7 +43,8 @@ Assume the user is not technical. These laws come first.
    paths. Reject absolute, drive and UNC paths before touching the filesystem.
 6. Outbound HTTP goes through `security/outbound.py`: public IPs only, the
    connection pinned to the checked IP, every redirect rechecked, and streamed
-   byte limits applied after decompression.
+   byte limits applied after decompression. Programs that Veil starts only reach the
+   internet through `security/proxy.py`, which follows the same rules.
 7. Subprocesses go through `core/process.py`: argument lists, never a shell,
    absolute binary paths, timeouts, process-tree kill. User values can never
    become options.

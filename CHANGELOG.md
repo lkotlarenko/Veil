@@ -3,6 +3,10 @@
 ## 0.14.0 — Media tools (in progress)
 
 ### Added
+- **Video Downloader** saves videos or only their sound from web pages: paste the address, choose
+  the size, and find the file in your Gallery. It is off until you switch it on, never gets
+  around copy protection and uses none of your accounts. It works in a locked-down process that
+  can reach neither your home network nor your files.
 - **Compressor** makes videos, pictures and sound smaller: for sharing, balanced, in high
   quality, or down to a certain size. It estimates the size first. If a file would not get
   smaller, Veil says so and leaves it as it is.

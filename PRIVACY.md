@@ -10,7 +10,7 @@ from it. The owner password is only used by your own copy of Veil.
 - A hash of your owner password is kept in the same folder.
 - The address and browser type of logged-in devices are kept in memory only.
 - Your own media files are read, never changed or uploaded. Veil only adds new files to your
-  folders when you save a post there. Their names, sizes and dates are
+  folders when you save something there. Their names, sizes and dates are
   kept in the database, and small previews in the cache folder.
 - ZIP files you request are kept in a private folder for up to 6 hours.
 - Files you upload to a tool are kept in a private folder for up to a day.
@@ -31,6 +31,11 @@ Veil contacts a remote source only when you add it, search it or view its media.
 That server sees your IP address, your search terms and what you open. Your browser
 gets the media from Veil, so sources receive no cookies or details from it. Opening
 a source or post in a new tab visits that site directly.
+
+The Video Downloader is off until you switch it on. Then it contacts the page whose address
+you paste, and the servers from which that page gets its video. They see your IP address. Veil
+sends no cookies and uses none of your accounts. The addresses and titles are kept in the list
+of tasks on your computer, which holds the newest 64.
 
 If you set up FFmpeg, yt-dlp or Deno, Veil downloads it from GitHub, PyPI or
 ffmpeg.martin-riedl.de. That server sees your IP address and which program you fetch.

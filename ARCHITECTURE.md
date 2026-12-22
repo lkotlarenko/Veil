@@ -40,6 +40,8 @@ addon, addons never import each other, and there are no import cycles.
 | `security/requests.py`, `security/auth.py` | Allowed `Host` and `Origin`, password, sessions |
 | `security/pairing.py`, `web/qr.py` | One-time codes for other devices, QR codes |
 | `security/outbound.py` | The only way to the internet |
+| `security/proxy.py` | The way to the internet for programs that Veil starts |
+| `core/media/` | FFmpeg, writing pictures, and jobs that make new files |
 | `security/paths.py`, `security/files.py` | The only way to the user's files; private files |
 | `security/secrets.py`, `security/tls.py` | Encrypted secrets, certificates |
 
@@ -193,6 +195,22 @@ the folder hears about it at once. A damaged file is reported and the others go 
   reached in two passes, with the bitrate worked out from the length. FFmpeg is stopped as soon
   as the result is larger than the original, which then stays as it is.
 - **Converter.** If the new format can hold the video as it is, it is copied without loss.
+
+## Video Downloader
+
+yt-dlp works with whatever a website sends, so Veil trusts neither of them.
+
+1. `check_address` refuses everything that is not a usual web address on the public internet.
+2. `runner.py` starts as its own Python process, without installed packages, variables or a home
+   folder. It gets its task as JSON, never as options.
+3. Before yt-dlp is loaded, `lock()` adds an audit hook that Python cannot remove. From then on the
+   process can only connect to `PublicProxy`, write into the folder of its job, read Python's
+   own files and start Deno without rights.
+4. yt-dlp only fetches the parts. `core/media/ffmpeg.py` joins them, with its own limits.
+5. `fetch.py` treats every answer as if the website had written it.
+
+Formats with copy protection are never offered or loaded. Without the lock, yt-dlp would hand some
+streams to FFmpeg, past the proxy. `tests/test_downloader.py` attacks each of these steps.
 
 ## Booru Explorer
 

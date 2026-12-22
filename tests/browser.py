@@ -181,6 +181,22 @@ class Pad:
                     break
         raise AssertionError(f"{name!r} cannot be reached. The focus is on {self.focused()!r}.")
 
+    def walk_to(self, name: str) -> None:
+        """Walk towards a button like a person who sees it: first to its row, then along the row."""
+        find = """name => {
+          const box = document.activeElement.getBoundingClientRect();
+          const target = [...document.querySelectorAll('main button')].find(item => item.textContent.includes(name));
+          if (target === document.activeElement) return '';
+          const to = target.getBoundingClientRect(); const y = to.y + to.height / 2;
+          return y < box.top ? 'UP' : y > box.bottom ? 'DOWN' : to.x < box.x ? 'LEFT' : 'RIGHT';
+        }"""
+        for _ in range(40):
+            way = self.page.evaluate(find, name)
+            if not way:
+                return
+            self.press(way)
+        raise AssertionError(f"{name!r} cannot be reached. The focus is on {self.focused()!r}.")
+
     def type(self, text: str) -> None:
         """Type with the on-screen keyboard, only by moving and pressing."""
         for char in text:

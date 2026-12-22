@@ -277,7 +277,7 @@ def test_videos_play_and_broken_files_are_explained(open_page: OpenPage) -> None
     page.keyboard.press("Escape")
     page.get_by_role("button", name="broken.jpg").click()
     expect(page.get_by_text("This file cannot be shown here.")).to_be_visible()
-    expect(page.get_by_role("link", name="Download")).to_be_visible()
+    expect(page.get_by_role("link", name="Download", exact=True)).to_be_visible()
 
 
 def test_a_video_the_browser_does_not_know_is_explained(
