@@ -4,13 +4,26 @@
 
 from __future__ import annotations
 
+import http.client
+import json
+import socket
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
+from veil_media.security.outbound import OutboundClient
 from veil_media.source import SourceClient, SourceDefinition
 
+EXAMPLE = Path(__file__).resolve().parents[1] / "sources.example.json"
+PASSWORD = "correct-horse-ümlaut"
+PUBLIC_IP = "93.184.215.14"
+
 SOURCES: dict[str, Any] = {
-    "local": {"alias": "Local Files", "local_path": "", "local_password": ""},
+    "local": {"alias": "Local Files", "local_path": ""},
     # Listing pages are parsed from HTML.
     "gallery": {
         "alias": "Gallery",
@@ -69,3 +82,141 @@ def open_api_page(url: str, total: int, first_id: int = 900000) -> bytes:
         for n in range(start, min(start + 20, total))
     ]
     return f'<posts count="{total}">{"".join(rows)}</posts>'.encode()
+
+
+@dataclass
+class Answer:
+    status: int = 200
+    headers: dict[str, str] = field(default_factory=dict)
+    body: bytes = b""
+    chunks: Callable[[Callable[[bytes], None]], None] | None = None
+
+
+@dataclass
+class Seen:
+    host: str
+    path: str
+    headers: dict[str, str]
+
+
+class FakeWeb:
+    """All websites of the test internet, served by one loopback server.
+
+    Names resolve to a public address, but every connection ends here. TLS is
+    replaced by plain sockets. test_outbound.py checks real TLS separately.
+    """
+
+    def __init__(self) -> None:
+        self.pages: dict[str, Answer | Callable[[Seen], Answer]] = {}
+        self.addresses: dict[str, list[list[str]]] = {}
+        self.requests: list[Seen] = []
+        self.connections: list[str] = []
+        web = self
+
+        class Site(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                seen = Seen(self.headers["Host"], self.path, dict(self.headers.items()))
+                web.requests.append(seen)
+                page = web.pages.get(f"{seen.host}{seen.path}", web.pages.get(seen.host, Answer(404)))
+                answer = page(seen) if callable(page) else page
+                self.send_response(answer.status)
+                for name, value in answer.headers.items():
+                    self.send_header(name, value)
+                if answer.chunks is None and "Content-Length" not in answer.headers:
+                    self.send_header("Content-Length", str(len(answer.body)))
+                self.end_headers()
+                try:
+                    if answer.chunks is None:
+                        self.wfile.write(answer.body)
+                    else:
+                        answer.chunks(self._write)
+                except OSError:
+                    pass
+
+            def _write(self, data: bytes) -> None:
+                self.wfile.write(data)
+
+            def log_message(self, format: str, *args: Any) -> None:
+                pass
+
+        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+        self._server.daemon_threads = True
+        self._thread = threading.Thread(target=self._server.serve_forever, kwargs={"poll_interval": 0.01})
+        self._thread.start()
+
+    def resolve(self, host: str) -> list[str]:
+        """Answer from ``addresses``. Several entries are given out one after another."""
+        answers = self.addresses.get(host, [[PUBLIC_IP]])
+        return answers.pop(0) if len(answers) > 1 else answers[0]
+
+    def connect(self, address: str, timeout: float) -> socket.socket:
+        self.connections.append(address)
+        return socket.create_connection(("127.0.0.1", self._server.server_address[1]), timeout)
+
+    def client(self) -> OutboundClient:
+        return OutboundClient(self.resolve, self.connect, lambda connection, host: connection)
+
+    def close(self) -> None:
+        self._server.shutdown()
+        self._server.server_close()
+        self._thread.join(5)
+
+
+@dataclass
+class Reply:
+    status: int
+    headers: dict[str, str]
+    body: bytes
+
+    @property
+    def json(self) -> dict[str, Any]:
+        value = json.loads(self.body)
+        assert isinstance(value, dict)
+        return value
+
+
+class Browser:
+    """Talks to Veil like its own page does: with Origin, cookie and CSRF token."""
+
+    def __init__(self, port: int) -> None:
+        self.port = port
+        self.cookie = ""
+        self.csrf = ""
+
+    def send(
+        self, method: str, path: str, body: Any = None, headers: dict[str, str | None] | None = None
+    ) -> Reply:
+        sent: dict[str, str | None] = {"Cookie": self.cookie or None}
+        if method == "POST":
+            sent |= {
+                "Origin": f"http://127.0.0.1:{self.port}",
+                "Content-Type": "application/json",
+                "X-Veil-CSRF": self.csrf or None,
+            }
+        sent |= headers or {}
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        connection.request(
+            method,
+            path,
+            None if body is None else json.dumps(body),
+            {name: value for name, value in sent.items() if value is not None},
+        )
+        response = connection.getresponse()
+        reply = Reply(response.status, dict(response.getheaders()), response.read())
+        connection.close()
+        if cookie := reply.headers.get("Set-Cookie"):
+            self.cookie = cookie.split(";", 1)[0]
+        return reply
+
+    def get(self, path: str, **headers: str) -> Reply:
+        return self.send(
+            "GET", path, headers={name.replace("_", "-"): value for name, value in headers.items()}
+        )
+
+    def post(self, path: str, body: Any = None) -> Reply:
+        return self.send("POST", path, {} if body is None else body)
+
+    def login(self, password: str = PASSWORD) -> Reply:
+        reply = self.post("/api/login", {"password": password})
+        self.csrf = reply.json.get("csrf", "")
+        return reply

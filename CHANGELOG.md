@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.10.0 — Secure base
+
+This release makes it possible to use Veil from other devices in a trusted network.
+Traffic is still not encrypted. Read [SECURITY.md](SECURITY.md) before using `--lan`.
+
+### Security
+- One owner password protects all of Veil. A one-time code from the terminal is needed
+  to choose it. Your old Local password is taken over and its plain text deleted.
+- Devices can be listed and logged out, one by one or all together.
+- Password guessing is slowed down per address and in total.
+- Only this computer can connect unless you start Veil with `--lan`, which needs an
+  owner password.
+- Hostile websites can no longer reach Veil, including through DNS rebinding.
+- Sources can no longer lead Veil to private network addresses, not even with
+  redirects, changing DNS answers or special address formats.
+- Answers from sources are limited in size after unpacking, and in time.
+- Remote media goes through Veil. Unexpected file types and SVG are refused.
+- Pages have a strict Content Security Policy.
+- Settings, backups and temporary files are created readable only by you.
+- Passwords, keys and tokens are removed from logs and error messages.
+
+### Added
+- ZIP downloads can be cancelled and name the files that failed.
+- Veil checks the free disk space before and during downloads.
+- `--lan`, `--allow-host`, `--set-password`, `--no-open` and `--version`.
+
+### Changed
+- `local_password` in `sources.json` is no longer used.
+- Only the five newest backups of `sources.json` are kept.
+- A finished ZIP can be downloaded again until it expires.
+
+### Fixed
+- Failed ZIP downloads no longer block later ones.
+- More than one source can be removed without reloading the page.
+- A source can be removed after viewing it.
+- Pictures over 128 KB no longer stop a new source from being accepted.
+- After a restart or an ended session, log in and continue without reloading.
+- **Try again** appears if Veil cannot be reached at the start.
+- Opening a source in a new tab no longer reports that the browser blocked it.
+
+### Removed
+- `--cors-origin` and `static/config.js`, for pages hosted on another server.
+
 ## 0.9.25 — Foundation
 
 **Network use stays unsafe until 0.10.0. See [SECURITY.md](SECURITY.md).**

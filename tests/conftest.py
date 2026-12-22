@@ -7,14 +7,18 @@ from __future__ import annotations
 import ipaddress
 import json
 import socket
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-import app
-from tests.helpers import SOURCES
+from tests.helpers import EXAMPLE, PASSWORD, SOURCES, Browser, FakeWeb
+from veil_media.application import Application
+from veil_media.config import ConfigStore
+from veil_media.security.auth import OwnerPassword
+from veil_media.web import VeilServer
 
 
 def _is_loopback(host: object) -> bool:
@@ -54,12 +58,43 @@ def config_file(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def configured(config_file: Path, tmp_path: Path) -> Iterator[Path]:
-    """Load the example sources into the app, then unload them again."""
-    app.configure(config_file)
-    for client in app.SOURCE_CLIENTS.values():
+def web() -> Iterator[FakeWeb]:
+    fake = FakeWeb()
+    yield fake
+    fake.close()
+
+
+@pytest.fixture
+def veil(config_file: Path, tmp_path: Path, web: FakeWeb) -> Iterator[Application]:
+    """The app with the example sources. Its internet is the fake web."""
+    app = Application(
+        ConfigStore(config_file, EXAMPLE),
+        OwnerPassword(tmp_path / "data"),
+        tmp_path / "scratch",
+        outbound=web.client(),
+        announce=lambda code: None,
+        min_interval=0,
+    )
+    for client in app.registry.clients.values():
         client.min_interval = 0
-    yield config_file
-    empty = tmp_path / "empty.json"
-    empty.write_text("{}", encoding="utf-8")
-    app.configure(empty)
+    yield app
+    app.close()
+
+
+@pytest.fixture
+def server(veil: Application) -> Iterator[Browser]:
+    running = VeilServer(("127.0.0.1", 0), veil)
+    thread = threading.Thread(target=running.serve_forever, kwargs={"poll_interval": 0.01})
+    thread.start()
+    yield Browser(running.policy.port)
+    running.shutdown()
+    running.server_close()
+    thread.join(5)
+
+
+@pytest.fixture
+def browser(veil: Application, server: Browser) -> Browser:
+    """A logged-in browser."""
+    veil.owner.set(PASSWORD)
+    server.login()
+    return server

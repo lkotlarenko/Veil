@@ -1,0 +1,256 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The SSRF protection. Every connection in these tests ends on loopback."""
+
+from __future__ import annotations
+
+import gzip
+import shutil
+import socket
+import ssl
+import subprocess
+import threading
+import time
+import tracemalloc
+import zlib
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from tests.helpers import PUBLIC_IP, Answer, FakeWeb
+from veil_media.security.outbound import OutboundClient, OutboundError, OutboundResponse, is_public_address
+
+
+def fetch(web: FakeWeb, url: str, *, max_bytes: int = 10_000, total: float = 5.0) -> OutboundResponse:
+    return web.client().open(
+        url, headers={}, allow=lambda target: True, max_bytes=max_bytes, total_timeout=total
+    )
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["127.0.0.1", "10.0.0.1", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "100.127.255.255",
+     "0.0.0.0", "224.0.0.1", "240.0.0.1", "255.255.255.255", "192.0.0.8", "192.0.2.1", "192.88.99.1", "198.18.0.1",  # noqa: S104
+     "::", "::1", "fe80::1", "fe80::1%eth0", "fc00::1", "fd00:ec2::254", "fec0::1", "ff02::1", "2001:db8::1",
+     "::ffff:127.0.0.1", "::ffff:8.8.8.8", "::127.0.0.1", "64:ff9b::7f00:1", "64:ff9b:1::1", "2002:7f00:1::", "2001:0:1::1",
+     "3fff::1", "localhost", ""],
+)  # fmt: skip
+def test_addresses_that_are_not_on_the_internet(address: str) -> None:
+    assert not is_public_address(address)
+
+
+@pytest.mark.parametrize(
+    "address", [PUBLIC_IP, "1.1.1.1", "100.63.255.255", "100.128.0.1", "2606:4700:4700::1111"]
+)
+def test_addresses_on_the_internet(address: str) -> None:
+    assert is_public_address(address)
+
+
+@pytest.mark.parametrize(
+    "answers", [["127.0.0.1"], ["100.64.1.1"], [PUBLIC_IP, "192.168.1.1"], ["::ffff:10.0.0.1"], []]
+)
+def test_names_with_a_private_address_are_refused(web: FakeWeb, answers: list[str]) -> None:
+    web.addresses["bad.example"] = [answers]
+    with pytest.raises(OutboundError):
+        fetch(web, "https://bad.example/")
+    assert web.connections == []
+
+
+def test_a_changing_dns_answer_cannot_move_the_connection(web: FakeWeb) -> None:
+    web.addresses["rebind.example"] = [[PUBLIC_IP], ["127.0.0.1"]]
+    web.pages["rebind.example"] = Answer(body=b"ok")
+    with fetch(web, "https://rebind.example/") as response:
+        assert response.read() == b"ok"
+    assert web.connections == [PUBLIC_IP], "the connection must use the address that was checked"
+    with pytest.raises(OutboundError):
+        fetch(web, "https://rebind.example/")
+    assert web.connections == [PUBLIC_IP]
+
+
+@pytest.mark.parametrize(
+    "target",
+    ["https://inside.example/", "http://good.example/", "https://good.example:8443/", "https://user:pw@good.example/",
+     "file:///etc/passwd"],
+)  # fmt: skip
+def test_every_redirect_is_checked(web: FakeWeb, target: str) -> None:
+    web.addresses["inside.example"] = [["127.0.0.1"]]
+    web.pages["good.example"] = Answer(302, {"Location": target})
+    with pytest.raises(OutboundError):
+        fetch(web, "https://good.example/")
+    assert len(web.requests) == 1
+
+
+def test_redirects_ask_for_permission_and_have_a_limit(web: FakeWeb) -> None:
+    web.pages["good.example/start"] = Answer(302, {"Location": "https://other.example/"})
+    web.pages["other.example"] = Answer(body=b"no")
+    with pytest.raises(OutboundError, match="not an allowed address"):
+        web.client().open(
+            "https://good.example/start", headers={}, allow=lambda url: "good.example" in url, max_bytes=10
+        )
+    web.pages["good.example"] = Answer(302, {"Location": "/again"})
+    with pytest.raises(OutboundError, match="too often"):
+        fetch(web, "https://good.example/")
+    web.pages["good.example/again"] = Answer(body=b"arrived")
+    with fetch(web, "https://good.example/") as response:
+        assert response.url == "https://good.example/again"
+
+
+@pytest.mark.parametrize("encoding", ["gzip", "deflate"])
+def test_a_compression_bomb_is_stopped_early(web: FakeWeb, encoding: str) -> None:
+    packer = zlib.compressobj(9, zlib.DEFLATED, 31 if encoding == "gzip" else 15)
+    megabyte = bytes(1024 * 1024)
+    bomb = b"".join(packer.compress(megabyte) for _ in range(300)) + packer.flush()
+    web.pages["bomb.example"] = Answer(body=bomb, headers={"Content-Encoding": encoding})
+    tracemalloc.start()
+    try:
+        with fetch(web, "https://bomb.example/", max_bytes=2 * 1024 * 1024) as response:
+            tracemalloc.reset_peak()
+            with pytest.raises(OutboundError, match="too large"):
+                response.read_decoded(1024 * 1024)
+        assert tracemalloc.get_traced_memory()[1] < 8 * 1024 * 1024
+    finally:
+        tracemalloc.stop()
+
+
+def test_compressed_pages_are_unpacked_completely(web: FakeWeb) -> None:
+    text = b"".join(b"%d," % number for number in range(200_000))
+    web.pages["page.example"] = Answer(body=gzip.compress(text), headers={"Content-Encoding": "gzip"})
+    with fetch(web, "https://page.example/", max_bytes=10**7) as response:
+        assert response.read_decoded(10**7) == text
+    web.pages["page.example"] = Answer(body=gzip.compress(text)[:-20], headers={"Content-Encoding": "gzip"})
+    with fetch(web, "https://page.example/", max_bytes=10**7) as response, pytest.raises(OutboundError):
+        response.read_decoded(10**7)
+
+
+def test_size_limit_applies_without_a_stated_length(web: FakeWeb) -> None:
+    def endless(write: Callable[[bytes], None]) -> None:
+        for _ in range(1000):
+            write(b"x" * 1000)
+
+    web.pages["big.example"] = Answer(chunks=endless)
+    with fetch(web, "https://big.example/") as response, pytest.raises(OutboundError, match="too large"):
+        while response.read():
+            pass
+
+
+def test_a_short_answer_is_an_error(web: FakeWeb) -> None:
+    web.pages["short.example"] = Answer(body=b"half", headers={"Content-Length": "8"})
+    with fetch(web, "https://short.example/") as response, pytest.raises(OutboundError):
+        while response.read():
+            pass
+
+
+def test_dripping_servers_hit_the_total_deadline(web: FakeWeb) -> None:
+    def drip(write: Callable[[bytes], None]) -> None:
+        for _ in range(100):
+            write(b"x")
+            time.sleep(0.05)
+
+    web.pages["slow.example"] = Answer(chunks=drip)
+    started = time.monotonic()
+    with fetch(web, "https://slow.example/", total=0.5) as response, pytest.raises(OutboundError):
+        while response.read():
+            pass
+    assert time.monotonic() - started < 3
+
+
+def test_dripping_headers_hit_the_deadline() -> None:
+    listener = socket.create_server(("127.0.0.1", 0))
+
+    def drip() -> None:
+        connection, _address = listener.accept()
+        with connection:
+            try:
+                connection.sendall(b"HTTP/1.1 200 OK\r\nX: ")
+                for _ in range(200):
+                    connection.sendall(b"x")
+                    time.sleep(0.05)
+            except OSError:
+                pass
+
+    thread = threading.Thread(target=drip)
+    thread.start()
+    client = OutboundClient(
+        lambda host: [PUBLIC_IP],
+        lambda address, timeout: socket.create_connection(listener.getsockname(), timeout),
+        lambda connection, host: connection,
+    )
+    started = time.monotonic()
+    with pytest.raises(OutboundError):
+        client.open(
+            "https://slow.example/", headers={}, allow=lambda url: True, max_bytes=10, connect_deadline=0.5
+        )
+    assert time.monotonic() - started < 3
+    thread.join(5)
+    listener.close()
+
+
+def test_errors_never_contain_credentials(web: FakeWeb) -> None:
+    web.addresses["bad.example"] = [["127.0.0.1"]]
+    with pytest.raises(OutboundError) as caught:
+        fetch(web, "https://bad.example/index.php?api_key=topsecret")
+    assert "topsecret" not in str(caught.value)
+
+
+@pytest.fixture(scope="module")
+def certificate(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    openssl = shutil.which("openssl")
+    if openssl is None:
+        pytest.skip("openssl is needed to make a certificate")
+    path = tmp_path_factory.mktemp("tls") / "both.txt"
+    made = subprocess.run(
+        [openssl, "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2",
+         "-subj", "/CN=tls.example", "-addext", "subjectAltName=DNS:tls.example", "-keyout", str(path), "-out", str(path) + ".crt"],
+        capture_output=True, check=False,
+    )  # fmt: skip
+    if made.returncode:
+        pytest.skip("this openssl cannot make the certificate")
+    path.write_text(path.read_text() + Path(f"{path}.crt").read_text())
+    return path
+
+
+@pytest.mark.parametrize(
+    ("host", "trusted", "works"),
+    [("tls.example", True, True), ("other.example", True, False), ("tls.example", False, False)],
+)
+def test_certificates_are_checked_against_the_name(
+    certificate: Path, monkeypatch: pytest.MonkeyPatch, host: str, trusted: bool, works: bool
+) -> None:
+    names: list[str | None] = []
+    server_context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+    server_context.load_cert_chain(certificate)
+    server_context.sni_callback = lambda connection, name, context: names.append(name)
+    listener = socket.create_server(("127.0.0.1", 0))
+
+    def serve() -> None:
+        plain, _address = listener.accept()
+        try:
+            with server_context.wrap_socket(plain, server_side=True) as connection:
+                connection.recv(10_000)
+                connection.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok")
+        except OSError:
+            pass
+
+    thread = threading.Thread(target=serve)
+    thread.start()
+    client = OutboundClient(
+        lambda name: [PUBLIC_IP],
+        lambda address, timeout: socket.create_connection(listener.getsockname(), timeout),
+    )
+    if trusted:
+        monkeypatch.setenv("SSL_CERT_FILE", f"{certificate}.crt")
+    try:
+        if works:
+            with client.open(
+                f"https://{host}/", headers={}, allow=lambda url: True, max_bytes=10
+            ) as response:
+                assert response.read() == b"ok"
+                assert response.read() == b""
+        else:
+            with pytest.raises(OutboundError, match="certificate"):
+                client.open(f"https://{host}/", headers={}, allow=lambda url: True, max_bytes=10)
+    finally:
+        thread.join(5)
+        listener.close()
+    assert names == [host]

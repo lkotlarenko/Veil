@@ -31,8 +31,9 @@
         </div>
         <div id="source-options" class="source-options" aria-label="Available sources"></div>
         <div id="source-error" class="source-error" role="alert" hidden></div>
+        <button id="startup-retry" class="primary-button" type="button" hidden>Try again</button>
       </form>
-      <div class="landing-hint">Type a source name to begin.</div><div class="landing-credit">made with 🖤 by Elly · <a href="https://github.com/lkotlarenko/Veil" target="_blank" rel="noopener noreferrer">source code (AGPL-3.0)</a></div>
+      <div class="landing-hint">Type a source name to begin.</div><div class="landing-credit">made with 🖤 by Elly · <a href="https://github.com/lkotlarenko/Veil" target="_blank" rel="noopener noreferrer">source code (AGPL-3.0)</a> · <button id="devices-open" class="link-button" type="button">devices &amp; logout</button></div>
     </div>
   </section>
 
@@ -173,16 +174,29 @@ https://another.example/"></textarea>
 
   <div id="saved-import-dialog" class="modal-backdrop" hidden><form id="saved-import-form" class="slideshow-dialog" autocomplete="off"><div class="slideshow-title">Import saved items</div><label class="slideshow-field"><span>Paste exported data</span><textarea id="saved-import-input" rows="8" spellcheck="false" autocomplete="off" placeholder="Paste your Veil saved-items export here…"></textarea></label><div id="saved-import-status" class="saved-import-status" hidden></div><div class="slideshow-actions"><button id="saved-import-cancel" class="soft-button" type="button">Cancel</button><button id="saved-import-verify" class="primary-button" type="submit">Verify</button></div></form></div>
 
-  <div id="password-dialog" class="modal-backdrop" hidden>
-    <form id="password-form" class="password-dialog" autocomplete="off">
-      <input id="local-password" type="password" autocomplete="current-password" spellcheck="false" placeholder="Local password" aria-label="Local password">
-      <div id="password-error" class="password-error" hidden></div>
-      <button id="password-close" class="password-cancel" type="button" aria-label="Cancel">×</button>
-      <button class="primary-button password-submit" type="submit" aria-label="Unlock">→</button>
+  <div id="devices-dialog" class="modal-backdrop" hidden>
+    <div class="session-dialog" role="dialog" aria-modal="true" aria-labelledby="devices-title">
+      <h2 id="devices-title">Devices</h2>
+      <ul id="devices-list" class="devices-list"></ul>
+      <p id="devices-error" class="session-error" role="alert"></p>
+      <div class="session-actions"><button id="devices-logout-all" class="soft-button" type="button">Log out all devices</button><button id="devices-close" class="primary-button" type="button">Close</button></div>
+    </div>
+  </div>
+
+  <div id="login-dialog" class="modal-backdrop login-backdrop" hidden>
+    <form id="login-form" class="session-dialog" role="dialog" aria-modal="true" aria-labelledby="login-title" aria-describedby="login-text">
+      <h2 id="login-title">Log in to Veil</h2>
+      <p id="login-text"></p>
+      <p id="login-insecure" class="session-warning" hidden>This connection is not encrypted. Other devices in this network could read what you send, including your password. Continue only in a network you trust.</p>
+      <input class="visually-hidden" type="text" name="username" value="owner" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
+      <label id="login-code-field" hidden>Code<input id="login-code" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"></label>
+      <label>Password<input id="login-password" type="password" autocomplete="current-password" required></label>
+      <label id="login-repeat-field" hidden>Repeat password<input id="login-repeat" type="password" autocomplete="new-password"></label>
+      <p id="login-error" class="session-error" role="alert"></p>
+      <button id="login-submit" class="primary-button" type="submit">Log in</button>
     </form>
   </div>
 </main>
-<script src="./config.js?v=__VEIL_VERSION__"></script>
-<script src="./app.js?v=__VEIL_VERSION__" defer></script>
+<script type="module" src="./app.js?v=__VEIL_VERSION__"></script>
 </body>
 </html>

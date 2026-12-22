@@ -1,55 +1,91 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
+"""Builds ZIP files from saved items in the background."""
+
 from __future__ import annotations
 
+import errno
+import logging
 import re
 import secrets
 import shutil
-import tempfile
 import threading
 import time
 import zipfile
-from collections.abc import Mapping
+from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
-from http.server import BaseHTTPRequestHandler
-from pathlib import Path
-from typing import Any
+from pathlib import Path, PurePosixPath
+from typing import IO, Any
 
-from .local_media import resolve_relative
-from .source import SourceClient, SourceError
+from veil_media.local_media import resolve_relative
+from veil_media.security.files import private_folder
+from veil_media.security.outbound import OutboundError, OutboundResponse
+from veil_media.security.paths import is_safe_relative, open_regular
+from veil_media.security.redact import redact
+from veil_media.source import SourceClient, SourceError
 
-SCRATCH_ROOT = Path(tempfile.gettempdir()) / "veil-media-batches"
+log = logging.getLogger("veil")
+
 JOB_PREFIX = "job-"
-JOB_TTL_SECONDS = 6 * 60 * 60
+KEEP_FINISHED = 6 * 3600.0
+JOB_TIMEOUT = 2 * 3600.0
 MAX_ITEMS = 1000
-MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024
-MAX_TOTAL_BYTES = 8 * 1024 * 1024 * 1024
+MAX_ACTIVE_JOBS = 3
+MAX_FINISHED_JOBS = 32
+MAX_LISTED_FAILURES = 50
+MAX_FILE_BYTES = 2 * 1024**3
+MAX_TOTAL_BYTES = 8 * 1024**3
+MAX_SCRATCH_BYTES = 16 * 1024**3
+DISK_RESERVE = 1024**3
 MAX_WORKERS = 5
-_FILENAME_RE = re.compile(r"[^A-Za-z0-9._ -]+")
+ATTEMPTS = 3
+CHUNK = 1024 * 1024
+_UNSAFE = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f]+')
+_WINDOWS_DEVICES = re.compile(r"(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?", re.IGNORECASE)
+
+
+class BatchError(Exception):
+    """A reason to show to the user."""
+
+
+class Stopped(BatchError):
+    """The whole job has to end, not only the current file."""
 
 
 @dataclass
 class BatchJob:
-    job_id: str
-    owner_client: str
+    id: str
+    owner: str
     mode: str
-    created_at: float
-    path: Path
+    folder: Path
     filename: str
     total: int
+    started: float
     phase: str = "queued"
     completed: int = 0
     current: str = ""
     error: str | None = None
     bytes_written: int = 0
-    done: bool = False
+    finished: float | None = None
+    failed: int = 0
+    failures: list[dict[str, str]] = field(default_factory=list)
+    cancelled: threading.Event = field(default_factory=threading.Event, repr=False)
+    responses: set[OutboundResponse] = field(default_factory=set, repr=False)
     lock: threading.RLock = field(default_factory=threading.RLock, repr=False)
+
+    @property
+    def done(self) -> bool:
+        return self.finished is not None
+
+    @property
+    def archive(self) -> Path:
+        return self.folder / "download.zip"
 
     def snapshot(self) -> dict[str, Any]:
         with self.lock:
             return {
-                "job_id": self.job_id,
+                "job_id": self.id,
                 "mode": self.mode,
                 "phase": self.phase,
                 "completed": self.completed,
@@ -59,345 +95,355 @@ class BatchJob:
                 "bytes_written": self.bytes_written,
                 "done": self.done,
                 "filename": self.filename,
+                "failed": self.failed,
+                "failures": list(self.failures),
             }
 
 
-class BatchManager:
-    """Bounded server-side batch builder with owner-scoped jobs and safe cleanup."""
+@dataclass(frozen=True)
+class _Item:
+    name: str
+    url: str = ""
+    relative: str = ""
 
-    def __init__(self, sources: Mapping[str, SourceClient], *, scratch_root: Path = SCRATCH_ROOT) -> None:
+
+def _free_space(folder: Path) -> int:
+    return shutil.disk_usage(folder).free
+
+
+def _safe_name(value: str, fallback: str) -> str:
+    """Return a file name that works on every system."""
+    cleaned = " ".join(_UNSAFE.sub("_", value).split()).strip(" .")
+    stem, dot, extension = cleaned.rpartition(".")
+    cleaned = f"{stem[:150]}{dot}{extension[:20]}" if stem else cleaned[:150]
+    return f"_{cleaned}" if _WINDOWS_DEVICES.fullmatch(cleaned) else cleaned or fallback
+
+
+def _unique(folder: str, name: str, used: set[str]) -> str:
+    """Return ``folder/name``, numbered if another file already has that name."""
+    path = PurePosixPath(folder, name)
+    candidate, number = path, 2
+    while str(candidate).casefold() in used:
+        candidate = path.with_name(f"{path.stem}_{number}{path.suffix}")
+        number += 1
+    used.add(str(candidate).casefold())
+    return str(candidate)
+
+
+class BatchManager:
+    def __init__(
+        self,
+        sources: Mapping[str, SourceClient],
+        scratch: Path,
+        *,
+        free_space: Callable[[Path], int] = _free_space,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         # Keep the live mapping: sources are loaded and changed after start-up.
         self.sources = sources
-        self.root = scratch_root.resolve()
-        self.root.mkdir(parents=True, mode=0o700, exist_ok=True)
+        self.root = private_folder(scratch).resolve()
+        self._free_space = free_space
+        self._clock = clock
         self._jobs: dict[str, BatchJob] = {}
         self._lock = threading.RLock()
-        self._download_slots = threading.BoundedSemaphore(MAX_WORKERS)
-        self._cleanup_stop = threading.Event()
-        self._cleanup_thread = threading.Thread(target=self._cleanup_loop, daemon=True, name="batch-cleanup")
-        self.purge_expired()
-        self._cleanup_thread.start()
+        self._timer: threading.Timer | None = None
+        self._closed = False
+        self._remove_leftovers()
 
-    def _cleanup_loop(self) -> None:
-        while not self._cleanup_stop.wait(600):
-            self.purge_expired()
+    # --- Requests from the web layer ---
+
+    def create(self, owner: str, mode: str, records: object, local_root: Path | None) -> BatchJob:
+        items = self._check_records(mode, records, local_root)
+        with self._lock:
+            if self._closed:
+                raise ValueError("Veil is shutting down.")
+            self._remove_expired()
+            active = sum(not job.done for job in self._jobs.values())
+            if active >= MAX_ACTIVE_JOBS:
+                raise ValueError(f"{active} downloads are already running. Wait for one or cancel it.")
+            self._check_space()
+            job_id = secrets.token_hex(16)
+            job = BatchJob(
+                id=job_id,
+                owner=owner,
+                mode=mode,
+                folder=self.root / f"{JOB_PREFIX}{job_id}",
+                filename=f"{mode}_saved_media_{time.strftime('%Y-%m-%d_%H-%M-%S')}.zip",
+                total=len(items),
+                started=self._clock(),
+            )
+            job.folder.mkdir(mode=0o700)
+            self._jobs[job.id] = job
+        threading.Thread(target=self._run, args=(job, items, local_root), daemon=True, name="batch").start()
+        return job
+
+    def get(self, job_id: str, owner: str) -> BatchJob | None:
+        with self._lock:
+            self._remove_expired()
+            job = self._jobs.get(job_id)
+            return job if job is not None and job.owner == owner else None
+
+    def cancel(self, job: BatchJob) -> None:
+        """Stop a running job, or delete the ZIP of a finished one."""
+        job.cancelled.set()
+        with job.lock:
+            responses = list(job.responses)
+        for response in responses:
+            response.abort()
+        with self._lock:
+            if job.done:
+                self._remove(job)
 
     def close(self) -> None:
-        """Stop the background cleanup worker and remove finished jobs."""
-        self._cleanup_stop.set()
-        thread = self._cleanup_thread
-        if thread.is_alive() and thread is not threading.current_thread():
-            thread.join(timeout=1.0)
-        self.purge_expired()
-
-    def _safe_child(self, path: Path) -> bool:
-        try:
-            resolved = path.resolve()
-        except OSError:
-            return False
-        return resolved.parent == self.root and resolved.name.startswith(JOB_PREFIX)
-
-    @staticmethod
-    def _safe_name(value: str, fallback: str = "media") -> str:
-        cleaned = _FILENAME_RE.sub("_", str(value or "")).strip(" ._")
-        cleaned = re.sub(r"\s+", " ", cleaned)
-        return cleaned[:180] or fallback
-
-    @classmethod
-    def _safe_relpath(cls, value: str, fallback: str = "media") -> str:
-        parts = []
-        for part in str(value or "").replace("\\", "/").split("/"):
-            if part in ("", ".", ".."):
-                continue
-            parts.append(cls._safe_name(part, "media"))
-        return "/".join(parts) or fallback
-
-    def _new_job_dir(self, job_id: str) -> Path:
-        path = (self.root / f"{JOB_PREFIX}{job_id}").resolve()
-        if not self._safe_child(path):
-            raise RuntimeError("Unsafe batch path")
-        path.mkdir(mode=0o700)
-        return path
-
-    def _register(self, job: BatchJob) -> None:
+        """Stop everything and delete all temporary files."""
         with self._lock:
-            if len(self._jobs) >= 16:
-                raise RuntimeError("Too many batch downloads are active.")
-            self._jobs[job.job_id] = job
-
-    def _remove_job(self, job_id: str) -> None:
+            self._closed = True
+            if self._timer is not None:
+                self._timer.cancel()
+            jobs = list(self._jobs.values())
+        for job in jobs:
+            self.cancel(job)
+        deadline = time.monotonic() + 5
+        while any(not job.done for job in jobs) and time.monotonic() < deadline:
+            time.sleep(0.02)
         with self._lock:
-            self._jobs.pop(job_id, None)
+            for job in jobs:
+                self._remove(job)
 
-    def purge_expired(self) -> None:
-        now = time.time()
-        try:
-            entries = list(self.root.iterdir())
-        except OSError:
-            return
-        for entry in entries:
-            if not entry.name.startswith(JOB_PREFIX) or not entry.is_dir():
-                continue
-            with self._lock:
-                active = entry.name.removeprefix(JOB_PREFIX) in self._jobs
-            if active:
-                continue
-            try:
-                age = now - entry.stat().st_mtime
-                if age >= JOB_TTL_SECONDS and self._safe_child(entry):
-                    shutil.rmtree(entry)
-            except OSError:
-                continue
+    # --- Limits and clean-up. Call these with the lock held. ---
 
-    def create(
-        self, *, owner_client: str, mode: str, records: list[dict[str, Any]], local_root: Path | None
-    ) -> BatchJob:
-        if mode != "local" and mode not in self.sources:
-            raise ValueError("Invalid batch source.")
-        if not isinstance(records, list) or not records or len(records) > MAX_ITEMS:
-            raise ValueError(f"records must contain 1-{MAX_ITEMS} items")
-        job_id = secrets.token_urlsafe(18).replace("-", "_")
-        directory = self._new_job_dir(job_id)
-        job = BatchJob(
-            job_id=job_id,
-            owner_client=owner_client,
-            mode=mode,
-            created_at=time.time(),
-            path=directory,
-            filename=f"{mode}_saved_media_{time.strftime('%Y-%m-%d_%H-%M-%S')}.zip",
-            total=len(records),
+    def _check_space(self) -> None:
+        used = sum(job.bytes_written for job in self._jobs.values())
+        if used > MAX_SCRATCH_BYTES - DISK_RESERVE:
+            raise ValueError(
+                "Finished downloads use too much space. They are deleted after 6 hours or when Veil stops."
+            )
+        if self._free_space(self.root) < DISK_RESERVE:
+            raise ValueError("There is not enough free disk space for a download.")
+
+    def _remove(self, job: BatchJob) -> None:
+        shutil.rmtree(job.folder, ignore_errors=True)
+        # Windows cannot delete a ZIP that is being sent. Then try again later.
+        if not job.folder.exists():
+            self._jobs.pop(job.id, None)
+
+    def _remove_expired(self) -> None:
+        now = self._clock()
+        finished = sorted(
+            (job for job in self._jobs.values() if job.done), key=lambda job: job.finished or 0.0
         )
-        try:
-            self._register(job)
-        except Exception:
-            shutil.rmtree(directory, ignore_errors=True)
-            raise
-        threading.Thread(
-            target=self._run, args=(job, records, local_root), daemon=True, name=f"batch-{job_id}"
-        ).start()
-        return job
+        extra = len(finished) - MAX_FINISHED_JOBS
+        # Failed jobs have no ZIP, so they are the first to go.
+        surplus = sorted(finished, key=lambda job: job.phase == "complete")[: max(0, extra)]
+        for job in finished:
+            if job in surplus or now - (job.finished or 0.0) >= KEEP_FINISHED:
+                self._remove(job)
 
-    def get_for_client(self, job_id: str, owner_client: str) -> BatchJob | None:
+    def _schedule_clean_up(self) -> None:
+        """Set one timer while there are finished jobs. Without jobs nothing runs."""
+        if self._timer is not None:
+            self._timer.cancel()
+            self._timer = None
+        ends = [job.finished + KEEP_FINISHED for job in self._jobs.values() if job.finished is not None]
+        if ends and not self._closed:
+            self._timer = threading.Timer(max(60.0, min(ends) - self._clock() + 1), self._clean_up)
+            self._timer.daemon = True
+            self._timer.start()
+
+    def _clean_up(self) -> None:
         with self._lock:
-            job = self._jobs.get(job_id)
-        if job is None or job.owner_client != owner_client:
-            return None
-        return job
+            self._remove_expired()
+            self._schedule_clean_up()
 
-    def _update(
-        self,
-        job: BatchJob,
-        *,
-        phase: str | None = None,
-        completed: int | None = None,
-        current: str | None = None,
-    ) -> None:
-        with job.lock:
-            if phase is not None:
-                job.phase = phase
-            if completed is not None:
-                job.completed = completed
-            if current is not None:
-                job.current = current
+    def _remove_leftovers(self) -> None:
+        """Delete files of an earlier run that ended without cleaning up."""
+        oldest = time.time() - KEEP_FINISHED - JOB_TIMEOUT
+        for folder in self.root.glob(f"{JOB_PREFIX}*"):
+            try:
+                if not folder.is_symlink() and folder.is_dir() and folder.stat().st_mtime < oldest:
+                    shutil.rmtree(folder)
+            except OSError as exc:
+                log.debug("Could not delete an old download: %s", exc)
 
-    def _unique_archive_path(self, base_dir: Path, relative: str, used: set[str]) -> str:
-        safe = self._safe_relpath(relative)
-        candidate = safe
-        stem = Path(safe).stem
-        suffix = Path(safe).suffix
-        i = 2
-        while candidate in used:
-            candidate = f"{stem}_{i}{suffix}"
-            i += 1
-        used.add(candidate)
-        return candidate
+    # --- Work ---
 
-    def _stream_remote_to_file(self, job: BatchJob, source_id: str, url: str, output: Path) -> int:
-        source = self.sources.get(source_id)
-        if source is None or not source.definition.is_allowed_media(url):
-            raise SourceError("Remote media URL is not allowed.")
-        response = source.open_download(url)
-        total = 0
-        try:
-            with output.open("wb") as fh:
-                while True:
-                    chunk = response.read(4 * 1024 * 1024)
-                    if not chunk:
-                        break
-                    total += len(chunk)
-                    with job.lock:
-                        if job.bytes_written + len(chunk) > MAX_TOTAL_BYTES:
-                            raise SourceError("The batch exceeds the total size limit.")
-                        job.bytes_written += len(chunk)
-                    if total > MAX_FILE_BYTES:
-                        raise SourceError("A saved file exceeds the batch size limit.")
-                    fh.write(chunk)
-        finally:
-            response.close()
-        return total
-
-    def _copy_local(self, job: BatchJob, root: Path, relative: str, output: Path) -> int:
-        candidate = resolve_relative(root, relative)
-        if candidate is None or not candidate.is_file():
-            raise ValueError("A local saved file is no longer available.")
-        total = 0
-        with candidate.open("rb") as src, output.open("wb") as dst:
-            while True:
-                chunk = src.read(4 * 1024 * 1024)
-                if not chunk:
-                    break
-                total += len(chunk)
-                with job.lock:
-                    if job.bytes_written + len(chunk) > MAX_TOTAL_BYTES:
-                        raise ValueError("The batch exceeds the total size limit.")
-                    job.bytes_written += len(chunk)
-                if total > MAX_FILE_BYTES:
-                    raise ValueError("A local saved file exceeds the batch size limit.")
-                dst.write(chunk)
-        return total
-
-    def _run(self, job: BatchJob, records: list[dict[str, Any]], local_root: Path | None) -> None:
-        used_names: set[str] = set()
-        downloaded_dir = job.path / "media"
-        downloaded_dir.mkdir(mode=0o700)
-        total_bytes = 0
-        prepared: list[tuple[dict[str, Any], Path, str]] = []
-        try:
-            for idx, record in enumerate(records, start=1):
-                if not isinstance(record, dict):
-                    raise ValueError("Invalid saved media record.")
-                if job.mode == "local":
-                    relative = record.get("relative")
-                    if not isinstance(relative, str) or not relative:
-                        raise ValueError("Invalid local saved path.")
-                    archive_name = self._unique_archive_path(downloaded_dir, relative, used_names)
-                    source = f"local/{archive_name}"
-                    output = downloaded_dir / archive_name
-                    output.parent.mkdir(parents=True, exist_ok=True)
-                    prepared.append((record, output, source))
-                else:
-                    url = record.get("url")
-                    source_id = str(record.get("source") or job.mode)
-                    client = self.sources.get(source_id)
-                    if (
-                        not isinstance(url, str)
-                        or client is None
-                        or not client.definition.is_allowed_media(url)
-                    ):
-                        raise ValueError("Invalid saved remote media URL.")
-                    if source_id != job.mode:
-                        raise ValueError("Saved media source does not match the batch source.")
-                    tags = record.get("search_tags") or []
-                    if not isinstance(tags, list):
-                        tags = []
-                    group = "+".join(self._safe_name(str(x), "tag") for x in tags[:12]) or "untagged"
-                    filename = self._safe_name(Path(url.split("?", 1)[0]).name, f"media-{idx:04d}")
-                    archive_name = self._unique_archive_path(
-                        downloaded_dir, f"{group}/{filename}", used_names
-                    )
-                    source = f"online/{archive_name}"
-                    output = downloaded_dir / archive_name
-                    output.parent.mkdir(parents=True, exist_ok=True)
-                    prepared.append((record, output, source))
-
-            def fetch_one(entry: tuple[dict[str, Any], Path, str]) -> int:
-                record, output, source = entry
-                with job.lock:
-                    job.current = source
-                    job.phase = "downloading"
-                acquired = self._download_slots.acquire(timeout=300)
-                if not acquired:
-                    raise TimeoutError("Timed out waiting for a batch transfer slot.")
-                try:
-                    last_error: Exception | None = None
-                    for attempt in range(1, 4):
-                        try:
-                            output.unlink(missing_ok=True)
-                            if job.mode == "local":
-                                relative = str(record.get("relative"))
-                                if not isinstance(local_root, Path):
-                                    raise ValueError("Local directory is unavailable.")
-                                return self._copy_local(job, local_root, relative, output)
-                            return self._stream_remote_to_file(job, job.mode, str(record.get("url")), output)
-                        except (SourceError, TimeoutError, OSError) as exc:
-                            last_error = exc
-                            if attempt < 3:
-                                time.sleep(0.45 * attempt)
-                    raise last_error or RuntimeError("Media transfer failed.")
-                finally:
-                    self._download_slots.release()
-
-            completed = 0
-            with ThreadPoolExecutor(
-                max_workers=min(MAX_WORKERS, max(1, len(prepared))),
-                thread_name_prefix=f"batch-{job.job_id[:8]}",
-            ) as pool:
-                futures = [pool.submit(fetch_one, entry) for entry in prepared]
-                for future in as_completed(futures):
-                    bytes_written = future.result()
-                    completed += 1
-                    total_bytes += bytes_written
-                    self._update(job, phase="downloading", completed=completed, current="")
-
-            zip_path = job.path / job.filename
-            self._update(job, phase="zipping", completed=job.total, current=job.filename)
-            with zipfile.ZipFile(
-                zip_path, mode="w", compression=zipfile.ZIP_STORED, allowZip64=True
-            ) as archive:
-                for file_path in sorted(downloaded_dir.rglob("*")):
-                    if file_path.is_file():
-                        rel = file_path.relative_to(downloaded_dir).as_posix()
-                        archive.write(file_path, arcname=rel)
-            shutil.rmtree(downloaded_dir, ignore_errors=True)
-            with job.lock:
-                job.phase = "complete"
-                job.done = True
-                job.current = job.filename
-        except Exception as exc:
-            with job.lock:
-                job.phase = "error"
-                job.error = str(exc) or "Batch download failed."
-                job.done = True
-            shutil.rmtree(job.path, ignore_errors=True)
-
-    def stream(self, job: BatchJob, handler: BaseHTTPRequestHandler) -> None:
-        with job.lock:
-            if not job.done or job.phase != "complete":
-                raise RuntimeError("Batch is not ready.")
-            archive_path = (job.path / job.filename).resolve()
+    def _check_records(self, mode: str, records: object, local_root: Path | None) -> list[_Item]:
+        """Refuse a bad request as a whole before anything is written."""
+        source = self.sources.get(mode)
+        if (source is None) if mode != "local" else (local_root is None):
+            raise ValueError("Unknown source." if mode != "local" else "Local Files is not configured.")
+        if not isinstance(records, list) or not 1 <= len(records) <= MAX_ITEMS:
+            raise ValueError(f"Choose between 1 and {MAX_ITEMS} items.")
+        items: list[_Item] = []
+        used: set[str] = set()
+        for number, record in enumerate(records, start=1):
+            if not isinstance(record, dict):
+                raise ValueError("Invalid saved item.")
+            if source is None:
+                # An unsafe path is a bad request. A deleted file is only a failed item.
+                relative = record.get("relative")
+                parts = str(relative).replace("\\", "/").split("/")
+                names = [_safe_name(part, "media") for part in parts if part.strip(" .")]
+                if not is_safe_relative(relative) or not names:
+                    raise ValueError("Invalid saved path.")
+                items.append(_Item(_unique("/".join(names[:-1]), names[-1], used), relative=str(relative)))
+                continue
+            url = record.get("url")
             if (
-                not self._safe_child(job.path)
-                or archive_path.parent != job.path
-                or not archive_path.is_file()
+                not isinstance(url, str)
+                or record.get("source", mode) != mode
+                or not source.definition.is_allowed_media(url)
             ):
-                raise RuntimeError("Batch archive is unavailable.")
-            filename = job.filename
+                raise ValueError("Invalid saved media address.")
+            tags = record.get("search_tags")
+            words = [_safe_name(str(tag), "tag")[:40] for tag in tags[:4]] if isinstance(tags, list) else []
+            name = _safe_name(PurePosixPath(url.split("?", 1)[0]).name, f"media-{number:04d}")
+            items.append(_Item(_unique("+".join(words) or "untagged", name, used), url=url))
+        return items
+
+    def _check(self, job: BatchJob, added: int, file_size: int) -> None:
+        """Stop when a limit is reached. Called for every chunk."""
+        if job.cancelled.is_set():
+            raise Stopped("Cancelled.")
+        if self._clock() - job.started > JOB_TIMEOUT:
+            raise Stopped("The download took too long.")
+        if file_size > MAX_FILE_BYTES:
+            raise BatchError("The file is too large.")
+        with job.lock:
+            before = job.bytes_written
+            job.bytes_written += added
+            total = job.bytes_written
+        if total > MAX_TOTAL_BYTES:
+            raise Stopped("The download is larger than 8 GB. Choose fewer items.")
+        if before // (32 * CHUNK) != total // (32 * CHUNK) and self._free_space(self.root) < DISK_RESERVE:
+            raise Stopped("There is not enough free disk space.")
+
+    def _copy(self, job: BatchJob, read: Callable[[int], bytes], output: IO[bytes]) -> None:
+        size = 0
+        while chunk := read(CHUNK):
+            size += len(chunk)
+            self._check(job, len(chunk), size)
+            output.write(chunk)
+
+    def _download(self, job: BatchJob, item: _Item, target: Path) -> None:
+        for attempt in range(1, ATTEMPTS + 1):
+            self._check(job, 0, 0)
+            source = self.sources.get(job.mode)
+            if source is None:
+                raise Stopped("The source was removed.")
+            start = 0
+            try:
+                with source.open_download(item.url) as response, target.open("wb") as output:
+                    with job.lock:
+                        job.responses.add(response)
+                    try:
+                        self._copy(job, response.read, output)
+                        return
+                    finally:
+                        start = output.tell()
+                        with job.lock:
+                            job.responses.discard(response)
+            except (SourceError, OutboundError) as exc:
+                with job.lock:
+                    job.bytes_written -= start
+                if attempt == ATTEMPTS:
+                    raise BatchError(str(exc)) from exc
+                job.cancelled.wait(0.45 * attempt)
+
+    def _add_remote(self, job: BatchJob, items: list[_Item], archive: zipfile.ZipFile) -> None:
+        pool = ThreadPoolExecutor(min(MAX_WORKERS, len(items)), "batch-file")
         try:
-            size = archive_path.stat().st_size
-            handler.send_response(200)
-            handler.send_header("Content-Type", "application/zip")
-            handler.send_header("Content-Disposition", f'attachment; filename="{filename}"')
-            handler.send_header("Content-Length", str(size))
-            handler.send_header("Cache-Control", "private, no-store")
-            handler.send_header("X-Content-Type-Options", "nosniff")
-            handler.end_headers()
-            with archive_path.open("rb") as fh:
-                while True:
-                    chunk = fh.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    handler.wfile.write(chunk)
+            futures = {}
+            for number, item in enumerate(items):
+                target = job.folder / f"part-{number}"
+                futures[pool.submit(self._download, job, item, target)] = item, target
+            for future in as_completed(futures):
+                item, target = futures[future]
+                with _FileResult(job, item):
+                    future.result()
+                    archive.write(target, item.name)
+                target.unlink(missing_ok=True)
+        except BaseException:
+            job.cancelled.set()
+            with job.lock:
+                responses = list(job.responses)
+            for response in responses:
+                response.abort()
+            raise
         finally:
-            self.cleanup(job)
+            pool.shutdown(wait=True, cancel_futures=True)
 
-    def cleanup(self, job: BatchJob) -> None:
+    def _add_local(self, job: BatchJob, items: Iterable[_Item], root: Path, archive: zipfile.ZipFile) -> None:
+        for item in items:
+            with _FileResult(job, item):
+                path = resolve_relative(root, item.relative)
+                if path is None:
+                    raise BatchError("The file no longer exists.")
+                file, info = open_regular(path)
+                with file:
+                    if info.st_size > MAX_FILE_BYTES:
+                        raise BatchError("The file is too large.")
+                    entry = zipfile.ZipInfo(item.name, time.localtime(max(info.st_mtime, 315619200))[:6])
+                    with archive.open(entry, "w", force_zip64=True) as output:
+                        self._copy(job, file.read, output)
+
+    def _run(self, job: BatchJob, items: list[_Item], root: Path | None) -> None:
+        phase, error = "complete", None
         try:
-            if self._safe_child(job.path):
-                shutil.rmtree(job.path)
-        finally:
-            self._remove_job(job.job_id)
+            with job.lock:
+                job.phase = "downloading"
+            unfinished = job.folder / "unfinished.zip"
+            with zipfile.ZipFile(unfinished, "x", zipfile.ZIP_STORED, allowZip64=True) as archive:
+                if root is not None and job.mode == "local":
+                    self._add_local(job, items, root, archive)
+                else:
+                    self._add_remote(job, items, archive)
+            self._check(job, 0, 0)
+            if job.failed == job.total:
+                raise BatchError(
+                    job.failures[0]["error"] if job.total == 1 else "None of the files could be downloaded."
+                )
+            unfinished.replace(job.archive)
+        except BatchError as exc:
+            phase, error = "cancelled" if str(exc) == "Cancelled." else "error", redact(exc)
+        except Exception:
+            log.exception("A batch download failed")
+            phase, error = "error", "The download failed."
+        if error is not None:
+            shutil.rmtree(job.folder, ignore_errors=True)
+        with self._lock:
+            with job.lock:
+                job.phase, job.error, job.current = phase, error, ""
+                if error is not None:
+                    job.bytes_written = 0
+                job.finished = self._clock()
+            self._remove_expired()
+            self._schedule_clean_up()
 
 
-def create_manager(sources: Mapping[str, SourceClient]) -> BatchManager:
-    """Create a batch manager for the configured remote source clients."""
-    return BatchManager(sources)
+class _FileResult:
+    """Counts one file. A failed file does not end the whole job."""
+
+    def __init__(self, job: BatchJob, item: _Item) -> None:
+        self._job = job
+        self._item = item
+
+    def __enter__(self) -> None:
+        with self._job.lock:
+            self._job.current = self._item.name
+
+    def __exit__(self, kind: object, error: BaseException | None, trace: object) -> bool:
+        if isinstance(error, OSError) and error.errno == errno.ENOSPC:
+            raise Stopped("There is not enough free disk space.") from error
+        if error is not None and (isinstance(error, Stopped) or not isinstance(error, (BatchError, OSError))):
+            return False
+        with self._job.lock:
+            self._job.completed += 1
+            if error is not None:
+                self._job.failed += 1
+                if len(self._job.failures) < MAX_LISTED_FAILURES:
+                    message = (
+                        redact(error) if isinstance(error, BatchError) else "The file could not be read."
+                    )
+                    self._job.failures.append({"name": self._item.name, "error": message})
+        return True

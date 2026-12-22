@@ -15,7 +15,7 @@ from tests.helpers import (
     open_api_page,
     thumb_html,
 )
-from veil_media.source import ListingParser
+from veil_media.source import DapiParser, ListingParser, SourceError
 
 
 def parse(source_id: str, html: str) -> ListingParser:
@@ -84,3 +84,10 @@ def test_json_api_page_sends_credentials_from_the_environment_first(monkeypatch:
     assert item["url"] == "https://api-cdn.keyed.example//images/1351/1900.png"
     assert "user_id=42&api_key=env-key" in requested[0]
     client.close()
+
+
+def test_xml_with_a_document_type_is_refused() -> None:
+    bomb = b"<!DOCTYPE posts [<!ENTITY a \"aaaa\"><!ENTITY b \"&a;&a;&a;\">]><posts count='1'><post id='1' tags='&b;'/></posts>"
+    for body in (bomb, bomb.decode().encode("utf-16")):
+        with pytest.raises(SourceError):
+            DapiParser(definition("openapi")).parse(body)

@@ -1,0 +1,293 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The only way Veil talks to other servers.
+
+Every request, including every redirect, is limited to HTTPS on port 443 of a
+public address. The connection goes to the exact address that was checked, so a
+name that later resolves to a private address cannot be used to reach it.
+"""
+
+from __future__ import annotations
+
+import http.client
+import ipaddress
+import socket
+import ssl
+import threading
+import time
+import zlib
+from collections.abc import Callable, Mapping
+from email.message import Message
+from types import TracebackType
+from urllib.parse import urljoin, urlsplit
+
+MAX_REDIRECTS = 5
+CHUNK = 64 * 1024
+REDIRECTS = {301, 302, 303, 307, 308}
+
+_PUBLIC_IPV6 = ipaddress.ip_network("2000::/3")
+_BLOCKED = [
+    ipaddress.ip_network(network)
+    for network in (
+        # IPv4: this network, private, carrier NAT, loopback, link-local, special
+        # use, documentation, 6to4 relay, benchmarks, multicast and reserved.
+        "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12",
+        "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "192.168.0.0/16", "198.18.0.0/15",
+        "198.51.100.0/24", "203.0.113.0/24", "224.0.0.0/4", "240.0.0.0/4",
+        # IPv6 ranges inside 2000::/3 that wrap IPv4 or are not on the internet.
+        "2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20",
+    )
+]  # fmt: skip
+
+
+class OutboundError(Exception):
+    """A request was refused or failed. The message never contains the URL's query."""
+
+
+def is_public_address(value: str) -> bool:
+    """Return whether an IP address belongs to a server on the public internet."""
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        return False  # Includes scoped addresses such as fe80::1%eth0.
+    if address.version == 6 and address not in _PUBLIC_IPV6:
+        return False  # Includes IPv4-mapped, NAT64, loopback, link-local and private addresses.
+    if any(address.version == network.version and address in network for network in _BLOCKED):
+        return False
+    return address.is_global and not address.is_multicast
+
+
+def _system_resolver(host: str) -> list[str]:
+    return [str(entry[4][0]) for entry in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)]
+
+
+def _system_connector(address: str, timeout: float) -> socket.socket:
+    return socket.create_connection((address, 443), timeout)
+
+
+def _tls_context() -> ssl.SSLContext:
+    context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    return context
+
+
+def _abort(connection: socket.socket) -> None:
+    """Unblock a thread that is waiting for this socket."""
+    try:
+        socket.socket.shutdown(connection, socket.SHUT_RDWR)
+    except OSError:
+        pass
+
+
+class OutboundResponse:
+    """A response body that is read in bounded pieces."""
+
+    def __init__(
+        self,
+        url: str,
+        raw: http.client.HTTPResponse,
+        connection: socket.socket,
+        idle: float,
+        deadline: float,
+        limit: int,
+    ) -> None:
+        self.url = url
+        self.status = raw.status
+        self.headers: Message = raw.headers
+        self._raw = raw
+        self._connection = connection
+        self._idle = idle
+        self._deadline = deadline
+        self._limit = limit
+        self._received = 0
+
+    def __enter__(self) -> OutboundResponse:
+        return self
+
+    def __exit__(
+        self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None
+    ) -> None:
+        self.close()
+
+    @property
+    def media_type(self) -> str:
+        return (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+
+    def read(self, size: int = CHUNK) -> bytes:
+        """Return the next piece as it was sent, or ``b""`` at the end."""
+        if self._raw.isclosed():
+            return b""
+        remaining = self._deadline - time.monotonic()
+        if remaining <= 0:
+            raise OutboundError("The server took too long.")
+        try:
+            self._connection.settimeout(min(self._idle, remaining))
+            # read1 waits for one network packet at most, so slow servers cannot stretch the deadline.
+            data = self._raw.read1(size)
+        except (OSError, ValueError, http.client.HTTPException) as exc:
+            raise OutboundError("The connection was interrupted.") from exc
+        if not data and self._raw.length:
+            raise OutboundError("The server closed the connection too early.")
+        self._received += len(data)
+        if self._received > self._limit:
+            raise OutboundError("The response is too large.")
+        return data
+
+    def read_decoded(self, limit: int) -> bytes:
+        """Return the whole body. ``limit`` applies to the decompressed size."""
+        encoding = (self.headers.get("Content-Encoding") or "identity").strip().lower()
+        if encoding not in {"identity", "gzip", "deflate"}:
+            raise OutboundError("The server used an unsupported compression.")
+        body = bytearray()
+        decoder = None if encoding == "identity" else zlib.decompressobj(47)  # gzip or zlib header
+        while chunk := self.read():
+            if decoder is None:
+                body += chunk
+            else:
+                pending = chunk
+                try:
+                    while True:
+                        piece = decoder.decompress(pending, CHUNK)
+                        body += piece
+                        pending = decoder.unconsumed_tail
+                        if len(body) > limit or (not pending and len(piece) < CHUNK):
+                            break
+                except zlib.error as exc:
+                    raise OutboundError("The compressed response is damaged.") from exc
+            if len(body) > limit:
+                raise OutboundError("The response is too large.")
+        if decoder is not None and not decoder.eof:
+            raise OutboundError("The compressed response is incomplete.")
+        return bytes(body)
+
+    def abort(self) -> None:
+        """Stop a read that is running in another thread."""
+        _abort(self._connection)
+
+    def close(self) -> None:
+        self._raw.close()
+        self._connection.close()
+
+
+class OutboundClient:
+    """Opens checked HTTPS requests. Tests replace the three network functions."""
+
+    def __init__(
+        self,
+        resolver: Callable[[str], list[str]] = _system_resolver,
+        connector: Callable[[str, float], socket.socket] = _system_connector,
+        tls: Callable[[socket.socket, str], socket.socket] | None = None,
+    ) -> None:
+        self._resolve = resolver
+        self._connect = connector
+        self._context: ssl.SSLContext | None = None
+        self._tls = tls or self._wrap_tls
+
+    def _wrap_tls(self, connection: socket.socket, host: str) -> socket.socket:
+        if self._context is None:
+            self._context = _tls_context()
+        # The certificate must match the name, although we connect to the address.
+        return self._context.wrap_socket(connection, server_hostname=host, do_handshake_on_connect=False)
+
+    @staticmethod
+    def _host(url: str) -> str:
+        try:
+            parts = urlsplit(url)
+            host, port = (parts.hostname or "").rstrip("."), parts.port
+            host = host if ":" in host else host.encode("idna").decode("ascii")
+        except (ValueError, UnicodeError) as exc:
+            raise OutboundError("The address is not valid.") from exc
+        if parts.scheme != "https" or not host or port not in {None, 443} or parts.username or parts.password:
+            raise OutboundError("Only plain HTTPS addresses are allowed.")
+        return host
+
+    def public_addresses(self, host: str) -> list[str]:
+        """Resolve a name and refuse it if any of its addresses is not public."""
+        try:
+            addresses = list(dict.fromkeys(self._resolve(host)))
+        except (OSError, UnicodeError) as exc:
+            raise OutboundError(f"{host} could not be found.") from exc
+        if not addresses:
+            raise OutboundError(f"{host} could not be found.")
+        if not all(is_public_address(address) for address in addresses):
+            raise OutboundError("Private and local network addresses are not allowed.")
+        return addresses
+
+    def _dial(self, host: str, idle: float, deadline: float) -> socket.socket:
+        problem: OSError | None = None
+        for address in self.public_addresses(host)[:4]:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            try:
+                return self._connect(address, min(idle, remaining))
+            except OSError as exc:
+                problem = exc
+        raise OutboundError(f"{host} could not be reached.") from problem
+
+    def _send(
+        self, url: str, host: str, headers: Mapping[str, str], idle: float, deadline: float, limit: int
+    ) -> OutboundResponse:
+        plain = self._dial(host, idle, deadline)
+        connection = plain
+        timer: threading.Timer | None = None
+        try:
+            connection = self._tls(plain, host)
+            connection.settimeout(idle)
+            timer = threading.Timer(max(0.0, deadline - time.monotonic()), _abort, (connection,))
+            timer.daemon = True
+            timer.start()
+            if isinstance(connection, ssl.SSLSocket):
+                connection.do_handshake()
+            client = http.client.HTTPSConnection(host, 443)
+            client.auto_open = 0  # Never reconnect to an unchecked address.
+            client.sock = connection
+            parts = urlsplit(url)
+            target = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+            client.request("GET", target, headers={**headers, "Connection": "close"})
+            answer = client.getresponse()
+            if time.monotonic() >= deadline:
+                # The timer cut the connection, which looks like the end of the headers.
+                raise TimeoutError("The server took too long.")
+            return OutboundResponse(url, answer, connection, idle, deadline, limit)
+        except (OSError, ValueError, http.client.HTTPException) as exc:
+            connection.close()
+            if isinstance(exc, ssl.SSLCertVerificationError):
+                raise OutboundError(f"The certificate of {host} is not valid.") from exc
+            raise OutboundError(f"{host} did not answer correctly.") from exc
+        except BaseException:
+            connection.close()
+            raise
+        finally:
+            if timer is not None:
+                timer.cancel()
+
+    def open(
+        self,
+        url: str,
+        *,
+        headers: Mapping[str, str],
+        allow: Callable[[str], bool],
+        max_bytes: int,
+        idle_timeout: float = 10.0,
+        connect_deadline: float = 20.0,
+        total_timeout: float = 20.0,
+    ) -> OutboundResponse:
+        """Request ``url``. ``allow`` is asked about it and about every redirect."""
+        started = time.monotonic()
+        for _hop in range(MAX_REDIRECTS + 1):
+            host = self._host(url)
+            if not allow(url):
+                raise OutboundError(f"{host} is not an allowed address for this request.")
+            response = self._send(
+                url, host, headers, idle_timeout, started + min(connect_deadline, total_timeout), max_bytes
+            )
+            if response.status not in REDIRECTS:
+                response._deadline = started + total_timeout
+                return response
+            location = response.headers.get("Location")
+            response.close()
+            if not location:
+                raise OutboundError(f"{host} sent an invalid redirect.")
+            url = urljoin(url, location)
+        raise OutboundError("The server redirected too often.")

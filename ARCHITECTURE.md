@@ -1,156 +1,110 @@
 # Architecture
 
-This describes Veil 0.9.25. The planned structure is set out in
-[CLAUDE.md](CLAUDE.md), and all settings are in
+This describes Veil 0.10.0. The planned structure and its rules are in
+[CLAUDE.md](CLAUDE.md), all settings and limits in
 [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
-## System overview
+## Overview
 
 ```text
-Browser
-  │
-  ├── static HTML/CSS/JS
-  │
-  ├── /api/bootstrap
-  │       │
-  │       └── source metadata + process token
-  │
-  ├── /api/search ───────────────┐
-  │                              │
-  ├── /api/state ────────────────┤── SearchState
-  │                              │      ├── remote page queue
-  ├── /api/media ────────────────┤      ├── Local incremental index
-  │                              │      └── per-client generation
-  ├── /api/local/* ──────────────┤
-  │                              │
-  └── /api/batch/*               │
-                                 ▼
-                           Python HTTP server
-                                 │
-             ┌───────────────────┼──────────────────┐
-             ▼                   ▼                  ▼
-       SourceRegistry       Local filesystem    BatchManager
-             │                   │                  │
-       SourceClient         read-only scan     bounded ZIP jobs
-             │
-       remote source/CDN
+Browser (static/)
+   │  same origin only, session cookie + CSRF token
+   ▼
+web.py ── security/requests.py, security/auth.py
+   │
+   ▼
+application.py
+   ├── search.py ─────────┬── source.py ── security/outbound.py ── internet
+   ├── source_jobs.py ────┤   discovery.py
+   ├── batch_download.py ─┤
+   │                      └── local_media.py ── security/paths.py ── your folder
+   └── config.py ── security/files.py ── sources.json
 ```
 
-## Runtime components
+Veil uses only the Python standard library. Imports point downwards.
 
-### `app.py`
+## Backend modules
 
-Owns the HTTP server, per-browser search state, authentication/session cookies, endpoint routing, response headers, local-session lifecycle, and server-level memory cleanup.
+| Module | Task |
+|---|---|
+| `app.py` | Command line, first start, password migration |
+| `veil_media/web.py` | HTTP server, routes, request checks, headers, media proxy |
+| `veil_media/application.py` | Creates and connects the parts |
+| `veil_media/config.py` | Reads and writes `sources.json`, with backups |
+| `veil_media/source.py` | Source definitions, listing and post API parsers, page cache |
+| `veil_media/discovery.py` | Checks a new site and works out its settings |
+| `veil_media/source_jobs.py` | Adds sources in the background |
+| `veil_media/search.py` | One search per session: results, paging, local index |
+| `veil_media/local_media.py` | Walks the local folder without changing it |
+| `veil_media/batch_download.py` | Builds ZIP files in the background |
+| `veil_media/media_types.py` | The image and video types that may pass |
+| `veil_media/security/auth.py` | Password hash, setup code, login limits, sessions |
+| `veil_media/security/requests.py` | Allowed `Host` and `Origin` values |
+| `veil_media/security/outbound.py` | The only way to the internet |
+| `veil_media/security/paths.py` | The only way to files in the local folder |
+| `veil_media/security/files.py` | Private files and folders |
+| `veil_media/security/redact.py` | Removes secrets from log lines |
 
-`SearchState` is created per client cookie. A state contains the active source, result queue, current position, pagination state, Local index state, and search generation. A stale remote request cannot install results into a newer search generation.
+`web.py`, `search.py` and `source.py` are over the 500-line limit of the
+constitution. The next milestone splits them.
 
-### `veil_media/source.py`
+## Life of a request
 
-Contains the remote-source registry and shared source adapter.
+1. The connection counts against the total and per-address limits. Headers and body
+   must arrive within 20 seconds.
+2. `Host` must be an address or name Veil listens on.
+3. A `POST` must come from the same origin and be JSON.
+4. Every route except the page, login, setup, session info and health check needs a
+   session cookie. A `POST` also needs the session's CSRF token.
+5. The route runs. Errors return a short text without internal details.
 
-The adapter is responsible for:
+Requests without a session create no state on the server.
 
-- validating HTTPS source configuration;
-- normalizing search tags;
-- building listing and DAPI requests;
-- parsing booru-style listing HTML;
-- resolving original-media URLs from thumbnail URLs;
-- enforcing source-specific media host allow-lists;
-- maintaining bounded listing caches and request pacing.
+## Search
 
-### `veil_media/local_media.py`
-
-Provides the Local filesystem boundary. `iter_media()` walks the configured root incrementally and yields supported files without writing to the directory. Symlinks and paths that resolve outside the root are rejected.
-
-### `veil_media/batch_download.py`
-
-Runs saved-media exports as owner-scoped background jobs. Jobs write to a restricted temporary directory, enforce per-file and aggregate size limits, and are removed after their retention period.
-
-### `static/app.js`
-
-Contains the browser application state machine, search UI, viewer, local index polling, media cache, prefetch scheduler, saved-media state, dialogs, keyboard shortcuts, and touch interaction model.
-
-### `static/app.css`
-
-Contains the visual system. Desktop and touch layouts share the same components but the touch layout is isolated behind a coarse-pointer media query so mobile changes do not accidentally distort mouse layouts.
-
-## Request flow
-
-### Remote search
-
-1. The browser sends `/api/search` with a source id, tags, avoid tags, and optional random mode.
-2. `SearchState` creates a new generation and fetches the first listing page.
-3. Additional remote pages are fetched in bounded batches when the browser approaches the end of the current queue.
-4. `/api/state?position=N` returns the current snapshot and can trigger another bounded fill.
-5. The browser renders the current item and schedules a small nearby-image prefetch.
-
-### Local browsing
-
-1. The browser authenticates with `/api/local/auth`.
-2. `/api/search` starts Local mode.
-3. The server consumes an initial bounded batch from `iter_media()`.
-4. `/api/state` calls `maybe_fill(position)` only when more Local items are needed.
-5. The Local worker consumes one bounded batch and then stops. It does not run a permanent indexing loop.
-6. The browser polls only while that bounded worker is actually active.
-7. Filename searches use `/api/local/query` and continue scanning while the directory may still contain matching files.
-
-The distinction between `loading`, `local_has_more`, and `exhausted` is important: **more files exist** does not mean **a scan is currently running**.
-
-## Media loading
-
-The browser loads remote media directly from the source. If an image fails, it tries the allow-listed `/api/media` proxy instead. Videos and thumbnails have no proxy fallback. The browser keeps a bounded media cache for nearby navigation.
-
-Local media is served only after the browser has an authenticated Local session and presents an opaque server-issued media token. The browser receives a virtual `/api/local/media/<token>` URL rather than a filesystem path.
-
-Video loading uses the actual viewer `<video>` element. A bounded startup timeout prevents a failed media load from leaving the viewer permanently busy.
-
-## Browser cache model
-
-The browser cache is intentionally separate from the server listing cache.
-
-- **Listing cache:** server-side, bounded, source-scoped, short-lived.
-- **Media cache:** browser-side, bounded, keyed by media URL.
-- **API responses:** `no-store`.
-- **Local files:** never copied into a persistent application cache.
-
-When the current media changes, entries no longer needed by the nearby navigation window can be released.
-
-## Client isolation
-
-The API uses a client cookie to associate browser requests with an in-memory `SearchState`. Local mode additionally uses a separate HttpOnly Local session cookie.
-
-Search generations protect against a common asynchronous race:
+`SearchState` belongs to a session. Each new search increases a generation number,
+and answers for an older generation are dropped:
 
 ```text
-search A starts
-  └── network request A still running
-
-search B starts
-  └── generation increments
-
-request A returns
-  └── generation mismatch → discard
+search A starts ── request A still running
+search B starts ── generation increases
+request A returns ── generation differs → dropped
 ```
 
-## Static frontend hosting
+The browser asks `/api/state?position=N`. The server loads more results only when the
+position nears the end of the queue. The local folder is read in batches, so
+`local_has_more` means more files exist, while `loading` means a batch is being read.
 
-The frontend can be served by Veil itself or by another static host. When hosted separately, `static/config.js` can set `window.VEIL_MEDIA_API_BASE` to the API origin, and the Python process must be started with the exact frontend origin in `--cors-origin`.
+## Media
 
-## Change boundaries
+- **Remote:** the browser asks `/api/media` with a source and an address. The address
+  must belong to that source. Veil streams the answer in small pieces and supports
+  `Range`, so videos can seek.
+- **Local:** the browser gets `/api/local/media/<token>`. Tokens are random and belong
+  to one session. The path is never sent for viewing.
 
-Prefer the smallest layer that owns a behavior:
+## Outbound connections
 
-- source parsing → `source.py`;
-- filesystem traversal → `local_media.py`;
-- HTTP/session policy → `app.py`;
-- saved ZIP jobs → `batch_download.py`;
-- viewer behavior → `app.js`;
-- responsive presentation → `app.css`;
-- public setup/configuration → documentation and launcher scripts.
+`OutboundClient` resolves the name, refuses the request if any address is not public,
+connects to a checked address and verifies the certificate for the name. It repeats
+this for every redirect. Size limits count unpacked bytes, and a deadline covers the
+whole exchange, including slow headers.
 
-When a change crosses these boundaries, add or update a regression contract before release.
+## Background work
 
+Threads exist only while there is work. ZIP jobs check the disk, write to a private
+folder and finish with a rename. Leftovers of a crash are deleted at the first start
+after eight hours, so a second running Veil keeps its files.
 
-## Source management
+## Frontend
 
-The landing page can add compatible booru sources without restarting the process. The server validates the submitted URL, probes representative listing/post/media responses, writes `sources.json` atomically after creating a timestamped backup, and reloads the `SourceRegistry` in place. Existing clients whose definitions are unchanged are retained so active searches are not needlessly disrupted. Source removal is equally serialized and reloads the registry; the default source and Local configuration are protected from browser removal.
+`static/session.js` holds the login, the device list and `apiFetch`, the one function
+that talks to the API. If the session has ended, it asks for the password, repeats the
+request and starts the last search again. `static/app.js` holds everything else.
+Remote media addresses always pass through `mediaSrc`.
+
+## Tests
+
+`tests/test_exploits.py` attacks a running server from outside and knows nothing about
+the code. All tests use fake servers on this computer. The test setup blocks every
+other connection.

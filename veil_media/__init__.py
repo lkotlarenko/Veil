@@ -2,4 +2,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Veil Media backend support package."""
 
-__version__ = "0.9.25"
+__version__ = "0.10.0"

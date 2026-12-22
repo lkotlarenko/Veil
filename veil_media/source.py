@@ -16,26 +16,31 @@ from __future__ import annotations
 
 import hashlib
 import html
-import ipaddress
 import json
-import mimetypes
+import logging
 import os
 import re
-import socket
 import threading
 import time
 import xml.etree.ElementTree as ET
-import zlib
 from collections import OrderedDict
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
-from urllib import error, parse, request
+from urllib import parse
+
+from veil_media.config import load_source_config
+from veil_media.media_types import safe_media_type, type_for_name
+from veil_media.security.outbound import OutboundClient, OutboundError, OutboundResponse
+
+log = logging.getLogger("veil")
 
 LISTING_PAGE_SIZE = 20
+MAX_PAGE_BYTES = 8 * 1024 * 1024
+MAX_MEDIA_BYTES = 2 * 1024 * 1024 * 1024
 LISTING_TIMEOUT = 8.0
 USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:155.0) Gecko/20100101 Firefox/155.0"
 LISTING_CACHE_TTL = 600.0
@@ -44,10 +49,6 @@ LISTING_CACHE_SWEEP_INTERVAL = 300.0
 DAPI_PAGE_SIZE = 20
 # Sources that need an API key are asked at most about once per second.
 KEYED_API_MIN_INTERVAL = 1.05
-BOORU_PROBE_TIMEOUT = 8.0
-BOORU_PROBE_MAX_HTML = 16 * 1024 * 1024
-BOORU_PROBE_MAX_IMAGE = 128 * 1024
-BOORU_PROBE_POST_ATTEMPTS = 10
 
 
 def normalize_url(value: str, base_scheme: str = "https:") -> str:
@@ -100,6 +101,19 @@ def tags_from_title(title: str) -> list[str]:
     title = re.split(r"\s+score\s*:", title, maxsplit=1, flags=re.IGNORECASE)[0]
     title = re.split(r"\s+rating\s*:", title, maxsplit=1, flags=re.IGNORECASE)[0]
     return dedupe(normalize_tag(part) for part in title.split())
+
+
+def host_matches_source(host: str, source_host: str) -> bool:
+    """Return whether a media/CDN host is plausibly owned by the configured source."""
+    host = host.casefold().rstrip(".")
+    source_host = source_host.casefold().rstrip(".")
+    if not host or not source_host:
+        return False
+    if host == source_host or host.endswith("." + source_host):
+        return True
+    # Classic booru.org installs commonly use sibling CDN hosts such as
+    # img.booru.org / thumbs.booru.org for a source at foo.booru.org.
+    return source_host.endswith(".booru.org") and (host == "booru.org" or host.endswith(".booru.org"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -349,6 +363,29 @@ class SourceDefinition:
         hostname = (self._source_parts.hostname or "").casefold().rstrip(".")
         return hostname[4:] if hostname.startswith("www.") else hostname
 
+    def trusts_host(self, host: str) -> bool:
+        """Return whether a host is the source itself, its subdomain or its image host."""
+        domain = self._source_domain
+        return bool(host) and (
+            host in {self.media_host.casefold().rstrip("."), domain}
+            or bool(domain and host.endswith("." + domain))
+        )
+
+    @property
+    def api_host_name(self) -> str:
+        return (parse.urlsplit(self.build_api_url([], 0)).hostname or "") if self.api_supported else ""
+
+    def is_allowed_thumbnail(self, value: str) -> bool:
+        """Return whether a thumbnail URL belongs to this source."""
+        try:
+            host = (parse.urlsplit(value).hostname or "").casefold().rstrip(".")
+        except ValueError:
+            return False
+        own_host = (self._source_parts.hostname or "").casefold()
+        return (self.trusts_host(host) or host_matches_source(host, own_host)) and self.thumb_is_allowed(
+            value
+        )
+
     def is_allowed_media(self, value: str) -> bool:
         """Return whether a media URL belongs to the source image path or a source-owned CDN host."""
         try:
@@ -356,16 +393,7 @@ class SourceDefinition:
         except ValueError:
             return False
         host = (parsed.hostname or "").casefold().rstrip(".")
-        configured_host = self.media_host.casefold().rstrip(".")
-        source_domain = self._source_domain
-        host_trusted = bool(
-            host
-            and (
-                host in {configured_host, source_domain}
-                or (source_domain and host.endswith("." + source_domain))
-            )
-        )
-        if parsed.scheme != "https" or not host_trusted:
+        if parsed.scheme != "https" or not self.trusts_host(host):
             return False
         base_path = self._image_parts.path.rstrip("/")
         normalized_path = re.sub(r"/+", "/", parsed.path)
@@ -383,555 +411,6 @@ class SourceDefinition:
         except ValueError:
             return False
         return parsed.scheme == "https" and bool(self._thumb_regex.search(parsed.path))
-
-
-_BOORU_IMAGE_PATTERNS = (
-    re.compile(r'<img\b[^>]*\bid=["\']image["\'][^>]*\bsrc=["\']([^"\']+)["\']', re.I | re.S),
-    re.compile(r'<img\b[^>]*\bsrc=["\']([^"\']+)["\'][^>]*\bid=["\']image["\']', re.I | re.S),
-    re.compile(r'<img\b[^>]*\balt=["\']img["\'][^>]*\bsrc=["\']([^"\']+)["\']', re.I | re.S),
-    re.compile(r'<img\b[^>]*\bsrc=["\']([^"\']+)["\'][^>]*\balt=["\']img["\']', re.I | re.S),
-)
-
-
-def normalize_booru_input(raw: str) -> tuple[str, str]:
-    """Normalize one user-entered booru URL into an HTTPS listing endpoint and origin."""
-    value = str(raw or "").strip()
-    if not value or value.startswith("#"):
-        raise ValueError("empty URL")
-    if not re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://", value):
-        value = "https://" + value
-    try:
-        parsed = parse.urlsplit(value)
-        if parsed.scheme.casefold() != "https" or not parsed.hostname:
-            raise ValueError("URL must use HTTPS")
-        if parsed.username or parsed.password:
-            raise ValueError("credentials in URLs are not allowed")
-        port = parsed.port
-        if port not in (None, 443):
-            raise ValueError("only HTTPS port 443 is supported")
-        host = parsed.hostname.casefold().rstrip(".")
-    except ValueError as exc:
-        raise ValueError(f"invalid URL: {exc}") from exc
-    path = parsed.path or "/"
-    if path.endswith("/"):
-        path = path[:-1]
-    if not path or path.lower().endswith(("/index.php", ".php")):
-        listing_path = path or "/index.php"
-        if listing_path == "/":
-            listing_path = "/index.php"
-    else:
-        listing_path = path + "/index.php"
-    # Existing query parameters are retained when useful, then standard booru fields are forced.
-    values = parse.parse_qs(parsed.query, keep_blank_values=True)
-    values["page"] = ["post"]
-    values["s"] = ["list"]
-    values["tags"] = ["all"]
-    values.pop("pid", None)
-    query = parse.urlencode(values, doseq=True)
-    listing = parse.urlunsplit(("https", host, listing_path or "/index.php", query, ""))
-    origin = parse.urlunsplit(("https", host, "/", "", ""))
-    return listing, origin
-
-
-def _host_is_public(hostname: str) -> bool:
-    """Best-effort SSRF guard for the add-source probe; private/local targets are rejected."""
-    try:
-        addresses = {info[4][0] for info in socket.getaddrinfo(hostname, 443, type=socket.SOCK_STREAM)}
-    except OSError as exc:
-        raise ValueError(f"host could not be resolved: {exc}") from exc
-    if not addresses:
-        raise ValueError("host has no usable address")
-    for address in addresses:
-        try:
-            ip = ipaddress.ip_address(address)
-        except ValueError:
-            continue
-        if (
-            ip.is_private
-            or ip.is_loopback
-            or ip.is_link_local
-            or ip.is_multicast
-            or ip.is_reserved
-            or ip.is_unspecified
-        ):
-            raise ValueError("private or local network targets are not allowed")
-    return True
-
-
-def _probe_request(
-    url: str, referer: str, accept: str, max_bytes: int, *, same_host: str = ""
-) -> tuple[dict[str, str], bytes, str]:
-    """Fetch a bounded HTTPS probe response using only Python's standard library.
-
-    The compressed and decompressed limits are enforced independently so a highly
-    compressed HTML response cannot expand without bound in memory.
-    """
-    parsed = parse.urlsplit(url)
-    host = (parsed.hostname or "").casefold().rstrip(".")
-    if parsed.scheme != "https" or not host:
-        raise ValueError("probe URL must use HTTPS")
-    _host_is_public(host)
-    if same_host and host != same_host.casefold().rstrip("."):
-        raise ValueError("redirected to a different host")
-    req = request.Request(  # noqa: S310 - the URL is checked to be HTTPS
-        url,
-        headers={
-            "User-Agent": USER_AGENT,
-            "Accept": accept,
-            "Accept-Encoding": "gzip, deflate",
-            "Accept-Language": "en-US,en;q=0.8",
-            "Referer": referer,
-            "Connection": "close",
-        },
-    )
-    try:
-        with request.urlopen(req, timeout=BOORU_PROBE_TIMEOUT) as response:  # noqa: S310 - the URL is checked to be HTTPS
-            final = response.geturl()
-            final_parts = parse.urlsplit(final)
-            final_host = (final_parts.hostname or "").casefold().rstrip(".")
-            if final_parts.scheme != "https" or final_host != host:
-                raise ValueError("redirected to an unapproved HTTPS host")
-            headers = dict(response.headers.items())
-            encoding = (headers.get("Content-Encoding") or "").lower().strip()
-            compressed_limit = max_bytes
-            raw = bytearray()
-            if encoding not in {"gzip", "deflate", ""}:
-                raise ValueError(f"unsupported Content-Encoding: {encoding}")
-            decoder = None
-            if encoding == "gzip":
-                decoder = zlib.decompressobj(16 + zlib.MAX_WBITS)
-            elif encoding == "deflate":
-                decoder = zlib.decompressobj(zlib.MAX_WBITS)
-            while True:
-                chunk = response.read(64 * 1024)
-                if not chunk:
-                    break
-                raw.extend(chunk)
-                if len(raw) > compressed_limit:
-                    raise ValueError("response is too large")
-            if decoder is not None:
-                try:
-                    decoded = decoder.decompress(bytes(raw), max_bytes + 1)
-                    decoded += decoder.flush()
-                except zlib.error as exc:
-                    raise ValueError(f"invalid {encoding} response") from exc
-                if len(decoded) > max_bytes:
-                    raise ValueError("decompressed response is too large")
-                body = decoded
-            else:
-                body = bytes(raw)
-            if len(body) > max_bytes:
-                raise ValueError("response is too large")
-            return headers, body, final
-    except error.HTTPError as exc:
-        raise ValueError(f"HTTP {exc.code}") from exc
-    except error.URLError as exc:
-        raise ValueError(str(exc)) from exc
-
-
-class _ProbeListingParser(HTMLParser):
-    """Extract a small set of post IDs and thumbnail URLs from a generic booru listing."""
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.posts: list[tuple[int, str]] = []
-        self._depth = 0
-        self._anchor: dict[str, str] | None = None
-        self._img: dict[str, str] | None = None
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        attrs_d = {k.lower(): (v or "") for k, v in attrs}
-        low = tag.lower()
-        if low == "span" and "thumb" in {x.casefold() for x in attrs_d.get("class", "").split()}:
-            if self._depth == 0:
-                self._anchor = None
-                self._img = None
-            self._depth += 1
-        if self._depth and low == "a" and self._anchor is None:
-            self._anchor = attrs_d
-        if self._depth and low == "img" and self._img is None:
-            self._img = attrs_d
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag.lower() == "span" and self._depth:
-            self._depth -= 1
-            if self._depth == 0:
-                a = self._anchor or {}
-                img = self._img or {}
-                href = html.unescape(a.get("href", ""))
-                src = html.unescape(img.get("src", "")).replace("\\/", "/")
-                if not href or not src:
-                    return
-                q = parse.parse_qs(
-                    parse.urlsplit(
-                        href if "://" in href else "https://probe.invalid/" + href.lstrip("/")
-                    ).query
-                )
-                if q.get("page", [""])[0] != "post" or q.get("s", [""])[0] != "view":
-                    return
-                raw = q.get("id", [""])[0]
-                if not raw.isdigit():
-                    m = re.fullmatch(r"p(\d+)", a.get("id", ""), re.I)
-                    raw = m.group(1) if m else ""
-                if raw.isdigit():
-                    item = (int(raw), src)
-                    if item not in self.posts:
-                        self.posts.append(item)
-
-
-def _source_alias_from_title(text: str, fallback: str) -> str:
-    match = re.search(r"<title[^>]*>(.*?)</title>", text, re.I | re.S)
-    if not match:
-        return fallback.replace("_", " ").replace("-", " ").title()
-    title = re.sub(r"\s+", " ", html.unescape(match.group(1))).strip()
-    title = re.sub(r"\s*[-|–—:]?\s*(?:booru|imageboard|image board)\s*$", "", title, flags=re.I).strip(
-        " -|–—:"
-    )
-    for sep in (" - ", " – ", " — ", " | ", " : "):
-        if sep in title:
-            title = title.split(sep, 1)[0].strip()
-            break
-    words = title.split()
-    if len(words) > 3:
-        title = " ".join(words[:3]).rstrip(" ,;:|-")
-    return title or fallback.replace("_", " ").replace("-", " ").title()
-
-
-def _image_root(image_url: str, source_host: str) -> tuple[str, str] | None:
-    parsed = parse.urlsplit(image_url)
-    host = (parsed.hostname or "").casefold().rstrip(".")
-    if parsed.scheme != "https" or not host:
-        return None
-    source_base = source_host.casefold().rstrip(".")
-    if host != source_base and not host.endswith("." + source_base):
-        return None
-    match = re.search(r"/images/", parsed.path, re.I)
-    if not match:
-        return None
-    root = parse.urlunsplit(("https", host, parsed.path[: match.end()], "", ""))
-    return root, host
-
-
-def _host_matches_source(host: str, source_host: str) -> bool:
-    """Return whether a media/CDN host is plausibly owned by the configured source."""
-    host = host.casefold().rstrip(".")
-    source_host = source_host.casefold().rstrip(".")
-    if not host or not source_host:
-        return False
-    if host == source_host or host.endswith("." + source_host):
-        return True
-    # Classic booru.org installs commonly use sibling CDN hosts such as
-    # img.booru.org / thumbs.booru.org for a source at foo.booru.org.
-    return source_host.endswith(".booru.org") and (host == "booru.org" or host.endswith(".booru.org"))
-
-
-def _probe_thumb_candidate(thumb_url: str, pid: int, source_host: str) -> tuple[str, str] | None:
-    """Try the common booru thumbnail -> /images/ convention without requiring post HTML."""
-    value = html.unescape(str(thumb_url or "")).replace("\\/", "/").strip()
-    try:
-        parsed = parse.urlsplit(parse.urljoin(f"https://{source_host}/", value))
-    except ValueError:
-        return None
-    thumb_host = (parsed.hostname or "").casefold().rstrip(".")
-    if parsed.scheme != "https" or not _host_matches_source(thumb_host, source_host):
-        return None
-    match = re.search(
-        r"(?:^|/)thumbnails/+?(?P<bucket>[^/]+)/thumbnail_(?P<stem>[^/?#]+)\.(?P<ext>[^/?#]+)$",
-        parsed.path,
-        re.I,
-    )
-    if not match:
-        return None
-    bucket = match.group("bucket")
-    stem = match.group("stem")
-    ext = match.group("ext").lower()
-    base = re.sub(r"/thumbnails/?(?:/|$)", "/images/", parsed.path, count=1, flags=re.I)
-    base_dir = base[: base.lower().rfind("/images/") + len("/images/")]
-    if "/images/" not in base.lower():
-        return None
-    for candidate_ext in dedupe([ext, "jpg", "jpeg", "png", "webp", "gif", "avif"]):
-        image_url = parse.urlunsplit(
-            ("https", thumb_host, f"{base_dir}{bucket}/{stem}.{candidate_ext}", "", "")
-        )
-        try:
-            headers, body, final = _probe_request(
-                image_url,
-                f"https://{source_host}/",
-                "image/avif,image/webp,image/apng,image/svg+xml,image/*;q=0.9,*/*;q=0.2",
-                BOORU_PROBE_MAX_IMAGE,
-                same_host=thumb_host,
-            )
-        except ValueError:
-            continue
-        ctype = (headers.get("Content-Type") or "").lower()
-        if ctype.startswith("image/") or body.startswith((b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF")):
-            final_parts = parse.urlsplit(final)
-            image_root = re.split(r"/images/", final_parts.path, maxsplit=1, flags=re.I)[0] + "/images/"
-            root = parse.urlunsplit(("https", final_parts.netloc, image_root, "", ""))
-            return root, final
-    return None
-
-
-def discover_booru_source(raw: str, progress: Callable[[str], None] | None = None) -> dict[str, Any]:
-    """Validate a generic booru and return a config-ready source definition.
-
-    ``progress`` is an optional callable used by the UI source manager to expose
-    the current validation phase without coupling this module to HTTP handlers.
-    """
-    listing_url, origin = normalize_booru_input(raw)
-    source_parts = parse.urlsplit(listing_url)
-    host = (source_parts.hostname or "").casefold().rstrip(".")
-    _host_is_public(host)
-    if progress:
-        progress("Checking listing…")
-    _headers, body, _final = _probe_request(
-        listing_url,
-        origin,
-        "text/html,application/xhtml+xml;q=0.9,*/*;q=0.2",
-        BOORU_PROBE_MAX_HTML,
-        same_host=host,
-    )
-    text = body.decode("utf-8", "replace")
-    parser = _ProbeListingParser()
-    parser.feed(text)
-    ids: list[tuple[int, str]] = []
-    seen_ids: set[int] = set()
-    for pid, thumb in parser.posts:
-        if pid > 0 and pid not in seen_ids:
-            ids.append((pid, thumb))
-            seen_ids.add(pid)
-    # First try a real thumbnail directly. This is faster and supports themes whose
-    # post page hides the original image behind JavaScript or unusual markup.
-    for pid, thumb in ids[:BOORU_PROBE_POST_ATTEMPTS]:
-        if not thumb:
-            continue
-        if progress:
-            progress(f"Testing post {pid} thumbnail…")
-        thumb_result = _probe_thumb_candidate(thumb, pid, host)
-        if thumb_result:
-            image_root, image_final = thumb_result
-            key = re.sub(r"[^a-z0-9_-]+", "_", host.removeprefix("www.")).strip("_") or "booru"
-            alias = _source_alias_from_title(text, key)
-            post_url = parse.urlunsplit(
-                (
-                    source_parts.scheme,
-                    source_parts.netloc,
-                    source_parts.path,
-                    parse.urlencode({"page": "post", "s": "view", "id": str(pid)}),
-                    "",
-                )
-            )
-            return {
-                "key": key[:32],
-                "alias": alias[:80],
-                "source_url": listing_url,
-                "source_img_path": image_root,
-                "validated_post": post_url,
-                "validated_image": image_final,
-            }
-
-    fallback_ids = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 50, 100, 250, 500, 1000, 2500, 5000)
-    for pid in fallback_ids:
-        if pid not in seen_ids:
-            ids.append((pid, ""))
-            seen_ids.add(pid)
-        if len(ids) >= BOORU_PROBE_POST_ATTEMPTS * 2:
-            break
-    last_error = "no compatible post could be validated"
-    seen_post_urls = set()
-    for pid, _thumb in ids[: BOORU_PROBE_POST_ATTEMPTS * 2]:
-        post_url = parse.urlunsplit(
-            (
-                source_parts.scheme,
-                source_parts.netloc,
-                source_parts.path,
-                parse.urlencode({"page": "post", "s": "view", "id": str(pid)}),
-                "",
-            )
-        )
-        if post_url in seen_post_urls:
-            continue
-        seen_post_urls.add(post_url)
-        try:
-            if progress:
-                progress(f"Checking post {pid}…")
-            _ph, post_body, post_final = _probe_request(
-                post_url,
-                origin,
-                "text/html,application/xhtml+xml;q=0.9,*/*;q=0.2",
-                BOORU_PROBE_MAX_HTML,
-                same_host=host,
-            )
-            post_text = post_body.decode("utf-8", "replace")
-            image = None
-            for pattern in _BOORU_IMAGE_PATTERNS:
-                match = pattern.search(post_text)
-                if match:
-                    image = html.unescape(match.group(1)).replace("\\/", "/")
-                    break
-            if not image:
-                last_error = f"post {pid} has no compatible main image"
-                continue
-            image = parse.urljoin(post_final, image)
-            image_parts = parse.urlsplit(image)
-            image_host = (image_parts.hostname or "").casefold().rstrip(".")
-            if image_parts.scheme != "https" or not image_host:
-                last_error = "main image is not an HTTPS resource"
-                continue
-            _host_is_public(image_host)
-            if progress:
-                progress(f"Checking image from post {pid}…")
-            _ih, image_body, image_final = _probe_request(
-                image,
-                post_final,
-                "image/avif,image/webp,image/apng,image/svg+xml,image/*;q=0.9,*/*;q=0.2",
-                BOORU_PROBE_MAX_IMAGE,
-                same_host=image_host,
-            )
-            content_type = (_ih.get("Content-Type") or "").lower()
-            if not (
-                content_type.startswith("image/")
-                or image_body.startswith((b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"RIFF"))
-            ):
-                last_error = "main image did not return an image"
-                continue
-            root_info = _image_root(image_final, host)
-            if not root_info:
-                # Permit source-owned CDN subdomains while retaining a strict same-site boundary.
-                final_parts = parse.urlsplit(image_final)
-                final_host = (final_parts.hostname or "").casefold().rstrip(".")
-                if not _host_matches_source(final_host, host):
-                    last_error = "main image host is outside the source domain"
-                    continue
-                match = re.search(r"/images/", final_parts.path, re.I)
-                if not match:
-                    last_error = "main image does not expose the expected /images/ path"
-                    continue
-                image_root = parse.urlunsplit(
-                    ("https", final_parts.netloc, final_parts.path[: match.end()], "", "")
-                )
-            else:
-                image_root, _ = root_info
-            key = re.sub(r"[^a-z0-9_-]+", "_", host.removeprefix("www.")).strip("_") or "booru"
-            alias = _source_alias_from_title(post_text or text, key)
-            return {
-                "key": key[:32],
-                "alias": alias[:80],
-                "source_url": listing_url,
-                "source_img_path": image_root,
-                "validated_post": post_url,
-                "validated_image": image_final,
-            }
-        except ValueError as exc:
-            last_error = str(exc)
-    raise ValueError(f"Booru validation failed: {last_error}")
-
-
-def ensure_source_config(path: Path, example: Path) -> bool:
-    """Create sources.json from the example on first run, readable only by the owner."""
-    if path.exists():
-        return False
-    data = example.read_bytes()
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(descriptor, "wb") as handle:
-        handle.write(data)
-    return True
-
-
-def backup_source_config(path: Path) -> Path:
-    """Create a timestamped backup before a UI-managed source mutation."""
-    stamp = time.strftime("%Y%m%d-%H%M%S")
-    out = path.with_name(f"{path.name}.backup-{stamp}")
-    counter = 2
-    while out.exists():
-        out = path.with_name(f"{path.name}.backup-{stamp}-{counter}")
-        counter += 1
-    import shutil
-
-    shutil.copy2(path, out)
-    return out
-
-
-def write_source_config(path: Path, data: dict[str, Any]) -> None:
-    """Atomically write validated source configuration and retain Local first."""
-    if not isinstance(data, dict):
-        raise ValueError("sources.json must contain an object of source definitions")
-    local = data.get("local")
-    remote = sorted(
-        ((str(k), v) for k, v in data.items() if str(k).lower() != "local"), key=lambda kv: kv[0].casefold()
-    )
-    ordered = {}
-    if local is not None:
-        ordered["local"] = local
-    ordered.update(remote)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(ordered, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    # Parse before replacing; preserve restrictive mode when credentials are present.
-    json.loads(tmp.read_text(encoding="utf-8"))
-    tmp.replace(path)
-
-
-def _repair_windows_local_json(text: str) -> str:
-    """Repair unescaped Windows backslashes only in Local config string fields.
-
-    JSON requires backslashes inside strings to be escaped. Windows users commonly
-    paste a raw drive-letter path into sources.json without JSON escaping. That is
-    invalid JSON and previously prevented the entire application from importing.
-    This narrow repair touches only the
-    ``local_path`` and ``local_password`` fields and leaves remote source data
-    untouched.
-    """
-    pattern = re.compile(r'("(?:local_path|local_password)"\s*:\s*")((?:\\.|[^"\\])*)(")', re.IGNORECASE)
-
-    def repl(match: re.Match[str]) -> str:
-        value = match.group(2)
-        repaired: list[str] = []
-        index = 0
-        while index < len(value):
-            char = value[index]
-            if char == "\\":
-                if index + 1 < len(value) and value[index + 1] == "\\":
-                    repaired.append("\\\\")
-                    index += 2
-                else:
-                    repaired.append("\\\\")
-                    index += 1
-            else:
-                repaired.append(char)
-                index += 1
-        return match.group(1) + "".join(repaired) + match.group(3)
-
-    return pattern.sub(repl, text)
-
-
-def load_source_config(path: Path) -> dict[str, Any]:
-    """Read sources.json, tolerating the common Windows unescaped-path mistake."""
-    text = path.read_text(encoding="utf-8")
-    try:
-        raw = json.loads(text)
-    except json.JSONDecodeError as error:
-        repaired_text = _repair_windows_local_json(text)
-        if repaired_text == text:
-            raise ValueError(
-                f"Invalid sources.json at line {error.lineno}, column {error.colno}: {error.msg}. "
-                "Windows paths must be valid JSON strings (for example C:\\\\Users\\Name, "
-                "or use forward slashes)."
-            ) from error
-        try:
-            raw = json.loads(repaired_text)
-        except json.JSONDecodeError:
-            raise ValueError(
-                f"Invalid sources.json at line {error.lineno}, column {error.colno}: {error.msg}. "
-                "Could not safely repair the Local configuration."
-            ) from error
-        try:
-            path.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        except OSError:
-            # The in-memory repaired configuration is still usable for this run.
-            pass
-    if not isinstance(raw, dict):
-        raise ValueError("sources.json must contain an object of source definitions")
-    return raw
 
 
 def load_source_definitions(path: Path) -> dict[str, SourceDefinition]:
@@ -1062,7 +541,7 @@ class ListingParser(HTMLParser):
     @staticmethod
     def _mime_for_candidate(url: str) -> str | None:
         ext = Path(parse.urlsplit(url).path).suffix.lower()
-        return mimetypes.guess_type("x" + ext)[0]
+        return type_for_name("x" + ext)
 
     def _finish_thumb(self) -> None:
         anchor = self._thumb_anchor or {}
@@ -1196,10 +675,10 @@ class DapiParser:
     def parse(self, body: bytes) -> tuple[list[ListingItem], int | None]:
         # Prefer JSON when the endpoint returns it, but retain XML compatibility
         # because standard Booru DAPI implementations commonly default to XML.
+        decoded = body.decode("utf-8", "replace")
         try:
-            decoded = body.decode("utf-8", "replace")
             raw = json.loads(decoded)
-        except (UnicodeDecodeError, json.JSONDecodeError):
+        except (json.JSONDecodeError, RecursionError):
             raw = None
         if raw is not None:
             if isinstance(raw, list):
@@ -1220,8 +699,11 @@ class DapiParser:
                     if isinstance(record, dict):
                         self._append_post({str(k).lower(): str(v or "") for k, v in record.items()})
                 return self.items, self.count
+        # Parsed as text, so the document cannot choose an encoding that hides a DTD.
+        if "<!DOCTYPE" in decoded:
+            raise SourceError("Source DAPI response contains a document type, which is not allowed.")
         try:
-            root = ET.fromstring(body)  # noqa: S314 - the bundled expat limits entity expansion
+            root = ET.fromstring(decoded)  # noqa: S314 - DTDs and entities are refused above
         except ET.ParseError as exc:
             raise SourceError(f"Source DAPI response could not be parsed: {exc}") from exc
         if root.tag.lower().split("}")[-1] != "posts":
@@ -1273,25 +755,14 @@ class _PendingListing:
         return self.result
 
 
-class _AllowedRedirectHandler(request.HTTPRedirectHandler):
-    def __init__(self, source: SourceDefinition):
-        super().__init__()
-        self.source = source
-
-    def redirect_request(
-        self, req: request.Request, fp: Any, code: int, msg: str, headers: Any, newurl: str
-    ) -> request.Request | None:
-        normalized = normalize_url(newurl)
-        if not self.source.is_allowed_media(normalized):
-            raise error.HTTPError(req.full_url, code, "Redirect outside allowed media host", headers, None)
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
-
-
 class SourceClient:
     """Rate-limited, cached, stampede-safe client for one configured source."""
 
-    def __init__(self, source: SourceDefinition, min_interval: float = 0.65) -> None:
+    def __init__(
+        self, source: SourceDefinition, min_interval: float = 0.65, outbound: OutboundClient | None = None
+    ) -> None:
         self.definition = source
+        self.outbound = outbound or OutboundClient()
         requested_interval = max(0.0, float(min_interval))
         self.min_interval = max(
             requested_interval, KEYED_API_MIN_INTERVAL if self.definition.api_requires_key else 0.0
@@ -1303,7 +774,6 @@ class SourceClient:
         self._pending_listings: dict[str, _PendingListing] = {}
         self._cache_sweeper: threading.Timer | None = None
         self._closed = False
-        self.debug = False
         self._active_outbound = threading.Event()
         self._page_size = LISTING_PAGE_SIZE
         self._download_lock = threading.RLock()
@@ -1483,56 +953,42 @@ class SourceClient:
             self._trim_cache_locked()
             self._schedule_cache_sweeper_locked()
 
+    def _trusts_page(self, url: str) -> bool:
+        """Pages may redirect only within the source's own site."""
+        host = (parse.urlsplit(url).hostname or "").casefold().rstrip(".")
+        return host == self.definition.api_host_name or self.definition.trusts_host(host)
+
     def _get(self, url: str, timeout: float, dapi: bool = False) -> bytes:
         with self._request_lock:
             wait = self.min_interval - (time.monotonic() - self._last_request)
             if wait > 0:
                 time.sleep(wait)
-            if self.debug:
-                print(f"[{self.source_id}] GET {url}")
-            req = request.Request(  # noqa: S310 - the URL is checked to be HTTPS
-                url,
-                headers={
-                    "User-Agent": USER_AGENT,
-                    "Accept": (
-                        "application/xml,text/xml;q=0.9,application/json;q=0.8,*/*;q=0.7"
-                        if dapi
-                        else "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8"
-                    ),
-                    "Accept-Encoding": "gzip, deflate",
-                    "Accept-Language": "en-US,en;q=0.8",
-                    "Referer": self.definition.referer_url,
-                },
-            )
             self._last_request = time.monotonic()
+        log.debug("[%s] GET %s", self.source_id, url.split("?", 1)[0])
+        headers = {
+            "User-Agent": USER_AGENT,
+            "Accept": (
+                "application/xml,text/xml;q=0.9,application/json;q=0.8,*/*;q=0.7"
+                if dapi
+                else "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+            ),
+            "Accept-Encoding": "gzip, deflate",
+            "Accept-Language": "en-US,en;q=0.8",
+            "Referer": self.definition.referer_url,
+        }
         self._active_outbound.set()
         try:
-            with request.urlopen(req, timeout=timeout) as response:  # noqa: S310 - the URL is checked to be HTTPS
-                status = getattr(response, "status", None)
-                if status is not None and not 200 <= int(status) < 300:
-                    raise SourceError(f"Source returned HTTP {status}.")
-                body: bytes = response.read()
-                encoding = (response.headers.get("Content-Encoding") or "").lower().strip()
-                if encoding == "gzip":
-                    import gzip
-
-                    body = gzip.decompress(body)
-                elif encoding == "deflate":
-                    import zlib
-
-                    body = zlib.decompress(body)
-                elif encoding:
-                    raise SourceError(f"Unsupported Content-Encoding: {encoding}")
-                if self.debug:
-                    print(f"[{self.source_id}] <- {status or 200} {len(body)} bytes")
-        except error.HTTPError as exc:
-            raise SourceError(f"Source returned HTTP {exc.code}.") from exc
-        except (error.URLError, TimeoutError, OSError) as exc:
+            with self.outbound.open(
+                url, headers=headers, allow=self._trusts_page, max_bytes=MAX_PAGE_BYTES, idle_timeout=timeout
+            ) as response:
+                if not 200 <= response.status < 300:
+                    raise SourceError(f"Source returned HTTP {response.status}.")
+                body = response.read_decoded(MAX_PAGE_BYTES)
+        except OutboundError as exc:
             raise SourceError(str(exc)) from exc
         finally:
             self._active_outbound.clear()
-        if len(body) > 8 * 1024 * 1024:
-            raise SourceError("Source page was unexpectedly large.")
+        log.debug("[%s] <- %d bytes", self.source_id, len(body))
         return body
 
     def _api_credentials(self) -> tuple[str, str] | None:
@@ -1560,18 +1016,12 @@ class SourceClient:
             user_id, api_key = credentials
             separator = "&" if "?" in url else "?"
             url = f"{url}{separator}user_id={parse.quote(user_id)}&api_key={parse.quote(api_key)}"
-        if self.debug:
-            safe_url = re.sub(r"([&?](?:user_id|api_key))=[^&]*", r"\1=***", url)
-            print(f"[{self.source_id}] DAPI {safe_url}")
         body = self._get(url, LISTING_TIMEOUT, dapi=True)
         if not body.strip():
-            if self.debug:
-                print(f"[{self.source_id}] DAPI empty response")
             return ([], None, True, False)
         parser = DapiParser(self.definition)
         items, total_count = parser.parse(body)
-        if self.debug:
-            print(f"[{self.source_id}] DAPI parsed={len(items)} count={total_count}")
+        log.debug("[%s] %d posts, count %s", self.source_id, len(items), total_count)
         if not items:
             return ([], None, True, False)
         with self._lock:
@@ -1616,8 +1066,6 @@ class SourceClient:
         key = self._canonical_listing_key(normalized_tags, normalized_pid)
         cached = self._cache_get(key)
         if cached is not None:
-            if self.debug:
-                print(f"[{self.source_id}] CACHE {key[:12]}")
             return cached
         with self._lock:
             if self._closed:
@@ -1658,81 +1106,62 @@ class SourceClient:
     def is_busy(self) -> bool:
         return self._active_outbound.is_set()
 
-    def open_media(self, url: str, timeout: float = LISTING_TIMEOUT) -> Any:
-        """Open one allow-listed remote media object for no-store browser streaming."""
-        if not self.definition.is_allowed_media(url):
+    def open_media(self, url: str, *, thumbnail: bool = False, byte_range: str = "") -> OutboundResponse:
+        """Open a picture or video of this source for streaming."""
+        allowed = self.definition.is_allowed_thumbnail if thumbnail else self.definition.is_allowed_media
+        if not allowed(url):
             raise SourceError("Media URL is not allowed for this source.")
-        req = request.Request(  # noqa: S310 - the URL is checked to be HTTPS
-            url,
-            headers={
-                "User-Agent": USER_AGENT,
-                "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,video/*;q=0.8,*/*;q=0.5",
-                "Referer": self.definition.referer_url,
-                "Connection": "keep-alive",
-            },
-        )
-        opener = request.build_opener(_AllowedRedirectHandler(self.definition))
-        self._active_outbound.set()
+        headers = {
+            "User-Agent": USER_AGENT,
+            "Accept": "image/avif,image/webp,image/*,video/*;q=0.8,*/*;q=0.5",
+            "Accept-Encoding": "identity",
+            "Referer": self.definition.origin_referer_url,
+        }
+        if byte_range:
+            headers["Range"] = byte_range
         try:
-            response = opener.open(req, timeout=timeout)
-        except error.HTTPError as exc:
-            raise SourceError(f"Remote media returned HTTP {exc.code}.") from exc
-        except (error.URLError, TimeoutError, OSError) as exc:
+            response = self.outbound.open(
+                url,
+                headers=headers,
+                allow=allowed,
+                max_bytes=MAX_MEDIA_BYTES,
+                idle_timeout=20.0,
+                total_timeout=3600.0,
+            )
+        except OutboundError as exc:
             raise SourceError(str(exc)) from exc
-        finally:
-            self._active_outbound.clear()
-        if not self.definition.is_allowed_media(response.geturl()):
+        problem = ""
+        if response.status not in ({200, 206, 416} if byte_range else {200}):
+            problem = f"The source returned HTTP {response.status}."
+        elif (response.headers.get("Content-Encoding") or "identity").strip().lower() != "identity":
+            problem = "The source sent compressed media."
+        elif response.status != 416 and safe_media_type(response.media_type, response.url) is None:
+            problem = "The source did not send a supported picture or video."
+        if problem:
             response.close()
-            raise SourceError("Remote media redirected to an unapproved URL.")
+            raise SourceError(problem)
         return response
 
-    def open_download(self, url: str, timeout: float = 45.0) -> Any:
-        """Open one explicitly requested, allow-listed CDN object for streaming."""
-        if not self.definition.is_allowed_media(url):
-            raise SourceError("Download URL is not allowed for this source.")
+    def open_download(self, url: str) -> OutboundResponse:
+        """Like open_media, but at most about five new downloads per second."""
         with self._download_lock:
             wait = 0.18 - (time.monotonic() - self._last_download_request)
             if wait > 0:
                 time.sleep(wait)
             self._last_download_request = time.monotonic()
-        req = request.Request(  # noqa: S310 - the URL is checked to be HTTPS
-            url,
-            headers={
-                "User-Agent": USER_AGENT,
-                "Accept": "*/*",
-                "Referer": self.definition.origin_referer_url,
-                "Connection": "keep-alive",
-            },
-        )
-        opener = request.build_opener(_AllowedRedirectHandler(self.definition))
-        self._active_outbound.set()
-        try:
-            response = opener.open(req, timeout=timeout)
-        except error.HTTPError as exc:
-            raise SourceError(f"Remote download returned HTTP {exc.code}.") from exc
-        except (error.URLError, TimeoutError, OSError) as exc:
-            raise SourceError(str(exc)) from exc
-        finally:
-            self._active_outbound.clear()
-        if not self.definition.is_allowed_media(response.geturl()):
-            response.close()
-            raise SourceError("Remote download redirected to an unapproved URL.")
-        length = response.headers.get("Content-Length")
-        try:
-            if length and int(length) > 2 * 1024 * 1024 * 1024:
-                response.close()
-                raise SourceError("Remote download is too large.")
-        except ValueError:
-            pass
-        return response
+        return self.open_media(url)
 
 
 class SourceRegistry:
     """Own all configured remote clients and support safe in-process reloads."""
 
     def __init__(
-        self, definitions: dict[str, SourceDefinition] | None = None, min_interval: float = 0.65
+        self,
+        definitions: dict[str, SourceDefinition] | None = None,
+        min_interval: float = 0.65,
+        outbound: OutboundClient | None = None,
     ) -> None:
+        self.outbound = outbound or OutboundClient()
         all_definitions = definitions or {}
         self._lock = threading.RLock()
         self.min_interval = float(min_interval)
@@ -1740,7 +1169,7 @@ class SourceRegistry:
             source_id: definition for source_id, definition in all_definitions.items() if definition.enabled
         }
         self.clients = {
-            source_id: SourceClient(definition, min_interval=min_interval)
+            source_id: SourceClient(definition, min_interval, self.outbound)
             for source_id, definition in self.definitions.items()
         }
 
@@ -1770,7 +1199,7 @@ class SourceRegistry:
                     old_client = self.clients.pop(source_id, None)
                     if old_client is not None:
                         old_client.close()
-                    self.clients[source_id] = SourceClient(definition, min_interval=self.min_interval)
+                    self.clients[source_id] = SourceClient(definition, self.min_interval, self.outbound)
             self.definitions.clear()
             self.definitions.update(new_defs)
             return self.public_sources()

@@ -1,7 +1,6 @@
 {
   "local": {
     "alias": "Local Files",
-    "local_path": "",
-    "local_password": ""
+    "local_path": ""
   }
 }

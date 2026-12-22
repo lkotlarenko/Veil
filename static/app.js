@@ -1,9 +1,8 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
-(() => {
-'use strict';
+import { apiFetch, ensureSession, onNewLogin } from './session.js';
 
-const API = (window.VEIL_MEDIA_API_BASE || '').replace(/\/$/, '');
+(() => {
 const $ = id => document.getElementById(id);
 const tagsInput = $('tag-entry');
 const tagChips = $('tag-chips');
@@ -76,7 +75,7 @@ const STORAGE_PREFIX = 'veil';
 const SOURCE_PINS_KEY = 'veil.source-pins.v1';
 const SOURCE_PIN_LIMIT = 100;
 const REMOTE_SOURCES = new Map();
-let LOCAL_SOURCE = { id: 'local', name: 'Local', aliases: ['local'], source_url: '', enabled: false, password_required: true };
+let LOCAL_SOURCE = { id: 'local', name: 'Local', aliases: ['local'], source_url: '', enabled: false };
 let bootstrapPromise = null;
 let sourceMutationBusy = false;
 let sourceAddPollTimer = null;
@@ -85,7 +84,7 @@ let sourceToRemove = null;
 let removeSourceHoldRaf = 0, removeSourceHoldStart = 0, removeSourcePointerId = null, removeSourceStartX = 0, removeSourceStartY = 0;
 
 const state = {
-  token: '', items: [], index: -1, generation: 0, source: null,
+  ready: false, items: [], index: -1, generation: 0, source: null,
   loading: false, localIndexing: false, localHasMore: false, mediaLoadTimer: null, exhausted: false, error: null, estimatedTotal: null, savedMode: false, savedReturn: null, savedMasterItems: [],
   searchBusy: false, externalBusy: false, activeFrame: 0, activeVideo: -1, refreshBusy: false, statusText: '', statusType: '', statusUntil: 0, statusTimer: null,
   searchTags: [], avoidTags: [], editingTagOriginal: null, lastOnlineTags: [], touchTimer: null, longPress: false, uiTimer: null,
@@ -193,17 +192,10 @@ function bindFullscreenSync() {
   return removeFullscreenSync;
 }
 
-function api(path) { return `${API}${path}`; }
-function localUrl(path) { return path ? api(path) : ''; }
-function decorateLocalItems(items) {
-  return (Array.isArray(items) ? items : []).map(item => {
-    const out = { ...item };
-    if (out.source === 'local') {
-      if (typeof out.url === 'string') out.url = localUrl(out.url);
-      if (typeof out.download_url === 'string') out.download_url = localUrl(out.download_url);
-    }
-    return out;
-  });
+/** Return the address the browser loads media from. Remote media always goes through Veil. */
+function mediaSrc(url, kind = '') {
+  if (url.startsWith('/api/')) return url;
+  return `/api/media?source=${encodeURIComponent(state.source || '')}${kind ? `&kind=${kind}` : ''}&url=${encodeURIComponent(url)}`;
 }
 function normTags(raw) {
   return raw.split(/[,;\n]+/).map(x => x.trim().toLowerCase().replace(/-/g, '_').replace(/\s+/g, '_'))
@@ -506,6 +498,12 @@ function migrateLegacyStorage() {
   } catch {}
 }
 migrateLegacyStorage();
+/** window.open() with "noopener" never tells whether it worked, so use a link. */
+function openInNewTab(url) {
+  const link = document.createElement('a');
+  link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+  link.click();
+}
 function resolveSourceToken(value) {
   const token = String(value || '').trim().toLowerCase();
   if (!token) return null;
@@ -579,8 +577,7 @@ function renderSourceOptions(filter = '') {
     const openSource = () => {
       const target = String(item.source_url || '').trim();
       if (!/^https:\/\//i.test(target)) { setSourceError('Source does not expose a safe web URL.'); return; }
-      const opened = window.open(target, '_blank', 'noopener,noreferrer');
-      if (!opened) setSourceError('Browser blocked the new tab.');
+      openInNewTab(target);
     };
 
     button.addEventListener('contextmenu', event => {
@@ -716,7 +713,7 @@ function applySourceList(definitions) {
 async function pollSourceAddJob(initialResults = []) {
   if (!sourceAddJobId) return;
   try {
-    const response = await fetch(api(`/api/sources/add/status?id=${encodeURIComponent(sourceAddJobId)}`), {credentials:'same-origin', headers:{'X-Veil-Media-Token':state.token}, cache:'no-store'});
+    const response = await apiFetch(`/api/sources/add/status?id=${encodeURIComponent(sourceAddJobId)}`);
     const data = await response.json().catch(()=>({}));
     if (!response.ok) throw new Error(data.error || `Could not read source-add progress (${response.status}).`);
     showSourceMutationResults(mergeSourceMutationResults(initialResults, data.results));
@@ -756,7 +753,7 @@ async function submitAddBooru() {
   showSourceMutationResults([...parsed.results, ...parsed.valid.map(url => ({status:'queued', url, message:'Queued for validation…'}))]);
   try {
     await ensureBootstrapToken();
-    const response = await fetch(api('/api/sources/add'), {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','X-Veil-Media-Token':state.token}, body:JSON.stringify({urls:parsed.valid}), cache:'no-store'});
+    const response = await apiFetch('/api/sources/add', {urls:parsed.valid});
     const data = await response.json().catch(()=>({}));
     if (!response.ok) throw new Error(data.error || `Could not start booru validation (${response.status}).`);
     showSourceMutationResults(mergeSourceMutationResults(parsed.results, data.results));
@@ -782,7 +779,7 @@ function openRemoveSourceDialog(item) {
   sourceToRemove = {id:item.id, alias:item.alias || item.name || item.id};
   $('remove-source-name').textContent = sourceToRemove.alias;
   $('remove-source-dialog').hidden = false; resetRemoveSourceHold();
-  $('remove-source-hold').textContent = 'Hold to remove · 5s';
+  $('remove-source-hold').textContent = 'Hold to remove · 5s'; $('remove-source-hold').disabled = false;
 }
 function beginRemoveSourceHold(event) {
   resetRemoveSourceHold(); const btn=$('remove-source-hold'); if (!btn || !sourceToRemove) return;
@@ -807,13 +804,13 @@ async function confirmRemoveSource() {
   sourceMutationBusy = true; $('remove-source-hold').disabled = true;
   try {
     await ensureBootstrapToken();
-    const response = await fetch(api('/api/sources/remove'), {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','X-Veil-Media-Token':state.token}, body:JSON.stringify({id:target.id}), cache:'no-store'});
+    const response = await apiFetch('/api/sources/remove', {id:target.id});
     const data = await response.json().catch(()=>({}));
     if (!response.ok || !data.ok) throw new Error(data.error || `Could not remove source (${response.status}).`);
     REMOTE_SOURCES.clear(); for (const def of Array.isArray(data.sources)?data.sources:[]) if (def?.id && def.enabled !== false) REMOTE_SOURCES.set(def.id, def);
     closeRemoveSourceDialog(); renderSourceOptions(sourceEntry.value); setSourceError(`Removed ${target.alias}.`);
-  } catch(err) { setSourceError(err.message || 'Could not remove source.'); $('remove-source-hold').disabled=false; }
-  finally { sourceMutationBusy=false; }
+  } catch(err) { closeRemoveSourceDialog(); setSourceError(err.message || 'Could not remove source.'); }
+  finally { sourceMutationBusy=false; $('remove-source-hold').disabled=false; }
 }
 
 function showLanding() {
@@ -875,20 +872,18 @@ async function selectSource(value) {
   setSourceError('');
   if (sourceId === 'local') {
     if (!LOCAL_SOURCE.enabled) {
-      setSourceError('Local Files is not configured. Set local_path and local_password in sources.json (or migrate the legacy files).');
+      setSourceError('Local Files is not configured. Set local_path in sources.json.');
       sourceEntry.focus({ preventScroll: true });
       return false;
     }
     try {
       await ensureBootstrapToken();
-      const unlocked = await authenticateLocal();
-      if (!unlocked) return false;
       state.source = 'local';
       enterSourceView('local');
       loadSourcePreferences('local');
       const data = await startLocalRequest();
       state.generation = data.generation;
-      state.items = decorateLocalItems(data.items);
+      state.items = (Array.isArray(data.items) ? data.items : []);
       state.index = state.items.length ? 0 : -1;
       state.loading = !!data.loading;
       state.localIndexing = !!data.indexing;
@@ -1292,8 +1287,8 @@ function savedMediaKey(item) {
   return `${String(item?.source || state.source || '')}\0${String(item?.url || '')}`;
 }
 function savedMediaProxyUrl(item) {
-  if (!item?.url || !state.token || !item.source || item.source === 'local') return '';
-  return api(`/api/media?source=${encodeURIComponent(item.source)}&url=${encodeURIComponent(item.url)}`);
+  if (!item?.url || !state.ready || !item.source || item.source === 'local') return '';
+  return `/api/media?source=${encodeURIComponent(item.source)}&url=${encodeURIComponent(item.url)}`;
 }
 function canUseCacheStorage() {
   return window.isSecureContext === true && 'caches' in window;
@@ -1404,7 +1399,7 @@ async function cacheSavedMedia(item) {
       }
       const endpoint=savedMediaProxyUrl(item); if(!endpoint && !response) return;
       if (!response) {
-        response=await fetch(endpoint,{headers:{'X-Veil-Media-Token':state.token},credentials:'same-origin',cache:'no-store'});
+        response=await fetch(endpoint,{credentials:'same-origin',cache:'no-store'});
         if(!response.ok) return;
       }
       const length=Number(response.headers.get('Content-Length')||knownSize||0); if(length>SAVED_MEDIA_MAX_ITEM_BYTES) return;
@@ -1454,7 +1449,7 @@ async function warm(item, explicitUrl = item?.url) {
   const entry = { kind: 'video', ready: false, el: null, promise: null, url: explicitUrl };
   const promise = (async () => {
     const v = document.createElement('video');
-    v.preload = 'metadata'; v.volume = globalVideoVolume; v.muted = globalVideoVolume === 0; v.playsInline = true; v.src = explicitUrl;
+    v.preload = 'metadata'; v.volume = globalVideoVolume; v.muted = globalVideoVolume === 0; v.playsInline = true; v.src = mediaSrc(explicitUrl);
     entry.el = v;
     await new Promise((resolve, reject) => {
       v.addEventListener('loadedmetadata', resolve, { once: true });
@@ -1467,6 +1462,14 @@ async function warm(item, explicitUrl = item?.url) {
   return promise;
 }
 async function ensureMediaReady(item) {
+  try { return await loadFirstCandidate(item); } catch (error) {
+    // Media elements do not tell why they failed. It may be an ended session.
+    if (!await ensureSession()) throw error;
+    recoverAfterLogin();
+    return loadFirstCandidate(item);
+  }
+}
+async function loadFirstCandidate(item) {
   let lastError = null;
   for (const url of mediaCandidates(item)) {
     const inferred = inferMimeFromUrl(url);
@@ -1542,7 +1545,7 @@ function prefetchImage(url) {
     };
     image.addEventListener('load', done, { once: true });
     image.addEventListener('error', fail, { once: true });
-    image.src = url;
+    image.src = mediaSrc(url);
   });
   entry.promise = promise;
   imagePrefetchRequests.set(url, { image, promise });
@@ -1594,16 +1597,6 @@ function scheduleImagePrefetch() {
   }
 }
 
-async function fetchProxyImage(url) {
-  if (!state.token || !state.source || state.source === 'local') return null;
-  const endpoint = api(`/api/media?source=${encodeURIComponent(state.source)}&url=${encodeURIComponent(url)}`);
-  const response = await fetch(endpoint, { headers: { 'X-Veil-Media-Token': state.token }, credentials: 'same-origin', cache: 'no-store' });
-  if (!response.ok) throw new Error(`Media proxy failed (${response.status}).`);
-  const blob = await response.blob();
-  if (!blob.size) throw new Error('Media proxy returned an empty object.');
-  return URL.createObjectURL(blob);
-}
-
 function loadImageSource(sourceUrl, cacheKey = sourceUrl, revokeUrl = '') {
   const image = new Image();
   image.decoding = 'async';
@@ -1646,19 +1639,7 @@ async function ensureImageReady(itemOrUrl) {
   }
   const pending = imageReadyRequests.get(url);
   if (pending) return pending;
-  const promise = (async () => {
-    try {
-      const entry = await prefetchImage(url);
-      return entry;
-    } catch (directError) {
-      const blobUrl = await fetchProxyImage(url);
-      try {
-        return await loadImageSource(blobUrl, url, blobUrl);
-      } catch (proxyError) {
-        throw new Error(`${directError.message || 'Image could not be loaded.'} Proxy fallback failed: ${proxyError.message || proxyError}`);
-      }
-    }
-  })();
+  const promise = prefetchImage(url);
   imageReadyRequests.set(url, promise);
   try { return await promise; }
   finally { if (imageReadyRequests.get(url) === promise) imageReadyRequests.delete(url); }
@@ -1878,10 +1859,10 @@ function showBreakHeart() {
   trackUiTimeout(() => heart.remove(), 760);
 }
 async function resolveLocalSaved(records) {
-  if (!state.token || !records.length) return [];
-  const response = await fetch(api('/api/local/resolve-saved'), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Veil-Media-Token': state.token }, body: JSON.stringify({ paths: records.map(x => x.relative).filter(Boolean) }), cache: 'no-store' });
+  if (!state.ready || !records.length) return [];
+  const response = await apiFetch('/api/local/resolve-saved', { paths: records.map(x => x.relative).filter(Boolean) });
   if (!response.ok) throw new Error('Could not load saved local media.');
-  const data = await response.json(); return decorateLocalItems(data.items);
+  const data = await response.json(); return (Array.isArray(data.items) ? data.items : []);
 }
 async function enterSaved() {
   if (state.savedMode) return;
@@ -1916,7 +1897,7 @@ async function enterSaved() {
       state.items = (await resolveLocalSaved(records)).reverse();
     } catch (err) {
       if (String(err.message).includes('Could not load saved local media')) {
-        try { if (await authenticateLocal()) state.items = (await resolveLocalSaved(records)).reverse(); else state.items = []; } catch { state.items = []; }
+        try { state.items = (await resolveLocalSaved(records)).reverse(); } catch { state.items = []; }
       } else { state.items = []; state.error = err.message; }
     }
   } else {
@@ -2250,7 +2231,7 @@ async function renderProgressiveImage(item, img, renderSeq) {
     if (settled || thumbnailShown || !thumbnailUrl) return;
     if (renderSeq !== state.renderSeq || current() !== item) return;
     thumbnailShown = true;
-    img.src = thumbnailUrl;
+    img.src = mediaSrc(thumbnailUrl, 'thumb');
     img.alt = (item.tags || []).join(' ');
     img.classList.add('progressive-thumbnail');
   };
@@ -2311,7 +2292,7 @@ async function renderCurrent() {
       const v = videos[slot];
       v.pause();
       v.removeAttribute('src');
-      v.src = requestedUrl;
+      v.src = mediaSrc(requestedUrl);
       v.volume = globalVideoVolume;
       v.muted = globalVideoVolume === 0;
       v.load();
@@ -2375,63 +2356,8 @@ async function renderCurrent() {
 }
 async function showCurrent() { await renderCurrent(); updateChrome(); }
 
-let localAuthPromise = null;
-async function localSessionActive() {
-  await ensureBootstrapToken();
-  const response = await fetch(api('/api/local/status'), { credentials: 'same-origin', headers: { 'X-Veil-Media-Token': state.token }, cache: 'no-store' });
-  if (response.ok) { const data = await response.json().catch(() => ({})); return !!data.authenticated; }
-  if (response.status === 404) return false;
-  if (response.status === 401 || response.status === 403) return false;
-  throw new Error(`Local status failed (${response.status}).`);
-}
-async function authenticateLocal() {
-  if (await localSessionActive()) return true;
-  if (localAuthPromise) return localAuthPromise;
-  localAuthPromise = new Promise(resolve => {
-    const backdrop = $('password-dialog');
-    const form = $('password-form');
-    const input = $('local-password');
-    const error = $('password-error');
-    const close = $('password-close');
-    const submit = form.querySelector('button[type="submit"]');
-    let done = false;
-    backdrop.hidden = false;
-    error.hidden = true;
-    error.textContent = '';
-    input.value = '';
-    setUIVisible();
-    requestAnimationFrame(() => { input.focus(); });
-    const finish = ok => {
-      if (done) return;
-      done = true;
-      input.value = '';
-      backdrop.hidden = true;
-      resolve(ok);
-    };
-    close.onclick = () => finish(false);
-    backdrop.onclick = event => { if (event.target === backdrop) finish(false); };
-    form.onsubmit = async event => {
-      event.preventDefault();
-      if (done || submit.disabled) return;
-      submit.disabled = true;
-      error.hidden = true;
-      try {
-        const response = await fetch(api('/api/local/auth'), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type':'application/json', 'X-Veil-Media-Token': state.token }, body: JSON.stringify({ password: input.value }), cache: 'no-store' });
-        const data = await response.json().catch(() => ({}));
-        if (response.ok && data.ok) { finish(true); return; }
-        error.textContent = data.error || 'Incorrect password.';
-        error.hidden = false;
-        input.select();
-      } catch {
-        error.textContent = 'Could not reach the local app.';
-        error.hidden = false;
-      } finally { submit.disabled = false; }
-    };
-  }).finally(() => { localAuthPromise = null; });
-  return localAuthPromise;
-}
 async function startLocalRequest() {
-  const response = await fetch(api('/api/search'), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Veil-Media-Token': state.token }, body: JSON.stringify({ source: 'local', tags: '', local_query: '', avoid_tags: '', random_mode: false }), cache: 'no-store' });
+  const response = await apiFetch('/api/search', { source: 'local', tags: '', local_query: '', avoid_tags: '', random_mode: false });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.ok) throw new Error(data.error || `Local search failed (${response.status}).`);
   return data;
@@ -2461,7 +2387,7 @@ function startLocalIndexPolling() {
 }
 
 function stopRemoteIndexPolling(){if(remoteIndexPollTimer){clearTimeout(remoteIndexPollTimer);remoteIndexPollTimer=null;}}
-function startRemoteIndexPolling(){stopRemoteIndexPolling();const tick=async()=>{if(state.savedMode||state.source==='local'||!state.token||!state.loading){remoteIndexPollTimer=null;return;}await refreshState();if(state.loading){remoteIndexPollTimer=setTimeout(tick,700);}else{remoteIndexPollTimer=null;updateChrome();}};remoteIndexPollTimer=setTimeout(tick,250);}
+function startRemoteIndexPolling(){stopRemoteIndexPolling();const tick=async()=>{if(state.savedMode||state.source==='local'||!state.ready||!state.loading){remoteIndexPollTimer=null;return;}await refreshState();if(state.loading){remoteIndexPollTimer=setTimeout(tick,700);}else{remoteIndexPollTimer=null;updateChrome();}};remoteIndexPollTimer=setTimeout(tick,250);}
 
 async function searchLocalFilename(query) {
   stopSlideshow();
@@ -2469,10 +2395,10 @@ async function searchLocalFilename(query) {
   await ensureBootstrapToken();
   stopSlideshow(); state.searchBusy = true; state.savedMode = false; state.loading = true; showSearchLoadingToast(); state.index = -1; setMessage(''); setStatus('Indexing results', 'busy'); setUIVisible(); closePanels();
   try {
-    const response = await fetch(api('/api/local/query'), { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Veil-Media-Token': state.token }, body: JSON.stringify({ query: String(query || '') }), cache: 'no-store' });
+    const response = await apiFetch('/api/local/query', { query: String(query || '') });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.ok) throw new Error(data.error || `Local search failed (${response.status}).`);
-    state.items = decorateLocalItems(data.items); state.index = state.items.length ? 0 : -1; state.source = 'local'; state.generation = data.generation; state.loading = !!data.loading; state.localIndexing = !!data.indexing; state.localHasMore = !!data.local_has_more; state.externalBusy = !!data.external_busy; state.exhausted = !!data.exhausted; state.error = data.error || null; state.estimatedTotal = data.estimated_total ?? null;
+    state.items = (Array.isArray(data.items) ? data.items : []); state.index = state.items.length ? 0 : -1; state.source = 'local'; state.generation = data.generation; state.loading = !!data.loading; state.localIndexing = !!data.indexing; state.localHasMore = !!data.local_has_more; state.externalBusy = !!data.external_busy; state.exhausted = !!data.exhausted; state.error = data.error || null; state.estimatedTotal = data.estimated_total ?? null;
     recordRecentSearch('local', String(query || ''));
     if (!state.items.length && data.exhausted) throw new Error(data.error || 'No matching local media files.');
     if (state.loading) startLocalIndexPolling(); else stopLocalIndexPolling();
@@ -2532,7 +2458,7 @@ function closeSavedDeleteDialog(){resetSavedDeleteHold();$('saved-delete-dialog'
 function finishSavedDelete(){resetSavedDeleteHold();const source=state.source,count=savedList(source).length;storageWrite(sourceStorageKey('saved',source),[]);void clearSavedMediaForSource(source);state.items=[];state.savedMasterItems=[];state.index=-1;state.exhausted=true;state.error=null;closeSavedDeleteDialog();void renderCurrent().then(updateChrome);setStatus(`Deleted ${count} saved items`,'done',2200);}
 function beginSavedDeleteHold(event){resetSavedDeleteHold();const button=$('saved-delete-hold');if(!button)return;savedDeletePointerId=event?.pointerId??null;savedDeleteStartX=event?.clientX??0;savedDeleteStartY=event?.clientY??0;savedDeleteHoldStart=performance.now();button.classList.add('armed');try{if(savedDeletePointerId!==null)button.setPointerCapture?.(savedDeletePointerId);}catch{}const tick=()=>{if(!savedDeleteHoldStart)return;const elapsed=performance.now()-savedDeleteHoldStart;const pct=Math.min(100,(elapsed/SAVED_DELETE_HOLD_MS)*100);const p=$('saved-delete-progress');if(p)p.style.width=`${pct}%`;if(pct>=100){finishSavedDelete();return;}savedDeleteHoldRaf=requestAnimationFrame(tick);};savedDeleteHoldRaf=requestAnimationFrame(tick);}
 async function downloadSavedBundle() {
-  if (!state.savedMode || !state.token || state.searchBusy) return;
+  if (!state.savedMode || !state.ready || state.searchBusy) return;
   const source = state.source;
   const records = savedList(source);
   if (!records.length) { setStatus('No saved media', 'done'); return; }
@@ -2542,11 +2468,7 @@ async function downloadSavedBundle() {
   stopBatchPoll();
   try {
     downloadToast.show(`Preparing batch… 0 / ${records.length}`, { type: 'busy', spinner: true });
-    const response = await fetch(api('/api/batch/create'), {
-      method: 'POST', credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', 'X-Veil-Media-Token': state.token },
-      body: JSON.stringify({ mode: source, records: payload }), cache: 'no-store'
-    });
+    const response = await apiFetch('/api/batch/create', { mode: source, records: payload });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.ok) throw new Error(data.error || `Batch download failed (${response.status}).`);
     await monitorBatch(data.job_id);
@@ -2556,33 +2478,46 @@ async function downloadSavedBundle() {
   }
 }
 
+let runningBatch = '';
+function setRunningBatch(jobId) {
+  runningBatch = jobId;
+  const button = $('saved-bundle-download');
+  button.textContent = jobId ? '× Cancel download' : '↓ All saved';
+  button.setAttribute('aria-label', jobId ? 'Cancel download' : 'Download all saved media');
+  button.title = button.getAttribute('aria-label');
+}
+async function cancelBatch() {
+  const job = runningBatch;
+  try { await apiFetch('/api/batch/cancel', { job }); } catch (err) { setStatus(err.message, 'error'); }
+}
 async function monitorBatch(jobId) {
   stopBatchPoll();
+  setRunningBatch(jobId);
   const tick = async () => {
     try {
-      const response = await fetch(api(`/api/batch/status?job=${encodeURIComponent(jobId)}`), { credentials: 'same-origin', headers: { 'X-Veil-Media-Token': state.token }, cache: 'no-store' });
+      const response = await apiFetch(`/api/batch/status?job=${encodeURIComponent(jobId)}`);
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.ok) throw new Error(data.error || `Batch status failed (${response.status}).`);
       if (data.phase === 'downloading') {
         downloadToast.show(`Downloading items… ${data.completed} / ${data.total}`, { type:'busy', spinner:true });
-      } else if (data.phase === 'zipping') {
-        downloadToast.show('Zipping file…', { type:'busy', spinner:true });
-      } else if (data.phase === 'error') {
+      } else if (data.phase === 'error' || data.phase === 'cancelled') {
         throw new Error(data.error || 'Batch download failed.');
       } else if (data.phase === 'complete') {
-        downloadToast.show('Batch download complete', { type:'done', spinner:false });
+        const first = data.failures?.[0];
+        downloadToast.show(first ? `${data.failed} of ${data.total} files are missing. ${first.name}: ${first.error}` : 'Batch download complete', { type: first ? 'error' : 'done', spinner:false });
+        setRunningBatch('');
         const a = document.createElement('a');
-        a.href = api(`/api/batch/download?job=${encodeURIComponent(jobId)}`);
+        a.href = `/api/batch/download?job=${encodeURIComponent(jobId)}`;
         a.download = data.filename || 'saved-media.zip';
         a.rel = 'noopener'; a.style.display = 'none';
         document.body.appendChild(a); a.click(); a.remove();
         stopBatchPoll();
-        setTimeout(() => downloadToast.dismiss(), 2200);
+        setTimeout(() => downloadToast.dismiss(), first ? 10000 : 2200);
         return;
       }
       batchPollTimer = setTimeout(tick, 1250);
     } catch (err) {
-      stopBatchPoll();
+      stopBatchPoll(); setRunningBatch('');
       downloadToast.show(err.message || 'Batch download failed.', { type:'error', spinner:false });
       setTimeout(() => downloadToast.dismiss(), 3200);
     }
@@ -2607,18 +2542,53 @@ async function randomize() {
     return;
   }
   if (state.source === 'local') {
-    if (!state.token) return; state.searchBusy = true;
-    try { const r = await fetch(api('/api/local/random'), { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json','X-Veil-Media-Token':state.token}, body:'{}', cache:'no-store' }); const d=await r.json().catch(()=>({})); if(!r.ok||!d.ok) throw new Error(d.error||'Random local media failed.'); state.items=decorateLocalItems(d.items); state.index=d.position ?? 0; state.externalBusy=!!d.external_busy; state.estimatedTotal=d.estimated_total ?? state.estimatedTotal; state.loading=!!d.loading; state.localIndexing=!!d.indexing; state.localHasMore=!!d.local_has_more; state.exhausted=!!d.exhausted; if (state.loading) startLocalIndexPolling(); else stopLocalIndexPolling(); await renderCurrent(); updateChrome(); } catch(err){ setStatus(err.message,'error'); } finally { state.searchBusy=false; }
+    if (!state.ready) return; state.searchBusy = true;
+    try { const r = await apiFetch('/api/local/random', {}); const d=await r.json().catch(()=>({})); if(!r.ok||!d.ok) throw new Error(d.error||'Random local media failed.'); state.items=(Array.isArray(d.items) ? d.items : []); state.index=d.position ?? 0; state.externalBusy=!!d.external_busy; state.estimatedTotal=d.estimated_total ?? state.estimatedTotal; state.loading=!!d.loading; state.localIndexing=!!d.indexing; state.localHasMore=!!d.local_has_more; state.exhausted=!!d.exhausted; if (state.loading) startLocalIndexPolling(); else stopLocalIndexPolling(); await renderCurrent(); updateChrome(); } catch(err){ setStatus(err.message,'error'); } finally { state.searchBusy=false; }
     return;
   }
   const tags = searchString(); await startSearch(tags, { remember: true, randomPage: true });
 }
 
+/** Connect once at a time. A failed attempt can be repeated. */
+function connect() {
+  bootstrapPromise ||= bootstrap().finally(() => { bootstrapPromise = null; });
+  return bootstrapPromise;
+}
+async function start() {
+  if (await connect()) showLanding();
+  else { landing.hidden = false; $('topbar').hidden = true; viewer.hidden = true; $('startup-retry').focus(); }
+}
+let recovering = false;
+/** The server forgot this search, because the session ended or Veil was restarted. */
+function recoverAfterLogin() {
+  if (recovering || !state.source) return;
+  recovering = true;
+  const { source, localQuery, savedMode } = state;
+  const tags = state.lastOnlineTags.join(' ');
+  const query = source === 'local' ? localQuery || '' : tags;
+  setTimeout(async () => {
+    try {
+      if (savedMode) {
+        // Saved online items still work. Saved local files need new addresses.
+        if (source !== 'local') return;
+        await startLocalRequest();
+        state.savedMode = false;
+        await enterSaved();
+      } else if (source === 'local') {
+        await selectSource('local');
+        if (query) await searchLocalFilename(query);
+      } else await startSearch(query, { remember: false });
+      setStatus('You are logged in again.', 'done');
+    } catch (error) { setStatus(error.message, 'error'); } finally { recovering = false; }
+  }, 0);
+}
+onNewLogin(recoverAfterLogin);
+$('startup-retry').addEventListener('click', () => { void start(); });
+
 async function ensureBootstrapToken() {
-  if (state.token) return true;
-  if (!bootstrapPromise) bootstrapPromise = bootstrap();
-  const ok = await bootstrapPromise;
-  if (!ok || !state.token) throw new Error('Could not connect to the local app.');
+  if (state.ready) return true;
+  const ok = await connect();
+  if (!ok || !state.ready) throw new Error('Could not connect to the local app.');
   return true;
 }
 
@@ -2635,12 +2605,7 @@ async function startSearch(raw, { remember = true, randomPage = false } = {}) {
   setSearchTags(normTags(input));
   if (remember) recordRecentSearch(state.source, input);
   try {
-    const response = await fetch(api('/api/search'), {
-      method: 'POST', credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', 'X-Veil-Media-Token': state.token },
-      body: JSON.stringify({ source: state.source, tags: input, local_query: '', avoid_tags: currentAvoidTags(true).join(','), random_mode: !!randomPage }),
-      cache: 'no-store'
-    });
+    const response = await apiFetch('/api/search', { source: state.source, tags: input, local_query: '', avoid_tags: currentAvoidTags(true).join(','), random_mode: !!randomPage });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.ok) throw new Error(data.error || `Search failed (${response.status}).`);
     state.generation = data.generation; state.items = Array.isArray(data.items) ? data.items : []; state.index = state.items.length ? 0 : -1;
@@ -2657,12 +2622,12 @@ async function startSearch(raw, { remember = true, randomPage = false } = {}) {
 }
 
 async function refreshState() {
-  if (state.refreshBusy || state.savedMode || !state.token) return null; state.refreshBusy = true;
+  if (state.refreshBusy || state.savedMode || !state.ready) return null; state.refreshBusy = true;
   try {
-    const response = await fetch(api(`/api/state?position=${encodeURIComponent(state.index)}`), { headers: { 'X-Veil-Media-Token': state.token }, credentials: 'same-origin', cache: 'no-store' });
+    const response = await apiFetch(`/api/state?position=${encodeURIComponent(state.index)}`);
     if (!response.ok) throw new Error(`State request failed (${response.status}).`); const data = await response.json();
     if (data.generation !== state.generation || data.source !== state.source) return null;
-    state.items = data.source === 'local' ? decorateLocalItems(data.items) : (Array.isArray(data.items) ? data.items : state.items); state.exhausted = !!data.exhausted; state.loading = !!data.loading; if (data.source === 'local') { state.localIndexing = !!data.indexing; state.localHasMore = !!data.local_has_more; } state.externalBusy = !!data.external_busy; state.error = data.error || null; state.estimatedTotal = data.estimated_total ?? state.estimatedTotal; if(data.source !== 'local') { if(state.loading) startRemoteIndexPolling(); else stopRemoteIndexPolling(); } updateChrome(); return data;
+    state.items = data.source === 'local' ? (Array.isArray(data.items) ? data.items : []) : (Array.isArray(data.items) ? data.items : state.items); state.exhausted = !!data.exhausted; state.loading = !!data.loading; if (data.source === 'local') { state.localIndexing = !!data.indexing; state.localHasMore = !!data.local_has_more; } state.externalBusy = !!data.external_busy; state.error = data.error || null; state.estimatedTotal = data.estimated_total ?? state.estimatedTotal; if(data.source !== 'local') { if(state.loading) startRemoteIndexPolling(); else stopRemoteIndexPolling(); } updateChrome(); return data;
   } catch (err) { setStatus(err.message, 'error'); return null; } finally { state.refreshBusy = false; }
 }
 
@@ -2694,10 +2659,10 @@ async function move(delta) {
 
 async function sendAvoid(refresh = false) {
   persistAvoid();
-  if (!state.token) return;
+  if (!state.ready) return;
   const before=current(); const beforeKey=before ? String(before.id || before.url || '') : '';
   try {
-    const r = await fetch(api('/api/avoid'), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Veil-Media-Token': state.token }, body: JSON.stringify({ tags: currentAvoidTags(false) }), cache: 'no-store' });
+    const r = await apiFetch('/api/avoid', { tags: currentAvoidTags(false) });
     const data = await r.json().catch(() => ({}));
     if (!r.ok || !data.ok) throw new Error(data.error || `Avoid list sync failed (${r.status}).`);
     const snap = data.state;
@@ -2744,11 +2709,10 @@ async function downloadCurrent() {
   }
 
   // When the local app is available, use its narrow allow-listed download endpoint.
-  // This gives the browser a real attachment response without putting ordinary viewing through Python.
-  if (state.token && item.source !== 'local') {
+  if (state.ready && item.source !== 'local') {
     try {
-      const endpoint = api(`/api/download?source=${encodeURIComponent(item.source || state.source)}&url=${encodeURIComponent(item.url)}`);
-      await attemptBlobDownload(endpoint, { 'X-Veil-Media-Token': state.token });
+      const endpoint = `/api/download?source=${encodeURIComponent(item.source || state.source)}&url=${encodeURIComponent(item.url)}`;
+      await attemptBlobDownload(endpoint);
       setStatus('Download started', 'done'); return;
     } catch {}
   }
@@ -2756,18 +2720,11 @@ async function downloadCurrent() {
   // Local files are already same-origin and can use their attachment endpoint.
   if (item.source === 'local' && item.download_url) {
     try {
-      await attemptBlobDownload(localUrl(item.download_url)); setStatus('Download started', 'done'); return;
+      await attemptBlobDownload(item.download_url); setStatus('Download started', 'done'); return;
     } catch {}
   }
 
-  // A separately hosted frontend can still download a CDN object directly when the source grants CORS.
-  try {
-    await attemptBlobDownload(item.url); setStatus('Download started', 'done'); return;
-  } catch {}
-
-  // Do not navigate away from the viewer. Cross-origin sources that deny CORS cannot be
-  // forced to download by JavaScript; browsers require the source server to allow it.
-  setStatus('Source blocked browser download; viewer left unchanged.', 'error');
+  setStatus('The download failed. The viewer was left unchanged.', 'error');
 }
 
 
@@ -2955,11 +2912,7 @@ function openCurrentPostInNewTab() {
     setStatus('Post link unavailable', 'error', 1800);
     return false;
   }
-  const opened = window.open(postUrl, '_blank', 'noopener,noreferrer');
-  if (!opened) {
-    setStatus('Browser blocked the new tab', 'error', 2200);
-    return false;
-  }
+  openInNewTab(postUrl);
   setStatus('Opened post', 'done', 1200);
   return true;
 }
@@ -3063,23 +3016,26 @@ function startSlideshow() {
 
 async function bootstrap() {
   try {
-    const response = await fetch(api('/api/bootstrap'), { cache: 'no-store' });
+    await ensureSession();
+    const response = await apiFetch('/api/bootstrap');
     if (!response.ok) throw new Error(`Veil bootstrap failed (${response.status}).`);
     const data = await response.json();
-    if (!data.token) throw new Error('Veil bootstrap returned no token.');
-    state.token = data.token;
+    state.ready = true;
     REMOTE_SOURCES.clear();
     for (const definition of Array.isArray(data.sources) ? data.sources : []) {
       if (definition?.id && definition.enabled !== false) REMOTE_SOURCES.set(definition.id, definition);
     }
     LOCAL_SOURCE = {
-      id: 'local', alias: data.local?.alias || data.local?.name || 'Local', name: data.local?.alias || data.local?.name || 'Local', aliases: ['local'], source_url: '', enabled: !!data.local?.enabled, password_required: true
+      id: 'local', alias: data.local?.alias || data.local?.name || 'Local', name: data.local?.alias || data.local?.name || 'Local', aliases: ['local'], source_url: '', enabled: !!data.local?.enabled
     };
     renderSourceOptions();
-      return true;
+    setSourceError('');
+    $('startup-retry').hidden = true;
+    return true;
   } catch (err) {
-    state.token = '';
+    state.ready = false;
     setSourceError(err.message || 'Could not connect to Veil.');
+    $('startup-retry').hidden = false;
     return false;
   }
 }
@@ -3089,13 +3045,9 @@ async function returnToLanding() {
   try { screen.orientation?.unlock?.(); } catch {}
   document.body.classList.remove('mobile-fullscreen', 'mobile-landscape-video');
   viewer.classList.remove('mobile-fullscreen');
-  const wasLocal = state.source === 'local';
   stopSlideshow();
   stopLocalIndexPolling();
   closePanels();
-  if (wasLocal && state.token) {
-    try { await fetch(api('/api/local/logout'), { method: 'POST', credentials: 'same-origin', headers: { 'X-Veil-Media-Token': state.token }, keepalive: true }); } catch {}
-  }
   showLanding();
 }
 
@@ -3188,7 +3140,7 @@ $('pinned-searches').addEventListener('click', () => { const p = $('search-panel
 $('mobile-panel-backdrop')?.addEventListener('click', closePanels);
 $('save-pinned-search').addEventListener('click', saveOrTogglePinnedSearch);
 $('favorites-mode').addEventListener('click', () => state.savedMode ? leaveSaved() : enterSaved());
-$('saved-bundle-download')?.addEventListener('click', () => { void downloadSavedBundle(); });
+$('saved-bundle-download')?.addEventListener('click', () => { void (runningBatch ? cancelBatch() : downloadSavedBundle()); });
 $('saved-delete-all')?.addEventListener('click',openSavedDeleteDialog);
 $('saved-delete-cancel')?.addEventListener('click',closeSavedDeleteDialog);
 $('saved-delete-hold')?.addEventListener('pointerdown',e=>{if(e.button===undefined||e.button===0){e.preventDefault();beginSavedDeleteHold(e);}});
@@ -3462,8 +3414,6 @@ window.addEventListener('pagehide', () => {
   transientUiTimers.clear();
   teardownViewerMedia(); toast.dispose(); downloadToast.dispose();
   if (localFilenameResizeObserver) { try { localFilenameResizeObserver.disconnect(); } catch {} localFilenameResizeObserver = null; }
-  if (!state.token || state.source !== 'local') return;
-  try { fetch(api('/api/local/logout'), { method:'POST', credentials:'same-origin', headers:{'X-Veil-Media-Token':state.token}, keepalive:true }); } catch {}
 });
 
 tagsInput.value = '';
@@ -3474,9 +3424,5 @@ for (const v of videos) { v.volume = globalVideoVolume; v.muted = globalVideoVol
 renderSearchChips();
 updateProximity(-1, -1);
 if (isMobileTouchUI()) syncMobileTouchMode(); else setUIVisible();
-void (async () => {
-  const ok = await (bootstrapPromise || (bootstrapPromise = bootstrap()));
-  if (ok) showLanding();
-  else { landing.hidden = false; $('topbar').hidden = true; viewer.hidden = true; }
-})();
+void start();
 })();

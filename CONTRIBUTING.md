@@ -23,7 +23,7 @@ On Windows, activate with `.venv\Scripts\activate`.
 ruff check . && ruff format --check .
 mypy
 pytest
-node --check static/app.js
+for file in static/*.js; do node --input-type=module --check < "$file"; done
 ```
 
 - Start a bug fix with a test that fails.

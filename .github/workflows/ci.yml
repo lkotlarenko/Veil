@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # Only a newer version of the same pull request cancels a run.
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -28,7 +29,7 @@ jobs:
       - run: ruff check --output-format github .
       - run: ruff format --check .
       - run: mypy
-      - run: node --check static/app.js
+      - run: for file in static/*.js; do node --input-type=module --check < "$file"; done
       - run: bash -n run.sh debug.sh doctor.sh install.sh
 
   tests:

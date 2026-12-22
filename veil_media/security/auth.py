@@ -1,0 +1,302 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Owner password, login limits and sessions."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import ipaddress
+import json
+import secrets
+import threading
+import time
+import unicodedata
+from collections import OrderedDict
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Generic, TypeVar
+
+from veil_media.security.files import private_folder, write_private
+
+Clock = Callable[[], float]
+T = TypeVar("T")
+
+MIN_PASSWORD_LENGTH = 8
+MAX_PASSWORD_BYTES = 4096
+SCRYPT = {"n": 2**15, "r": 8, "p": 1}  # About 32 MiB and 0.1 s per guess.
+SETUP_CODE_LIFETIME = 600.0
+_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # No characters that look alike.
+
+
+def _password_bytes(password: str) -> bytes:
+    # Devices may send "é" as one or two characters. Both must match.
+    return unicodedata.normalize("NFC", password).encode("utf-8", "surrogatepass")
+
+
+class OwnerPassword:
+    """Stores the scrypt hash of the single owner password."""
+
+    def __init__(self, folder: Path, *, load: bool = True) -> None:
+        self.path = folder / "auth.json"
+        self._lock = threading.Lock()
+        # Hashing needs much memory, so only one guess is checked at a time.
+        self._hashing = threading.Lock()
+        self._record: dict[str, Any] | None = None
+        if load and self.path.exists():
+            record = json.loads(self.path.read_text(encoding="utf-8"))
+            if not isinstance(record, dict) or not {"n", "r", "p", "salt", "hash"} <= set(record):
+                raise ValueError(f"{self.path.name} is damaged. Start Veil with --set-password.")
+            self._record = record
+
+    @property
+    def is_set(self) -> bool:
+        return self._record is not None
+
+    def _hash(self, password: bytes, salt: bytes, n: int, r: int, p: int) -> bytes:
+        with self._hashing:
+            return hashlib.scrypt(password, salt=salt, n=n, r=r, p=p, maxmem=128 * n * r * 2, dklen=32)
+
+    def set(self, password: str) -> None:
+        salt = secrets.token_bytes(16)
+        digest = self._hash(_password_bytes(password), salt, **SCRYPT)
+        record = {
+            "scheme": "scrypt",
+            **SCRYPT,
+            "salt": base64.b64encode(salt).decode("ascii"),
+            "hash": base64.b64encode(digest).decode("ascii"),
+        }
+        with self._lock:
+            private_folder(self.path.parent)
+            write_private(self.path, (json.dumps(record, indent=2) + "\n").encode("ascii"))
+            self._record = record
+
+    def verify(self, password: str) -> bool:
+        record = self._record
+        candidate = _password_bytes(password)
+        if record is None or len(candidate) > MAX_PASSWORD_BYTES:
+            return False
+        digest = self._hash(
+            candidate, base64.b64decode(record["salt"]), record["n"], record["r"], record["p"]
+        )
+        return hmac.compare_digest(digest, base64.b64decode(record["hash"]))
+
+
+def check_new_password(password: str) -> None:
+    if len(password) < MIN_PASSWORD_LENGTH:
+        raise ValueError(f"Use at least {MIN_PASSWORD_LENGTH} characters.")
+    if len(_password_bytes(password)) > MAX_PASSWORD_BYTES:
+        raise ValueError("The password is too long.")
+
+
+class SetupCode:
+    """A one-time code shown in the terminal. It proves access to the computer."""
+
+    def __init__(self, announce: Callable[[str], None], clock: Clock = time.monotonic) -> None:
+        self._announce = announce
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._code = ""
+        self._expires = 0.0
+
+    def ensure(self) -> None:
+        """Show a new code if there is none or the last one is too old."""
+        with self._lock:
+            if self._code and self._clock() < self._expires:
+                return
+            self._code = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(10))
+            self._expires = self._clock() + SETUP_CODE_LIFETIME
+            self._announce(f"{self._code[:5]}-{self._code[5:]}")
+
+    def redeem(self, value: str) -> bool:
+        """Accept the current code once."""
+        given = "".join(ch for ch in value.upper() if ch.isalnum()).encode("utf-8", "replace")
+        with self._lock:
+            valid = bool(self._code) and self._clock() < self._expires
+            if not hmac.compare_digest(given, self._code.encode("ascii")) or not valid:
+                return False
+            self._code = ""
+            return True
+
+
+def _network(address: str) -> str:
+    """Group IPv6 addresses by network, because one device can have very many."""
+    try:
+        ip = ipaddress.ip_address(address.split("%", 1)[0])
+    except ValueError:
+        return address
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped:
+            return str(ip.ipv4_mapped)
+        if not ip.is_loopback:
+            return str(ipaddress.ip_network((ip, 64), strict=False))
+    return str(ip)
+
+
+class LoginLimiter:
+    """Slows down guessing per address and for everyone together.
+
+    Refused attempts do not count, so waiting always works and nobody can lock
+    the owner out for good. The shared limit does not apply to this computer or
+    to addresses that logged in before.
+    """
+
+    FREE_PER_ADDRESS = 5
+    FREE_IN_TOTAL = 20
+    MAX_ADDRESS_DELAY = 300.0
+    MAX_SHARED_DELAY = 30.0
+    FORGET_AFTER = 1800.0
+    MAX_ADDRESSES = 1024
+
+    def __init__(self, clock: Clock = time.monotonic) -> None:
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._failures: OrderedDict[str, tuple[int, float]] = OrderedDict()
+        self._shared = (0, 0.0)
+        self._known: OrderedDict[str, None] = OrderedDict()
+
+    @staticmethod
+    def _delay(count: int, free: int, maximum: float) -> float:
+        return 0.0 if count < free else min(maximum, 2.0 ** min(count - free + 1, 16))
+
+    def _current(self, entry: tuple[int, float], now: float) -> tuple[int, float]:
+        return (0, 0.0) if now - entry[1] > self.FORGET_AFTER else entry
+
+    def begin(self, address: str) -> float:
+        """Return the seconds to wait, or 0 if one attempt may be made now.
+
+        The attempt counts as failed until ``succeed`` is called, so parallel
+        guesses cannot slip through.
+        """
+        key, now = _network(address), self._clock()
+        with self._lock:
+            count, last = self._current(self._failures.get(key, (0, 0.0)), now)
+            wait = last + self._delay(count, self.FREE_PER_ADDRESS, self.MAX_ADDRESS_DELAY) - now
+            shared_count, shared_last = self._current(self._shared, now)
+            exempt = key in self._known or key in {"127.0.0.1", "::1"}
+            if not exempt:
+                wait = max(
+                    wait,
+                    shared_last + self._delay(shared_count, self.FREE_IN_TOTAL, self.MAX_SHARED_DELAY) - now,
+                )
+            if wait > 0:
+                return wait
+            self._failures[key] = (count + 1, now)
+            self._failures.move_to_end(key)
+            while len(self._failures) > self.MAX_ADDRESSES:
+                self._failures.popitem(last=False)
+            if not exempt:
+                self._shared = (shared_count + 1, now)
+            return 0.0
+
+    def succeed(self, address: str) -> None:
+        key = _network(address)
+        with self._lock:
+            self._failures.pop(key, None)
+            if key not in self._known and key not in {"127.0.0.1", "::1"}:
+                self._shared = (max(0, self._shared[0] - 1), self._shared[1])
+            self._known[key] = None
+            self._known.move_to_end(key)
+            while len(self._known) > 256:
+                self._known.popitem(last=False)
+
+
+@dataclass
+class Session(Generic[T]):
+    """One logged-in browser. ``data`` belongs to the web layer."""
+
+    id: str
+    csrf: str
+    address: str
+    device: str
+    data: T
+    created: float
+    last_seen: float
+    key: str
+    rotated: float
+    next_key: str = ""
+    old_key: str = ""
+    old_until: float = 0.0
+    started_at: float = field(default_factory=time.time)
+
+
+class SessionStore(Generic[T]):
+    """Sessions in memory. Only hashes of the cookies are kept."""
+
+    IDLE_LIMIT = 12 * 3600.0
+    AGE_LIMIT = 7 * 24 * 3600.0
+    ROTATE_AFTER = 3600.0
+    GRACE = 60.0  # Requests that were already on their way may use the old cookie.
+    MAX_SESSIONS = 32
+
+    def __init__(self, new_data: Callable[[], T], clock: Clock = time.monotonic) -> None:
+        self._new_data = new_data
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._sessions: dict[str, Session[T]] = {}
+
+    @staticmethod
+    def _key(token: str) -> str:
+        return hashlib.sha256(token.encode("utf-8", "surrogatepass")).hexdigest()
+
+    def _drop_expired(self, now: float) -> None:
+        for session in list(self._sessions.values()):
+            if now - session.last_seen > self.IDLE_LIMIT or now - session.created > self.AGE_LIMIT:
+                del self._sessions[session.id]
+
+    def create(self, address: str, device: str) -> tuple[str, Session[T]]:
+        token, now = secrets.token_urlsafe(32), self._clock()
+        session = Session(
+            id=secrets.token_hex(8), csrf=secrets.token_urlsafe(32), address=address, device=device,
+            data=self._new_data(), created=now, last_seen=now, key=self._key(token), rotated=now,
+        )  # fmt: skip
+        with self._lock:
+            self._drop_expired(now)
+            while len(self._sessions) >= self.MAX_SESSIONS:
+                del self._sessions[min(self._sessions.values(), key=lambda item: item.last_seen).id]
+            self._sessions[session.id] = session
+        return token, session
+
+    def use(self, token: str) -> tuple[Session[T] | None, str]:
+        """Return the session of a cookie, and a new cookie if it is time to rotate.
+
+        The old cookie keeps working until the browser has shown the new one, so
+        a lost response cannot log anybody out.
+        """
+        if not token:
+            return None, ""
+        key, now = self._key(token), self._clock()
+        with self._lock:
+            self._drop_expired(now)
+            for session in self._sessions.values():
+                if key == session.next_key:
+                    session.old_key, session.old_until = session.key, now + self.GRACE
+                    session.key, session.next_key = key, ""
+                    break
+                if key == session.key or (key == session.old_key and now < session.old_until):
+                    break
+            else:
+                return None, ""
+            session.last_seen = now
+            if key != session.key or now - session.rotated < (
+                self.GRACE if session.next_key else self.ROTATE_AFTER
+            ):
+                return session, ""
+            fresh = secrets.token_urlsafe(32)
+            session.next_key, session.rotated = self._key(fresh), now
+            return session, fresh
+
+    def end(self, session_id: str) -> bool:
+        with self._lock:
+            return self._sessions.pop(session_id, None) is not None
+
+    def end_all(self) -> None:
+        with self._lock:
+            self._sessions.clear()
+
+    def all(self) -> list[Session[T]]:
+        with self._lock:
+            self._drop_expired(self._clock())
+            return sorted(self._sessions.values(), key=lambda session: session.created)
