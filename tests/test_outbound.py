@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from tests.helpers import PUBLIC_IP, Answer, FakeWeb
+from veil_media.security import outbound
 from veil_media.security.outbound import OutboundClient, OutboundError, OutboundResponse, is_public_address
 
 
@@ -254,3 +255,26 @@ def test_certificates_are_checked_against_the_name(
         thread.join(5)
         listener.close()
     assert names == [host]
+
+
+def test_a_waiting_read_can_be_stopped_on_every_system(web: FakeWeb, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows does not wake a waiting read when the connection is shut down."""
+    monkeypatch.setattr(outbound, "_shut_down", lambda _connection: None)
+    monkeypatch.setattr(outbound, "WAKE_INTERVAL", 0.05)
+    release = threading.Event()
+
+    def stall(write: Callable[[bytes], None]) -> None:
+        write(b"start")
+        release.wait(10)
+
+    web.pages["good.example"] = Answer(chunks=stall)
+    try:
+        with fetch(web, "https://good.example/") as response:
+            assert response.read() == b"start"
+            threading.Timer(0.2, response.abort).start()
+            started = time.monotonic()
+            with pytest.raises(OutboundError):
+                response.read()
+            assert time.monotonic() - started < 2
+    finally:
+        release.set()

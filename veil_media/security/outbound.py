@@ -10,19 +10,25 @@ name that later resolves to a private address cannot be used to reach it.
 from __future__ import annotations
 
 import http.client
+import io
 import ipaddress
+import select
 import socket
 import ssl
+import sys
 import threading
 import time
 import zlib
 from collections.abc import Callable, Mapping
 from email.message import Message
 from types import TracebackType
+from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 MAX_REDIRECTS = 5
 CHUNK = 64 * 1024
+# Windows does not wake a waiting read when the connection is shut down, so look regularly.
+WAKE_INTERVAL: float | None = 0.25 if sys.platform == "win32" else None
 REDIRECTS = {301, 302, 303, 307, 308}
 
 _PUBLIC_IPV6 = ipaddress.ip_network("2000::/3")
@@ -71,12 +77,59 @@ def _tls_context() -> ssl.SSLContext:
     return context
 
 
-def _abort(connection: socket.socket) -> None:
+def _shut_down(connection: socket.socket) -> None:
     """Unblock a thread that is waiting for this socket."""
     try:
         socket.socket.shutdown(connection, socket.SHUT_RDWR)
     except OSError:
         pass
+
+
+class _Reader(io.RawIOBase):
+    """Reads from a connection until another thread calls ``abort``."""
+
+    def __init__(self, connection: socket.socket) -> None:
+        self._connection = connection
+        self._aborted = False
+
+    def readable(self) -> bool:
+        return True
+
+    def abort(self) -> None:
+        self._aborted = True
+        _shut_down(self._connection)
+
+    def _wait(self, interval: float) -> None:
+        if isinstance(self._connection, ssl.SSLSocket) and self._connection.pending():
+            return
+        end = time.monotonic() + (self._connection.gettimeout() or 0.0)
+        while not self._aborted:
+            remaining = end - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("The server took too long.")
+            if select.select([self._connection], [], [], min(interval, remaining))[0]:
+                return
+
+    def readinto(self, buffer: Any) -> int:
+        if WAKE_INTERVAL is not None:
+            self._wait(WAKE_INTERVAL)
+        if self._aborted:
+            raise ConnectionAbortedError("The request was stopped.")
+        return self._connection.recv_into(buffer)
+
+
+class _ReaderSocket:
+    """The part of a socket that http.client needs, reading through ``_Reader``."""
+
+    def __init__(self, connection: socket.socket) -> None:
+        self.reader = _Reader(connection)
+        self.sendall = connection.sendall
+
+    def makefile(self, _mode: str) -> io.BufferedReader:
+        return io.BufferedReader(self.reader)
+
+    def close(self) -> None:
+        """OutboundResponse closes the connection itself."""
 
 
 class OutboundResponse:
@@ -87,6 +140,7 @@ class OutboundResponse:
         url: str,
         raw: http.client.HTTPResponse,
         connection: socket.socket,
+        reader: _Reader,
         idle: float,
         deadline: float,
         limit: int,
@@ -96,6 +150,7 @@ class OutboundResponse:
         self.headers: Message = raw.headers
         self._raw = raw
         self._connection = connection
+        self._reader = reader
         self._idle = idle
         self._deadline = deadline
         self._limit = limit
@@ -162,7 +217,7 @@ class OutboundResponse:
 
     def abort(self) -> None:
         """Stop a read that is running in another thread."""
-        _abort(self._connection)
+        self._reader.abort()
 
     def close(self) -> None:
         self._raw.close()
@@ -234,14 +289,15 @@ class OutboundClient:
         try:
             connection = self._tls(plain, host)
             connection.settimeout(idle)
-            timer = threading.Timer(max(0.0, deadline - time.monotonic()), _abort, (connection,))
+            timer = threading.Timer(max(0.0, deadline - time.monotonic()), _shut_down, (connection,))
             timer.daemon = True
             timer.start()
             if isinstance(connection, ssl.SSLSocket):
                 connection.do_handshake()
             client = http.client.HTTPSConnection(host, 443)
             client.auto_open = 0  # Never reconnect to an unchecked address.
-            client.sock = connection
+            wrapper = _ReaderSocket(connection)
+            client.sock = wrapper
             parts = urlsplit(url)
             target = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
             client.request("GET", target, headers={**headers, "Connection": "close"})
@@ -249,7 +305,7 @@ class OutboundClient:
             if time.monotonic() >= deadline:
                 # The timer cut the connection, which looks like the end of the headers.
                 raise TimeoutError("The server took too long.")
-            return OutboundResponse(url, answer, connection, idle, deadline, limit)
+            return OutboundResponse(url, answer, connection, wrapper.reader, idle, deadline, limit)
         except (OSError, ValueError, http.client.HTTPException) as exc:
             connection.close()
             if isinstance(exc, ssl.SSLCertVerificationError):
