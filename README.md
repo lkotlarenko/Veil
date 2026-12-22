@@ -46,7 +46,7 @@ It contains everything Veil needs.
 | System | File | How |
 |---|---|---|
 | Windows 10 and 11 | `…-windows-x64-setup.exe` | Open it and follow the steps |
-| Mac with Apple silicon (M1 or newer) | `…-macos-arm64.dmg` | Open it and drag Veil into Applications |
+| Mac with Apple silicon (M1 or newer), macOS 11 or newer | `…-macos-arm64.dmg` | Open it and drag Veil into Applications |
 | Mac with an Intel processor, macOS 15 or newer | `…-macos-x64.dmg` | Open it and drag Veil into Applications |
 | Ubuntu, Debian, Mint | `…-linux-x64.deb` | Open it with the software manager |
 | Other Linux systems | `…-linux-x64.AppImage` | Allow it to run in the properties of the file, then open it |

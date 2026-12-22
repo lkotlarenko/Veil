@@ -397,7 +397,7 @@ Measured on the same Linux computer with Python 3.14, as the median of 5 starts 
 
 | | 0.15.0 | 0.16.0 | Icon of 0.16.0 |
 |---|---|---|---|
-| Start until the first answer | 302 ms | 220 ms | 296 ms together, one start |
+| Start until the first answer | 260 ms | 260 ms | 296 ms together, one start |
 | Idle CPU time | 0 ms | 0 ms | 0 ms |
 | Idle wake-ups | 0 | 0 | 0 |
 | Idle memory (RSS) | 44 MB | 44 MB | 27 MB more, 16 MB without shared parts |
