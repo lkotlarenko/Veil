@@ -75,6 +75,28 @@ def test_a_picture_goes_from_the_gallery_through_the_compressor(
     expect(page.locator(".tile")).to_have_count(2)  # The new file is there at once.
 
 
+@needs_tools
+@pytest.mark.parametrize("theme", ["light", "dark"])
+@pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_a_picture_gets_another_format(
+    open_page: OpenPage, filled: Application, media: Path, theme: str, size: dict[str, Any]
+) -> None:
+    use_tools(filled)
+    page = open_page("#/gallery", color_scheme=theme, **size)
+    page.get_by_role("searchbox").fill("holiday photo")
+    page.get_by_role("button", name="holiday photo.jpg").click()
+    page.get_by_role("button", name="Use in another tool").click()
+    page.get_by_role("dialog").get_by_role("button", name="Change the format").click()
+    expect(page.get_by_text("1 file, ")).to_be_visible()
+    page.get_by_role("button", name="WebP").click()
+    assert page.evaluate(CHECK_DESIGN) == [], "choices"
+    page.get_by_role("button", name="Convert", exact=True).click()
+    expect(page.get_by_role("heading", name="Finished")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == [], "result"
+    with Image.open(media / "Converted" / "holiday photo.webp") as made:
+        assert made.format == "WEBP"
+
+
 def test_files_of_this_device_become_a_download(open_page: OpenPage, filled: Application) -> None:
     filled.addons.addons["gallery"].context.settings.set("folders", [])
     page = open_page("#/converter")

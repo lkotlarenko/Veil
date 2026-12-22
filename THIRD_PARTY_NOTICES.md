@@ -95,7 +95,7 @@ some countries ask companies that sell software for a licence.
 | Uvicorn 0.58.0 | BSD-3-Clause | 380 KB | Web server |
 | cryptography 51.0.1 | Apache-2.0 OR BSD-3-Clause | 16 MB | Certificates and encrypted secrets. Python has neither |
 | Segno 1.6.6 | BSD-3-Clause | 288 KB | Draws the QR code on this computer. No other package is needed |
-| Pillow 13.0.0 | MIT-CMU | 20 MB | Makes the previews of the Gallery. Python cannot read pictures itself |
+| Pillow 13.0.0 | MIT-CMU | 20 MB | Makes the previews of the Gallery, and smaller or converted pictures. Python cannot read pictures itself |
 | pillow-heif 1.9.0 | BSD-3-Clause | 26 MB | Photos of iPhones (HEIC). Most browsers cannot show them |
 | AnyIO 4.16.0 | MIT | 608 KB | Needed by Starlette |
 | h11 0.16.0 | MIT | 124 KB | Needed by Uvicorn |

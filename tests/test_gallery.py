@@ -239,6 +239,25 @@ def test_a_search_for_files_can_be_cancelled(
 # --- Previews ---
 
 
+def test_a_search_that_had_to_wait_does_not_block_later_ones(
+    gallery: GalleryAddon, media: Path, veil: Application, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    add(media, "a.jpg")
+    real = gallery.index.scan
+
+    def slow(*args: Any) -> dict[str, int]:
+        time.sleep(0.2)
+        return real(*args)
+
+    monkeypatch.setattr(gallery.index, "scan", slow)
+    for _ in range(4):
+        gallery.context.submit("scan", {}, title="Something else")
+    waiting = gallery.start_scan()
+    assert waiting["state"] == "queued"
+    assert finish(veil.jobs, waiting["id"]).state == SUCCEEDED
+    assert gallery.start_scan()["id"] != waiting["id"]
+
+
 def heic(width: int = 400, height: int = 300) -> bytes:
     heif = pytest.importorskip("pillow_heif")
     data = io.BytesIO()

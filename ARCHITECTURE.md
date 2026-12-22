@@ -71,9 +71,10 @@ class NotesAddon(Addon):
     name = "Notes"
     description = "A place for short notes."
     icon = "notebook"  # A Lucide icon from kit/icons.js.
-    category = "browse"
+    category = "browse"  # The group on the homepage.
+    accepts = Accepts("Attach to a note", ("image",))  # Other addons can hand over pictures.
     settings_schema = (Setting("folders", "folders", "Folder with your notes", default=(), maximum=1),)
-    capabilities = Capabilities(folders=("folders",))
+    capabilities = Capabilities(folders=("folders",), input_files=True, required_binaries=("ffmpeg",))
     migrations = (("CREATE TABLE notes (text TEXT NOT NULL)",),)
 
     @property
@@ -94,7 +95,7 @@ export default function start(host) {
   const run = async () => host.watchJob((await host.api('export', {})).job);
   host.fill(host.root, host.h('h1', { tabIndex: -1 }, host.addon.name),
     host.button({ label: 'Export', first: true, onClick: () => { void run(); } }));
-  return { show: path => {} };
+  return { show: path => {}, receive: files => {} };
 }
 ```
 

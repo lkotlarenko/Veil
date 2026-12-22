@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.14.0 — Media tools (in progress)
+## 0.14.0 — Video Downloader, Compressor and Converter
+
+Veil grows from two tools to five. They share one look, one list of tasks and your Gallery. The
+free programs they need are set up with one click.
 
 ### Added
 - **Video Downloader** saves videos or only their sound from web pages: paste the address, choose
@@ -21,6 +24,16 @@
   version and licence, and can remove the programs again.
 - The homepage shows addons in groups as soon as there is more than one kind.
 - The Gallery can show sound files, if you choose **Sound** under **Sort and filter**.
+
+### Changed
+- On phones, the bar shows two addons, and the homepage shows all of them.
+- For developers: an addon states its group, the files it accepts and the programs it needs.
+  Pages for tools, file choice, uploads, presets and progress are shared parts.
+
+### Fixed
+- Names in the navigation and on the on-screen keyboard fit with every system font.
+- A dialog that was opened while a page still loaded lost the focus again.
+- If Veil was busy, a waiting search for new files could keep the Gallery from starting another one.
 
 ## 0.13.0 — Gallery and Booru Explorer
 

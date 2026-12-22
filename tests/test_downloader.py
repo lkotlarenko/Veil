@@ -272,6 +272,27 @@ def test_an_endless_video_ends(loader: Loader, monkeypatch: pytest.MonkeyPatch) 
 
 
 @needs_tools
+def test_a_download_that_takes_too_long_ends(
+    loader: Loader, clip: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("veil.addons.downloader.fetch.LOAD_TIMEOUT", 4.0)
+
+    def slow(write: Callable[[bytes], None]) -> None:
+        write(clip)
+        for _ in range(600):
+            write(bytes(5000))
+            time.sleep(0.05)
+
+    loader.web.pages["videos.example/film.mp4"] = Answer(
+        200, chunks=slow, headers={"Content-Type": "video/mp4", "Content-Length": "9000000"}
+    )
+    started = time.monotonic()
+    job = loader.save(loader.site("/watch", page()))
+    assert job.state == FAILED and "took too long" in job.error and loader.left() == []
+    assert time.monotonic() - started < 15
+
+
+@needs_tools
 @pytest.mark.parametrize("method", ["SAMPLE-AES", "fairplay", "playready", "widevine"])
 def test_protected_videos_are_left_alone(loader: Loader, method: str) -> None:
     """yt-dlp would give some of them to FFmpeg, past the proxy. The lock does not let it."""

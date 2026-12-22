@@ -39,7 +39,7 @@ ALLOWED_FILES = (
 # Folder -> file types that may be packaged from it, including subfolders.
 ALLOWED_TREES = {
     ".github": {".md", ".yml"},
-    "docs": {".md"},
+    "docs": {".md", ".png"},
     "scripts": {".py"},
     "src": {".css", ".html", ".js", ".py", ".svg", ".webmanifest"},
     "tests": {".json", ".py"},
