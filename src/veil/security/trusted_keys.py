@@ -36,4 +36,6 @@ def key_id(raw: bytes) -> str:
 
 
 # Printed by scripts/keygen_signing.py. Without a key, Veil installs no updates by itself.
-TRUSTED_KEYS: Mapping[str, TrustedKey] = {}
+TRUSTED_KEYS: Mapping[str, TrustedKey] = {
+    "veil-174628ff31882ae4": TrustedKey("OWi5O+EUcj8qlA3WnSGYzJJ8p03i1ZD3/rewzZIXjoA="),
+}

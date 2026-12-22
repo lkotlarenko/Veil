@@ -62,6 +62,9 @@ an email. Whoever has it can offer updates to everybody who uses Veil.
 5. Put the printed line with the public key into `src/veil/security/trusted_keys.py`.
 6. Delete the file from the computer once both copies are checked.
 
+Git ignores files that look like keys, `tests/test_no_keys.py` finds keys in files with any other
+name, and GitHub refuses pushes with known secrets. The key still never belongs into the folder of Veil.
+
 Without a key in `trusted_keys.py`, Veil installs no updates by itself, and the release workflow
 stops before it publishes anything.
 

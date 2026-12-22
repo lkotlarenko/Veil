@@ -177,6 +177,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: >-
-          gh release create "$GITHUB_REF_NAME" files/* --verify-tag
-          --title "Veil $GITHUB_REF_NAME" --notes-file notes/notes.md
+        shell: bash
+        # Veil finds updates through the newest release. A late release of an older version must not become it.
+        run: |
+          published="$(gh release list --exclude-drafts --limit 200 --json tagName --jq '.[].tagName | select(startswith("v"))')"
+          highest="$(printf '%s\n' "$published" "$GITHUB_REF_NAME" | sort --version-sort | tail -n 1)"
+          latest=false
+          if [ "$highest" = "$GITHUB_REF_NAME" ]; then latest=true; fi
+          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --latest="$latest" \
+            --title "Veil $GITHUB_REF_NAME" --notes-file notes/notes.md

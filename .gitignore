@@ -11,6 +11,16 @@ local.password
 *.key
 *.p12
 *.pfx
+*.p8
+*.pk8
+*.der
+*.ppk
+*.private.*
+*private*key*
+id_rsa*
+id_ed25519*
+veil-signing/
+VEIL_SIGNING_KEY*
 .state/
 veil.db*
 vault.key

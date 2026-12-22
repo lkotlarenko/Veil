@@ -295,6 +295,44 @@ def test_the_commands_of_the_workflows_make_signatures_that_veil_accepts(
     assert not list(tmp_path.glob("tmp.*")), "the key is deleted again"
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="the workflow publishes on Linux")
+@pytest.mark.parametrize(
+    ("published", "tag", "latest"),
+    [
+        ("v0.15.0 v0.9.0", "v0.16.0", "true"),
+        ("v0.15.0 v0.14.0", "v0.13.0", "false"),
+        ("v0.9.0", "v0.10.0", "true"),
+        ("v0.16.0 ytdlp-7", "v0.16.1", "true"),
+        ("", "v0.16.0", "true"),
+    ],
+)
+def test_only_the_highest_version_becomes_the_newest(
+    published: str, tag: str, latest: str, tmp_path: Path
+) -> None:
+    """Veil finds updates through the newest release, so a late one of an old version must not become it."""
+    text = (ROOT / ".github" / "workflows" / "release.yml").read_text("utf-8")
+    block = text.split("- name: Create the release\n", 1)[1]
+    commands = textwrap.dedent(re.search(r"        run: \|\n((?: {10}.*\n)+)", block)[1])  # type: ignore[index]
+    assert "        shell: bash\n" in block, "or a failure in the middle is not noticed"
+    program = tmp_path / "gh"
+    program.write_text(
+        '#!/bin/bash\nif [ "$2" = list ]; then tr " " "\\n" <<< "$PUBLISHED" | grep "^v" || true; else echo "$@" > "$SAID"; fi\n'
+    )
+    program.chmod(0o700)
+    said = tmp_path / "said"
+    environment = {
+        "PATH": f"{tmp_path}:{os.environ['PATH']}",
+        "PUBLISHED": published,
+        "SAID": str(said),
+        "GITHUB_REF_NAME": tag,
+    }
+    subprocess.run(
+        ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", commands],
+        cwd=tmp_path, env=environment, check=True,
+    )  # fmt: skip
+    assert said.read_text().startswith(f"release create {tag} ") and f"--latest={latest}" in said.read_text()
+
+
 def test_without_a_trusted_key_nothing_can_be_released() -> None:
     with pytest.raises(SystemExit, match="no trusted key"):
         update_manifest.newest_key(RELEASES, {})
