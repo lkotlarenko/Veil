@@ -8,6 +8,7 @@ import re
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar, Literal
 
@@ -16,6 +17,7 @@ from veil.core.jobs import Job, JobEngine, JobHandler
 from veil.core.picker import FolderPicker
 from veil.core.process import ProcessResult, find_binary, run
 from veil.core.settings import Setting, Settings
+from veil.core.shared import SharedFolders
 from veil.core.workers import WorkerPool
 from veil.security.outbound import OutboundClient
 from veil.security.paths import resolve_inside
@@ -101,11 +103,13 @@ class Capabilities:
     """Everything an addon may touch. Whatever is missing here is refused.
 
     ``folders`` names settings of kind "folders". ``network`` allows public
-    addresses through ``context.outbound``. ``binaries`` are program names.
+    addresses through ``context.outbound``. ``shared_folders`` allows new files in
+    folders that other addons share. ``binaries`` are program names.
     """
 
     folders: tuple[str, ...] = ()
     network: bool = False
+    shared_folders: bool = False
     binaries: tuple[str, ...] = ()
 
 
@@ -113,8 +117,9 @@ class AddonContext:
     """The services of one addon. It only offers what the addon declared."""
 
     def __init__(self, addon: type[Addon], database: Database, secrets: SecretStore, jobs: JobEngine,
-                 outbound: OutboundClient, picker: FolderPicker | None = None) -> None:  # fmt: skip
+                 outbound: OutboundClient, picker: FolderPicker, shared: SharedFolders) -> None:  # fmt: skip
         self._addon = addon
+        self._shared = shared
         self._jobs = jobs
         self._outbound = outbound
         self._secrets = secrets
@@ -141,6 +146,13 @@ class AddonContext:
             except (OSError, RuntimeError):
                 continue
         return found
+
+    @property
+    def shared(self) -> SharedFolders:
+        """The folders of other addons in which new files are welcome."""
+        if not self._addon.capabilities.shared_folders:
+            raise ContractError(f"{self._addon.id} did not declare shared folders.")
+        return self._shared
 
     def workers(self, script: str, *, parallel: int, memory: int) -> WorkerPool:
         """Run a Python file of this addon in separate processes with a memory limit."""
@@ -216,6 +228,9 @@ class Addon:
         """Return an empty memory for one browser."""
         return None
 
+    def files_added(self, folder: Path, files: Sequence[Path]) -> None:
+        """Learn about new files in a folder that this addon shares."""
+
     def close(self) -> None:
         """Stop everything. Called once when Veil ends."""
 
@@ -245,8 +260,10 @@ class AddonRegistry:
     def __init__(self, addons: Sequence[type[Addon]], database: Database, secrets: SecretStore, jobs: JobEngine,
                  outbound: OutboundClient, picker: FolderPicker | None = None) -> None:  # fmt: skip
         self.addons: dict[str, Addon] = {}
+        picker = picker or FolderPicker()
+        shared = SharedFolders(picker)
         for addon in addons:
-            context = AddonContext(addon, database, secrets, jobs, outbound, picker)
+            context = AddonContext(addon, database, secrets, jobs, outbound, picker, shared)
             self.addons[addon.id] = instance = addon(context)
             seen = set()
             for route in instance.routes:
@@ -254,6 +271,9 @@ class AddonRegistry:
                     raise ContractError(f"{addon.id} has an invalid route: {route.path}")
                 seen.add((route.method, route.path))
             jobs.register(addon.id, instance.job_handlers)
+            for setting in addon.settings_schema:
+                if setting.shared:
+                    shared.offer(partial(context.folders, setting.name), instance.files_added)
 
     @staticmethod
     def migrations(addons: Sequence[type[Addon]]) -> dict[str, Sequence[Migration]]:

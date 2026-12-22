@@ -57,3 +57,26 @@ def open_regular(path: Path) -> tuple[BinaryIO, os.stat_result]:
     except BaseException:
         os.close(descriptor)
         raise
+
+
+def usable_name(name: object) -> bool:
+    """Check the name of a new file or folder. It must be a single visible part of a path."""
+    return is_safe_relative(name) and not re.search(r"[/\\]", str(name)) and not str(name).startswith(".")
+
+
+def folder_inside(root: Path, name: str) -> Path | None:
+    """Return the folder ``name`` directly inside ``root``, and make it if needed.
+
+    None if it is something else, such as a link to another place.
+    """
+    if not usable_name(name):
+        return None
+    real_root = root.resolve(strict=True)
+    path = real_root / name
+    path.mkdir(exist_ok=True)
+    return path if path.resolve(strict=True) == path and path.is_dir() else None
+
+
+def new_file_flags() -> int:
+    """Open a file for writing only if nothing has this name, not even a link."""
+    return os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)

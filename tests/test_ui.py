@@ -7,6 +7,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import time
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -28,7 +29,7 @@ from tests.browser import (  # type: ignore[attr-defined]
 )
 from tests.conftest import Serve, booru_of
 from tests.files import picture
-from tests.helpers import PASSWORD, Answer, Browser, FakeWeb, Seen, open_api_page
+from tests.helpers import PASSWORD, Answer, Browser, FakeWeb, Seen, finish, open_api_page
 from veil.app import Application
 from veil.core import picker
 from veil.core.folders import Folders
@@ -101,6 +102,40 @@ def test_an_idle_page_asks_for_nothing(open_page: OpenPage) -> None:
     page.on("request", lambda request: requests.append(request.url))
     page.wait_for_timeout(1500)
     assert requests == []
+
+
+def test_a_short_task_ends_even_if_answers_overtake_each_other(
+    open_page: OpenPage, filled: Application
+) -> None:
+    """The list of tasks was asked for before the search for files began, but arrives after it ended."""
+    page = open_page("#/")
+    held: dict[str, tuple[Any, Any]] = {}
+
+    def hold(route: Any) -> None:
+        name = route.request.url.rsplit("/", 1)[1]
+        if name in held:
+            route.continue_()
+        else:
+            held[name] = route, route.fetch()
+
+    page.route("**/api/jobs", hold)
+    page.route("**/browse", hold)
+    page.reload()
+    until = time.monotonic() + 5
+    while "jobs" not in held and time.monotonic() < until:
+        page.wait_for_timeout(20)
+    page.evaluate("location.hash = '#/gallery'")
+    while "browse" not in held and time.monotonic() < until:
+        page.wait_for_timeout(20)
+    (job,) = filled.jobs.all()
+    finish(filled.jobs, job.id)
+    page.wait_for_timeout(300)  # The news about the end arrives.
+    for name in ("jobs", "browse"):
+        route, reply = held[name]
+        route.fulfill(response=reply)
+        page.wait_for_timeout(100)
+    expect(page.locator(".tile img.ready").first).to_be_visible()
+    expect(page.get_by_text("Looking for files")).to_have_count(0)
 
 
 # --- First start and login ---
@@ -378,6 +413,59 @@ def rate(web: FakeWeb, rating: Callable[[int], str], total: int) -> None:
     web.pages["open.example"] = page
 
 
+def test_a_post_is_saved_into_a_gallery_folder(
+    open_page: OpenPage, filled: Application, tmp_path: Path
+) -> None:
+    page = open_page(OPEN_API, **PHONE)
+    page.locator(".tile").first.tap()
+    page.get_by_role("button", name="Save to a Gallery folder").tap()
+    expect(page.get_by_text("Saved to “media”.")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    (saved,) = (tmp_path / "media" / "Open API").iterdir()
+    assert saved.name.startswith("900000 ")
+    page.get_by_role("button", name="Save to a Gallery folder").tap()
+    expect(page.get_by_text("This post is already in “media”.")).to_be_visible()
+    page.get_by_role("button", name="Close", exact=True).tap()
+
+    # With two folders, Veil asks once and remembers the answer.
+    (tmp_path / "second").mkdir()
+    folders = filled.addons.addons["gallery"].context.settings
+    folders.set("folders", [str(tmp_path / "media"), str(tmp_path / "second")])
+    page.locator(".tile").nth(1).tap()
+    page.evaluate("localStorage.removeItem('veil.booru.last-folder')")
+    page.get_by_role("button", name="Save to a Gallery folder").focus()
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("button", name="media")).to_be_focused()
+    assert page.evaluate(CHECK_DESIGN) == []
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    expect(page.get_by_text("Saved to “second”.")).to_be_visible()
+    page.get_by_role("button", name="Next", exact=True).last.tap()
+    page.get_by_role("button", name="Save to a Gallery folder").tap()
+    expect(page.get_by_text("Saved to “second”.")).to_have_count(2)
+    assert len(list((tmp_path / "second" / "Open API").iterdir())) == 2
+    page.get_by_role("button", name="Close", exact=True).tap()
+    page.get_by_role("link", name="Gallery").first.tap()
+    page.get_by_role("searchbox").fill("open api")
+    expect(page.locator(".tile img.ready")).to_have_count(3)
+
+    # The Gallery stays open in the background, but shows what was added in the meantime.
+    page.goto(page.url.split("#")[0] + OPEN_API)
+    page.locator(".tile").nth(4).tap()
+    page.get_by_role("button", name="Save to a Gallery folder").tap()
+    expect(page.get_by_text("Saved to “second”.").last).to_be_visible()
+    page.get_by_role("button", name="Close", exact=True).tap()
+    page.get_by_role("link", name="Gallery").first.tap()
+    expect(page.locator(".tile img.ready")).to_have_count(4)
+
+    folders.set("folders", [])
+    page.goto(page.url.split("#")[0] + OPEN_API)
+    page.locator(".tile").first.tap()
+    page.get_by_role("button", name="Save to a Gallery folder").tap()
+    page.get_by_role("button", name="Open the Gallery").tap()
+    expect(page.get_by_role("button", name="Choose folder")).to_be_visible()
+
+
 def test_hidden_posts_never_look_like_an_empty_search(open_page: OpenPage, web: FakeWeb) -> None:
     rate(web, lambda number: "safe" if number >= 60 else "explicit", 70)
     page = open_page(OPEN_API)
@@ -645,7 +733,19 @@ def test_veil_can_be_used_with_a_gamepad_alone(chromium: Any, filled: Applicatio
         page.wait_for_function("() => document.querySelector('.stage img').style.transform.includes('scale')")
         pad.press("LT", "RB")
         expect(page.get_by_text("2 of")).to_be_visible()
+        pad.press("DOWN")
+        pad.go_to("Save to a Gallery folder", ("RIGHT",))
+        pad.press("A")
+        expect(page.get_by_text("Saved to “media”.")).to_be_visible()
         pad.press("B")
+        expect(page.get_by_role("dialog")).to_have_count(0)
+        pad.go_to("Filter by rating", ("UP", "RIGHT"))
+        pad.press("A")
+        expect(page.get_by_role("dialog").get_by_role("button", name="Everything")).to_be_focused()
+        pad.press("RIGHT", "RIGHT", "A")
+        expect(page.get_by_text("hide all")).to_be_visible()
+        pad.press("LEFT", "LEFT", "A", "B")
+        expect(page.get_by_role("dialog")).to_have_count(0)
 
         # Settings: every section can be reached, and the theme changed.
         pad.press("START")

@@ -1,6 +1,6 @@
 # Architecture
 
-This describes Veil 0.12.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
+This describes Veil 0.13.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
 limits in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ## Overview
@@ -102,6 +102,9 @@ export default function start(host) {
 - **Capabilities** list folders, internet access and programs. `AddonContext` refuses
   everything that is not listed. This prevents mistakes. It is not a sandbox against
   hostile code, so only add addons you trust.
+- **Shared folders.** A `folders` setting with `shared=True` lets other addons put new files
+  there. They need the capability `shared_folders` and only know `context.shared`. The addon
+  that owns the folder hears about new files in `files_added`. Neither imports the other.
 - **Workers** from `context.workers()` run a Python file of the addon in separate processes
   with a time and memory limit. Use them for files that could crash or attack a library.
 - **State** from `new_state()` belongs to one logged-in browser.
@@ -164,6 +167,12 @@ another kind of site, add an adapter and its name to `ADAPTERS`.
 If filters hide whole pages, the search goes on by itself for up to 20 pages in a row and
 then asks. A preview does not tell the ending of the original file. For keeping a file,
 the client therefore tries up to 12 endings at the same place.
+
+**Saving into a folder** is the job `keep`. `core/filing.py` writes each file in this order:
+a temporary name in the same folder, a check of size and first bytes, taking the final name,
+which fails if somebody else has it, and one rename. Files that exist count as "already
+there" and are not loaded again. Unfinished files are removed, after a crash with the next
+job once they are a day old. The Gallery then adds only the new files to its index.
 
 ## Encryption
 
@@ -242,12 +251,12 @@ Without a window, messages go to `veil.log` in the log folder.
 
 Measured on Linux with Python 3.14, as the median of 5 starts and 30 idle seconds:
 
-| | 0.10.0 | 0.11.0 | 0.12.0 |
-|---|---|---|---|
-| Start until the first answer | 127 ms | 379 ms | 421 ms |
-| Idle CPU time | 0 ms | 0 ms | 0 ms |
-| Idle wake-ups | 6 | 0 | 0 |
-| Idle memory (RSS) | 31 MB | 49 MB | 49 MB |
+| | 0.10.0 | 0.11.0 | 0.12.0 | 0.13.0 |
+|---|---|---|---|---|
+| Start until the first answer | 127 ms | 379 ms | 421 ms | 427 ms |
+| Idle CPU time | 0 ms | 0 ms | 0 ms | 0 ms |
+| Idle wake-ups | 6 | 0 | 0 | 0 |
+| Idle memory (RSS) | 31 MB | 49 MB | 49 MB | 50 MB |
 
 Since 0.11.0, extra start time and memory come from Starlette, Uvicorn and SQLite. The encryption
 library is only loaded when it is needed, which adds memory from then on.

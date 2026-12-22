@@ -1,0 +1,76 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Puts new files into folders of the user. Existing files are never changed."""
+
+from __future__ import annotations
+
+import os
+import secrets
+import shutil
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import IO
+
+from veil.core.errors import Problem
+from veil.core.jobs import DISK_RESERVE
+from veil.security.paths import new_file_flags, usable_name
+
+HEAD = 64
+_PREFIX, _SUFFIX = ".veil-", ".part"
+OLD = 24 * 3600.0
+
+
+def save_new(
+    folder: Path, name: str, fill: Callable[[IO[bytes]], object], check: Callable[[bytes], bool]
+) -> bool:
+    """Write a new file, or return False if there is one with this name already.
+
+    The file is written under a temporary name in the same folder and checked:
+    ``check`` receives its first bytes. Only then it gets its name, in one step.
+    """
+    if not usable_name(name):
+        raise Problem("This file name cannot be used.")
+    final = folder / name
+    if os.path.lexists(final):
+        return False
+    temporary = folder / f"{_PREFIX}{secrets.token_hex(8)}{_SUFFIX}"
+    try:
+        with os.fdopen(os.open(temporary, new_file_flags(), 0o666), "w+b") as file:
+            fill(file)
+            file.flush()
+            os.fsync(file.fileno())
+            size = file.tell()
+            file.seek(0)
+            if not size or not check(file.read(HEAD)):
+                raise Problem("The site did not send a picture or video.")
+        if temporary.stat().st_size != size:
+            raise Problem("The file could not be written completely.")
+        # Take the name first: this fails if somebody else took it in the meantime.
+        try:
+            os.close(os.open(final, new_file_flags(), 0o666))
+        except FileExistsError:
+            return False
+        try:
+            temporary.replace(final)
+        except BaseException:
+            final.unlink(missing_ok=True)  # Only the empty file from above.
+            raise
+        return True
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def has_room(folder: Path) -> bool:
+    """Tell whether the disk of this folder keeps its reserve."""
+    return shutil.disk_usage(folder).free >= DISK_RESERVE
+
+
+def clean_up(folder: Path) -> None:
+    """Remove unfinished files that a crash or a power cut left behind."""
+    for path in folder.glob(f"{_PREFIX}*{_SUFFIX}"):
+        try:
+            if time.time() - path.lstat().st_mtime > OLD:
+                path.unlink()
+        except OSError:
+            continue

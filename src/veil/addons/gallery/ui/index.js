@@ -24,8 +24,8 @@ export default function start(host) {
   let run = 0;
   /** The folder of this file is shown. @type {{ id: number, place: string } | null} */
   let near = null;
-  /** @type {{ chosen: boolean, available: boolean, total: number }} */
-  let state = { chosen: true, available: true, total: 0 };
+  /** @type {{ chosen: boolean, available: boolean, total: number, version: number }} */
+  let state = { chosen: true, available: true, total: 0, version: 0 };
   let scanning = false;
   let found = 0;
   let refreshed = 0;
@@ -76,7 +76,7 @@ export default function start(host) {
     const filtered = !!(search.value || choice.kind || near);
     if (count) fill(message);
     else if (problem) fill(message, host.emptyState({ icon: 'triangle-exclamation-point', title: 'That did not work', text: problem, action: { label: 'Try again', icon: 'refresh-cw', run: () => { void find(); } } }));
-    else if (!state.chosen) fill(message, host.emptyState({ icon: 'folder-open', title: 'Where are your pictures?', text: 'Choose a folder that the Gallery should show. Veil only reads it and never changes your files.', action: { label: 'Choose folder', icon: 'folder', run: () => { void addFolder(); } } }));
+    else if (!state.chosen) fill(message, host.emptyState({ icon: 'folder-open', title: 'Where are your pictures?', text: 'Choose a folder that the Gallery should show. Veil never changes your files.', action: { label: 'Choose folder', icon: 'folder', run: () => { void addFolder(); } } }));
     else if (!state.available) fill(message, host.emptyState({ icon: 'hard-drive', title: 'Your folders cannot be opened', text: 'Is the drive connected? Its files appear again as soon as it is there.', action: { label: 'Try again', icon: 'refresh-cw', run: () => { void find(); } } }));
     else if (view === 'saved') fill(message, host.emptyState({ icon: 'star', title: 'Nothing saved yet', text: 'Open a picture or video and choose the star to find it here.' }));
     else if (scanning && !state.total) host.showLoading(message);
@@ -219,6 +219,11 @@ export default function start(host) {
     localStorage.removeItem(key);
   };
 
+  /** The page stays in memory while others are shown. Other pages may have added files since. */
+  const refresh = async () => {
+    try { if ((await host.api('version')).version !== state.version) await find(true); } catch { /* The list that is there can still be used. */ }
+  };
+
   const first = moveOldList().catch(() => {});
   let started = false;
   return {
@@ -229,7 +234,7 @@ export default function start(host) {
       view = next;
       [...tabs.children].forEach((tab, index) => tab.toggleAttribute('aria-current', false) || (index === (view ? 1 : 0) && tab.setAttribute('aria-current', 'page')));
       form.hidden = view === 'saved';
-      if (!changed) return undefined;
+      if (!changed) return refresh();
       if (view === 'saved') near = null;
       host.showLoading(message);
       return first.then(() => find());

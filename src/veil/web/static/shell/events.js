@@ -48,9 +48,10 @@ export function noteJob(job) {
 export function isFinished(job) { return !['queued', 'running'].includes(job.state); }
 
 async function loadJobs() {
+  const before = [...jobs.keys()]; // Jobs that begin while we wait are missing in the answer.
   const reply = await api('/api/jobs');
   const known = new Set(reply.jobs.map((/** @type {Job} */ job) => job.id));
-  for (const id of jobs.keys()) if (!known.has(id)) jobs.delete(id);
+  for (const id of before) if (!known.has(id)) jobs.delete(id);
   reply.jobs.forEach(noteJob);
   tell('jobs');
 }

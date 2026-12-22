@@ -26,6 +26,13 @@ export function keepOnTop(element) {
 }
 
 function raise() {
+  // Outside of the newest dialog, the browser ignores every click, also on the buttons of a message.
+  const home = open.at(-1) || document.body;
+  if (region.isConnected && region.parentElement !== home) {
+    const visible = region.matches(':popover-open');
+    home.append(region);
+    if (visible) region.showPopover();
+  }
   for (const element of floating) {
     if (element.matches(':popover-open')) { element.hidePopover(); element.showPopover(); }
   }
@@ -50,6 +57,7 @@ export function showModal(element, { dismissible = true } = {}) {
   return new Promise(resolve => {
     element.addEventListener('close', () => {
       open.splice(open.indexOf(element), 1);
+      raise(); // Messages move on before their dialog disappears.
       element.remove();
       if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
       resolve();
@@ -112,7 +120,7 @@ keepOnTop(region);
  * @param {{ problem?: boolean, action?: { label: string, run: () => void } }} [options]
  */
 export function toast(message, { problem = false, action } = {}) {
-  if (!region.isConnected) document.body.append(region);
+  if (!region.isConnected) (open.at(-1) || document.body).append(region);
   const element = h('div', { class: 'toast' }, icon(problem ? 'triangle-exclamation-point' : 'check'), h('span', {}, message),
     action && button({ label: action.label, onClick: () => { element.remove(); action.run(); } }));
   while (region.childElementCount >= MAX_TOASTS) region.firstElementChild?.remove();

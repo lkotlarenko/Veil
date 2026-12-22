@@ -113,9 +113,11 @@ class _Reader(io.RawIOBase):
     def readinto(self, buffer: Any) -> int:
         if WAKE_INTERVAL is not None:
             self._wait(WAKE_INTERVAL)
+        count = 0 if self._aborted else self._connection.recv_into(buffer)
+        # A stopped connection ends like a finished file. Checked after reading, so nobody mistakes one for the other.
         if self._aborted:
             raise ConnectionAbortedError("The request was stopped.")
-        return self._connection.recv_into(buffer)
+        return count
 
 
 class _ReaderSocket:

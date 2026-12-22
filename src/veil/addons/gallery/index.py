@@ -46,6 +46,10 @@ SORTS = {
     "largest": "m.size DESC, m.id DESC",
     "random": "m.id",
 }
+INSERT = (
+    "INSERT OR IGNORE INTO gallery_media (folder, relative, directory, sort_name, search, mime, size, modified)"
+    " VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+)
 _DIGITS = re.compile(r"\d+")
 _FROM = "FROM gallery_media m LEFT JOIN gallery_saved s ON s.folder = m.folder AND s.relative = m.relative"
 
@@ -53,6 +57,12 @@ _FROM = "FROM gallery_media m LEFT JOIN gallery_saved s ON s.folder = m.folder A
 def _sort_name(name: str) -> str:
     """Sort "picture 9" before "picture 10"."""
     return _DIGITS.sub(lambda match: match[0].lstrip("0").zfill(12), name.casefold())
+
+
+def _row(folder: int, root: Path, relative: str, size: int, modified: float) -> tuple[Any, ...]:
+    directory, _, name = relative.rpartition("/")
+    search = f"{root.name}/{relative}".casefold()
+    return folder, relative, directory, _sort_name(name), search, type_for_name(name), size, modified
 
 
 def _text(value: str) -> str:
@@ -119,24 +129,35 @@ class MediaIndex:
         for relative, (size, modified) in entries.items():
             old = known.pop(relative, None)
             if old is None:
-                name = relative.rpartition("/")[2]
-                work.append((
-                    "INSERT INTO gallery_media (folder, relative, directory, sort_name, search, mime, size,"
-                    " modified) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                    (folder, relative, directory, _sort_name(name), f"{root.name}/{relative}".casefold(),
-                     type_for_name(name), size, modified),
-                ))  # fmt: skip
+                work.append((INSERT, _row(folder, root, relative, size, modified)))
             elif old[1:] != (size, modified):
                 work.append((
                     "UPDATE gallery_media SET size = ?, modified = ?, broken = 0 WHERE id = ?",
                     (size, modified, old[0]),
                 ))  # fmt: skip
-        work += [("DELETE FROM gallery_media WHERE id = ?", (old[0],)) for old in known.values()]
+        work += [
+            ("DELETE FROM gallery_media WHERE id = ?", (old[0],))
+            for relative, old in known.items()
+            if not (root / relative).exists()  # It may have been added after the directory was read.
+        ]
         for start in range(0, len(work), BATCH):  # Short transactions, so that nobody has to wait.
             with self._database.transaction():
                 for sql, values in work[start : start + BATCH]:
                     self._database.write(sql, *values)
         return len(work)
+
+    def add(self, root: Path, files: Iterable[Path]) -> None:
+        """Take in new files at once, without looking through all folders."""
+        folder = next((number for number, path in self.folders().items() if path == root), None)
+        if folder is None or self.count() >= MAX_FILES:
+            return
+        for path in files:
+            try:
+                info, relative = path.lstat(), path.relative_to(root).as_posix()
+                row = _row(folder, root, relative, info.st_size, info.st_mtime)
+            except (OSError, ValueError):
+                continue  # The next search for files decides.
+            self._database.write(INSERT, *row)
 
     def _remove_gone(self, folder: int, visited: set[str], unreadable: Sequence[str]) -> int:
         """Remove files of deleted directories. Unreadable ones may come back."""

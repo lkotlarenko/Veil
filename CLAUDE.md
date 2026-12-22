@@ -76,7 +76,7 @@ Dependencies point inward: `web -> addons -> core/security`. Core never imports
 an addon. Addons never import each other. No import cycles. `tests/test_layers.py`
 enforces this.
 - An addon declares: id, name, description, icon, group, settings schema, routes, job
-  handlers, and capabilities (folders, network hosts, binaries).
+  handlers, and capabilities (folders, shared folders, network hosts, binaries).
 - An addon owns its page in its `ui` folder. The shell gives it navigation, design tokens,
   settings, jobs, messages and input. It loads addons only from the registry.
 - No addon-specific branches in core or the UI shell.

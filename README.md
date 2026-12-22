@@ -8,7 +8,8 @@ use it from a browser.
 Everything in Veil is an addon with its own page:
 
 - **Gallery:** view the pictures and videos in your folders. Veil never changes them.
-- **Booru Explorer:** search image boards that you add yourself. Veil ships with none.
+- **Booru Explorer:** search image boards that you add yourself, hide posts by their rating
+  and save posts into your Gallery. Veil ships with no sites.
 
 In all of them you can
 
@@ -57,7 +58,7 @@ the sites you add and the law where you live.
 ## Show your own files
 
 Open the Gallery and choose the folders with your pictures and videos. Veil never changes
-your files. All options are in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+your files. It only adds new ones when you choose **Save to a Gallery folder**. All options are in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ## Update from an older version
 

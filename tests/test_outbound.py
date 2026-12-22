@@ -278,3 +278,22 @@ def test_a_waiting_read_can_be_stopped_on_every_system(web: FakeWeb, monkeypatch
             assert time.monotonic() - started < 2
     finally:
         release.set()
+
+
+def test_stopping_never_looks_like_the_end_of_the_file(web: FakeWeb) -> None:
+    """Without an announced length, the end of the connection is the end of the file. Not so if Veil ends it."""
+    release = threading.Event()
+
+    def stall(write: Callable[[bytes], None]) -> None:
+        write(b"start")
+        release.wait(10)
+
+    web.pages["good.example"] = Answer(chunks=stall)
+    try:
+        with fetch(web, "https://good.example/") as response:
+            assert response.read() == b"start"
+            threading.Timer(0.2, response.abort).start()  # While the next read is waiting.
+            with pytest.raises(OutboundError):
+                response.read()
+    finally:
+        release.set()

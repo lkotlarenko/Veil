@@ -39,6 +39,7 @@ class Setting:
     minimum: int = 0
     maximum: int = 2**31
     help: str = ""
+    shared: bool = False  # Folders in which other addons may put files.
 
     def check(self, value: Any) -> Any:
         """Return a clean value or raise a Problem with a message for the user."""

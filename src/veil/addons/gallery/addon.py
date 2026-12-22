@@ -10,6 +10,7 @@ import time
 from array import array
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
 from veil.addons.gallery.index import MIGRATION, MediaIndex
@@ -65,8 +66,8 @@ class GalleryAddon(Addon):
     description = "View the pictures and videos on this computer."
     icon = "images"
     settings_schema = (
-        Setting("folders", "folders", "Folders with your pictures and videos", default=(), maximum=32,
-                help="Veil only reads these folders. It never changes your files."),
+        Setting("folders", "folders", "Folders with your pictures and videos", default=(), maximum=32, shared=True,
+                help="Veil never changes your files. Other addons only add new ones here, when you ask them to."),
     )  # fmt: skip
     capabilities = Capabilities(folders=("folders",))
     migrations = (
@@ -76,6 +77,8 @@ class GalleryAddon(Addon):
 
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
+        self._version = 0
+        self._version_lock = threading.Lock()
         self.index = MediaIndex(context.database, lambda: context.folders("folders"))
         self.previews = Previews(context)
         self._scan_lock = threading.Lock()
@@ -87,6 +90,7 @@ class GalleryAddon(Addon):
     def routes(self) -> Sequence[Route]:
         return (
             Route("POST", "browse", self.browse),
+            Route("GET", "version", lambda call: {"version": self._version}),
             Route("GET", "items", self.items),
             Route("POST", "scan", lambda call: {"job": self.start_scan()}),
             Route("POST", "prepare", self.prepare),
@@ -115,9 +119,15 @@ class GalleryAddon(Addon):
 
     # --- Finding new files ---
 
+    def _list_changed(self) -> None:
+        """Pages that stay open compare this number to see whether their list is old."""
+        with self._version_lock:
+            self._version += 1
+
     def _folders_changed(self, name: str) -> None:
         self._scanned = -RESCAN_AFTER
         self.index.forget_except(self.context.settings.get("folders"))
+        self._list_changed()
 
     def start_scan(self) -> dict[str, Any]:
         """Look for new files. There is only one search at a time."""
@@ -129,6 +139,11 @@ class GalleryAddon(Addon):
             self._scan = self.context.submit("scan", {}, title="Looking for new files")
             return self._scan.snapshot()
 
+    def files_added(self, folder: Path, files: Sequence[Path]) -> None:
+        if files:
+            self.index.add(folder, files)
+            self._list_changed()
+
     def _run_scan(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         before = self.context.settings.get("folders")
         result = self.index.scan(job.check, lambda seen: job.progress(done=seen, current=f"{seen:,} files"))
@@ -136,12 +151,15 @@ class GalleryAddon(Addon):
             self._scanned = time.monotonic()
         else:  # The user chose other folders in the meantime.
             self.index.forget_except(self.context.settings.get("folders"))
+        if result["changed"]:
+            self._list_changed()
         return result
 
     # --- Browsing ---
 
     def browse(self, call: Call) -> Reply:
         """Make a list. The page then asks for the parts that are visible."""
+        version = self._version  # Before the list is made, so that no change is missed.
         chosen = bool(self.context.settings.get("folders"))
         scan = None
         if chosen and time.monotonic() - self._scanned > RESCAN_AFTER:
@@ -156,6 +174,7 @@ class GalleryAddon(Addon):
         return {
             "list": call.state.add(ids), "count": len(ids), "scan": scan, "chosen": chosen,
             "available": bool(self.index.folders()), "total": self.index.count(),
+            "version": version,
         }  # fmt: skip
 
     def items(self, call: Call) -> Reply:

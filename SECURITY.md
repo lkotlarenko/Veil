@@ -46,6 +46,7 @@ Until a device trusts that certificate, its browser shows a warning.
 | Oversized or endless answers | Limits on size after unpacking, on time, on connections and on disk use |
 | Harmful files from sources | Only known image and video types pass. SVG is refused. Pages run no inline scripts |
 | Access to files outside your folders | Clients only send numbers and random ids. Real paths never leave Veil, and links that leave a folder are refused |
+| Saving files into your folders | Only into folders you chose for the Gallery, in a folder with the name of the source. Links that lead elsewhere are refused. A file is written under a temporary name, must begin like a picture or video, and never replaces another one |
 | Broken or hostile pictures in your folders | Previews are made in separate processes with limits for time, memory and size, which cannot write files on Linux and macOS |
 | Secrets in logs | Passwords, keys and tokens are removed from log lines and error messages |
 

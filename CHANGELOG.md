@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.13.0 — Gallery and Booru Explorer (in progress)
+## 0.13.0 — Gallery and Booru Explorer
+
+The Gallery stays fast with tens of thousands of files, and the Booru Explorer can save posts
+into it. Everything is taken over from 0.12.0 at the first start.
 
 ### Added
 - The Gallery shows several folders. You choose them by clicking, also from a phone.
@@ -11,6 +14,9 @@
 - Videos that a browser cannot play are explained.
 - The Booru Explorer can hide explicit posts or show only safe ones, for all sources and
   devices. Posts without a rating are hidden then, too.
+- **Save to a Gallery folder** puts one post, or all saved posts, into a folder of your
+  Gallery. Veil makes a folder for each source there, checks every file before it appears
+  and never replaces a file that exists.
 
 ### Changed
 - Veil remembers which files exist. A library with 50,000 files opens at once, and Veil looks
@@ -19,6 +25,7 @@
 - The page never receives real paths of your folders, only their names.
 - Veil starts with one file on every system, `scripts/start.py`. If Veil starts by itself in
   the background, that is updated the next time you start it.
+- In the viewer on phones, all buttons fit into one row and messages no longer cover them.
 - For developers: `python scripts/check.py` runs all checks, and every version becomes a
   GitHub release with these notes, checksums and proof of where it was built.
 
@@ -27,6 +34,8 @@
   posts. Now it looks further, and tells you when your filters hide everything.
 - **Download all** and **Download** missed files whose preview has another ending, such as
   a PNG or a video behind a JPEG preview.
+- A task that ended very quickly could be shown as running until the page was loaded again.
+- Buttons in short messages did nothing while a dialog or the viewer was open.
 
 ### Removed
 - `run.bat`, `run.sh`, the setup, debug and doctor scripts, `app.py` and `bootstrap.py`.

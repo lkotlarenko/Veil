@@ -13,8 +13,9 @@ from typing import Any
 from veil.addons.booru.adapters.base import RATING_FILTERS
 from veil.addons.booru.adding import add_handler, clean_urls
 from veil.addons.booru.client import SourceClient
-from veil.addons.booru.definition import NoSuchFile, SourceError, normalize_search_tags
+from veil.addons.booru.definition import SourceError, normalize_search_tags
 from veil.addons.booru.discovery import discover_booru_source
+from veil.addons.booru.downloads import to_folder, to_zip
 from veil.addons.booru.library import MAX_SAVED, MIGRATION, Library
 from veil.addons.booru.search import BooruSearch
 from veil.addons.booru.sources import MIGRATIONS, SourceStore
@@ -32,11 +33,8 @@ from veil.core.errors import Problem
 from veil.core.jobs import Job, JobHandler
 from veil.core.media_types import safe_media_type
 from veil.core.settings import Setting
-from veil.core.zipping import ZipExport, check_count, safe_name, unique, zip_name
-from veil.security.outbound import OutboundError
+from veil.core.zipping import check_count, safe_name, unique, zip_name
 
-DOWNLOAD_WORKERS = 5
-ATTEMPTS = 3
 _CONTENT_RANGE = re.compile(r"bytes (\d+-\d+|\*)/(\d+|\*)")
 
 
@@ -49,7 +47,7 @@ class BooruAddon(Addon):
         Setting("rating", "choice", "Posts to show", default="Everything", choices=tuple(RATING_FILTERS),
                 help="Sites rate their posts themselves. Posts without a rating only appear under “Everything”."),
     )  # fmt: skip
-    capabilities = Capabilities(network=True)
+    capabilities = Capabilities(network=True, shared_folders=True)
     migrations = (*MIGRATIONS, MIGRATION)
     min_interval = 0.65
 
@@ -76,6 +74,8 @@ class BooruAddon(Addon):
             Route("GET", "media", lambda call: self.media(call, download=False)),
             Route("GET", "download", lambda call: self.media(call, download=True)),
             Route("POST", "export", self.export, MAX_LIST_BODY),
+            Route("GET", "folders", self.shared_folders),
+            Route("POST", "keep", self.keep, MAX_LIST_BODY),
         )
 
     @property
@@ -86,6 +86,7 @@ class BooruAddon(Addon):
                 lambda url, progress: discover_booru_source(self.context.outbound, url, progress),
             ),
             "export": JobHandler(run=self._run_export, parallel=2, timeout=2 * 3600.0, resume=True),
+            "keep": JobHandler(run=self._run_keep, parallel=2, timeout=2 * 3600.0, resume=True, keep=900.0),
         }
 
     def new_state(self) -> BooruSearch:
@@ -220,13 +221,7 @@ class BooruAddon(Addon):
         used: set[str] = set()
         items = []
         for number, record in enumerate(check_count(call.data.get("records")), start=1):
-            url = record.get("url")
-            if (
-                not isinstance(url, str)
-                or record.get("source", client.source_id) != client.source_id
-                or not client.definition.is_allowed_media(url)
-            ):
-                raise Problem("One of the saved items does not belong to this source.")
+            url = self._media_url(client, record)
             tags = record.get("search_tags")
             words = [safe_name(str(tag), "tag")[:40] for tag in tags[:4]] if isinstance(tags, list) else []
             name = safe_name(PurePosixPath(url.split("?", 1)[0]).name, f"media-{number:04d}")
@@ -236,37 +231,44 @@ class BooruAddon(Addon):
         return {"job": job.snapshot()}
 
     def _run_export(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
-        client = self.sources.client(params["source"])
-        export = ZipExport(job, params["name"])
-        return export.add_downloads(
-            [
-                (name, lambda target, url=url: self._download(export, client, url, target))
-                for name, url in params["items"]
-            ],
-            DOWNLOAD_WORKERS,
-        )
+        return to_zip(self.sources.client(params["source"]), job, params["name"], params["items"])
 
-    def _download(self, export: ZipExport, client: SourceClient, url: str, target: Path) -> str:
-        """Return the ending of the file, which may differ from the one of its preview."""
-        job = export.job
-        for attempt in range(1, ATTEMPTS + 1):
-            job.check()
-            written = 0
-            try:
-                response, address = client.open_file(url)
-                with response, target.open("wb") as output:
-                    withdraw = job.on_stop(response.abort)
-                    try:
-                        export.copy(response.read, output)
-                        return PurePosixPath(urllib.parse.urlsplit(address).path).suffix
-                    finally:
-                        written = output.tell()
-                        withdraw()
-            except (SourceError, OutboundError) as exc:
-                if job.stopping:
-                    job.check()
-                job.forget_bytes(written)
-                if attempt == ATTEMPTS or isinstance(exc, NoSuchFile):
-                    raise Problem(str(exc)) from exc
-                job.pause(0.45 * attempt)
-        raise AssertionError("every attempt returns or raises")
+    # --- Saving into a folder ---
+
+    def shared_folders(self, call: Call) -> Reply:
+        return {"folders": [{"id": folder.id, "name": folder.name} for folder in self.context.shared.all()]}
+
+    def keep(self, call: Call) -> Reply:
+        """Save posts into a folder that another addon shows. Existing files are never changed."""
+        client = self.sources.client(call.text("source", 64))
+        folder = self.context.shared.find(call.text("folder", 64))
+        names: set[str] = set()
+        items = []
+        for number, post in enumerate(check_count(call.data.get("posts")), start=1):
+            url = self._media_url(client, post)
+            file = PurePosixPath(
+                safe_name(PurePosixPath(urllib.parse.urlsplit(url).path).name, f"media-{number}")
+            )
+            post_id = re.fullmatch(r"p?(\d{1,20})", str(post.get("id") or ""))
+            name = f"{post_id[1]} {file.stem}" if post_id else file.stem
+            if name.casefold() not in names:
+                items.append([name, url])
+                names.add(name.casefold())
+        params = {"source": client.source_id, "folder": str(folder.path), "items": items}
+        job = self.context.submit("keep", params, title=f"Saving to “{folder.name}”", total=len(items))
+        return {"job": job.snapshot()}
+
+    def _run_keep(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        client = self.sources.client(params["source"])
+        return to_folder(self.context, client, job, params["folder"], params["items"])
+
+    @staticmethod
+    def _media_url(client: SourceClient, record: dict[str, Any]) -> str:
+        url = record.get("url")
+        if (
+            not isinstance(url, str)
+            or record.get("source", client.source_id) != client.source_id
+            or not client.definition.is_allowed_media(url)
+        ):
+            raise Problem("One of the posts does not belong to this source.")
+        return url

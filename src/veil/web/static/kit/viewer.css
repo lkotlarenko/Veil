@@ -24,6 +24,7 @@
   .stage-video { display: flex; align-items: center; gap: var(--space-2); width: 100%; max-width: 60rem; margin: 0 auto; font-size: var(--text-small); font-variant-numeric: tabular-nums; }
   .stage-video .range { accent-color: var(--stage-text); }
   .stage-video .volume { max-width: 7rem; }
+  .viewer > .toasts { bottom: calc(var(--tap) * 3 + var(--safe-bottom)); }
   .stage-panel { position: absolute; inset: 0 0 0 auto; width: min(24rem, 100%); display: flex; flex-direction: column; background: var(--surface-raised); color: var(--text); animation: appear var(--calm) ease-out; }
   @media (min-width: 48rem) { .stage:has(.stage-panel) .stage-media, .stage:has(.stage-panel) .stage-bar { inset-inline-end: 24rem; } .stage:has(.stage-panel) .stage-step.next { display: none; } }
   .stage-panel .dialog-body { flex: 1; align-content: start; }
@@ -35,7 +36,9 @@
   @media (pointer: coarse) { .stage-step.button { display: none; } }
   @media (max-width: 47.99rem) {
     .stage-video .volume, .stage-buttons .wide-only { display: none; }
-    .stage-buttons { gap: 0; }
+    .stage-bar { padding-inline: var(--space-1); }
+    .stage-buttons { gap: 0; flex-wrap: nowrap; }
+    .stage-buttons .button { flex: 1 1 var(--tap); max-width: calc(var(--tap) * 1.6); }
     .stage-panel { inset: 35% 0 0; width: 100%; border-radius: var(--radius-3) var(--radius-3) 0 0; }
   }
 }

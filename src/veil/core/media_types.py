@@ -39,6 +39,24 @@ _OTHER_NAMES = {
 _UNKNOWN = {"", "application/octet-stream", "binary/octet-stream"}
 
 
+def looks_like_media(head: bytes) -> bool:
+    """Tell from its first bytes whether a file can be a picture or video, whatever its name says."""
+    return (
+        head.startswith(
+            (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF87a", b"GIF89a", b"BM", b"\x1aE\xdf\xa3")
+        )
+        or (head[:4] == b"RIFF" and head[8:12] in {b"WEBP", b"AVI "})
+        or head[4:8] in {b"ftyp", b"moov", b"mdat", b"wide", b"free"}
+    )
+
+
+def ending_for(url: str, media_type: str) -> str:
+    """Return the ending for a file from the internet. Its type decides if its address has none."""
+    ending = PurePosixPath(urlsplit(url).path).suffix.lower()
+    fitting = (name for name, value in EXTENSIONS.items() if value == safe_media_type(media_type, url))
+    return ending if ending in EXTENSIONS else next(fitting, "")
+
+
 def type_for_name(name: str) -> str | None:
     return EXTENSIONS.get(PurePosixPath(name).suffix.lower())
 

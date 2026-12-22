@@ -10,10 +10,10 @@ import { prefs, setPrefs } from './prefs.js';
 
 /**
  * ``sources`` are tried in order until one works. ``ready`` returns a promise if
- * an item must be loaded first.
+ * an item must be loaded first. ``keep`` is one more button, for putting an item somewhere else.
  * @typedef {{ name: string, sources: { url: string, kind: 'image' | 'video' }[], saved: boolean, download?: string, link?: string }} ViewerItem
  * @typedef {{ count: () => number, item: (index: number) => ViewerItem, need?: (index: number) => void, ready?: (index: number) => Promise<void> | undefined,
- *   save: (index: number) => Promise<void>, details?: (index: number, close: () => void) => import('./dom.js').Child[] }} ViewerList
+ *   save: (index: number) => Promise<void>, keep?: { label: string, run: (index: number) => void }, details?: (index: number, close: () => void) => import('./dom.js').Child[] }} ViewerList
  */
 
 const HIDE_AFTER = 3000;
@@ -71,9 +71,9 @@ export async function openViewer(list, start) {
   const stage = h('div', { class: 'stage' }, area,
     h('button', { type: 'button', class: 'button icon-only stage-step previous', tabIndex: -1, 'aria-label': 'Previous', on: { click: () => go(-1) } }, icon('chevron-left')),
     h('button', { type: 'button', class: 'button icon-only stage-step next', tabIndex: -1, 'aria-label': 'Next', on: { click: () => go(1) } }, icon('chevron-right')),
-    h('div', { class: 'stage-bar top' }, title, position, button({ label: 'Close', icon: 'x', iconOnly: true, onClick: () => dialog.close() })),
+    h('div', { class: 'stage-bar top' }, title, position, blurButton, button({ label: 'Close', icon: 'x', iconOnly: true, onClick: () => dialog.close() })),
     h('div', { class: 'stage-bar' }, videoRow, h('div', { class: 'stage-buttons' },
-      tool('Previous', 'chevron-left', () => go(-1)), saveButton, list.details && detailsButton, slideButton, blurButton,
+      tool('Previous', 'chevron-left', () => go(-1)), saveButton, list.keep && tool(list.keep.label, 'folder-down', () => list.keep?.run(index)), list.details && detailsButton, slideButton,
       zoomButtons, downloadLink, postLink, document.fullscreenEnabled && fullButton, tool('Next', 'chevron-right', () => go(1)))));
   const dialog = h('dialog', { class: 'viewer', 'aria-label': 'Viewer', data: { prompts: 'viewer' } }, stage);
 

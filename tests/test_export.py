@@ -16,7 +16,7 @@ from tests.helpers import Answer, FakeWeb, Seen, finish, wait_for
 from veil.addons.booru.addon import BooruAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
-from veil.core import zipping
+from veil.core import batch
 from veil.core.contract import Call
 from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job
 
@@ -161,7 +161,7 @@ def test_cancelling_does_not_wait_for_a_slow_server(
 def test_a_file_that_is_too_large_is_left_out(
     veil: Application, gallery: GalleryAddon, media: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(zipping, "MAX_FILE_BYTES", 1500)
+    monkeypatch.setattr(batch, "MAX_FILE_BYTES", 1500)
     (media / "a.jpg").write_bytes(b"x" * 1000)
     (media / "b.jpg").write_bytes(b"x" * 2000)
     job = finish(veil.jobs, export_files(gallery, "a.jpg", "b.jpg"))

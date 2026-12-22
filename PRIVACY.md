@@ -9,7 +9,8 @@ from it. The owner password is only used by your own copy of Veil.
   searches, avoided tags and background jobs. API keys and private keys in it are encrypted.
 - A hash of your owner password is kept in the same folder.
 - The address and browser type of logged-in devices are kept in memory only.
-- Your own media files are read, never changed or uploaded. Their names, sizes and dates are
+- Your own media files are read, never changed or uploaded. Veil only adds new files to your
+  folders when you save a post there. Their names, sizes and dates are
   kept in the database, and small previews in the cache folder.
 - ZIP files you request are kept in a private folder for up to 6 hours.
 - The certificate you can download contains no personal data.

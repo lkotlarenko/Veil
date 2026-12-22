@@ -74,6 +74,7 @@ All options are optional. Add them to `python scripts/start.py`.
 | Jobs | 6 at a time, 32 waiting, the newest 64 finished |
 | ZIP jobs | 2 at a time for each addon, 2 hours each. Finished ZIPs are kept for 6 hours |
 | Files in one ZIP | 1000 files, 2 GiB each, 8 GiB together |
+| Saving to a Gallery folder | 1000 posts at once, 2 GiB each, 8 GiB together, 2 hours |
 | Files of all jobs | 16 GiB together. 1 GiB of the disk always stays free |
 | Codes for another device | One at a time, for 2 minutes and 5 wrong guesses |
 | Gallery | 32 folders and 200,000 files. 1 GB of previews. 120 megapixels for each picture |
