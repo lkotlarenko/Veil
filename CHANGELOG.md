@@ -3,6 +3,9 @@
 ## 0.14.0 — Media tools (in progress)
 
 ### Added
+- **Helper programs** in the settings: Veil finds FFmpeg on your computer, or sets up FFmpeg,
+  yt-dlp and Deno with one click. It checks each download against a fixed checksum, shows
+  version and licence, and can remove the programs again.
 - The homepage shows addons in groups as soon as there is more than one kind.
 - The Gallery can show sound files, if you choose **Sound** under **Sort and filter**.
 

@@ -48,7 +48,14 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install --require-hashes -r requirements-dev.txt
+      - name: Fetch FFmpeg, yt-dlp and Deno like Veil does
+        run: python -m tests.fetch_tools "$RUNNER_TEMP/tools"
+        shell: bash
+        env:
+          PYTHONPATH: src
       - run: python -m pytest
+        env:
+          VEIL_TEST_TOOLS: ${{ runner.temp }}/tools
       - run: python scripts/release_pack.py
       - name: The first start sets everything up
         run: python scripts/start.py --version

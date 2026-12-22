@@ -15,7 +15,8 @@ The data folder holds `veil.db` with sources, saved items, settings, jobs and en
 `auth.json` with the hash of your password, and `backups` with the five newest copies of
 the database from before an update. `vault.key` only exists where the system has no key
 store. Without the key store or that file, saved API keys cannot be read from a copy of
-the database and must be entered again.
+the database and must be entered again. `programs` holds the programs that you set up under
+**Helper programs**, such as FFmpeg. You can remove them there.
 
 Set `VEIL_DATA_DIR` to keep everything in another folder. Set `VEIL_KEY_STORE=file` to
 use `vault.key` instead of the key store of the system.
