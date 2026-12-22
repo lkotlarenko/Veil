@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import importlib.metadata
 import sys
 from pathlib import Path
 
@@ -60,3 +61,17 @@ def test_python_of_macos_becomes_one_plain_file(tmp_path: Path) -> None:
     build_app.replace_links(tmp_path)
     assert [path.name for path in tmp_path.rglob("*")] == ["Python"]
     assert (tmp_path / "Python").read_bytes() == b"code" and not (tmp_path / "Python").is_symlink()
+
+
+def test_every_licence_text_of_a_package_is_included(tmp_path: Path) -> None:
+    """The texts of cryptography only differ in how their names end."""
+    build_app.add_licences(tmp_path / "licences")
+    names = {path.name for path in (tmp_path / "licences").glob("cryptography*")}
+    assert names == {
+        "cryptography-LICENSE.txt",
+        "cryptography-LICENSE.APACHE.txt",
+        "cryptography-LICENSE.BSD.txt",
+    }
+    installed = {str(package.name).lower() for package in importlib.metadata.distributions()}
+    for package in installed & set(build_app.RUNTIME):
+        assert list((tmp_path / "licences").glob(f"{package}-*")), package

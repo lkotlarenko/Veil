@@ -25,7 +25,7 @@ under `.github/` and are checked by `tests/test_workflow_security.py`.
 | Environment | Protection | Secret |
 |---|---|---|
 | `release-signing` | Approval by the owner. Only `main` and `v*` tags. No bypass for administrators | `VEIL_SIGNING_KEY` |
-| `installer-signing`, optional | Only `v*` tags | Those of SignPath and Apple |
+| `installer-signing`, optional | The same | Those of SignPath and Apple |
 
 [SIGNING_AND_RELEASES.md](SIGNING_AND_RELEASES.md) explains both.
 

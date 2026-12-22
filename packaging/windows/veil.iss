@@ -118,7 +118,7 @@ end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 var
-  Code: Integer;
+  Code, I: Integer;
   Option: String;
 begin
   if Step = usUninstall then
@@ -129,5 +129,12 @@ begin
     else
       Option := '--forget-programs';
     Exec(ExpandConstant('{app}\Veil.exe'), Option, '', SW_HIDE, ewWaitUntilTerminated, Code);
+    { Windows keeps the files of a program until it has ended completely, so this may need a moment. }
+    for I := 1 to 40 do
+    begin
+      if DelTree(ExpandConstant('{app}\versions'), True, True, True) then
+        break;
+      Sleep(500);
+    end;
   end;
 end;

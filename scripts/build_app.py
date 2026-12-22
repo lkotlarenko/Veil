@@ -150,7 +150,7 @@ def add_licences(folder: Path) -> None:
         if not texts:
             raise SystemExit(f"The licence of {name} is missing.")
         for text in texts:
-            shutil.copy(text, folder / f"{name}-{text.stem}.txt")
+            shutil.copy(text, folder / f"{name}-{text.name.removesuffix('.txt')}.txt")
 
 
 def published_files() -> dict[str, list[Path]]:

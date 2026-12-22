@@ -17,13 +17,23 @@ on:
       - ".github/workflows/installers.yml"
   workflow_dispatch:
   workflow_call:
+    # Empty unless the accounts exist. GitHub only fills the ones that the caller names.
+    secrets:
+      SIGNPATH_API_TOKEN:
+        required: false
+      APPLE_CERTIFICATE:
+        required: false
+      APPLE_CERTIFICATE_PASSWORD:
+        required: false
+      APPLE_API_KEY:
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
   # A newer commit makes a waiting build pointless, but never the one of a release.
-  group: installers-${{ github.ref }}
+  group: installers-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref_type == 'branch' }}
 
 jobs:
@@ -76,9 +86,9 @@ jobs:
     permissions:
       contents: read
       actions: read # SignPath compares the files with this run.
-    environment: ${{ github.ref_type == 'tag' && vars.SIGNPATH_ORGANIZATION_ID && 'installer-signing' || '' }}
+    environment: ${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && vars.SIGNPATH_ORGANIZATION_ID && 'installer-signing' || '' }}
     env:
-      SIGNPATH: ${{ github.ref_type == 'tag' && vars.SIGNPATH_ORGANIZATION_ID || '' }}
+      SIGNPATH: ${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && vars.SIGNPATH_ORGANIZATION_ID || '' }}
     defaults:
       run:
         shell: bash
@@ -153,6 +163,22 @@ jobs:
           for _ in $(seq 30); do test -e "$installed" || break; sleep 1; done
           test ! -e "$installed" || { find "$installed" | head -50; exit 1; }
           test ! -e "$APPDATA/Microsoft/Windows/Start Menu/Programs/Veil.lnk"
+      - name: Try to keep the data, and to delete it
+        run: |
+          installed="$LOCALAPPDATA/Programs/Veil"; data="$LOCALAPPDATA/Veil/data"
+          export MSYS2_ARG_CONV_EXCL='*'
+          again() {
+            ./dist/*-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+            mkdir -p "$data/programs" && touch "$data/auth.json" "$data/programs/tool" "$data/mine.jpg"
+            "$installed/unins000.exe" /VERYSILENT "$@"
+            for _ in $(seq 40); do test -e "$installed" || break; sleep 1; done
+            test ! -e "$installed"
+          }
+          again
+          test -e "$data/auth.json" && test ! -e "$data/programs"
+          again /DELETEDATA
+          test ! -e "$data/auth.json" && test ! -e "$data/programs"
+          test -e "$data/mine.jpg" # Not ours, so it stays.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-windows
@@ -173,9 +199,9 @@ jobs:
           - os: macos-15-intel
             computer: Intel
             name: x64
-    environment: ${{ github.ref_type == 'tag' && vars.APPLE_TEAM_ID && 'installer-signing' || '' }}
+    environment: ${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && vars.APPLE_TEAM_ID && 'installer-signing' || '' }}
     env:
-      APPLE: ${{ github.ref_type == 'tag' && vars.APPLE_TEAM_ID || '' }}
+      APPLE: ${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && vars.APPLE_TEAM_ID || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

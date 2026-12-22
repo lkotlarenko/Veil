@@ -58,6 +58,11 @@ jobs:
       contents: read
       actions: read
     uses: ./.github/workflows/installers.yml
+    secrets: # By name, so that the key for updates is never among them.
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
 
   # Describes the updates. A release without a trusted key stops here.
   manifest:

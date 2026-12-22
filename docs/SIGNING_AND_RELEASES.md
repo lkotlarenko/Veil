@@ -142,12 +142,12 @@ Without it, Windows shows a warning for programs it does not know yet. The
 2. In SignPath, make the project `Veil`, the policy `release-signing`, and two configurations:
    `programs` for a ZIP with the folder of Veil, in which `Veil.exe` and `veil-app.exe` are
    signed, and `setup` for a ZIP with the installer.
-3. Make a GitHub environment `installer-signing` like the one above, only for `v*` tags. Give it the secret
-   `SIGNPATH_API_TOKEN`.
+3. Make a GitHub environment `installer-signing` like the one above, for `main` and `v*` tags and
+   with your approval. Give it the secret `SIGNPATH_API_TOKEN`.
 4. Set the variable `SIGNPATH_ORGANIZATION_ID` under **Settings → Secrets and variables →
    Actions → Variables**.
 
-The workflow signs as soon as that variable exists.
+As soon as that variable exists, releases are signed, and so are runs that you start by hand.
 
 ## Signature for macOS
 
@@ -163,5 +163,5 @@ a membership in the Apple Developer Program, which costs money every year.
 The app is then signed with the hardened runtime and checked by Apple. `packaging/macos/entitlements.plist`
 holds the only exception it needs.
 
-Neither signature has been tried with a real account yet. Start the release workflow by hand on `main` first. It
-builds everything and publishes nothing.
+Neither signature has been tried with a real account yet. Start the workflow **Release** by hand on
+`main` first. It builds, signs and tries the installers, and publishes nothing.

@@ -102,18 +102,23 @@ def test_secrets_are_only_where_they_are_needed() -> None:
         for name, text in jobs_of(path).items()
         for secret in re.findall(r"secrets\.(\w+)", text)
     }
+    used = {
+        ("windows", "SIGNPATH_API_TOKEN"),
+        ("macos", "APPLE_CERTIFICATE"),
+        ("macos", "APPLE_CERTIFICATE_PASSWORD"),
+        ("macos", "APPLE_API_KEY"),
+    }
     assert found == {
         *((file, "sign", "VEIL_SIGNING_KEY") for file in PUBLISHING),
-        ("installers.yml", "windows", "SIGNPATH_API_TOKEN"),
-        ("installers.yml", "macos", "APPLE_CERTIFICATE"),
-        ("installers.yml", "macos", "APPLE_CERTIFICATE_PASSWORD"),
-        ("installers.yml", "macos", "APPLE_API_KEY"),
+        *(("installers.yml", name, secret) for name, secret in used),
+        # Without being passed on by name, they are empty in a called workflow, without any message.
+        *(("release.yml", "installers", secret) for _, secret in used),
     }
     assert not any("secrets: inherit" in path.read_text("utf-8") for path in WORKFLOWS)
     for name in ("windows", "macos"):
         text = job("installers.yml", name)
         assert re.search(
-            r"environment: \$\{\{ github.ref_type == 'tag' && vars\.\w+ && 'installer-signing' \|\| '' \}\}",
+            r"environment: \$\{\{ \(github.ref_type == 'tag' \|\| github.event_name == 'workflow_dispatch'\) && vars\.\w+ && 'installer-signing' \|\| '' \}\}",
             text,
         )
 
