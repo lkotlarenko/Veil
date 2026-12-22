@@ -20,7 +20,7 @@ from typing import Any, cast
 import pytest
 from PIL import ExifTags, Image, ImageChops, ImageDraw, ImageFilter, ImageStat
 
-from veil.addons.editor import draw
+from veil.addons.editor import draw, shape
 from veil.addons.editor.engine import EDGES, Engine
 from veil.addons.editor.fonts import MissingLetters, font_for
 from veil.addons.editor.recipe import MAX_TEXT, PLAIN, SLIDERS, clean, look_of
@@ -373,7 +373,7 @@ def test_the_preview_shows_what_the_file_becomes(name: str, engine: Engine, tmp_
     data, media_type = engine.preview(path, recipe, 1600, "png")
     shown = Image.open(io.BytesIO(data)).convert("RGB")
     made = Image.open(io.BytesIO(engine.export(job(tmp_path), path, recipe, "png", False))).convert("RGB")
-    assert media_type == "image/jpeg" and made.size == draw.result_size(3000, 2000, {**PLAIN, **recipe})
+    assert media_type == "image/jpeg" and made.size == shape.result_size(3000, 2000, {**PLAIN, **recipe})
     assert shown.width / shown.height == pytest.approx(made.width / made.height, rel=0.01)
     difference = ImageChops.difference(shown, made.resize(shown.size, Image.Resampling.LANCZOS)).convert("L")
     assert ImageStat.Stat(difference).mean[0] < 1.6

@@ -8,8 +8,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from veil.addons.editor.draw import result_size
 from veil.addons.editor.recipe import PLAIN
+from veil.addons.editor.shape import result_size
 from veil.core.errors import Problem
 from veil.core.inputs import InputFiles
 from veil.core.jobs import Job

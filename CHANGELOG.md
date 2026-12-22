@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.15.0 — Image Editor
+
+Edit one picture or up to 100 at once. Your originals always stay as they are, and the preview
+shows what the finished file will look like.
+
+### Added
+- **Image Editor**: crop to a free or fixed shape, straighten, turn and mirror, change brightness,
+  contrast, highlights, shadows, warmth and colours, sharpen, and set a largest size.
+- **Presets**: seven looks to start with, and your own, which you can name, rename and delete.
+- **Watermark** with a text or a picture of your own, with position, size and opacity.
+- **Many pictures at once**: a change counts for all of them or only for the one you see. Copy
+  the edits of one picture to another. **Before** shows the original, and every step can be undone.
+- **Remove location & camera info** is on by default, so that shared pictures do not tell where
+  they were taken.
+- The export runs in the background as JPG, PNG, WebP or AVIF, into a folder of your Gallery or
+  as a download. It never replaces a file.
+- **Select** in the Gallery: choose several files and use them in another tool.
+- Everything works with touch, mouse, keyboard and gamepad. The shoulder buttons go to the next
+  tool or picture, and the triggers move a slider in fine steps or zoom.
+
+### Changed
+- Stopping a task of the Compressor or Converter now also stops a large picture in the middle.
+
+### Fixed
+- If nothing had the focus, a press of a gamepad button closed the open window.
+- New results in the Gallery and in the window for choosing files took the focus away.
+
 ## 0.14.0 — Video Downloader, Compressor and Converter
 
 Veil grows from two tools to five. They share one look, one list of tasks and your Gallery. The

@@ -11,6 +11,7 @@ from pathlib import Path
 
 from tests.conftest import booru_of
 from tests.helpers import FakeWeb, finish
+from veil.addons.editor.addon import EditorAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 from veil.core.folders import Folders
@@ -45,7 +46,7 @@ CREATE TABLE booru_avoid (source TEXT PRIMARY KEY, tags TEXT NOT NULL) WITHOUT R
 INSERT INTO migrations VALUES ('jobs', 2, 0), ('tool/gallery', 1, 0), ('tool/booru', 2, 0);
 """
 
-# What 0.13.0 added.
+# What 0.13.0 added. 0.14.0 has the same layout.
 VERSION_0_13 = """
 CREATE TABLE gallery_folders (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE);
 CREATE TABLE gallery_media (id INTEGER PRIMARY KEY AUTOINCREMENT, folder INTEGER NOT NULL, relative TEXT NOT NULL,
@@ -116,7 +117,7 @@ def test_the_folder_and_saved_files_of_0_12_are_kept(folders: Folders, web: Fake
         app.close()
 
 
-def test_folders_saved_files_and_tasks_of_0_13_are_kept(
+def test_folders_saved_files_and_tasks_of_0_13_and_0_14_are_kept(
     folders: Folders, web: FakeWeb, tmp_path: Path
 ) -> None:
     media = [tmp_path / "one", tmp_path / "two"]
@@ -151,3 +152,24 @@ def test_folders_saved_files_and_tasks_of_0_13_are_kept(
         assert app.addons.addons["downloader"].context.settings.get("enabled") is False
     finally:
         app.close()
+
+
+def test_a_database_of_0_14_gets_a_place_for_presets(folders: Folders, web: FakeWeb) -> None:
+    """There is a backup first, and presets are still there after the next start."""
+    folders.create()
+    with sqlite3.connect(folders.data / "veil.db") as old:
+        old.executescript(VERSION_0_11 + VERSION_0_12 + VERSION_0_13)
+    old.close()
+    for start in (1, 2):
+        app = Application(folders, outbound=web.client(), announce=lambda code: None)
+        try:
+            app.start()
+            editor = app.addons.addons["editor"]
+            assert isinstance(editor, EditorAddon)
+            if start == 1:
+                editor.presets.create("Mine", {"contrast": 20})
+            own = [(preset["name"], preset["recipe"]) for preset in editor.presets.all() if preset["own"]]
+            assert own == [("Mine", {"contrast": 20})]
+        finally:
+            app.close()
+        assert len(list(folders.data.rglob("veil-*-before-update.db"))) == 1

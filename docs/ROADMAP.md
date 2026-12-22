@@ -11,7 +11,7 @@ the [changelog](../CHANGELOG.md).
 | M2 Interface | 0.12.0 | New interface with an addon homepage, phone pairing by QR code, certificate guide, gamepad, on-screen keyboard, optional background service | Done |
 | M3 Gallery and Booru Explorer | 0.13.0 | Several folders, index, thumbnails, fast grid, sorting, HEIC, source adapters, rating filter, save to a gallery folder | Done |
 | M4 Video addons | 0.14.0 | Video downloader, compressor, converter, one-click setup of ffmpeg and yt-dlp | Done |
-| M5 Image editor | 0.15.0 | Edits that never touch the original, presets, batch export | Preview and export match |
+| M5 Image editor | 0.15.0 | Edits that never touch the original, presets, watermark, batch export | Done |
 | M6 Desktop app | 0.16.0 | Installers, tray icon, background service, updates, uninstall | A broken update recovers by itself on all three systems |
 | M7 Launch | 1.0.0 | Performance, accessibility, outside security review, documentation | No open serious findings |
 
@@ -33,7 +33,8 @@ explained with a next step.
 after a clear question. Downloads are checked against pinned checksums. No "nonfree"
 builds, and no DRM circumvention.
 
-**M5.** Originals are never encrypted, changed or moved.
+**M5.** Originals are never encrypted, changed or moved. The preview is made by the same code as
+the finished file. No layers, brushes or AI, so that the editor stays small and quick to learn.
 
 **M6.** A small tray or menu-bar app opens Veil, shows its status, and starts, stops,
 restarts, updates or uninstalls it. It also switches network access.

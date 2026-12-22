@@ -37,7 +37,7 @@ def form_for(name: str, chosen: str) -> str:
 class EditorAddon(Addon):
     id = "editor"
     name = "Image Editor"
-    description = "Crop pictures, improve light and colours, and add a watermark. One or many at once."
+    description = "Crop and improve pictures, one or many at once."
     icon = "sliders-horizontal"
     category = "media-tools"
     accepts = Accepts("Edit", KINDS)

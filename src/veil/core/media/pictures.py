@@ -12,9 +12,11 @@ from typing import Any
 
 from veil.core.errors import Problem
 from veil.core.jobs import Job
-from veil.core.media.picture_worker import MAX_ANSWER
 from veil.core.workers import WorkerCrash, WorkerPool
 
+MAX_ANSWER = (
+    256 * 1024**2
+)  # The same as in picture_worker.py. Importing that would load the image library here.
 SCRIPT = Path(__file__).resolve().with_name("picture_worker.py")
 MEMORY = 3 * 1024**3
 TIMEOUT = 180.0

@@ -11,7 +11,7 @@ No account, no cloud, no tracking.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png">
-  <img src="docs/images/home-light.png" alt="The start page of Veil with its five tools" width="840">
+  <img src="docs/images/home-light.png" alt="The start page of Veil with its six tools" width="840">
 </picture>
 
 ## Available now
@@ -22,6 +22,7 @@ No account, no cloud, no tracking.
 | **Booru Explorer** | Searches image boards that you add yourself, filters by rating and saves posts into your Gallery. Veil ships with no sites |
 | **Compressor** | Makes videos, pictures and sound smaller, also down to a certain size. Says first how small they will get |
 | **Converter** | Changes the format of videos, sound and pictures, for example HEIC photos into JPG |
+| **Image Editor** | Crops, straightens, improves light and colours, adds a watermark. Up to 100 pictures at once, with your own presets |
 | **Video Downloader** | Saves videos or their sound from web pages. Off until you switch it on, and never gets around copy protection |
 
 Everywhere in Veil:
@@ -29,8 +30,8 @@ Everywhere in Veil:
 - **Private by default.** Only this computer can connect until you allow your Wi-Fi. Other
   devices need your password or a code from you, and the connection is encrypted.
 - **Your files stay yours.** Veil never changes your pictures and videos. Tools make new files.
-- **The tools work together.** Send a file from the Gallery to a tool with one click, and find the
-  result in the Gallery right away.
+- **The tools work together.** Send files from the Gallery to a tool with a few clicks, and find the
+  results in the Gallery right away.
 - **Nothing to install by hand.** If a tool needs a free program such as FFmpeg, Veil offers to set
   it up with one click, and checks it first.
 - **One place for all devices.** Favourites are shared and can be downloaded as a ZIP.
@@ -41,7 +42,6 @@ Everywhere in Veil:
 
 | Version | Planned |
 |---|---|
-| 0.15.0 | Image editor for many pictures at once |
 | 0.16.0 | Installers for Windows, macOS and Linux |
 
 The details are in the [roadmap](docs/ROADMAP.md).

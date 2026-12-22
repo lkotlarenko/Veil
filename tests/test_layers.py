@@ -5,9 +5,13 @@
 from __future__ import annotations
 
 import ast
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
+
+from veil.core.media import picture_worker, pictures
 
 SOURCE = Path(__file__).resolve().parents[1] / "src" / "veil"
 MODULES = {
@@ -71,3 +75,18 @@ def test_there_are_no_import_cycles() -> None:
 
     for module in graph:
         visit(module, ())
+
+
+def test_veil_itself_never_loads_an_image_library() -> None:
+    """Pictures are only opened in separate processes. This also saves memory."""
+    code = "import sys, veil.app; print([name for name in ('PIL', 'pillow_heif') if name in sys.modules])"
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+        cwd=SOURCE.parent,
+    )
+    assert result.stdout.strip() == "[]"
+    assert pictures.MAX_ANSWER == picture_worker.MAX_ANSWER  # Written twice for this reason.

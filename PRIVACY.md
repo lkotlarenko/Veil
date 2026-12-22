@@ -12,6 +12,7 @@ from it. The owner password is only used by your own copy of Veil.
 - Your own media files are read, never changed or uploaded. Veil only adds new files to your
   folders when you save something there. Their names, sizes and dates are
   kept in the database, and small previews in the cache folder.
+- Presets of the Image Editor are kept in the database, with the text of their watermark.
 - ZIP files you request are kept in a private folder for up to 6 hours.
 - Files you upload to a tool are kept in a private folder for up to a day.
 - The certificate you can download contains no personal data.
@@ -22,7 +23,8 @@ from it. The owner password is only used by your own copy of Veil.
 ## What stays in your browser
 
 Colours, blur, volume and similar choices for this device, and which sources you used
-last. Clear the site's data to remove them. Lists that older versions kept in the browser
+last. Clear the site's data to remove them. The Image Editor remembers your open pictures and edits
+until you close the tab, so that loading the page again loses nothing. Lists that older versions kept in the browser
 are moved to your computer once.
 
 ## What other servers see

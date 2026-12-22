@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from veil.addons.editor.fonts import font_for
 from veil.addons.editor.recipe import SLIDERS
+from veil.addons.editor.shape import frame, result_size, upright_size
 
 STEPS = 33  # Points of the colour table in each direction.
 SHARP_RADIUS = 0.0006  # Of the longer side.
@@ -27,40 +28,6 @@ COLOURS = {"light": ((255, 255, 255), (0, 0, 0)), "dark": ((0, 0, 0), (255, 255,
 _TURNS = {
     90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180, 270: Image.Transpose.ROTATE_90,
 }  # Pillow counts the other way round.  # fmt: skip
-
-
-def frame(width: int, height: int, recipe: dict[str, Any]) -> tuple[float, float, float, float]:
-    """Return the used part of an upright picture: left, top, width and height in pixels.
-
-    A straightened picture loses its corners, so its frame is smaller and lies in the middle.
-    """
-    angle = math.radians(abs(recipe["angle"]))
-    cos, sin = math.cos(angle), math.sin(angle)
-    scale = min(width / (width * cos + height * sin), height / (width * sin + height * cos))
-    full_width, full_height = width * scale, height * scale
-    left, top, part_width, part_height = recipe["crop"] or (0.0, 0.0, 1.0, 1.0)
-    if recipe["ratio"] and not recipe["crop"]:
-        wanted = recipe["ratio"][0] / recipe["ratio"][1]
-        part_width = min(1.0, full_height * wanted / full_width)
-        part_height = min(1.0, full_width / wanted / full_height)
-        left, top = (1 - part_width) / 2, (1 - part_height) / 2
-    return (
-        (width - full_width) / 2 + left * full_width, (height - full_height) / 2 + top * full_height,
-        part_width * full_width, part_height * full_height,
-    )  # fmt: skip
-
-
-def upright_size(width: int, height: int, recipe: dict[str, Any]) -> tuple[int, int]:
-    return (height, width) if recipe["turn"] in (90, 270) else (width, height)
-
-
-def result_size(width: int, height: int, recipe: dict[str, Any]) -> tuple[int, int]:
-    """Return the size of the finished file. ``width`` and ``height`` are those of the original."""
-    _left, _top, part_width, part_height = frame(*upright_size(width, height, recipe), recipe)
-    size = max(1, round(part_width)), max(1, round(part_height))
-    limits = [limit / side for limit, side in zip(recipe["size"], size, strict=True) if limit]
-    scale = min([1.0, *limits])
-    return max(1, round(size[0] * scale)), max(1, round(size[1] * scale))
 
 
 def cut(

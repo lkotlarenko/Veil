@@ -124,7 +124,8 @@ export default function start(host) {
 - **Tools that make new files** build on `FileTool` in `core/media/work.py`. The addon only
   writes the function that makes one file. Checks, progress, stopping, free names, the folder
   or the download, and files that did not work are the same for all of them. `host.fileTool()`
-  is the page for it, and the addon only brings its options. See Compressor and Converter.
+  is the page for it, and the addon only brings its options. See Compressor and Converter. An
+  addon with a page of its own, such as the Image Editor, uses the same parts one by one.
 - **State** from `new_state()` belongs to one logged-in browser.
 - **The page** gets everything from `host`: requests, dialogs, messages, a grid for lists of
   any length, the viewer, and settings. It imports nothing from the shell or other addons.
@@ -196,6 +197,32 @@ the folder hears about it at once. A damaged file is reported and the others go 
   reached in two passes, with the bitrate worked out from the length. FFmpeg is stopped as soon
   as the result is larger than the original, which then stays as it is.
 - **Converter.** If the new format can hold the video as it is, it is copied without loss.
+
+## Image Editor
+
+| Part | Task |
+|---|---|
+| `recipe.py` | What an edit may contain. Checks everything that comes from a page or the database |
+| `shape.py` | Which part of a picture is used, and how large the result gets |
+| `draw.py`, `fonts.py` | Follow a recipe: turn, straighten, crop, resize, colours, sharpen, watermark |
+| `edit_worker.py`, `engine.py` | The separate process that draws, and how Veil talks to it |
+| `presets.py` | Presets of Veil and of the user |
+| `ui/edits.js` | Shared and own edits, undo. Knows nothing about the page |
+
+A **recipe** is a small piece of JSON with a version. Places and sizes in it are parts of the
+picture, never pixels. The preview and the finished file both come from `render()`, once with a
+small copy and once with the full picture. `tests/test_editor_engine.py` compares the two for
+every kind of change.
+
+A batch has one `shared` recipe and an `own` part for each picture that differs. A change for all
+pictures leaves the `own` parts of the others alone. The frame always belongs to one picture.
+
+All colour changes together become one table with 33 steps for each colour, so the size of a
+picture hardly matters. Measured on Linux with a 12-megapixel photo: 0.3 s for the first preview, 0.16 s
+for each move of a slider and 1 s for an export as JPG.
+
+The page asks for one preview at a time and only draws the newest one. The original file is
+only read. Location and camera are left out of the result unless the user wants to keep them.
 
 ## Video Downloader
 
@@ -274,7 +301,7 @@ The page is made of native modules in `web/static`, without a build step or fram
 |---|---|
 | `tokens.css`, `base.css` | Every colour and size for both themes; shared components |
 | `kit/` | Elements, requests, dialogs, forms, lists, grid, viewer. Knows no addon |
-| `components/` | Larger parts that several addons use, such as choosing files or folders, tasks and the page for tools |
+| `components/` | Larger parts that several addons use, such as choosing files or folders, sliders, tasks and the page for tools |
 | `input/` | Touch, mouse, keyboard and gamepad, focus, on-screen keyboard |
 | `shell/` | Navigation, homepage, login, connecting devices, settings, tasks, addon pages |
 
