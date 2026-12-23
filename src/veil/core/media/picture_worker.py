@@ -183,7 +183,44 @@ def write(path: str, name: str, quality: int, edge: int, limit: int, details: bo
     return data
 
 
+def _plain(value: object, limit: int = 60) -> str:
+    text = value.decode("utf-8", "replace") if isinstance(value, bytes) else str(value or "")
+    return " ".join("".join(letter if letter.isprintable() else " " for letter in text[:500]).split())[:limit]
+
+
+def _amount(value: object) -> float:
+    try:
+        number = float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError, ZeroDivisionError, OverflowError):
+        return 0.0
+    return round(number, 6) if 0 < number < 1e9 else 0.0
+
+
+def measure(path: str) -> bytes:
+    """Return the size of a picture and a few of its details as JSON. The place where it was taken is only a yes."""
+    base = ExifTags.Base
+    with open_plain(path) as file, Image.open(file, formats=FORMATS) as image:
+        width, height = image.size
+        exif = image.getexif()
+        if exif.get(base.Orientation) in {5, 6, 7, 8} and image.format != "HEIF":
+            width, height = height, width
+        inner = exif.get_ifd(ExifTags.IFD.Exif)
+        speed = inner.get(base.ISOSpeedRatings)
+        found = {
+            "width": width, "height": height, "format": image.format, "moving": getattr(image, "n_frames", 1) > 1,
+            "taken": _plain(inner.get(base.DateTimeOriginal) or exif.get(base.DateTime), 19),
+            "camera": _plain(exif.get(base.Model)), "maker": _plain(exif.get(base.Make)),
+            "lens": _plain(inner.get(base.LensModel)), "exposure": _amount(inner.get(base.ExposureTime)),
+            "aperture": _amount(inner.get(base.FNumber)), "focal": _amount(inner.get(base.FocalLength)),
+            "speed": _amount(speed[0] if isinstance(speed, tuple) and speed else speed),
+            "place": bool(exif.get_ifd(ExifTags.IFD.GPSInfo)),
+        }  # fmt: skip
+    return json.dumps(found).encode()
+
+
 def do(task: dict[str, Any]) -> bytes:
+    if task.get("do") == "measure":
+        return measure(task["path"])
     if task.get("do") == "write":
         return write(task["path"], task["format"], int(task["quality"]), int(task["edge"]),
                      int(task["limit"]), bool(task["details"]))  # fmt: skip

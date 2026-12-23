@@ -16,7 +16,7 @@ import { createZoom } from './zoom.js';
  * With ``ref``, Veil looks for subtitles of a video. Without ``save``, there is no star.
  * @typedef {{ name: string, sources: { url: string, kind: string }[], saved?: boolean, ref?: string, download?: string, link?: string }} ViewerItem
  * @typedef {{ count: () => number, item: (index: number) => ViewerItem, need?: (index: number) => void, ready?: (index: number) => Promise<void> | undefined,
- *   save?: (index: number) => Promise<void>, actions?: { label: string, icon: string, run: (index: number) => unknown }[], details?: (index: number, close: () => void) => import('./dom.js').Child[] }} ViewerList
+ *   save?: (index: number) => Promise<void>, actions?: { label: string, icon: string, run: (index: number) => unknown }[], details?: (index: number, close: () => void, redraw: () => void) => import('./dom.js').Child[] }} ViewerList
  */
 
 const HIDE_AFTER = 3000;
@@ -255,9 +255,11 @@ export async function openViewer(list, start) {
     panel.setAttribute('aria-label', details ? 'Details' : 'Subtitles');
     panel.classList.toggle('see-video', !details);
     fill(panel, h('div', { class: 'dialog-head' }, h('h2', {}, details ? 'Details' : 'Subtitles'), button({ label: details ? 'Close details' : 'Close subtitles', icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => togglePanel() })),
-      h('div', { class: 'dialog-body' }, details ? [h('p', { class: 'grow' }, list.item(index).name), ...list.details?.(index, () => dialog.close()) || [], slideChoice()] : subtitles.controls()));
+      h('div', { class: 'dialog-body' }, details ? [h('p', { class: 'grow' }, list.item(index).name), ...list.details?.(index, () => dialog.close(), redraw) || [], slideChoice()] : subtitles.controls()));
     if (place >= 0) { const items = focusables(panel); (details ? items[0] : items[Math.min(place, items.length - 1)])?.focus(); }
   };
+  /** The name or something else in the details has changed. */
+  const redraw = () => { title.textContent = list.item(index).name; drawPanel(); };
   const slideChoice = () => {
     const range = h('input', { type: 'range', class: 'range', min: 2, max: 30, value: prefs.slideSeconds, on: { input: () => { setPrefs({ slideSeconds: Number(range.value) }); label.textContent = text(); } } });
     const text = () => `Slideshow: ${prefs.slideSeconds} seconds for each picture`;

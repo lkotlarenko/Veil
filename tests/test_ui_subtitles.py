@@ -33,7 +33,7 @@ def film(tmp_path: Path, filled: Application) -> Path:
 
 
 def play(page: Any) -> None:
-    page.get_by_label("Search names and folders").fill("beach")
+    page.get_by_label("Search names, folders and tags").fill("beach")
     page.get_by_role("button", name="beach.webm").click()
     expect(page.locator(".stage-media video")).to_be_visible()
 

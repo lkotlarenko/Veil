@@ -16,16 +16,23 @@ export async function pickFolder() {
   let current = null;
   const place = h('p', { class: 'soft', role: 'status' });
   const list = h('div', { class: 'folder-list' });
+  const field = h('input', { class: 'input', maxLength: 4000, autocomplete: 'off', spellcheck: false, autocapitalize: 'none', enterKeyHint: 'go' });
+  const problem = h('p', { class: 'problem', role: 'alert' });
+  const typed = h('details', {}, h('summary', {}, 'Type or paste an address'), h('form', { class: 'stack fill', noValidate: true, on: { submit: (/** @type {Event} */ event) => {
+    event.preventDefault();
+    if (field.value.trim()) void open('', '', field.value);
+  } } }, h('label', { class: 'field' }, h('span', { class: 'label' }, 'Address of a folder'), field, h('span', { class: 'soft small' }, 'For example copied from your file manager. It has to be on the computer where Veil runs.')), problem, h('div', {}, button({ label: 'Open this folder', type: 'submit' }))));
   const accept = button({ label: 'Choose this folder', kind: 'primary', disabled: true, onClick: () => { chosen = current; dialog.close(); } });
-  const dialog = openDialog({ title: 'Choose a folder', content: [place, list, h('div', { class: 'dialog-actions' }, accept)] });
+  const dialog = openDialog({ title: 'Choose a folder', content: [place, list, typed, h('div', { class: 'dialog-actions' }, accept)] });
 
-  /** @param {string} id @param {string} [from] the folder to focus */
-  const open = async (id, from) => {
+  /** @param {string} id @param {string} [from] the folder to focus @param {string} [address] typed by the owner */
+  const open = async (id, from, address = '') => {
+    fill(problem);
     accept.disabled = true; // A quick click must not choose the folder before.
-    showLoading(list);
+    if (!address) showLoading(list);
     try {
-      const reply = await api('/api/folders', { id });
-      current = id ? { id: reply.id, name: reply.name } : null;
+      const reply = await api('/api/folders', address ? { address } : { id });
+      current = id || address ? { id: reply.id, name: reply.name } : null;
       accept.disabled = !current;
       place.textContent = current ? `Folders in “${reply.name}”` : 'Folders on the computer where Veil runs';
       /** @param {string} label @param {string} name @param {string} target @param {string} [back] */
@@ -35,10 +42,11 @@ export async function pickFolder() {
         !reply.folders.length && h('p', { class: 'soft' }, 'There are no more folders inside.'),
         reply.more && h('p', { class: 'soft' }, 'Only the first 500 folders are shown.'));
     } catch (error) {
+      if (address) { fill(problem, explain(error)); accept.disabled = !current; field.focus(); return; }
       fill(list, h('p', { class: 'problem' }, explain(error)), id && button({ label: 'Start again', onClick: () => { void open(''); } }));
     }
     const entries = /** @type {HTMLElement[]} */ ([...list.querySelectorAll('button')]);
-    (entries.find(item => from && item.dataset.folder === from) || entries[current && entries.length > 1 ? 1 : 0] || accept).focus();
+    (entries.find(item => from && item.dataset.folder === from) || (address ? accept : entries[current && entries.length > 1 ? 1 : 0]) || accept).focus();
   };
   void open('');
   await dialog.closed;

@@ -9,34 +9,17 @@ import random
 import re
 from array import array
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from pathlib import Path
+from dataclasses import dataclass
+from pathlib import Path, PurePath
 from typing import Any
 
-from veil.core.database import Database, Migration
+from veil.addons.gallery.tables import WEB
+from veil.core.database import Database
 from veil.core.errors import Problem
-from veil.core.media_types import local_type
+from veil.core.media_types import SUBTITLES, local_type
 from veil.core.naming import natural
 from veil.security.paths import resolve_inside
 
-MIGRATION: Migration = (
-    "CREATE TABLE gallery_folders (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE)",
-    "CREATE TABLE gallery_media (id INTEGER PRIMARY KEY AUTOINCREMENT, folder INTEGER NOT NULL,"
-    " relative TEXT NOT NULL, directory TEXT NOT NULL, sort_name TEXT NOT NULL, search TEXT NOT NULL,"
-    " mime TEXT NOT NULL, size INTEGER NOT NULL, modified REAL NOT NULL, broken INTEGER NOT NULL DEFAULT 0,"
-    " UNIQUE (folder, relative))",
-    "CREATE INDEX gallery_by_directory ON gallery_media (folder, directory)",
-    "CREATE INDEX gallery_by_time ON gallery_media (modified)",
-    # Take over the one folder and the saved files of 0.12.0 and older.
-    "INSERT INTO gallery_folders (path) SELECT json_extract(value, '$') FROM settings"
-    " WHERE owner = 'gallery' AND name = 'folder' AND json_extract(value, '$') <> ''",
-    "INSERT INTO settings SELECT 'gallery', 'folders', json_array(path) FROM gallery_folders",
-    "DELETE FROM settings WHERE owner = 'gallery' AND name IN ('folder', 'name')",
-    "ALTER TABLE gallery_saved RENAME TO gallery_saved_old",
-    "CREATE TABLE gallery_saved (folder INTEGER NOT NULL, relative TEXT NOT NULL, created REAL NOT NULL,"
-    " PRIMARY KEY (folder, relative)) WITHOUT ROWID",
-    "INSERT INTO gallery_saved SELECT id, relative, created FROM gallery_saved_old, gallery_folders",
-    "DROP TABLE gallery_saved_old",
-)
 MAX_FILES = 200_000
 SHOWN = ("image", "video")  # Without sound, unless somebody asks for it.
 MAX_WORDS = 10
@@ -46,19 +29,62 @@ SORTS = {
     "oldest": "m.modified, m.id",
     "name": "m.sort_name, m.id",
     "largest": "m.size DESC, m.id DESC",
+    "sharpest": "m.width * m.height DESC, m.id DESC",
+    "best": "IFNULL(r.stars, 0) DESC, m.modified DESC, m.id DESC",
     "random": "m.id",
 }
 INSERT = (
     "INSERT OR IGNORE INTO gallery_media (folder, relative, directory, sort_name, search, mime, size, modified)"
     " VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
 )
-_FROM = "FROM gallery_media m LEFT JOIN gallery_saved s ON s.folder = m.folder AND s.relative = m.relative"
+_FROM = (
+    "FROM gallery_media m LEFT JOIN gallery_saved s ON s.folder = m.folder AND s.relative = m.relative"
+    " LEFT JOIN gallery_stars r ON r.folder = m.folder AND r.relative = m.relative"
+)
+_SHAPES = {
+    "wide": "m.width > m.height * 1.05",
+    "tall": "m.height > m.width * 1.05",
+    "square": "m.width > 0 AND m.width BETWEEN m.height * 0.95 AND m.height * 1.05",
+}
+
+
+@dataclass(frozen=True)
+class Choice:
+    """Which files to show. Everything that is left out does not matter."""
+
+    search: str = ""
+    kinds: Sequence[str] = SHOWN
+    sort: str = "newest"
+    near: int = 0  # Only the folder of this file.
+    folder: int | None = None  # One of the chosen folders, or WEB.
+    album: int = 0
+    tags: Sequence[str] = ()
+    stars: int = 0
+    saved: bool = False
+    since: float = 0
+    until: float = 0
+    shape: str = ""
+    edge: int = 0  # The longer side has at least so many points.
+    web: bool = True  # Also what is only a link.
+
+    @property
+    def needs_sizes(self) -> bool:
+        return self.shape in _SHAPES or self.edge > 0 or self.sort == "sharpest"
+
+
+EVERYTHING = Choice()
+
+
+def type_here(name: str) -> str | None:
+    """Return the type of a file that the Gallery knows. Subtitles are never shown, only offered to videos."""
+    ending = PurePath(name).suffix.lower()
+    return f"subtitle/{ending[1:]}" if ending in SUBTITLES else local_type(name)
 
 
 def _row(folder: int, root: Path, relative: str, size: int, modified: float) -> tuple[Any, ...]:
     directory, _, name = relative.rpartition("/")
     search = f"{root.name}/{relative}".casefold()
-    return folder, relative, directory, natural(name), search, local_type(name), size, modified
+    return folder, relative, directory, natural(name), search, type_here(name), size, modified
 
 
 def _text(value: str) -> str:
@@ -67,9 +93,13 @@ def _text(value: str) -> str:
 
 
 class MediaIndex:
-    def __init__(self, database: Database, folders: Callable[[], list[Path]]) -> None:
+    def __init__(
+        self, database: Database, folders: Callable[[], list[Path]], film_pictures: Callable[[], bool]
+    ) -> None:
+        """``film_pictures`` tells whether there can be a small picture of a video."""
         self._database = database
         self._folders = folders
+        self._film_pictures = film_pictures
 
     # --- Folders ---
 
@@ -128,7 +158,8 @@ class MediaIndex:
                 work.append((INSERT, _row(folder, root, relative, size, modified)))
             elif old[1:] != (size, modified):
                 work.append((
-                    "UPDATE gallery_media SET size = ?, modified = ?, broken = 0 WHERE id = ?",
+                    "UPDATE gallery_media SET size = ?, modified = ?, broken = 0, looked = 0, width = 0, height = 0"
+                    " WHERE id = ?",
                     (size, modified, old[0]),
                 ))  # fmt: skip
         work += [
@@ -172,38 +203,67 @@ class MediaIndex:
 
     # --- Finding ---
 
-    def find(self, *, search: str = "", kinds: Sequence[str] = SHOWN, sort: str = "newest", near: int = 0,
-             saved: bool = False) -> array[int]:  # fmt: skip
-        """Return the ids of all files that match, in order. ``near`` limits it to the folder of a file."""
-        folders = list(self.folders())
-        if not folders:
-            return array("q")
+    def find(self, choice: Choice = EVERYTHING) -> array[int]:
+        """Return the ids of all files that match, in order."""
+        folders = [*self.folders(), *([WEB] if choice.web else [])]
         where = [f"m.folder IN ({','.join('?' * len(folders))})"]
         values: list[Any] = [*folders]
-        for word in search.casefold().replace("\\", "/").split()[:MAX_WORDS]:
-            where.append("instr(m.search, ?) > 0")
-            values.append(word)
-        where.append(f"substr(m.mime, 1, 5) IN ({','.join('?' * len(kinds))})")
-        values += kinds
-        if near:
-            place = self._database.read("SELECT folder, directory FROM gallery_media WHERE id = ?", near)
+
+        def only(sql: str, *more: Any) -> None:
+            where.append(sql)
+            values.extend(more)
+
+        for word in choice.search.casefold().replace("\\", "/").split()[:MAX_WORDS]:
+            only("(instr(m.search, ?) > 0 OR (m.folder, m.relative) IN"
+                 " (SELECT folder, relative FROM gallery_tags WHERE instr(tag, ?) > 0))", word, word)  # fmt: skip
+        only(
+            f"substr(m.mime, 1, instr(m.mime, '/') - 1) IN ({','.join('?' * len(choice.kinds))})",
+            *choice.kinds,
+        )
+        if choice.folder is not None:
+            only("m.folder = ?", choice.folder)
+        if choice.near:
+            place = self._database.read(
+                "SELECT folder, directory FROM gallery_media WHERE id = ?", choice.near
+            )
             if not place:
                 raise Problem("The file no longer exists.", status=404)
             folder, directory = place[0]
-            where.append("m.folder = ?")
-            values.append(folder)
+            only("m.folder = ?", folder)
             if directory:
-                where.append("(m.directory = ? OR substr(m.directory, 1, ?) = ?)")
-                values += [directory, len(directory) + 1, f"{directory}/"]
-        if saved:
-            where.append("s.created IS NOT NULL")
-        order = "s.created DESC" if saved and sort == "newest" else SORTS.get(sort, SORTS["newest"])
+                only(
+                    "(m.directory = ? OR substr(m.directory, 1, ?) = ?)",
+                    directory,
+                    len(directory) + 1,
+                    f"{directory}/",
+                )
+        if choice.album:
+            only(
+                "(m.folder, m.relative) IN (SELECT folder, relative FROM gallery_album_files WHERE album = ?)",
+                choice.album,
+            )
+        for tag in choice.tags[:MAX_WORDS]:
+            only("(m.folder, m.relative) IN (SELECT folder, relative FROM gallery_tags WHERE tag = ?)", tag)
+        if choice.saved:
+            only("s.created IS NOT NULL")
+        if choice.stars:
+            only("r.stars >= ?", choice.stars)
+        if choice.since:
+            only("m.modified >= ?", choice.since)
+        if choice.until:
+            only("m.modified < ?", choice.until)
+        if choice.shape in _SHAPES:
+            only(_SHAPES[choice.shape])
+        if choice.edge:
+            only("MAX(m.width, m.height) >= ?", choice.edge)
+        usual = "s.created DESC" if choice.saved else SORTS["newest"]
+        order = usual if choice.sort == "newest" else SORTS.get(choice.sort, SORTS["newest"])
         rows = self._database.read(
             f"SELECT m.id {_FROM} WHERE {' AND '.join(where)} ORDER BY {order}",
             *values,
         )
         found = array("q", (row[0] for row in rows))
-        if sort == "random":
+        if choice.sort == "random":
             random.shuffle(found)
         return found
 
@@ -212,10 +272,11 @@ class MediaIndex:
         if not ids:
             return []
         marks = ",".join("?" * len(ids))
-        sql = f"SELECT m.*, f.path, s.created AS saved {_FROM} JOIN gallery_folders f ON f.id = m.folder"
+        sql = f"SELECT m.*, f.path, s.created AS saved, r.stars {_FROM} LEFT JOIN gallery_folders f ON f.id = m.folder"
         rows = self._database.read(f"{sql} WHERE m.id IN ({marks})", *ids)  # only question marks
         found = {row["id"]: row for row in rows}
-        return [_public(found[number]) if number in found else None for number in ids]
+        pictured = ("image/", "video/") if self._film_pictures() else ("image/",)
+        return [_public(found[number], pictured) if number in found else None for number in ids]
 
     def count(self) -> int:
         return int(self._database.read("SELECT COUNT(*) AS n FROM gallery_media")[0]["n"])
@@ -231,21 +292,71 @@ class MediaIndex:
         rows = self._database.read("SELECT * FROM gallery_media WHERE id = ?", media_id)
         root = self.folders().get(rows[0]["folder"]) if rows else None
         path = resolve_inside(root, rows[0]["relative"]) if root is not None else None
-        mime = local_type(path.name) if path is not None else None
+        mime = type_here(path.name) if path is not None else None
         if path is None or mime is None:
             return None
         info = path.stat()
         return path, f"{path}\0{info.st_size}\0{info.st_mtime_ns}", mime
 
+    def place_of(self, media_id: object) -> tuple[int, str]:
+        """Return the number of the folder and the place in it. These two never leave Veil."""
+        rows = self._database.read("SELECT folder, relative FROM gallery_media WHERE id = ?", media_id)
+        if not rows:
+            raise Problem("The file no longer exists.", status=404)
+        return rows[0]["folder"], rows[0]["relative"]
+
+    def numbers_of(self, folder: int, root: Path, files: Iterable[Path]) -> list[int]:
+        places = [file.relative_to(root).as_posix() for file in files]
+        rows = [self._database.read("SELECT id FROM gallery_media WHERE folder = ? AND relative = ?", folder, place)
+                for place in places]  # fmt: skip
+        return [row[0]["id"] for row in rows if row]
+
     def root_of(self, media_id: str) -> Path | None:
-        rows = self._database.read("SELECT folder FROM gallery_media WHERE id = ?", int(media_id))
-        return self.folders().get(rows[0]["folder"]) if rows else None
+        return self.folders().get(self.place_of(int(media_id))[0])
+
+    def moved(self, media_id: int, folder: int, relative: str) -> None:
+        """Write down the new place of a file. It keeps its number, so open pages still know it."""
+        root = self.folders()[folder]
+        self._database.write(
+            "DELETE FROM gallery_media WHERE folder = ? AND relative = ? AND id <> ?",
+            folder,
+            relative,
+            media_id,
+        )
+        row = _row(folder, root, relative, 0, 0.0)
+        self._database.write(
+            "UPDATE gallery_media SET folder = ?, relative = ?, directory = ?, sort_name = ?, search = ?, mime = ?"
+            " WHERE id = ?", *row[:6], media_id,
+        )  # fmt: skip
+
+    def forget(self, media_id: int) -> None:
+        self._database.write("DELETE FROM gallery_media WHERE id = ?", media_id)
+
+    # --- Sizes ---
+
+    def without_size(self, kinds: Sequence[str]) -> list[int]:
+        """Return files whose width and height nobody has read yet, newest first."""
+        folders = list(self.folders())
+        marks, kind_marks = (",".join("?" * len(items)) for items in (folders, kinds))
+        rows = self._database.read(
+            f"SELECT id FROM gallery_media WHERE looked = 0 AND folder IN ({marks})"  # noqa: S608 - question marks
+            f" AND substr(mime, 1, instr(mime, '/') - 1) IN ({kind_marks}) ORDER BY modified DESC",
+            *folders, *kinds,
+        )  # fmt: skip
+        return [row["id"] for row in rows]
+
+    def set_sizes(self, sizes: Iterable[tuple[int, int, int]]) -> None:
+        """Remember width and height. 0 means that a file has none that can be read."""
+        with self._database.transaction():
+            for media_id, width, height in sizes:
+                self._database.write("UPDATE gallery_media SET looked = 1, width = ?, height = ? WHERE id = ?",
+                                     width, height, media_id)  # fmt: skip
 
     def resolve(self, folder: int, relative: str) -> Path | None:
         """Find a file again for a job that may run later."""
         root = self.folders().get(folder)
         path = resolve_inside(root, relative) if root is not None else None
-        return path if path is not None and local_type(path.name) else None
+        return path if path is not None and type_here(path.name) else None
 
     def is_broken(self, media_id: int) -> bool:
         rows = self._database.read("SELECT broken FROM gallery_media WHERE id = ?", media_id)
@@ -258,28 +369,36 @@ class MediaIndex:
         """Return all pictures that may need a preview, newest first."""
         rows = self._database.read(
             "SELECT id FROM gallery_media WHERE substr(mime, 1, 6) = 'image/' AND broken = 0"
-            " ORDER BY modified DESC"
+            " AND folder <> ? ORDER BY modified DESC",
+            WEB,
         )
         return iter([row["id"] for row in rows])
 
 
-def _public(row: Any) -> dict[str, Any]:
+def _public(row: Any, pictured: tuple[str, ...]) -> dict[str, Any]:
     media_id, version = row["id"], int(row["modified"])
     base = "/api/addons/gallery/"
-    picture = row["mime"].startswith("image/")
-    root = Path(row["path"])
+    web = row["folder"] == WEB
+    pictured = pictured[:1] if web else pictured
+    root = Path(row["path"] or "")
+    place = ("On the web", row["directory"]) if web else (root.name or str(root), row["directory"])
+    # Only Safari can show HEIC itself.
+    way = "link" if web else "view" if row["mime"] == "image/heic" else "media"
     return {
         "id": media_id,
         "name": _text(row["relative"].rpartition("/")[2]),
-        "place": _text("/".join(part for part in (root.name or str(root), row["directory"]) if part)),
+        "place": _text("/".join(part for part in place if part)),
         "kind": row["mime"].partition("/")[0],
         "size": row["size"],
         "modified": version,
         "saved": row["saved"] is not None,
-        "thumb": f"{base}tile/{media_id}?v={version}" if picture and not row["broken"] else "",
-        # Only Safari can show HEIC itself.
-        "url": f"{base}{'view' if row['mime'] == 'image/heic' else 'media'}/{media_id}?v={version}",
-        "download_url": f"{base}download/{media_id}",
+        "stars": row["stars"] or 0,
+        "web": web,
+        "thumb": f"{base}tile/{media_id}?v={version}"
+        if not row["broken"] and row["mime"].startswith(pictured)
+        else "",
+        "url": f"{base}{way}/{media_id}?v={version}",
+        "download_url": "" if web else f"{base}download/{media_id}",
     }
 
 
@@ -299,7 +418,7 @@ def _walk(root: Path) -> Iterator[tuple[str, dict[str, tuple[int, float]] | None
                             entry.name.encode()
                             if not entry.name.startswith("."):
                                 inside.append(Path(entry.path))
-                        elif local_type(entry.name) and entry.is_file(follow_symlinks=False):
+                        elif type_here(entry.name) and entry.is_file(follow_symlinks=False):
                             info = entry.stat(follow_symlinks=False)
                             name = f"{directory}/{entry.name}" if directory else entry.name
                             name.encode()  # Names that are not valid text cannot be stored.

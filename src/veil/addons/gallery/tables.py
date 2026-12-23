@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The tables of the Gallery. Released migrations never change."""
+
+from __future__ import annotations
+
+from veil.core.database import Migration
+
+# Things from the web that are only a link have this folder. No real folder ever gets the number 0.
+WEB = 0
+
+SAVED: Migration = (
+    "CREATE TABLE gallery_saved (relative TEXT PRIMARY KEY, created REAL NOT NULL) WITHOUT ROWID",
+)
+INDEX: Migration = (
+    "CREATE TABLE gallery_folders (id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE)",
+    "CREATE TABLE gallery_media (id INTEGER PRIMARY KEY AUTOINCREMENT, folder INTEGER NOT NULL,"
+    " relative TEXT NOT NULL, directory TEXT NOT NULL, sort_name TEXT NOT NULL, search TEXT NOT NULL,"
+    " mime TEXT NOT NULL, size INTEGER NOT NULL, modified REAL NOT NULL, broken INTEGER NOT NULL DEFAULT 0,"
+    " UNIQUE (folder, relative))",
+    "CREATE INDEX gallery_by_directory ON gallery_media (folder, directory)",
+    "CREATE INDEX gallery_by_time ON gallery_media (modified)",
+    # Take over the one folder and the saved files of 0.12.0 and older.
+    "INSERT INTO gallery_folders (path) SELECT json_extract(value, '$') FROM settings"
+    " WHERE owner = 'gallery' AND name = 'folder' AND json_extract(value, '$') <> ''",
+    "INSERT INTO settings SELECT 'gallery', 'folders', json_array(path) FROM gallery_folders",
+    "DELETE FROM settings WHERE owner = 'gallery' AND name IN ('folder', 'name')",
+    "ALTER TABLE gallery_saved RENAME TO gallery_saved_old",
+    "CREATE TABLE gallery_saved (folder INTEGER NOT NULL, relative TEXT NOT NULL, created REAL NOT NULL,"
+    " PRIMARY KEY (folder, relative)) WITHOUT ROWID",
+    "INSERT INTO gallery_saved SELECT id, relative, created FROM gallery_saved_old, gallery_folders",
+    "DROP TABLE gallery_saved_old",
+)
+# What people add to their files is kept here and never written into the files. It belongs to a folder and a
+# place in it, so it is still there after a drive was away for a while.
+LIBRARY: Migration = (
+    "ALTER TABLE gallery_media ADD COLUMN width INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE gallery_media ADD COLUMN height INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE gallery_media ADD COLUMN looked INTEGER NOT NULL DEFAULT 0",
+    "CREATE TABLE gallery_stars (folder INTEGER NOT NULL, relative TEXT NOT NULL, stars INTEGER NOT NULL,"
+    " PRIMARY KEY (folder, relative)) WITHOUT ROWID",
+    "CREATE TABLE gallery_tags (folder INTEGER NOT NULL, relative TEXT NOT NULL, tag TEXT NOT NULL,"
+    " PRIMARY KEY (folder, relative, tag)) WITHOUT ROWID",
+    "CREATE INDEX gallery_by_tag ON gallery_tags (tag)",
+    "CREATE TABLE gallery_albums (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE,"
+    " created REAL NOT NULL)",
+    "CREATE TABLE gallery_album_files (album INTEGER NOT NULL REFERENCES gallery_albums (id) ON DELETE CASCADE,"
+    " folder INTEGER NOT NULL, relative TEXT NOT NULL, created REAL NOT NULL,"
+    " PRIMARY KEY (album, folder, relative)) WITHOUT ROWID",
+    "CREATE TABLE gallery_links (relative TEXT PRIMARY KEY, url TEXT NOT NULL UNIQUE) WITHOUT ROWID",
+    "CREATE TABLE gallery_deleted (id TEXT PRIMARY KEY, folder INTEGER NOT NULL, relative TEXT NOT NULL,"
+    " size INTEGER NOT NULL, created REAL NOT NULL) WITHOUT ROWID",
+)

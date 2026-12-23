@@ -5,13 +5,14 @@
 import { fill, h, icon } from './dom.js';
 
 /**
- * @param {{ label: string, placeholder?: string, avoid?: boolean, search?: boolean, onChange?: (tags: string[]) => void }} options
+ * With ``spaces``, a tag can have several words. Otherwise they are joined with a line.
+ * @param {{ label: string, placeholder?: string, avoid?: boolean, search?: boolean, spaces?: boolean, onChange?: (tags: string[]) => void }} options
  */
-export function tagInput({ label, placeholder = '', avoid = false, search = false, onChange }) {
+export function tagInput({ label, placeholder = '', avoid = false, search = false, spaces = false, onChange }) {
   /** @type {string[]} */
   let tags = [];
   const chips = h('div', { class: 'chips' });
-  const input = h('input', { class: 'input', type: 'text', placeholder, 'aria-label': label, autocomplete: 'off', spellcheck: false, autocapitalize: 'none', enterKeyHint: 'search', data: search ? { search: '' } : {} });
+  const input = h('input', { class: 'input', type: 'text', placeholder, 'aria-label': label, autocomplete: 'off', spellcheck: false, autocapitalize: 'none', enterKeyHint: spaces ? 'done' : 'search', data: search ? { search: '' } : {} });
   const draw = () => {
     chips.hidden = !tags.length;
     fill(chips, tags.map(tag => h('button', { type: 'button', class: `chip ${avoid ? 'avoid' : ''}`, 'aria-label': `Remove ${tag}`, on: { click: () => {
@@ -27,7 +28,7 @@ export function tagInput({ label, placeholder = '', avoid = false, search = fals
   };
   /** Turn the text into tags. Returns whether there was any. */
   const take = () => {
-    const found = input.value.split(/[,\n]/).map(tag => tag.trim().replace(/\s+/g, '_').toLowerCase()).filter(Boolean);
+    const found = input.value.split(/[,\n]/).map(tag => tag.trim().replace(/\s+/g, spaces ? ' ' : '_').toLowerCase()).filter(Boolean);
     input.value = '';
     if (found.length) set([...tags, ...found]);
     return found.length > 0;
@@ -37,6 +38,6 @@ export function tagInput({ label, placeholder = '', avoid = false, search = fals
     if (event.key === 'Backspace' && !input.value && tags.length) { event.preventDefault(); set(tags.slice(0, -1)); }
   });
   draw();
-  const element = h('div', { class: 'stack stack-tight fill' }, h('label', { class: 'search' }, icon(avoid ? 'ban' : 'search'), input), chips);
+  const element = h('div', { class: 'stack stack-tight fill' }, h('label', { class: 'search' }, icon(avoid ? 'ban' : spaces ? 'tag' : 'search'), input), chips);
   return { element, input, take, set, tags: () => [...tags] };
 }

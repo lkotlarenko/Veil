@@ -15,6 +15,7 @@ import pytest
 from tests.files import picture
 from tests.helpers import Browser, Reply, wait_for
 from veil.addons.gallery.addon import GalleryAddon
+from veil.addons.gallery.index import Choice
 from veil.app import Application
 from veil.core import inputs as inputs_module
 from veil.core.contract import Accepts, Addon, AddonRegistry, Capabilities, ContractError
@@ -146,7 +147,7 @@ def test_gallery_files_are_offered_by_reference(browser: Browser, gallery: Galle
         (media / name).write_bytes(picture(1))
     gallery.index.scan(lambda: None, lambda seen: None)
     assert browser.get("/api/files").json["sources"] == [
-        {"id": "gallery", "name": "Gallery", "kinds": ["image", "video", "audio"]},
+        {"id": "gallery", "name": "Gallery", "kinds": ["image", "video", "audio", "subtitle"]},
         {
             "id": "drop",
             "name": "Drop",
@@ -176,7 +177,7 @@ def test_sound_only_appears_when_asked_for(gallery: GalleryAddon) -> None:
     (media / "song.mp3").write_bytes(b"x")
     gallery.index.scan(lambda: None, lambda seen: None)
     assert len(gallery.index.find()) == 0
-    assert len(gallery.index.find(kinds=["audio"])) == 1
+    assert len(gallery.index.find(Choice(kinds=["audio"]))) == 1
 
 
 @pytest.mark.parametrize(

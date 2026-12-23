@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import random
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -173,7 +174,8 @@ def test_links_lead_nowhere(browser: Browser, films: tuple[Path, str], tmp_path:
     secret.write_text(SRT)
     (folder / "clip.en.srt").symlink_to(secret)
     (folder / "clip.de.srt").symlink_to(folder / "clip.en.srt")
-    os.mkfifo(folder / "clip.fr.srt")
+    if sys.platform != "win32":
+        os.mkfifo(folder / "clip.fr.srt")
     assert browser.get(f"/api/subtitles?ref={ref}").json["tracks"] == []
 
 

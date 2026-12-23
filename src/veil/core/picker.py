@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from veil.core.errors import Problem
+from veil.security.paths import typed_folder
 
 MAX_KNOWN = 5000
 MAX_SHOWN = 500
@@ -56,7 +57,19 @@ class FolderPicker:
                 "folders": [self.describe(path) for path in places()],
                 "more": False,
             }
-        path = self.find(folder_id)
+        return self._list(self.find(folder_id))
+
+    def open_address(self, address: object) -> dict[str, Any]:
+        """Return the same for a folder whose address the owner typed. They still have to choose it."""
+        path = typed_folder(address)
+        if path is None or _never(path):
+            raise Problem(
+                "Veil cannot find this folder. Copy its whole address, or choose it by clicking. Hidden folders and"
+                " folders of other computers cannot be used."
+            )
+        return self._list(path)
+
+    def _list(self, path: Path) -> dict[str, Any]:
         try:
             with os.scandir(path) as entries:
                 found = [Path(entry.path) for entry in entries if _is_shown(entry)]
@@ -70,6 +83,11 @@ class FolderPicker:
             "folders": [self.describe(item) for item in found[:MAX_SHOWN]],
             "more": len(found) > MAX_SHOWN,
         }
+
+
+def _never(path: Path) -> bool:
+    """These are no places for files of people."""
+    return sys.platform != "win32" and path.parts[1:2] in {("proc",), ("sys",), ("dev",)}
 
 
 def _is_shown(entry: os.DirEntry[str]) -> bool:

@@ -13,8 +13,14 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from veil.addons.gallery.index import MIGRATION, SHOWN, MediaIndex
-from veil.addons.gallery.previews import Previews
+from veil.addons.gallery.changes import Changes
+from veil.addons.gallery.desk import Desk
+from veil.addons.gallery.index import SHOWN, Choice, MediaIndex
+from veil.addons.gallery.library import Library
+from veil.addons.gallery.links import Links
+from veil.addons.gallery.marks import Marks, check_ids, check_tags
+from veil.addons.gallery.previews import TILE, Previews
+from veil.addons.gallery.tables import INDEX, LIBRARY, SAVED, WEB
 from veil.core.contract import (
     MAX_LIST_BODY,
     Addon,
@@ -28,6 +34,7 @@ from veil.core.contract import (
 from veil.core.errors import Problem
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import UNFINISHED, Job, JobHandler
+from veil.core.media.ffmpeg import FFmpeg
 from veil.core.media_types import KINDS
 from veil.core.settings import Setting
 from veil.core.zipping import MAX_ITEMS, ZipExport, safe_name, unique, zip_name
@@ -36,6 +43,7 @@ from veil.security.paths import is_safe_relative
 MAX_LISTS = 3
 MAX_PAGE = 200
 RESCAN_AFTER = 60.0
+FRAME_AT = 3.0  # Seconds. The very first picture of a film is often black.
 SHORT_WAIT = 1.5  # Seconds that a list for other addons waits for new files.
 
 
@@ -63,28 +71,43 @@ class GalleryLists:
         return ids[start : start + max(1, min(count, MAX_PAGE))].tolist()
 
 
+def _moment(value: object) -> int:
+    """Return seconds since 1970, or 0 for no limit."""
+    return value if type(value) is int and 0 < value < 10**11 else 0
+
+
 class GalleryAddon(Addon):
     id = "gallery"
     name = "Gallery"
-    description = "View the pictures and videos on this computer."
+    description = "View, sort and find the pictures and videos on this computer."
     icon = "images"
     settings_schema = (
         Setting("folders", "folders", "Folders with your pictures and videos", default=(), maximum=32, shared=True,
-                help="Veil never changes your files. Other addons only add new ones here, when you ask them to."),
+                help="Veil only changes your files when you ask it to. Other addons can add new ones here."),
     )  # fmt: skip
-    capabilities = Capabilities(folders=("folders",))
+    # FFmpeg only makes small pictures of videos and reads their size. The Gallery works without it.
+    capabilities = Capabilities(folders=("folders",), network=True, required_binaries=("ffmpeg", "ffprobe"))
     offers_files = True
-    migrations = (
-        ("CREATE TABLE gallery_saved (relative TEXT PRIMARY KEY, created REAL NOT NULL) WITHOUT ROWID",),
-        MIGRATION,
-    )
+    offered_kinds = (*KINDS, "subtitle")
+    migrations = (SAVED, INDEX, LIBRARY)
 
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self._version = 0
         self._version_lock = threading.Lock()
-        self.index = MediaIndex(context.database, lambda: context.folders("folders"))
+        self.films = FFmpeg(context)
+        self.index = MediaIndex(
+            context.database, lambda: context.folders("folders"), lambda: self.films.ready
+        )
+        self.marks = Marks(context.database)
+        self.changes = Changes(context, self.index, self.marks)
+        self.links = Links(context, self.index)
         self.previews = Previews(context)
+        self.library = Library(
+            context, self.index, self.marks, self.previews, self.films, self.links,
+            lambda: len(self.changes.deleted()), self._list_changed,
+        )  # fmt: skip
+        self.desk = Desk(context, self.index, self.marks, self.changes, self.links, self._list_changed)
         self._scan_lock = threading.Lock()
         self._scan = ""  # The id of the last search for files.
         self._scanned = -RESCAN_AFTER
@@ -105,6 +128,8 @@ class GalleryAddon(Addon):
             Route("GET", "tile/{id}", lambda call: self.preview(call, tile=True)),
             Route("GET", "view/{id}", lambda call: self.preview(call, tile=False)),
             Route("POST", "export", self.export, MAX_LIST_BODY),
+            *self.library.routes,
+            *self.desk.routes,
         )
 
     @property
@@ -113,6 +138,9 @@ class GalleryAddon(Addon):
             "export": JobHandler(run=self._run_export, parallel=2, timeout=2 * 3600.0, resume=True),
             "scan": JobHandler(run=self._run_scan, timeout=3600.0, keep=1.0),
             "prepare": JobHandler(run=self._run_prepare, timeout=12 * 3600.0, keep=600.0),
+            "measure": JobHandler(run=self.library.run_measure, timeout=6 * 3600.0, keep=1.0),
+            "move": JobHandler(run=self.desk.run_move, timeout=12 * 3600.0, keep=3600.0),
+            "links": JobHandler(run=self.desk.run_links, timeout=12 * 3600.0, keep=3600.0),
         }
 
     def new_state(self) -> GalleryLists:
@@ -133,7 +161,7 @@ class GalleryAddon(Addon):
                 and job.state in UNFINISHED
             ):
                 time.sleep(0.02)
-        ids = self.index.find(search=search, kinds=kinds)
+        ids = self.index.find(Choice(search=search, kinds=kinds, web=False))
         items = self.index.describe(ids[start : start + limit])
         return FilePage([item for item in items if item is not None], len(ids))
 
@@ -181,6 +209,7 @@ class GalleryAddon(Addon):
 
     def _run_scan(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         before = self.context.settings.get("folders")
+        self.changes.purge_old()
         result = self.index.scan(job.check, lambda seen: job.progress(done=seen, current=f"{seen:,} files"))
         if self.context.settings.get("folders") == before:
             self._scanned = time.monotonic()
@@ -198,14 +227,20 @@ class GalleryAddon(Addon):
         chosen = bool(self.context.settings.get("folders"))
         scan = self._scan_if_old()
         kind, saved = call.text("kind", 10), call.data.get("saved") is True
-        ids = self.index.find(
-            search=call.text("search"), kinds=[kind] if kind in KINDS else KINDS if saved else SHOWN, sort=call.text("sort", 10),
-            near=call.number("near", 0), saved=saved,
+        folder = call.data.get("folder")
+        choice = Choice(
+            search=call.text("search"), kinds=[kind] if kind in KINDS else KINDS if saved else SHOWN,
+            sort=call.text("sort", 10), near=max(0, call.number("near", 0)), saved=saved,
+            folder=folder if type(folder) is int else None, album=max(0, call.number("album", 0)),
+            tags=check_tags(call.data.get("tags", [])), stars=max(0, call.number("stars", 0)),
+            since=_moment(call.data.get("since")), until=_moment(call.data.get("until")),
+            shape=call.text("shape", 10), edge=max(0, call.number("edge", 0)),
         )  # fmt: skip
+        ids = self.index.find(choice)
         return {
             "list": call.state.add(ids), "count": len(ids), "scan": scan, "chosen": chosen,
             "available": bool(self.index.folders()), "total": self.index.count(),
-            "version": version,
+            "version": version, "unread": len(self.library.unread()) if choice.needs_sizes else 0,
         }  # fmt: skip
 
     def items(self, call: Call) -> Reply:
@@ -219,18 +254,42 @@ class GalleryAddon(Addon):
         if found is None:
             raise Problem("The file no longer exists.", status=404)
         path, _, mime = found
+        if mime.startswith("subtitle/"):
+            raise Problem("The file cannot be shown.", status=404)
         return FileReply(path, mime, path.name if download else "")
 
     def preview(self, call: Call, tile: bool) -> Reply:
-        found = self.index.locate(call.params["id"])
-        if found is None or not found[2].startswith("image/"):
+        """Send a small picture of a picture, a video or a link."""
+        if not call.params["id"].isascii() or not call.params["id"].isdigit():
             raise Problem("The file no longer exists.", status=404)
-        media_id = int(call.params["id"])
-        picture = None if self.index.is_broken(media_id) else self.previews.get(found[0], found[1], tile=tile)
+        media_id = int(call.params["id"][:15])
+        picture = None if self.index.is_broken(media_id) else self._preview(media_id, tile)
         if picture is None:
             self.index.mark_broken(media_id)
             raise Problem("This picture cannot be shown.", status=404)
         return FileReply(picture, "image/webp", immutable=True)
+
+    def _preview(self, media_id: int, tile: bool) -> Path | None:
+        if tile and self.index.place_of(media_id)[0] == WEB:
+            address = self.links.address(media_id)
+            return self.previews.get_made(address, lambda new: self.links.fetch_picture(str(media_id), new))
+        found = self.index.locate(media_id)
+        if found is None:
+            raise Problem("The file no longer exists.", status=404)
+        path, key, mime = found
+        if mime.startswith("image/"):
+            return self.previews.get(path, key, tile=tile)
+        if not tile or not mime.startswith("video/") or not self.films.ready:
+            raise Problem("This file has no picture.", status=404)
+
+        def frame(new: Path) -> None:
+            length = self.films.look_at(path).duration
+            new.write_bytes(self.films.frame(path, min(FRAME_AT, length / 4), 2 * TILE))
+
+        try:
+            return self.previews.get_made(key, frame)
+        except Problem:
+            return None  # A film that FFmpeg cannot read.
 
     def prepare(self, call: Call) -> Reply:
         """Make all previews now instead of when they are first seen."""
@@ -249,27 +308,8 @@ class GalleryAddon(Addon):
     # --- Saved files ---
 
     def change_saved(self, call: Call) -> Reply:
-        ids, database = call.data.get("ids"), self.context.database
-        if (
-            not isinstance(ids, list)
-            or not 1 <= len(ids) <= MAX_ITEMS
-            or not all(type(i) is int for i in ids)
-        ):
-            raise Problem(f"Choose between 1 and {MAX_ITEMS} files.")
-        with database.transaction():
-            for media_id, created in zip(ids, database.next_times("gallery_saved", len(ids)), strict=True):
-                if call.data.get("saved") is True:
-                    database.write("INSERT OR IGNORE INTO gallery_saved SELECT folder, relative, ? FROM gallery_media"
-                                   " WHERE id = ?", created, media_id)  # fmt: skip
-                else:
-                    database.write("DELETE FROM gallery_saved WHERE (folder, relative) IN"
-                                   " (SELECT folder, relative FROM gallery_media WHERE id = ?)", media_id)  # fmt: skip
-            self._check_saved()
+        self.marks.save(check_ids(call.data.get("ids")), call.data.get("saved") is True)
         return {}
-
-    def _check_saved(self) -> None:
-        if self.context.database.read("SELECT COUNT(*) AS n FROM gallery_saved")[0]["n"] > MAX_ITEMS:
-            raise Problem(f"You can save up to {MAX_ITEMS} files.")
 
     def import_saved(self, call: Call) -> Reply:
         """Take over the names that versions before 0.12.0 kept in the browser. They knew one folder."""
@@ -284,14 +324,14 @@ class GalleryAddon(Addon):
                 database.write(
                     "INSERT OR IGNORE INTO gallery_saved VALUES (?, ?, ?)", folders[0], path, created
                 )
-            self._check_saved()
+            self.marks.check_saved()
         return {}
 
     # --- ZIP export ---
 
     def export(self, call: Call) -> Reply:
         """Put all saved files into a ZIP."""
-        ids = self.index.find(kinds=KINDS, saved=True)
+        ids = self.index.find(Choice(kinds=KINDS, saved=True, web=False))
         if not ids:
             raise Problem("There are no saved files.")
         marks = ",".join("?" * len(ids))

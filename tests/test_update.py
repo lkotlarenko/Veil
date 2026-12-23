@@ -19,6 +19,7 @@ from veil.addons.drop.addon import DropAddon
 from veil.addons.editor.addon import EditorAddon
 from veil.addons.folio.addon import FolioAddon
 from veil.addons.gallery.addon import GalleryAddon
+from veil.addons.gallery.index import Choice
 from veil.app import Application
 from veil.core.folders import Folders
 from veil.security.files import private_folder
@@ -158,7 +159,7 @@ def test_the_folder_and_saved_files_of_0_12_are_kept(folders: Folders, web: Fake
         assert isinstance(gallery, GalleryAddon)
         assert gallery.context.folders("folders") == [media.resolve()]
         gallery.index.scan(lambda: None, lambda seen: None)
-        saved = gallery.index.describe(gallery.index.find(saved=True))
+        saved = gallery.index.describe(gallery.index.find(Choice(saved=True)))
         assert [item["name"] for item in saved if item] == ["b.jpg", "a.jpg"]
         assert gallery.index.count() == 3
     finally:
@@ -192,7 +193,7 @@ def test_folders_saved_files_and_tasks_of_0_13_and_0_14_are_kept(
         gallery = app.addons.addons["gallery"]
         assert isinstance(gallery, GalleryAddon)
         gallery.index.scan(lambda: None, lambda seen: None)
-        assert gallery.index.count() == 2 and len(gallery.index.find(saved=True)) == 1
+        assert gallery.index.count() == 2 and len(gallery.index.find(Choice(saved=True))) == 1
         assert [folder.name for folder in app.addons.addons["compressor"].context.shared.all()] == [
             "one",
             "two",

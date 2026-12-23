@@ -32,7 +32,7 @@
   .stage .stage-bar .button { background: transparent; border-color: transparent; color: var(--stage-text); }
   .stage .stage-bar .button:hover:not(:disabled) { background: var(--stage-hover); }
   .stage .stage-bar .button[aria-pressed="true"] { background: var(--stage-hover); border-color: var(--stage-soft); }
-  .stage .stage-bar .button:focus, .stage-panel .button:focus, .stage .range:focus { outline-color: var(--stage-text); box-shadow: 0 0 0 calc(var(--focus-width) + var(--space-1)) var(--stage); }
+  .stage .stage-bar :is(.button, .range):focus { outline-color: var(--stage-text); box-shadow: 0 0 0 calc(var(--focus-width) + var(--space-1)) var(--stage); }
   .stage-video { display: flex; align-items: center; gap: var(--space-2); width: 100%; max-width: 60rem; margin: 0 auto; font-size: var(--text-small); font-variant-numeric: tabular-nums; }
   .stage-video .range { accent-color: var(--stage-text); }
   .stage-video .volume { max-width: 7rem; }

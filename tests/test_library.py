@@ -12,6 +12,7 @@ from tests.helpers import GALLERY_THUMB, definition
 from veil.addons.booru import library
 from veil.addons.booru.addon import BooruAddon
 from veil.addons.gallery.addon import GalleryAddon
+from veil.addons.gallery.index import Choice
 from veil.app import Application
 from veil.core.contract import Call
 from veil.core.errors import Problem
@@ -54,10 +55,10 @@ def test_the_order_does_not_depend_on_the_clock(
     for name in names:
         (gallery.context.folders("folders")[0] / name).write_bytes(b"x")
     gallery.index.scan(lambda: None, lambda seen: None)
-    in_order = gallery.index.find(sort="name")
+    in_order = gallery.index.find(Choice(sort="name"))
     for media_id in in_order:
         gallery.change_saved(Call({"ids": [media_id], "saved": True}))
-    assert gallery.index.find(saved=True) == in_order[::-1]
+    assert gallery.index.find(Choice(saved=True)) == in_order[::-1]
 
 
 def test_only_safe_fields_are_kept(booru: BooruAddon) -> None:

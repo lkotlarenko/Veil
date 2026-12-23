@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import re
 import stat
+from collections.abc import Iterable
 from io import FileIO
 from pathlib import Path
 from typing import BinaryIO
@@ -71,6 +72,44 @@ def open_for_changes(path: Path) -> FileIO:
     except BaseException:
         os.close(descriptor)
         raise
+
+
+def typed_folder(text: object) -> Path | None:
+    """Return the folder whose address the owner typed, or nothing.
+
+    This is the only address that Veil ever takes as text. It allows no more than choosing by clicking: folders on
+    drives of this computer that are not hidden. Shares of other computers are refused before anything looks at them,
+    because Windows would send the user's password hash there.
+    """
+    if not isinstance(text, str):
+        return None
+    text = text.strip().strip('"').strip()
+    if (
+        not text
+        or len(text) > MAX_PATH_LENGTH
+        or any(ord(letter) < 32 or ord(letter) == 127 for letter in text)
+    ):
+        return None
+    if text.startswith("~/"):
+        text = f"{Path.home()}{text[1:]}"
+    rest = text[2:] if os.name == "nt" and _DRIVE.match(text) else text if os.name != "nt" else ""
+    separators = r"[/\\]" if os.name == "nt" else "/"
+    if not re.match(f"{separators}(?!{separators})", rest) or (os.name == "nt" and ":" in rest):
+        return None
+    if not _is_visible(re.split(separators, rest)):
+        return None
+    try:
+        path = Path(text).resolve(strict=True)
+        # A link may lead somewhere else, so what it leads to is checked as well.
+        if path.is_dir() and not str(path).startswith(("\\\\", "//")) and _is_visible(path.parts[1:]):
+            return path
+    except (OSError, RuntimeError, ValueError):
+        pass
+    return None
+
+
+def _is_visible(parts: Iterable[str]) -> bool:
+    return not any(part.startswith((".", "$")) for part in parts)
 
 
 def usable_name(name: object) -> bool:

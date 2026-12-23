@@ -26,6 +26,7 @@ def save_new(
     name: str,
     fill: Callable[[IO[bytes]], object],
     check: Callable[[bytes], bool] = lambda head: True,
+    refusal: str = "The site did not send a picture or video.",
 ) -> bool:
     """Write a new file, or return False if there is one with this name already.
 
@@ -46,7 +47,7 @@ def save_new(
             size = file.tell()
             file.seek(0)
             if not size or not check(file.read(HEAD)):
-                raise Problem("The site did not send a picture or video.")
+                raise Problem(refusal)
         if temporary.stat().st_size != size:
             raise Problem("The file could not be written completely.")
         # Take the name first: this fails if somebody else took it in the meantime.
@@ -62,6 +63,28 @@ def save_new(
         return True
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def move_new(source: Path, final: Path) -> bool:
+    """Give a file another place on the same drive, or return False if there is one with this name already."""
+    if not usable_name(final.name):
+        raise Problem("This file name cannot be used.")
+    if os.path.lexists(final):
+        # "a.jpg" and "A.jpg" can be the same file.
+        if source.name == final.name or not (source.parent == final.parent and final.samefile(source)):
+            return False
+        source.rename(final)
+        return True
+    try:
+        os.close(os.open(final, new_file_flags(), 0o666))
+    except FileExistsError:
+        return False
+    try:
+        source.replace(final)
+    except BaseException:
+        final.unlink(missing_ok=True)  # Only the empty file from above.
+        raise
+    return True
 
 
 def has_room(folder: Path, needed: int = 0) -> bool:

@@ -22,6 +22,7 @@ from tests.helpers import Browser, finish, wait_for
 from veil.addons.gallery import addon as gallery_addon
 from veil.addons.gallery import index as gallery_index
 from veil.addons.gallery.addon import GalleryAddon
+from veil.addons.gallery.index import Choice
 from veil.app import Application
 from veil.core import workers
 from veil.core.contract import Call
@@ -50,7 +51,7 @@ def scan(gallery: GalleryAddon) -> dict[str, int]:
 
 
 def names(gallery: GalleryAddon, **query: Any) -> list[str]:
-    ids = gallery.index.find(**query)
+    ids = gallery.index.find(Choice(**query))
     return [item["name"] for item in gallery.index.describe(ids) if item]
 
 
@@ -116,7 +117,7 @@ def test_files_can_be_sorted_searched_and_filtered(gallery: GalleryAddon, media:
     assert names(gallery, search="PICTURE trip", sort="name") == ["picture 9.jpg", "picture 10.jpg"]
     assert names(gallery, search="100%") == ["film 100%.mp4"]
     assert names(gallery, search="' OR 1=1 --") == []
-    near = gallery.index.find(search="picture 9")[0]
+    near = gallery.index.find(Choice(search="picture 9"))[0]
     assert sorted(names(gallery, near=near)) == ["picture 10.jpg", "picture 9.jpg", "x.jpg"]
 
 

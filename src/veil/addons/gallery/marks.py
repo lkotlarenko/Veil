@@ -1,0 +1,196 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""What people add to their files: favourites, stars, tags and albums. The files themselves never change."""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Sequence
+from typing import Any
+
+from veil.core.database import Database
+from veil.core.errors import Problem
+from veil.core.zipping import MAX_ITEMS
+
+MAX_TAG = 50
+MAX_TAGS = 50  # For one file.
+MAX_SHOWN_TAGS = 500
+MAX_ALBUMS = 500
+MAX_ALBUM_FILES = 20_000
+MAX_NAME = 80
+_PLACES = ("gallery_saved", "gallery_stars", "gallery_tags", "gallery_album_files")
+# ruff: noqa: S608 - only the fixed names of tables and question marks are put together here.
+_OF = "SELECT folder, relative FROM gallery_media WHERE id = ?"
+
+
+def check_ids(value: object) -> list[int]:
+    if (
+        not isinstance(value, list)
+        or not 1 <= len(value) <= MAX_ITEMS
+        or not all(type(item) is int for item in value)
+    ):
+        raise Problem(f"Choose between 1 and {MAX_ITEMS} files.")
+    return list(dict.fromkeys(value))
+
+
+def check_tags(value: object) -> list[str]:
+    if not isinstance(value, list) or len(value) > MAX_TAGS or not all(isinstance(tag, str) for tag in value):
+        raise Problem(f"A file can have up to {MAX_TAGS} tags.")
+    tags = [" ".join(tag.split()).casefold() for tag in value]
+    if any(len(tag) > MAX_TAG or not tag.isprintable() or "," in tag for tag in tags):
+        raise Problem(f"A tag can have up to {MAX_TAG} letters, and no comma.")
+    return list(dict.fromkeys(tag for tag in tags if tag))
+
+
+class Marks:
+    def __init__(self, database: Database) -> None:
+        self._database = database
+
+    # --- For some files ---
+
+    def save(self, ids: Sequence[int], saved: bool) -> None:
+        database = self._database
+        with database.transaction():
+            for media_id, created in zip(ids, database.next_times("gallery_saved", len(ids)), strict=True):
+                if saved:
+                    database.write("INSERT OR IGNORE INTO gallery_saved SELECT folder, relative, ? FROM gallery_media"
+                                   " WHERE id = ?", created, media_id)  # fmt: skip
+                else:
+                    database.write(f"DELETE FROM gallery_saved WHERE (folder, relative) IN ({_OF})", media_id)
+            self.check_saved()
+
+    def check_saved(self) -> None:
+        if self._database.read("SELECT COUNT(*) AS n FROM gallery_saved")[0]["n"] > MAX_ITEMS:
+            raise Problem(f"You can save up to {MAX_ITEMS} files. Albums can hold more.")
+
+    def rate(self, ids: Sequence[int], stars: object) -> None:
+        if type(stars) is not int or not 0 <= stars <= 5:
+            raise Problem("Choose up to 5 stars.")
+        with self._database.transaction():
+            for media_id in ids:
+                self._database.write(
+                    f"DELETE FROM gallery_stars WHERE (folder, relative) IN ({_OF})", media_id
+                )
+                if stars:
+                    self._database.write(
+                        "INSERT INTO gallery_stars SELECT folder, relative, ? FROM gallery_media WHERE id = ?",
+                        stars, media_id,
+                    )  # fmt: skip
+
+    def tag(self, ids: Sequence[int], add: Sequence[str], remove: Sequence[str]) -> None:
+        with self._database.transaction():
+            for media_id in ids:
+                for tag in remove:
+                    self._database.write(
+                        f"DELETE FROM gallery_tags WHERE (folder, relative) IN ({_OF}) AND tag = ?",
+                        media_id, tag,
+                    )  # fmt: skip
+                for tag in add:
+                    self._database.write(
+                        "INSERT OR IGNORE INTO gallery_tags SELECT folder, relative, ? FROM gallery_media WHERE id = ?",
+                        tag, media_id,
+                    )  # fmt: skip
+                if add and len(self.tags_of(media_id)) > MAX_TAGS:
+                    raise Problem(f"A file can have up to {MAX_TAGS} tags.")
+
+    def tags_of(self, media_id: int) -> list[str]:
+        rows = self._database.read(
+            f"SELECT tag FROM gallery_tags WHERE (folder, relative) IN ({_OF}) ORDER BY tag",
+            media_id,
+        )
+        return [row["tag"] for row in rows]
+
+    def albums_of(self, media_id: int) -> list[int]:
+        rows = self._database.read(
+            f"SELECT album FROM gallery_album_files WHERE (folder, relative) IN ({_OF})",
+            media_id,
+        )
+        return [row["album"] for row in rows]
+
+    def tags(self) -> list[dict[str, Any]]:
+        """Return the tags that are used most."""
+        rows = self._database.read(
+            "SELECT tag, COUNT(*) AS count FROM gallery_tags GROUP BY tag ORDER BY count DESC, tag LIMIT ?",
+            MAX_SHOWN_TAGS,
+        )
+        return [dict(row) for row in rows]
+
+    # --- Following a file ---
+
+    def moved(self, folder: int, relative: str, new_folder: int, new_relative: str) -> None:
+        for table in _PLACES:
+            self._database.write(
+                f"UPDATE OR REPLACE {table} SET folder = ?, relative = ? WHERE folder = ? AND relative = ?",
+                new_folder, new_relative, folder, relative,
+            )  # fmt: skip
+
+    def forget(self, folder: int, relative: str) -> None:
+        for table in _PLACES:
+            self._database.write(f"DELETE FROM {table} WHERE folder = ? AND relative = ?", folder, relative)
+
+    # --- Albums ---
+
+    def albums(self) -> list[dict[str, Any]]:
+        """Return all albums with the number of their files and the newest one as a cover."""
+        rows = self._database.read(
+            "SELECT a.id, a.name, COUNT(m.id) AS count, MAX(m.id) FILTER (WHERE substr(m.mime, 1, 6) = 'image/'"
+            " AND m.broken = 0) AS cover FROM gallery_albums a"
+            " LEFT JOIN gallery_album_files f ON f.album = a.id"
+            " LEFT JOIN gallery_media m ON m.folder = f.folder AND m.relative = f.relative"
+            " GROUP BY a.id ORDER BY a.name COLLATE NOCASE"
+        )
+        return [dict(row) for row in rows]
+
+    def _album_name(self, name: str) -> str:
+        name = " ".join(name.split())
+        if not 1 <= len(name) <= MAX_NAME or not name.isprintable():
+            raise Problem(f"Give the album a name with up to {MAX_NAME} letters.")
+        return name
+
+    def new_album(self, name: str) -> int:
+        with self._database.transaction():
+            if len(self._database.read("SELECT id FROM gallery_albums")) >= MAX_ALBUMS:
+                raise Problem(f"There can be up to {MAX_ALBUMS} albums.")
+            created = self._database.next_times("gallery_albums")[0]
+            try:
+                self._database.write("INSERT INTO gallery_albums (name, created) VALUES (?, ?)",
+                                     self._album_name(name), created)  # fmt: skip
+            except sqlite3.IntegrityError:
+                raise Problem("There is an album with this name already.") from None
+            return int(self._database.read("SELECT last_insert_rowid() AS id")[0]["id"])
+
+    def rename_album(self, album: int, name: str) -> None:
+        try:
+            changed = self._database.write(
+                "UPDATE gallery_albums SET name = ? WHERE id = ?", self._album_name(name), album
+            )
+        except sqlite3.IntegrityError:
+            raise Problem("There is an album with this name already.") from None
+        if not changed:
+            raise Problem("This album no longer exists.", status=404)
+
+    def remove_album(self, album: int) -> None:
+        """Only the album goes. Its files stay where they are."""
+        self._database.write("DELETE FROM gallery_albums WHERE id = ?", album)
+
+    def fill_album(self, album: int, ids: Sequence[int], inside: bool) -> None:
+        database = self._database
+        with database.transaction():
+            if not database.read("SELECT id FROM gallery_albums WHERE id = ?", album):
+                raise Problem("This album no longer exists.", status=404)
+            for media_id, created in zip(
+                ids, database.next_times("gallery_album_files", len(ids)), strict=True
+            ):
+                if inside:
+                    database.write(
+                        "INSERT OR IGNORE INTO gallery_album_files SELECT ?, folder, relative, ? FROM gallery_media"
+                        " WHERE id = ?", album, created, media_id,
+                    )  # fmt: skip
+                else:
+                    database.write(
+                        f"DELETE FROM gallery_album_files WHERE album = ? AND (folder, relative) IN ({_OF})",
+                        album, media_id,
+                    )  # fmt: skip
+            count = database.read("SELECT COUNT(*) AS n FROM gallery_album_files WHERE album = ?", album)
+            if count[0]["n"] > MAX_ALBUM_FILES:
+                raise Problem(f"An album can have up to {MAX_ALBUM_FILES:,} files.")
