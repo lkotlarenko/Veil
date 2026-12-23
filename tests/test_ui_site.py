@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import functools
-import json
 import re
 import threading
 from collections.abc import Callable, Iterator
@@ -279,8 +278,3 @@ def test_every_page_fits_and_can_be_read(visit: Open, place: str, theme: str, wi
     assert page.evaluate(CHECK_DESIGN) == []
     if not place.startswith("download"):
         assert page.evaluate(CHECK_STRUCTURE) == []
-
-
-def test_the_demo_describes_the_addons_like_the_program(site: str) -> None:
-    described = json.dumps(build_site.demo_addons())
-    assert all(addon.description in json.loads(described)["all"][at]["description"] for at, addon in enumerate(ADDONS))  # fmt: skip

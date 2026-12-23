@@ -230,7 +230,8 @@ is a rename into `.veil-deleted/<random id>` of the same folder, which the searc
 Measured on Linux with 50,000 files on a memory disk: 0.8 s for the first search for files,
 0.4 s for later ones, 43 ms for a list of all files, 26 ms for a search, 7 ms for files with a tag and stars, and 74 ms for the
 preview of a 12-megapixel photo.
-Veil then uses about 6 MB more memory.
+Veil then uses about 6 MB more memory. The page shows its first pictures after 0.5 s and scrolls through all files with 60 frames per second,
+because it never has more than about 60 tiles.
 
 ## Compressor and Converter
 
@@ -652,12 +653,12 @@ Switching it off deletes the file. Without a window, messages go to `veil.log` i
 
 Measured on the same Linux computer with Python 3.14, as the median of 24 alternating starts and 30 idle seconds:
 
-| | 0.21.0 | 0.22.0 | Icon, measured with 0.16.0 |
-|---|---|---|---|
-| Start until the first answer | 208 ms | 211 ms | 36 ms more, one start |
-| Idle CPU time | 0 ms | 0 ms | 0 ms |
-| Idle wake-ups | 0 | 0 | 0 |
-| Idle memory (RSS) | 45.6 MB | 45.9 MB | 27 MB more, 16 MB without shared parts |
+| | 0.22.0 | 0.23.0 | 0.24.0 | Icon, measured with 0.16.0 |
+|---|---|---|---|---|
+| Start until the first answer | 212 ms | 221 ms | 215 ms | 36 ms more, one start |
+| Idle CPU time | 0 ms | 0 ms | 0 ms | 0 ms |
+| Idle wake-ups | 0 | 0 | 0 | 0 |
+| Idle memory (RSS) | 45.9 MB | 46.4 MB | 46.3 MB | 27 MB more, 16 MB without shared parts |
 
 The parts of Cards and Folio are only loaded when somebody opens them. With 30,000 notes and 90,000 answers, an import takes
 8 seconds and an export 3. The next card, the decks and the search then answer within 25 ms.
