@@ -4,7 +4,9 @@ labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: Remove passwords, API keys, private file names and explicit media before posting.
+      value: |
+        Thank you for helping. Remove passwords, API keys, private file names and explicit media before posting.
+        Is it a security problem? Then report it [privately](https://github.com/lkotlarenko/Veil/security/advisories/new).
   - type: textarea
     id: problem
     attributes:
@@ -15,17 +17,40 @@ body:
     id: steps
     attributes:
       label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Choose …
     validations:
       required: true
   - type: input
     id: version
     attributes:
       label: Veil version
+      description: You find it under Settings, Program.
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Where does Veil run?
+      options: [Windows, macOS with Apple silicon, macOS with Intel, "Linux, AppImage", "Linux, .deb", From source]
     validations:
       required: true
   - type: input
-    id: system
+    id: device
     attributes:
-      label: Operating system, browser and device
+      label: Device and browser where you saw it
+      placeholder: Phone with Android 16, Firefox
     validations:
       required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      options: [Installing or updating, Login and connecting devices, Homepage and settings, Gallery, Booru Explorer, Folio, Drop, Text, Cards, Kana, Math, Compressor, Converter, Editor, Video Downloader, Addon by others, Something else]
+  - type: dropdown
+    id: input
+    attributes:
+      label: How did you use it?
+      multiple: true
+      options: [Touch, Mouse, Keyboard, Gamepad, Screen reader]

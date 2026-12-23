@@ -4,13 +4,30 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "veil-media"
-description = "Lightweight, self-hosted media toolbox for your own computer and local network"
+description = "Private, self-hosted toolbox for your own computer, used from any browser at home"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
 authors = [{ name = "Elly (lkotlarenko)" }]
 dynamic = ["version"]
+keywords = ["self-hosted", "local-first", "privacy", "photo-gallery", "comic-reader", "flashcards", "video-tools", "gamepad"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Web Environment",
+  "Intended Audience :: End Users/Desktop",
+  "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+  "Topic :: Multimedia",
+  "Topic :: Utilities",
+]
 # Reasons, licences and sizes are in THIRD_PARTY_NOTICES.md.
 # requirements.txt locks them with hashes. Regenerate it with:
 #   uv pip compile --universal --generate-hashes --python-version 3.11 -o requirements.txt pyproject.toml
@@ -29,6 +46,10 @@ dependencies = [
 veil = "veil.__main__:main"
 
 [project.urls]
+Homepage = "https://lkotlarenko.github.io/Veil/"
+Documentation = "https://github.com/lkotlarenko/Veil/blob/main/docs/USER_GUIDE.md"
+Changelog = "https://github.com/lkotlarenko/Veil/blob/main/CHANGELOG.md"
+Issues = "https://github.com/lkotlarenko/Veil/issues"
 Source = "https://github.com/lkotlarenko/Veil"
 Security = "https://github.com/lkotlarenko/Veil/security/policy"
 

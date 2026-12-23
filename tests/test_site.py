@@ -102,3 +102,11 @@ def test_the_demo_describes_every_addon_like_the_program() -> None:
 def test_a_strange_or_incomplete_release_is_refused(answer: Any) -> None:
     with pytest.raises(SystemExit):
         build_site.read_release(answer)
+
+
+def test_links_to_the_website_show_a_picture(site: Path) -> None:
+    for name in ("index.html", "download/index.html"):
+        text = (site / name).read_text(encoding="utf-8")
+        address = re.findall(r'<meta property="og:image" content="([^"]+)">', text)
+        assert address == [f"{build_site.ADDRESS}images/social-preview.png"], name
+    assert (site / "images" / "social-preview.png").is_file()

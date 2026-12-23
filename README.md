@@ -1,22 +1,47 @@
+<div align="center">
+
+<img src="src/veil/web/static/favicon.svg" alt="" width="88" height="88">
+
 # Veil
 
+**Your private toolbox, on every device at home**
+
+Photos, videos, comics, files, learning and maths. Veil runs on your own computer, and you open it in any browser:
+on a phone, a tablet, a TV or the computer itself.
+
 [![CI](https://github.com/lkotlarenko/Veil/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lkotlarenko/Veil/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/lkotlarenko/Veil?label=release)](https://github.com/lkotlarenko/Veil/releases/latest)
-[![Licence: AGPL-3.0-or-later](https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)
+[![Latest release](https://img.shields.io/github/v/release/lkotlarenko/Veil?label=release&color=0a6157)](https://github.com/lkotlarenko/Veil/releases/latest)
+[![Live demo](https://img.shields.io/badge/demo-in%20your%20browser-0a6157)](https://lkotlarenko.github.io/Veil/)
+[![Licence: AGPL-3.0-or-later](https://img.shields.io/badge/licence-AGPL--3.0--or--later-0a6157)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-0a6157)](https://www.python.org/)
 
-**A media toolbox that runs on your own computer.** Open it from any browser at home, on a
-phone, a tablet, a TV or the computer itself, and use it by touch, mouse, keyboard or gamepad.
-No account, no cloud, no tracking.
-
-**[Try it in your browser](https://lkotlarenko.github.io/Veil/)** · **[Download](https://github.com/lkotlarenko/Veil/releases/latest)** · **[How to use it](docs/USER_GUIDE.md)** · **[Help with testing](docs/TESTER_GUIDE.md)**
+**[Try it in your browser](https://lkotlarenko.github.io/Veil/)** · **[Download](#install)** · **[User guide](docs/USER_GUIDE.md)** · **[Write an addon](docs/ADDON_SDK.md)** · **[Get help](docs/SUPPORT.md)**
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png">
-  <img src="docs/images/home-light.png" alt="The start page of Veil with its tools" width="840">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/showcase-dark.webp">
+  <img src="docs/assets/showcase-light.webp" alt="The Gallery of Veil in a computer window, and the start page of Veil on a phone in front of it" width="930">
 </picture>
 
-## Available now
+</div>
+
+## Why Veil?
+
+- **It stays at home.** Your files stay in your folders, on your computer. No account, no cloud, and Veil collects nothing about you.
+- **Safe in your network.** Only this computer can connect until you allow your Wi-Fi. Then every device needs your password or a code
+  from you, and the connection is encrypted.
+- **Light.** 0 ms of processor time and no wake-ups while idle, and about 46 MB of memory for the server.
+- **From the desk to the sofa.** Everything works by touch, mouse, keyboard, or with a gamepad alone, including typing.
+- **One app for many small jobs.** The tools work together: send files from the Gallery to a tool, and find the results in the Gallery.
+- **Easy for everybody.** Ten themes or your own, large text, high contrast and less motion. Installed, updated and removed with clicks.
+
+<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/phones-dark.webp">
+  <img src="docs/assets/phones-light.webp" alt="Four phones with the Gallery, Drop, Kana and Cards" width="920">
+</picture>
+</div>
+
+## The tools
 
 | Addon | What it does |
 |---|---|
@@ -33,24 +58,8 @@ No account, no cloud, no tracking.
 | **Editor** | Pictures: crop, straighten, light and colours, watermark, up to 100 at once. Videos: cut, join, crop, turn, change speed and sound, save single pictures |
 | **Video Downloader** | Saves videos or their sound from web pages. Off until you switch it on, and never gets around copy protection |
 
-Everywhere in Veil:
-
-- **Private by default.** Only this computer can connect until you allow your Wi-Fi. Other
-  devices need your password or a code from you, and the connection is encrypted.
-- **Your files stay yours.** Tools make new files. The Gallery only moves, renames or deletes a file when you
-  ask it to, and a deleted file can come back for 30 days.
-- **The tools work together.** Send files from the Gallery to a tool with a few clicks, and find the
-  results in the Gallery right away.
-- **Nothing to install by hand.** If a tool needs a free program such as FFmpeg, Veil offers to set
-  it up with one click, and checks it first.
-- **One place for all devices.** Favourites are shared and can be downloaded as a ZIP.
-- **Made for the sofa, too.** Everything works with a gamepad alone, including typing.
-- **Looks the way you like it.** Ten themes, light and dark, or make your own. Veil keeps every text readable.
-- **Easy to see and use.** Larger text and buttons, high contrast, less motion and a stronger mark around what is
-  selected, for each device.
-- **Only what you need.** Switch off the tools that you do not use.
-- **Open for more.** Add tools by other people, locked in and only with your permission.
-- **Light.** No CPU use while idle and about 50 MB of memory.
+Switch off what you do not need, or add tools by other people. Those are [locked in](SECURITY.md#what-veil-protects-against) and only get what
+you allow. Your originals are safe: tools make new files, and a file that you delete in the Gallery can come back for 30 days.
 
 ## A look inside
 
@@ -64,8 +73,8 @@ your browser. All tools that work with files need the program.
 
 ## Install
 
-Get the newest file from the [release page](https://github.com/lkotlarenko/Veil/releases/latest).
-It contains everything Veil needs.
+The [download page](https://lkotlarenko.github.io/Veil/download/) finds the right file for your computer. All files are also on the
+[release page](https://github.com/lkotlarenko/Veil/releases/latest). They contain everything Veil needs.
 
 | System | File | How |
 |---|---|---|
@@ -124,11 +133,17 @@ What was planned and what is still wanted is in the [roadmap](docs/ROADMAP.md).
 | For users | For developers |
 |---|---|
 | [How to use the tools](docs/USER_GUIDE.md) | [Write an addon](docs/ADDON_SDK.md) |
+| [Get help](docs/SUPPORT.md) | [Contributing](CONTRIBUTING.md) |
 | [Settings, folders and limits](docs/CONFIGURATION.md) | [Architecture](ARCHITECTURE.md) |
-| [Security](SECURITY.md), and how to report a problem | [Contributing](CONTRIBUTING.md) |
-| [Privacy](PRIVACY.md) | [Code of conduct](CODE_OF_CONDUCT.md) |
-| [Changelog](CHANGELOG.md) | [Signing and releases](docs/SIGNING_AND_RELEASES.md) |
-| [Help with testing](docs/TESTER_GUIDE.md) | [Software and icons from others](THIRD_PARTY_NOTICES.md) |
+| [Security](SECURITY.md), and how to report a problem | [Signing and releases](docs/SIGNING_AND_RELEASES.md) |
+| [Privacy](PRIVACY.md) | [Roadmap](docs/ROADMAP.md) |
+| [Changelog](CHANGELOG.md) | [Code of conduct](CODE_OF_CONDUCT.md) |
+
+## Take part
+
+Questions, ideas and addons you made are welcome in the [discussions](https://github.com/lkotlarenko/Veil/discussions). You can also
+[try Veil on your devices](docs/TESTER_GUIDE.md) and tell what went wrong, which needs no code. Report security problems
+[privately](https://github.com/lkotlarenko/Veil/security/advisories/new).
 
 ## Licence
 

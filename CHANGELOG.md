@@ -17,6 +17,10 @@ computer and on every device at home. This version adds nothing new. It went thr
 ### Fixed
 - **Math** ignored the sign of a number system in the middle of a number, so `10x5` counted as `15`. Now it says what is wrong.
 
+### New around Veil
+- A new [front page](README.md) with pictures of the tools, a page for [getting help](docs/SUPPORT.md), and
+  [discussions](https://github.com/lkotlarenko/Veil/discussions) for questions, ideas and addons that you made.
+
 ### Good to know
 - Veil has no paid signature from Microsoft or Apple yet, so your system asks once before it opens the installer.
 - The [security page](SECURITY.md) also says what Veil does not protect against.

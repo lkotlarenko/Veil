@@ -5,9 +5,13 @@ under `.github/` and are checked by `tests/test_workflow_security.py`.
 
 ## Front page
 
-- **About:** one sentence, and topics that people search for.
-- **Settings → General → Features:** Issues on, Wiki and Projects off. The documents in this
+- **About:** one sentence, the address of the website, and topics that people search for.
+- **Settings → General → Features:** Issues and Discussions on, Wiki and Projects off. The documents in this
   repository take their place.
+- **Settings → General → Social preview:** upload [social-preview.png](assets/social-preview.png). Links to the repository then
+  show it.
+- **Labels:** the forms for issues use `bug`, `enhancement` and `addon`. The others name a topic (`security`, `accessibility`, `gamepad`,
+  `documentation`), a system (`windows`, `macos`, `linux`) or an invitation (`good first issue`, `help wanted`).
 
 ## Rulesets
 
@@ -40,8 +44,8 @@ under `.github/` and are checked by `tests/test_workflow_security.py`.
 
 ## Website
 
-**Settings → Pages → Source:** GitHub Actions. This one click switches the website on. Afterwards, open **Actions → Website → Run workflow** once.
-From then on, every release renews it by itself. While Pages is off, the workflow only says so and changes nothing.
+**Settings → Pages → Source:** GitHub Actions. This one click switches the website on.
+From then on, every release renews it by itself. **Actions → Website → Run workflow** does it by hand. While Pages is off, the workflow only says so and changes nothing.
 
 - **Settings → Environments → `github-pages`:** only the branch `main` may publish. GitHub sets this up by itself.
 - **About:** choose **Use your GitHub Pages website**.

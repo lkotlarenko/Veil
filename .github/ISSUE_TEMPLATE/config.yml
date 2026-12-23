@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Ask a question
+    url: https://github.com/lkotlarenko/Veil/discussions/categories/q-a
+    about: Get help with installing or using Veil.
   - name: Report a security problem
     url: https://github.com/lkotlarenko/Veil/security/advisories/new
     about: Report vulnerabilities privately, never in a public issue.

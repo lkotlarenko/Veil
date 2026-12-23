@@ -28,6 +28,7 @@ from veil.app import ADDONS  # noqa: E402
 from veil.core.manifest import CATEGORIES  # noqa: E402
 
 REPOSITORY = "https://github.com/lkotlarenko/Veil"
+ADDRESS = "https://lkotlarenko.github.io/Veil/"
 SITE = ROOT / "docs" / "site"
 STATIC = ROOT / "src" / "veil" / "web" / "static"
 SHARED = ("components", "input", "kit", "shell", "base.css", "tokens.css", "favicon.svg")
@@ -42,6 +43,13 @@ SYSTEMS = (
     ("mac", "Mac (Intel)", "Mac with an Intel processor, macOS 15 or newer", "macos-x64.dmg"),
     ("linux", "Linux", "Ubuntu, Debian and Mint", "linux-x64.deb"),
     ("linux", "Linux (AppImage)", "Other Linux systems", "linux-x64.AppImage"),
+)
+# What other sites show for a link to the website.
+CARD = (
+    '<meta property="og:type" content="website">\n<meta property="og:site_name" content="Veil">\n'
+    '<meta property="og:title" content="Veil: your private toolbox, on every device at home">\n'
+    '<meta property="og:description" content="Photos, videos, comics, files, learning. Free, on your own computer, without a cloud.">\n'
+    f'<meta property="og:image" content="{ADDRESS}images/social-preview.png">\n<meta name="twitter:card" content="summary_large_image">'
 )
 SHOTS = (
     ("gallery", "The Gallery shows your own folders"),
@@ -90,7 +98,7 @@ def demo_page() -> str:
         '<meta charset="utf-8">': f'<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="{POLICY}">',
         'src="/shell/main.js"': 'src="demo/start.js"',
         "Your own media toolbox": "Try Veil, a free toolbox for your own computer, right in your browser.",
-        "<title>Veil</title>": "<title>Veil – Demo</title>",
+        "<title>Veil</title>": f"<title>Veil – Demo</title>\n{CARD}",
         "__VEIL_VERSION__": __version__,
         'href="/': 'href="',
     }
@@ -124,7 +132,7 @@ def download_page(release: tuple[str, dict[str, int]] | None) -> str:
     ]
     shown = version or "0.0.0"
     values = {
-        "policy": POLICY, "repository": REPOSITORY, "latest": latest, "downloads": "\n".join(items),
+        "policy": POLICY, "card": CARD, "repository": REPOSITORY, "latest": latest, "downloads": "\n".join(items),
         "tools": "\n".join(tools), "shots": "\n".join(shots), "version": f"The newest version is {version}." if version else "",
         "sums": f"{REPOSITORY}/releases/download/v{version}/SHA256SUMS.txt" if version else latest,
         "windows": f"Veil-{shown}-{SYSTEMS[0][3]}", "linux": f"Veil-{shown}-{SYSTEMS[3][3]}",
@@ -147,6 +155,7 @@ def build(folder: Path, release: tuple[str, dict[str, int]] | None = None) -> No
     shutil.copytree(SITE / "demo", folder / "demo")
     shutil.copytree(SITE / "download", folder / "download")
     shutil.copytree(ROOT / "docs" / "images", folder / "images")
+    shutil.copy2(ROOT / "docs" / "assets" / "social-preview.png", folder / "images")
     shutil.copy2(SITE / "404.html", folder / "404.html")
     manifest = json.loads((STATIC / "manifest.webmanifest").read_text(encoding="utf-8"))
     icons = [{**icon, "src": icon["src"].removeprefix("/")} for icon in manifest["icons"]]

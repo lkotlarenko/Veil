@@ -1,0 +1,26 @@
+name: Addon guide or tools
+description: Something is missing or wrong for people who write addons
+labels: [addon]
+body:
+  - type: markdown
+    attributes:
+      value: The [addon guide](https://github.com/lkotlarenko/Veil/blob/main/docs/ADDON_SDK.md) explains what an addon can do today.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What should your addon do?
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What stopped you?
+      description: Paste the message, and the part of your addon that it is about.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Veil version
+    validations:
+      required: true

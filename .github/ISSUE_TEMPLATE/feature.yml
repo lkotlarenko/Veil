@@ -6,9 +6,17 @@ body:
     id: problem
     attributes:
       label: What are you trying to do?
+      description: Tell what is hard today. Often there is more than one way to solve it.
     validations:
       required: true
   - type: textarea
     id: idea
     attributes:
       label: What would help?
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Good to know
+      options:
+        - label: Veil works without a cloud, does nothing while idle, comes with no online sources and never gets around copy protection.
+          required: true
