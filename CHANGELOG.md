@@ -24,6 +24,7 @@ everybody can try it in the browser before installing it.
 - The styles of the Gallery changed the pages of other tools after it was opened once.
 - On phones, the video editor was a little wider than the screen.
 - With large text, Text, Math, Kana and Cards squeezed their parts next to each other. Now they go below each other in time.
+- On systems with wide letters, the menu broke the names of some tools in the middle. It is a little wider now.
 - The page of an addon by others was white for a moment in dark themes.
 - On Windows, the locked-in program of an extension or addon rarely ended right after its start. Veil now starts it a second time.
 - Damaged requests, such as numbers that are far too large or half of an emoji, ended in an unexplained error.

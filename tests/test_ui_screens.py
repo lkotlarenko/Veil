@@ -68,12 +68,15 @@ PHONE, SMALL = [{"viewport": {"width": w, "height": 740}, "has_touch": True, "is
 ZOOMED: dict[str, Any] = {"viewport": {"width": 683, "height": 384}, "device_scale_factor": 2}
 DARK: dict[str, Any] = {"color_scheme": "dark"}
 OWN = {"name": "Own", "accent": "#c026d3", "surface": "#fff7ed", "raised": "#fffbeb", "text": "#1c1917", "roundness": 200, "density": "compact", "contrast": "normal"}  # fmt: skip
+WIDE = '"DejaVu Sans", Verdana, sans-serif'
 LOOKS: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
     "desktop-light": (DESKTOP, {}), "desktop-dark": ({**DESKTOP, **DARK}, {}), "full-light": (FULL, {}), "full-dark": ({**FULL, **DARK}, {}),
     "window-own": (WINDOW, {"theme": "own:1", "look": OWN}), "phone-light": (PHONE, {}), "phone-dark": ({**PHONE, **DARK}, {}),
     "phone-large": (PHONE, {"textSize": 130}), "small-light": (SMALL, {}), "small-contrast": ({**SMALL, **DARK}, {"contrast": "high"}),
     "small-largest": (SMALL, {"textSize": 150}), "window-largest": (WINDOW, {"textSize": 150, "contrast": "high"}),
     "desktop-contrast": (DESKTOP, {"contrast": "high"}), "desktop-largest": (DESKTOP, {"textSize": 150, "strongFocus": True}),
+    # Some systems have much wider letters.
+    "desktop-wide-letters": (DESKTOP, {"font": WIDE}), "phone-wide-letters": (SMALL, {"font": WIDE, "textSize": 150}),
     "zoomed": (ZOOMED, {}), "wide-menu": ({**DESKTOP, **DARK}, {"wideRail": True}),
 }  # fmt: skip
 
@@ -108,6 +111,8 @@ def test_every_screen_fits(open_page: OpenPage, lived_in: Application, name: str
         assert page.evaluate("JSON.parse(localStorage.getItem('veil.prefs')).theme").startswith("own:")
         assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()") == look["surface"]  # fmt: skip
     problems: list[str] = []
+    if font := prefs.get("font"):
+        page.evaluate("font => document.documentElement.style.setProperty('--font', font)", font)
     for screen in SCREENS:
         page.evaluate("place => { location.hash = `#/${place}`; }", screen)
         page.wait_for_timeout(120)

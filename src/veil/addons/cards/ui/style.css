@@ -112,7 +112,7 @@
   .cd-track { --part: 0; grid-column: 1 / -1; height: var(--space-2); border-radius: var(--radius-round); background: var(--surface-sunken); overflow: hidden; }
   .cd-share { display: block; width: calc(100% * var(--part)); height: 100%; border-radius: var(--radius-round); }
   .cd-table { border-collapse: collapse; }
-  .cd-table th, .cd-table td { padding: var(--space-1) var(--space-4) var(--space-1) 0; border-bottom: var(--hairline) solid var(--line); font-weight: inherit; text-align: start; }
+  .cd-table th, .cd-table td { padding: var(--space-1) var(--space-4) var(--space-1) 0; border-bottom: var(--hairline) solid var(--line); font-weight: inherit; text-align: start; overflow-wrap: anywhere; }
   .cd-table td { font-variant-numeric: tabular-nums; text-align: end; }
 
   @media (forced-colors: active) {
