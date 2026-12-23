@@ -55,6 +55,14 @@ def test_new_addons_find_their_place(order: list[str], known: list[str], result:
     assert place_new(order, known) == result
 
 
+def test_an_addon_that_is_gone_leaves_no_gap(bar: Navigation) -> None:
+    bar.change({"mode": "smart", "pinned": ["c", "b"], "hidden": ["c", "d"], "order": ["d", "c", "b", "a"]})
+    bar._known = lambda: ["a", "b", "d"]
+    assert bar.public() == {"mode": "smart", "order": ["b", "d", "a"], "pinned": ["b"], "hidden": ["d"]}
+    bar._known = lambda: USUAL
+    assert bar.public()["pinned"] == ["c", "b"], "it finds its place again when it comes back"
+
+
 def test_the_most_used_come_first_and_old_use_fades(bar: Navigation, clock: Clock) -> None:
     bar.change({"mode": "smart"})
     for _ in range(4):

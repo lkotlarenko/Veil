@@ -22,8 +22,8 @@ the [changelog](../CHANGELOG.md).
 | M6.11 Addons by others | 0.23.0 | A documented way to write addons, repositories, and a manager that keeps addons of strangers in a sandbox | Done |
 | M6.12 Polish and demo | 0.24.0 | A pass over every screen, controls for accessibility, and Veil's own pages as a demo on GitHub Pages | Done |
 | M7 Launch | 1.0.0 | Attack tests of every surface, performance, the whole chain of updates, cleaned-up code | Done |
-| 1.1 Paper, notes and safety | 1.1.0 | PDF, Notes, Scan, an own order for the bar, Services, Drop in the cloud, backups, an easier way to write addons | In work |
-| 1.2 Pictures, downloads and sound | 1.2.0 | Pictures in Notes, Fetch for downloads, sound in the Editor and a calmer Editor, many more tools in Text | Planned |
+| 1.1 Paper, notes and safety | 1.1.0 | PDF, Notes, Scan, an own order for the bar, Services, Drop in the cloud, backups, an easier way to write addons | Done |
+| 1.2 Pictures, downloads and sound | 1.2.0 | Pictures in Notes, Fetch for downloads, sound in the Editor and a calmer Editor, many more tools in Text | In work |
 | 1.3 Your own Veil | 1.3.0 | Addons by others that can do what built-in ones can, a studio for writing them, layouts for the homepage, a pointer for gamepads | Planned |
 
 ## What the principles mean for each milestone
@@ -128,7 +128,7 @@ with its downloads.
 accounts, people without technical knowledge who try Veil on their own devices, and a security review by somebody from outside. On Windows, the
 program Deno rarely ends right after its start. Veil starts it again and notes how it ended, and the cause is still to be found.
 
-**1.1.0.** In this order, each with its tests before the next one starts:
+**1.1.0.** In this order, each with its tests before the next one started:
 
 1. *Three tools.* **PDF** works with pages and takes out hidden details. **Notes** has a strip of texts that every device sees at once, and
    notes that can be searched. **Scan** makes a clean document from photos of paper, taken with the phone and finished on the computer,
@@ -170,7 +170,7 @@ These are decided together, so that no addon needs a special case in the core or
 
 | Part | First used by | Later used by |
 |---|---|---|
-| Groups on the homepage: **Browse** (Gallery, Booru Explorer, Folio), **Between your devices** (Drop), **Words, numbers and learning** (Text, Cards, Kana, Math), **Media tools** | 0.18.0 | 0.19.0, 0.20.0 |
+| Groups on the homepage: **Browse** (Gallery, Booru Explorer, Folio), **Between your devices** (Drop, Notes, Scan), **Words, numbers and learning** (Text, Cards, Kana, Math), **Media tools** | 0.18.0 | 0.19.0, 0.20.0 |
 | Kinds of files in `core/media_types.py` that addons hand over. `text` joins pictures, videos and sound | 0.18.0 | `deck` in 0.19.0, `book` in 0.20.0 |
 | `keeps_files`: an addon takes files from others, as Drop does | 0.18.0 | Packages of cards, chapters as CBZ |
 | `storage` with its own limits, outside of the copy before an update | 0.17.0 | Pictures and sound of cards, covers and chapters |

@@ -36,6 +36,11 @@ Choose what you would really use. Some ideas:
 - **Compressor:** make a video smaller. Veil offers to set up FFmpeg. Does that work?
 - **Cards** or **Kana:** learn for a few minutes, once on the computer and once on the phone.
 - **Folio:** open a comic, a PDF or a folder with pictures.
+- **Scan:** photograph a letter or a receipt with the phone, and look at the page on the computer. Did Veil find the paper?
+- **Notes:** copy an address on one device and use it on the other.
+- **PDF:** join two files, or look at what a PDF tells about you.
+- **Backup**, in the settings: make one and look at what it says. If you have a cloud or a network drive, connect it under **Services**. Were
+  the words clear?
 
 Try some of it in an unusual way: turn the phone, make the window very small, zoom to 200 %, choose another theme, or use only the keyboard.
 With a gamepad, connect it and press a direction. You should reach everything, also typing.

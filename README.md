@@ -26,12 +26,14 @@ on a phone, a tablet, a TV or the computer itself.
 
 ## Why Veil?
 
-- **It stays at home.** Your files stay in your folders, on your computer. No account, no cloud, and Veil collects nothing about you.
+- **It stays at home.** Your files stay in your folders, on your computer. No account, and Veil collects nothing about you.
+  A cloud is only used if you connect one of your own.
 - **Safe in your network.** Only this computer can connect until you allow your Wi-Fi. Then every device needs your password or a code
   from you, and the connection is encrypted.
-- **Light.** 0 ms of processor time and no wake-ups while idle, and about 46 MB of memory for the server.
+- **Light.** 0 ms of processor time and no wake-ups while idle, and about 48 MB of memory for the server.
 - **From the desk to the sofa.** Everything works by touch, mouse, keyboard, or with a gamepad alone, including typing.
 - **One app for many small jobs.** The tools work together: send files from the Gallery to a tool, and find the results in the Gallery.
+- **Nothing gets lost.** One encrypted file keeps everything of Veil, made by hand or by itself, and Veil brings it back with a few clicks.
 - **Easy for everybody.** Ten themes or your own, large text, high contrast and less motion. Installed, updated and removed with clicks.
 
 <div align="center">
@@ -48,7 +50,7 @@ on a phone, a tablet, a TV or the computer itself.
 | **Gallery** | Shows the pictures and videos in your folders, also tens of thousands. Albums, tags, stars and filters. Adds pictures from the web. Reads HEIC photos |
 | **Booru Explorer** | Searches image boards that you add yourself, filters by rating and saves posts into your Gallery. Veil ships with no sites |
 | **Folio** | Reads comics, manga and books: CBZ, PDF and folders with pictures, catalogues, and extensions that you add. Keeps your place on every device. Veil ships with no sites |
-| **Drop** | Passes files of any kind between your devices. Put them in on one, get them on another at once. You choose how much fits |
+| **Drop** | Passes files of any kind between your devices. Put them in on one, get them on another at once. You choose how much fits, and whether they wait on your computer or in your own cloud storage |
 | **Text** | Finds and removes hidden characters, for example from AI chats. Tidies up, compares and converts text. Your text never leaves the browser |
 | **Cards** | Learning with cards that come back right before you would forget them. Pictures, sound, gaps and typed answers. Opens and makes packages for Anki |
 | **Kana** | Teaches the Japanese scripts hiragana and katakana: strokes in their order, drawing, memory aids, questions and first words. Makes cards for Cards |
@@ -71,7 +73,7 @@ you allow. Your originals are safe: tools make new files, and a file that you de
 | ![The Gallery with pictures in a grid](docs/images/gallery-light.png) | ![Math with the steps of a calculation](docs/images/math-light.png) |
 | ![Kana with the strokes of a character](docs/images/kana-dark.png) | ![Cards with a question and its answer](docs/images/cards-dark.png) |
 
-The [demo](https://lkotlarenko.github.io/Veil/) has the real pages of Text, Cards, Kana and Math, and the themes. Nothing you type there leaves
+The [demo](https://lkotlarenko.github.io/Veil/) has the real pages of Text, Notes, Scan, Cards, Kana and Math, and the themes. Nothing you type there leaves
 your browser. All tools that work with files need the program.
 
 ## Install
