@@ -5,6 +5,9 @@
 Every request, including every redirect, is limited to HTTPS on port 443 of a
 public address. The connection goes to the exact address that was checked, so a
 name that later resolves to a private address cannot be used to reach it.
+
+Only a download that the user asked for with an address of the old kind may use
+HTTP on port 80. A redirect never leads from an encrypted address to such a one.
 """
 
 from __future__ import annotations
@@ -289,16 +292,20 @@ class OutboundClient:
         return self._context.wrap_socket(connection, server_hostname=host, do_handshake_on_connect=False)
 
     @staticmethod
-    def _host(url: str) -> str:
+    def _host(url: str, plain: bool = False) -> tuple[str, bool]:
+        """Return the name of the server, and whether the connection is encrypted."""
         try:
             parts = urlsplit(url)
             host, port = (parts.hostname or "").rstrip("."), parts.port
             host = host if ":" in host else host.encode("idna").decode("ascii")
         except (ValueError, UnicodeError) as exc:
             raise OutboundError("The address is not valid.") from exc
-        if parts.scheme != "https" or not host or port not in {None, 443} or parts.username or parts.password:
+        secure = parts.scheme == "https"
+        if not host or parts.username or parts.password or not (secure or (plain and parts.scheme == "http")):
             raise OutboundError("Only plain HTTPS addresses are allowed.")
-        return host
+        if port not in {None, 443 if secure else 80}:
+            raise OutboundError("Only plain HTTPS addresses are allowed.")
+        return host, secure
 
     def resolve(self, host: str) -> list[str]:
         """Return the addresses of a name, unchecked."""
@@ -339,9 +346,11 @@ class OutboundClient:
         raise OutboundError(f"{host} could not be reached.") from problem
 
     def _send(self, url: str, host: str, method: str, body: bytes, headers: Mapping[str, str], idle: float,
-              deadline: float, limit: int) -> OutboundResponse:  # fmt: skip
-        plain = self._dial(host, idle, deadline)
-        return self.talk(plain, url, host, method, body, headers, idle, deadline, deadline, limit)
+              deadline: float, limit: int, secure: bool) -> OutboundResponse:  # fmt: skip
+        port = 443 if secure else 80
+        plain = self._dial(host, idle, deadline, port)
+        return self.talk(plain, url, host, method, body, headers, idle, deadline, deadline, limit,
+                         port=port, secure=secure)  # fmt: skip
 
     def talk(self, plain: socket.socket, url: str, host: str, method: str, body: bytes | Iterable[bytes],
               headers: Mapping[str, str], idle: float, handshake: float, deadline: float, limit: int, *,
@@ -402,22 +411,25 @@ class OutboundClient:
         idle_timeout: float = 10.0,
         connect_deadline: float = 20.0,
         total_timeout: float = 20.0,
+        plain: bool = False,
     ) -> OutboundResponse:
         """Request ``url``. ``allow`` is asked about it and about every redirect.
 
         ``headers`` can be a function of the address, so that a password or cookie never goes to another
-        host. ``answered`` sees the headers of every answer, also of redirects.
+        host. ``answered`` sees the headers of every answer, also of redirects. With ``plain``, the address
+        may be one without encryption, and redirects may lead to such addresses until the first encrypted one.
         """
         started = time.monotonic()
         if method not in METHODS or len(body) > MAX_BODY:
             raise OutboundError("This kind of request is not allowed.")
         for _hop in range(MAX_REDIRECTS + 1):
-            host = self._host(url)
+            host, secure = self._host(url, plain)
+            plain = not secure
             if not allow(url):
                 raise OutboundError(f"{host} is not an allowed address for this request.")
             response = self._send(
                 url, host, method, body, headers(url) if callable(headers) else headers,
-                idle_timeout, started + min(connect_deadline, total_timeout), max_bytes,
+                idle_timeout, started + min(connect_deadline, total_timeout), max_bytes, secure,
             )  # fmt: skip
             answered(url, response.headers)
             if response.status not in REDIRECTS:

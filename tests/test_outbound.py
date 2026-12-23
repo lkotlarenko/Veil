@@ -364,3 +364,43 @@ def test_a_request_cannot_be_bent(web: FakeWeb) -> None:
                 max_bytes=9,
             )
     assert len(web.requests) == 1
+
+
+def test_an_address_without_encryption_needs_permission_and_never_follows_an_encrypted_one(
+    web: FakeWeb,
+) -> None:
+    ports: list[int] = []
+
+    def connect(address: str, timeout: float, port: int) -> socket.socket:
+        ports.append(port)
+        return web.connect(address, timeout, port)
+
+    client = OutboundClient(web.resolve, connect, lambda connection, host: connection)
+
+    def load(url: str, plain: bool = True) -> int:
+        with client.open(url, headers={}, allow=lambda target: True, max_bytes=100, plain=plain) as answer:
+            return answer.status
+
+    web.pages["old.example/file"] = Answer(200, {}, b"file")
+    web.pages["old.example/up"] = Answer(302, {"Location": "https://old.example/file"})
+    web.pages["old.example/same"] = Answer(302, {"Location": "/file"})
+    web.pages["new.example/down"] = Answer(302, {"Location": "http://old.example/file"})
+    web.pages["new.example/up-and-down"] = Answer(302, {"Location": "https://new.example/down"})
+    assert load("http://old.example/file") == load("http://old.example:80/file") == 200
+    assert ports == [80, 80]
+    assert load("http://old.example/up") == load("http://old.example/same") == 200
+    assert ports[2:] == [80, 443, 80, 80]
+    count = len(ports)
+    for url, plain in (
+        ("http://old.example/file", False), ("http://old.example:443/file", True), ("http://old.example:8765/", True),
+        ("https://old.example:80/file", True), ("ftp://old.example/file", True), ("file:///etc/passwd", True),
+        ("http://a:b@old.example/file", True), ("http://127.0.0.1/", True), ("http://169.254.169.254/", True),
+        ("http://192.168.1.1/", True), ("http://[::1]/", True), ("http://100.64.0.1/", True),
+    ):  # fmt: skip
+        with pytest.raises(OutboundError):
+            load(url, plain)
+    assert len(ports) == count
+    for url in ("https://new.example/down", "http://new.example/up-and-down"):
+        with pytest.raises(OutboundError):
+            load(url)
+    assert ports[count:] == [443, 80, 443]
