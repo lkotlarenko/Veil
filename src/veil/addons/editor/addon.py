@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Edits many pictures at once. The originals stay as they are."""
+"""Edits pictures, many at once, and videos. The originals stay as they are."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from veil.addons.editor.engine import EDGES, Engine
+from veil.addons.editor.film_desk import FilmDesk
 from veil.addons.editor.presets import MIGRATIONS, Presets
 from veil.addons.editor.recipe import clean
 from veil.core.contract import Accepts, Addon, AddonContext, Call, Capabilities, Reply, Route, StreamReply
@@ -36,12 +37,14 @@ def form_for(name: str, chosen: str) -> str:
 
 class EditorAddon(Addon):
     id = "editor"
-    name = "Image Editor"
-    description = "Crop and improve pictures, one or many at once."
+    name = "Editor"
+    description = "Improve pictures, and cut, join and reshape videos."
     icon = "sliders-horizontal"
     category = "media-tools"
-    accepts = Accepts("Edit", KINDS)
-    capabilities = Capabilities(input_files=True, shared_folders=True)
+    accepts = Accepts("Edit", (*KINDS, "video"))
+    capabilities = Capabilities(
+        input_files=True, shared_folders=True, required_binaries=("ffmpeg", "ffprobe")
+    )
     migrations = MIGRATIONS
 
     def __init__(self, context: AddonContext) -> None:
@@ -49,6 +52,7 @@ class EditorAddon(Addon):
         self.engine = Engine(context.inputs)
         self.presets = Presets(context.database)
         self.tool = FileTool(context, "export", "Editing", "Edited", KINDS, self._make)
+        self.films = FilmDesk(context)
 
     @property
     def routes(self) -> Sequence[Route]:
@@ -60,11 +64,12 @@ class EditorAddon(Addon):
             Route("POST", "presets/rename", self.rename_preset),
             Route("POST", "presets/remove", self.remove_preset),
             Route("POST", "start", self.start, max_body=MAX_BATCH_BODY),
+            *self.films.routes,
         )
 
     @property
     def job_handlers(self) -> Mapping[str, JobHandler]:
-        return {self.tool.kind: self.tool.handler()}
+        return {self.tool.kind: self.tool.handler(), **self.films.job_handlers}
 
     def close(self) -> None:
         self.engine.close()

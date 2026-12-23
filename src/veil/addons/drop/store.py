@@ -273,6 +273,25 @@ class DropStore:
         self._changed()
         return {"id": file_id, "name": rows[0]["name"], "size": arrival.size}
 
+    def add(self, name: str, path: Path) -> str:
+        """Take a copy of a file of this computer, under the same rules as an upload."""
+        size = path.stat().st_size
+        file_id = str(self.start(name, size)["id"])
+        try:
+            with path.open("rb") as source:
+                for start in range(0, size, PART):
+                    data = source.read(PART)
+                    part = self.receive(file_id, start, len(data), hashlib.sha256(data).hexdigest())
+                    try:
+                        part.write(data)
+                        part.finish()
+                    finally:
+                        part.close()
+            return str(self.finish(file_id)["name"])
+        except BaseException:
+            self.cancel(file_id)
+            raise
+
     def cancel(self, file_id: str) -> None:
         with self._lock:
             if arrival := self._arrivals.get(file_id):

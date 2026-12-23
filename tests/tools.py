@@ -29,11 +29,15 @@ def use_tools(app: Application) -> None:
         app.binaries._signed["yt-dlp"]._keys = {key["id"]: TrustedKey(key["public"])}
 
 
+def program(name: str) -> str:
+    """The path of one of the fetched programs."""
+    return str(Path(FOLDER).resolve() / "ffmpeg" / f"{name}{'.exe' if os.name == 'nt' else ''}")
+
+
 def film(path: Path, *options: str, seconds: float = 2, size: str = "320x240", sound: bool = True) -> Path:
     """Make a short test film with FFmpeg. ``options`` choose the formats."""
-    ending = ".exe" if os.name == "nt" else ""
     path.parent.mkdir(parents=True, exist_ok=True)
-    command = [str(Path(FOLDER).resolve() / "ffmpeg" / f"ffmpeg{ending}"), "-v", "error", "-y"]
+    command = [program("ffmpeg"), "-v", "error", "-y"]
     command += ["-f", "lavfi", "-i", f"testsrc2=duration={seconds}:size={size}:rate=25"]
     if sound:
         command += ["-f", "lavfi", "-i", f"sine=frequency=440:duration={seconds}"]

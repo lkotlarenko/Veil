@@ -13,7 +13,7 @@ import { sizeText } from './job-card.js';
 export const MAX_FILES = 100;
 const PAGE = 60;
 /** @type {Record<string, string>} */
-export const KIND_ICONS = { image: 'image', video: 'film', audio: 'file-music' };
+export const KIND_ICONS = { image: 'image', video: 'film', audio: 'file-music', text: 'file-text' };
 
 /** @param {InputFile} file */
 export function thumbnail(file) {
@@ -80,7 +80,7 @@ export async function pickFiles({ source, kinds, room }) {
   return accepted ? [...chosen.values()] : [];
 }
 
-const ENDINGS = { image: '.jpg,.jpeg,.png,.webp,.bmp,.avif,.heic,.heif', video: '.mp4,.m4v,.mov,.mkv,.webm,.avi', audio: '.mp3,.m4a,.aac,.flac,.wav,.ogg,.opus' };
+const ENDINGS = { image: '.jpg,.jpeg,.png,.webp,.bmp,.avif,.heic,.heif', video: '.mp4,.m4v,.mov,.mkv,.webm,.avi', audio: '.mp3,.m4a,.aac,.flac,.wav,.ogg,.opus', text: '.txt,.md,.csv,.json,.log' };
 
 /**
  * The part of a page in which files are chosen.
@@ -143,7 +143,7 @@ export function fileField({ kinds, changed, most = MAX_FILES }) {
   } }, sources, input, h('div', { class: 'row row-apart' }, status, clear), sending, list);
   const load = async () => {
     const reply = await api('/api/files');
-    fill(sources, reply.sources.map((/** @type {{ id: string, name: string }} */ source, /** @type {number} */ index) => button({ label: `From the ${source.name}`, icon: 'images', kind: index || most === 1 ? '' : 'primary', first: !index && most > 1, onClick: () => { void pick(source); } })),
+    fill(sources, reply.sources.filter((/** @type {{ kinds: string[] }} */ source) => source.kinds.some(kind => kinds.includes(kind))).map((/** @type {{ id: string, name: string }} */ source, /** @type {number} */ index) => button({ label: `From the ${source.name}`, icon: 'images', kind: index || most === 1 ? '' : 'primary', first: !index && most > 1, onClick: () => { void pick(source); } })),
       button({ label: 'From this device', icon: 'upload', onClick: () => input.click() }));
   };
   set([]);

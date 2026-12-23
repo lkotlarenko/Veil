@@ -11,8 +11,9 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 from collections import OrderedDict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -27,13 +28,18 @@ ONLY_FILES = ("-protocol_whitelist", "file", "-format_whitelist",
 PROBE_TIMEOUT = 20.0
 MAX_REMEMBERED = 500
 MAX_SIDE = 16384
+NEAR = 0.002  # Seconds. Some containers round their times.
+_OWN_PART = re.compile(r"part-[0-9]{3}\.mkv")
 UNREADABLE = "This file could not be read. It may be damaged."
 # Films in HDR look grey on normal screens unless their brightness is converted.
 _TONE_MAP = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv"
+_SETUP = ("codec_name", "width", "height", "pix_fmt", "sample_aspect_ratio", "extradata_hash")
+_SAYS_IT_ALWAYS = {"vp8", "vp9"}  # Every picture tells how to read it, so there is nothing to compare.
 _HDR = {"smpte2084", "arib-std-b67"}
 _SHOWN = (
-    "format=duration,bit_rate:stream=codec_type,codec_name,width,height,pix_fmt,avg_frame_rate,bit_rate,"
-    "sample_aspect_ratio,color_transfer,duration,channels:stream_disposition=attached_pic:stream_side_data=rotation"
+    "format=duration,bit_rate,start_time:stream=codec_type,codec_name,width,height,pix_fmt,avg_frame_rate,bit_rate,"
+    "sample_aspect_ratio,color_transfer,duration,channels,extradata_hash:stream_disposition=attached_pic"
+    ":stream_side_data=rotation"
 )
 
 
@@ -48,6 +54,7 @@ class Picture:
     bits: int  # Per second. An estimate if the file does not say it.
     simple_colours: bool
     hdr: bool
+    setup: str = ""  # Pictures with the same one can follow each other without being encoded again.
 
 
 @dataclass(frozen=True)
@@ -57,6 +64,16 @@ class Info:
     picture: Picture | None
     sound: str  # The codec, or an empty text.
     sound_bits: int
+    begins: float = 0.0  # Some files do not start at 0. Everything here counts from their first picture.
+
+
+@dataclass(frozen=True)
+class Cut:
+    """A part of a file, in seconds from its beginning."""
+
+    path: Path
+    start: float
+    length: float
 
 
 def _number(value: object, default: float = 0.0) -> float:
@@ -76,6 +93,14 @@ def _file(path: Path) -> str:
     if not path.is_absolute():
         raise ValueError("FFmpeg needs an absolute path.")
     return f"file:{path}"  # Nothing in the name can be taken for an address or an option.
+
+
+def _open(item: Path | Cut) -> list[str]:
+    """Return the options that open a file of a user. Times are numbers, so they can be nothing else."""
+    if isinstance(item, Path):
+        return [*ONLY_FILES, "-i", _file(item)]
+    times = ["-ss", f"{float(item.start):.6f}", "-t", f"{float(item.length):.6f}"]
+    return [*ONLY_FILES, *times, "-i", _file(item.path)]
 
 
 def understand(answer: dict[str, Any], size: int) -> Info:
@@ -107,8 +132,11 @@ def understand(answer: dict[str, Any], size: int) -> Info:
             bits=int(_number(video.get("bit_rate"), max(total - sound_bits, 0.0))),
             simple_colours=video.get("pix_fmt") in {"yuv420p", "yuvj420p"},
             hdr=video.get("color_transfer") in _HDR,
+            setup=" ".join(str(video.get(name)) for name in _SETUP) + f" {turned}"
+            if video.get("extradata_hash") or video.get("codec_name") in _SAYS_IT_ALWAYS else "",
         )  # fmt: skip
-    return Info(duration, size, picture, str(sound.get("codec_name", "")), int(sound_bits))
+    begins = _number(whole.get("start_time"))
+    return Info(duration, size, picture, str(sound.get("codec_name", "")), int(sound_bits), begins)
 
 
 class _Progress:
@@ -165,11 +193,11 @@ class FFmpeg:
         key = (str(path), stat.st_mtime_ns, stat.st_size)
         if known := self._known.get(key):
             return known
-        options = ["-hide_banner", "-v", "error", *ONLY_FILES, "-of", "json", "-show_entries", _SHOWN]
+        program = self._program("ffprobe")
+        options = ["-hide_banner", "-v", "error", *ONLY_FILES, "-of", "json", "-show_data_hash", "SHA256",
+                   "-show_entries", _SHOWN]  # fmt: skip
         try:
-            result = self._context.run(
-                job, self._program("ffprobe"), [*options, "-i", _file(path)], timeout=PROBE_TIMEOUT
-            )
+            result = self._context.run(job, program, [*options, "-i", _file(path)], timeout=PROBE_TIMEOUT)
             answer = json.loads(result.output)
         except (ProcessError, ValueError) as exc:
             raise Problem(UNREADABLE) from exc
@@ -189,15 +217,23 @@ class FFmpeg:
 
     def picture_filter(self, info: Info, width: int, height: int) -> list[str]:
         """Return options for this size and colours that every player knows."""
-        steps = [f"scale={width}:{height}:flags=lanczos", "setsar=1", "format=yuv420p"]
-        if info.picture and info.picture.hdr and self._has_filter("zscale"):
-            steps.insert(0, _TONE_MAP)
+        steps = [
+            *self.normal_colours(info),
+            f"scale={width}:{height}:flags=lanczos",
+            "setsar=1",
+            "format=yuv420p",
+        ]
         return ["-vf", ",".join(steps)]
+
+    def normal_colours(self, info: Info) -> list[str]:
+        """Return the filter that a film in HDR needs before anything else."""
+        hdr = info.picture is not None and info.picture.hdr
+        return [_TONE_MAP] if hdr and self._has_filter("zscale") else []
 
     def write(
         self,
         job: Job,
-        source: Path | Sequence[Path],
+        source: Path | Cut | Sequence[Path | Cut],
         target: Path | None,
         options: Sequence[str],
         *,
@@ -209,9 +245,66 @@ class FFmpeg:
 
         ``options`` come from Veil's own code. Raises TooLarge once the result has more than ``limit`` bytes.
         """
+        sources = [source] if isinstance(source, (Path, Cut)) else source
+        inputs = [option for item in sources for option in _open(item)]
+        self._write(job, inputs, target, options, duration=duration, tell=tell, limit=limit)
+
+    def join(self, job: Job, parts: Iterable[Path], target: Path, options: Sequence[str], *,
+             duration: float, tell: Callable[[float], None]) -> None:  # fmt: skip
+        """Put files after each other that Veil itself made in one folder, all with the same settings.
+
+        FFmpeg reads the order from a list. No file of a user may ever be one, so only this list is allowed.
+        """
+        names = [path.name for path in parts]
+        if not names or not all(_OWN_PART.fullmatch(name) for name in names):
+            raise ValueError("Only parts that Veil made can be joined.")
+        order = target.with_name("parts.ffconcat")
+        order.write_text("ffconcat version 1.0\n" + "".join(f"file {name}\n" for name in names), "ascii")
+        inputs = ["-protocol_whitelist", "file", "-format_whitelist", "concat,matroska,webm",
+                  "-f", "concat", "-safe", "1", "-i", _file(order)]  # fmt: skip
+        self._write(job, inputs, target, options, duration=duration, tell=tell)
+
+    def frame(self, path: Path, at: float, edge: int) -> bytes:
+        """Return one picture of a video as JPG, not larger than ``edge``."""
+        shape = (
+            f"scale=w='min({edge},iw*sar)':h='min({edge},ih)':force_original_aspect_ratio=decrease,setsar=1"
+        )
+        options = ["-hide_banner", "-nostdin", "-v", "error", *_open(Cut(path, at, 5)), "-an", "-sn", "-dn",
+                   "-frames:v", "1", "-vf", f"{shape},format=yuvj420p", "-c:v", "mjpeg", "-q:v", "5",
+                   "-threads", "2", "-f", "image2pipe", "pipe:1"]  # fmt: skip
+        try:
+            result = self._context.run(None, self._program("ffmpeg"), options, timeout=PROBE_TIMEOUT)
+        except ProcessError as exc:
+            raise Problem(UNREADABLE) from exc
+        if result.code != 0 or result.truncated or not result.output.startswith(b"\xff\xd8"):
+            raise Problem(UNREADABLE)
+        return result.output
+
+    def key_frame(self, path: Path, at: float, job: Job | None = None) -> float | None:
+        """Return the last place before ``at`` where a video can be cut without encoding it again."""
+        begins = self.look_at(path, job).begins
+        options = ["-hide_banner", "-v", "error", *ONLY_FILES, "-select_streams", "V:0", "-of", "csv=p=0",
+                   "-show_entries", "packet=pts_time,flags",
+                   "-read_intervals", f"{begins + at:.6f}%{begins + at + 0.5:.6f}"]  # fmt: skip
+        try:
+            result = self._context.run(
+                job, self._program("ffprobe"), [*options, "-i", _file(path)], timeout=PROBE_TIMEOUT
+            )
+        except ProcessError:
+            return None
+        places = []
+        for line in result.output.decode("ascii", "replace").splitlines():
+            time, _, flags = line.partition(",")
+            try:
+                if "K" in flags and float(time) - begins <= at + NEAR:
+                    places.append(max(0.0, float(time) - begins))
+            except ValueError:
+                continue
+        return max(places, default=None)
+
+    def _write(self, job: Job, inputs: Sequence[str], target: Path | None, options: Sequence[str], *,
+               duration: float, tell: Callable[[float], None], limit: int = 0) -> None:  # fmt: skip
         progress = _Progress(job, duration, tell, limit)
-        sources = [source] if isinstance(source, Path) else source
-        inputs = [part for path in sources for part in (*ONLY_FILES, "-i", _file(path))]
         command = [
             "-hide_banner", "-nostdin", "-v", "error", "-progress", "pipe:1", "-stats_period", "0.5",
             *inputs, "-sn", "-dn", *options,

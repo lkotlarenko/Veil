@@ -72,23 +72,25 @@ function reshape(edits, ref, forAll, step) {
 /** @param {number} part */
 const round = part => Math.round(part * 1e5) / 1e5;
 
-/** @param {Edits} edits @param {string} ref @param {boolean} forAll @param {1 | -1} way 1 turns to the right */
-export function turn(edits, ref, forAll, way) {
-  return reshape(edits, ref, forAll, (/** @type {Recipe} */ { turn: now, crop, ratio }) => ({
-    turn: (now + 90 * way + 360) % 360,
-    crop: crop && (way > 0 ? [round(1 - crop[1] - crop[3]), crop[0], crop[3], crop[2]] : [crop[1], round(1 - crop[0] - crop[2]), crop[3], crop[2]]),
-    ratio: ratio && [ratio[1], ratio[0]],
-  }));
-}
+/** Turn what is seen. @param {Pick<Recipe, 'turn' | 'crop' | 'ratio'>} recipe @param {1 | -1} way 1 turns to the right @returns {Pick<Recipe, 'turn' | 'crop' | 'ratio'>} */
+export const turned = ({ turn: now, crop, ratio }, way) => ({
+  turn: (now + 90 * way + 360) % 360,
+  crop: crop && (way > 0 ? [round(1 - crop[1] - crop[3]), crop[0], crop[3], crop[2]] : [crop[1], round(1 - crop[0] - crop[2]), crop[3], crop[2]]),
+  ratio: ratio && [ratio[1], ratio[0]],
+});
+
+/** @param {Pick<Recipe, 'turn' | 'mirror' | 'crop'>} recipe @param {boolean} upsideDown @returns {Pick<Recipe, 'turn' | 'mirror' | 'crop'>} */
+export const flipped = ({ turn: now, mirror, crop }, upsideDown) => ({
+  // Flipping comes before turning, so the turn goes the other way round afterwards.
+  mirror: !mirror, turn: (360 - now + (upsideDown ? 180 : 0)) % 360,
+  crop: crop && (upsideDown ? [crop[0], round(1 - crop[1] - crop[3]), crop[2], crop[3]] : [round(1 - crop[0] - crop[2]), crop[1], crop[2], crop[3]]),
+});
+
+/** @param {Edits} edits @param {string} ref @param {boolean} forAll @param {1 | -1} way */
+export const turn = (edits, ref, forAll, way) => reshape(edits, ref, forAll, recipe => turned(recipe, way));
 
 /** @param {Edits} edits @param {string} ref @param {boolean} forAll @param {boolean} upsideDown */
-export function flip(edits, ref, forAll, upsideDown) {
-  return reshape(edits, ref, forAll, (/** @type {Recipe} */ { turn: now, mirror, angle, crop }) => ({
-    // Flipping comes before turning, so the turn goes the other way round afterwards.
-    mirror: !mirror, turn: (360 - now + (upsideDown ? 180 : 0)) % 360, angle: -angle || 0,
-    crop: crop && (upsideDown ? [crop[0], round(1 - crop[1] - crop[3]), crop[2], crop[3]] : [round(1 - crop[0] - crop[2]), crop[1], crop[2], crop[3]]),
-  }));
-}
+export const flip = (edits, ref, forAll, upsideDown) => reshape(edits, ref, forAll, recipe => ({ ...flipped(recipe, upsideDown), angle: -recipe.angle || 0 }));
 
 /** The part of a recipe that other pictures can use, too. @param {Recipe} recipe @returns {Partial<Recipe>} */
 export const lookOf = recipe => /** @type {Partial<Recipe>} */ (Object.fromEntries(Object.entries(recipe).filter(([key]) => !SHAPE.includes(/** @type {keyof Recipe} */ (key)))));
@@ -136,20 +138,22 @@ const SAME_CHANGE = 1000;
 
 /**
  * Remembers earlier states. Changes with the same name that follow quickly are one step.
- * @param {(edits: Edits) => void} changed
+ * @template T
+ * @param {T} nothing the state at the beginning
+ * @param {(state: T) => void} changed
  */
-export function createHistory(changed) {
-  let now = NOTHING;
-  /** @type {Edits[]} */
+export function createHistory(nothing, changed) {
+  let now = nothing;
+  /** @type {T[]} */
   let before = [];
-  /** @type {Edits[]} */
+  /** @type {T[]} */
   let after = [];
   let last = { name: '', time: 0 };
-  /** @param {Edits} next */
+  /** @param {T} next */
   const go = next => { now = next; last = { name: '', time: 0 }; changed(now); };
   return {
     now: () => now,
-    /** @param {Edits} next @param {string} [name] */
+    /** @param {T} next @param {string} [name] */
     set: (next, name = '') => {
       if (same(next, now)) return;
       const time = Date.now();
@@ -159,7 +163,7 @@ export function createHistory(changed) {
       last = { name, time };
       changed(now);
     },
-    /** Start again with other edits. @param {Edits} edits */
+    /** Start again with another state. @param {T} edits */
     start: edits => { before = []; after = []; go(edits); },
     undo: () => { const next = before.pop(); if (next) { after.push(now); go(next); } },
     redo: () => { const next = after.pop(); if (next) { before.push(now); go(next); } },

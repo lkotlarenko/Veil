@@ -19,7 +19,7 @@ from veil.core.errors import Problem
 from veil.core.events import EventBus
 from veil.core.inputs import FilePage, InputFiles, OfferedFile
 from veil.core.jobs import Job, JobEngine, JobHandler
-from veil.core.media_types import KINDS
+from veil.core.media_types import FILE_KINDS, KINDS
 from veil.core.packaged import part_command
 from veil.core.picker import FolderPicker
 from veil.core.process import ProcessResult, RunningProcess, run
@@ -142,7 +142,9 @@ class Capabilities:
 
 
 # Shown as groups on the homepage, in this order, as soon as addons use more than one.
-CATEGORIES = {"browse": "Browse", "devices": "Between your devices", "media-tools": "Media tools"}
+CATEGORIES = {
+    "browse": "Browse", "devices": "Between your devices", "words": "Words and learning", "media-tools": "Media tools",
+}  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -311,7 +313,8 @@ class Addon:
     The page of an addon is ``ui/index.js`` next to the module of the class.
     ``category`` is a key of ``CATEGORIES``. With ``accepts``, other addons offer to
     hand over files, which reach ``receive`` of the page. With ``offers_files``,
-    the addon answers ``find_files`` and ``locate_file``.
+    the addon answers ``find_files`` and ``locate_file`` for its ``offered_kinds``. With
+    ``keeps_files``, it takes new files from other addons in ``keep_file``.
     """
 
     id: ClassVar[str]
@@ -321,6 +324,8 @@ class Addon:
     category: ClassVar[str] = "browse"
     accepts: ClassVar[Accepts | None] = None
     offers_files: ClassVar[bool] = False
+    offered_kinds: ClassVar[tuple[str, ...]] = KINDS
+    keeps_files: ClassVar[bool] = False
     settings_schema: ClassVar[tuple[Setting, ...]] = ()
     capabilities: ClassVar[Capabilities] = Capabilities()
     migrations: ClassVar[tuple[Migration, ...]] = ()
@@ -351,6 +356,10 @@ class Addon:
         """Find and check an offered file. ``item_id`` comes from a browser."""
         return None
 
+    def keep_file(self, name: str, path: Path) -> str:
+        """Take a copy of a finished file from another addon. Return the name for people."""
+        raise NotImplementedError
+
     def close(self) -> None:
         """Stop everything. Called once when Veil ends."""
 
@@ -370,7 +379,9 @@ class Addon:
         if cls.category not in CATEGORIES:
             raise ContractError(f"{cls.id} has the unknown category {cls.category}.")
         if cls.accepts and (
-            not cls.capabilities.input_files or not cls.accepts.kinds or set(cls.accepts.kinds) - set(KINDS)
+            not cls.capabilities.input_files
+            or not cls.accepts.kinds
+            or set(cls.accepts.kinds) - set(FILE_KINDS)
         ):
             raise ContractError(f"{cls.id} accepts files without declaring them correctly.")
         settings = {setting.name: setting.kind for setting in cls.settings_schema}
@@ -401,7 +412,9 @@ class AddonRegistry:
                 seen.add((route.method, route.path))
             jobs.register(addon.id, instance.job_handlers)
             if addon.offers_files:
-                inputs.offer(addon.id, addon.name, instance)
+                inputs.offer(addon.id, addon.name, instance, addon.offered_kinds)
+            if addon.keeps_files:
+                inputs.take(addon.id, addon.name, instance)
             for setting in addon.settings_schema:
                 if setting.shared:
                     owner = {"id": addon.id, "name": addon.name}

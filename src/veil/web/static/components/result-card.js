@@ -15,7 +15,7 @@ const RESULTS = { done: 'circle-check', kept: 'info', failed: 'triangle-exclamat
 /** @param {Result} result */
 function resultRow({ name, state, before, after, note }) {
   const change = state === 'done' && before ? Math.round((1 - after / before) * 100) : 0;
-  const sizes = state === 'done' ? `${sizeText(before)} → ${sizeText(after)}${change > 0 ? `, ${change} % smaller` : ''}` : '';
+  const sizes = state !== 'done' ? '' : before ? `${sizeText(before)} → ${sizeText(after)}${change > 0 ? `, ${change} % smaller` : ''}` : sizeText(after);
   return h('li', {}, icon(RESULTS[state]), h('div', { class: 'grow' }, h('p', { class: 'cut' }, name || 'A file'), sizes && h('p', { class: 'soft small' }, sizes), note && h('p', { class: `small ${state === 'failed' ? 'problem' : 'soft'}` }, note)));
 }
 

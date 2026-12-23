@@ -52,6 +52,7 @@ import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
  */
 export function createHost(addon, root, shell) {
   const base = `/api/addons/${addon.id}/`;
+  let prompts = 0;
   const host = {
     addon, root,
     /** Ask the own routes. With ``data`` it is a change. @param {string} path @param {Record<string, unknown>} [data] @returns {Promise<any>} */
@@ -115,7 +116,7 @@ export function createHost(addon, root, shell) {
     /** The newest own job that is not finished. */
     runningJob: () => [...jobs.values()].find(job => job.addon === addon.id && !isFinished(job)),
     /** Say what the buttons of a gamepad do while the focus is inside an element. @param {HTMLElement} element @param {[string[], string][]} set */
-    showPrompts: (element, set) => { definePrompts(addon.id, set); element.dataset.prompts = addon.id; },
+    showPrompts: (element, set) => { const id = `${addon.id}-${prompts += 1}`; definePrompts(id, set); element.dataset.prompts = id; },
     h, icon, button, fill, explain, ask, toast, openDialog, emptyState, showLoading, textField, switchField, choiceField,
     createFeed, createWindow, createGrid, openViewer, sizeText, tagInput, focusElement, jobCard, jobProblem, downloadJob, resultCard, presetCards, folderField, fileField, sliderField,
     createZoom, onAction, isTextField,

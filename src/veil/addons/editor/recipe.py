@@ -36,35 +36,35 @@ PLAIN: dict[str, Any] = {
 SHAPE = ("turn", "mirror", "angle", "crop")
 
 
-def _wrong() -> Problem:
+def wrong_edits() -> Problem:
     return Problem("Veil does not understand these edits. Please load the page again.")
 
 
-def _number(value: object, lowest: float, highest: float) -> float:
+def number_between(value: object, lowest: float, highest: float) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        raise _wrong()
+        raise wrong_edits()
     return min(max(value, lowest), highest)
 
 
 def _whole(value: object, lowest: int, highest: int) -> int:
-    return round(_number(value, lowest, highest))
+    return round(number_between(value, lowest, highest))
 
 
 def _list(value: object, length: int) -> list[Any]:
     if not isinstance(value, list) or len(value) != length:
-        raise _wrong()
+        raise wrong_edits()
     return value
 
 
 def _turn(value: object) -> int:
     if isinstance(value, bool) or value not in (0, 90, 180, 270):
-        raise _wrong()
+        raise wrong_edits()
     return int(value)
 
 
 def _mirror(value: object) -> bool:
     if not isinstance(value, bool):
-        raise _wrong()
+        raise wrong_edits()
     return value
 
 
@@ -73,9 +73,10 @@ def _crop(value: object) -> list[float] | None:
     if value is None:
         return None
     left, top, width, height = _list(value, 4)
-    width, height = (_number(side, SMALLEST_PART, 1) for side in (width, height))
+    width, height = (number_between(side, SMALLEST_PART, 1) for side in (width, height))
     return [
-        round(part, 5) for part in (_number(left, 0, 1 - width), _number(top, 0, 1 - height), width, height)
+        round(part, 5)
+        for part in (number_between(left, 0, 1 - width), number_between(top, 0, 1 - height), width, height)
     ]
 
 
@@ -91,7 +92,7 @@ def _size(value: object) -> list[int]:
 def clean_text(value: object) -> str:
     """One line without anything that cannot be seen."""
     if not isinstance(value, str):
-        raise _wrong()
+        raise wrong_edits()
     if len(value) > MAX_TEXT * 4:
         raise Problem(f"The text can have up to {MAX_TEXT} characters.")
     text = " ".join("".join(" " if unicodedata.category(char)[0] in "CZ" else char for char in value).split())
@@ -105,7 +106,7 @@ def _mark(value: object) -> dict[str, Any] | None:
     if value is None:
         return None
     if not isinstance(value, dict) or value.get("place") not in PLACES:
-        raise _wrong()
+        raise wrong_edits()
     mark = {
         "place": value["place"],
         "size": _whole(value.get("size"), 5, 100),
@@ -116,16 +117,16 @@ def _mark(value: object) -> dict[str, Any] | None:
         return {"kind": "text", "text": text, "colour": value["colour"], **mark} if text else None
     ref, name = value.get("ref"), value.get("name")
     if value.get("kind") != "picture" or not isinstance(ref, str) or not isinstance(name, str):
-        raise _wrong()
+        raise wrong_edits()
     if not 0 < len(ref) <= 200:
-        raise _wrong()
+        raise wrong_edits()
     return {"kind": "picture", "ref": ref, "name": name[:200], **mark}
 
 
 _CHECKS: dict[str, Callable[[object], Any]] = {
     "turn": _turn,
     "mirror": _mirror,
-    "angle": lambda value: round(_number(value, -MAX_ANGLE, MAX_ANGLE), 1),
+    "angle": lambda value: round(number_between(value, -MAX_ANGLE, MAX_ANGLE), 1),
     "crop": _crop,
     "ratio": _ratio,
     "size": _size,
@@ -136,7 +137,7 @@ _CHECKS: dict[str, Callable[[object], Any]] = {
 def clean(data: object) -> dict[str, Any]:
     """Check a recipe from outside and return its known parts. Unknown ones are refused."""
     if not isinstance(data, Mapping):
-        raise _wrong()
+        raise wrong_edits()
     if data.get("version", VERSION) != VERSION:
         raise Problem("These edits were made with a newer version of Veil.")
     recipe: dict[str, Any] = {}
@@ -146,8 +147,13 @@ def clean(data: object) -> dict[str, Any]:
         elif key in _CHECKS:
             recipe[key] = _CHECKS[key](value)
         elif key != "version":
-            raise _wrong()
+            raise wrong_edits()
     return recipe
+
+
+def check_part(key: str, value: object) -> Any:
+    """Check a single edit, for films."""
+    return _CHECKS[key](value)
 
 
 def look_of(recipe: Mapping[str, Any]) -> dict[str, Any]:

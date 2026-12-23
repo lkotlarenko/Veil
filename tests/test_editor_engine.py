@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The part of the Image Editor that changes pictures, without its page."""
+"""The part of the Editor that changes pictures, without its page."""
 
 from __future__ import annotations
 

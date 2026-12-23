@@ -146,8 +146,8 @@ def test_gallery_files_are_offered_by_reference(browser: Browser, gallery: Galle
         (media / name).write_bytes(picture(1))
     gallery.index.scan(lambda: None, lambda seen: None)
     assert browser.get("/api/files").json["sources"] == [
-        {"id": "gallery", "name": "Gallery"},
-        {"id": "drop", "name": "Drop"},
+        {"id": "gallery", "name": "Gallery", "kinds": ["image", "video", "audio"]},
+        {"id": "drop", "name": "Drop", "kinds": ["image", "video", "audio", "text"]},
     ]
     page = browser.get("/api/files?source=gallery&kinds=image,audio&limit=1").json
     assert page["total"] == 2 and len(page["items"]) == 1
@@ -217,7 +217,7 @@ def test_an_addon_only_gets_input_files_if_it_asked(gallery: GalleryAddon) -> No
 
 def test_the_page_learns_categories_and_folders(browser: Browser, gallery: GalleryAddon) -> None:
     reply = browser.get("/api/addons").json
-    assert list(reply["categories"]) == ["browse", "devices", "media-tools"]
+    assert list(reply["categories"]) == ["browse", "devices", "words", "media-tools"]
     assert {addon["category"] for addon in reply["addons"]} <= set(reply["categories"])
     shared = browser.get("/api/shared-folders").json
     assert [folder["name"] for folder in shared["folders"]] == ["media"]

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Image Editor in a real browser: with a mouse, with keys, and with nothing but a gamepad."""
+"""Editing pictures in a real browser: with a mouse, with keys, and with nothing but a gamepad."""
 
 from __future__ import annotations
 
@@ -350,7 +350,7 @@ def test_everything_works_with_nothing_but_a_gamepad(open_page: OpenPage, media:
     expect(page.locator(".addon-card").first).to_be_visible()
     pad = Pad(page)
     pad.go_to("Compressor", ("DOWN",))
-    pad.go_to("Image Editor", ("RIGHT", "DOWN"))
+    pad.go_to("Editor", ("RIGHT", "DOWN"))
     pad.press("A")
     expect(page.get_by_role("button", name="From the Gallery")).to_be_focused()
     pad.press("A")

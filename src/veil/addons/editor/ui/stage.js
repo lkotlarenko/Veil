@@ -2,7 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The large picture: preview, zoom, before and after, and the frame for cropping.
 
-import { middleFrame, moveFrame, PLAIN } from './edits.js';
+import { PLAIN } from './edits.js';
+import { createFrame } from './frame.js';
 
 /**
  * @typedef {import('./edits.js').Recipe} Recipe
@@ -14,9 +15,6 @@ import { middleFrame, moveFrame, PLAIN } from './edits.js';
 const EDGES = [800, 1600, 2400];
 const KEPT = 6;
 const SLOW = 250;
-const KEY_STEP = 0.01;
-/** @type {[string, string][]} */
-const CORNERS = [['top-left', 'Top left corner'], ['top-right', 'Top right corner'], ['bottom-left', 'Bottom left corner'], ['bottom-right', 'Bottom right corner']];
 
 /**
  * @param {Host} host
@@ -100,89 +98,30 @@ export function createStage(host, { cropped }) {
     else if (!asking) void load();
   };
 
-  // --- Cropping ---
-
-  /** @type {Frame} */
-  let frame = [0, 0, 1, 1];
-  /** What the arrow keys move. */
-  let held = '';
-  let dragged = false;
-  const surface = h('button', { type: 'button', class: 'ed-surface', 'aria-label': 'Move the frame', data: { part: 'all' } });
-  const corners = CORNERS.map(([part, label]) => h('button', { type: 'button', class: `ed-corner ${part}`, 'aria-label': label, data: { part } }));
-  const box = h('div', { class: 'ed-frame' }, surface, corners);
-  const layer = h('div', { class: 'ed-crop', role: 'group', 'aria-label': 'Crop', hidden: true }, box);
-  picture.append(layer);
-
-  /** Where the picture is, inside of the stage. */
-  const placeFrame = () => {
-    if (!cropping) return;
-    const scale = Math.min(picture.clientWidth / canvas.width, picture.clientHeight / canvas.height);
-    layer.style.width = `${canvas.width * scale}px`;
-    layer.style.height = `${canvas.height * scale}px`;
-    [box.style.left, box.style.top, box.style.width, box.style.height] = frame.map(part => `${part * 100}%`);
-  };
+  const frame = createFrame(host, { cropped, aspect: () => canvas.width / canvas.height });
+  picture.append(frame.element);
   const showFrame = () => {
     if (!shown || !cropping) return;
-    if (dragged) { placeFrame(); return; } // A picture that arrives now must not take the frame out of the hand.
-    const { crop, ratio } = shown.recipe;
-    frame = crop || (ratio ? middleFrame(canvas.width / canvas.height, ratio) : [0, 0, 1, 1]);
-    placeFrame();
+    const scale = Math.min(picture.clientWidth / canvas.width, picture.clientHeight / canvas.height);
+    frame.place(canvas.width * scale, canvas.height * scale);
+    frame.show(shown.recipe);
   };
-  /** @param {string} part @param {number} dx @param {number} dy @param {Frame} [from] */
-  const move = (part, dx, dy, from = frame) => {
-    const ratio = shown?.recipe.ratio;
-    frame = moveFrame(from, part, dx, dy, ratio ? (canvas.width / canvas.height) * (ratio[1] / ratio[0]) : 0);
-    placeFrame();
-  };
-  /** @param {string} part */
-  const hold = part => {
-    held = part;
-    for (const item of [surface, ...corners]) item.setAttribute('aria-pressed', String(item.dataset.part === part));
-  };
-  for (const item of [surface, ...corners]) {
-    const part = item.dataset.part || '';
-    hold('');
-    item.addEventListener('pointerdown', event => {
-      if (event.button) return;
-      event.stopPropagation();
-      item.setPointerCapture(event.pointerId);
-      const from = frame;
-      dragged = true;
-      const start = { x: event.clientX, y: event.clientY };
-      const slide = (/** @type {PointerEvent} */ now) => move(part, (now.clientX - start.x) / layer.clientWidth, (now.clientY - start.y) / layer.clientHeight, from);
-      const end = () => { dragged = false; item.removeEventListener('pointermove', slide); if (frame !== from) cropped(frame); };
-      item.addEventListener('pointermove', slide);
-      item.addEventListener('lostpointercapture', end, { once: true });
-    });
-    // A press of a key or a gamepad button takes the corner, another one lets it go.
-    item.addEventListener('click', event => { if (!event.detail) hold(held === part ? '' : part); });
-    item.addEventListener('blur', () => hold(''));
-  }
-  host.onAction(layer, ({ action, repeated }) => {
-    if (!held) return false;
-    const step = repeated ? KEY_STEP * 2 : KEY_STEP;
-    const way = /** @type {Record<string, [number, number]>} */ ({ left: [-step, 0], right: [step, 0], up: [0, -step], down: [0, step] })[action];
-    if (way) { move(held, ...way); cropped(frame); return true; }
-    if (action !== 'back') return false;
-    hold('');
-    return true;
-  });
 
-  new ResizeObserver(() => { placeFrame(); refresh(); }).observe(element);
+  new ResizeObserver(() => { showFrame(); refresh(); }).observe(element);
 
   return {
     element, zoom,
     /** @param {Shown} next */
     show: next => {
-      if (next.ref !== shown?.ref) { zoom.reset(); canvas.hidden = true; drawn = ''; dragged = false; hold(''); }
+      if (next.ref !== shown?.ref) { zoom.reset(); canvas.hidden = true; drawn = ''; frame.release(); }
       shown = next;
       canvas.setAttribute('aria-label', next.name);
       refresh();
       showFrame();
     },
     /** Show the original, or the result again. @param {boolean} on */
-    compare: on => { before = on; badge.hidden = !on; layer.hidden = on || !cropping; refresh(); showFrame(); },
+    compare: on => { before = on; badge.hidden = !on; frame.element.hidden = on || !cropping; refresh(); showFrame(); },
     /** @param {boolean} on */
-    crop: on => { if (on === cropping) return; cropping = on; layer.hidden = before || !on; zoom.enable(!on); hold(''); refresh(); showFrame(); },
+    crop: on => { if (on === cropping) return; cropping = on; frame.element.hidden = before || !on; zoom.enable(!on); frame.release(); refresh(); showFrame(); },
   };
 }

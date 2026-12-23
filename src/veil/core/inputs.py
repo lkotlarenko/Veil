@@ -21,7 +21,7 @@ from typing import Any, BinaryIO, Protocol
 
 from veil.core.errors import Problem
 from veil.core.jobs import DISK_RESERVE
-from veil.core.media_types import KINDS, kind_of
+from veil.core.media_types import FILE_KINDS, KINDS, kind_of
 from veil.core.zipping import safe_name
 from veil.security.files import private_folder
 from veil.security.paths import new_file_flags, resolve_inside
@@ -72,6 +72,12 @@ class FileSource(Protocol):
     def locate_file(self, item_id: str) -> OfferedFile | None: ...
 
 
+class FileKeeper(Protocol):
+    """The part of an addon that takes files from other addons."""
+
+    def keep_file(self, name: str, path: Path) -> str: ...
+
+
 class Upload:
     """A file that is arriving. It only counts once it is complete."""
 
@@ -109,7 +115,8 @@ class InputFiles:
         self._folder = private_folder(folder).resolve()
         self._clock = clock
         self._lock = threading.Lock()
-        self._sources: dict[str, tuple[str, FileSource]] = {}
+        self._sources: dict[str, tuple[str, FileSource, Sequence[str]]] = {}
+        self._keepers: dict[str, tuple[str, FileKeeper]] = {}
         self._arriving: dict[str, int] = {}
         self.clean_up()
 
@@ -118,18 +125,34 @@ class InputFiles:
         """On the same disk as the jobs."""
         return self._folder
 
-    def offer(self, source_id: str, name: str, source: FileSource) -> None:
-        self._sources[source_id] = name, source
+    def offer(self, source_id: str, name: str, source: FileSource, kinds: Sequence[str] = KINDS) -> None:
+        self._sources[source_id] = name, source, kinds
 
-    def sources(self) -> list[dict[str, str]]:
-        return [{"id": source_id, "name": name} for source_id, (name, _source) in self._sources.items()]
+    def sources(self) -> list[dict[str, Any]]:
+        return [
+            {"id": source_id, "name": name, "kinds": list(kinds)}
+            for source_id, (name, _source, kinds) in self._sources.items()
+        ]
+
+    def take(self, keeper_id: str, name: str, keeper: FileKeeper) -> None:
+        self._keepers[keeper_id] = name, keeper
+
+    def keepers(self) -> list[dict[str, str]]:
+        """The addons to which a new file can be given."""
+        return [{"id": keeper_id, "name": name} for keeper_id, (name, _keeper) in self._keepers.items()]
+
+    def keep(self, keeper_id: str, name: str, path: Path) -> str:
+        """Give a copy of a finished file to another addon and return the name it got there."""
+        if keeper_id not in self._keepers:
+            raise Problem("Choose where the file should go.")
+        return self._keepers[keeper_id][1].keep_file(name, path)
 
     def find(
         self, source_id: str, search: str, kinds: Sequence[str], start: int, limit: int
     ) -> dict[str, Any]:
         if source_id not in self._sources:
             raise Problem("Not found.", status=404)
-        wanted = [kind for kind in kinds if kind in KINDS] or list(KINDS)
+        wanted = [kind for kind in kinds if kind in FILE_KINDS] or list(FILE_KINDS)
         source = self._sources[source_id][1]
         page = source.find_files(search, wanted, max(0, start), max(1, min(limit, MAX_PAGE)))
         items = [

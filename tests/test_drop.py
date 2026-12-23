@@ -642,3 +642,35 @@ def test_a_server_that_stops_ends_the_uploads(veil: Application, serve: Serve, s
     assert store._timer is not None
     store.close()
     assert begin(browser, "b.bin", 1).status == 503
+
+
+# --- New files from other addons ---
+
+
+def test_another_addon_can_give_a_file_to_drop(
+    veil: Application, browser: Browser, store: DropStore, tmp_path: Path
+) -> None:
+    inputs = veil.addons.inputs
+    assert browser.get("/api/files").json["keepers"] == [{"id": "drop", "name": "Drop"}]
+    data = b"some text " * 200_000  # More than one part.
+    path = tmp_path / "made"
+    path.write_bytes(data)
+    assert inputs.keep("drop", "notes.txt", path) == "notes.txt"
+    assert inputs.keep("drop", "../notes.txt", path) != "notes.txt"
+    assert path.read_bytes() == data and all("/" not in name for name in names(browser))
+    (item,) = browser.get("/api/files?source=drop&kinds=text&search=notes.txt").json["items"][-1:]
+    assert item["kind"] == "text" and inputs.open(item["ref"]).path.read_bytes() == data
+    assert browser.get("/api/files?source=drop&kinds=image").json["total"] == 0
+    with pytest.raises(Problem, match="Choose where"):
+        inputs.keep("gallery", "notes.txt", path)
+
+
+def test_drop_refuses_a_given_file_without_room(
+    veil: Application, store: DropStore, disk: SimpleNamespace, tmp_path: Path
+) -> None:
+    path = tmp_path / "made"
+    path.write_bytes(b"x" * 1000)
+    disk.free = DISK_RESERVE
+    with pytest.raises(Problem):
+        veil.addons.inputs.keep("drop", "notes.txt", path)
+    assert on_disk(store) == []

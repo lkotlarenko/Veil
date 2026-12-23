@@ -14,7 +14,7 @@ const SEARCH_FROM = 12; // A shorter list needs no search.
 const PAUSE = 150;
 const INSIDE = 'Dropped';
 /** @type {Record<string, string>} */
-const ICONS = { image: 'image', video: 'film', audio: 'file-music' };
+const ICONS = { image: 'image', video: 'film', audio: 'file-music', text: 'file-text' };
 
 /** @param {number} seconds */
 function duration(seconds) {
@@ -123,7 +123,7 @@ export default function start(host) {
     const details = h('p', { class: 'small soft' });
     return { note: details, element: h('li', {}, icon(ICONS[file.kind] || 'file'), h('div', { class: 'grow' }, h('p', { class: 'name', title: file.name }, file.name), details),
       h('div', { class: 'row actions' },
-        file.kind && button({ label: `Use ${file.name}`, icon: 'wand-sparkles', iconOnly: true, kind: 'quiet', onClick: () => { void use(file); } }),
+        file.kind && (file.kind !== 'text' || host.canSend(['text'])) && button({ label: `Use ${file.name}`, icon: 'wand-sparkles', iconOnly: true, kind: 'quiet', onClick: () => { void use(file); } }),
         h('a', { class: 'button icon-only', href: host.url(`download/${file.id}`), download: file.name, 'aria-label': `Download ${file.name}`, title: 'Download' }, icon('download')),
         button({ label: `Delete ${file.name}`, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => { void remove(file); } }))) };
   };
@@ -202,7 +202,7 @@ export default function start(host) {
     } catch (error) { toast(explain(error), { problem: true }); }
   };
   /** @param {DropFile} file */
-  const use = file => host.sendTo([{ ...file, thumb: '' }], [{ icon: 'folder-down', action: 'Save to a folder', description: 'Keep it in one of the folders of your Gallery.', run: () => { void save(file); } }]);
+  const use = file => host.sendTo([{ ...file, thumb: '' }], file.kind === 'text' ? [] : [{ icon: 'folder-down', action: 'Save to a folder', description: 'Keep it in one of the folders of your Gallery.', run: () => { void save(file); } }]);
 
   // --- Dragging, anywhere on the page ---
 

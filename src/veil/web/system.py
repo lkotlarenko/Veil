@@ -57,7 +57,7 @@ def get_files(exchange: Exchange) -> dict[str, Any]:
     inputs = exchange.app.addons.inputs
     source = exchange.text("source", 32)
     if not source:
-        return {"sources": inputs.sources()}
+        return {"sources": inputs.sources(), "keepers": inputs.keepers()}
     numbers = [
         int(value) if value.isdigit() else 0
         for value in (exchange.text("from", 9), exchange.text("limit", 3))

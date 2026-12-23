@@ -39,6 +39,15 @@ AUDIO = {
     ".opus": "audio/ogg",
 }
 KINDS = ("image", "video", "audio")
+# Plain text is no media. The Gallery never shows it, and browsers only ever get it as a download or as JSON.
+TEXT = {
+    ".txt": "text/plain",
+    ".md": "text/markdown",
+    ".csv": "text/csv",
+    ".json": "application/json",
+    ".log": "text/plain",
+}
+FILE_KINDS = (*KINDS, "text")
 _OTHER_NAMES = {
     "image/jpg": "image/jpeg",
     "image/pjpeg": "image/jpeg",
@@ -78,7 +87,9 @@ def local_type(name: str) -> str | None:
 
 
 def kind_of(name: str) -> str | None:
-    """Return "image", "video" or "audio"."""
+    """Return "image", "video", "audio" or "text"."""
+    if PurePosixPath(name).suffix.lower() in TEXT:
+        return "text"
     mime = local_type(name)
     return mime.partition("/")[0] if mime else None
 

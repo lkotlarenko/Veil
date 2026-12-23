@@ -11,7 +11,8 @@ from __future__ import annotations
 import errno
 import shutil
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Any
@@ -131,6 +132,51 @@ class Delivery:
         self.job.forget_bytes(self.job.size - size)
 
 
+def check_folder(context: AddonContext, folder_id: str, needed: int) -> None:
+    """Refuse work before it starts if its results would not fit. Without a folder, they become a download."""
+    room = [context.shared.find(folder_id).path] if folder_id else []
+    if not all(has_room(folder, needed) for folder in [*room, context.inputs.folder]):
+        raise Problem("There is not enough free disk space.")
+
+
+def new_row(name: str = "") -> dict[str, Any]:
+    """What the page learns about one result."""
+    return {"name": name, "state": "failed", "before": 0, "after": 0, "note": ""}
+
+
+@contextmanager
+def attempt(job: Job, row: dict[str, Any]) -> Iterator[Path]:
+    """Make one result in an empty folder. If that fails, only its row says so and the job goes on."""
+    work = private_folder(job.folder / "work")
+    written = job.size
+    try:
+        yield work
+    except NotNeeded as exc:
+        row |= {"state": "kept", "after": row["before"], "note": str(exc)}
+    except Problem as exc:
+        row["note"] = str(exc)
+    except OSError as exc:
+        job.check()
+        if exc.errno == errno.ENOSPC:
+            raise
+        row["note"] = "The file could not be read or written."
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+        if row["state"] != "done":
+            job.forget_bytes(job.size - written)
+
+
+def conclude(delivery: Delivery, rows: list[dict[str, Any]], inside: str) -> dict[str, Any]:
+    """End a job. It only counts as failed if nothing worked."""
+    delivery.job.progress(done=len(rows))
+    if all(row["state"] == "failed" for row in rows):
+        raise Problem(
+            rows[0]["note"] if len(rows) == 1 else "None of the files could be used. They may be damaged."
+        )
+    delivery.finish(f"{inside}.zip")
+    return {"files": rows, "folder": delivery.folder.name if delivery.folder else "", "inside": inside}
+
+
 @dataclass(frozen=True)
 class FileTool:
     """What Compressor and Converter have in common. ``make`` does the work for one file."""
@@ -149,9 +195,7 @@ class FileTool:
         """Check what the page sent and start. ``needed`` is a guess of the bytes that are written."""
         files = self.context.inputs.open_all(call.data.get("files"), self.kinds)
         folder_id = call.text("folder", 64)
-        room = [self.context.shared.find(folder_id).path] if folder_id else []
-        if not all(has_room(folder, needed) for folder in [*room, self.context.inputs.folder]):
-            raise Problem("There is not enough free disk space.")
+        check_folder(self.context, folder_id, needed)
         what = f"“{files[0].name}”" if len(files) == 1 else f"{len(files)} files"
         params = {"files": [file.ref for file in files], "folder": folder_id, "options": options}
         return self.context.submit(self.kind, params, title=f"{self.verb} {what}", total=len(files))
@@ -162,25 +206,13 @@ class FileTool:
         for number, ref in enumerate(params["files"][:MAX_FILES]):
             job.check()
             rows.append(self._one(job, delivery, number, ref, params["options"]))
-        job.progress(done=len(rows))
-        if all(row["state"] == "failed" for row in rows):
-            raise Problem(
-                rows[0]["note"] if len(rows) == 1 else "None of the files could be used. They may be damaged."
-            )
-        delivery.finish(f"{self.inside}.zip")
-        return {
-            "files": rows,
-            "folder": delivery.folder.name if delivery.folder else "",
-            "inside": self.inside,
-        }
+        return conclude(delivery, rows, self.inside)
 
     def _one(
         self, job: Job, delivery: Delivery, number: int, ref: str, options: dict[str, Any]
     ) -> dict[str, Any]:
-        row: dict[str, Any] = {"name": "", "state": "failed", "before": 0, "after": 0, "note": ""}
-        work = private_folder(job.folder / "work")
-        written = job.size
-        try:
+        row = new_row()
+        with attempt(job, row) as work:
             file = self.context.inputs.open(ref)
             row |= {"name": file.name, "before": file.size}
             job.progress(done=number, current=file.name)
@@ -189,17 +221,4 @@ class FileTool:
             size = made.path.stat().st_size
             name = delivery.add(made.path, f"{Path(file.name).stem}{made.ending}")
             row |= {"name": name, "state": "done", "after": size, "note": made.note}
-        except NotNeeded as exc:
-            row |= {"state": "kept", "after": row["before"], "note": str(exc)}
-        except Problem as exc:
-            row["note"] = str(exc)
-        except OSError as exc:
-            job.check()
-            if exc.errno == errno.ENOSPC:
-                raise
-            row["note"] = "The file could not be read or written."
-        finally:
-            shutil.rmtree(work, ignore_errors=True)
-            if row["state"] != "done":
-                job.forget_bytes(job.size - written)
         return row

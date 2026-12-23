@@ -14,7 +14,7 @@ from veil.core.errors import Problem
 from veil.core.inputs import FilePage, InputFile, OfferedFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.media.work import FileTool, Made
-from veil.core.media_types import KINDS
+from veil.core.media_types import FILE_KINDS, KINDS
 from veil.core.settings import Setting
 
 GIGABYTE = 1000**3
@@ -39,6 +39,8 @@ class DropAddon(Addon):
     )  # fmt: skip
     capabilities = Capabilities(storage=True, shared_folders=True, input_files=True)
     offers_files = True
+    offered_kinds = FILE_KINDS
+    keeps_files = True
     migrations = (MIGRATION,)
 
     def __init__(self, context: AddonContext) -> None:
@@ -136,6 +138,9 @@ class DropAddon(Addon):
 
     def locate_file(self, item_id: str) -> OfferedFile | None:
         return self.store.find(item_id)
+
+    def keep_file(self, name: str, path: Path) -> str:
+        return self.store.add(name, path)
 
     def save(self, call: Call) -> Reply:
         """Copy pictures, videos and sound into a folder that another addon shares."""
