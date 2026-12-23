@@ -156,6 +156,29 @@ def test_sending_can_be_stopped(open_page: OpenPage, store: DropStore) -> None:
     assert sorted(entry["name"] for entry in store.public()["files"]) == ["second.txt", "third.txt"]
 
 
+def test_stopping_at_the_last_moment_only_stops_that_file(open_page: OpenPage, store: DropStore) -> None:
+    page = open_page("#/drop")
+    held: list[Any] = []
+
+    def hold_first(route: Any) -> None:
+        if held:
+            route.continue_()
+        else:
+            held.append(route)
+
+    page.route("**/api/addons/drop/finish", hold_first)
+    # Veil completes the file before it hears that nobody wants it any more.
+    page.route("**/api/addons/drop/cancel", lambda route: route.fulfill(json={"ok": True}))
+    drop(page, file("first.txt"), file("second.txt"), file("third.txt"))
+    wait_for(lambda: page.evaluate("1") and held)
+    page.get_by_role("button", name="Stop sending first.txt").click()
+    held[0].continue_()
+    expect(row(page, "second.txt")).to_be_visible()
+    expect(row(page, "third.txt")).to_be_visible()
+    expect(row(page, "first.txt")).to_have_count(0)
+    assert sorted(entry["name"] for entry in store.public()["files"]) == ["second.txt", "third.txt"]
+
+
 def test_the_meter_and_full_drop_are_explained(open_page: OpenPage, store: DropStore) -> None:
     store._capacity = lambda: 1_000_000
     page = open_page("#/drop", expect="Failed to load resource")

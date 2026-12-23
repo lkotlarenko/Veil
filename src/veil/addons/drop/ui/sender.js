@@ -110,6 +110,9 @@ export function createSender(host, changed) {
   /** Let Veil delete what has arrived. It would also notice the silence. @param {Sending} entry */
   const forget = entry => { if (entry.id) void host.api('cancel', { id: entry.id }).catch(() => {}); };
 
+  /** @param {Sending} entry */
+  const drop = entry => { const index = entries.indexOf(entry); if (index >= 0) entries.splice(index, 1); };
+
   const work = async () => {
     if (working) return;
     working = true;
@@ -119,7 +122,9 @@ export function createSender(host, changed) {
       changed(entry);
       try {
         await send(entry);
-        entries.splice(entries.indexOf(entry), 1);
+        // Stopped while Veil was completing it.
+        if (entry.abort.signal.aborted) { void host.api('remove', { ids: [entry.id] }).catch(() => {}); continue; }
+        drop(entry);
         changed();
       } catch (error) {
         if (entry.abort.signal.aborted) { forget(entry); continue; }
@@ -146,7 +151,7 @@ export function createSender(host, changed) {
     /** @param {Sending[]} stopped */
     stop: stopped => {
       for (const entry of stopped) {
-        entries.splice(entries.indexOf(entry), 1);
+        drop(entry);
         entry.abort.abort();
         forget(entry);
       }
