@@ -15,10 +15,13 @@ from it. The owner password is only used by your own copy of Veil.
 - Presets of the Image Editor are kept in the database, with the text of their watermark.
 - ZIP files you request are kept in a private folder for up to 6 hours.
 - Files you upload to a tool are kept in a private folder for up to a day.
+- Files in Drop lie in the data folder until you delete them, or for 24 hours or 7 days if you choose
+  that. They go straight from one of your devices to your computer and never to a cloud. Everybody who
+  is logged in to your Veil can see and download them. Unfinished files are deleted.
 - The certificate you can download contains no personal data.
 - QR codes for other devices are drawn on your computer. No other service sees them.
 - Before an update, Veil keeps one copy of its own data, for the case that the new version does not
-  work. Your pictures and videos are not part of it.
+  work. Your pictures, your videos and the files in Drop are not part of it.
 - **Uninstall Veil** asks whether to delete all of this. With **keep my data**, only
   Veil, its helper programs and the cache are removed.
 - If Veil runs in the background, its messages are in a log file without addresses of

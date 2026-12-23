@@ -12,6 +12,7 @@ on:
       - "src/veil/__main__.py"
       - "src/veil/core/**"
       - "src/veil/desktop/**"
+      - "src/veil/security/**"
       - "tests/installed.py"
       - "requirements*.txt"
       - ".github/workflows/installers.yml"

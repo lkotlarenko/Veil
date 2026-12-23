@@ -13,6 +13,7 @@ the [changelog](../CHANGELOG.md).
 | M4 Video addons | 0.14.0 | Video downloader, compressor, converter, one-click setup of ffmpeg and yt-dlp | Done |
 | M5 Image editor | 0.15.0 | Edits that never touch the original, presets, watermark, batch export | Done |
 | M6 Desktop app | 0.16.0 | Installers, tray icon, signed updates with a way back, uninstall | Done |
+| M6.5 Drop | 0.17.0 | Files between your own devices, with a limit, live updates and a way to the other tools | Done |
 | M7 Launch | 1.0.0 | Performance, accessibility, outside security review, documentation | No open serious findings |
 
 ## What the principles mean for each milestone
@@ -49,6 +50,10 @@ Python and all libraries are included. No self-extracting single files, because 
 scanners distrust them. Releases have `SHA256SUMS.txt`, build provenance and a signed
 update manifest. Signing with SignPath and Apple notarization can be switched on when
 the accounts exist.
+
+**M6.5.** Any file goes from one device to another over the own network, never over a cloud. It can
+never fill the disk, and never opens as a page. No folders, no previews and no links for people
+without a login, so that it stays a place to pass things on.
 
 **M7.** Four parts, in this order:
 

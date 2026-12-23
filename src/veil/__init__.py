@@ -2,4 +2,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Veil: a self-hosted toolbox for one computer and its network."""
 
-__version__ = "0.16.0"
+__version__ = "0.17.0"

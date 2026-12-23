@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.17.0 — Drop
+
+Put a file in on one device and get it on any other. No cable, no cloud and no account: files go
+straight to your own computer.
+
+### Added
+- **Drop**: choose files or drag them onto the page. They appear at once on every device that is
+  logged in, ready to download. Every kind of file is welcome.
+- **Large files** go in small parts. If the Wi-Fi breaks off, sending continues where it stopped. You
+  see the speed and the time left, and can stop at any moment.
+- **Your disk stays safe.** You choose how much Drop may hold, 2 GB to begin with. Veil always leaves
+  at least 1 GB of the disk free, and a bar shows how full Drop is.
+- **Cleaning up**: delete single files or all of them, or let Veil do it after 24 hours or 7 days.
+- **Go on with a file:** save pictures, videos and sound from Drop into a folder of your Gallery, or
+  open them in the Compressor, Converter or Image Editor. The other tools can also choose from Drop.
+
 ## 0.16.0 — Veil as an app
 
 Veil is now a normal program: download, install, done. It updates itself when you want, goes back

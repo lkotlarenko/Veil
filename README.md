@@ -11,7 +11,7 @@ No account, no cloud, no tracking.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png">
-  <img src="docs/images/home-light.png" alt="The start page of Veil with its six tools" width="840">
+  <img src="docs/images/home-light.png" alt="The start page of Veil with its seven tools" width="840">
 </picture>
 
 ## Available now
@@ -20,6 +20,7 @@ No account, no cloud, no tracking.
 |---|---|
 | **Gallery** | Shows the pictures and videos in your folders, also tens of thousands. Reads HEIC photos |
 | **Booru Explorer** | Searches image boards that you add yourself, filters by rating and saves posts into your Gallery. Veil ships with no sites |
+| **Drop** | Passes files of any kind between your devices. Put them in on one, get them on another at once. You choose how much fits |
 | **Compressor** | Makes videos, pictures and sound smaller, also down to a certain size. Says first how small they will get |
 | **Converter** | Changes the format of videos, sound and pictures, for example HEIC photos into JPG |
 | **Image Editor** | Crops, straightens, improves light and colours, adds a watermark. Up to 100 pictures at once, with your own presets |
@@ -88,6 +89,13 @@ the sites you add and the law where you live.
 
 Open the Gallery and choose the folders with your pictures and videos. Veil never changes
 your files. It only adds new ones when you choose **Save to a Gallery folder**. All options are in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+
+## Pass files between your devices
+
+Open **Drop** on both devices. Choose files on one, or drag them onto the page, and download them on
+the other. Large files survive a short loss of the Wi-Fi if you leave the page open. Under **Settings**
+you choose how much Drop may hold, and whether files disappear after 24 hours or 7 days. Everybody
+who is logged in to your Veil sees these files.
 
 ## Update from an older version
 

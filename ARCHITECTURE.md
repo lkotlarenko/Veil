@@ -1,6 +1,6 @@
 # Architecture
 
-This describes Veil 0.16.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
+This describes Veil 0.17.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
 limits in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ## Overview
@@ -126,8 +126,15 @@ export default function start(host) {
   `gallery:12`. `context.inputs.open()` asks the owner of the file to find and check it
   again each time, so a reference is never a path. In the page, `host.sendTo()` hands files
   over, and `receive` gets them.
-- **Uploads** are streamed to a private folder and get a reference, too. They are removed
+- **Uploads** for a tool are streamed to a private folder and get a reference, too. They are removed
   after a day.
+- **Receiving files itself.** A `Route` with `upload` gets the body as it arrives instead of JSON. Its
+  function returns a `Receiver` with `write`, `finish` and `close`, and must check the announced length.
+- **Storage.** With the capability `storage`, `context.storage` is a private folder for files that
+  only this addon knows. It must limit them itself. The folder is not copied before an update.
+- **Live news.** After `context.tell_pages()`, every open page of the addon hears it in
+  `host.onChange()` and loads its state again. The news itself contains nothing.
+- **Checks for settings** that need more than a range go into `context.settings.checks`.
 - **Tools that make new files** build on `FileTool` in `core/media/work.py`. The addon only
   writes the function that makes one file. Checks, progress, stopping, free names, the folder
   or the download, and files that did not work are the same for all of them. `host.fileTool()`
@@ -205,6 +212,30 @@ the folder hears about it at once. A damaged file is reported and the others go 
   reached in two passes, with the bitrate worked out from the length. FFmpeg is stopped as soon
   as the result is larger than the original, which then stays as it is.
 - **Converter.** If the new format can hold the video as it is, it is copied without loss.
+
+## Drop
+
+| Part | Task |
+|---|---|
+| `store.py` | How much may be there, how files arrive and when they go |
+| `names.py` | Makes names from other devices harmless |
+| `ui/sender.js` | Sends files in parts, one after another. Knows nothing about the page |
+
+1. `start` counts everything that is there or promised, and adds a row with the whole size, all under
+   one lock and in one transaction. From then on the space is taken.
+2. The page cuts the file into parts of 8 MB with `File.slice()` and sends each with its place and SHA-256.
+   A part is written to `<random id>.part` as it arrives. It only counts once it is complete, undamaged
+   and on the disk. A newer request for the same file takes over from one that hangs.
+3. After a lost connection the page asks how much is safe and goes on from there. It waits longer each
+   time, up to 8 times.
+4. `finish` compares the size, renames the file and tells all pages.
+
+The database knows a file before it exists and until it is gone, so every start can bring both
+together. A complete file without a row is kept as "Recovered file". One timer waits for the next
+file that gets too old or upload that went silent. Without either, there is none.
+
+The files lie in `backups/files`, because the launcher of 0.16.0 already leaves `backups` out when
+it copies the data before an update, and deletes it together with all data. An update never changes that launcher.
 
 ## Image Editor
 
@@ -337,8 +368,8 @@ visible.
 
 ```text
 launcher (Veil.exe, veil, Veil.app)      small, only replaced by an installer
-  versions/0.16.0/veil-app               one complete folder for each version
-  versions/0.17.0/veil-app
+  versions/0.17.0/veil-app               one complete folder for each version
+  versions/0.18.0/veil-app
 state.json                               current, previous, pending, failed_versions
 ```
 
@@ -393,14 +424,16 @@ Switching it off deletes the file. Without a window, messages go to `veil.log` i
 
 ## Cost
 
-Measured on the same Linux computer with Python 3.14, as the median of 5 starts and 30 idle seconds:
+Measured on the same Linux computer with Python 3.14, as the median of 20 alternating starts and 30 idle seconds:
 
-| | 0.15.0 | 0.16.0 | Icon of 0.16.0 |
+| | 0.16.0 | 0.17.0 | Icon, measured with 0.16.0 |
 |---|---|---|---|
-| Start until the first answer | 260 ms | 260 ms | 296 ms together, one start |
+| Start until the first answer | 319 ms | 328 ms | 36 ms more, one start |
 | Idle CPU time | 0 ms | 0 ms | 0 ms |
 | Idle wake-ups | 0 | 0 | 0 |
-| Idle memory (RSS) | 44 MB | 44 MB | 27 MB more, 16 MB without shared parts |
+| Idle memory (RSS) | 44 MB | 44.5 MB | 27 MB more, 16 MB without shared parts |
+
+A file of 96 MB goes in and out of Drop with less than 6 MB of additional memory for Python, which a test checks.
 
 The encryption library and the ones for pictures are only loaded when they are needed, which adds
 memory from then on. An installed Veil takes 111 MB on the disk on Linux, and an update 35 MB to download.

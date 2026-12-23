@@ -45,6 +45,10 @@ Until a device trusts that certificate, its browser shows a warning.
 | Sources that point Veil at your private network | Only public addresses are contacted, every redirect is checked again, and the connection goes to the checked address |
 | Oversized or endless answers | Limits on size after unpacking, on time, on connections and on disk use |
 | Harmful files from sources | Only known image and video types pass. SVG is refused. Pages run no inline scripts |
+| Uploads to Drop that fill your disk | The whole size is reserved before a file arrives, in one step, so devices that send at the same moment cannot pass the limit together. Veil then counts the real bytes, whatever was announced, and looks at the disk before each write. One byte too much, or less than 1 GB free, ends the upload and deletes it. At most 500 files |
+| Unfinished uploads that pile up | They are deleted when they are stopped, after 5 minutes without news, and whenever Veil starts |
+| Files in Drop that contain a web page or a script | They only ever leave as a download of unknown type, with a policy that allows nothing. So an HTML or SVG file from another device never runs with the rights of Veil. Veil does not open or preview them either |
+| File names that lead elsewhere or deceive | In Drop, a name is only text in the database. On the disk, a file has a random name that only your user account can read. Paths, leading dots and hyphens, and signs that hide the real ending are removed |
 | Access to files outside your folders | Clients only send numbers and random ids. Real paths never leave Veil, and links that leave a folder are refused |
 | Saving files into your folders | Only into folders you chose for the Gallery, in a folder with the name of the source. Links that lead elsewhere are refused. A file is written under a temporary name, must begin like a picture or video, and never replaces another one |
 | A changed or fake download of FFmpeg, yt-dlp or Deno | Veil only fetches these programs when you click **Set up**. The address and SHA-256 of each one are part of Veil. Anything else is deleted before it is unpacked or started |
@@ -81,4 +85,5 @@ Until a device trusts that certificate, its browser shows a warning.
   [proof of origin](docs/SIGNING_AND_RELEASES.md#make-a-release) let you check a file.
 - Other programs that run as you can change an installed Veil, like every program that is installed
   without an administrator.
+- Files in Drop are not checked for viruses and not encrypted on the disk. Only open what you expect.
 - Sources see your IP address and what you search for. Veil is not a VPN.
