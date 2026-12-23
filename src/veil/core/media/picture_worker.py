@@ -29,13 +29,17 @@ WRITERS = {"jpg": ("JPEG", False, 65500), "png": ("PNG", True, 65500), "webp": (
            "avif": ("AVIF", True, 16383)}  # fmt: skip
 
 
-def limit_resources(memory: int) -> None:
+def limit_resources(memory: int, file: int = 0) -> None:
     """Let the system end this process if a picture needs too much. Windows does this from outside."""
     if sys.platform == "win32":
         return
     import resource
 
-    for kind, value in ((resource.RLIMIT_AS, memory), (resource.RLIMIT_FSIZE, 0), (resource.RLIMIT_CORE, 0)):
+    for kind, value in (
+        (resource.RLIMIT_AS, memory),
+        (resource.RLIMIT_FSIZE, file),
+        (resource.RLIMIT_CORE, 0),
+    ):
         try:
             resource.setrlimit(kind, (value, value))
         except (OSError, ValueError):
@@ -228,8 +232,8 @@ def do(task: dict[str, Any]) -> bytes:
         return shrink(file, int(task["edge"]), bool(task["square"]))
 
 
-def serve(do: Callable[[dict[str, Any]], bytes]) -> None:
-    """Answer questions until there are no more."""
+def serve(do: Callable[[dict[str, Any]], bytes], file: int = 0) -> None:
+    """Answer questions until there are no more. ``file`` is how large a file may be that this process writes."""
     try:
         import pillow_heif
 
@@ -237,7 +241,7 @@ def serve(do: Callable[[dict[str, Any]], bytes]) -> None:
         FORMATS.append("HEIF")
     except ImportError:
         pass
-    limit_resources(int(sys.argv[1]))
+    limit_resources(int(sys.argv[1]), file)
     Image.MAX_IMAGE_PIXELS = None  # Checked above.
     warnings.simplefilter("ignore")
     for line in sys.stdin.buffer:

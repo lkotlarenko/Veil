@@ -5,11 +5,11 @@
 
 import { fileField } from '../components/file-picker.js';
 import { downloadJob } from '../components/job-card.js';
+import { keepJob } from '../components/keep-job.js';
 import { setupCard } from '../components/programs.js';
 import { onAction, setInputKind } from '../input/actions.js';
 import { focusElement, moveFocus } from '../input/focus.js';
 import { api, VeilError } from '../kit/api.js';
-import { choose } from '../kit/choose.js';
 import { emptyState, openDialog, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { jobs, noteJob, onNews } from '../kit/events.js';
@@ -24,6 +24,8 @@ const MAX_WAITING = 32; // Questions of one page at the same time.
 /** The name of an addon whose page is just opening. If it is still there later, that page froze the browser. */
 const OPENING = 'veil.opening';
 const KINDS = ['touch', 'mouse', 'keyboard', 'gamepad'];
+/** @param {unknown} value */
+const words = value => (Array.isArray(value) ? value : []).map(String).slice(0, 20);
 const DIRECTIONS = /** @type {const} */ (['up', 'down', 'left', 'right']);
 
 const opening = {
@@ -110,13 +112,13 @@ export function guestPage(addon, root, shell) {
     return job;
   };
 
-  /** Let the user choose files in Veil's own dialog. Only then the addon learns their names. @param {string[]} kinds @param {number} most */
-  async function chooseFiles(kinds, most) {
+  /** Let the user choose files in Veil's own dialog. Only then the addon learns their names. @param {string[]} kinds @param {string[]} endings @param {number} most */
+  async function chooseFiles(kinds, endings, most) {
     /** @type {InputFile[]} */
     let chosen = [];
     let agreed = false;
     const use = button({ label: `Hand to ${addon.name}`, kind: 'primary', disabled: true, onClick: () => { agreed = true; dialog.close(); } });
-    const field = fileField({ kinds, most, changed: files => { chosen = files; use.disabled = !files.length; } });
+    const field = fileField({ kinds, endings, most, changed: files => { chosen = files; use.disabled = !files.length; } });
     const dialog = openDialog({ title: most === 1 ? 'Choose a file' : 'Choose files', content: [h('p', { class: 'soft' }, `“${addon.name}” can read what you hand to it, and nothing else.`), field.element, h('div', { class: 'dialog-actions sticky' }, use)] });
     dialog.body.classList.add('fill');
     await field.load();
@@ -148,17 +150,6 @@ export function guestPage(addon, root, shell) {
     await dialog.closed;
   }
 
-  /** @param {import('../kit/events.js').Job} job */
-  async function keepJob(job) {
-    const keepers = (await api('/api/files')).keepers;
-    if (!keepers.length) throw new VeilError('There is no addon that takes files. Switch one on in the settings, such as the Gallery.', '');
-    const keeper = await choose('Where should the file go?', keepers.map((/** @type {{ id: string, name: string }} */ item) => ({ value: item.id, label: item.name })));
-    if (!keeper) return false;
-    const { name } = await api(`${base}keep`, { job: job.id, keeper });
-    toast(`Saved as “${name}”.`);
-    return true;
-  }
-
   /** Everything that a page may ask for. @type {Record<string, (given: any) => unknown>} */
   const allowed = {
     run: ({ name, data }) => api(`${base}run`, { name, data }),
@@ -166,8 +157,8 @@ export function guestPage(addon, root, shell) {
     service: ({ service, given }) => api(`${base}ask`, { service, given }),
     'jobs.stop': async ({ id }) => { await api('/api/jobs/cancel', { id: ownJob(id).id }); return {}; },
     'jobs.download': ({ id }) => { const job = ownJob(id); if (job.file) downloadJob(job); },
-    'jobs.keep': ({ id }) => { const job = ownJob(id); return trusted(() => keepJob(job)); },
-    'files.choose': ({ kinds, most }) => trusted(() => chooseFiles((Array.isArray(kinds) ? kinds : []).map(String).slice(0, 20), Math.max(1, Math.min(100, Number(most) || 1)))),
+    'jobs.keep': ({ id }) => { const job = ownJob(id); return trusted(() => keepJob(base, job)); },
+    'files.choose': ({ kinds, endings, most }) => trusted(() => chooseFiles(words(kinds), words(endings), Math.max(1, Math.min(100, Number(most) || 1)))),
     'settings.open': () => trusted(changeSettings),
     'settings.save': async ({ values }) => { addon.values = (await api('/api/settings', { addon: addon.id, values })).values; return { values: addon.values }; },
     link: ({ url }) => trusted(() => openLink(String(url))),

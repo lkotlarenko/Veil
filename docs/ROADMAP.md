@@ -22,6 +22,7 @@ the [changelog](../CHANGELOG.md).
 | M6.11 Addons by others | 0.23.0 | A documented way to write addons, repositories, and a manager that keeps addons of strangers in a sandbox | Done |
 | M6.12 Polish and demo | 0.24.0 | A pass over every screen, controls for accessibility, and Veil's own pages as a demo on GitHub Pages | Done |
 | M7 Launch | 1.0.0 | Attack tests of every surface, performance, the whole chain of updates, cleaned-up code | Done |
+| 1.1 Paper, notes and safety | 1.1.0 | PDF, Notes, Scan, an own order for the bar, Services, Drop in the cloud, backups, an easier way to write addons | In work |
 
 ## What the principles mean for each milestone
 
@@ -124,6 +125,21 @@ with its downloads.
 **After 1.0.0** these are still wanted, because no test replaces them: signatures of Windows and Apple, which need paid or approved
 accounts, people without technical knowledge who try Veil on their own devices, and a security review by somebody from outside. On Windows, the
 program Deno rarely ends right after its start. Veil starts it again and notes how it ended, and the cause is still to be found.
+
+**1.1.0.** In this order, each with its tests before the next one starts:
+
+1. *Three tools.* **PDF** works with pages and takes out hidden details. **Notes** has a strip of texts that every device sees at once, and
+   notes that can be searched. **Scan** makes a clean document from photos of paper, taken with the phone and finished on the computer,
+   without a service that sees the paper.
+2. *Your own bar.* People choose which tools are in the bar and in which order, or let Veil order them by use. The counts stay in the database.
+   The bar only shows as many as fit, on every screen.
+3. *One look.* Scrollbars, lists to choose from, sliders and all other controls follow the theme.
+4. *Services.* Storage that somebody already has, by S3 or WebDAV. It is one part of the core with one small module for each kind, and
+   every use has a folder of its own with a marker. Private addresses need a switch for that one service.
+5. *Drop in the cloud and backups.* Both use services. Backups are encrypted, or they contain no secrets at all. A restore first makes a
+   copy of the present state and returns to it if anything fails. Without a schedule, nothing wakes up.
+6. *Addons by others.* What the three tools needed becomes part of the guide for addons, and one command tests an addon.
+7. *Attacks, speed and documents*, as for 1.0.0.
 
 ## Shared parts of the milestones before 1.0.0
 

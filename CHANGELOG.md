@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0 — Paper, notes and a safe place for everything
+
+### Added
+- **PDF**: join PDFs and pictures in any order, move, turn and leave out pages, split a PDF into parts, turn its pages into pictures, and
+  make it smaller. It also shows what a PDF tells about you, such as names, dates, the place of a photo or older notes, and makes a
+  copy without that. Your original files never change.
+
 ## 1.0.0 — Ready for everybody
 
 The first complete version of Veil: twelve tools for pictures, videos, comics, files, words, numbers and learning, on your own

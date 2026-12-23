@@ -11,6 +11,7 @@ import { button, explain, fill, h, icon, svg } from '../kit/dom.js';
 import { createFeed } from '../kit/feed.js';
 import { choiceField, switchField, textField } from '../kit/form.js';
 import { createGrid } from '../kit/grid.js';
+import { createOrder, moveItem } from '../kit/order.js';
 import { tagInput } from '../kit/tags.js';
 import { openViewer } from '../kit/viewer.js';
 import { createWindow } from '../kit/window.js';
@@ -21,6 +22,6 @@ import { sliderField } from './slider-field.js';
 
 export const hostKit = {
   h, svg, icon, button, fill, explain, ask, askText, attempt, choose, toast, openDialog, showModal, emptyState, showLoading,
-  textField, switchField, choiceField, sliderField, presetCards, tagInput, createFeed, createWindow, createGrid, createZoom, openViewer,
+  textField, switchField, choiceField, sliderField, presetCards, tagInput, createFeed, createWindow, createGrid, createOrder, moveItem, createZoom, openViewer,
   jobCard, jobProblem, sizeText, focusElement, onAction, isTextField,
 };

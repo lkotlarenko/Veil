@@ -84,9 +84,9 @@ export function createGuestHost(addon, root, ask) {
     },
     /** Read a part of a file that the user handed over, up to 8 MB. @param {GivenFile} file @param {number} [start] @param {number} [length] @returns {Promise<Uint8Array>} */
     readFile: async (file, start = 0, length) => toBytes((await service('files.read', { ref: file.ref, start, length })).body),
-    /** Let the user hand files to the addon, in a dialog of Veil. @param {{ kinds: string[], most?: number }} options @returns {Promise<GivenFile[]>} empty if the user changed their mind */
-    chooseFiles: ({ kinds, most = 1 }) => ask('files.choose', { kinds, most }),
-    /** The part of a page in which files are chosen. @param {{ kinds: string[], changed: (files: GivenFile[]) => void, most?: number }} options */
+    /** Let the user hand files to the addon, in a dialog of Veil. @param {{ kinds: string[], endings?: string[], most?: number }} options @returns {Promise<GivenFile[]>} empty if the user changed their mind */
+    chooseFiles: ({ kinds, endings = [], most = 1 }) => ask('files.choose', { kinds, endings, most }),
+    /** The part of a page in which files are chosen. @param {{ kinds: string[], endings?: string[], sorted?: boolean, changed: (files: GivenFile[]) => void, most?: number }} options */
     fileField: options => chosenFiles(host.chooseFiles, options),
 
     // --- The place in Veil ---

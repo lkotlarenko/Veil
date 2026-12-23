@@ -17,7 +17,7 @@ from typing import Any, NoReturn
 from urllib.parse import urlsplit
 
 from veil.core.errors import Problem
-from veil.core.media_types import FILE_KINDS
+from veil.core.media_types import FILE_KINDS, kind_of
 from veil.core.settings import Setting
 
 SDK_VERSION = 1
@@ -40,6 +40,7 @@ _ICON = re.compile(r"[a-z0-9-]{1,40}")
 _NAME = re.compile(r"[a-z][a-z0-9_]{0,39}")
 _LABEL = r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
 _HOST = re.compile(rf"(\*\.)?({_LABEL}\.)+[a-z]([a-z0-9-]{{0,61}}[a-z0-9])")
+_ENDING = re.compile(r"\.[a-z0-9]{1,12}")
 _PART = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,99}")
 
 _FIELDS = {
@@ -93,6 +94,7 @@ class Accepts:
 
     action: str
     kinds: tuple[str, ...]
+    endings: tuple[str, ...] = ()  # Of a kind that is named here, only files with these endings.
 
 
 @dataclass(frozen=True)
@@ -215,6 +217,21 @@ def _setting(data: object, own: bool) -> Setting:
     return setting
 
 
+def _endings(data: object, kinds: tuple[str, ...]) -> tuple[str, ...]:
+    if not isinstance(data, list) or len(data) > 20:
+        _wrong("endings", 'use a list such as [".pdf"].')
+    for ending in data:
+        if (
+            not isinstance(ending, str)
+            or not _ENDING.fullmatch(ending)
+            or kind_of(f"file{ending}") not in kinds
+        ):
+            _wrong(
+                "endings", "use small letters with a dot, such as .pdf, and only endings of the kinds above."
+            )
+    return tuple(dict.fromkeys(data))
+
+
 def _capabilities(data: object, own: bool) -> Capabilities:
     item = _only(data, _PERMISSIONS | (_OWN_PERMISSIONS if own else set()), "permissions")
     hosts = item.get("network", [])
@@ -259,8 +276,9 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
     capabilities = _capabilities(item.get("permissions", {}), own)
     accepts = None
     if (wanted := item.get("accepts")) is not None:
-        wanted = _only(wanted, {"action", "kinds"}, "accepts")
-        accepts = Accepts(_text(wanted, "action", 30), _names(wanted.get("kinds"), "kinds", FILE_KINDS))
+        wanted = _only(wanted, {"action", "kinds", "endings"}, "accepts")
+        kinds = _names(wanted.get("kinds"), "kinds", FILE_KINDS)
+        accepts = Accepts(_text(wanted, "action", 30), kinds, _endings(wanted.get("endings", []), kinds))
         if not capabilities.input_files:
             _wrong("accepts", "this needs the permission input_files.")
     schema = item.get("settings_schema", [])

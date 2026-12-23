@@ -102,6 +102,20 @@ own files never change. Results wait in the list, and in the Gallery if you chos
 
 The tools for videos need the free program FFmpeg. Veil offers to set it up with one click.
 
+## PDF
+
+1. Choose PDFs and pictures. The arrows, or dragging with a mouse, put the files in order.
+2. **Pages** shows every page. Select some to move, turn or leave them out. **Look closer** shows a page large, and **Undo** takes a step back.
+3. Under **Save**, choose what to make: one PDF, only the selected pages, several parts such as `1-3, 4-6`, or one PDF for each page.
+
+- **Make smaller** shrinks the pictures inside. Text stays sharp.
+- **Hidden details** shows what a PDF tells besides its pages: names, dates, the program, comments, scripts, attached files, and the camera
+  and place of photos. **Make clean copies** leaves all of that out.
+- **To pictures** saves pages as JPG or PNG, in the Gallery or as a download.
+
+New files never replace old ones. Everything that this tool makes is free of hidden details. Bookmarks are lost, and what is written in a
+form becomes a normal part of the page. Veil does not open PDFs with a password and does not remove the protection of an author.
+
 ## Video Downloader
 
 It is off at first. Switch it on in the tool, paste the address of a page and choose video or sound. It never gets around copy

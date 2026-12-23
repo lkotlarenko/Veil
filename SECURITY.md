@@ -63,6 +63,8 @@ Until a device trusts that certificate, its browser shows a warning.
 | Updates that do not work | The new version gets one try of 90 seconds, with a copy of your data kept aside. If it does not answer, Veil returns to the old version and data and never tries that version again by itself |
 | Broken or hostile pictures in your folders | Pictures are read in separate processes with limits for time, memory and size, which cannot write files on Linux and macOS |
 | Harmful edits, presets or watermarks | Every edit is checked against a fixed list of names and limits. A watermark is short plain text, or a picture named by a reference that Veil looks up again, never by a path. Text only ever becomes pixels. Drawing happens in the separate processes for pictures |
+| A PDF that attacks the program that opens it | PDFs are only opened in a separate process with limited memory, time and size of files. Scripts in them never run |
+| A PDF that tells more than its pages | Everything that PDF makes is new and searched for hidden details. If one is left, there is no result |
 | Sharing a place by accident | The Editor leaves out location, camera and date of pictures unless you switch that off, and always those of videos |
 | Harmful edits of videos | A page only sends numbers and choices from fixed lists, never words for FFmpeg. Veil checks each one and writes the filters itself. A video is named by a reference that Veil looks up again. At most 100 parts, and 12 hours for each export. Damaged or empty videos end with a message, and a stopped or failed export leaves nothing behind |
 | Text that tries to take over the page | Text only ever becomes text on the page, never HTML. The policy of the page forbids scripts from anywhere else |

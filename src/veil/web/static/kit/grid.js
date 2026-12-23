@@ -4,12 +4,13 @@
 
 import { onAction } from '../input/actions.js';
 import { h, icon } from './dom.js';
+import { dragToMove } from './order.js';
 
 /** @type {Record<string, string>} */
 export const KIND_ICONS = { image: 'image', video: 'film', audio: 'file-music', book: 'book-open' };
 
-/** @typedef {{ name: string, thumb?: string, kind: string, saved?: boolean, selected?: boolean, note?: string, noteLabel?: string }} Tile ``selected`` is only given while files are being selected.
- * ``note`` is a short text on the picture, and ``noteLabel`` what a screen reader says instead. */
+/** @typedef {{ name: string, thumb?: string, kind: string, saved?: boolean, selected?: boolean, note?: string, noteLabel?: string, turn?: number }} Tile ``selected`` is only given while files are being selected.
+ * ``note`` is a short text on the picture, and ``noteLabel`` what a screen reader says instead. ``turn`` is how far the picture is turned, in degrees. */
 
 const GAP = 6;
 /** Rows that are kept ready above and below. */
@@ -19,9 +20,10 @@ const PARALLEL = 4;
 
 /**
  * ``ratio`` is the height of a picture for a width of 1. With ``titled``, the names stand below the pictures.
- * @param {{ label: string, ratio?: number, titled?: boolean, prompts?: string, tile: (index: number) => Tile, open: (index: number) => void, extra?: (index: number) => void, need?: (last: number, first: number) => void }} options
+ * With ``moved``, a mouse can drag a tile to another place. Offer buttons for that too.
+ * @param {{ label: string, ratio?: number, titled?: boolean, prompts?: string, tile: (index: number) => Tile, open: (index: number) => void, extra?: (index: number) => void, need?: (last: number, first: number) => void, moved?: (from: number, to: number) => void }} options
  */
-export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid', tile, open, extra, need }) {
+export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid', tile, open, extra, need, moved }) {
   const element = h('div', { class: 'grid', role: 'group', 'aria-label': label, data: { prompts } });
   /** @type {Map<number, HTMLButtonElement>} */
   const shown = new Map();
@@ -55,7 +57,7 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
 
   /** @param {number} index */
   const create = index => {
-    const { name, thumb, kind, saved, selected, note, noteLabel } = tile(index);
+    const { name, thumb, kind, saved, selected, note, noteLabel, turn } = tile(index);
     const button = h('button', { type: 'button', class: `tile ${titled ? 'titled' : ''}`, tabIndex: index === active ? 0 : -1, 'aria-label': `${name}${saved ? ', saved' : ''}${noteLabel ? `, ${noteLabel}` : ''}`, 'aria-pressed': selected, data: { index }, on: {
       click: () => { setActive(index); open(index); },
       focus: () => setActive(index),
@@ -66,6 +68,8 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
     note && h('span', { class: 'note' }, note),
     selected && h('span', { class: 'chosen' }, icon('circle-check')),
     h('span', { class: 'badges' }, kind === 'video' && h('span', { class: 'badge' }, icon('play', 'icon-filled')), saved && h('span', { class: 'badge' }, icon('star', 'icon-filled'))));
+    if (turn) button.querySelector('img')?.style.setProperty('rotate', `${turn}deg`);
+    if (moved) button.draggable = true;
     place(button, index);
     shown.set(index, button);
     element.append(button);
@@ -168,6 +172,7 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
     focus(next);
     return true;
   });
+  if (moved) dragToMove(element, moved);
   addEventListener('scroll', later, { passive: true });
   new ResizeObserver(later).observe(element);
 

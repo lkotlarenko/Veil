@@ -187,7 +187,7 @@ class AddonRegistry:
                 "category": addon.category, "has_page": bool(addon.frame) or (addon.ui() / "index.js").is_file(),
                 "frame": addon.frame and {"token": addon.frame.token, "entry": addon.frame.entry, "has_style": addon.frame.has_style, "author": addon.author, "version": addon.version},
                 "has_style": (addon.ui() / "style.css").is_file(),
-                "accepts": addon.accepts and {"action": addon.accepts.action, "kinds": addon.accepts.kinds},
+                "accepts": addon.accepts and {"action": addon.accepts.action, "kinds": addon.accepts.kinds, "endings": addon.accepts.endings},
                 "programs": self.binaries.packages_of(addon.capabilities.required_binaries),
                 "settings": [setting.public() for setting in addon.settings_schema],
                 "values": addon.context.settings.public(),

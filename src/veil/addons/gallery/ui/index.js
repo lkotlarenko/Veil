@@ -373,7 +373,7 @@ export default function start(host) {
         await files.ready(position);
         const item = files.item(position);
         if (item?.web) toast('Save this file to a folder first. You find that in its details.');
-        else if (item && host.canSend([item.kind])) void host.sendTo([item]);
+        else if (item && host.canSend([item])) void host.sendTo([item]);
       } }] : [],
       details: (position, close, redraw) => {
         const item = files.item(position);

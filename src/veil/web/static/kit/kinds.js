@@ -1,0 +1,29 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// Kinds of files, and the endings of their names. The same as in core/media_types.py.
+
+/** @type {Record<string, string[]>} */
+export const ENDINGS = {
+  image: ['.jpg', '.jpeg', '.png', '.webp', '.bmp', '.avif', '.heic', '.heif'], video: ['.mp4', '.m4v', '.mov', '.mkv', '.webm', '.avi'],
+  audio: ['.mp3', '.m4a', '.aac', '.flac', '.wav', '.ogg', '.opus'], text: ['.txt', '.md', '.csv', '.json', '.log'], deck: ['.apkg', '.colpkg'],
+  book: ['.cbz', '.pdf'], backup: ['.aib'], subtitle: ['.srt', '.vtt', '.ass', '.ssa'], addon: ['.veiladdon'],
+};
+
+/** The endings of a kind that are wanted. ``endings`` only limits kinds that it names. @param {string} kind @param {string[]} endings */
+const wanted = (kind, endings) => {
+  const own = endings.filter(ending => ENDINGS[kind]?.includes(ending));
+  return own.length ? own : ENDINGS[kind] || [];
+};
+
+/** What a field for files of this device accepts. @param {string[]} kinds @param {string[]} [endings] */
+export const accepted = (kinds, endings = []) => kinds.flatMap(kind => wanted(kind, endings)).join(',');
+
+/**
+ * Whether a file can be used. Without a name, only its kind counts.
+ * @param {{ kind: string, name?: string }} file @param {string[]} kinds @param {string[]} [endings]
+ */
+export function fits({ kind, name }, kinds, endings = []) {
+  if (!kinds.includes(kind)) return false;
+  const limited = endings.some(ending => ENDINGS[kind]?.includes(ending));
+  return !limited || name === undefined || wanted(kind, endings).some(ending => name.toLowerCase().endsWith(ending));
+}

@@ -219,7 +219,7 @@ some countries ask companies that sell software for a licence.
 | Segno 1.6.6 | BSD-3-Clause | 288 KB | Draws the QR code on this computer. No other package is needed |
 | Pillow 13.0.0 | MIT-CMU | 20 MB | Makes the previews of the Gallery, and smaller or converted pictures. Python cannot read pictures itself |
 | pillow-heif 1.9.0 | BSD-3-Clause | 26 MB | Photos of iPhones (HEIC). Most browsers cannot show them |
-| pypdfium2 5.16.0 | BSD-3-Clause OR Apache-2.0 | 9 MB | Draws the pages of PDF files for Folio, in a separate process. Without its script engine, so nothing in a PDF can run |
+| pypdfium2 5.16.0 | BSD-3-Clause OR Apache-2.0 | 9 MB | Draws the pages of PDF files for Folio, and copies pages for PDF, in a separate process. Without its script engine, so nothing in a PDF can run |
 | jeepney 0.9.0 | MIT | 488 KB | Shows the icon next to the clock on Linux through the message bus of the desktop. It needs no window toolkit. Not used on Windows and macOS |
 | AnyIO 4.16.0 | MIT | 608 KB | Needed by Starlette |
 | h11 0.16.0 | MIT | 124 KB | Needed by Uvicorn |

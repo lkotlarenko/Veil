@@ -28,16 +28,17 @@ function summary(job) {
 }
 
 /**
- * ``owner`` is the addon with the folders. ``back`` returns to the form, ``more`` are the buttons after a success.
+ * ``owner`` is the addon with the folders. ``back`` returns to the form, ``keep`` puts the file into another addon, ``more`` are the buttons after a success.
  * @param {Job} job
- * @param {{ owner: () => { id: string, name: string }, back: () => void, more: { label: string, run: () => void }[] }} options
+ * @param {{ owner: () => { id: string, name: string }, back: () => void, keep?: () => unknown, more: { label: string, run: () => void }[] }} options
  */
-export function resultCard(job, { owner, back, more }) {
+export function resultCard(job, { owner, back, keep, more }) {
   return jobCard(job, now => {
     if (now.state !== 'succeeded') return jobProblem(now, { label: 'Back', run: back });
     const { id, name } = owner();
     return [h('h2', { class: 'row' }, icon('circle-check'), 'Finished'), h('p', {}, summary(now), now.result.folder && now.result.files.some((/** @type {Result} */ file) => file.state === 'done') && `. Saved in “${now.result.folder} / ${now.result.inside}”.`),
       h('div', { class: 'row' }, now.file && button({ label: 'Download', icon: 'download', kind: 'primary', onClick: () => downloadJob(now) }),
+        now.file && keep && button({ label: 'Save in Veil', icon: 'inbox', onClick: () => { void keep(); } }),
         now.result.folder && button({ label: `Open the ${name}`, icon: 'images', onClick: () => { location.hash = `#/${id}`; } }),
         more.map(({ label, run }) => button({ label, onClick: run }))),
       h('ul', { class: 'list' }, now.result.files.map(resultRow))];

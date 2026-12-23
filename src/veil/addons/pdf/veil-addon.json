@@ -1,0 +1,21 @@
+{
+  "sdk_version": 1,
+  "id": "pdf",
+  "name": "PDF",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Join, split, sort and shrink PDFs, and take out hidden details. Nothing leaves your computer.",
+  "category": "media-tools",
+  "icon": "file-stack",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "shared_folders": true,
+    "input_files": true
+  },
+  "accepts": {
+    "action": "Open in PDF",
+    "kinds": ["book", "image"],
+    "endings": [".pdf"]
+  }
+}

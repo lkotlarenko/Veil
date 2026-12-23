@@ -126,7 +126,7 @@ export default function start(host) {
     return { note: details, element: h('li', {}, icon(ICONS[file.kind] || 'file'), h('div', { class: 'grow' }, h('p', { class: 'name', title: file.name }, file.name), details),
       h('div', { class: 'row actions' },
         SHOWN.includes(file.kind) && button({ label: `Open ${file.name}`, icon: file.kind === 'image' ? 'eye' : 'play', iconOnly: true, kind: 'quiet', onClick: () => { void open(file); } }),
-        (SHOWN.includes(file.kind) || (file.kind && host.canSend([file.kind]))) && button({ label: `Use ${file.name}`, icon: 'wand-sparkles', iconOnly: true, kind: 'quiet', onClick: () => { void use(file); } }),
+        (SHOWN.includes(file.kind) || (file.kind && host.canSend([file]))) && button({ label: `Use ${file.name}`, icon: 'wand-sparkles', iconOnly: true, kind: 'quiet', onClick: () => { void use(file); } }),
         h('a', { class: 'button icon-only', href: host.url(`download/${file.id}`), download: file.name, 'aria-label': `Download ${file.name}`, title: 'Download' }, icon('download')),
         button({ label: `Delete ${file.name}`, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => { void remove(file); } }))) };
   };

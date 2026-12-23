@@ -327,6 +327,26 @@ makes two parts of one, and deleting a part cuts it out.
 The browser plays the original for the preview, and CSS shows the crop, turn and speed. If it cannot play the
 format, FFmpeg makes single pictures instead.
 
+## PDF
+
+PDFs come from strangers, so nothing of them is opened in Veil itself. `addon.py` checks requests, `paper.py` asks for work, and
+`pdf_worker.py` does it in a process with limited memory, time and size of files, with PDFium as in Folio.
+
+A new PDF is made in two steps. PDFium copies the pages in the wanted order into a new file. It keeps more than people expect, such as the
+place where a photo inside was taken. So `objects.py` reads the simple file that PDFium wrote, and `cleaning.py` keeps only what a page needs to look
+the same: no notes by programs, scripts, attached files or names in comments, and no camera data in pictures. The result is opened and
+searched once more. If something is still hidden in it, there is no result.
+
+`objects.py` deliberately understands only what PDFium writes. Everything else is refused instead of guessed.
+
+| Limit | Value |
+|---|---|
+| One PDF | 1 GB, 3,000 pages |
+| Pages in all results of one task | 3,000 |
+| Results of one task | 300 |
+| Small pictures of pages | 256 MB, the oldest go first |
+| One step of the helper | 5 minutes, 3 GB of memory |
+
 ## Text
 
 The server only opens and saves files. Everything else is JavaScript in `ui`, in modules without any page:

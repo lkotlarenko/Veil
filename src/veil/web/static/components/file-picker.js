@@ -5,6 +5,8 @@
 import { api, upload } from '../kit/api.js';
 import { openDialog, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
+import { accepted, fits } from '../kit/kinds.js';
+import { createOrder } from '../kit/order.js';
 import { sizeText } from './job-card.js';
 
 /** @typedef {import('./send-to.js').InputFile} InputFile */
@@ -27,10 +29,10 @@ export function thumbnail(file) {
 
 /**
  * A dialog with the files of one addon. Pressing a file selects it.
- * @param {{ source: { id: string, name: string }, kinds: string[], room: number }} options
+ * @param {{ source: { id: string, name: string }, kinds: string[], endings?: string[], room: number }} options
  * @returns {Promise<InputFile[]>}
  */
-export async function pickFiles({ source, kinds, room }) {
+export async function pickFiles({ source, kinds, endings = [], room }) {
   /** @type {Map<string, InputFile>} */
   const chosen = new Map();
   let accepted = false;
@@ -109,24 +111,34 @@ export async function pickOne(kinds, note = 'It is only read here and not sent t
   return own;
 }
 
-const ENDINGS = { image: '.jpg,.jpeg,.png,.webp,.bmp,.avif,.heic,.heif', video: '.mp4,.m4v,.mov,.mkv,.webm,.avi', audio: '.mp3,.m4a,.aac,.flac,.wav,.ogg,.opus', text: '.txt,.md,.csv,.json,.log', deck: '.apkg,.colpkg', book: '.cbz,.pdf', backup: '.aib', subtitle: '.srt,.vtt,.ass,.ssa', addon: '.veiladdon' };
-
-/** @param {string[]} kinds */
-const accepted = kinds => /** @type {(keyof typeof ENDINGS)[]} */ (kinds).map(kind => ENDINGS[kind]).join(',');
+/** A list of files without an order. @template T @param {(file: T, index: number) => import('../kit/dom.js').Child[]} row */
+export function plainList(row) {
+  const element = h('ul', { class: 'list files' });
+  return { element, set: (/** @type {T[]} */ files) => fill(element, files.map((file, index) => h('li', {}, row(file, index)))) };
+}
 
 /**
  * The part of a page in which files are chosen.
- * With ``most: 1``, a new file replaces the old one.
- * @param {{ kinds: string[], changed: (files: InputFile[]) => void, most?: number }} options
+ * With ``most: 1``, a new file replaces the old one. ``endings`` limits a kind to files with these endings, such as ``.pdf``.
+ * With ``sorted``, people can put the files in order.
+ * @param {{ kinds: string[], endings?: string[], sorted?: boolean, changed: (files: InputFile[]) => void, most?: number }} options
  */
-export function fileField({ kinds, changed, most = MAX_FILES }) {
+export function fileField({ kinds, endings = [], sorted = false, changed, most = MAX_FILES }) {
   /** @type {InputFile[]} */
   let files = [];
-  const list = h('ul', { class: 'list files' });
+  /** @param {InputFile} file @param {number} index */
+  const row = (file, index) => [thumbnail(file), h('div', { class: 'grow' }, h('p', { class: 'cut' }, file.name), h('p', { class: 'soft small' }, sizeText(file.size))),
+    button({ label: `Remove ${file.name}`, icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => {
+      forget(file);
+      set(files.filter(item => item !== file));
+      const left = list.element.querySelectorAll('li');
+      /** @type {HTMLElement | null} */ (left[Math.min(index, left.length - 1)]?.querySelector('button') || sources.querySelector('button'))?.focus();
+    } })];
+  const list = sorted ? createOrder({ label: 'Files', name: file => file.name, row, changed: next => { files = next; changed(files); } }) : plainList(row);
   const sending = h('div', { class: 'stack fill' });
   const status = h('p', { class: 'soft', role: 'status' });
   const sources = h('div', { class: 'row' });
-  const input = h('input', { type: 'file', multiple: most > 1, accept: accepted(kinds), hidden: true, on: { change: () => { void send([...input.files || []]); input.value = ''; } } });
+  const input = h('input', { type: 'file', multiple: most > 1, accept: accepted(kinds, endings), hidden: true, on: { change: () => { void send([...input.files || []]); input.value = ''; } } });
   const clear = button({ label: 'Remove all', kind: 'quiet', onClick: () => { files.forEach(forget); set([]); sources.querySelector('button')?.focus(); } });
 
   /** An upload is only here for this. @param {InputFile} file */
@@ -134,13 +146,7 @@ export function fileField({ kinds, changed, most = MAX_FILES }) {
   /** @param {InputFile[]} next */
   const set = next => {
     files = next;
-    fill(list, files.map(file => h('li', {}, thumbnail(file), h('div', { class: 'grow' }, h('p', { class: 'cut' }, file.name), h('p', { class: 'soft small' }, sizeText(file.size))),
-      button({ label: `Remove ${file.name}`, icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => {
-        const index = files.indexOf(file);
-        forget(file);
-        set(files.filter(item => item !== file));
-        /** @type {HTMLElement | null} */ (list.querySelectorAll('button')[Math.min(index, files.length - 1)] || sources.querySelector('button'))?.focus();
-      } }))));
+    list.set(files);
     const size = files.reduce((sum, file) => sum + file.size, 0);
     fill(status, files.length ? `${files.length} ${files.length === 1 ? 'file' : 'files'}, ${sizeText(size)}` : 'No files chosen yet.');
     clear.hidden = files.length < 2;
@@ -150,7 +156,7 @@ export function fileField({ kinds, changed, most = MAX_FILES }) {
   const add = added => {
     if (most === 1 && added.length) { files.filter(file => file.ref !== added[0].ref).forEach(forget); files = []; }
     const known = new Set(files.map(file => file.ref));
-    const next = [...files, ...added.filter(file => !known.has(file.ref) && kinds.includes(file.kind))];
+    const next = [...files, ...added.filter(file => !known.has(file.ref) && fits(file, kinds, endings))];
     if (next.length > most) toast(`Up to ${most} files fit into one task. The rest was left out.`);
     set(next.slice(0, most));
   };
@@ -168,11 +174,11 @@ export function fileField({ kinds, changed, most = MAX_FILES }) {
     }
   };
   /** @param {{ id: string, name: string }} source */
-  const pick = async source => add(await pickFiles({ source, kinds, room: room() }));
+  const pick = async source => add(await pickFiles({ source, kinds, endings, room: room() }));
   const element = h('div', { class: 'stack fill drop', on: {
     dragover: (/** @type {DragEvent} */ event) => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault(); },
     drop: (/** @type {DragEvent} */ event) => { if (event.dataTransfer?.files.length) { event.preventDefault(); void send([...event.dataTransfer.files]); } },
-  } }, sources, input, h('div', { class: 'row row-apart' }, status, clear), sending, list);
+  } }, sources, input, h('div', { class: 'row row-apart' }, status, clear), sending, list.element);
   const load = async () => {
     const offered = await sourcesOf(kinds);
     fill(sources, offered.map((source, index) => button({ label: `From the ${source.name}`, icon: 'images', kind: index || most === 1 ? '' : 'primary', first: !index && most > 1, onClick: () => { void pick(source); } })),

@@ -16,6 +16,7 @@ PARTS = (
     "veil.addons.cards.reader",
     "veil.addons.folio.book_worker",
     "veil.addons.folio.backup_reader",
+    "veil.addons.pdf.pdf_worker",
     "veil.addons.downloader.runner",
 )
 

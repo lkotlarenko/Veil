@@ -4,6 +4,7 @@
 
 import { openDialog } from '../kit/dialog.js';
 import { h, icon } from '../kit/dom.js';
+import { fits } from '../kit/kinds.js';
 
 /**
  * ``ref`` stands for a file without telling where it is.
@@ -11,9 +12,9 @@ import { h, icon } from '../kit/dom.js';
  * @typedef {import('../shell/host.js').AddonInfo} AddonInfo
  */
 
-/** @param {AddonInfo[]} addons @param {string[]} kinds @param {string} [except] */
-export function receivers(addons, kinds, except = '') {
-  return addons.filter(({ id, accepts }) => id !== except && accepts && kinds.length && kinds.every(kind => accepts.kinds.includes(kind)));
+/** The addons that take all of these files. @param {AddonInfo[]} addons @param {{ kind: string, name?: string }[]} files @param {string} [except] */
+export function receivers(addons, files, except = '') {
+  return addons.filter(({ id, accepts }) => id !== except && accepts && files.length && files.every(file => fits(file, accepts.kinds, accepts.endings)));
 }
 
 /**
