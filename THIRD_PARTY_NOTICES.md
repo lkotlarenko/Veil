@@ -67,6 +67,38 @@ The installers contain the [runtime packages](#runtime-packages) and the parts b
 | [Inno Setup 6](https://jrsoftware.org/isinfo.php) setup and uninstall program | Inno Setup License | Windows | Installs and removes Veil |
 | [AppImage runtime 20251108](https://github.com/AppImage/type2-runtime) with squashfuse, libfuse, zstd, zlib and musl | MIT. The parts: BSD-2-Clause, LGPL-2.1, BSD-3-Clause, Zlib, MIT | AppImage | Opens the AppImage. `scripts/build_installer.py` compares its SHA-256 |
 
+### FSRS 6
+
+`src/veil/addons/cards/fsrs.py` is written for Veil. Its formulas and the 21 standard weights come from the
+[Open Spaced Repetition](https://github.com/open-spaced-repetition) project, whose Python library has this licence:
+
+```text
+MIT License
+
+Copyright (c) 2022 Open Spaced Repetition
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+Veil contains no code of Anki. It only reads and writes the files of Anki. Anki is a trademark of its owner,
+and Veil has no connection to it.
+
 ## Not included
 
 - **Runtime packages:** see the table. They are part of the installers, but not of the repository or

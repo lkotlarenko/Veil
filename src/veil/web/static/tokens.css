@@ -24,6 +24,7 @@
     --on-danger: #ffffff;
     --good: #1c6635;
     --warn: #7a4b00;
+    --info: #1d5a96;
     --focus: #0a6157;
     --focus-gap: #ffffff;
     --shadow: 0 1px 2px rgb(16 32 29 / 8%), 0 8px 24px rgb(16 32 29 / 8%);
@@ -100,6 +101,7 @@
     --on-danger: #2b0805;
     --good: #83d69d;
     --warn: #f0c06a;
+    --info: #8ec3f5;
     --focus: #97e4d6;
     --focus-gap: #06100e;
     --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 35%);

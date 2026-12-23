@@ -14,7 +14,7 @@ const SEARCH_FROM = 12; // A shorter list needs no search.
 const PAUSE = 150;
 const INSIDE = 'Dropped';
 /** @type {Record<string, string>} */
-const ICONS = { image: 'image', video: 'film', audio: 'file-music', text: 'file-text' };
+const ICONS = { image: 'image', video: 'film', audio: 'file-music', text: 'file-text', deck: 'layers' };
 
 /** @param {number} seconds */
 function duration(seconds) {

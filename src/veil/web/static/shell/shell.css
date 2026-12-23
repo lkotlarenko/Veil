@@ -88,6 +88,7 @@
   :root[data-keys="open"] body { padding-bottom: 20rem; }
 
   @media (max-width: 47.99rem) {
+    :root { --bar: 5rem; } /* Long names take two lines. */
     main { padding: calc(var(--space-4) + var(--safe-top)) var(--space-4) calc(var(--bar) + var(--space-6) + var(--safe-bottom)); }
     .rail, :root[data-rail="wide"] .rail { inset: auto 0 0; flex-direction: row; width: 100%; padding: var(--space-1) var(--space-2) calc(var(--space-1) + var(--safe-bottom)); border-inline-end: 0; border-top: var(--hairline) solid var(--line); }
     .rail-end { display: contents; }

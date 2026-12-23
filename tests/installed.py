@@ -25,6 +25,7 @@ from typing import Any
 
 from tests.helpers import PASSWORD, Browser, FakeWeb, finish, wait_for
 from tests.signing import Signer
+from tests.test_cards_packages import modern
 from tests.test_updates import GitHub
 from veil.core.binaries import this_computer
 from veil.core.database import Database
@@ -167,6 +168,20 @@ def shown(browser: Browser) -> dict[str, Any]:
     return browser.get("/api/update").json
 
 
+def learn(browser: Browser, base: Path) -> None:
+    """Open a new package from Anki. Its reader is a process of its own and needs zstd from Python."""
+    package = modern(base / "words.apkg").read_bytes()
+    sent = browser.send(
+        "POST", "/api/files/upload?name=words.apkg", package, {"Content-Type": "application/octet-stream"}
+    )
+    assert sent.status == 200, sent.body
+    started = browser.post(
+        "/api/addons/cards/import", {"files": [sent.json["file"]["ref"]], "progress": True}
+    )
+    assert started.status == 200, started.body
+    wait_for(lambda: browser.get("/api/addons/cards/find").json["total"] == 1, PATIENCE)
+
+
 def main(launcher: Path, update: Path, uninstall: bool) -> None:
     match = re.fullmatch(r"Veil-([\d.]+)-(.+)-update\.zip", update.name)
     assert match and match[2] == this_computer(), "The update is for another computer."
@@ -188,6 +203,9 @@ def main(launcher: Path, update: Path, uninstall: bool) -> None:
             assert installed.browser.get("/").status == 200
             assert len(installed.browser.get("/api/addons").json["addons"]) >= 6
 
+            step("A package of cards")
+            learn(installed.browser, base)
+
             step(f"A signed update from {first} to {good}")
             offer(installed, good, update.read_bytes(), base)
             step("It is in place, and Veil starts again")
@@ -195,6 +213,7 @@ def main(launcher: Path, update: Path, uninstall: bool) -> None:
             installed.restart()
             step(f"The new version answers after {time.monotonic() - started:.1f} seconds")
             assert installed.version() == good
+            assert installed.browser.get("/api/addons/cards/find").json["total"] == 1
             # The launcher notes this as soon as the new version answers, so a moment after us.
             wait_for(lambda: shown(installed.browser)["notice"], PATIENCE)
             assert shown(installed.browser)["notice"] == {"kind": "updated", "version": good}

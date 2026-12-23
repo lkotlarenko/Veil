@@ -1,0 +1,48 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// How a deck is learned.
+
+/** @typedef {import('../../../web/static/kit/form.js').Setting} Setting */
+
+/** @param {Partial<Setting>} setting @returns {Setting} */
+const setting = setting => ({ name: '', kind: 'text', label: '', help: '', choices: [], minimum: 0, maximum: 9999, presets: [], unit: '', ...setting });
+
+/** The names are those of Options in schedule.py. */
+const SETTINGS = [
+  setting({ name: 'new', kind: 'number', label: 'New cards a day', presets: [5, 10, 20, 50], unit: 'cards' }),
+  setting({ name: 'reviews', kind: 'number', label: 'Reviews a day', presets: [50, 100, 200, 500], unit: 'cards' }),
+  setting({ name: 'retention', kind: 'number', label: 'How much you want to remember', minimum: 70, maximum: 97, presets: [80, 85, 90, 95], unit: '%', help: 'More means shorter pauses and more work each day. 90 % suits most people.' }),
+  setting({ name: 'steps', label: 'Steps for new cards', help: 'After “Good”, a new card comes back after these pauses, such as 1m 10m 1d. m means minutes, h hours, d days.' }),
+  setting({ name: 'again_steps', label: 'Steps for forgotten cards', help: 'The pauses after “Again”, before a card goes back to the reviews.' }),
+  setting({ name: 'longest', kind: 'number', label: 'Longest pause', minimum: 1, maximum: 36500, presets: [180, 365, 36500], unit: 'days' }),
+  setting({ name: 'random_order', kind: 'switch', label: 'New cards in random order', help: 'Otherwise they come in the order in which they were added.' }),
+  setting({ name: 'bury', kind: 'switch', label: 'One card of a note a day', help: 'The other cards of the same note wait until tomorrow, so that one does not give away the other.' }),
+  setting({ name: 'leech', kind: 'number', label: 'Difficult cards', maximum: 99, presets: [4, 8, 16], unit: 'times', help: 'After a card was forgotten this often, it gets the tag “leech”. With 0, that never happens.' }),
+  setting({ name: 'leech_stops', kind: 'switch', label: 'Pause difficult cards', help: 'They stop coming until you allow it again, for example after you wrote them in a better way.' }),
+  setting({ name: 'sound', kind: 'switch', label: 'Play sounds at once' }),
+];
+
+/** @param {import('./parts.js').Host} host @param {import('./parts.js').Deck} deck */
+export async function deckOptions(host, deck) {
+  const { h, fill } = host;
+  /** @type {{ own: boolean, options: Record<string, any> }} */
+  let state;
+  try { state = await host.api(`options/${deck.id}`); } catch (error) { host.toast(host.explain(error), { problem: true }); return; }
+  let own = state.own;
+  const place = h('div', { class: 'stack fill' });
+  /** @param {Record<string, unknown> | null} options */
+  const save = async options => { await host.api('options', { id: deck.id, options }); host.toast('Saved.'); };
+  const draw = () => {
+    fill(place, own ? host.settingsForm({ settings: SETTINGS, values: state.options, save: async changes => { await save({ ...state.options, ...changes }); dialog.close(); } })
+      : h('p', { class: 'soft' }, deck.depth ? 'This deck uses the options of the deck around it.' : 'This deck uses the usual options: 20 new cards and up to 200 reviews a day, and you remember about 90 %.'));
+  };
+  const choice = host.switchField({ label: 'Own options for this deck', help: 'They also count for the decks inside of it.', checked: own, onChange: on => {
+    own = on;
+    draw();
+    if (!on && state.own) { state.own = false; save(null).catch(error => host.toast(host.explain(error), { problem: true })); }
+  } });
+  const dialog = host.openDialog({ title: `Options of “${deck.short}”`, content: [choice.element, place] });
+  dialog.body.classList.add('fill');
+  draw();
+  await dialog.closed;
+}

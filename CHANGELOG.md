@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.19.0 — Cards
+
+Learn words, facts and pictures with cards. Veil shows each card again right before you would forget it.
+Your decks are on your own computer, and every device that is logged in sees the same state at once.
+
+### Added
+- **Cards** with four kinds of cards: a question and its answer, both directions, gaps in a text, and
+  answers that you type. Veil then shows letter by letter what was wrong.
+- **FSRS**, a modern way to plan reviews. It needs fewer of them than older methods to remember the same.
+  Each button shows when the card would come back.
+- **Decks inside decks** with their own options: new cards and reviews a day, steps, longest pause, and what
+  happens with cards that you forget again and again.
+- **Pictures and sound** from your device, the Gallery or Drop, and simple formatting with a preview.
+- **Packages from Anki**, old and new, with everything you learned so far. Veil also makes packages that Anki
+  can open.
+- **Finding and changing many cards**: search, filter by deck, tag and state, then move, tag, flag, pause or
+  delete them together. The last 200 answers can be taken back.
+- **Statistics**: a calendar of the last year, days in a row, how much you remembered, and what comes back in the
+  next 30 days. Everything can also be read as a table.
+- **Made for the sofa**: learning, typing answers and writing cards works with a gamepad alone.
+
+### Changed
+- The first button of a page now gets the focus even if another one is hidden, for gamepads and keyboards.
+
 ## 0.18.0 — Videos and text
 
 The Editor now edits videos, too. And a new tool finds what is hidden in a text, cleans it up and does

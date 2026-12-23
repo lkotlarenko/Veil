@@ -11,7 +11,7 @@ No account, no cloud, no tracking.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png">
-  <img src="docs/images/home-light.png" alt="The start page of Veil with its eight tools" width="840">
+  <img src="docs/images/home-light.png" alt="The start page of Veil with its tools" width="840">
 </picture>
 
 ## Available now
@@ -22,6 +22,7 @@ No account, no cloud, no tracking.
 | **Booru Explorer** | Searches image boards that you add yourself, filters by rating and saves posts into your Gallery. Veil ships with no sites |
 | **Drop** | Passes files of any kind between your devices. Put them in on one, get them on another at once. You choose how much fits |
 | **Text** | Finds and removes hidden characters, for example from AI chats. Tidies up, compares and converts text. Your text never leaves the browser |
+| **Cards** | Learning with cards that come back right before you would forget them. Pictures, sound, gaps and typed answers. Opens and makes packages for Anki |
 | **Compressor** | Makes videos, pictures and sound smaller, also down to a certain size. Says first how small they will get |
 | **Converter** | Changes the format of videos, sound and pictures, for example HEIC photos into JPG |
 | **Editor** | Pictures: crop, straighten, light and colours, watermark, up to 100 at once. Videos: cut, join, crop, turn, change speed and sound, save single pictures |
@@ -104,6 +105,18 @@ Open **Text** and paste. Veil counts everything that cannot be seen and names ea
 code. **Show them in the text** marks the places, and **Clean the text** removes them. Emoji, accents and
 line breaks stay. The other tools there tidy up lines, change capital letters, find and replace, compare two
 texts, and read or write Base64, web addresses, HTML and JSON.
+
+## Learn with cards
+
+Open **Cards**, create a deck and add cards, or choose **Import** for a package from Anki. Then choose the deck.
+Think of the answer, show it, and say honestly how well you knew it: **Again**, **Hard**, **Good** or
+**Easy**. Veil plans the rest. Under **···** each deck has options, for example how many new cards you want a
+day. If you learn on your phone, your computer shows the same state at once.
+
+| | Show the answer | Again, Hard, Good, Easy | Take back | Play again |
+|---|---|---|---|---|
+| Keyboard | Space or Enter | 1, 2, 3, 4 | U | R |
+| Gamepad (Xbox) | A | X, LT, A, Y | LB | RB |
 
 ## Update from an older version
 

@@ -1,0 +1,260 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Cards: learn with cards that come back right before they would be forgotten."""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections.abc import Callable, Mapping, Sequence
+from typing import TYPE_CHECKING, Any
+
+from veil.addons.cards.schema import MAX_FIELDS, MIGRATIONS, TIMEOUT
+from veil.core.contract import Accepts, Addon, AddonContext, Call, Capabilities, FileReply, Reply, Route
+from veil.core.errors import Problem
+from veil.core.jobs import JobHandler
+from veil.core.settings import Setting
+
+if TYPE_CHECKING:
+    from veil.addons.cards.browse import CardBrowser
+    from veil.addons.cards.decks import Decks
+    from veil.addons.cards.desk import Desk
+    from veil.addons.cards.exporting import Exporter
+    from veil.addons.cards.importing import Importer
+    from veil.addons.cards.media import MediaStore
+    from veil.addons.cards.notes import Notes
+    from veil.addons.cards.stats import Stats
+    from veil.addons.cards.study import Study
+
+MAX_NOTE_BODY = 1024 * 1024
+MAX_FILES = 20  # For one card at once.
+
+
+class CardsAddon(Addon):
+    id = "cards"
+    name = "Cards"
+    description = "Learn anything with cards that come back just in time."
+    icon = "layers"
+    category = "words"
+    accepts = Accepts("Learn", ("deck",))
+    settings_schema = (
+        Setting("capacity", "number", "Room for pictures and sound", default=2, minimum=1, maximum=1000,
+                presets=(1, 2, 5, 10), unit="GB",
+                help="Veil always leaves at least 1 GB of the disk free."),
+    )  # fmt: skip
+    capabilities = Capabilities(storage=True, input_files=True)
+    migrations = MIGRATIONS
+
+    def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:
+        super().__init__(context)
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._desk: Desk | None = None
+
+    def _parts(self) -> Desk:
+        """Load everything at the first use. The parts have locks of their own, so there is only one of each."""
+        with self._lock:
+            if self._desk is None:
+                from veil.addons.cards.desk import Desk
+
+                self._desk = Desk(self.context, self._clock)
+            return self._desk
+
+    @property
+    def media(self) -> MediaStore:
+        return self._parts().media
+
+    @property
+    def decks(self) -> Decks:
+        return self._parts().decks
+
+    @property
+    def notes(self) -> Notes:
+        return self._parts().notes
+
+    @property
+    def study(self) -> Study:
+        return self._parts().study
+
+    @property
+    def browser(self) -> CardBrowser:
+        return self._parts().browser
+
+    @property
+    def stats(self) -> Stats:
+        return self._parts().stats
+
+    @property
+    def importer(self) -> Importer:
+        return self._parts().importer
+
+    @property
+    def exporter(self) -> Exporter:
+        return self._parts().exporter
+
+    @property
+    def routes(self) -> Sequence[Route]:
+        return (
+            Route("GET", "overview", lambda call: self.study.overview()),
+            Route("GET", "next/{id}", self._next),
+            Route("POST", "answer", self._changing(self._answer)),
+            Route("POST", "undo", self._changing(lambda call: self.study.undo())),
+            Route("POST", "check", lambda call: self.study.check(_id(call.data), call.text("typed", 2000))),
+            Route(
+                "POST",
+                "deck",
+                self._changing(lambda call: {"id": self.decks.create(call.text("name", 2000))}),
+            ),
+            Route("POST", "rename", self._changing(self._rename)),
+            Route("POST", "delete", self._changing(self._delete)),
+            Route("GET", "options/{id}", lambda call: self.decks.options_of(_id(call.params))),
+            Route("POST", "options", self._changing(self._options)),
+            Route("GET", "kinds", self._kinds),
+            Route("GET", "note/{id}", lambda call: self.notes.for_editing(_id(call.params))),
+            Route("POST", "preview", self._preview, max_body=MAX_NOTE_BODY),
+            Route("POST", "add", self._changing(self._add), max_body=MAX_NOTE_BODY),
+            Route("POST", "change", self._changing(self._change), max_body=MAX_NOTE_BODY),
+            Route("GET", "find", self._find),
+            Route("GET", "card/{id}", lambda call: self.notes.show(self.notes.sides_of(_id(call.params)))),
+            Route("POST", "chosen", self._changing(self._chosen)),
+            Route("GET", "stats", lambda call: self.stats.read(max(0, call.number("deck", 0)))),
+            Route("GET", "media/{id}", self._media),
+            Route("POST", "media", self._add_media),
+            Route("POST", "import", self._import),
+            Route("POST", "export", self._export),
+        )
+
+    @property
+    def job_handlers(self) -> Mapping[str, JobHandler]:
+        return {
+            "import": JobHandler(self._run_import, timeout=TIMEOUT * 2, max_bytes=16 * 1024**3),
+            "export": JobHandler(
+                lambda job, params: self.exporter.run(job, params), timeout=TIMEOUT, max_bytes=16 * 1024**3
+            ),
+        }
+
+    def _changing(self, handler: Callable[[Call], Reply]) -> Callable[[Call], Reply]:
+        """After a change, the pages on other devices show the new state."""
+
+        def handle(call: Call) -> Reply:
+            reply = handler(call)
+            self.context.tell_pages()
+            return reply
+
+        return handle
+
+    # --- Learning ---
+
+    def _next(self, call: Call) -> Reply:
+        return self.study.next(_id(call.params), max(0, call.number("card", 0)))
+
+    def _answer(self, call: Call) -> Reply:
+        return self.study.answer(
+            _id(call.data), call.number("revision", -1), call.number("rating", 0), call.number("took", 0)
+        )
+
+    # --- Decks ---
+
+    def _rename(self, call: Call) -> Reply:
+        self.decks.rename(_id(call.data), call.text("name", 2000))
+        return {}
+
+    def _delete(self, call: Call) -> Reply:
+        count = self.decks.delete(_id(call.data))
+        self.media.tidy()
+        return {"cards": count}
+
+    def _options(self, call: Call) -> Reply:
+        self.decks.set_options(_id(call.data), call.data.get("options"))
+        return {}
+
+    # --- Cards ---
+
+    def _kinds(self, call: Call) -> Reply:
+        """Everything that the page needs for a new card."""
+        return {
+            "kinds": [model.public() for model in self.notes.models() if model.own],
+            "tags": self.notes.tags()[:1000],
+        }
+
+    def _preview(self, call: Call) -> Reply:
+        return {"cards": self.notes.preview(_id(call.data, "kind"), _fields(call))}
+
+    def _add(self, call: Call) -> Reply:
+        return self.notes.add(
+            _id(call.data, "kind"), _id(call.data, "deck"), _fields(call), call.data.get("tags") or ""
+        )
+
+    def _change(self, call: Call) -> Reply:
+        return self.notes.change(
+            _id(call.data), _fields(call), call.data.get("tags") or "", remove=call.data.get("remove") is True
+        )
+
+    def _find(self, call: Call) -> Reply:
+        names = ("deck", "state", "tag", "search", "order")
+        return self.browser.find({name: call.text(name) for name in names}, call.number("start", 0))
+
+    def _chosen(self, call: Call) -> Reply:
+        action = call.text("action", 20)
+        count = self.browser.change(action, call.data)
+        if action == "delete":
+            self.media.tidy()
+        return {"count": count}
+
+    # --- Pictures and sound ---
+
+    def _media(self, call: Call) -> Reply:
+        path, media_type = self.media.path(call.params["id"])
+        return FileReply(path, media_type, immutable=True)
+
+    def _add_media(self, call: Call) -> Reply:
+        """Keep a copy of files that the user chose. The card then names them."""
+        files = self.context.inputs.open_all(call.data.get("files"), ("image", "audio"))
+        if len(files) > MAX_FILES:
+            raise Problem(f"Choose up to {MAX_FILES} files at once.")
+        self.media.tidy()
+        return {
+            "files": [{"name": self.media.add(file.path, file.name)[0], "kind": file.kind} for file in files]
+        }
+
+    # --- Packages ---
+
+    def _import(self, call: Call) -> Reply:
+        (file, *_) = self.context.inputs.open_all(call.data.get("files"), ("deck",))
+        params = {"ref": file.ref, "progress": call.data.get("progress") is True}
+        return {"job": self.context.submit("import", params, title=f"Import “{file.name[:100]}”").snapshot()}
+
+    def _run_import(self, job: Any, params: dict[str, Any]) -> dict[str, Any]:
+        self.media.tidy()
+        try:
+            return self.importer.run(job, params)
+        finally:
+            self.context.tell_pages()
+
+    def _export(self, call: Call) -> Reply:
+        deck = max(0, call.number("deck", 0))
+        name = self.decks.get(deck).name if deck else "all cards"
+        params = {
+            "deck": deck, "progress": call.data.get("progress") is True, "media": call.data.get("media") is not False,
+            "to": call.text("to", 50),
+        }  # fmt: skip
+        return {"job": self.context.submit("export", params, title=f"Export {name[:100]}").snapshot()}
+
+
+def _id(data: Mapping[str, Any], name: str = "id") -> int:
+    """Read a number of the database. Anything else cannot exist."""
+    value = data.get(name)
+    if isinstance(value, str) and value.isascii() and value.isdigit() and len(value) < 16:
+        return int(value)
+    return value if type(value) is int and 0 < value < 10**15 else 0
+
+
+def _fields(call: Call) -> list[str]:
+    fields = call.data.get("fields")
+    if (
+        not isinstance(fields, list)
+        or len(fields) > MAX_FIELDS
+        or not all(isinstance(text, str) for text in fields)
+    ):
+        raise Problem("Veil could not read this card.")
+    return fields

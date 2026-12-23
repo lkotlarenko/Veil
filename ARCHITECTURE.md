@@ -1,6 +1,6 @@
 # Architecture
 
-This describes Veil 0.18.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
+This describes Veil 0.19.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
 limits in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ## Overview
@@ -305,6 +305,36 @@ Patterns have a worker of their own, so the counters go on meanwhile.
 the next one useless. What is needed stays: a joiner between two emoji, a style selector after a character that has
 styles, the letters of the three flags that are written with them, and joiners in scripts that shape their letters.
 
+## Cards
+
+| Module | Task |
+|---|---|
+| `fsrs.py`, `schedule.py` | How well a card is remembered; steps, limits, and the state after each answer. Pure functions with the time as a parameter |
+| `study.py` | Which card is next, answers, and taking them back |
+| `decks.py`, `notes.py`, `media.py`, `browse.py`, `stats.py` | The tables, one part each |
+| `markdown.py`, `template.py`, `content.py` | From the text of a note to the tree that a page may show |
+| `reader.py`, `importing.py`, `stage.py`, `exporting.py` | Packages |
+| `desk.py` | Puts them together at the first use |
+
+**An answer** names the revision of the card that the page saw. If another device was faster, Veil refuses it and
+the page shows the next card. Each answer stores the exact state before it, and taking it back restores that state and
+deletes the answer from the log. A study day begins at 4 in the morning.
+
+**The content of a card** never travels as HTML. `content.py` parses it, keeps a fixed list of elements and
+attributes, and sends lists such as `["b", {}, ["text"]]`. `ui/content.js` builds elements from them. Styles of
+other programs become one of four colours or nothing.
+
+**An import** trusts nothing in the package:
+
+1. `reader.py` runs as its own Python process with limits. It checks the archive, unpacks the database to a
+   private folder, and opens it read-only with an authorizer that allows only reading of known tables.
+2. It sends one line of JSON for each note. `importing.py` checks every line like input from a stranger.
+3. `stage.py` collects the notes in a separate database. At the end, one transaction moves them into the
+   database of Veil, which takes 0.3 seconds for 30,000 notes. Until then, stopping leaves nothing behind.
+
+Newer packages are compressed with zstd. Python has it since 3.14, which all installers contain. An older Python says
+how to export the package in a way that it can read. No new package was needed.
+
 ## Video Downloader
 
 yt-dlp works with whatever a website sends, so Veil trusts neither of them.
@@ -411,7 +441,7 @@ visible.
 ```text
 launcher (Veil.exe, veil, Veil.app)      small, only replaced by an installer
   versions/0.18.0/veil-app               one complete folder for each version
-  versions/0.18.0/veil-app
+  versions/0.19.0/veil-app
 state.json                               current, previous, pending, failed_versions
 ```
 
@@ -466,16 +496,17 @@ Switching it off deletes the file. Without a window, messages go to `veil.log` i
 
 ## Cost
 
-Measured on the same Linux computer with Python 3.14, as the median of 20 alternating starts and 30 idle seconds:
+Measured on the same Linux computer with Python 3.14, as the median of 24 alternating starts and 30 idle seconds:
 
-| | 0.17.0 | 0.18.0 | Icon, measured with 0.16.0 |
+| | 0.18.0 | 0.19.0 | Icon, measured with 0.16.0 |
 |---|---|---|---|
-| Start until the first answer | 409 ms | 421 ms | 36 ms more, one start |
+| Start until the first answer | 229 ms | 235 ms | 36 ms more, one start |
 | Idle CPU time | 0 ms | 0 ms | 0 ms |
 | Idle wake-ups | 0 | 0 | 0 |
-| Idle memory (RSS) | 44.5 MB | 44.7 MB | 27 MB more, 16 MB without shared parts |
+| Idle memory (RSS) | 44.4 MB | 44.6 MB | 27 MB more, 16 MB without shared parts |
 
-Other programs kept the computer busy during these starts. On a quiet one, 0.17.0 needed 328 ms.
+The parts of Cards are only loaded when somebody opens Cards. With 30,000 notes and 90,000 answers, an import takes
+8 seconds and an export 3. The next card, the decks and the search then answer within 25 ms.
 
 A file of 96 MB goes in and out of Drop with less than 6 MB of additional memory for Python, which a test checks.
 

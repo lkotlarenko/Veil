@@ -249,16 +249,20 @@ def run(
     max_output: int = MAX_OUTPUT,
     on_start: Callable[[RunningProcess], None] | None = None,
     watch: Callable[[bytes], None] | None = None,
+    memory: int = 0,
 ) -> ProcessResult:
     """Run a program to its end.
 
     ``options`` come from Veil's own code. ``values`` come from the user and are
     refused if the program could take them for options. ``on_start`` receives the
     process, so that another thread can stop it. ``watch`` gets the output while it arrives.
+    ``memory`` is a limit that Windows enforces. Elsewhere, a program has to limit itself.
     """
     command = _check(binary, options, values)
     passed = passed_environment({"PATH": str(binary.parent), **(environment or {})})
-    process = RunningProcess(command, folder, passed, max_output, data is not None, watch=watch)
+    process = RunningProcess(
+        command, folder, passed, max_output, data is not None, watch=watch, memory=memory
+    )
     try:
         if on_start is not None:
             on_start(process)

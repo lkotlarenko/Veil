@@ -13,7 +13,7 @@ want the details.
 
 The data folder holds `veil.db` with sources, saved items, settings, jobs and encrypted secrets,
 `auth.json` with the hash of your password, and `backups` with the five newest copies of
-the database from before an update. `backups/files` holds the files in Drop, under random names. `vault.key` only exists where the system has no key
+the database from before an update. `backups/files` holds the files in Drop and the pictures and sounds of cards, under random names. `vault.key` only exists where the system has no key
 store. Without the key store or that file, saved API keys cannot be read from a copy of
 the database and must be entered again. `programs` holds the programs that you set up under
 **Helper programs**, such as FFmpeg. You can remove them there. `app` holds what updates need: which
@@ -86,6 +86,7 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Text | 2,000,000 characters or 8 MB. Patterns are stopped after 2 seconds, everything else after 8 |
 | Video Downloader | 2 at a time, 8 GB and 6 hours each |
 | Uploads to Veil | 4 GiB each, 200 files and 8 GiB together. They are removed after a day |
+| Cards | 500,000 notes, 5,000 decks, 65,536 characters in a field. Pictures and sounds: 100 MB each, 2 GB together, or what you choose. A package can have 500,000 notes and 100,000 files, and unpack to 12 GB. An import ends after an hour |
 | Drop | 500 files. 2 GB together, or what you choose between 1 and 10,000 GB. 1 GB of the disk always stays free. Parts of 8 MB. An upload ends after 5 minutes without news |
 | Files of all jobs | 16 GiB together. 1 GiB of the disk always stays free |
 | Updates | 512 MB each, one at a time. Veil keeps the version before the running one |

@@ -165,7 +165,7 @@ class Pad:
         """Return the name of the focused element."""
         name = self.page.evaluate(
             "() => { const e = document.activeElement; return e === document.body ? 'nothing' : e.getAttribute('aria-label') || e.textContent"
-            " || e.placeholder || e.closest('label')?.textContent || e.tagName; }"
+            " || e.placeholder || e.labels?.[0]?.textContent || e.tagName; }"
         )
         return str(name)
 

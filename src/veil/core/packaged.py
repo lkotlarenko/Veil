@@ -13,6 +13,7 @@ RUN = "--run-part"
 PARTS = (
     "veil.core.media.picture_worker",
     "veil.addons.editor.edit_worker",
+    "veil.addons.cards.reader",
     "veil.addons.downloader.runner",
 )
 

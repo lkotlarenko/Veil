@@ -247,7 +247,8 @@ class AddonContext:
     @staticmethod
     def _run_in(job: Job, binary: Path, options: Sequence[str], values: Sequence[str] = (), *, timeout: float,
                 watch: Callable[[bytes], None] | None, on_start: Callable[[RunningProcess], None] = lambda process: None,
-                data: bytes | None = None, environment: Mapping[str, str] | None = None) -> ProcessResult:  # fmt: skip
+                data: bytes | None = None, environment: Mapping[str, str] | None = None,
+                memory: int = 0) -> ProcessResult:  # fmt: skip
         withdraw: list[Callable[[], None]] = []
 
         def started(process: RunningProcess) -> None:
@@ -257,7 +258,7 @@ class AddonContext:
         try:
             result = run(
                 binary, options, values, timeout=timeout, folder=job.folder, watch=watch,
-                on_start=started, data=data, environment=environment,
+                on_start=started, data=data, environment=environment, memory=memory,
             )  # fmt: skip
         finally:
             for action in withdraw:
@@ -266,7 +267,7 @@ class AddonContext:
         return result
 
     def run_script(self, job: Job, script: str, question: bytes, *, timeout: float,
-                   watch: Callable[[bytes], None]) -> ProcessResult:  # fmt: skip
+                   watch: Callable[[bytes], None], memory: int = 0) -> ProcessResult:  # fmt: skip
         """Run a Python file of the addon in its own process, without any installed packages.
 
         It gets ``question`` as input, and an empty home folder inside the job's folder.
@@ -287,7 +288,7 @@ class AddonContext:
         # -I: no variables, no user packages, nothing from the current folder. -S: no installed packages.
         program, *options = part_command(path, ["-I", "-S", "-B", "-X", "utf8"])
         return self._run_in(job, Path(program), options, timeout=timeout, watch=watch, data=question,
-                            environment=dict.fromkeys(names, home))  # fmt: skip
+                            environment=dict.fromkeys(names, home), memory=memory)  # fmt: skip
 
     def submit(self, kind: str, params: dict[str, Any], *, title: str, total: int = 0) -> Job:
         return self._jobs.submit(self._addon.id, kind, params, title=title, total=total)

@@ -34,7 +34,7 @@ export function focusElement(element) {
 export function focusFirst() {
   const scope = currentScope();
   const inMain = scope.querySelector('main') || scope;
-  const target = /** @type {HTMLElement | null} */ (inMain.querySelector('[data-first]')) || focusables(inMain)[0] || focusables(scope)[0];
+  const target = /** @type {HTMLElement[]} */ ([...inMain.querySelectorAll('[data-first]')]).find(isVisible) || focusables(inMain)[0] || focusables(scope)[0];
   if (target) focusElement(target);
 }
 

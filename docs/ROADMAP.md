@@ -15,7 +15,7 @@ the [changelog](../CHANGELOG.md).
 | M6 Desktop app | 0.16.0 | Installers, tray icon, signed updates with a way back, uninstall | Done |
 | M6.5 Drop | 0.17.0 | Files between your own devices, with a limit, live updates and a way to the other tools | Done |
 | M6.6 Videos and text | 0.18.0 | The Editor cuts, joins and reshapes videos. A new addon for everyday work with text, with a finder for hidden characters | Done |
-| M6.7 Cards | 0.19.0 | Learning with cards: FSRS, decks, four kinds of cards, pictures and sound, Anki packages in and out | Planned |
+| M6.7 Cards | 0.19.0 | Learning with cards: FSRS, decks, four kinds of cards, pictures and sound, Anki packages in and out | Done |
 | M6.8 Folio | 0.20.0 | A reader for comics, manga and books, with own files, OPDS catalogues and Aidoku extensions in a sandbox | Planned |
 | M7 Launch | 1.0.0 | Performance, accessibility, outside security review, documentation | No open serious findings |
 

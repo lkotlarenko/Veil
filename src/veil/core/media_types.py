@@ -47,7 +47,9 @@ TEXT = {
     ".json": "application/json",
     ".log": "text/plain",
 }
-FILE_KINDS = (*KINDS, "text")
+# Packages with cards to learn. Only an addon that says so ever opens one.
+DECKS = (".apkg", ".colpkg")
+FILE_KINDS = (*KINDS, "text", "deck")
 _OTHER_NAMES = {
     "image/jpg": "image/jpeg",
     "image/pjpeg": "image/jpeg",
@@ -87,9 +89,12 @@ def local_type(name: str) -> str | None:
 
 
 def kind_of(name: str) -> str | None:
-    """Return "image", "video", "audio" or "text"."""
-    if PurePosixPath(name).suffix.lower() in TEXT:
+    """Return one of ``FILE_KINDS``."""
+    ending = PurePosixPath(name).suffix.lower()
+    if ending in TEXT:
         return "text"
+    if ending in DECKS:
+        return "deck"
     mime = local_type(name)
     return mime.partition("/")[0] if mime else None
 
