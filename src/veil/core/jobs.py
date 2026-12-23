@@ -233,10 +233,27 @@ class JobEngine:
         for kind, handler in handlers.items():
             self._handlers[addon, kind] = handler
 
+    def withdraw(self, addon: str) -> None:
+        """End the work of an addon that is switched off. Finished files stay until they expire."""
+        with self._lock:
+            for key in [key for key in self._handlers if key[0] == addon]:
+                del self._handlers[key]
+            for job in self._jobs("addon = ? AND state = ?", addon, QUEUED):
+                self._finish(job, CANCELLED, _CANCELLED)
+            running = [job for job in self._running.values() if job.addon == addon]
+            threads = [thread for thread in self._threads if thread.name in {job.id for job in running}]
+        for job in running:
+            job.stop(_CANCELLED)
+        deadline = time.monotonic() + STOP_TIMEOUT
+        for thread in threads:
+            thread.join(max(0.0, deadline - time.monotonic()))
+
     # --- Requests ---
 
     def submit(self, addon: str, kind: str, params: dict[str, Any], *, title: str, total: int = 0) -> Job:
-        handler = self._handlers[addon, kind]
+        handler = self._handlers.get((addon, kind))
+        if handler is None:
+            raise Problem("This addon is switched off.", status=409)
         text = json.dumps(params, separators=(",", ":"))
         if len(text) > MAX_PARAMS:
             raise Problem("This is too much for one job. Choose fewer items.")
@@ -371,7 +388,7 @@ class JobEngine:
                 self._database.write(
                     "UPDATE jobs SET state = ?, attempts = attempts + 1 WHERE id = ?", RUNNING, job.id
                 )
-                thread = threading.Thread(target=self._run, args=(job,), daemon=True, name=f"job-{job.kind}")
+                thread = threading.Thread(target=self._run, args=(job,), daemon=True, name=job.id)
                 self._threads.add(thread)
                 thread.start()
 

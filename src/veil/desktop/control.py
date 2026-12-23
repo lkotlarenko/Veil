@@ -72,16 +72,17 @@ class Control:
     def report_problem(self, text: str) -> None:
         self._send({"problem": text})
 
-    def serve(self, app: Application, usual_port: int, open_page: Callable[[str], None]) -> None:
+    def serve(self, app: Application, open_page: Callable[[str], None]) -> None:
         """Tell the tray what changes and do what it asks for."""
 
         def tell() -> None:
-            port = app.server.port
+            port, usual = app.server.port, app.network.usual_port
             network, update = app.network.public(), app.updates.public()
             self._send({
                 "address": app.local_url, "network": network["enabled"], "can_change_network": network["can_change"],
                 "startup": app.background.state(), "version": update["version"], "update": update["state"],
-                "newest": update["newest"], "installed": update["installed"], "other_port": port if port != usual_port else 0,
+                "newest": update["newest"], "installed": update["installed"], "other_port": port if port != usual else 0,
+                "icon": app.options.icon,
             })  # fmt: skip
 
         def do(message: dict[str, Any]) -> None:
@@ -112,6 +113,7 @@ class Control:
                 tell()
             app.server.stop()
 
+        app.has_icon = True
         app.listeners.append(tell)
         tell()
         threading.Thread(target=listen, name="control", daemon=True).start()

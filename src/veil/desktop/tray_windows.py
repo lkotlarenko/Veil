@@ -104,6 +104,7 @@ if sys.platform == "win32":
             self._stopped = threading.Event()
             self._icons: dict[bool, int] = {}
             self._taskbar_is_back = 0
+            self._visible = False
 
         # --- Life ---
 
@@ -122,11 +123,12 @@ if sys.platform == "win32":
             if not self._window:
                 self._stopped.wait()
                 return
-            self._notify(NIM_ADD)
+            self._refresh()
             message = wintypes.MSG()
             while not self._stopped.is_set() and _user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
                 _user32.DispatchMessageW(ctypes.byref(message))
-            self._notify(NIM_DELETE)
+            if self._visible:
+                self._notify(NIM_DELETE)
             for icon in self._icons.values():
                 _user32.DestroyIcon(icon)
             _user32.DestroyWindow(self._window)
@@ -143,6 +145,11 @@ if sys.platform == "win32":
         def _post(self, message: int) -> None:
             if self._window:
                 _user32.PostMessageW(self._window, message, 0, 0)
+
+        def _refresh(self) -> None:
+            before, self._visible = self._visible, self._view.shown
+            if before or self._visible:
+                self._notify(NIM_DELETE if not self._visible else NIM_MODIFY if before else NIM_ADD)
 
         def _notify(self, action: int) -> None:
             now = self._view
@@ -164,9 +171,10 @@ if sys.platform == "win32":
                 elif second in {WM_RBUTTONUP, WM_CONTEXTMENU}:
                     self._open_menu()
             elif message == REFRESH:
-                self._notify(NIM_MODIFY)
+                self._refresh()
             elif message == self._taskbar_is_back:
-                self._notify(NIM_ADD)
+                self._visible = False
+                self._refresh()
             elif message == WM_CLOSE or (message == WM_ENDSESSION and first):
                 # An installer or the end of the session. Windows waits for the answer.
                 self._click("quit")

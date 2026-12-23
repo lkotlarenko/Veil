@@ -14,11 +14,13 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from veil import __version__
 from veil.core.process import ProcessError, RunningProcess
+from veil.core.start_options import StartOptions
 from veil.core.versions import READY
 from veil.desktop import dialogs
 from veil.desktop.control import read_line, write_line
@@ -51,6 +53,7 @@ class Companion:
         self._place: str | None = "" if open_at_start else None
         self._tried = READY in os.environ  # The launcher is watching this start.
         self.code = 0
+        self._shown = StartOptions.read(data).icon
         self._tray: Tray = make(self.click)
 
     def run(self) -> int:
@@ -147,7 +150,10 @@ class Companion:
     def _draw(self) -> None:
         with self._lock:
             state, busy = self._state, self._veil is not None
-        self._tray.show(view(state, __version__, busy=busy))
+            if state is not None:
+                self._shown = state.get("icon") is not False
+            shown = self._shown
+        self._tray.show(replace(view(state, __version__, busy=busy), shown=shown))
 
     def click(self, item: str) -> None:
         """Do what a line of the menu says. May be called from any thread."""

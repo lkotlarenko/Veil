@@ -124,6 +124,10 @@ def open_socket(host: str, port: int) -> socket.socket:
     return listener
 
 
+class PortTakenError(Problem):
+    """Another program is using the port."""
+
+
 def _resolve(ready: asyncio.Future[None]) -> None:
     if not ready.done():
         ready.set_result(None)
@@ -166,6 +170,10 @@ class WebServer(uvicorn.Server):
         self._welcoming: set[asyncio.Task[bool]] = set()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._stopped = asyncio.Event()
+        # After a move, the old port goes on for a while, so that open pages find the new one.
+        self.old_port = 0
+        self._old: tuple[socket.socket, asyncio.Task[None], asyncio.TimerHandle] | None = None
+        self._closing: asyncio.Task[None] | None = None
 
     # --- Start and stop ---
 
@@ -217,6 +225,7 @@ class WebServer(uvicorn.Server):
                 self._loop.call_soon_threadsafe(self._stopped.set)
 
     async def shutdown(self, sockets: list[socket.socket] | None = None) -> None:
+        await self._leave_old_port()
         await self._stop_listening()
         self.before_stop()
         for task in self._welcoming:
@@ -236,15 +245,51 @@ class WebServer(uvicorn.Server):
 
     # --- Another address ---
 
-    def listen_on(self, host: str) -> None:
-        """Move to another address on the same port. Called from a worker thread."""
+    def listen_on(self, host: str, port: int = 0, keep_old: float = 0.0) -> None:
+        """Move to another address or port. Called from a worker thread.
+
+        For ``keep_old`` seconds, the old port also stays open.
+        """
         if self._loop is None:
             raise Problem("Veil is still starting. Please try again.", status=503)
-        asyncio.run_coroutine_threadsafe(self._move(host), self._loop).result(10)
+        port = port or self.port
+        move = self._move(host) if port == self.port else self._move_to_port(host, port, keep_old)
+        asyncio.run_coroutine_threadsafe(move, self._loop).result(10)
+
+    async def _move_to_port(self, host: str, port: int, keep_old: float) -> None:
+        assert self._loop is not None and self._accepting is not None  # noqa: S101 - set in startup
+        if port == self.old_port:
+            await self._leave_old_port()
+        try:
+            listener = open_socket(host, port)  # Only then the old one is given up.
+        except (OSError, OverflowError) as exc:
+            log.debug("Could not listen on port %s: %s", port, exc)
+            raise PortTakenError(f"Another program is using {port}.") from exc
+        await self._leave_old_port()
+
+        def leave() -> None:
+            assert self._loop is not None  # noqa: S101
+            self._closing = self._loop.create_task(self._leave_old_port())
+
+        self._old = self._listener, self._accepting, self._loop.call_later(keep_old, leave)
+        self.old_port = self.port
+        self.host, self.port, self._listener = host, port, listener
+        self._accepting = self._loop.create_task(self._accept(listener))
+
+    async def _leave_old_port(self) -> None:
+        if self._old is None:
+            return
+        (listener, accepting, timer), self._old = self._old, None
+        self.old_port = 0
+        timer.cancel()
+        accepting.cancel()
+        await asyncio.wait([accepting])
+        listener.close()
 
     async def _move(self, host: str) -> None:
         if host == self.host:
             return
+        await self._leave_old_port()
         assert self._loop is not None  # noqa: S101 - set in startup
         # The old address must be free first, because one contains the other.
         await self._stop_listening()

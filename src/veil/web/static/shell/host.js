@@ -54,6 +54,10 @@ import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
 export function createHost(addon, root, shell) {
   const base = `/api/addons/${addon.id}/`;
   let prompts = 0;
+  /** What ends together with the page. @type {(() => void)[]} */
+  const stops = [];
+  /** @type {typeof onNews} */
+  const follow = (kind, handler) => { const stop = onNews(kind, handler); stops.push(stop); return stop; };
   const host = {
     addon, root,
     /** Ask the own routes. With ``data`` it is a change. @param {string} path @param {Record<string, unknown>} [data] @returns {Promise<any>} */
@@ -69,7 +73,9 @@ export function createHost(addon, root, shell) {
     /** Send a part of a file to an own route. @param {string} path @param {Record<string, string>} query @param {Blob} part @param {(done: number) => void} progress @param {AbortSignal} signal @returns {Promise<any>} */
     upload: (path, query, part, progress, signal) => upload(host.url(path, query), part, progress, signal),
     /** Learn that something changed on the server, perhaps because of another device. @param {() => void} handler */
-    onChange: handler => { onNews(`addon:${addon.id}`, handler); onNews('missed', handler); },
+    onChange: handler => { follow(`addon:${addon.id}`, handler); follow('missed', handler); },
+    /** The addon was switched off: hear nothing any more. */
+    end: () => { stops.forEach(stop => stop()); },
     /** The address of an own route, for pictures and downloads. @param {string} path @param {Record<string, string>} [query] */
     url: (path, query = {}) => `${base}${path}${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ''}`,
     /** Change the part of the address behind the name of the addon. @param {string} path */
@@ -116,7 +122,7 @@ export function createHost(addon, root, shell) {
     watchJob: (job, changed) => {
       noteJob(job);
       if (!changed) return () => {};
-      const stop = onNews(`job:${job.id}`, changed);
+      const stop = follow(`job:${job.id}`, changed);
       queueMicrotask(() => changed(jobs.get(job.id) || job)); // It may be further already.
       return stop;
     },

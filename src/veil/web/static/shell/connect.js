@@ -9,7 +9,7 @@ import { choiceField, switchField } from '../kit/form.js';
 import { prefs, setPrefs } from '../kit/prefs.js';
 import { onNews } from '../kit/events.js';
 
-/** @typedef {{ enabled: boolean, can_change: boolean, address: string }} Network */
+/** @typedef {{ enabled: boolean, can_change: boolean, address: string, port: number, usual_port: number, can_change_port: boolean }} Network */
 /** @typedef {'iphone' | 'android' | 'windows' | 'mac' | 'other'} Device */
 
 /** @param {string} agent of a browser */

@@ -80,7 +80,13 @@ def post_dismiss_notice(exchange: Exchange) -> dict[str, Any]:
 
 
 def get_startup(exchange: Exchange) -> dict[str, Any]:
-    return {"state": exchange.app.background.state()}
+    app = exchange.app
+    return {"state": app.background.state(), "icon": app.options.icon if app.has_icon else None}
+
+
+def post_icon(exchange: Exchange) -> dict[str, Any]:
+    exchange.app.show_icon(_switch(exchange))
+    return get_startup(exchange)
 
 
 def post_startup(exchange: Exchange) -> dict[str, Any]:
@@ -124,6 +130,7 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("POST", "/api/update/dismiss", post_dismiss_notice),
     Endpoint("GET", "/api/startup", get_startup),
     Endpoint("POST", "/api/startup", post_startup),
+    Endpoint("POST", "/api/icon", post_icon),
     Endpoint("POST", "/api/quit", post_quit),
     Endpoint("POST", "/api/restart", post_restart),
     Endpoint("POST", "/api/uninstall", post_uninstall),

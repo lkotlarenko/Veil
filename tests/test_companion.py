@@ -17,6 +17,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -26,6 +27,7 @@ import pytest
 from tests.helpers import PASSWORD, Browser, wait_for
 from veil.core.errors import Problem
 from veil.core.folders import Folders
+from veil.core.start_options import StartOptions
 from veil.core.startup import own_command
 from veil.desktop import logo
 from veil.desktop.companion import RESTART, Companion
@@ -223,8 +225,9 @@ class FakeApp:
         self.owner = SimpleNamespace(is_set=has_password)
         self.server = SimpleNamespace(port=8766, stop=lambda: self.done.append("stop"))
         self.network = SimpleNamespace(
-            public=lambda: {"enabled": self.on, "can_change": True}, switch=self._switch
+            public=lambda: {"enabled": self.on, "can_change": True}, switch=self._switch, usual_port=8765
         )
+        self.options, self.has_icon = StartOptions(), False
         self.updates = SimpleNamespace(
             public=lambda: {"version": "0.16.0", "state": "current", "newest": "", "installed": True}
         )
@@ -248,7 +251,7 @@ def talk(app: FakeApp, *messages: dict[str, Any]) -> tuple[list[dict[str, Any]],
     """Send messages to Veil. Return its answers and the pages it opened."""
     told, opened = io.BytesIO(), list[str]()
     asked = io.BytesIO(b"".join(json.dumps(message).encode() + b"\n" for message in messages))
-    Control(asked, told).serve(app, 8765, opened.append)  # type: ignore[arg-type]
+    Control(asked, told).serve(app, opened.append)  # type: ignore[arg-type]
     wait_for(lambda: "stop" in app.done)
     return [json.loads(line) for line in told.getvalue().splitlines()], opened
 
@@ -390,6 +393,20 @@ def test_the_linux_icon_speaks_to_the_desktop(bus: str) -> None:
             click(next(number for label, number in shown.items() if "Running" in label))
             time.sleep(0.1)
             assert clicked == ["stop", "open"], "a line with only information does nothing"
+
+            # A hidden icon leaves the desktop completely, and comes back.
+            def is_there() -> bool:
+                call = message_bus.NameHasOwner(name)
+                return bool(desktop.send_and_get_reply(call, timeout=5).body[0])
+
+            assert is_there()
+            tray.show(replace(view(RUNNING, "0.16.0"), shown=False))
+            wait_for(lambda: not is_there())
+            tray.show(view(RUNNING, "0.16.0"))
+            message = desktop.receive(timeout=5)
+            while message.header.fields.get(HeaderFields.member) != "RegisterStatusNotifierItem":
+                message = desktop.receive(timeout=5)
+            assert message.body[0] != name
     finally:
         tray.stop()
         thread.join(5)
@@ -404,6 +421,7 @@ def test_the_icon_of_this_system_appears_changes_and_ends(monkeypatch: pytest.Mo
     """In its own process, because an icon needs the main thread."""
     code = """
 import threading, time
+from dataclasses import replace
 from tests.test_companion import RUNNING
 from veil.desktop.menu import view
 from veil.desktop.tray import tray_for_this_system
@@ -412,6 +430,9 @@ def play():
     time.sleep(1)
     for update in ("current", "available", "current"):
         tray.show(view({**RUNNING, "update": update, "newest": "0.17.0"}, "0.16.0"))
+        time.sleep(0.2)
+    for shown in (False, False, True, False):
+        tray.show(replace(view(RUNNING, "0.16.0"), shown=shown))
         time.sleep(0.2)
     tray.stop()
 threading.Thread(target=play).start()

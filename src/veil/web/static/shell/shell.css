@@ -49,7 +49,8 @@
   .login-card .logo { width: var(--space-7); height: var(--space-7); }
   .login-card .button.primary { width: 100%; }
 
-  .settings { display: grid; gap: var(--space-5); max-width: 46rem; }
+  .settings, .settings-part { display: grid; gap: var(--space-5); max-width: 46rem; }
+  .settings-part > *, .settings > * { min-width: 0; }
   .settings .card { display: grid; gap: var(--space-4); }
   .settings .card > * { max-width: 100%; min-width: 0; }
   .code { font-family: var(--font-mono); font-size: var(--text-code); font-weight: var(--weight-strong); letter-spacing: 0.12em; line-height: 1.1; white-space: nowrap; }

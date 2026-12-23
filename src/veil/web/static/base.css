@@ -100,8 +100,9 @@
   .stack-none { gap: 0; }
   .folder:hover { background: var(--surface-hover); }
   .choice { display: flex; flex-wrap: wrap; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-1); background: var(--surface-sunken); width: fit-content; max-width: 100%; }
-  .choice > button { min-height: var(--tap); padding: var(--space-1) var(--space-4); border: var(--hairline) solid transparent; border-radius: var(--radius-1); background: transparent; color: var(--text-soft); font-weight: var(--weight-medium); }
-  .choice > button:hover { color: var(--text); }
+  .choice > button, .choice > a { min-height: var(--tap); padding: var(--space-1) var(--space-4); border: var(--hairline) solid transparent; border-radius: var(--radius-1); background: transparent; color: var(--text-soft); font-weight: var(--weight-medium); }
+  .choice > a { display: inline-flex; align-items: center; text-decoration: none; }
+  .choice > :is(button, a):hover { color: var(--text); }
   .choice > [aria-pressed="true"], .choice > [aria-current="page"] { background: var(--surface-raised); border-color: var(--line-strong); color: var(--text); }
 
   .field.wide { max-width: none; }

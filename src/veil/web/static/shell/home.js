@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The homepage. Every card comes from the list of addons.
 
+import { emptyState } from '../kit/dialog.js';
 import { button, h, icon } from '../kit/dom.js';
 import { offerCertificateGuide, openConnect } from './connect.js';
 
@@ -33,7 +34,8 @@ export function homePage(addons, categories, network, refresh) {
         h('button', { type: 'button', class: `pill ${network.enabled ? 'on' : ''}`, on: { click: open } }, icon(network.enabled ? 'wifi' : 'monitor'), network.enabled ? 'Open to your Wi-Fi' : 'Only on this computer'),
         connect)),
     offerCertificateGuide(),
-    groups.map(group => h('section', { class: 'group', 'aria-label': group.name || 'Addons' }, group.name && h('h2', {}, group.name),
+    !addons.length && emptyState({ icon: 'blocks', title: 'All addons are switched off', text: 'Choose in the settings what you would like to use.', action: { label: 'Choose addons', run: () => { location.hash = '#/settings/addons'; } } }),
+    groups.filter(group => group.items.length).map(group => h('section', { class: 'group', 'aria-label': group.name || 'Addons' }, group.name && h('h2', {}, group.name),
       h('div', { class: 'cards' }, group.items.map(card)))));
   /** @type {HTMLElement | null} */ (page.querySelector('.addon-card'))?.setAttribute('data-first', '');
   return page;

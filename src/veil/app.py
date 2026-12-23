@@ -10,6 +10,7 @@ import socket
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,7 @@ from veil.core.folders import Folders
 from veil.core.jobs import JobEngine
 from veil.core.picker import FolderPicker
 from veil.core.settings import Setting, Settings
+from veil.core.start_options import DEFAULT_PORT, StartOptions, check_port
 from veil.core.startup import BackgroundService
 from veil.core.updates import Updates
 from veil.core.versions import Versions
@@ -48,7 +50,7 @@ from veil.security.tls import CertificateManager
 from veil.security.trusted_keys import TRUSTED_KEYS, TrustedKey
 from veil.web import account, system, upkeep
 from veil.web.guard import Guard
-from veil.web.server import WebServer
+from veil.web.server import PortTakenError, WebServer, open_socket
 
 log = logging.getLogger("veil")
 
@@ -71,6 +73,8 @@ SETTINGS = (
 )
 LOOPBACK, EVERYWHERE = "127.0.0.1", "0.0.0.0"  # noqa: S104 - used only after an opt-in
 SETUP_LINK_PAUSE = 5.0
+KEEP_OLD_PORT = 600.0  # Seconds in which the old address still leads to the new one.
+OTHER_PORTS = 20
 _NAME = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 
 
@@ -88,6 +92,7 @@ class Network:
         self._lock = threading.Lock()
         # An address from the command line wins over the switch.
         self.fixed_host = ""
+        self.fixed_port = False
 
     @property
     def allowed(self) -> bool:
@@ -116,6 +121,45 @@ class Network:
         self._app.events.wake_all()
         self._app.changed()
 
+    # --- The port ---
+
+    @property
+    def usual_port(self) -> int:
+        """The port that Veil wants. If another program has it, Veil uses a different one."""
+        return self._app.server.port if self.fixed_port else self._app.options.usual_port
+
+    def use_port(self, port: object) -> None:
+        """Move Veil to another port, now and for later starts."""
+        with self._lock:
+            if self.fixed_port or self.fixed_host:
+                raise Problem("This was chosen when Veil was started and cannot be changed here.")
+            wanted, before = check_port(port), self._app.options
+            self._app.options = before.write(
+                self._app.folders.data, port=0 if wanted == DEFAULT_PORT else wanted
+            )
+            try:
+                self._app.server.listen_on(self.host, wanted, KEEP_OLD_PORT)
+            except PortTakenError as exc:
+                self._app.options = before.write(self._app.folders.data)
+                free = self._free_port(wanted)
+                raise Problem(f"{exc} {f'{free} is free.' if free else ''}".strip(), status=409) from None
+            except Exception:
+                self._app.options = before.write(self._app.folders.data)
+                raise
+            self._app.pairing.cancel()
+        self._app.events.publish("moved", {"port": self._app.server.port})
+        self._app.changed()
+
+    def _free_port(self, taken: int) -> int:
+        for port in range(taken + 1, taken + 1 + OTHER_PORTS):
+            try:
+                check_port(port)
+                open_socket(self.host, port).close()
+            except (Problem, OSError):
+                continue
+            return port
+        return 0
+
     def links(self) -> list[str]:
         """Return where other devices can open Veil, the most likely address first."""
         if not self.allowed:
@@ -130,6 +174,9 @@ class Network:
             "enabled": self.allowed,
             "can_change": not self.fixed_host,
             "address": links[0] if links else "",
+            "port": self._app.server.port,
+            "usual_port": self.usual_port,
+            "can_change_port": not (self.fixed_port or self.fixed_host),
         }
 
 
@@ -155,6 +202,8 @@ class Application:
         installed Veil.
         """
         self.folders = folders.create()
+        self.options = StartOptions.read(folders.data)
+        self.has_icon = False  # Whether a program with an icon next to the clock started Veil.
         # Whoever wants to know when the network, an update or the start at login changes.
         self.listeners: list[Callable[[], None]] = []
         # What to do after Veil has ended: start the newest version, or remove Veil.
@@ -191,7 +240,7 @@ class Application:
         self.limiter = LoginLimiter()
         self.pairing = PairingStore()
         self.background = background or BackgroundService(None, [])
-        self.sessions = SessionStore(self.addons.new_state)
+        self.sessions = SessionStore[dict[str, Any]](dict)
         self.network = Network(self)
         self.event_streams = 0
         self._open_browser = open_browser
@@ -204,15 +253,36 @@ class Application:
     def listen(self, port: int, host: str = "", names: Sequence[str] = ()) -> WebServer:
         """Open the port. ``host`` is only for people who chose an address themselves."""
         self.network.fixed_host = host
-        endpoints = [*system.ENDPOINTS, *account.ENDPOINTS, *upkeep.ENDPOINTS, *system.addon_endpoints(self)]
-        self.server = WebServer(Guard(self, endpoints), self.tls, self.network.host, port)
+        own = [*system.ENDPOINTS, *account.ENDPOINTS, *upkeep.ENDPOINTS]
+        guard = Guard(self, [*own, *system.addon_endpoints(self)])
+        self.server = WebServer(guard, self.tls, self.network.host, port)
         try:
-            self.policy = RequestPolicy.build(self.server.port, names, self._is_own_name)
+            self._policy = RequestPolicy.build(self.server.port, names, self._is_own_name)
         except BaseException:
             self.server.close()
             raise
+
+        def addons_changed() -> None:
+            guard.use([*own, *system.addon_endpoints(self)])
+            self.events.publish("addons", {})
+
+        self.addons.on_change = addons_changed
         self.server.before_stop = self.events.close
         return self.server
+
+    @property
+    def policy(self) -> RequestPolicy:
+        return replace(self._policy, port=self.server.port)
+
+    @property
+    def old_policy(self) -> RequestPolicy | None:
+        """What belongs to the address that Veil just left, as long as it still answers there."""
+        old = self.server.old_port
+        return replace(self._policy, port=old) if old else None
+
+    def show_icon(self, shown: bool) -> None:
+        self.options = self.options.write(self.folders.data, icon=shown)
+        self.changed()
 
     def _is_own_name(self, name: str) -> bool:
         """Names that only count together with a valid certificate."""

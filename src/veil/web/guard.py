@@ -67,15 +67,20 @@ class Guard:
 
     def __init__(self, app: Application, endpoints: Sequence[Endpoint]) -> None:
         self._app = app
-        self._pages = {addon.id: addon.ui() for addon in app.addons.addons.values()}
         self._threads = anyio.CapacityLimiter(MAX_THREADS)
+        self._cookie_port = 0
+        self.use(endpoints)
+
+    def use(self, endpoints: Sequence[Endpoint]) -> None:
+        """Answer at these addresses from now on. They change when an addon is switched on or off."""
+        paths = [(endpoint.method, endpoint.path) for endpoint in endpoints]
+        if len(set(paths)) != len(paths):
+            raise ValueError("Two routes have the same address.")
+        self._pages = {addon.id: addon.ui() for addon in self._app.addons.addons.values()}
         self._routes = [
             (Route(endpoint.path, lambda request: Response(), methods=[endpoint.method]), endpoint)
             for endpoint in endpoints
         ]
-        paths = [(endpoint.method, endpoint.path) for endpoint in endpoints]
-        if len(set(paths)) != len(paths):
-            raise ValueError("Two routes have the same address.")
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -119,8 +124,10 @@ class Guard:
 
     def _cookie_name(self, secure: bool) -> str:
         # Cookies ignore the port, so two Veils on one computer need two names. The prefix
-        # makes the browser refuse a cookie that was not set over HTTPS by this address.
-        return f"{'__Host-' if secure else ''}veil_session_{self._app.policy.port}"
+        # makes the browser refuse a cookie that was not set over HTTPS by this address. The name
+        # stays when Veil moves to another port, so nobody has to log in again.
+        self._cookie_port = self._cookie_port or self._app.server.port
+        return f"{'__Host-' if secure else ''}veil_session_{self._cookie_port}"
 
     def _protect(self, headers: MutableHeaders, exchange: Exchange) -> None:
         for name, value in PROTECTION.items():
@@ -167,7 +174,9 @@ class Guard:
         here = is_loopback(exchange.address) and is_loopback(local)
         # Someone who typed the address without https:// is only sent to the encrypted one.
         encrypted = exchange.secure or not here
-        if len(hosts) != 1 or not app.policy.allows_host(hosts[0], local, secure=encrypted):
+        old = app.old_policy
+        moved = len(hosts) == 1 and old is not None and old.allows_host(hosts[0], local, secure=encrypted)
+        if not moved and (len(hosts) != 1 or not app.policy.allows_host(hosts[0], local, secure=encrypted)):
             raise Problem("This address does not belong to Veil.", status=403, code="wrong_host")
         if not here and not app.network.allowed:
             raise Problem("Network access is switched off.", status=403, code="network_off")
@@ -184,6 +193,10 @@ class Guard:
             if exchange.method != "GET":
                 raise Problem("Not found.", status=404)
             query = request.scope["query_string"].decode("ascii", "replace")
+            if moved and exchange.path == "/":
+                scheme, name = "https" if exchange.secure else "http", hosts[0].rpartition(":")[0]
+                address = f"{scheme}://{name}:{app.server.port}/"
+                return Response(status_code=307, headers={"location": address, "cache-control": "no-store"})
             return page_response(exchange.path, query, self._pages)
         return await self._answer_api(request, exchange)
 

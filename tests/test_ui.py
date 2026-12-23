@@ -84,8 +84,12 @@ def test_every_screen_is_readable_and_easy_to_touch(
     check("manage sources")
     page.get_by_role("button", name="Close").click()
     page.get_by_role("link", name="Settings").click()
-    expect(page.get_by_text("Logged in now")).to_be_visible()
-    check("settings")
+    for part, text in (("Program", "Run Veil automatically"), ("Addons", "Helper programs"),
+                       ("Appearance", "Blur pictures"), ("Security", "Logged in now")):  # fmt: skip
+        page.get_by_role("link", name=part, exact=True).click()
+        expect(page.get_by_text(text).first).to_be_visible()
+        page.evaluate("document.querySelectorAll('details').forEach(item => { item.open = true; })")
+        check(f"settings: {part}")
 
 
 def test_an_idle_page_asks_for_nothing(open_page: OpenPage) -> None:
@@ -701,9 +705,11 @@ def test_settings_are_changed_with_clicks(open_page: OpenPage, filled: Applicati
     page.get_by_text("Run Veil automatically in the background").click()
     expect(page.get_by_text("Veil only runs after you open it.")).to_be_visible()
     assert not list((tmp_path / "agents").iterdir())
+    page.get_by_role("link", name="Appearance").click()
     page.get_by_role("button", name="Dark").click()
     page.reload()
     expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    page.get_by_role("link", name="Security").click()
     page.get_by_role("button", name="Change password").click()
     page.get_by_label("Current password").fill(PASSWORD)
     page.get_by_label("New password", exact=True).fill("a brand new password")
@@ -711,6 +717,7 @@ def test_settings_are_changed_with_clicks(open_page: OpenPage, filled: Applicati
     page.get_by_role("dialog").get_by_role("button", name="Change password").click()
     expect(page.get_by_role("dialog")).to_have_count(0)
     assert filled.owner.verify("a brand new password")
+    page.get_by_role("link", name="Program").click()
     page.get_by_role("button", name="Quit Veil").click()
     page.get_by_role("button", name="Quit", exact=True).click()
     expect(page.get_by_text("Veil has ended")).to_be_visible()
@@ -729,7 +736,7 @@ def test_a_program_is_set_up_with_one_click(
     )
     monkeypatch.setattr(filled.binaries, "_packages", {"demo": demo})
     web.pages["programs.example"] = Answer(body=b"3xample")
-    page = open_page("#/settings")
+    page = open_page("#/settings/addons")
     section = page.locator("section", has=page.get_by_role("heading", name="Helper programs"))
     expect(section).to_contain_text("Not set up")
     section.get_by_role("button", name="Set up").click()
@@ -868,11 +875,13 @@ def test_veil_can_be_used_with_a_gamepad_alone(chromium: Any, filled: Applicatio
         # Settings: every section can be reached, and the theme changed.
         pad.press("START")
         expect(page.get_by_role("heading", name="Settings")).to_be_visible()
-        expect(page.get_by_text("Logged in now")).to_be_visible()
-        pad.go_to("Like this device", ("DOWN",))
-        pad.go_to("Dark", ("RIGHT",))
+        pad.go_to("Appearance", ("RIGHT",))
+        pad.press("A")
+        pad.walk_to("Dark")
         pad.press("A")
         expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+        pad.walk_to("Program")
+        pad.press("A")
         pad.go_to("Quit Veil", ("DOWN",))
         pad.go_to("Source code", ("DOWN",))
         pad.press("B")
@@ -883,7 +892,7 @@ def test_veil_can_be_used_with_a_gamepad_alone(chromium: Any, filled: Applicatio
 
 
 def test_the_on_screen_keyboard_can_be_used_by_touch(open_page: OpenPage) -> None:
-    page = open_page("#/settings", **PHONE)
+    page = open_page("#/settings/appearance", **PHONE)
     page.get_by_role("group", name="On-screen keyboard").get_by_role("button", name="Always").tap()
     page.get_by_role("link", name="Gallery").first.tap()
     page.get_by_role("searchbox").tap()

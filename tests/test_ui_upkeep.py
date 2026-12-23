@@ -112,7 +112,7 @@ def test_ytdlp_can_be_renewed_and_put_back(
     monkeypatch.setattr(filled.binaries._signed["yt-dlp"], "_keys", github.signer.keys)
     github.ytdlp("2099.01.02", 3, b"first")
     filled.binaries.look("yt-dlp")
-    page = open_page("#/settings")
+    page = open_page("#/settings/addons")
     row = page.locator("li", has=page.locator("strong", has_text="yt-dlp"))
     row.get_by_role("button", name="Set up").click()
     expect(row).to_contain_text("yt-dlp 2099.01.02")

@@ -10,12 +10,13 @@ import { startPrompts } from '../input/prompts.js';
 import { api, onLoginNeeded } from '../kit/api.js';
 import { closeAll, currentScope, emptyState, showLoading } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
-import { applyPrefs, prefs, setPrefs } from '../kit/prefs.js';
-import { startEvents } from '../kit/events.js';
+import { applyPrefs, prefs, reloadPrefs, setPrefs } from '../kit/prefs.js';
+import { onNews, startEvents } from '../kit/events.js';
 import { homePage } from './home.js';
 import { createHost } from './host.js';
 import { jobsButton } from './jobs.js';
 import { ensureSession } from './login.js';
+import { followMoves, takeAlong } from './moving.js';
 import { settingsPage } from './settings.js';
 import { updateNotice } from './upkeep.js';
 
@@ -25,14 +26,11 @@ import { updateNotice } from './upkeep.js';
 const MAX_BAR_ADDONS = 3; // With home, tasks and settings, more do not fit on a small phone.
 
 const main = h('main', { id: 'main', tabIndex: -1, data: { region: 'main' } });
-/** @type {AddonInfo[]} */
-let addons = [];
-/** @type {Record<string, string>} */
-let categories = {};
+/** @type {import('./settings-addons.js').AddonList} */
+let list = { version: '', categories: {}, addons: [], all: [] };
 /** Files on their way to the page of an addon. @type {Map<string, import('../components/send-to.js').InputFile[]>} */
 const incoming = new Map();
-let version = '';
-/** Pages stay in memory, so that switching is instant. @type {Map<string, { root: HTMLElement, page: import('./host.js').Page, scroll: number }>} */
+/** Pages stay in memory, so that switching is instant. @type {Map<string, { root: HTMLElement, page: import('./host.js').Page, end: () => void, scroll: number }>} */
 const pages = new Map();
 /** The files of addons that are being loaded. @type {Map<string, Promise<{ default: import('./host.js').StartPage }>>} */
 const loading = new Map();
@@ -43,19 +41,29 @@ let turn = 0;
 let settling = false;
 /** @type {() => void} */
 let leave = () => {};
-/** @type {(path: string) => void} */
-let openSetting = () => {};
+/** @type {ReturnType<typeof settingsPage> | null} */
+let settings = null;
 
 /** @param {string} id @param {string} name @param {string} iconName @param {string} [extra] */
 function navLink(id, name, iconName, extra = '') {
   return h('a', { class: `nav-item ${extra}`, href: `#/${id}`, data: { place: id } }, icon(iconName), h('span', {}, name));
 }
 
+/** The addons in the navigation. They change when one is switched on or off. */
+function addonLinks() {
+  return list.addons.filter(addon => addon.has_page).map((addon, index) => navLink(addon.id, addon.name, addon.icon, index < MAX_BAR_ADDONS ? '' : 'desktop'));
+}
+
+function markPlace() {
+  for (const link of document.querySelectorAll('.nav-item[data-place]')) {
+    if (/** @type {HTMLElement} */ (link).dataset.place === current) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+  }
+}
+
 function drawShell() {
-  const withPage = addons.filter(addon => addon.has_page);
   const rail = h('nav', { class: 'rail', 'aria-label': 'Main', data: { region: 'nav' } },
     navLink('', 'Home', 'house'),
-    withPage.map((addon, index) => navLink(addon.id, addon.name, addon.icon, index < MAX_BAR_ADDONS ? '' : 'desktop')),
+    addonLinks(),
     h('div', { class: 'rail-end' }, jobsButton(), navLink('settings', 'Settings', 'settings'),
       h('button', { type: 'button', class: 'nav-item desktop', 'aria-label': 'Show or hide names', title: 'Show or hide names', on: { click: () => setPrefs({ wideRail: !prefs.wideRail }) } }, icon('panel-left'))));
   document.body.prepend(h('a', { class: 'button primary skip', href: '#main', on: { click: (/** @type {Event} */ event) => { event.preventDefault(); main.focus(); } } }, 'Skip to the page'),
@@ -80,25 +88,21 @@ async function show() {
     current = id;
     settling = true;
   }
-  for (const link of document.querySelectorAll('.nav-item[data-place]')) {
-    if (/** @type {HTMLElement} */ (link).dataset.place === id) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
-  }
-  const addon = addons.find(item => item.id === id && item.has_page);
+  markPlace();
+  const addon = list.addons.find(item => item.id === id && item.has_page);
   document.title = addon ? `${addon.name} – Veil` : id === 'settings' ? 'Settings – Veil' : 'Veil';
   main.toggleAttribute('data-wide', !!addon);
   try {
     if (addon) await showAddon(addon, path, mine);
     else if (id === 'settings') {
       if (isNew) {
-        const page = settingsPage(addons, version, changed => {
-          const open = pages.get(changed.id)?.page;
-          if (open?.settingsChanged) open.settingsChanged(); else pages.delete(changed.id);
-        });
-        leave = page.stop;
-        openSetting = page.show;
-        fill(main, page.element);
+        settings = settingsPage(() => list, { changed: settingsChanged, use: useAddons });
+        leave = () => { settings?.stop(); settings = null; };
+        fill(main, settings.element);
       }
-      if (path) { settling = false; openSetting(path); return; }
+      settings?.show(path);
+      // Links from outside lead to one place, which takes the focus itself.
+      if (['updates', 'connect', 'uninstall'].includes(path)) { settling = false; return; }
     } else if (isNew) await showHome();
   } catch (error) {
     if (mine === turn) fill(main, emptyState({ icon: 'triangle-exclamation-point', title: 'This page could not be opened', text: explain(error), action: { label: 'Try again', run: () => { pages.delete(id); fill(main); void show(); } } }));
@@ -119,11 +123,42 @@ async function show() {
 async function showHome() {
   const [network, update] = await Promise.all([api('/api/network'), api('/api/update')]);
   if (current) return;
-  fill(main, updateNotice(update), homePage(addons.filter(addon => addon.has_page), categories, network, () => { void showHome(); }));
+  fill(main, updateNotice(update), homePage(list.addons.filter(addon => addon.has_page), list.categories, network, () => { void showHome(); }));
+}
+
+/** @param {string} id */
+function closePage(id) {
+  const entry = pages.get(id);
+  entry?.page.hide?.();
+  entry?.end();
+  pages.delete(id);
+}
+
+/** @param {AddonInfo} addon */
+function settingsChanged(addon) {
+  const open = pages.get(addon.id)?.page;
+  if (open?.settingsChanged) open.settingsChanged(); else closePage(addon.id);
+}
+
+/** An addon was switched on or off, here or on another device. @param {import('./settings-addons.js').AddonList} next */
+function useAddons(next) {
+  const before = list.addons.map(addon => addon.id).join();
+  // Pages that are open keep their addon, with the settings that they know.
+  next.addons = next.addons.map(addon => { const known = list.addons.find(item => item.id === addon.id); return known ? Object.assign(known, addon) : addon; });
+  list = next;
+  if (before === next.addons.map(addon => addon.id).join()) return;
+  for (const id of [...pages.keys()]) if (!next.addons.some(addon => addon.id === id)) closePage(id);
+  const rail = document.querySelector('.rail');
+  rail?.querySelectorAll('.nav-item[data-place]').forEach(link => { if (!['', 'settings'].includes(/** @type {HTMLElement} */ (link).dataset.place || '')) link.remove(); });
+  rail?.querySelector('.nav-item')?.after(...addonLinks());
+  markPlace();
+  if (current === 'settings') settings?.refresh();
+  else if (!current) void showHome();
+  else if (!next.addons.some(addon => addon.id === current)) location.hash = '#/';
 }
 
 const shell = {
-  addons: () => addons,
+  addons: () => list.addons,
   /** @param {string} id @param {import('../components/send-to.js').InputFile[]} files */
   open: (id, files) => { incoming.set(id, files); if (current === id) void show(); else location.hash = `#/${id}`; },
 };
@@ -136,7 +171,8 @@ async function showAddon(addon, path, mine) {
     const module = await loadAddon(addon);
     if (mine !== turn) return; // The newer address waits for the same files, and shows them.
     const root = h('div', { class: `addon addon-${addon.id}` });
-    entry = { root, page: module.default(createHost(addon, root, shell)), scroll: 0 };
+    const host = createHost(addon, root, shell);
+    entry = { root, page: module.default(host), end: host.end, scroll: 0 };
     pages.set(addon.id, entry);
   }
   if (entry.root.parentElement !== main) fill(main, entry.root);
@@ -150,7 +186,7 @@ async function showAddon(addon, path, mine) {
 function loadAddon(addon) {
   const known = loading.get(addon.id);
   if (known) return known;
-  const files = (addon.has_style ? loadStyle(`/addons/${addon.id}/style.css?v=${version}`) : Promise.resolve())
+  const files = (addon.has_style ? loadStyle(`/addons/${addon.id}/style.css?v=${list.version}`) : Promise.resolve())
     .then(() => import(`/addons/${addon.id}/index.js`)).finally(() => { loading.delete(addon.id); });
   loading.set(addon.id, files);
   return files;
@@ -166,7 +202,7 @@ function loadStyle(href) {
 
 /** @param {number} step */
 function switchTab(step) {
-  const places = ['', ...addons.filter(addon => addon.has_page).map(addon => addon.id), 'settings'];
+  const places = ['', ...list.addons.filter(addon => addon.has_page).map(addon => addon.id), 'settings'];
   const index = places.indexOf(current);
   location.hash = `#/${places[(index + step + places.length) % places.length]}`;
 }
@@ -182,13 +218,15 @@ async function start() {
     switchTab,
     menu: () => { location.hash = '#/settings'; },
     back: () => {
-      if (route().path) location.hash = `#/${current}`;
+      if (current === 'settings') location.hash = '#/';
+      else if (route().path) location.hash = `#/${current}`;
       else if (current) location.hash = '#/';
     },
   });
   try {
     await ensureSession();
-    ({ addons, categories, version } = await api('/api/addons'));
+    if (await takeAlong()) reloadPrefs();
+    list = await api('/api/addons');
   } catch (error) {
     fill(document.body, h('div', { class: 'empty' }, icon('triangle-exclamation-point'), h('h1', {}, 'Veil does not answer'), h('p', { class: 'soft' }, explain(error)),
       button({ label: 'Try again', kind: 'primary', first: true, onClick: () => location.reload() })));
@@ -196,6 +234,10 @@ async function start() {
   }
   drawShell();
   startEvents();
+  followMoves();
+  const refresh = () => { api('/api/addons').then(useAddons).catch(() => {}); };
+  onNews('addons', refresh);
+  onNews('missed', refresh);
   addEventListener('hashchange', () => { void show(); });
   await show();
 }

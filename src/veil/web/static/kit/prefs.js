@@ -31,6 +31,9 @@ function load() {
 /** @type {Readonly<Prefs>} */
 export const prefs = load();
 
+/** Read the preferences again, after something else wrote them. */
+export function reloadPrefs() { Object.assign(prefs, load()); applyPrefs(); }
+
 /** @param {Partial<Prefs>} changes */
 export function setPrefs(changes) {
   Object.assign(prefs, changes);

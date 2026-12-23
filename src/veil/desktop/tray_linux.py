@@ -69,17 +69,30 @@ class LinuxTray:
         self._pictures: dict[bool, list[tuple[int, int, bytes]]] = {}
         self._revision = 1
         self._stopped = threading.Event()
+        self._changed = threading.Event()  # The icon has to appear, to disappear or to end.
         self._sending = threading.Lock()
         self._bus: DBusConnection | None = None
 
     # --- Life ---
 
     def run(self) -> None:
+        while not self._stopped.is_set():
+            self._changed.clear()
+            if self._view.shown and not self._stopped.is_set():
+                self._stay()
+            self._changed.wait()
+
+    @property
+    def _wanted(self) -> bool:
+        return self._view.shown and not self._stopped.is_set()
+
+    def _stay(self) -> None:
+        """Be on the desktop until the icon is hidden, Veil ends or the desktop is gone."""
         try:
-            self._bus = open_dbus_connection(bus_address())
+            bus = open_dbus_connection(bus_address())
         except (OSError, ValueError, KeyError, RuntimeError):
-            self._stopped.wait()  # Veil works without an icon too.
-            return
+            return  # Veil works without an icon too.
+        self._bus = bus
         rule = MatchRule(
             type="signal",
             interface=message_bus.interface,
@@ -90,25 +103,31 @@ class LinuxTray:
         self._send(message_bus.AddMatch(rule))
         self._register()
         try:
-            while not self._stopped.is_set():
-                self._handle(self._bus.receive())
+            while self._wanted:
+                self._handle(bus.receive())
         except (OSError, EOFError):
             pass  # The desktop is gone, for example after a logout.
         with self._sending:
-            bus, self._bus = self._bus, None
-            bus.close()
-        self._stopped.wait()
+            self._bus = None
+            bus.close()  # An icon disappears together with its connection.
 
     def stop(self) -> None:
         self._stopped.set()
+        self._wake()
+
+    def _wake(self) -> None:
+        self._changed.set()
         if (bus := self._bus) is not None:
             # A message to ourselves wakes the waiting thread.
             me = DBusAddress("/", bus_name=bus.unique_name, interface="io.github.lkotlarenko.veil")
             self._send(new_method_call(me, "Wake"))
 
     def show(self, new: View) -> None:
-        self._view = new
+        before, self._view = self._view, new
         self._revision += 1
+        if new.shown != before.shown:
+            self._wake()
+            return
         for name in ("NewIcon", "NewToolTip"):
             self._signal(ITEM, ITEM_INTERFACE, name)
         self._signal(MENU, MENU_INTERFACE, "LayoutUpdated", "ui", (self._revision, 0))

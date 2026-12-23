@@ -27,13 +27,25 @@ if TYPE_CHECKING:
 
 HEARTBEAT = 30.0
 MAX_EVENT_STREAMS = 32
+HANDOVER = "page/handover"  # No addon can have this name.
 
 
 # --- Addons and settings ---
 
 
 def get_addons(exchange: Exchange) -> dict[str, Any]:
-    return {"version": __version__, "categories": CATEGORIES, "addons": exchange.app.addons.public()}
+    addons = exchange.app.addons
+    return {
+        "version": __version__, "categories": CATEGORIES, "addons": addons.public(), "all": addons.overview(),
+    }  # fmt: skip
+
+
+def post_switch_addon(exchange: Exchange) -> dict[str, Any]:
+    enabled = exchange.data.get("enabled")
+    if not isinstance(enabled, bool):
+        raise Problem("Choose on or off.")
+    exchange.app.addons.switch(exchange.text("addon", 32), enabled)
+    return get_addons(exchange)
 
 
 def post_settings(exchange: Exchange) -> dict[str, Any]:
@@ -123,7 +135,8 @@ def addon_endpoints(app: Application) -> list[Endpoint]:
 def addon_call(exchange: Exchange, addon_id: str, data: dict[str, Any] | None = None) -> Call:
     return Call(
         data=exchange.data if data is None else data, params=exchange.params,
-        byte_range=exchange.byte_range, state=exchange.session.data[addon_id],
+        byte_range=exchange.byte_range,
+        state=exchange.app.addons.state_of(exchange.session.data, addon_id),
     )  # fmt: skip
 
 
@@ -140,6 +153,27 @@ def post_network(exchange: Exchange) -> dict[str, Any]:
         raise Problem("Choose on or off.")
     exchange.app.network.switch(enabled)
     return exchange.app.network.public()
+
+
+def post_port(exchange: Exchange) -> dict[str, Any]:
+    exchange.app.network.use_port(exchange.data.get("port"))
+    return exchange.app.network.public()
+
+
+def post_handover(exchange: Exchange) -> dict[str, Any]:
+    """Keep what a page remembers in its browser until the same page opens at the new address.
+
+    A browser keeps these small things for each port. Only this session gets them back.
+    """
+    items = exchange.data.get("items")
+    if not isinstance(items, dict) or not all(isinstance(value, str) for value in items.values()):
+        raise Problem("Veil could not read this request.")
+    exchange.session.data[HANDOVER] = items
+    return {}
+
+
+def get_handover(exchange: Exchange) -> dict[str, Any]:
+    return {"items": exchange.session.data.pop(HANDOVER, {})}
 
 
 def get_certificate(exchange: Exchange) -> Response:
@@ -234,12 +268,12 @@ class EventStream(Response):
                 group.start_soon(watch, group.cancel_scope.cancel)
                 await send({"type": "http.response.start", "status": 200, "headers": self.raw_headers})
                 # "complete" is false if the page must load the current state first.
-                await write(_event("hello", {"complete": complete}, ""))
+                await write(_event("hello", {"complete": complete, "port": app.server.port}, ""))
                 while not subscription.closed and app.may_listen(self._exchange):
                     events = await subscription.wait(HEARTBEAT)
                     if subscription.missed:
                         subscription.missed = False
-                        await write(_event("hello", {"complete": False}, ""))
+                        await write(_event("hello", {"complete": False, "port": app.server.port}, ""))
                     if events:
                         await write("".join(_event(item.kind, item.data, item.id) for item in events))
                     else:
@@ -265,6 +299,7 @@ def get_events(exchange: Exchange) -> Response:
 ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/health", lambda exchange: {}, public=True),
     Endpoint("GET", "/api/addons", get_addons),
+    Endpoint("POST", "/api/addons/switch", post_switch_addon),
     Endpoint("POST", "/api/settings", post_settings),
     Endpoint("POST", "/api/folders", post_folders),
     Endpoint("GET", "/api/shared-folders", get_shared_folders),
@@ -273,6 +308,9 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("POST", "/api/files/remove", post_remove_upload),
     Endpoint("GET", "/api/network", get_network),
     Endpoint("POST", "/api/network", post_network),
+    Endpoint("POST", "/api/port", post_port),
+    Endpoint("GET", "/api/handover", get_handover),
+    Endpoint("POST", "/api/handover", post_handover),
     Endpoint("GET", "/api/certificate", get_certificate),
     Endpoint("GET", "/api/certificate/status", get_certificate_status),
     Endpoint("POST", "/api/certificate/own", post_own_certificate, max_body=3 * MAX_PEM),

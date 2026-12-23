@@ -22,11 +22,17 @@ class SharedFolder:
         return {"id": self.id, "name": self.name}
 
 
+@dataclass(frozen=True)
+class _Offer:
+    owner: dict[str, str]
+    folders: Callable[[], list[Path]]
+    added: Callable[[Path, Sequence[Path]], None]
+
+
 class SharedFolders:
     def __init__(self, picker: FolderPicker) -> None:
         self._picker = picker
-        self._offers: list[tuple[Callable[[], list[Path]], Callable[[Path, Sequence[Path]], None]]] = []
-        self.owners: list[dict[str, str]] = []  # Where the user can choose such folders.
+        self._offers: list[_Offer] = []
 
     def offer(
         self,
@@ -35,11 +41,19 @@ class SharedFolders:
         added: Callable[[Path, Sequence[Path]], None],
     ) -> None:
         """Share folders. ``added`` is told about every new file."""
-        self._offers.append((folders, added))
-        self.owners.append(owner)
+        self._offers.append(_Offer(owner, folders, added))
+
+    def arrange(self, addon_ids: Sequence[str]) -> None:
+        """Keep only the folders of these addons, in this order."""
+        self._offers = [offer for name in addon_ids for offer in self._offers if offer.owner["id"] == name]
+
+    @property
+    def owners(self) -> list[dict[str, str]]:
+        """Where the user can choose such folders."""
+        return [offer.owner for offer in self._offers]
 
     def all(self) -> list[SharedFolder]:
-        paths = dict.fromkeys(path for folders, _added in self._offers for path in folders())
+        paths = dict.fromkeys(path for offer in self._offers for path in offer.folders())
         return [SharedFolder(**self._picker.describe(path), path=path) for path in paths]
 
     def find(self, folder_id: str) -> SharedFolder:
@@ -49,6 +63,6 @@ class SharedFolders:
         raise Problem("This folder is not available any more. Please choose it again.")
 
     def added(self, folder: SharedFolder, files: Sequence[Path]) -> None:
-        for folders, added in self._offers:
-            if folder.path in folders():
-                added(folder.path, files)
+        for offer in self._offers:
+            if folder.path in offer.folders():
+                offer.added(folder.path, files)

@@ -30,6 +30,7 @@ from veil.core.database import DatabaseError
 from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.process import become
+from veil.core.start_options import DEFAULT_PORT, StartOptions
 from veil.core.startup import BackgroundService, for_this_system, own_command
 from veil.core.versions import READY, WARM_UP, Versions, launcher_command
 from veil.desktop import uninstall
@@ -45,7 +46,6 @@ from veil.security.requests import is_loopback
 if TYPE_CHECKING:
     from veil.app import Application
 
-DEFAULT_PORT = 8765
 PORTS_TO_TRY = 10
 
 
@@ -186,7 +186,7 @@ def serve(args: argparse.Namespace, folders: Folders, control: Control | None) -
         host = "0.0.0.0"  # noqa: S104 - the user asked for it
     if host and not is_loopback(host) and not args.lan:
         raise SystemExit("Other devices can reach this address. Add --lan if you want that.")
-    port = args.port or DEFAULT_PORT
+    port = args.port or StartOptions.read(folders.data).usual_port
     if control:
         run(host, port, args, control)
         return
@@ -251,7 +251,9 @@ def run(
         if args.lan and not app.owner.is_set:
             raise SystemExit("Set an owner password before using --lan: run Veil with --set-password.")
         # If another program uses the usual port, take the next free one.
-        candidates = [port] if args.port or args.host else range(port, port + PORTS_TO_TRY)
+        usual = range(DEFAULT_PORT, DEFAULT_PORT + PORTS_TO_TRY)
+        candidates = [port] if args.port or args.host else dict.fromkeys([port, *usual])
+        app.network.fixed_port = bool(args.port)
         for candidate in candidates:
             try:
                 server = app.listen(candidate, host, args.allow_host)
@@ -275,7 +277,7 @@ def run(
         elif args.open:
             open_page(app.local_url)
         if control:
-            control.serve(app, port, open_page)
+            control.serve(app, open_page)
         if instance:
             instance.listen(lambda word: heard(app, word))
         if ready := os.environ.get(READY):

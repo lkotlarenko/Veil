@@ -1,0 +1,91 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// The program itself: updates, how it starts and ends, and its port.
+
+import { api } from '../kit/api.js';
+import { ask } from '../kit/dialog.js';
+import { button, explain, fill, h, icon } from '../kit/dom.js';
+import { switchField, textField } from '../kit/form.js';
+import { moveTo } from './moving.js';
+import { attempt, section } from './settings-parts.js';
+import { openUninstall, updatesSection } from './upkeep.js';
+
+const STARTUP = {
+  on: 'Veil starts when you log in to this computer.',
+  off: 'Veil only runs after you open it.',
+  other: 'Another copy of Veil starts when you log in. Switch this on to use this copy instead.',
+  unavailable: 'This system offers no simple way to do this.',
+};
+
+function background() {
+  const area = h('div', { class: 'stack fill' });
+  /** @param {{ state: keyof typeof STARTUP, icon: boolean | null }} startup */
+  const show = ({ state, icon: shown }) => {
+    const { element, input } = switchField({
+      label: 'Run Veil automatically in the background', help: STARTUP[state], checked: state === 'on', disabled: state === 'unavailable',
+      onChange: enabled => { void attempt(async () => {
+        try { show(await api('/api/startup', { enabled })); } catch (error) { input.checked = !enabled; throw error; }
+      }); },
+    });
+    const iconSwitch = shown !== null && switchField({
+      label: 'Show the icon next to the clock', checked: shown,
+      help: shown ? 'It opens Veil, shows its state and can stop it.' : 'Veil runs without an icon. Open Veil on this computer again to come back to this page.',
+      onChange: on => { void attempt(async () => show(await api('/api/icon', { enabled: on }))); },
+    }).element;
+    fill(area, element, state === 'other' && h('div', {}, button({ label: 'Remove the other one', onClick: () => { void attempt(async () => show(await api('/api/startup', { enabled: false }))); } })), iconSwitch);
+  };
+  const uninstall = h('div', {});
+  void attempt(async () => show(await api('/api/startup')));
+  void attempt(async () => {
+    if ((await api('/api/update')).can_remove) fill(uninstall, button({ label: 'Uninstall Veil', icon: 'trash', kind: 'danger', onClick: () => { void attempt(openUninstall); } }));
+  });
+  return section('This computer', 'power', area,
+    h('div', { class: 'stack stack-tight' }, h('p', { class: 'soft small' }, 'Closing this page does not end Veil.'),
+      button({ label: 'Quit Veil', icon: 'power', kind: 'danger', onClick: () => { void attempt(async () => {
+        if (!await ask({ title: 'Quit Veil?', text: 'All devices lose the connection until Veil is opened again on the computer.', confirm: 'Quit' })) return;
+        await api('/api/quit', {});
+        fill(document.body, h('div', { class: 'empty' }, icon('power'), h('h1', {}, 'Veil has ended'), h('p', { class: 'soft' }, 'You can close this page.')));
+      }); } })), uninstall);
+}
+
+/** Another port, for people whose usual one is taken or blocked. */
+function advanced() {
+  const area = h('div', { class: 'stack fill' });
+  /** @param {import('./connect.js').Network} network */
+  const show = network => {
+    const field = textField({ label: 'Port', type: 'number', inputMode: 'numeric', min: 1024, max: 49151, value: network.usual_port, disabled: !network.can_change_port,
+      help: network.can_change_port ? `The number at the end of Veil's address. The usual one is 8765.` : 'This was chosen when Veil was started and cannot be changed here.' });
+    const problem = h('p', { class: 'problem', role: 'alert' });
+    const save = async (/** @type {Event} */ event) => {
+      event.preventDefault();
+      fill(problem);
+      const port = Number(field.input.value);
+      if (port === network.port) return;
+      if (!await ask({ title: `Move Veil to port ${port}?`, text: 'This page opens again at the new address. Bookmarks and other devices have to use the new address too. For ten minutes, the old one still leads there.', confirm: 'Move' })) return;
+      try { await moveTo((await api('/api/port', { port })).port); } catch (error) { fill(problem, explain(error)); field.input.focus(); }
+    };
+    fill(area, network.port !== network.usual_port && h('p', { class: 'row' }, icon('info'), h('span', { class: 'grow' }, `Another program uses port ${network.usual_port}, so Veil runs at ${network.port} this time.`)),
+      h('form', { class: 'stack fill', noValidate: true, on: { submit: save } }, field.element, problem, network.can_change_port && h('div', {}, button({ label: 'Change port', type: 'submit' }))));
+  };
+  void attempt(async () => show(await api('/api/network')));
+  return h('details', { class: 'card' }, h('summary', {}, 'Advanced'), area);
+}
+
+/** @param {string} version */
+export function programPart(version) {
+  const updates = updatesSection();
+  const card = section('Updates', 'refresh-cw', updates.element);
+  void attempt(updates.load);
+  const element = h('div', { class: 'settings-part' }, background(), card, advanced(),
+    section('About', 'info', h('p', {}, `Veil ${version}`), h('p', { class: 'soft' }, 'Free software by Elly and contributors, under the AGPL-3.0. ',
+      h('a', { href: 'https://github.com/lkotlarenko/Veil', target: '_blank', rel: 'noopener noreferrer' }, 'Source code'))));
+  /** @param {string} place */
+  const open = place => {
+    if (place === 'updates') {
+      card.tabIndex = -1;
+      card.focus();
+      card.scrollIntoView({ block: 'start' });
+    } else if (place === 'uninstall') void attempt(openUninstall);
+  };
+  return { element, open };
+}

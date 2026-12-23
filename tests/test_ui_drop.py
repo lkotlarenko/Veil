@@ -213,8 +213,9 @@ def test_files_keep_going_while_the_owner_does_something_else(open_page: OpenPag
     drop(page, file("slow.txt"))
     expect(page.get_by_role("heading", name="Sending 1 file")).to_be_visible()
     wait_for(lambda: page.evaluate("1") and held)
-    page.evaluate("location.hash = '#/settings'")
-    card = page.locator(".card").filter(has=page.get_by_role("heading", name="Drop", exact=True))
+    page.evaluate("location.hash = '#/settings/addons'")
+    card = page.locator(".card").filter(has=page.get_by_role("switch", name="Drop", exact=True))
+    card.get_by_text("Settings of Drop").click()
     card.get_by_role("button", name="7 days").click()
     assert page.evaluate(CHECK_DESIGN) == [], "settings"
     card.get_by_role("button", name="Save").click()

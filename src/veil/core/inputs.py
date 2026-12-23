@@ -137,24 +137,30 @@ class InputFiles:
     def take(self, keeper_id: str, name: str, keeper: FileKeeper) -> None:
         self._keepers[keeper_id] = name, keeper
 
+    def arrange(self, addon_ids: Sequence[str]) -> None:
+        """Keep only these addons, in this order."""
+        self._sources = {name: self._sources[name] for name in addon_ids if name in self._sources}
+        self._keepers = {name: self._keepers[name] for name in addon_ids if name in self._keepers}
+
     def keepers(self) -> list[dict[str, str]]:
         """The addons to which a new file can be given."""
         return [{"id": keeper_id, "name": name} for keeper_id, (name, _keeper) in self._keepers.items()]
 
     def keep(self, keeper_id: str, name: str, path: Path) -> str:
         """Give a copy of a finished file to another addon and return the name it got there."""
-        if keeper_id not in self._keepers:
+        keeper = self._keepers.get(keeper_id)
+        if keeper is None:
             raise Problem("Choose where the file should go.")
-        return self._keepers[keeper_id][1].keep_file(name, path)
+        return keeper[1].keep_file(name, path)
 
     def find(
         self, source_id: str, search: str, kinds: Sequence[str], start: int, limit: int
     ) -> dict[str, Any]:
-        if source_id not in self._sources:
+        offered = self._sources.get(source_id)
+        if offered is None:
             raise Problem("Not found.", status=404)
         wanted = [kind for kind in kinds if kind in FILE_KINDS] or list(FILE_KINDS)
-        source = self._sources[source_id][1]
-        page = source.find_files(search, wanted, max(0, start), max(1, min(limit, MAX_PAGE)))
+        page = offered[1].find_files(search, wanted, max(0, start), max(1, min(limit, MAX_PAGE)))
         items = [
             {
                 "ref": f"{source_id}:{item['id']}", "name": item["name"], "kind": item["kind"],
@@ -171,8 +177,8 @@ class InputFiles:
         if source_id == UPLOADS:
             path = self._uploaded(item_id)
             found = OfferedFile(path, path.name) if path else None
-        elif source_id in self._sources:
-            found = self._sources[source_id][1].locate_file(item_id)
+        elif offered := self._sources.get(source_id):
+            found = offered[1].locate_file(item_id)
         if found is None:
             raise Problem("One of the files is not there any more. Please choose it again.")
         size = found.path.stat().st_size

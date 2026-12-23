@@ -83,8 +83,6 @@ if sys.platform == "darwin":
             self._app = _send(_class("NSApplication"), "sharedApplication")
             _send(self._app, "setActivationPolicy:", (ctypes.c_long, ACCESSORY), result=ctypes.c_bool)
             _send(self._app, "setDelegate:", (_Id, self._target), result=None)
-            bar = _send(_class("NSStatusBar"), "systemStatusBar")
-            self._item = _send(_send(bar, "statusItemWithLength:", (ctypes.c_double, SQUARE)), "retain")
             self._running = True
             self._draw()
             _objc.objc_autoreleasePoolPop(pool)
@@ -134,6 +132,17 @@ if sys.platform == "darwin":
         def _draw(self) -> None:
             pool = _objc.objc_autoreleasePoolPush()
             now = self._view
+            bar = _send(_class("NSStatusBar"), "systemStatusBar")
+            if not now.shown:
+                # The program itself stays: only it hears a second click on the app.
+                if self._item:
+                    _send(bar, "removeStatusItem:", (_Id, self._item), result=None)
+                    _send(self._item, "release", result=None)
+                    self._item = None
+                _objc.objc_autoreleasePoolPop(pool)
+                return
+            if not self._item:
+                self._item = _send(_send(bar, "statusItemWithLength:", (ctypes.c_double, SQUARE)), "retain")
             button = _send(self._item, "button")
             _send(button, "setImage:", (_Id, self._picture()), result=None)
             _send(button, "setToolTip:", (_Id, _text(now.tip)), result=None)

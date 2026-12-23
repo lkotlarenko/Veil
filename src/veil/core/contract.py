@@ -7,6 +7,7 @@ from __future__ import annotations
 import inspect
 import re
 import sys
+import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -18,7 +19,7 @@ from veil.core.binaries import OWNER, Binaries
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.events import EventBus
-from veil.core.inputs import FilePage, InputFiles, OfferedFile
+from veil.core.inputs import UPLOADS, FilePage, InputFiles, OfferedFile
 from veil.core.jobs import Job, JobEngine, JobHandler
 from veil.core.media_types import FILE_KINDS, KINDS
 from veil.core.packaged import part_command
@@ -30,6 +31,9 @@ from veil.security.files import private_folder
 from veil.security.outbound import OutboundClient
 from veil.security.secrets import SecretStore
 
+SWITCHES = "addons"  # Whose settings tell which addons are on.
+# Names that already belong to a part of Veil.
+RESERVED = frozenset({OWNER, SWITCHES, UPLOADS})
 _ID = re.compile(r"[a-z][a-z0-9-]{1,30}")
 _ROUTE = re.compile(r"[a-z0-9-]+(/[a-z0-9-]+)*(/\{[a-z]+\})?")
 MAX_BODY = 64 * 1024
@@ -391,7 +395,7 @@ class Addon:
         for name in ("id", "name", "description", "icon"):
             if not isinstance(getattr(cls, name, None), str) or not getattr(cls, name):
                 raise ContractError(f"{cls.__name__} has no {name}.")
-        if not _ID.fullmatch(cls.id) or cls.id == OWNER:
+        if not _ID.fullmatch(cls.id) or cls.id in RESERVED:
             raise ContractError(f"{cls.id!r} is not a valid addon id.")
         if cls.category not in CATEGORIES:
             raise ContractError(f"{cls.id} has the unknown category {cls.category}.")
@@ -409,33 +413,91 @@ class Addon:
 
 
 class AddonRegistry:
-    """All addons of this Veil. Nothing else in the core or web layer knows them."""
+    """All addons of this Veil. Nothing else in the core or web layer knows them.
+
+    ``addons`` holds those that are switched on. An addon that is off does not exist for the
+    rest of Veil: nothing of it is started, but its settings and its data stay.
+    """
 
     def __init__(self, addons: Sequence[type[Addon]], database: Database, secrets: SecretStore, jobs: JobEngine,
                  outbound: OutboundClient, picker: FolderPicker, binaries: Binaries, events: EventBus,
                  storage: Path) -> None:  # fmt: skip
         self.addons: dict[str, Addon] = {}
         self.binaries = binaries
-        self.shared = shared = SharedFolders(picker)
-        self.inputs = inputs = InputFiles(jobs.folder.parent / "uploads")
+        self.shared = SharedFolders(picker)
+        self.inputs = InputFiles(jobs.folder.parent / "uploads")
+        # Called after an addon appeared or disappeared, and before the old one ends.
+        self.on_change: Callable[[], None] = lambda: None
+        self._jobs = jobs
+        self._known = {addon.id: addon for addon in addons}
+        self._lock = threading.Lock()
+        self._state_lock = threading.Lock()
+        self._switches = Settings(
+            database, secrets, SWITCHES, [Setting(addon.id, "switch", addon.name, default=True) for addon in addons]
+        )  # fmt: skip
+        self._make: Callable[[type[Addon]], AddonContext] = lambda addon: AddonContext(
+            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, binaries, events, storage
+        )  # fmt: skip
         for addon in addons:
-            context = AddonContext(addon, database, secrets, jobs, outbound, picker, shared, inputs,
-                                   binaries, events, storage)  # fmt: skip
-            self.addons[addon.id] = instance = addon(context)
-            seen = set()
-            for route in instance.routes:
-                if not _ROUTE.fullmatch(route.path) or (route.method, route.path) in seen:
-                    raise ContractError(f"{addon.id} has an invalid route: {route.path}")
-                seen.add((route.method, route.path))
-            jobs.register(addon.id, instance.job_handlers)
-            if addon.offers_files:
-                inputs.offer(addon.id, addon.name, instance, addon.offered_kinds)
-            if addon.keeps_files:
-                inputs.take(addon.id, addon.name, instance)
-            for setting in addon.settings_schema:
-                if setting.shared:
-                    owner = {"id": addon.id, "name": addon.name}
-                    shared.offer(owner, partial(context.folders, setting.name), instance.files_added)
+            if self._switches.get(addon.id):
+                self._start(addon)
+
+    def _start(self, addon: type[Addon]) -> None:
+        context = self._make(addon)
+        instance = addon(context)
+        seen = set()
+        for route in instance.routes:
+            if not _ROUTE.fullmatch(route.path) or (route.method, route.path) in seen:
+                raise ContractError(f"{addon.id} has an invalid route: {route.path}")
+            seen.add((route.method, route.path))
+        self._jobs.register(addon.id, instance.job_handlers)
+        if addon.offers_files:
+            self.inputs.offer(addon.id, addon.name, instance, addon.offered_kinds)
+        if addon.keeps_files:
+            self.inputs.take(addon.id, addon.name, instance)
+        for setting in addon.settings_schema:
+            if setting.shared:
+                owner = {"id": addon.id, "name": addon.name}
+                self.shared.offer(owner, partial(context.folders, setting.name), instance.files_added)
+        self._arrange({**self.addons, addon.id: instance})
+
+    def _arrange(self, addons: dict[str, Addon]) -> None:
+        """Show exactly these addons, in the usual order. Others may be reading the old list."""
+        self.addons = {name: addons[name] for name in self._known if name in addons}
+        self.inputs.arrange(list(self.addons))
+        self.shared.arrange(list(self.addons))
+
+    def switch(self, addon_id: str, enabled: bool) -> None:
+        """Switch an addon on or off, now and for later starts."""
+        with self._lock:
+            if addon_id not in self._known:
+                raise Problem("This addon does not exist any more.", status=404)
+            if enabled == (addon_id in self.addons):
+                return
+            if enabled:
+                try:
+                    self._start(self._known[addon_id])
+                except Exception:
+                    self._jobs.withdraw(addon_id)
+                    self._arrange(self.addons)
+                    raise
+                self._switches.set(addon_id, True)
+                self.on_change()
+                return
+            self._switches.set(addon_id, False)
+            old = self.addons[addon_id]
+            self._arrange({name: addon for name, addon in self.addons.items() if name != addon_id})
+            self.on_change()
+            self._jobs.withdraw(addon_id)
+            old.close()
+
+    def overview(self) -> list[dict[str, Any]]:
+        """Describe all addons for the settings, also those that are off."""
+        return [
+            {"id": addon.id, "name": addon.name, "description": addon.description, "icon": addon.icon,
+             "enabled": addon.id in self.addons}
+            for addon in self._known.values()
+        ]  # fmt: skip
 
     @staticmethod
     def migrations(addons: Sequence[type[Addon]]) -> dict[str, Sequence[Migration]]:
@@ -454,8 +516,17 @@ class AddonRegistry:
                 needed.setdefault(program, []).append(addon.name)
         return self.binaries.public(needed)
 
-    def new_state(self) -> dict[str, Any]:
-        return {addon.id: addon.new_state() for addon in self.addons.values()}
+    def state_of(self, memory: dict[str, Any], addon_id: str) -> Any:
+        """Return what an addon remembers about one browser. ``memory`` belongs to the session."""
+        addon = self.addons.get(addon_id)
+        if addon is None:
+            raise Problem("This addon is switched off.", status=404)
+        with self._state_lock:
+            owner, state = memory.get(addon_id, (None, None))
+            if owner is not addon:  # The addon was switched off in between, or this is the first time.
+                state = addon.new_state()
+                memory[addon_id] = addon, state
+        return state
 
     def public(self) -> list[dict[str, Any]]:
         return [

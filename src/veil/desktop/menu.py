@@ -27,6 +27,7 @@ class View:
     tip: str
     items: tuple[Item, ...]
     badge: bool = False
+    shown: bool = True  # The owner can hide the icon. Veil goes on without it.
 
 
 class Tray(Protocol):
