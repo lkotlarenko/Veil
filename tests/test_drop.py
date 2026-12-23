@@ -132,6 +132,16 @@ def test_an_empty_file_arrives_too(browser: Browser) -> None:
     assert browser.get(f"{API}/download/{file_id}").body == b""
 
 
+def test_only_media_can_be_looked_at(browser: Browser) -> None:
+    for name in ("page.html", "drawing.svg", "script.js", "notes.txt", "page", "film.mp4.html", "words.srt"):
+        reply = browser.get(f"{API}/media/{put(browser, name, b'<script>alert(1)</script>')}")
+        assert reply.status == 404 and b"script" not in reply.body, name
+    # A page with the name of a picture is sent as a picture, which no browser runs.
+    reply = browser.get(f"{API}/media/{put(browser, 'page.png', b'<script>alert(1)</script>')}")
+    assert reply.headers["Content-Type"] == "image/png"
+    assert reply.headers["X-Content-Type-Options"] == "nosniff"
+
+
 def test_the_name_never_reaches_the_disk(browser: Browser, store: DropStore) -> None:
     file_id = put(browser, "run-me.sh")
     assert on_disk(store) == [file_id] and len(file_id) == 32

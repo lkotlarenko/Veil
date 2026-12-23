@@ -259,6 +259,26 @@ def test_a_new_login_continues_where_the_user_was(open_page: OpenPage, filled: A
     expect(page.locator(".tile")).to_have_count(1)
 
 
+def test_the_menu_fits_into_a_low_window(open_page: OpenPage) -> None:
+    page = open_page(viewport={"width": 1280, "height": 480})
+    menu = page.get_by_role("navigation", name="Main")
+    box = menu.get_by_role("link", name="Settings").bounding_box()
+    assert box is not None and box["y"] >= 0 and box["y"] + box["height"] <= 480
+    link = menu.get_by_role("link", name="Video Downloader")
+    link.scroll_into_view_if_needed()
+    link.click()
+    expect(page.get_by_role("heading", name="Video Downloader")).to_be_visible()
+    page.keyboard.press("Alt+ArrowLeft")
+    # Whoever comes from somewhere else sees where they are.
+    page.evaluate("location.hash = '#/editor'")
+    expect(page.get_by_role("heading", name="Editor")).to_be_visible()
+    expect(menu.get_by_role("link", name="Editor")).to_be_in_viewport(ratio=0.95)
+    page.evaluate("location.hash = '#/'")
+    expect(menu.get_by_role("link", name="Home")).to_be_in_viewport(ratio=0.95)
+    menu.get_by_role("link", name="Settings").click()
+    expect(page.get_by_role("heading", name="Settings")).to_be_visible()
+
+
 # --- Gallery ---
 
 

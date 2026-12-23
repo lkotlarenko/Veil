@@ -57,14 +57,13 @@ function addonLinks() {
 
 function markPlace() {
   for (const link of document.querySelectorAll('.nav-item[data-place]')) {
-    if (/** @type {HTMLElement} */ (link).dataset.place === current) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+    if (/** @type {HTMLElement} */ (link).dataset.place === current) { link.setAttribute('aria-current', 'page'); link.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else link.removeAttribute('aria-current');
   }
 }
 
 function drawShell() {
   const rail = h('nav', { class: 'rail', 'aria-label': 'Main', data: { region: 'nav' } },
-    navLink('', 'Home', 'house'),
-    addonLinks(),
+    h('div', { class: 'rail-tools' }, navLink('', 'Home', 'house'), addonLinks()),
     h('div', { class: 'rail-end' }, jobsButton(), navLink('settings', 'Settings', 'settings'),
       h('button', { type: 'button', class: 'nav-item desktop', 'aria-label': 'Show or hide names', title: 'Show or hide names', on: { click: () => setPrefs({ wideRail: !prefs.wideRail }) } }, icon('panel-left'))));
   document.body.prepend(h('a', { class: 'button primary skip', href: '#main', on: { click: (/** @type {Event} */ event) => { event.preventDefault(); main.focus(); } } }, 'Skip to the page'),

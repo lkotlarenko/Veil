@@ -1,7 +1,17 @@
 # Configuration
 
 Everything you need is in the app, mostly under **Settings**. This page is for people who
-want the details.
+want the details. The settings have four parts:
+
+| Part | What is there |
+|---|---|
+| **Program** | Start at login, the icon next to the clock, the port, updates, uninstall |
+| **Addons** | Switch each addon on or off, its own settings, and helper programs |
+| **Appearance** | Themes, your own themes, and choices for this device |
+| **Security** | Devices in your network, logged-in devices, password, certificate |
+
+An addon that is off has no page, answers nothing and does no work. Its tasks end, and its data stays. While Drop is
+off, its files also stay longer than 24 hours or 7 days.
 
 ## Folders
 
@@ -12,7 +22,7 @@ want the details.
 | Windows | `%LOCALAPPDATA%\Veil\data` | `%LOCALAPPDATA%\Veil\cache` |
 
 The data folder holds `veil.db` with sources, saved items, settings, jobs and encrypted secrets,
-`auth.json` with the hash of your password, and `backups` with the five newest copies of
+`auth.json` with the hash of your password, `start.json` with the port and the icon, and `backups` with the five newest copies of
 the database from before an update. `backups/files` holds the files in Drop and the pictures and sounds of cards, under random names. `vault.key` only exists where the system has no key
 store. Without the key store or that file, saved API keys cannot be read from a copy of
 the database and must be entered again. `programs` holds the programs that you set up under
@@ -22,6 +32,24 @@ themselves. On Windows, they are next to the program in `%LOCALAPPDATA%\Programs
 
 Set `VEIL_DATA_DIR` to keep everything in another folder. Set `VEIL_KEY_STORE=file` to
 use `vault.key` instead of the key store of the system.
+
+## Port and icon
+
+Veil uses port 8765, or the next free one. Under **Settings**, **Program** you can choose another one from 1024 to 49151.
+Open pages follow by themselves and stay logged in. For ten minutes, or until Veil ends, the old address leads to the
+new one. Afterwards, bookmarks and the start page of a phone need the new address.
+
+The icon next to the clock can be hidden. Veil then goes on without it, and you end it in the settings.
+
+## The Gallery and your files
+
+- Albums, tags, stars and links are in the database of Veil. Other programs do not see them.
+- They follow a file that you rename or move in Veil. If you do that in another program, they stay with the old place.
+- A folder can be typed or pasted as an address when you choose it. Addresses in a network such as `\\server`, hidden
+  folders and folders of the system are refused. A network drive that your system shows as a normal folder works.
+- A deleted file moves into the hidden folder `.veil-deleted` of the folder that you chose, so it still needs space. After 30
+  days it is deleted for good, the next time that the Gallery looks for files. If you remove the folder from the
+  Gallery before that, its deleted files stay in `.veil-deleted`.
 
 ## Online sources
 
@@ -59,7 +87,7 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | `--tray`, `--no-tray` | on for an installed Veil with a desktop | The icon next to the clock |
 | `--quit` | – | End the Veil that runs. Only for an installed Veil |
 | `--data-dir` | – | Keep all data in this folder, like `VEIL_DATA_DIR` |
-| `--port` | `8765`, or the next free one | Port to listen on |
+| `--port` | the one from the settings, else `8765` or the next free one | Port to listen on |
 | `--lan` | off | Allow other devices, whatever the switch in the settings says. Needs an owner password |
 | `--host` | – | Listen on this address only. Other than this computer: add `--lan` |
 | `--allow-host` | none | Accept one more host name. Can be repeated |
@@ -96,6 +124,11 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Trying a new version | 90 seconds until it has to answer |
 | Codes for another device | One at a time, for 2 minutes and 5 wrong guesses |
 | Gallery | 32 folders and 200,000 files. 1 GB of previews. 120 megapixels for each picture |
+| Albums, tags and links in the Gallery | 500 albums with 20,000 files each, 50 tags for each file, 5,000 links |
+| Changes in the Gallery | 1000 files at once. 12 hours for moving or copying |
+| Files from the web in the Gallery | 50 addresses at once, 2 GiB each, an hour for each |
+| Subtitles | 8 MB and 20,000 lines for each file, 50 files next to a video |
+| Themes | 50 of your own |
 | Search | 2 pages ahead, 10,000 pages in total, 20 pages in a row that your filters hide |
 | Saved items | 1000 files, and 1000 posts of each source |
 | Pinned searches | 50 for each source |

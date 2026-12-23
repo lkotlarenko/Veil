@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.21.0 — Your Veil, your way
+
+Veil gets a new Gallery, themes, subtitles and settings that are easier to find. Nothing changes by itself: after the
+update everything looks and works as before.
+
+### Added
+- **Gallery: find and collect.** Albums across all folders, tags and up to five stars. Filters for tags, stars, date,
+  folder, shape and size. All of this is kept in Veil, and your files do not change for it.
+- **Gallery: tidy up.** Rename, move, copy and delete, for one file or up to 1000 at once. Veil never replaces a
+  file, and a deleted one can come back for 30 days.
+- **Gallery: from the web.** Paste the address of a picture or video. Veil saves it into your folder, or keeps only the
+  link and opens it for you, so the site never sees your device.
+- **Gallery: details** of each file, such as its size in pixels, format, camera and length. Videos show a small picture if
+  FFmpeg is set up.
+- **Subtitles** in the Gallery, in Drop and in the preview of the Editor. Veil finds files next to a video, or you open one.
+  SRT, VTT, SSA and ASS, with size, colour, background, place and timing.
+- **Ten themes**, light and dark, and a studio for your own. Choose four colours, how round things are and how much
+  fits on the screen. Veil corrects colours that would be hard to read. Themes can be saved as a file.
+- **Switch addons off** that you do not need. They are gone from every page and do no work. Their data stays.
+- **Choose the port**, and hide the icon next to the clock. Open pages follow to the new port by themselves.
+- A folder can also be chosen by typing or pasting its address.
+- Drop shows pictures and plays videos and sound.
+
+### Changed
+- The settings have four parts: Program, Addons, Appearance and Security.
+- The text about your files is more exact: the Gallery can now change them, but only when you ask it to.
+
+### Fixed
+- In a low window, the settings could not be reached in the menu at the side. Now the tools scroll and the settings
+  always stay visible.
+
 ## 0.20.0 — Folio
 
 Read comics, manga and books in Veil, on the phone in bed or on the TV with a gamepad. Your place is the same on

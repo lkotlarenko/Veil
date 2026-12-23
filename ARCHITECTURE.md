@@ -118,6 +118,10 @@ export default function start(host) {
   that owns the folder hears about new files in `files_added`. Neither imports the other.
 - **Other programs** such as FFmpeg are named in `required_binaries`. `host.setupCard()`
   returns a card with one button if one is missing, or nothing. See [Other programs](#other-programs).
+- **Subtitles.** An addon that offers videos can offer files of the kind `subtitle`, too. `core/subtitles.py` finds the ones next to
+  a video and turns them into times and plain text. The viewer asks for them if an item has a `ref`.
+- **Off and on.** The owner can switch every addon off while Veil runs. `AddonRegistry` then closes it: its routes, jobs and offers are
+  gone. Everything that runs beside requests must end in `close()`.
 - **Category** is a key of `CATEGORIES` in `core/contract.py`. The homepage shows headings
   as soon as the addons use more than one.
 - **Handing over files.** An addon with `accepts = Accepts("Compress", ("image", "video"))`
@@ -188,14 +192,33 @@ comes after the cursor. A new search makes a new list, so an old cursor receives
 
 ## Gallery
 
+| Part | Task |
+|---|---|
+| `index.py` | The list of all files, and finding in it |
+| `marks.py`, `library.py` | Tags, stars, albums and saved files; facts about one file |
+| `changes.py`, `desk.py` | Rename, move, copy and delete |
+| `links.py` | Files from the web, saved or kept as a link |
+
 A job compares the folders with the table `gallery_media` and only writes differences. A
 request makes a list of matching numbers, and the page asks for the hundred files around the
 visible part. Previews are made on first sight by `core/media/picture_worker.py`, at most four at a time,
 and kept in the cache folder under a name that changes with the file. The page can also
 prepare all of them in a job.
 
-Measured on Linux with 50,000 files on a memory disk: 0.7 s for the first search for files,
-0.3 s for later ones, 40 ms for a list and 74 ms for the preview of a 12-megapixel photo.
+Tags, stars, albums and saved files are rows with the folder and the place of a file in it. So they survive when a drive
+is away for a while, and `Marks.moved` takes them along when Veil itself moves the file. A link is a row of `gallery_media`
+in folder 0, which is never a folder on the disk. No other addon gets it until it is saved.
+
+Width and height are only read when somebody filters by them, in a job, and kept until the file changes. Details of a
+camera come from the separate process for pictures.
+
+**Changing files.** `core/filing.py` gives a file its new name in one step that fails if there is one already. To
+another drive, Veil writes a copy under a temporary name, compares it, renames it, and only then removes the original. Deleting
+is a rename into `.veil-deleted/<random id>` of the same folder, which the search for files skips like everything hidden.
+
+Measured on Linux with 50,000 files on a memory disk: 0.8 s for the first search for files,
+0.4 s for later ones, 43 ms for a list of all files, 26 ms for a search, 7 ms for files with a tag and stars, and 74 ms for the
+preview of a 12-megapixel photo.
 Veil then uses about 6 MB more memory.
 
 ## Compressor and Converter
@@ -446,7 +469,7 @@ The page is made of native modules in `web/static`, without a build step or fram
 
 | Folder | Content |
 |---|---|
-| `tokens.css`, `base.css` | Every colour and size for both themes; shared components |
+| `tokens.css`, `base.css` | Every colour and size for the two usual themes; shared components |
 | `kit/` | Elements, requests, dialogs, forms, lists, grid, viewer. Knows no addon |
 | `components/` | Larger parts that several addons use, such as choosing files or folders, sliders, tasks and the page for tools |
 | `input/` | Touch, mouse, keyboard and gamepad, focus, on-screen keyboard |
@@ -457,6 +480,14 @@ action is a `veil:action` event from the focused element upwards. A grid, the vi
 keyboard can handle it. Otherwise the focus moves to the next row or neighbour, a button is
 pressed or the page goes back. Gamepads are only read while one is connected and the page is
 visible.
+
+**Themes.** A theme is four colours, the roundness, the density and the contrast. `core/themes.py` checks and keeps them.
+`kit/theme.js` works out all other colours in a space that matches the eye (OKLab), and moves each one until text has a
+contrast of 4.5 and lines of 3, as WCAG 2.2 AA asks. The result only sets values of `tokens.css`.
+
+**Another port.** The new address is opened first. Veil tells all open pages, which hand over what they keep in the browser and
+move. The old address only leads to the new one, and closes after ten minutes. `start.json` is read before
+the database, because both choices in it count from the first moment.
 
 **Grid.** Only the tiles near the visible part exist, and four pictures load at a time.
 
@@ -534,14 +565,13 @@ Switching it off deletes the file. Without a window, messages go to `veil.log` i
 
 Measured on the same Linux computer with Python 3.14, as the median of 24 alternating starts and 30 idle seconds:
 
-| | 0.19.0 | 0.20.0 | Icon, measured with 0.16.0 |
+| | 0.20.0 | 0.21.0 | Icon, measured with 0.16.0 |
 |---|---|---|---|
-| Start until the first answer | 313 ms | 323 ms | 36 ms more, one start |
+| Start until the first answer | 202 ms | 208 ms | 36 ms more, one start |
 | Idle CPU time | 0 ms | 0 ms | 0 ms |
 | Idle wake-ups | 0 | 0 | 0 |
-| Idle memory (RSS) | 44.9 MB | 45.1 MB | 27 MB more, 16 MB without shared parts |
+| Idle memory (RSS) | 44.9 MB | 45.3 MB | 27 MB more, 16 MB without shared parts |
 
-The computer was slower on that day than for the table of 0.19.0, where the same 0.19.0 needed 235 ms.
 The parts of Cards and Folio are only loaded when somebody opens them. With 30,000 notes and 90,000 answers, an import takes
 8 seconds and an export 3. The next card, the decks and the search then answer within 25 ms.
 

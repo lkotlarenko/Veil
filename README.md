@@ -18,7 +18,7 @@ No account, no cloud, no tracking.
 
 | Addon | What it does |
 |---|---|
-| **Gallery** | Shows the pictures and videos in your folders, also tens of thousands. Reads HEIC photos |
+| **Gallery** | Shows the pictures and videos in your folders, also tens of thousands. Albums, tags, stars and filters. Adds pictures from the web. Reads HEIC photos |
 | **Booru Explorer** | Searches image boards that you add yourself, filters by rating and saves posts into your Gallery. Veil ships with no sites |
 | **Folio** | Reads comics, manga and books: CBZ, PDF and folders with pictures, catalogues, and extensions that you add. Keeps your place on every device. Veil ships with no sites |
 | **Drop** | Passes files of any kind between your devices. Put them in on one, get them on another at once. You choose how much fits |
@@ -33,13 +33,16 @@ Everywhere in Veil:
 
 - **Private by default.** Only this computer can connect until you allow your Wi-Fi. Other
   devices need your password or a code from you, and the connection is encrypted.
-- **Your files stay yours.** Veil never changes your pictures and videos. Tools make new files.
+- **Your files stay yours.** Tools make new files. The Gallery only moves, renames or deletes a file when you
+  ask it to, and a deleted file can come back for 30 days.
 - **The tools work together.** Send files from the Gallery to a tool with a few clicks, and find the
   results in the Gallery right away.
 - **Nothing to install by hand.** If a tool needs a free program such as FFmpeg, Veil offers to set
   it up with one click, and checks it first.
 - **One place for all devices.** Favourites are shared and can be downloaded as a ZIP.
 - **Made for the sofa, too.** Everything works with a gamepad alone, including typing.
+- **Looks the way you like it.** Ten themes, light and dark, or make your own. Veil keeps every text readable.
+- **Only what you need.** Switch off the tools that you do not use.
 - **Light.** No CPU use while idle and about 50 MB of memory.
 
 ## Install
@@ -66,7 +69,7 @@ Veil opens in your browser and asks you to choose a password. If you forget it, 
 stops and restarts Veil. To start it together with your computer, switch on **Start
 automatically at login** there.
 
-**Updates** are under **Settings**. If a new version does not work, Veil goes back to the old one by itself.
+**Updates** are under **Settings**, **Program**. There you can also hide the icon and change the port. If a new version does not work, Veil goes back to the old one by itself.
 
 **To remove Veil,** choose **Uninstall Veil** in the menu of the icon. It asks whether to keep your
 settings. Your pictures and videos always stay.
@@ -79,7 +82,7 @@ settings. Your pictures and videos always stay.
    computer yet. Veil shows the few steps that remove it.
 
 The connection is encrypted. [SECURITY.md](SECURITY.md#use-in-your-network) explains the
-warning. Under **Settings** you can see and log out all devices.
+warning. Under **Settings**, **Security** you can see and log out all devices.
 
 ## Add an online source
 
@@ -90,14 +93,28 @@ the sites you add and the law where you live.
 
 ## Show your own files
 
-Open the Gallery and choose the folders with your pictures and videos. Veil never changes
-your files. It only adds new ones when you choose **Save to a Gallery folder**. All options are in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+Open the Gallery and choose the folders with your pictures and videos. All options are in
+[docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+
+- **Find:** the search knows names, folders and tags. **Sort and filter** also knows stars, date, shape and size.
+- **Collect:** choose **Select**, then some files, and give them tags or stars or put them into an album. Your
+  files do not change for that and stay where they are.
+- **Change:** **Details** of a picture has everything about it, and buttons to rename, move, copy or delete it.
+  Veil never replaces a file. What you delete waits under **Sort and filter**, **Recently deleted** for 30 days.
+- **From the web:** choose **Add** and paste the address of a picture or video. Veil saves it into your folder, or keeps
+  only the link. Please add only what you are allowed to use.
+
+## Subtitles
+
+Open a video and choose **Subtitles**, or press C. Files with the same name next to the video are found by
+themselves, such as `Film.en.srt` for `Film.mp4`. You can also open one from your device or from Drop. Veil reads SRT, VTT, SSA and
+ASS, and you choose size, colour, background, place and timing.
 
 ## Pass files between your devices
 
 Open **Drop** on both devices. Choose files on one, or drag them onto the page, and download them on
-the other. Large files survive a short loss of the Wi-Fi if you leave the page open. Under **Settings**
-you choose how much Drop may hold, and whether files disappear after 24 hours or 7 days. Everybody
+the other. Large files survive a short loss of the Wi-Fi if you leave the page open. Pictures, videos and
+sound can be opened there, too. Under **Settings**, **Addons** you choose how much Drop may hold, and whether files disappear after 24 hours or 7 days. Everybody
 who is logged in to your Veil sees these files.
 
 ## Clean a text

@@ -9,9 +9,12 @@ from it. The owner password is only used by your own copy of Veil.
   searches, avoided tags and background jobs. API keys and private keys in it are encrypted.
 - A hash of your owner password is kept in the same folder.
 - The address and browser type of logged-in devices are kept in memory only.
-- Your own media files are read, never changed or uploaded. Veil only adds new files to your
-  folders when you save something there. Their names, sizes and dates are
-  kept in the database, and small previews in the cache folder.
+- Your own media files are never uploaded. Veil adds, renames, moves or deletes files in your folders only
+  when you ask it to. Their names, sizes and dates are kept in the database, with your albums, tags and stars, and
+  small previews in the cache folder. If a picture contains the place where it was taken, the Gallery only says that it does.
+- Deleted files of the Gallery wait for up to 30 days in a hidden folder next to your others, see
+  [the details](docs/CONFIGURATION.md#the-gallery-and-your-files).
+- Your own themes are kept in the database.
 - Presets of the Editor are kept in the database, with the text of their watermark.
 - ZIP files you request are kept in a private folder for up to 6 hours.
 - Files you upload to a tool are kept in a private folder for up to a day.
@@ -38,7 +41,7 @@ from it. The owner password is only used by your own copy of Veil.
 
 ## What stays in your browser
 
-Colours, blur, volume and similar choices for this device, and which sources you used
+Theme, blur, volume, the look of subtitles and similar choices for this device, and which sources you used
 last. Clear the site's data to remove them. The Editor remembers your open pictures, videos and edits
 until you close the tab, so that loading the page again loses nothing.
 
@@ -54,6 +57,9 @@ Veil contacts a remote source only when you add it, search it or view its media.
 That server sees your IP address, your search terms and what you open. Your browser
 gets the media from Veil, so sources receive no cookies or details from it. Opening
 a source or post in a new tab visits that site directly.
+
+If you add something from the web to the Gallery, Veil contacts that address. If you keep only the link, Veil asks the
+site again whenever you look at the picture. The site sees your IP address, but not which device you use.
 
 The Video Downloader is off until you switch it on. Then it contacts the page whose address
 you paste, and the servers from which that page gets its video. They see your IP address. Veil

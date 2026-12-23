@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import os
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -11,7 +12,8 @@ from typing import Any
 
 import pytest
 
-from veil.core import snapshot
+from veil.core import filing, snapshot
+from veil.core.errors import Problem
 from veil.core.versions import State, Versions
 from veil.security import files
 from veil.security.files import write_private
@@ -81,3 +83,40 @@ def test_the_data_comes_back_although_a_file_is_busy(
     busy("replace", 2)
     snapshot.put_back(copy, data)
     assert (data / "veil.db").read_text() == "before"
+
+
+# --- A new place for a file ---
+
+
+def test_a_file_never_takes_the_place_of_another(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    source, taken = tmp_path / "a.txt", tmp_path / "b.txt"
+    source.write_text("a")
+    taken.write_text("b")
+    assert not filing.move_new(source, taken)
+    # Another program makes the same file at that very moment.
+    monkeypatch.setattr(os.path, "lexists", lambda path: False)
+    assert not filing.move_new(source, taken)
+    assert (source.read_text(), taken.read_text()) == ("a", "b")
+    assert filing.move_new(source, tmp_path / "c.txt") and (tmp_path / "c.txt").read_text() == "a"
+
+
+@pytest.mark.parametrize("name", [".hidden.txt", "a\0b.txt", ".."])
+def test_a_file_never_gets_a_strange_name(tmp_path: Path, name: str) -> None:
+    source = tmp_path / "a.txt"
+    source.write_text("a")
+    with pytest.raises(Problem):
+        filing.move_new(source, tmp_path / name)
+    assert [path.name for path in tmp_path.iterdir()] == ["a.txt"]
+
+
+def test_a_move_that_fails_leaves_nothing_behind(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    source = tmp_path / "a.txt"
+    source.write_text("a")
+
+    def refuse(self: Path, target: Path) -> Path:
+        raise OSError("another drive")
+
+    monkeypatch.setattr(Path, "replace", refuse)
+    with pytest.raises(OSError, match="another drive"):
+        filing.move_new(source, tmp_path / "b.txt")
+    assert [path.name for path in tmp_path.iterdir()] == ["a.txt"]

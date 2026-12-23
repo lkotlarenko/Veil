@@ -4,13 +4,17 @@
 
 from __future__ import annotations
 
+import os
+import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from tests.helpers import Browser
 from veil.addons.gallery.addon import GalleryAddon
 from veil.core import picker
+from veil.security import paths
 
 
 @pytest.fixture(autouse=True)
@@ -73,3 +77,67 @@ def test_long_lists_are_cut_and_memory_is_limited(home: Path, monkeypatch: pytes
     for number in range(20):
         choice.describe(home / str(number))
     assert len(choice._known) == 10
+
+
+# --- A typed address ---
+
+
+def asked(browser: Browser, address: Any) -> Any:
+    return browser.post("/api/folders", {"address": address})
+
+
+def test_a_typed_address_opens_the_folder(browser: Browser, tmp_path: Path) -> None:
+    summer = tmp_path / "My Pictures" / "Summer"
+    summer.mkdir(parents=True)
+    for address in (str(summer), f'  "{summer}"  ', f"{summer}{os.sep}"):
+        reply = asked(browser, address)
+        assert reply.status == 200 and reply.json["name"] == "Summer"
+        assert str(tmp_path) not in str(reply.json), "the page only gets a name and a number"
+    # Nothing is chosen until the owner does so.
+    assert not any(item["values"].get("folders") for item in browser.get("/api/addons").json["addons"])
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["", "  ", "Pictures", "./x", "../x", "{base}/../secret", "{base}/a/../../secret", "{base}/.hidden", "{base}/file.txt",
+     "{base}/missing", "//server/share", "\\\\server\\share", "\\\\?\\C:\\Windows", "\\\\.\\pipe\\x", "//./x", "file://{base}",
+     "{base}\0", "{base}\n/a", "{base}\r/a", "x" * 5000, 5, ["{base}"], {"a": 1}, True],
+)  # fmt: skip
+def test_other_addresses_are_refused(browser: Browser, tmp_path: Path, address: Any) -> None:
+    base = tmp_path / "base"
+    for folder in (base / "a", base / ".hidden", tmp_path / "secret"):
+        folder.mkdir(parents=True)
+    (base / "file.txt").touch()
+    if isinstance(address, str):
+        address = address.replace("{base}", str(base))
+    reply = asked(browser, address)
+    assert reply.status == 400 or (not address and reply.json["parent"] is None)
+    assert "secret" not in str(reply.json)
+
+
+def test_an_address_in_a_network_is_never_looked_at(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows would send the hash of the user's password there."""
+
+    def looked(*args: Any, **more: Any) -> Any:
+        raise AssertionError("looked at the address")
+
+    monkeypatch.setattr(Path, "resolve", looked)
+    monkeypatch.setattr(os, "stat", looked)
+    for address in ("//server/share", "\\\\server\\share", "\\\\?\\UNC\\server\\share", " //s/x "):
+        assert paths.typed_folder(address) is None
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs a special right on Windows")
+def test_what_a_typed_link_leads_to_is_checked(browser: Browser, tmp_path: Path) -> None:
+    hidden, plain = tmp_path / ".hidden" / "deep", tmp_path / "plain"
+    hidden.mkdir(parents=True)
+    plain.mkdir()
+    (tmp_path / "to hidden").symlink_to(hidden, target_is_directory=True)
+    (tmp_path / "to plain").symlink_to(plain, target_is_directory=True)
+    assert asked(browser, str(tmp_path / "to hidden")).status == 400
+    assert asked(browser, str(tmp_path / "to plain")).json["name"] == "plain"
+    (tmp_path / "two\nlines").mkdir()
+    assert asked(browser, str(tmp_path / "two\nlines")).status == 400
+    if sys.platform == "linux":
+        for address in ("/proc", "/proc/self", "/sys", "/dev"):
+            assert asked(browser, address).status == 400

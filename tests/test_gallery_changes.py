@@ -18,6 +18,7 @@ from tests.test_gallery_marks import BASE, again, shown
 from veil.addons.gallery import changes
 from veil.addons.gallery.addon import GalleryAddon
 from veil.core.jobs import FAILED, SUCCEEDED, Job
+from veil.security import paths
 
 
 @pytest.fixture
@@ -260,3 +261,64 @@ def test_a_folder_without_permission_is_explained(browser: Browser, media: Path,
     finally:
         media.chmod(0o700)
     assert (media / "a.jpg").exists() and browser.get(f"{BASE}about/{ids['a.jpg']}").status == 200
+
+
+def test_deleted_files_wait_for_a_drive_that_is_away(
+    browser: Browser, gallery: GalleryAddon, media: Path, ids: dict[str, int], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    deleted = browser.post(f"{BASE}delete", {"ids": [ids["a.jpg"], ids["b.jpg"]]}).json["ids"]
+    away = media.with_name("away")
+    media.rename(away)
+    media.mkdir()  # Where a drive belongs, there is often an empty folder.
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now + changes.KEEP_DELETED + 60)
+    gallery.changes.purge_old()
+    assert browser.post(f"{BASE}deleted/change", {"ids": deleted}).json["count"] == 0
+    media.rmdir()
+    away.rename(media)
+    assert browser.post(f"{BASE}deleted/change", {"ids": deleted[:1]}).json["count"] == 1
+    assert (media / "a.jpg").read_bytes() == b"a.jpg"
+    # If the owner deletes the hidden folder in another program, the list can still be emptied.
+    shutil.rmtree(media / changes.BIN)
+    reply = browser.post(f"{BASE}deleted/change", {"ids": deleted[1:], "forever": True}).json
+    assert reply["files"] == []
+
+
+@pytest.mark.skipif(os.name == "nt", reason="needs a special right on Windows")
+def test_a_file_never_comes_back_through_a_link(
+    browser: Browser, media: Path, ids: dict[str, int], tmp_path: Path
+) -> None:
+    deleted = browser.post(f"{BASE}delete", {"ids": [ids["c.mp4"]]}).json["ids"]
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    shutil.rmtree(media / "sub")
+    (media / "sub").symlink_to(outside, target_is_directory=True)
+    assert browser.post(f"{BASE}deleted/change", {"ids": deleted}).status == 400
+    assert not list(outside.iterdir())
+    (media / "sub").unlink()
+    assert browser.post(f"{BASE}deleted/change", {"ids": deleted}).json["count"] == 1
+    assert (media / "sub" / "c.mp4").read_bytes() == b"sub/c.mp4"
+
+
+@pytest.mark.parametrize("copy", [True, False])
+def test_a_file_that_changes_meanwhile_stays(
+    browser: Browser, gallery: GalleryAddon, media: Path, second: Path, ids: dict[str, int],
+    monkeypatch: pytest.MonkeyPatch, copy: bool,
+) -> None:  # fmt: skip
+    real = paths.open_regular
+
+    def shorter(path: Path) -> Any:
+        """Between looking at a file and reading it, another program cuts it."""
+        file, info = real(path)
+        os.truncate(path, 2)
+        return file, info
+
+    def other_drive(self: Path, target: Path) -> Path:
+        raise OSError(errno.EXDEV, "other drive")
+
+    monkeypatch.setattr(changes, "open_regular", shorter)
+    if not copy:
+        monkeypatch.setattr(changes, "move_new", lambda source, final: other_drive(source, final))
+    job = move(browser, gallery, [ids["a.jpg"]], second, copy=copy)
+    assert job.state == FAILED and "changed in the meantime" in job.error
+    assert (media / "a.jpg").exists() and files(second) == {}

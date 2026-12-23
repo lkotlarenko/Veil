@@ -242,7 +242,8 @@ class Changes:
                 raise Problem(REFUSED) from exc
         return item_id
 
-    def _deleted(self, item_id: object) -> tuple[Any, Path, Path] | None:
+    def _deleted(self, item_id: object, *, forget: bool = False) -> tuple[Any, Path, Path] | None:
+        """Find a deleted file. ``forget`` drops it from the list if it is not there, whatever the reason."""
         rows = (
             self._database.read("SELECT * FROM gallery_deleted WHERE id = ?", item_id)
             if isinstance(item_id, str) and _ID.fullmatch(item_id)
@@ -255,8 +256,10 @@ class Changes:
         place = self._bin(root, rows[0]["id"])
         name = PurePosixPath(rows[0]["relative"]).name
         path = resolve_inside(root, f"{BIN}/{rows[0]['id']}/{name}") if place is not None else None
-        if path is None:  # Somebody removed it in another way.
-            self._database.write("DELETE FROM gallery_deleted WHERE id = ?", rows[0]["id"])
+        if path is None:
+            # Somebody removed it in another way. Without the hidden folder, the drive may only be away.
+            if forget or (root / BIN).is_dir():
+                self._database.write("DELETE FROM gallery_deleted WHERE id = ?", rows[0]["id"])
             return None
         return rows[0], root, path
 
@@ -306,11 +309,11 @@ class Changes:
             count += 1
         return count
 
-    def purge(self, ids: Sequence[object]) -> int:
-        """Delete for good. This cannot be undone."""
+    def purge(self, ids: Sequence[object], *, asked: bool = True) -> int:
+        """Delete for good. This cannot be undone. ``asked`` means that the owner chose these files."""
         count = 0
         for item_id in ids:
-            found = self._deleted(item_id)
+            found = self._deleted(item_id, forget=asked)
             if found is None:
                 continue
             row, _root, path = found
@@ -331,6 +334,6 @@ class Changes:
             "SELECT id FROM gallery_deleted WHERE created < ?", time.time() - KEEP_DELETED
         )
         try:
-            self.purge([row["id"] for row in rows])
+            self.purge([row["id"] for row in rows], asked=False)
         except OSError:
             return  # The next search for files tries again.

@@ -13,7 +13,9 @@
     width: var(--rail); padding: var(--space-3) var(--space-1); border-inline-end: var(--hairline) solid var(--line); background: var(--surface-raised);
   }
   :root[data-rail="wide"] .rail { width: var(--rail-wide); }
-  .rail-end { margin-top: auto; display: grid; gap: var(--space-1); }
+  /* In a low window only the tools scroll. The settings stay where they are. */
+  .rail-tools { flex: 1 1 0; display: grid; align-content: start; gap: var(--space-1); min-height: 0; margin: calc(var(--space-1) * -1); padding: var(--space-1); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .rail-end { flex: none; display: grid; gap: var(--space-1); }
   .nav-item {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1); min-height: calc(var(--tap) + var(--space-3)); width: 100%;
     padding: var(--space-2) 0; border: 0; border-radius: var(--radius-1); background: transparent; color: var(--text-soft); overflow-wrap: anywhere;
@@ -111,7 +113,7 @@
     :root { --bar: 5rem; } /* Long names take two lines. */
     main { padding: calc(var(--space-4) + var(--safe-top)) var(--space-4) calc(var(--bar) + var(--space-6) + var(--safe-bottom)); }
     .rail, :root[data-rail="wide"] .rail { inset: auto 0 0; flex-direction: row; width: 100%; padding: var(--space-1) var(--space-2) calc(var(--space-1) + var(--safe-bottom)); border-inline-end: 0; border-top: var(--hairline) solid var(--line); }
-    .rail-end { display: contents; }
+    .rail-tools, .rail-end { display: contents; }
     .rail .desktop { display: none; }
     .nav-item, :root[data-rail="wide"] .nav-item { flex: 1 1 0; flex-direction: column; justify-content: center; gap: var(--space-1); min-width: 0; min-height: calc(var(--bar) - var(--space-2)); padding-inline: 0; font-size: var(--text-small); text-align: center; }
     .addon-card { min-height: 0; padding: var(--space-4); }

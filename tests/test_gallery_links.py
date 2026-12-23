@@ -86,6 +86,7 @@ def test_a_link_is_shown_through_veil(
 REFUSED: dict[str, Answer | Callable[..., Answer]] = {
     "a page": Answer(headers={"Content-Type": "text/html"}, body=PAGE),
     "a page that calls itself a picture": Answer(headers=PNG, body=PAGE),
+    "a picture that calls itself a page": Answer(headers={"Content-Type": "text/html"}, body=picture(1)),
     "a drawing with scripts": Answer(
         headers={"Content-Type": "image/svg+xml"}, body=b"<svg onload='alert(1)'/>"
     ),
