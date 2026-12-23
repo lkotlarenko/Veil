@@ -1,6 +1,6 @@
 # Architecture
 
-This describes Veil 0.19.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
+This describes Veil 0.20.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
 limits in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ## Overview
@@ -335,6 +335,42 @@ deletes the answer from the log. A study day begins at 4 in the morning.
 Newer packages are compressed with zstd. Python has it since 3.14, which all installers contain. An older Python says
 how to export the package in a way that it can read. No new package was needed.
 
+## Folio
+
+| Module | Task |
+|---|---|
+| `library.py`, `store.py` | Works, chapters, shelves, progress and marks; downloaded files and their room |
+| `folders.py`, `taking.py`, `names.py` | Finding chapters in folders and files, and reading numbers from their names |
+| `book_worker.py`, `books.py` | Opens CBZ and PDF files in a process of its own, and keeps small covers |
+| `online.py` | One `Source` for everything that is not on this computer: list of chapters, pages, pictures |
+| `opds.py`, `feeds.py` | Catalogues: reading them, and the ones that the owner added |
+| `downloads.py`, `backup.py`, `backup_reader.py` | Jobs for chapters, and the library as a file |
+| `packages.py`, `repositories.py`, `extensions.py` | Extensions: checking a package, reading lists, installing, settings and logins |
+| `engine.py`, `visits.py`, `drawing.py`, `host/` | Extensions: running them, their requests and their pictures |
+| `sites.py` | Works and pages of an extension as a `Source` |
+
+A work belongs to an origin: `own` or `folder` for files, `feed:<id>` for a catalogue, `ext:<id>` for an extension. The reader and
+the library do not know the difference. A page is saved a moment after it is turned, for all devices. The last one
+that turns a page wins, and a chapter that was read once stays read.
+
+**An extension** is a WebAssembly program for Aidoku. One question to it, such as a search, works like this:
+
+1. `engine.py` starts Deno with `host/host.js` and without any permission: no files, no network, no programs, no
+   variables, no code from outside. V8 limits the memory, `core/process.py` the time.
+2. `host.js` loads the program and gives it the functions that Aidoku documents. For everything outside, it writes
+   a question to its standard output and waits for the answer. There is no other way out.
+3. `engine.py` knows five questions: fetch, measure, draw, script and sleep. `visits.py` sends requests through
+   `security/outbound.py`. `drawing.py` puts pictures together in the process for books.
+4. A script of a web page runs in one more process without permissions, `host/script.js`. It can only answer
+   with a text, so whatever it prints never counts as a question.
+5. The process ends with the answer. Nothing runs while nobody uses an extension.
+
+`wasmtime` was the other choice. Deno won because Veil already sets it up for the Video Downloader, because scripts of
+web pages need a JavaScript engine anyway, and because its isolation covers both. It costs one start of about
+70 ms for each question.
+
+The host is written for Veil after the public interface of Aidoku. `host/parse5.js` reads HTML like a browser.
+
 ## Video Downloader
 
 yt-dlp works with whatever a website sends, so Veil trusts neither of them.
@@ -441,7 +477,7 @@ visible.
 ```text
 launcher (Veil.exe, veil, Veil.app)      small, only replaced by an installer
   versions/0.18.0/veil-app               one complete folder for each version
-  versions/0.19.0/veil-app
+  versions/0.20.0/veil-app
 state.json                               current, previous, pending, failed_versions
 ```
 
@@ -498,14 +534,15 @@ Switching it off deletes the file. Without a window, messages go to `veil.log` i
 
 Measured on the same Linux computer with Python 3.14, as the median of 24 alternating starts and 30 idle seconds:
 
-| | 0.18.0 | 0.19.0 | Icon, measured with 0.16.0 |
+| | 0.19.0 | 0.20.0 | Icon, measured with 0.16.0 |
 |---|---|---|---|
-| Start until the first answer | 229 ms | 235 ms | 36 ms more, one start |
+| Start until the first answer | 313 ms | 323 ms | 36 ms more, one start |
 | Idle CPU time | 0 ms | 0 ms | 0 ms |
 | Idle wake-ups | 0 | 0 | 0 |
-| Idle memory (RSS) | 44.4 MB | 44.6 MB | 27 MB more, 16 MB without shared parts |
+| Idle memory (RSS) | 44.9 MB | 45.1 MB | 27 MB more, 16 MB without shared parts |
 
-The parts of Cards are only loaded when somebody opens Cards. With 30,000 notes and 90,000 answers, an import takes
+The computer was slower on that day than for the table of 0.19.0, where the same 0.19.0 needed 235 ms.
+The parts of Cards and Folio are only loaded when somebody opens them. With 30,000 notes and 90,000 answers, an import takes
 8 seconds and an export 3. The next card, the decks and the search then answer within 25 ms.
 
 A file of 96 MB goes in and out of Drop with less than 6 MB of additional memory for Python, which a test checks.

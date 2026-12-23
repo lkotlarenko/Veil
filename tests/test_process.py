@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from tests.helpers import wait_for
+from veil.core import process
 from veil.core.process import ProcessError, RunningProcess, find_binary, run
 
 PYTHON = Path(sys.executable)
@@ -106,3 +107,15 @@ def test_programs_are_found_in_path_only(tmp_path: Path, monkeypatch: pytest.Mon
     assert find_binary(name) == file
     with pytest.raises(ValueError):
         find_binary("../veil-test-tool")
+
+
+@pytest.mark.skipif(
+    sys.platform != "linux", reason="Windows ends it with Veil, and macOS offers no such limit"
+)
+def test_the_system_ends_a_program_that_never_stops_working(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nobody asks or stops it here, as if Veil had been ended by force."""
+    monkeypatch.setattr(process, "MAX_WORK", 1)
+    with process.conversation(PYTHON, ["-c", "while True: pass"], folder=tmp_path, environment={}) as busy:
+        assert busy.wait(20) is not None

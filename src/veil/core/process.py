@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import IO, Any
 
 KILL_GRACE = 2.0
+MAX_WORK = 600  # Seconds of processor time for a program that answers questions.
 MAX_OUTPUT = 1024 * 1024
 MAX_ARGUMENTS = 256
 # Everything else, such as API keys in variables, stays hidden from other programs.
@@ -198,6 +199,16 @@ class RunningProcess:
             raise OSError("The program ended.")
         return data
 
+    def limit_work(self, seconds: int) -> None:
+        """Let the system end the program after this much processor time. Only Linux can do this from outside."""
+        if sys.platform == "linux":
+            import resource
+
+            try:
+                resource.prlimit(self._process.pid, resource.RLIMIT_CPU, (seconds, seconds))
+            except (OSError, ValueError):
+                pass  # It has ended already. The first question notices that.
+
     def send(self, data: bytes) -> None:
         assert self._process.stdin is not None  # noqa: S101
         try:
@@ -301,11 +312,16 @@ def conversation(
     environment: Mapping[str, str],
     memory: int = 0,
 ) -> Iterator[RunningProcess]:
-    """Start a program that answers questions, see ``RunningProcess.ask``. It ends with the block."""
+    """Start a program that answers questions, see ``RunningProcess.ask``. It ends with the block.
+
+    If Veil itself is ended by force, Windows ends the program too. On Linux, the system ends it
+    at the latest after ``MAX_WORK``, and everywhere as soon as it reads the next question.
+    """
     command = _check(binary, options, ())
     passed = passed_environment({"PATH": str(binary.parent), **environment})
     process = RunningProcess(command, folder, passed, talk=True, memory=memory)
     try:
+        process.limit_work(MAX_WORK)
         yield process
     finally:
         process.close()

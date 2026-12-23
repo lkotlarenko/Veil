@@ -16,7 +16,7 @@ the [changelog](../CHANGELOG.md).
 | M6.5 Drop | 0.17.0 | Files between your own devices, with a limit, live updates and a way to the other tools | Done |
 | M6.6 Videos and text | 0.18.0 | The Editor cuts, joins and reshapes videos. A new addon for everyday work with text, with a finder for hidden characters | Done |
 | M6.7 Cards | 0.19.0 | Learning with cards: FSRS, decks, four kinds of cards, pictures and sound, Anki packages in and out | Done |
-| M6.8 Folio | 0.20.0 | A reader for comics, manga and books, with own files, OPDS catalogues and Aidoku extensions in a sandbox | Planned |
+| M6.8 Folio | 0.20.0 | A reader for comics, manga and books, with own files, OPDS catalogues and Aidoku extensions in a sandbox | Done |
 | M6.9 Settings, themes, subtitles, Gallery | 0.21.0 | Tray, port and addons in the settings, a theme studio with a contrast guard, subtitles for videos, collections, tags and pictures from the web in the Gallery | Planned |
 | M6.10 Kana and Math | 0.22.0 | A trainer for hiragana and katakana that fills decks in Cards, and a toolbox for everyday and technical maths | Planned |
 | M6.11 Addons by others | 0.23.0 | A documented way to write addons, repositories, and a manager that keeps addons of strangers in a sandbox | Planned |
@@ -72,8 +72,9 @@ gamepad mode, Anki packages, then statistics. Cards from strangers are hostile u
 their text passes a list of allowed elements, and their files are only pictures and sound.
 
 **M6.8.** Three steps, each useful alone: a library with a reader for own files, OPDS catalogues and
-backups, then extensions. Before the third step, `wasmtime` and the Deno that Veil already sets up are
-compared for size, support on every system and isolation, and the result is written down here. An
+backups, then extensions. The extensions run in Deno and not in
+`wasmtime`: Veil already sets it up on every system, it adds nothing to the installers, and one process without
+permissions holds both the programs and the scripts of web pages that some of them need. An
 extension has no files, no programs and no network of its own. Veil ships no repository, no source and
 no content, and says so if a site asks for a check that only a real browser passes.
 

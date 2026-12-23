@@ -21,12 +21,16 @@ from it. The owner password is only used by your own copy of Veil.
 - **Cards** keeps your decks, your answers with their time, and pictures and sounds of cards on this computer. The
   import never loads anything from the internet: pictures that a package only links to are left out. An export
   contains what you learned only if you switch that on.
+- **Folio** keeps your library, the place in each chapter with its time, the history, bookmarks and notes on this computer,
+  also downloaded chapters. Pages from the internet stay in the cache, up to 1 GB. Logins, cookies and settings
+  of extensions are encrypted. A backup contains your library, but no passwords and no cookies.
 - Text that you open from Drop or save to Drop passes through your computer. Everything else you do in
   **Text** never leaves the browser, see below.
 - The certificate you can download contains no personal data.
 - QR codes for other devices are drawn on your computer. No other service sees them.
 - Before an update, Veil keeps one copy of its own data, for the case that the new version does not
-  work. Your pictures, your videos, the files in Drop, and the pictures and sounds of cards are not part of it.
+  work. Your pictures, your videos, the files in Drop, the pictures and sounds
+  of cards, and the chapters in Folio are not part of it.
 - **Uninstall Veil** asks whether to delete all of this. With **keep my data**, only
   Veil, its helper programs and the cache are removed.
 - If Veil runs in the background, its messages are in a log file without addresses of
@@ -55,6 +59,10 @@ The Video Downloader is off until you switch it on. Then it contacts the page wh
 you paste, and the servers from which that page gets its video. They see your IP address. Veil
 sends no cookies and uses none of your accounts. The addresses and titles are kept in the list
 of tasks on your computer, which holds the newest 64.
+
+Folio contacts a catalogue, a repository or a site only when you add it, open it, read from it, download from it or choose
+**Check for new chapters**. They see your IP address and what you ask for. An extension decides which addresses it
+needs. Your browser gets every picture from Veil. Your own files are never looked up on the internet.
 
 If you set up FFmpeg, yt-dlp or Deno, Veil downloads it from GitHub, PyPI or
 ffmpeg.martin-riedl.de. That server sees your IP address and which program you fetch.

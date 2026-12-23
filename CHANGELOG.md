@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.20.0 — Folio
+
+Read comics, manga and books in Veil, on the phone in bed or on the TV with a gamepad. Your place is the same on
+every device. Everything works with your own files. Online catalogues and extensions are up to you.
+
+### Added
+- **A library** of the CBZ, ZIP and PDF files and the folders with pictures that you choose. Veil reads their titles,
+  people and covers, and never changes them.
+- **A reader** from right to left, from left to right, two pages at once, or as one long strip. Fit to width or
+  height, or zoom freely. Four backgrounds, bookmarks with notes, and the next chapter without a pause.
+- **Keep track**: shelves of your own, a state for each work, unread chapters, **Continue reading** and a history.
+- **Catalogues** in the OPDS format, versions 1.2 and 2.0, such as those of free libraries. They can have a login.
+- **Extensions made for Aidoku**, from repositories or files that you add. They are off until you switch them on, and
+  Veil brings none. They run locked in, without your files and without a connection of their own.
+- **Downloads** of chapters for reading without the internet, with progress and a real stop. You choose how much room
+  they may take. Chapters can be saved as CBZ files, put into Drop, or saved as pictures into a folder of the Gallery.
+- **Check for new chapters** when you click. Veil never looks by itself.
+- **Backups** of the library as one file. Veil also reads backups from Aidoku.
+- Folio works with touch, mouse and keyboard, or a gamepad alone.
+
+### Changed
+- The installers contain one more library, PDFium, which draws the pages of PDF files.
+
+### Fixed
+- A hostile page could keep the Booru Explorer busy for minutes while it checked a new source. It now reads any page
+  in one pass.
+- If the computer was shut down in the first moments after an update on Linux or macOS, the new version could be left
+  running alone. It now ends too, and the next start tries it again.
+
 ## 0.19.0 — Cards
 
 Learn words, facts and pictures with cards. Veil shows each card again right before you would forget it.

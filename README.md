@@ -20,6 +20,7 @@ No account, no cloud, no tracking.
 |---|---|
 | **Gallery** | Shows the pictures and videos in your folders, also tens of thousands. Reads HEIC photos |
 | **Booru Explorer** | Searches image boards that you add yourself, filters by rating and saves posts into your Gallery. Veil ships with no sites |
+| **Folio** | Reads comics, manga and books: CBZ, PDF and folders with pictures, catalogues, and extensions that you add. Keeps your place on every device. Veil ships with no sites |
 | **Drop** | Passes files of any kind between your devices. Put them in on one, get them on another at once. You choose how much fits |
 | **Text** | Finds and removes hidden characters, for example from AI chats. Tidies up, compares and converts text. Your text never leaves the browser |
 | **Cards** | Learning with cards that come back right before you would forget them. Pictures, sound, gaps and typed answers. Opens and makes packages for Anki |
@@ -117,6 +118,22 @@ day. If you learn on your phone, your computer shows the same state at once.
 |---|---|---|---|---|
 | Keyboard | Space or Enter | 1, 2, 3, 4 | U | R |
 | Gamepad (Xbox) | A | X, LT, A, Y | LB | RB |
+
+## Read comics and books
+
+Open **Folio** and choose the folders with your CBZ and PDF files or pictures, or add single files. Choose a work, then
+a chapter. Under **Display** you choose the direction, the size and the background, and Veil remembers it for each work.
+
+Under **Discover** you can add a catalogue by its address. If you want to read from sites, choose **Allow
+extensions** there. They are small programs by other people, made for the app Aidoku. Veil contains none and recommends none, so
+you need the address of a repository or a file. Extensions need the free program Deno, which Veil sets up with
+one click. You are responsible for following the rules of the sites and the law where you live.
+
+| | Turn the page | Chapters | Bookmark | Display | Zoom |
+|---|---|---|---|---|---|
+| Touch and mouse | Tap left or right | Tap the middle | Tap the middle | Tap the middle | Two fingers, or **Display** |
+| Keyboard | Arrows or Space | Enter | B | D | Plus and minus |
+| Gamepad (Xbox) | LB, RB or the D-pad | Y | X | Menu | LT, RT |
 
 ## Update from an older version
 
