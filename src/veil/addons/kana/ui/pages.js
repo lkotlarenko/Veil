@@ -73,7 +73,7 @@ export function createPractise(desk) {
         keepers.length ? button({ label: `Practise in ${keepers[0].name}`, icon: 'layers', onClick: () => { void openSend(desk); } }) : null,
         Object.keys(progress).length ? button({ label: 'Start over', icon: 'rotate-ccw', kind: 'quiet', onClick: () => { void (async () => {
           if (!await host.ask({ title: 'Start over?', text: 'Veil forgets how well you know each character. Your cards in other addons stay.', confirm: 'Start over' })) return;
-          if (await host.attempt(async () => { desk.state = await host.api('reset', {}); })) { draw(); host.focusElement(/** @type {HTMLElement} */ (element.querySelector('[data-first], .preset'))); }
+          if (await host.attempt(() => desk.reset())) { draw(); host.focusElement(/** @type {HTMLElement} */ (element.querySelector('[data-first], .preset'))); }
         })(); } }) : null));
     if (active && !active.isConnected) {
       const same = [...element.querySelectorAll('button')].find(item => (item.dataset.row || item.dataset.mode || item.textContent) === key && (item.closest('.choice') || !active.closest('.choice')));

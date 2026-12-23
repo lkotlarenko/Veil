@@ -89,13 +89,21 @@ export function createDesk(host, state) {
     return { input, element: /** @type {HTMLElement} */ (element), read };
   };
 
+  let asked = 0;
+  let used = 0;
+  /** Take over an answer, unless one to a later question was faster. @param {Promise<any>} answer */
+  const use = async answer => {
+    const mine = asked += 1;
+    const next = await answer;
+    if (mine > used) { used = mine; Object.assign(state, next); }
+  };
   const desk = {
     host, state, tell, decimal, copy, answerCard, numberField,
     /** @param {Partial<Prefs>} prefs */
     prefer: async prefs => { Object.assign(state.prefs, prefs); await desk.send('prefs', { prefs }); },
     /** Change something on the server and take over what it knows. @param {string} path @param {Record<string, unknown>} data */
-    send: async (path, data) => { Object.assign(state, await host.api(path, data)); },
-    reload: async () => { Object.assign(state, await host.api('state')); },
+    send: (path, data) => use(host.api(path, data)),
+    reload: () => use(host.api('state')),
     /** Work something out and show it, or say what is missing. @param {ReturnType<typeof answerCard>} card @param {() => Answer | null} work @param {string} waiting */
     present: (card, work, waiting) => {
       try {

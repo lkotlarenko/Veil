@@ -187,7 +187,8 @@ class Pad:
           const box = document.activeElement.getBoundingClientRect();
           const scope = [...document.querySelectorAll('dialog[open]')].at(-1) || document.querySelector('main');
           const seen = kind => [...scope.querySelectorAll(kind)].filter(item => item.checkVisibility());
-          const target = seen('button').find(item => item.textContent.includes(name) || item.getAttribute('aria-label') === name)
+          const target = seen('button').find(item => [item.textContent.trim(), item.getAttribute('aria-label')].includes(name))
+            || seen('button').find(item => item.textContent.includes(name))
             || seen('a[href], input, summary').find(item => [item.textContent.trim(), item.getAttribute('aria-label'), item.labels?.[0]?.textContent].includes(name));
           if (target === document.activeElement) return '';
           if (!target) return 'WAIT';

@@ -51,6 +51,14 @@ export function createDesk(host, content, state) {
   /** @param {Row} row */
   const learned = row => row.kana.every(item => (desk.state.progress[item.id]?.skills.read || 0) >= KNOWN);
 
+  let asked = 0;
+  let used = 0;
+  /** Take over an answer, unless one to a later question was faster. @param {Promise<any>} answer */
+  const use = async answer => {
+    const mine = asked += 1;
+    const next = await answer;
+    if (mine > used) { used = mine; desk.state = next; }
+  };
   const desk = {
     host, content, kana, rows, state,
     /** @param {string} id */
@@ -87,10 +95,11 @@ export function createDesk(host, content, state) {
       ...content.pairs.filter(pair => pair.ids.includes(id)).flatMap(pair => pair.ids),
     ])].filter(other => other !== id),
     /** @param {Partial<Prefs>} prefs */
-    prefer: async prefs => { desk.state = await host.api('prefs', { prefs }); },
-    reload: async () => { desk.state = await host.api('state'); },
+    prefer: prefs => use(host.api('prefs', { prefs })),
+    reload: () => use(host.api('state')),
     /** @param {{ id: string, skill: string, right: boolean, other?: string }[]} answers */
-    answer: async answers => { desk.state = await host.api('answer', { answers }); },
+    answer: answers => use(host.api('answer', { answers })),
+    reset: () => use(host.api('reset', {})),
   };
   return desk;
 }

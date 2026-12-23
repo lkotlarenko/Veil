@@ -125,6 +125,28 @@ def test_a_first_row_is_learned(
     expect(page.get_by_text("10 characters")).to_be_visible()
 
 
+def test_a_late_answer_never_brings_back_old_numbers(open_page: OpenPage, browser: Browser) -> None:
+    page = open_page("#/kana")
+    expect(page.get_by_text("0 of 26 rows known")).to_be_visible()
+    late: list[Any] = []
+
+    def slow(route: Any) -> None:
+        if late:
+            route.continue_()
+        else:
+            late.append((route, route.fetch()))
+
+    page.route("**/api/addons/kana/state", slow)
+    know(browser, "h-a", "h-i", "h-u", "h-e", "h-o")
+    page.wait_for_timeout(300)
+    know(browser, "h-ka", "h-ki", "h-ku", "h-ke", "h-ko")
+    expect(page.get_by_text("2 of 26 rows known")).to_be_visible()
+    route, old = late[0]
+    route.fulfill(response=old)
+    page.wait_for_timeout(300)
+    expect(page.get_by_text("2 of 26 rows known")).to_be_visible()
+
+
 def test_a_wrong_answer_explains_and_comes_back(open_page: OpenPage, browser: Browser) -> None:
     prefer(browser, length=10)
     page = open_page("#/kana/practise/read/h-na")
