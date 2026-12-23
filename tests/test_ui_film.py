@@ -18,6 +18,7 @@ from tests.browser import (  # type: ignore[attr-defined]
     playwright,
 )
 from tests.test_films import VP9, bands
+from tests.test_ui_editor import unfold
 from tests.tools import film, needs_tools, use_tools
 from veil.app import Application
 
@@ -102,10 +103,10 @@ def test_a_film_goes_from_the_gallery_through_the_editor_and_back(
     assert ends[0] == 0 and ends[1] == pytest.approx(2, abs=0.05)
     assert ends[2] == pytest.approx(4, abs=0.05) and ends[3] == pytest.approx(6, abs=0.05)
 
-    section(page, "Shape")
+    section(page, "Crop")
     page.get_by_role("button", name="16:9").click()
     check("shape")
-    section(page, "Speed and sound")
+    section(page, "Sound")
     page.get_by_role("button", name="2×", exact=True).click()
     check("sound")
     assert all(part["speed"] == 2 and part["ratio"] == [16, 9] for part in parts(page))
@@ -130,6 +131,7 @@ def test_playing_jumps_over_what_was_cut_out(open_page: OpenPage, clips: Path) -
     page = open_page("#/gallery")
     from_gallery(page, "clip one")
     ready(page)
+    unfold(page, "Exact times and order")
     page.get_by_label("To", exact=True).fill("0:00.6")
     page.keyboard.press("Enter")
     assert cuts(page) == [(0, 0.6)]
@@ -204,7 +206,7 @@ def test_handles_undo_and_before(open_page: OpenPage, clips: Path) -> None:
     while undo.is_enabled():
         undo.click()
     assert cuts(page)[0][0] == 0
-    section(page, "Shape")
+    section(page, "Crop")
     page.get_by_role("button", name="Turn right").click()
     page.get_by_role("button", name="Mirror").click()
     page.get_by_role("button", name="1:1").click()
@@ -241,6 +243,7 @@ def test_a_single_picture_and_only_the_sound(open_page: OpenPage, clips: Path) -
     ready(page)
     go_to(page, 3, 6)
     section(page, "Export")
+    unfold(page, "Save a single picture")
     page.get_by_role("button", name="Save the picture that is shown").click()
     expect(page.get_by_text("Picture saved in", exact=False)).to_be_visible(timeout=20_000)
     assert [path.name for path in (clips / "Edited").iterdir()] == ["clip one 0m03.0s.jpg"]
@@ -269,7 +272,7 @@ def test_pictures_and_videos_are_chosen_together(open_page: OpenPage, clips: Pat
     dialog.get_by_role("button", name="From the Gallery").click()
     page.get_by_role("button", name=re.compile("^clip two")).click()
     page.get_by_role("button", name="Use 1 file").click()
-    dialog.get_by_role("button", name="Add to the video").click()
+    dialog.get_by_role("button", name="Add these videos").click()
     expect(page.get_by_role("group", name="Parts").get_by_role("button")).to_have_count(2)
 
 
@@ -309,8 +312,7 @@ def test_nothing_but_a_gamepad(open_page: OpenPage, clips: Path) -> None:
     handle(pad, "End of this part")
     pad.press("LEFT")
     assert cuts(page)[0][1] == pytest.approx(5.97, abs=0.03)
-    pad.go_to("Split here", ("UP",))
-    pad.go_to("Preview", ("LEFT",))
+    pad.go_to("Preview", ("UP",))
     pad.press("RB")
     expect(where).to_have_text(re.compile(r"^0:05\.\d of 0:05\.\d$"))
     pad.press("LB")
@@ -322,7 +324,9 @@ def test_nothing_but_a_gamepad(open_page: OpenPage, clips: Path) -> None:
     pad.press("A")
     pad.press("RIGHT")
     pad.press("LB")
-    expect(page.get_by_role("group", name="Tools").get_by_role("button", name="Export")).to_be_focused()
+    expect(page.get_by_role("group", name="Tools").get_by_role("button", name="Export")).to_have_attribute(
+        "aria-pressed", "true"
+    )
     pad.go_to("Export video", ("DOWN",))
     pad.press("A")
     expect(page.get_by_role("heading", name="Finished")).to_be_visible(timeout=40_000)

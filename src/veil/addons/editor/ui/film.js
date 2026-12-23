@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The workspace for videos: player, timeline and tools.
 
+import { createBench } from './bench.js';
 import * as cuts from './cuts.js';
 import { createHistory, same } from './edits.js';
 import { cutSection, filmExport, shapeSection, soundSection } from './film-panel.js';
@@ -17,14 +18,15 @@ import { createTimeline } from './timeline.js';
  */
 
 const KEPT = 'veil.editor.film';
-const SECTIONS = [['cut', 'Cut', 'scissors'], ['shape', 'Shape', 'crop'], ['sound', 'Speed and sound', 'volume-2'], ['export', 'Export', 'download']];
+/** @type {[string, string, string][]} */
+const SECTIONS = [['cut', 'Trim', 'scissors'], ['shape', 'Crop', 'crop'], ['sound', 'Sound', 'volume-2'], ['export', 'Export', 'download']];
 
 /**
- * ``add`` asks for more videos.
+ * ``add`` asks for more videos. ``named`` learns what is being edited.
  * @param {import('../../../web/static/shell/host.js').Host} host
- * @param {{ started: (job: import('../../../web/static/kit/events.js').Job) => void, add: () => void, lost: (ref: string) => void }} options
+ * @param {{ started: (job: import('../../../web/static/kit/events.js').Job) => void, add: () => void, lost: (ref: string) => void, named: (text: string) => void }} options
  */
-export function createFilm(host, { started, add, lost }) {
+export function createFilm(host, { started, add, lost, named }) {
   const { h, button, toast } = host;
   /** @type {InputFile[]} */
   let files = [];
@@ -35,8 +37,6 @@ export function createFilm(host, { started, add, lost }) {
   /** @type {Spot} */
   let spot = { index: 0, at: 0 };
   let forAll = true;
-  let section = 'cut';
-  let before = false;
   let open = false;
 
   const history = createHistory(/** @type {Part[]} */ ([]), () => update());
@@ -72,7 +72,7 @@ export function createFilm(host, { started, add, lost }) {
   // --- Changes ---
 
   /** @param {Part[]} next @param {string} [step] */
-  const set = (next, step = '') => { showBefore(false); history.set(next, step); };
+  const set = (next, step = '') => { bench.showBefore(false); history.set(next, step); };
   /** @param {'from' | 'to'} side @param {number} at */
   const trim = (side, at) => {
     player.pause();
@@ -99,7 +99,7 @@ export function createFilm(host, { started, add, lost }) {
     spot = { index, at: next[index].from };
     set(next);
     toast('Part deleted. Undo brings it back.');
-    if (parts().length < 2) host.focusElement(tabs[0]);
+    if (parts().length < 2) bench.focus();
   };
 
   // --- Parts of the page ---
@@ -126,16 +126,10 @@ export function createFilm(host, { started, add, lost }) {
     cropped: frame => set(cuts.restyle(parts(), spot.index, everything(), () => ({ crop: same(frame, [0, 0, 1, 1]) ? null : frame })), `crop ${part().id}`),
   });
   const timeline = createTimeline(host, { source, name, trim, stepOf, seek: at => goTo({ index: spot.index, at }), choose: index => goTo({ index, at: parts()[index].from }) });
-  const toggle = () => { if (player.playing()) player.pause(); else { showBefore(false); player.play(); } };
+  const toggle = () => { if (player.playing()) player.pause(); else { bench.showBefore(false); player.play(); } };
   const play = button({ label: 'Play', icon: 'play', iconOnly: true, onClick: toggle });
-  const undo = button({ label: 'Undo', icon: 'undo-2', iconOnly: true, onClick: () => history.undo() });
-  const redo = button({ label: 'Redo', icon: 'redo-2', iconOnly: true, onClick: () => history.redo() });
-  const compare = button({ label: 'Before', icon: 'contrast', pressed: false, onClick: () => showBefore(!before) });
   const time = h('p', { class: 'soft small grow ed-time' });
   const showTime = () => { time.textContent = `${cuts.timeText(cuts.timeOf(parts(), spot))} of ${cuts.timeText(cuts.totalOf(parts()))}`; };
-  /** @param {boolean} on */
-  const showBefore = on => { if (on === before) return; before = on; compare.setAttribute('aria-pressed', String(on)); update(); };
-
   const now = () => ({ parts: parts(), spot, part: part(), seconds: seconds() });
   const output = filmExport(host, { now, started, changed: () => update() });
   /** @type {Record<string, import('./film-panel.js').Section>} */
@@ -146,11 +140,12 @@ export function createFilm(host, { started, add, lost }) {
     export: output,
   };
   const scope = choices(host, { label: 'Changes count for', options: [['all', 'All parts'], ['one', 'Only this one']], choose: key => { forAll = key === 'all'; update(); } });
-  const tabs = SECTIONS.map(([id, text, symbol]) => h('button', { type: 'button', 'aria-pressed': 'false', data: { section: id }, on: { click: () => openSection(id) } }, host.icon(symbol), text));
-  const tabRow = h('div', { class: 'choice ed-tabs', role: 'group', 'aria-label': 'Tools' }, tabs);
-  const panel = h('div', { class: 'ed-panel stack fill' }, tabRow, scope.element, Object.values(sections).map(item => item.element));
-  const view = h('div', { class: 'ed-view' }, h('div', { class: 'ed-frame-area' }, player.element, h('div', { class: 'ed-bar', role: 'group', 'aria-label': 'Video' }, play, captions, undo, redo, compare, time), timeline.bar), timeline.row);
-  const element = h('div', { class: 'ed-work ed-film', hidden: true }, view, panel);
+  const bench = createBench(host, {
+    sections: SECTIONS, first: 'cut', parts: sections, steps: history, above: [scope.element], compared: () => update(),
+    opened: section => { if (section === 'shape') player.pause(); update(); },
+  });
+  const view = h('div', { class: 'ed-view' }, h('div', { class: 'ed-frame-area' }, player.element, h('div', { class: 'ed-play', role: 'group', 'aria-label': 'Video' }, play, time, captions), timeline.bar), timeline.row);
+  const element = h('div', { class: 'ed-work ed-film', hidden: true }, view, bench.panel);
 
   // --- Showing ---
 
@@ -164,28 +159,17 @@ export function createFilm(host, { started, add, lost }) {
     // Undo can bring back a list with fewer parts.
     if (!list[spot.index]) spot = cuts.spotAt(list, cuts.totalOf(list));
     if (!open) return;
-    undo.disabled = !history.canUndo();
-    redo.disabled = !history.canRedo();
+    const section = bench.section();
+    const names = new Set(list.map(item => item.ref));
+    named(names.size > 1 ? `${names.size} videos` : name(list[0].ref));
     scope.set(forAll ? 'all' : 'one');
     scope.element.hidden = list.length < 2 || section === 'cut' || section === 'export';
     for (const item of Object.values(sections)) item.update(now());
-    player.show(list, spot, { together: output.together(), cropping: section === 'shape', before });
+    player.show(list, spot, { together: output.together(), cropping: section === 'shape', before: bench.before() });
     timeline.update(list, spot);
     showTime();
-    // A button that cannot be used any more must not keep the focus.
-    if (document.activeElement?.matches(':disabled') && element.contains(document.activeElement)) host.focusElement(tabs[SECTIONS.findIndex(([id]) => id === section)]);
+    bench.update(element);
   };
-  /** @param {string} next */
-  const openSection = next => {
-    section = next;
-    for (const tab of tabs) tab.setAttribute('aria-pressed', String(tab.dataset.section === next));
-    for (const [id, item] of Object.entries(sections)) item.element.hidden = id !== next;
-    if (next === 'shape') player.pause();
-    const tab = tabs.find(item => item.dataset.section === next);
-    if (tab) tabRow.scrollTo({ left: tab.offsetLeft - (tabRow.clientWidth - tab.offsetWidth) / 2 });
-    update();
-  };
-
   // --- Keys and gamepad ---
 
   host.showPrompts(element, [[['south'], 'Select or play'], [['east'], 'Back'], [['l1', 'r1'], 'Next cut or tool'], [['l2', 'r2'], 'Go back or forward'], [['west'], 'Before'], [['north'], 'Undo']]);
@@ -202,23 +186,13 @@ export function createFilm(host, { started, add, lost }) {
       case 'prevTab': case 'nextTab': {
         const way = action === 'nextTab' ? 1 : -1;
         if (view.contains(active)) { jump(way); if (timeline.row.contains(active)) timeline.reveal(spot.index, true); return true; }
-        const index = (SECTIONS.findIndex(([id]) => id === section) + way + SECTIONS.length) % SECTIONS.length;
-        openSection(SECTIONS[index][0]);
-        host.focusElement(tabs[index]);
+        bench.next(way);
         return true;
       }
-      case 'extra': showBefore(!before); return true;
-      case 'search': if (document.documentElement.dataset.input !== 'gamepad') return false; history.undo(); return true;
-      default: return false;
+      default: return bench.act(action);
     }
   });
-  document.addEventListener('keydown', event => {
-    if (!open || !element.checkVisibility() || !(event.ctrlKey || event.metaKey) || event.altKey || host.isTextField(event.target) || document.querySelector('dialog[open]')) return;
-    const key = event.key.toLowerCase();
-    if (key !== 'z' && key !== 'y') return;
-    event.preventDefault();
-    if (key === 'y' || event.shiftKey) history.redo(); else history.undo();
-  });
+  bench.listen(() => open && element.checkVisibility());
 
   /** Learn about new videos and put them at the end. Those that cannot be read are left out. */
   const prepare = async () => {
@@ -238,7 +212,7 @@ export function createFilm(host, { started, add, lost }) {
   };
 
   return {
-    element, owner: output.owner, load: output.load, setFormats: output.setFormats,
+    element, bar: bench.bar, owner: output.owner, load: output.load, setFormats: output.setFormats,
     dirty: () => history.canUndo(),
     /** The chosen videos. Parts of others are removed. @param {InputFile[]} next */
     take: next => {
@@ -261,11 +235,11 @@ export function createFilm(host, { started, add, lost }) {
       if (!parts().length) return false;
       open = true;
       element.hidden = false;
-      openSection(section);
+      bench.open(bench.section());
       return true;
     },
     pause: () => player.pause(),
     close: () => { open = false; element.hidden = true; player.close(); },
-    focus: () => tabs[SECTIONS.findIndex(([id]) => id === section)].focus({ preventScroll: true }),
+    focus: bench.focus,
   };
 }

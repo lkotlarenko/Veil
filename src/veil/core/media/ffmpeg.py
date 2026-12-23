@@ -13,8 +13,8 @@ import math
 import os
 import re
 from collections import OrderedDict
-from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -36,10 +36,11 @@ _TONE_MAP = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hab
 _SETUP = ("codec_name", "width", "height", "pix_fmt", "sample_aspect_ratio", "extradata_hash")
 _SAYS_IT_ALWAYS = {"vp8", "vp9"}  # Every picture tells how to read it, so there is nothing to compare.
 _HDR = {"smpte2084", "arib-std-b67"}
+_TAGS = ("title", "artist", "album")
 _SHOWN = (
     "format=duration,bit_rate,start_time:stream=codec_type,codec_name,width,height,pix_fmt,avg_frame_rate,bit_rate,"
-    "sample_aspect_ratio,color_transfer,duration,channels,extradata_hash:stream_disposition=attached_pic"
-    ":stream_side_data=rotation"
+    "sample_aspect_ratio,color_transfer,duration,channels,sample_rate,bits_per_sample,bits_per_raw_sample,extradata_hash"
+    ":stream_disposition=attached_pic:stream_side_data=rotation:format_tags=title,artist,album:stream_tags=title,artist,album"
 )
 
 
@@ -65,6 +66,10 @@ class Info:
     sound: str  # The codec, or an empty text.
     sound_bits: int
     begins: float = 0.0  # Some files do not start at 0. Everything here counts from their first picture.
+    sound_rate: int = 0  # Samples per second.
+    channels: int = 0
+    deep: bool = False  # More than 16 bits for each sample, without loss.
+    tags: Mapping[str, str] = field(default_factory=dict)  # Title, artist and album, if the file has them.
 
 
 @dataclass(frozen=True)
@@ -136,7 +141,23 @@ def understand(answer: dict[str, Any], size: int) -> Info:
             if video.get("extradata_hash") or video.get("codec_name") in _SAYS_IT_ALWAYS else "",
         )  # fmt: skip
     begins = _number(whole.get("start_time"))
-    return Info(duration, size, picture, str(sound.get("codec_name", "")), int(sound_bits), begins)
+    return Info(
+        duration, size, picture, str(sound.get("codec_name", "")), int(sound_bits), begins,
+        sound_rate=int(_number(sound.get("sample_rate"))), channels=int(_number(sound.get("channels"))),
+        deep=max(_number(sound.get("bits_per_sample")), _number(sound.get("bits_per_raw_sample"))) > 16,
+        tags={**_tags(sound), **_tags(whole)},
+    )  # fmt: skip
+
+
+def _tags(part: Mapping[str, Any]) -> dict[str, str]:
+    """Some kinds of files have their tags at the sound, and others at the whole file."""
+    found = part.get("tags")
+    named = {str(name).lower(): value for name, value in found.items()} if isinstance(found, dict) else {}
+    return {
+        name: text
+        for name in _TAGS
+        if isinstance(named.get(name), str) and (text := named[name].strip()[:200])
+    }
 
 
 class _Progress:

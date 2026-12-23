@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Edits pictures, many at once, and videos. The originals stay as they are."""
+"""Edits pictures, many at once, videos and sound. The originals stay as they are."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from veil.addons.editor.engine import EDGES, Engine
 from veil.addons.editor.film_desk import FilmDesk
 from veil.addons.editor.presets import MIGRATIONS, Presets
 from veil.addons.editor.recipe import clean
+from veil.addons.editor.sound_desk import SoundDesk
 from veil.core.contract import Addon, AddonContext, Call, Reply, Route, StreamReply
 from veil.core.errors import Problem
 from veil.core.inputs import MAX_FILES, InputFile
@@ -44,6 +45,7 @@ class EditorAddon(Addon):
         self.presets = Presets(context.database)
         self.tool = FileTool(context, "export", "Editing", "Edited", KINDS, self._make)
         self.films = FilmDesk(context)
+        self.sounds = SoundDesk(context)
 
     @property
     def routes(self) -> Sequence[Route]:
@@ -56,11 +58,12 @@ class EditorAddon(Addon):
             Route("POST", "presets/remove", self.remove_preset),
             Route("POST", "start", self.start, max_body=MAX_BATCH_BODY),
             *self.films.routes,
+            *self.sounds.routes,
         )
 
     @property
     def job_handlers(self) -> Mapping[str, JobHandler]:
-        return {self.tool.kind: self.tool.handler(), **self.films.job_handlers}
+        return {self.tool.kind: self.tool.handler(), **self.films.job_handlers, **self.sounds.job_handlers}
 
     def close(self) -> None:
         self.engine.close()

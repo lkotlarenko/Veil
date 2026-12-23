@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The last section: what kind of files to make, and where they go.
 
+import { fold } from './bench.js';
 import { choices } from './sections.js';
 
 /**
@@ -77,8 +78,9 @@ export function exportSection({ host, recipe: now, file, set }, { files, edits, 
     go.lastChild?.replaceWith(files().length > 1 ? `Export ${files().length} pictures` : 'Export picture');
     measure();
   };
-  const element = h('div', { class: 'stack fill' }, formats, size.element, custom, measured, remove.element,
-    h('div', { class: 'field wide' }, h('span', { class: 'label' }, 'Where the results go'), folder.element), h('div', {}, go), h('p', { class: 'soft small' }, 'Your original files always stay as they are.'));
+  const element = h('div', { class: 'stack fill' }, formats,
+    h('div', { class: 'field wide' }, h('span', { class: 'label' }, 'Where the results go'), folder.element),
+    fold(host, 'Size and details', size.element, custom, remove.element), measured, h('div', {}, go), h('p', { class: 'soft small' }, 'Your original files always stay as they are.'));
   return {
     element, update, format: () => format, load: folder.load, owner: folder.owner,
     /** @param {import('../../../web/static/components/preset-cards.js').Preset[]} list */

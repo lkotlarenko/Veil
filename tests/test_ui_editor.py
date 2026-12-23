@@ -55,6 +55,14 @@ def from_gallery(page: Any, *names: str) -> None:
     expect(page.locator(".ed-picture > canvas")).to_be_visible()
 
 
+def unfold(page: Any, title: str) -> None:
+    """Show what lies behind one line, if it is not shown yet."""
+    page.evaluate(
+        "title => { for (const item of document.querySelectorAll('.ed-fold')) if (item.checkVisibility() && item.firstChild.textContent === title) item.open = true; }",
+        title,
+    )
+
+
 def section(page: Any, name: str) -> None:
     page.get_by_role("group", name="Tools").get_by_role("button", name=name, exact=True).click()
 
@@ -86,14 +94,14 @@ def test_a_batch_goes_from_the_gallery_through_the_editor_and_back(
     expect(page.get_by_role("group", name="Presets").get_by_role("button", name="B&W")).to_have_attribute(
         "aria-pressed", "true"
     )
-    section(page, "Light")
+    section(page, "Adjust")
     slide(page, "Brightness", 20)
     check("light")
 
     # One picture gets its own colours and its own frame. The others keep the shared edits.
     strip.get_by_role("button", name="trip two.jpg").click()
     page.get_by_role("button", name="Only this one").click()
-    section(page, "Colour")
+    section(page, "Adjust")
     slide(page, "Saturation", 0)
     check("colour")
     expect(strip.get_by_role("button", name="trip two.jpg, with own edits")).to_be_visible()
@@ -101,14 +109,15 @@ def test_a_batch_goes_from_the_gallery_through_the_editor_and_back(
     page.get_by_role("button", name="1:1").click()
     page.get_by_role("button", name="Turn right").click()
     check("crop")
-    section(page, "Watermark")
+    section(page, "Effects")
+    unfold(page, "Watermark")
     page.get_by_role("button", name="All pictures").click()
     page.get_by_role("button", name="Text", exact=True).click()
     page.get_by_role("textbox", name="Text").fill("<img src=x onerror=alert(1)>")
     check("watermark")
 
     # A preset of one's own, which is there again after loading the page.
-    section(page, "Presets")
+    section(page, "Effects")
     page.get_by_role("button", name="Save as preset").click()
     page.get_by_role("textbox", name="Name").fill("<b>Mine</b>")
     check("name of a preset")
@@ -121,6 +130,7 @@ def test_a_batch_goes_from_the_gallery_through_the_editor_and_back(
 
     section(page, "Export")
     page.get_by_role("button", name=re.compile("^PNG")).click()
+    unfold(page, "Size and details")
     page.get_by_role("button", name="Own size").click()
     page.get_by_label("Width up to").fill("300")
     expect(page.get_by_text("This picture gets 300 × 300 pixels.", exact=False)).to_be_visible()
@@ -151,8 +161,9 @@ def test_every_step_can_be_taken_back(open_page: OpenPage, media: Path) -> None:
     from_gallery(page, "trip one", "trip two")
     undo, redo = (page.get_by_role("button", name=name, exact=True) for name in ("Undo", "Redo"))
     expect(undo).to_be_disabled()
-    section(page, "Light")
+    section(page, "Adjust")
     slide(page, "Contrast", 40)
+    unfold(page, "Fine adjustments")
     slide(page, "Shadows", 30)
     assert edits(page) == {"shared": {"contrast": 40, "shadows": 30}, "own": {}}
     page.get_by_role("button", name="Reset shadows").click()
@@ -171,6 +182,7 @@ def test_every_step_can_be_taken_back(open_page: OpenPage, media: Path) -> None:
 
     # Copy the edits of one picture into the other one.
     page.get_by_role("button", name="Only this one").click()
+    unfold(page, "Fine adjustments")
     slide(page, "Fade", 50)
     page.get_by_role("button", name="Copy edits").click()
     page.get_by_role("group", name="Pictures").get_by_role("button", name="trip two.jpg").click()
@@ -193,7 +205,7 @@ def test_a_late_preview_does_not_undo_a_drag(open_page: OpenPage, media: Path) -
     expect(page.get_by_role("group", name="Pictures")).to_be_hidden()
     held: list[Any] = []
     page.route("**/api/addons/editor/preview", held.append)
-    section(page, "Colour")
+    section(page, "Adjust")
     slide(page, "Saturation", -100)
     section(page, "Crop")
     box = page.get_by_role("button", name="Bottom right corner").bounding_box()
@@ -217,7 +229,7 @@ def test_before_and_after_zoom_and_the_frame(open_page: OpenPage, media: Path) -
     expect(page.get_by_role("group", name="Pictures")).to_be_hidden()  # Nothing to choose from.
     red = page.evaluate(PIXEL, [0.1, 0.1])
     assert red[0] > 190 and red[2] < 60
-    section(page, "Colour")
+    section(page, "Adjust")
     slide(page, "Saturation", -100)
     page.wait_for_function(
         f"() => {{ const [r, g, b] = ({PIXEL})([0.1, 0.1]); return Math.abs(r - b) < 8; }}"
@@ -266,7 +278,8 @@ def test_a_picture_from_this_device_becomes_a_watermark(open_page: OpenPage, med
     Image.new("RGBA", (200, 100), (255, 0, 255, 255)).save(data, "PNG")
     page = open_page("#/gallery", expect="status of 400")
     from_gallery(page, "trip one")
-    section(page, "Watermark")
+    section(page, "Effects")
+    unfold(page, "Watermark")
     page.get_by_role("button", name="Picture", exact=True).click()
     page.get_by_role("button", name="Choose picture").click()
     page.locator("dialog input[type=file]").set_input_files(
@@ -279,7 +292,7 @@ def test_a_picture_from_this_device_becomes_a_watermark(open_page: OpenPage, med
         f"() => {{ const [r, g, b] = ({PIXEL})([0.5, 0.5]); return r > 240 && g < 15 && b > 240; }}"
     )
     # The upload is gone tomorrow, so it cannot become part of a preset.
-    section(page, "Presets")
+    section(page, "Effects")
     page.get_by_role("button", name="Save as preset").click()
     page.get_by_role("textbox", name="Name").fill("Logo")
     page.get_by_role("dialog").get_by_role("button", name="Save").click()
@@ -289,7 +302,7 @@ def test_a_picture_from_this_device_becomes_a_watermark(open_page: OpenPage, med
 def test_other_pictures_never_replace_edits_without_asking(open_page: OpenPage, media: Path) -> None:
     page = open_page("#/gallery")
     from_gallery(page, "trip one")
-    section(page, "Light")
+    section(page, "Adjust")
     slide(page, "Contrast", 40)
     page.get_by_role("link", name="Gallery").click()
     page.get_by_role("button", name="Stop selecting").click()
@@ -298,7 +311,7 @@ def test_other_pictures_never_replace_edits_without_asking(open_page: OpenPage, 
     page.get_by_role("button", name="Use in another tool").click()
     page.get_by_role("dialog").get_by_role("button", name="Edit").click()
     page.get_by_role("dialog").get_by_role("button", name="Cancel").click()
-    expect(page.locator(".ed-bar").get_by_text("trip one.jpg")).to_be_visible()
+    expect(page.get_by_role("heading", name="trip one.jpg")).to_be_visible()
     assert edits(page)["shared"] == {"contrast": 40}
 
 
@@ -370,11 +383,11 @@ def test_everything_works_with_nothing_but_a_gamepad(open_page: OpenPage, media:
     expect(page.locator(".ed-picture > canvas")).to_be_visible()
     expect(page.locator(".prompts")).to_contain_text("Before")
 
-    # A preset, then the shoulder buttons to the next tools.
+    # A preset, then the shoulder buttons to the other tools.
     pad.walk_to("Vivid")
     pad.press("A")
     assert edits(page)["shared"]["vibrance"] == 42
-    pad.press("RB", "RB")
+    pad.press("LB")
     expect(page.get_by_role("slider", name="Brightness")).to_be_focused()
     pad.press("RIGHT", "RIGHT", "RT", "LT", "LT")
     assert edits(page)["shared"]["exposure"] == 5 + 10 - 1
@@ -388,6 +401,9 @@ def test_everything_works_with_nothing_but_a_gamepad(open_page: OpenPage, media:
     pad.walk_to("Turn right")
     pad.press("A")
     assert edits(page)["shared"]["turn"] == 90
+    page.wait_for_function(
+        "() => { const seen = document.querySelector('.ed-picture > canvas'); return seen.height > seen.width; }"
+    )
     page.get_by_role("button", name="Top left corner").focus()
     pad.press("A", "RIGHT", "RIGHT", "DOWN", "B")
     assert next(iter(edits(page)["own"].values()))["crop"] == [0.02, 0.01, 0.98, 0.99]
@@ -396,11 +412,13 @@ def test_everything_works_with_nothing_but_a_gamepad(open_page: OpenPage, media:
     assert pad.focused() == "Top right corner"
 
     # The other picture, from the row of pictures.
-    pad.go_to("trip", ("DOWN",))
+    pad.walk_to("trip two.jpg")
     pad.press("RB")
     expect(page.get_by_text(re.compile("^2 of 2"))).to_be_visible()
 
     # A text on the pictures, typed on the screen.
+    pad.walk_to("Effects")
+    pad.press("A")
     pad.walk_to("Watermark")
     pad.press("A")
     pad.press("RT")  # Zoom in, and B goes back to the whole picture.
@@ -416,7 +434,7 @@ def test_everything_works_with_nothing_but_a_gamepad(open_page: OpenPage, media:
     assert edits(page)["shared"]["mark"]["text"] == "Me 26"
 
     # A preset with a name.
-    pad.walk_to("Presets")
+    pad.walk_to("Effects")
     pad.press("A")
     pad.walk_to("Save as preset")
     pad.press("A", "A")
@@ -477,7 +495,7 @@ def test_a_file_can_be_selected_before_its_picture_is_there(open_page: OpenPage,
 def test_the_editor_fits_a_phone_on_its_side(open_page: OpenPage, media: Path) -> None:
     page = open_page("#/gallery", viewport={"width": 740, "height": 360}, has_touch=True, is_mobile=True)
     from_gallery(page, "trip one", "trip two")
-    for name in ("Crop", "Light", "Watermark", "Export"):
+    for name in ("Crop", "Adjust", "Effects", "Export"):
         section(page, name)
         assert page.evaluate(CHECK_DESIGN) == [], name
     # The picture and the tools are side by side, so changes can be seen.

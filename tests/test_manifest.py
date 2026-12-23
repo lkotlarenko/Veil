@@ -115,3 +115,23 @@ def test_versions_are_numbers() -> None:
 def test_the_file_itself_is_kept_word_for_word() -> None:
     about = manifest(homepage="https://example.org/a")
     assert json.loads(json.dumps(check_manifest(about).data)) == about
+
+
+def test_taking_links_is_only_for_addons_of_veil_and_can_depend_on_a_switch() -> None:
+    switch = {"name": "on", "kind": "switch", "label": "On"}
+    number = {"name": "many", "kind": "number", "label": "Many"}
+    links = {"action": "Look for a video", "needs": "on"}
+    description = {**manifest(), "accepts_links": links, "settings_schema": [switch, number]}
+    found = check_manifest(description, own=True).accepts_links
+    assert found is not None and (found.action, found.needs) == ("Look for a video", "on")
+    with pytest.raises(ManifestError):
+        check_manifest(description)
+    for wrong in (
+        {**links, "needs": "off"},
+        {**links, "needs": "many"},
+        {"needs": "on"},
+        {**links, "x": 1},
+        "x",
+    ):
+        with pytest.raises(ManifestError):
+            check_manifest({**description, "accepts_links": wrong}, own=True)

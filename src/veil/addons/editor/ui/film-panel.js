@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The sections next to a video: cut, shape, speed and sound, export.
 
+import { fold } from './bench.js';
 import { readTime, timeText, toSend, totalOf } from './cuts.js';
 import { same } from './edits.js';
 import { choices } from './sections.js';
@@ -29,10 +30,10 @@ const SIZES = [['0', 'As it is'], ['2160', '2160'], ['1080', '1080'], ['720', '7
 
 /**
  * @param {Host} host
- * @param {{ split: () => void, remove: () => void, move: (way: 1 | -1) => void, trim: (side: 'from' | 'to', at: number) => void, add: () => void, here: () => number }} actions
+ * @param {{ split: () => void, remove: () => void, move: (way: 1 | -1) => void, trim: (side: 'from' | 'to', at: number) => void, add: () => void, here: () => number, addLabel?: string }} actions
  * @returns {Section}
  */
-export function cutSection(host, { split, remove, move, trim, add, here }) {
+export function cutSection(host, { split, remove, move, trim, add, here, addLabel = 'Add videos' }) {
   const { h, button } = host;
   const drop = button({ label: 'Delete this part', icon: 'trash', onClick: remove });
   const problem = h('p', { class: 'problem small', role: 'alert' });
@@ -60,8 +61,8 @@ export function cutSection(host, { split, remove, move, trim, add, here }) {
       h('div', { class: 'ed-pairs' }, button({ label: 'Split here', icon: 'scissors', onClick: split }), drop),
       h('p', { class: 'soft small' }, 'To cut something out, split before it and after it, and delete the part between.'),
       h('div', { class: 'ed-pairs' }, button({ label: 'Begin here', icon: 'chevron-right', onClick: () => trim('from', here()) }), button({ label: 'End here', icon: 'chevron-left', onClick: () => trim('to', here()) })),
-      h('div', { class: 'ed-pairs' }, from.element, to.element), problem, order,
-      h('div', {}, button({ label: 'Add videos', icon: 'plus', onClick: add }))),
+      h('div', {}, button({ label: addLabel, icon: 'plus', onClick: add })),
+      fold(host, 'Exact times and order', h('div', { class: 'ed-pairs' }, from.element, to.element), problem, order)),
     update: ({ parts, spot, part: now }) => {
       part = now;
       drop.disabled = order.hidden = parts.length < 2;
@@ -189,10 +190,12 @@ export function filmExport(host, { now, started, changed }) {
     }, PAUSE);
   };
 
-  const element = h('div', { class: 'stack fill' }, files.element, formats, size.element, fast.element, remove.element,
-    h('div', { class: 'field wide' }, h('span', { class: 'label' }, 'Where the results go'), folder.element), guess, h('div', {}, go),
+  const more = fold(host, 'Size, quality and details', size.element, fast.element, remove.element);
+  const element = h('div', { class: 'stack fill' }, files.element, formats,
+    h('div', { class: 'field wide' }, h('span', { class: 'label' }, 'Where the results go'), folder.element),
+    more, guess, h('div', {}, go),
     h('p', { class: 'soft small' }, 'Your original files always stay as they are.'),
-    h('div', { class: 'stack fill ed-still' }, kind.element, h('div', {}, still)));
+    fold(host, 'Save a single picture', kind.element, h('div', {}, still)));
   return {
     element, load: folder.load, owner: folder.owner, together: () => together,
     /** @param {{ films: typeof sounds, sounds: typeof sounds }} options */

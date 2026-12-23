@@ -1,0 +1,95 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Finds out things about a sound that are not written in its file: how loud it is, and where."""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+from collections.abc import Callable, Sequence
+from pathlib import Path
+
+from veil.core.errors import Problem
+from veil.core.jobs import Job
+from veil.core.media.ffmpeg import UNREADABLE, Cut, FFmpeg, _open, _Progress
+from veil.core.process import ProcessError, ProcessResult
+
+_LOUDNESS = re.compile(rb"\{[^{}]*\"input_i\"[^{}]*\}")
+MEASURED = ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")
+_LEVEL = "lavfi.astats.Overall.RMS_level"
+NOTHING = -90.0  # Decibels. Quieter than any recording, so it was put there by a computer.
+MOST_LEVELS = 1_000_000  # More than a day.
+
+
+class Listening(FFmpeg):
+    def _listen(self, job: Job, options: Sequence[str], watch: Callable[[bytes], None]) -> ProcessResult:
+        command = ["-hide_banner", "-nostdin", "-nostats", *options]
+        try:
+            result = self._context.run(
+                job, self._program("ffmpeg"), command, timeout=job.handler.timeout, watch=watch
+            )
+        except ProcessError as exc:
+            job.check()
+            raise Problem(UNREADABLE) from exc
+        job.check()
+        return result
+
+    def loudness(
+        self, job: Job, path: Path, target: float, tell: Callable[[float], None]
+    ) -> dict[str, float] | None:
+        """Measure how loud a sound is, as the filter loudnorm wants to know it. Return None for silence."""
+        progress = _Progress(job, self.look_at(path, job).duration, tell, 0)
+        options = ["-progress", "pipe:1", "-stats_period", "0.5", *_open(path),
+                   "-map", "0:a:0", "-af", f"loudnorm=I={target:.1f}:TP=-1.5:LRA=11:print_format=json",
+                   "-f", "null", "-"]  # fmt: skip
+        result = self._listen(job, options, progress.read)
+        found = _LOUDNESS.findall(result.errors)
+        if result.code != 0 or not found:
+            raise Problem(UNREADABLE)
+        try:
+            said = json.loads(found[-1])
+            values = {name: float(said[name]) for name in MEASURED}
+        except (ValueError, KeyError, TypeError) as exc:
+            raise Problem(UNREADABLE) from exc
+        return values if all(math.isfinite(value) for value in values.values()) else None
+
+    def samples(self, job: Job, path: Path, rate: int, longest: float, take: Callable[[bytes], None]) -> None:
+        """Read a sound from its beginning to its end. ``take`` gets it in pieces: one channel, 16 bits, little-endian."""
+        options = ["-v", "error", *_open(Cut(path, 0, longest)), "-map", "0:a:0",
+                   "-ac", "1", "-ar", str(int(rate)), "-c:a", "pcm_s16le", "-f", "s16le", "pipe:1"]  # fmt: skip
+        result = self._listen(job, options, take)
+        if result.code != 0 and not result.output:
+            raise Problem(UNREADABLE)
+
+    def quiet_level(self, job: Job, path: Path, filters: Sequence[str]) -> float | None:
+        """Return how loud the quietest places are, in decibels: what is left when nobody speaks.
+
+        ``filters`` come from Veil's own code and are used before listening.
+        """
+        levels: list[float] = []
+        rest = b""
+
+        def read(chunk: bytes) -> None:
+            nonlocal rest
+            *lines, rest = (rest + chunk).split(b"\n")
+            for line in lines:
+                name, _, value = line.strip().partition(b"=")
+                if name.decode("ascii", "replace") == _LEVEL and len(levels) < MOST_LEVELS:
+                    try:
+                        level = float(value)
+                    except ValueError:
+                        continue
+                    if level > NOTHING:
+                        levels.append(level)
+
+        steps = [*filters, "asetnsamples=n=4800", "astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=RMS_level",
+                 f"ametadata=mode=print:key={_LEVEL}:file=-"]  # fmt: skip
+        result = self._listen(
+            job,
+            ["-v", "error", *_open(path), "-map", "0:a:0", "-af", ",".join(steps), "-f", "null", "-"],
+            read,
+        )
+        if result.code != 0:
+            raise Problem(UNREADABLE)
+        return sorted(levels)[len(levels) // 20] if levels else None

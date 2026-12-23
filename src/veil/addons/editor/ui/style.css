@@ -2,7 +2,12 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 @layer addon {
   .addon-editor { gap: var(--space-4); }
-  .ed-head:not(.choosing) > h1 { font-size: var(--text-title); }
+  .ed-head { display: flex; align-items: center; gap: var(--space-2); }
+  .ed-head:not(.choosing) > h1 { padding-block: var(--space-1); font-size: var(--text-body); }
+  .ed-tools:empty { display: none; }
+  .ed-bar { display: flex; align-items: center; gap: var(--space-1); }
+  /* On a phone, the name of the file needs the room of the words. */
+  .ed-finish > span { display: none; }
   .ed-work { display: grid; gap: var(--space-4); align-items: start; }
   .ed-work > * { min-width: 0; }
   .ed-head.choosing { width: 100%; max-width: 60rem; margin-inline: auto; }
@@ -70,16 +75,28 @@
   .ed-head-mark { width: var(--tap); translate: -50% 0; pointer-events: none; }
   .ed-head-mark::before { content: ""; position: absolute; inset-block: calc(var(--space-1) * -1); left: 50%; width: var(--space-1); translate: -50% 0; border-radius: var(--radius-round); background: var(--stage-text); outline: var(--hairline) solid var(--stage); }
   .ed-parts { display: flex; gap: var(--space-2); padding: var(--space-1); overflow-x: auto; overscroll-behavior-x: contain; position: relative; }
+  .ed-part-sound { width: 8rem; text-align: start; }
+
+  /* A sound. Its picture is drawn below what can be moved, and stays in place while that scrolls. */
+  .ed-sound .ed-frame-area { display: grid; gap: var(--space-2); }
+  .ed-sound .ed-frame-area > * { min-width: 0; }
+  .ed-wave { position: relative; border: var(--hairline) solid var(--line); border-radius: var(--radius-2); background: var(--surface-sunken); overflow: hidden; }
+  .ed-wave > canvas { position: absolute; inset: 0 0 auto; width: 100%; pointer-events: none; }
+  .ed-wave-scroll { position: relative; overflow-x: auto; overscroll-behavior-x: contain; }
+  .ed-wave-long { min-width: 100%; }
+  .ed-wave .ed-track { height: 26dvh; margin-inline: calc(var(--tap) / 2); touch-action: none; }
+  .ed-wave .ed-handle { opacity: 0.9; }
+  .ed-wave .ed-head-mark::before { inset-block: 0; background: var(--text); outline-color: var(--surface); }
   .ed-part { display: grid; flex: none; gap: var(--space-1); width: 5.5rem; padding: var(--space-1); border: var(--hairline) solid transparent; border-radius: var(--radius-1); background: transparent; color: var(--text); }
   .ed-part:hover { background: var(--surface-hover); }
   .ed-part[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
   .ed-part-picture { display: block; aspect-ratio: 16 / 9; border-radius: var(--radius-1); background: var(--stage); overflow: hidden; }
   .ed-part-picture > canvas { width: 100%; height: 100%; object-fit: contain; }
-  .ed-still { padding-top: var(--space-4); border-top: var(--hairline) solid var(--line); }
 
-  .ed-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
-  .ed-bar > .button:not(.icon-only) { padding-inline: var(--space-3); }
-  .ed-bar > p { flex-basis: 6rem; text-align: end; }
+  .ed-play { display: flex; align-items: center; gap: var(--space-1); }
+  .ed-others { gap: var(--space-1); padding-top: var(--space-3); border-top: var(--hairline) solid var(--line); }
+  .ed-fold { border-top: var(--hairline) solid var(--line); }
+  .ed-fold[open] { padding-bottom: var(--space-3); }
   .ed-strip { position: relative; display: flex; gap: var(--space-2); padding: var(--space-1); overflow-x: auto; overscroll-behavior-x: contain; }
   .ed-strip > .ed-item { flex: none; width: 4rem; }
   .ed-strip .cut { display: none; }
@@ -93,8 +110,9 @@
   .ed-own > .icon { width: var(--space-4); height: var(--space-4); }
   .ed-looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr)); gap: var(--space-2); }
 
-  .ed-tabs { position: relative; flex-wrap: nowrap; width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
-  .ed-tabs > button { display: flex; flex: none; align-items: center; gap: var(--space-2); padding-inline: var(--space-3); }
+  /* All tools are always in view: a picture above a short word. */
+  .ed-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }
+  .ed-tabs > button { display: grid; justify-items: center; align-content: center; gap: var(--space-1); min-height: 3.5rem; padding: var(--space-1); font-size: var(--text-small); }
   .ed-pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-2); }
   .ed-places { display: grid; grid-template-columns: repeat(3, var(--tap)); gap: var(--space-1); }
   .ed-places > button { position: relative; height: var(--tap); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-1); background: var(--surface-raised); }
@@ -104,19 +122,25 @@
   .ed-places > [aria-pressed="true"]::before { background: var(--accent); }
 
   /* Controls must not hide behind the picture while the page scrolls to them. */
-  .ed-panel :is(button, input) { scroll-margin-block: calc(36dvh + var(--space-7)) var(--space-4); }
+  .ed-panel :is(button, input, summary) { scroll-margin-block: calc(36dvh + var(--space-7)) var(--space-4); }
 
-  .ed-film .ed-panel :is(button, input) { scroll-margin-block: calc(28dvh + 10rem) var(--space-4); }
+  :is(.ed-film, .ed-sound) .ed-panel :is(button, input, summary) { scroll-margin-block: calc(28dvh + 10rem) var(--space-4); }
+
+  @media (min-width: 36rem) {
+    .ed-head:not(.choosing) > h1 { font-size: var(--text-title); }
+    .ed-finish { width: auto; padding-inline: var(--space-4); }
+    .ed-finish > span { display: inline; }
+  }
 
   @media (min-width: 60rem), (min-width: 36rem) and (max-height: 32rem) {
     .ed-work { grid-template-columns: minmax(0, 1fr) minmax(17rem, 24rem); gap: var(--space-5); }
     .ed-view { position: sticky; top: 0; display: grid; gap: var(--space-2); }
     .ed-view > * { min-width: 0; }
     .ed-frame-area { position: relative; }
-    .ed-stage { height: max(9rem, 100dvh - 19rem); }
-    .ed-film .ed-stage { height: max(8rem, 100dvh - 26rem); }
-    .ed-panel :is(button, input), .ed-film .ed-panel :is(button, input) { scroll-margin-block: var(--space-6); }
-    .ed-tabs { flex-wrap: wrap; }
+    .ed-stage { height: max(9rem, 100dvh - 16rem); }
+    .ed-film .ed-stage { height: max(8rem, 100dvh - 24rem); }
+    .ed-panel :is(button, input, summary), :is(.ed-film, .ed-sound) .ed-panel :is(button, input, summary) { scroll-margin-block: var(--space-6); }
+    .ed-wave .ed-track { height: max(8rem, 100dvh - 22rem); }
   }
 }
 

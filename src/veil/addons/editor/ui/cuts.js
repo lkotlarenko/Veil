@@ -24,7 +24,7 @@ export const PLAIN_LOOK = { turn: 0, mirror: false, crop: null, ratio: null, spe
 /** @param {number} value @param {number} low @param {number} high */
 export const clamp = (value, low, high) => Math.min(Math.max(value, low), Math.max(low, high));
 /** @param {number} seconds */
-const tidy = seconds => Math.round(seconds * 1000) / 1000;
+export const tidy = seconds => Math.round(seconds * 1000) / 1000;
 /** @param {Part[]} parts */
 const nextId = parts => parts.reduce((highest, part) => Math.max(highest, part.id), 0) + 1;
 
@@ -60,12 +60,12 @@ export function nextMark(parts, time, way) {
   return (way > 0 ? marks.find(mark => mark > time + near) : marks.reverse().find(mark => mark < time - near)) ?? (way > 0 ? totalOf(parts) : 0);
 }
 
-/** Whether something is left on both sides. @param {Part[]} parts @param {Spot} spot */
-export const canSplit = (parts, { index, at }) => parts.length < MAX_PARTS && !!parts[index] && at - parts[index].from >= SHORTEST && parts[index].to - at >= SHORTEST;
+/** Whether something is left on both sides. @param {Part[]} parts @param {Spot} spot @param {number} [most] */
+export const canSplit = (parts, { index, at }, most = MAX_PARTS) => parts.length < most && !!parts[index] && at - parts[index].from >= SHORTEST && parts[index].to - at >= SHORTEST;
 
-/** @param {Part[]} parts @param {Spot} spot @returns {Part[]} */
-export function split(parts, spot) {
-  if (!canSplit(parts, spot)) return parts;
+/** @param {Part[]} parts @param {Spot} spot @param {number} [most] @returns {Part[]} */
+export function split(parts, spot, most = MAX_PARTS) {
+  if (!canSplit(parts, spot, most)) return parts;
   const part = parts[spot.index];
   const at = tidy(spot.at);
   return parts.toSpliced(spot.index, 1, { ...part, to: at }, { ...part, id: nextId(parts), from: at });

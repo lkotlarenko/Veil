@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "Elly (lkotlarenko)",
   "license": "AGPL-3.0-or-later",
-  "description": "Improve pictures, and cut, join and reshape videos.",
+  "description": "Improve pictures, and cut, join and improve videos and sound.",
   "category": "media-tools",
   "icon": "sliders-horizontal",
   "entry_frontend": "ui/index.js",
@@ -21,7 +21,8 @@
     "action": "Edit",
     "kinds": [
       "image",
-      "video"
+      "video",
+      "audio"
     ]
   }
 }
