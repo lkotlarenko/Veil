@@ -243,6 +243,7 @@ export function guestPage(addon, root, shell) {
     frame.src = `/guests/${about.token}/`;
     fill(place, frame);
     await ready;
+    frame.classList.add('open');
     if (live?.frame === frame && opening.read() === addon.id) setTimeout(() => { if (opening.read() === addon.id) opening.clear(); }, 2000);
   }
 

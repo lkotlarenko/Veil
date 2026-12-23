@@ -34,7 +34,9 @@
   .tx-line > .tx-words > mark { background: transparent; color: inherit; text-decoration: underline; text-decoration-thickness: calc(var(--hairline) * 2); text-underline-offset: 0.2em; }
   .tx-gap { grid-column: 1 / -1; padding: var(--space-1) var(--space-2); color: var(--text-soft); text-align: center; border-block: var(--hairline) dashed var(--line); }
 
-  @media (min-width: 60rem) {
+  /* The room of the page counts, because it knows how large the text is. */
+  .addon-text { container-type: inline-size; }
+  @container (min-width: 48rem) {
     .tx-work { grid-template-columns: minmax(0, 1fr) minmax(17rem, 24rem); }
     .tx-work > :first-child { position: sticky; top: var(--space-4); }
     .tx-area { height: max(12rem, 100dvh - 24rem); }

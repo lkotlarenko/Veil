@@ -33,6 +33,7 @@ CHECK_STRUCTURE = """() => {
   for (const item of all('button, a[href], input, textarea, select, summary, [role=button], [role=slider], [role=switch], [tabindex="0"], iframe, progress, [role=progressbar], [role=group], [role=region], nav')) if (!name(item)) problems.push(`no name: ${item.outerHTML.slice(0, 120)}`);
   for (const image of all('img')) if (!image.hasAttribute('alt')) problems.push(`picture without a text: ${image.outerHTML.slice(0, 120)}`);
   for (const drawing of all('svg')) if (!drawing.closest('[aria-hidden=true]') && !drawing.getAttribute('aria-label') && drawing.getAttribute('role') !== 'img') problems.push(`drawing without a text: ${drawing.outerHTML.slice(0, 120)}`);
+  for (const field of all('main textarea')) { const wide = field.getBoundingClientRect().width; if (wide < 200) problems.push(`narrow field: ${Math.round(wide)}`); }
   const ids = [...document.querySelectorAll('[id]')].map(e => e.id);
   for (const id of new Set(ids.filter((id, at) => ids.indexOf(id) !== at))) problems.push(`the id ${id} exists twice`);
   if (all('main').length !== 1) problems.push(`${all('main').length} main areas`);
@@ -96,9 +97,16 @@ def lived_in(filled: Application, browser: Browser, web: FakeWeb, folio: Any) ->
 def test_every_screen_fits(open_page: OpenPage, lived_in: Application, name: str) -> None:
     options, prefs = LOOKS[name]
     page = open_page("#/", **options)
+    expect(page.locator(".addon-card").first).to_be_visible()
+    if prefs.get("theme"):
+        made = page.evaluate("async theme => { const { api } = await import('/kit/api.js'); return (await api('/api/themes', { theme })).id; }", prefs["look"])  # fmt: skip
+        prefs = {**prefs, "theme": f"own:{made}"}
     page.evaluate("prefs => localStorage.setItem('veil.prefs', JSON.stringify(prefs))", {"guideSeen": True, **prefs})  # fmt: skip
     page.reload()
     expect(page.locator(".addon-card").first).to_be_visible()
+    if look := prefs.get("look"):
+        assert page.evaluate("JSON.parse(localStorage.getItem('veil.prefs')).theme").startswith("own:")
+        assert page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()") == look["surface"]  # fmt: skip
     problems: list[str] = []
     for screen in SCREENS:
         page.evaluate("place => { location.hash = `#/${place}`; }", screen)
@@ -111,6 +119,20 @@ def test_every_screen_fits(open_page: OpenPage, lived_in: Application, name: str
         found = [*page.evaluate(CHECK_DESIGN), *(page.evaluate(CHECK_STRUCTURE))]
         problems += [f"{screen or 'home'}: {' '.join(text.split())}" for text in dict.fromkeys(found)]
     assert problems == [], json.dumps(problems, indent=1, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("size", [100, 115, 150])
+def test_the_menu_of_a_small_phone_holds_the_longest_names(open_page: OpenPage, filled: Application, size: int) -> None:  # fmt: skip
+    for addon in list(filled.addons.addons):
+        if addon not in {"compressor", "converter", "downloader"}:
+            filled.addons.switch(addon, False)
+    page = open_page("#/settings", **SMALL)
+    expect(page.locator("main h1")).to_be_visible()
+    page.evaluate("textSize => localStorage.setItem('veil.prefs', JSON.stringify({ textSize }))", size)
+    page.reload()
+    settings = page.get_by_role("navigation", name="Main").get_by_role("link", name="Settings")
+    expect(settings).to_be_in_viewport(ratio=1)
+    assert page.evaluate(CHECK_DESIGN) == []
 
 
 def test_no_tool_changes_how_another_one_looks(open_page: OpenPage, lived_in: Application) -> None:

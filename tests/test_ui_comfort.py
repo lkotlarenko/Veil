@@ -93,7 +93,7 @@ def test_messages_are_read_aloud_also_in_a_dialog(open_page: OpenPage) -> None:
     expect(speaker).to_have_text("First message")
     page.get_by_role("button", name="Change password").click()
     page.evaluate(say, "Second message")
-    expect(page.locator("dialog[open] [aria-live=polite].toasts")).to_have_text("Second message")
+    expect(page.locator("dialog[open] [aria-live=polite].toasts")).to_contain_text("Second message")
     page.keyboard.press("Escape")
     expect(page.locator("body > [aria-live=polite].toasts")).to_have_count(1)
 

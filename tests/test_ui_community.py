@@ -205,6 +205,18 @@ def test_the_page_follows_the_theme(open_page: OpenPage, busy: str) -> None:
     )
 
 
+def test_a_page_never_flashes_while_it_opens(open_page: OpenPage, busy: str) -> None:
+    page = open_page("#/", color_scheme="dark")
+    waiting: list[Any] = []
+    page.route("**/guests/**", lambda route: route.continue_() if waiting else waiting.append(route))
+    page.evaluate("id => { location.hash = `#/${id}`; }", busy)
+    frame = page.locator("iframe")
+    expect(frame).to_have_css("opacity", "0")
+    wait_for(lambda: page.wait_for_timeout(20) or bool(waiting))
+    waiting[0].continue_()
+    expect(frame).to_have_css("opacity", "1")
+
+
 def test_keyboard_and_gamepad_go_in_and_out(open_page: OpenPage, busy: str) -> None:
     page = open_page(f"#/{busy}")
     frame = frame_of(page)

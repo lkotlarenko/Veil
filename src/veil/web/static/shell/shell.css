@@ -36,6 +36,8 @@
   .guest-bar a { display: inline-flex; align-items: center; justify-content: center; min-width: var(--tap); min-height: var(--tap); }
   .guest-place { min-height: 0; overflow: auto; }
   .guest-frame { display: block; width: 100%; height: 100%; border: 0; background: var(--surface); }
+  /* Until its page has the colours of the theme, a frame is white. */
+  .guest-frame:not(.open) { opacity: 0; }
   .guest-notice { padding: var(--space-5); }
   .facts .outside { display: inline-flex; align-items: center; min-height: var(--tap); }
   .guest-choice { justify-content: center; }
@@ -120,10 +122,12 @@
     main { padding: calc(var(--space-4) + var(--safe-top)) min(var(--space-4), 4.5vw) calc(var(--bar) + var(--space-6) + var(--safe-bottom)); }
     main:has(> .guest) { padding: 0; }
     .guest { height: calc(100dvh - var(--bar) - var(--safe-bottom)); }
-    .rail, :root[data-rail="wide"] .rail { container-type: inline-size; inset: auto 0 0; flex-direction: row; gap: 0; width: 100%; padding: var(--space-1) var(--space-2) calc(var(--space-1) + var(--safe-bottom)); border-inline-end: 0; border-top: var(--hairline) solid var(--line); }
+    .rail, :root[data-rail="wide"] .rail { container-type: inline-size; overflow-x: auto; scrollbar-width: none; inset: auto 0 0; flex-direction: row; gap: 0; width: 100%; padding: var(--space-1) var(--space-2) calc(var(--space-1) + var(--safe-bottom)); border-inline-end: 0; border-top: var(--hairline) solid var(--line); }
     .rail-tools, .rail-end { display: contents; }
     .rail .desktop { display: none; }
-    .nav-item, :root[data-rail="wide"] .nav-item { flex: 1 1 0; flex-direction: column; justify-content: center; gap: var(--space-1); min-width: 0; min-height: calc(var(--bar) - var(--space-2)); padding-inline: 0; font-size: var(--text-small); text-align: center; }
+    .nav-item, :root[data-rail="wide"] .nav-item { flex: 1 1 0; flex-direction: column; justify-content: center; gap: var(--space-1); min-width: min-content; overflow-wrap: normal; min-height: calc(var(--bar) - var(--space-2)); padding-inline: 0; font-size: var(--text-small); text-align: center; }
+    .rail .nav-item > .icon { box-sizing: content-box; padding-inline: max(0px, (var(--tap) - 1.5rem) / 2); } /* Even a short name is wide enough to touch. */
+    @container (max-width: 21rem) { .rail .nav-item { font-size: var(--text-least); } }
     /* Whole names need this much room each. The homepage always shows every addon. */
     @container (max-width: 18.5rem) { .rail-tools > .nav-item:nth-child(4) { display: none; } }
     @container (max-width: 17.5rem) { .rail-tools > .nav-item:nth-child(3) { display: none; } }

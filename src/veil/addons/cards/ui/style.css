@@ -71,7 +71,8 @@
 
   .cd-edit { display: grid; gap: var(--space-5); }
   .cd-edit > * { min-width: 0; }
-  @media (min-width: 64rem) {
+  .addon-cards { container-type: inline-size; }
+  @container (min-width: 52rem) {
     .cd-edit { grid-template-columns: 3fr 2fr; align-items: start; }
   }
 

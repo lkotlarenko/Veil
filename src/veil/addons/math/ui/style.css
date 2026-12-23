@@ -67,7 +67,8 @@
   .mt-order > .off > :is(.icon, .grow) { color: var(--text-soft); }
   .mt-buttons { flex-wrap: nowrap; gap: var(--space-1); }
 
-  @media (min-width: 60rem) {
+  .addon-math { container-type: inline-size; }
+  @container (min-width: 48rem) {
     .mt-work { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     .mt-answer-place { position: sticky; top: var(--space-5); }
   }
