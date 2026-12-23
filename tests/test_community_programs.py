@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import base64
+import time
 from pathlib import Path
 from typing import Any
 
@@ -64,7 +65,8 @@ export default {
       return { length: text.length };
     },
     async silent() { return 5; },
-    async sleeps() { await new Promise(() => {}); },
+    // Deno ends a program that waits for nothing, so this one has a clock that never rings.
+    async sleeps() { await new Promise(done => setTimeout(done, 1e9)); },
     async waits(data, veil) { for (;;) await veil.progress({ text: 'still here' }); },
     async wrong(data, veil) { await veil.write(data.name, 'x'); },
     async large(data, veil) { const part = new Uint8Array(4 * 1024 ** 2); for (;;) await veil.write('large.txt', part); },
@@ -198,6 +200,7 @@ def test_a_task_only_makes_known_kinds_of_files(addon: str, browser: Browser, ve
 def test_a_task_can_be_stopped(addon: str, browser: Browser, veil: Application, name: str) -> None:
     started = task(browser, addon, name)["job"]
     wait_for(lambda: (job := veil.jobs.get(started["id"])) and job.state == "running")
+    time.sleep(1.0)  # Both are still at work after a while, and only end because somebody stops them.
     browser.post("/api/jobs/cancel", {"id": started["id"]})
     assert finish(veil.jobs, started["id"]).state == "cancelled"
     assert veil.community.public()["installed"][0]["trouble"] == ""
