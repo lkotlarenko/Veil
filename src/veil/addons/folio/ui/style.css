@@ -27,7 +27,7 @@
   .fo-go:hover { background: var(--surface-hover); }
   .fo-go .progress { margin-top: var(--space-2); }
 
-  .fo-work { max-width: 60rem; margin-inline: auto; }
+  .fo-work { width: 100%; max-width: 60rem; margin-inline: auto; }
   .fo-head { display: grid; grid-template-columns: minmax(6rem, 11rem) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
   .fo-head h1 { overflow-wrap: anywhere; font-size: var(--text-title); }
   .fo-head > .fo-cover { width: 100%; }

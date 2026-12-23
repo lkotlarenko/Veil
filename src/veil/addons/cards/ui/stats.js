@@ -64,14 +64,14 @@ export function createStats(host) {
   /** @param {Numbers} numbers */
   const heatmap = numbers => {
     const most = Math.max(1, ...numbers.days);
-    const cells = numbers.days.map(count => h('span', { class: `cd-day level-${count ? Math.max(1, Math.ceil(count / most * 4)) : 0}` }));
+    const cells = numbers.days.map(count => h('span', { class: `cd-day cd-level-${count ? Math.max(1, Math.ceil(count / most * 4)) : 0}` }));
     const months = cells.map((_, index) => ({ index, date: dayAt(numbers.first, index) })).filter(({ index, date }) => index % 7 === 0 && date.getUTCDate() <= 7 && index < cells.length - 14)
       .map(({ index, date }) => { const label = h('span', { class: 'small soft' }, write(date, { month: 'short' })); label.style.gridColumn = `${index / 7 + 1} / span 4`; return label; });
     const chart = h('div', { class: 'cd-year', 'aria-label': `Answers on each day of the last year. ${some(numbers.answers, 'answer')} in all.` }, h('div', { class: 'cd-months' }, months), h('div', { class: 'cd-days' }, cells));
     const status = explore(chart, cells, index => `${write(dayAt(numbers.first, index), LONG)}: ${some(numbers.days[index], 'answer')}`, cells.length - 1, { up: -1, down: 1, left: -7, right: 7 });
     requestAnimationFrame(() => { chart.scrollLeft = chart.scrollWidth; });
     const recent = numbers.days.slice(-14).map((count, index, list) => /** @type {[string, string]} */ ([write(dayAt(numbers.first, numbers.days.length - list.length + index), LONG), count.toLocaleString()])).reverse();
-    return part('The last year', chart, h('div', { class: 'row row-apart' }, status, h('p', { class: 'cd-scale small soft', 'aria-hidden': 'true' }, 'Less', [0, 1, 2, 3, 4].map(level => h('span', { class: `cd-day level-${level}` })), 'More')), table(['The last two weeks', 'Answers'], recent));
+    return part('The last year', chart, h('div', { class: 'row row-apart' }, status, h('p', { class: 'cd-scale small soft', 'aria-hidden': 'true' }, 'Less', [0, 1, 2, 3, 4].map(level => h('span', { class: `cd-day cd-level-${level}` })), 'More')), table(['The last two weeks', 'Answers'], recent));
   };
   /** @param {Numbers} numbers */
   const forecast = numbers => {
@@ -87,7 +87,7 @@ export function createStats(host) {
   const stages = ({ cards }) => {
     const rows = /** @type {[string, number, string][]} */ ([['New', cards.new, 'Not seen yet'], ['In learning', cards.learning, 'Come back within minutes or days'], ['Young', cards.young, 'Come back within three weeks'], ['Mature', cards.mature, 'You remember them for three weeks and longer']]);
     return part('Your cards', h('ul', { class: 'cd-stages' }, rows.map(([name, count, note], index) => {
-      const bar = h('span', { class: `cd-share level-${index + 1}` });
+      const bar = h('span', { class: `cd-share cd-level-${index + 1}` });
       bar.style.setProperty('--part', String(cards.total ? count / cards.total : 0));
       return h('li', {}, h('span', {}, h('strong', {}, name), h('span', { class: 'soft small' }, ` ${note}`)), h('strong', {}, count.toLocaleString()), h('span', { class: 'cd-track', 'aria-hidden': 'true' }, bar));
     })), cards.suspended > 0 && h('p', { class: 'small soft' }, `${some(cards.suspended, 'card is', 'cards are')} paused.`));

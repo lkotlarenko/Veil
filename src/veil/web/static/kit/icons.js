@@ -29,6 +29,7 @@ export const ICONS = {
   "chevron-up": [["path",{"d":"m18 15-6-6-6 6"}]],
   "circle": [["circle",{"cx":"12","cy":"12","r":"10"}]],
   "circle-check": [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"m16 9-5.5 5.5L8 12"}]],
+  "circle-person-arms-spread": [["path",{"d":"m15 17-3-3"}],["path",{"d":"M8 10s2 1 4 1 4-1 4-1"}],["path",{"d":"m9 17 3-3v-3"}],["circle",{"cx":"12","cy":"12","r":"10"}],["circle",{"cx":"12","cy":"7","r":".5","fill":"currentColor"}]],
   "circle-play": [["path",{"d":"M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z"}],["circle",{"cx":"12","cy":"12","r":"10"}]],
   "circle-question-mark": [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"}],["path",{"d":"M12 17h.01"}]],
   "clipboard-paste": [["path",{"d":"M12 14h8"}],["path",{"d":"M16 4h2a2 2 0 0 1 2 2v2.37"}],["path",{"d":"m17 17 3-3-3-3"}],["path",{"d":"M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-.37"}],["rect",{"x":"8","y":"2","width":"8","height":"4","rx":"1"}]],

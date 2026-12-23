@@ -22,7 +22,7 @@ export const strokesOf = sign => [...sign].flatMap((part, index) => (STROKES[par
 export const widthOf = sign => SIZE + ([...sign].length - 1) * STEP;
 
 /** Whether somebody asked their device for less movement. */
-export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const calm = () => document.documentElement.dataset.motion === 'less';
 
 /**
  * Points at equal distances along a stroke.

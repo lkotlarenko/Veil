@@ -1,7 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
 @layer addon {
-  .cd-page { max-width: 60rem; margin-inline: auto; }
+  .cd-page { width: 100%; max-width: 60rem; margin-inline: auto; }
   .cd-page > * { min-width: 0; }
   .cd-name { min-width: 0; overflow-wrap: anywhere; text-align: start; }
   .cd-red { color: var(--danger); }
@@ -33,7 +33,7 @@
   .cd-card { overflow-wrap: anywhere; }
   .cd-turned { animation: cd-turn var(--calm) ease-out; }
   @keyframes cd-turn { from { opacity: 0; transform: translateY(var(--space-3)); } }
-  .cd-answers { position: sticky; bottom: calc(var(--bar) + var(--safe-bottom)); padding-block: var(--space-2); background: var(--surface); }
+  .cd-answers { width: 100%; max-width: var(--reading); margin-inline: auto; position: sticky; bottom: calc(var(--bar) + var(--safe-bottom)); padding-block: var(--space-2); background: var(--surface); }
   .cd-flip { width: 100%; min-height: calc(var(--tap) + var(--space-3)); font-size: var(--text-large); }
   .cd-rates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); }
   .cd-rate { flex-direction: column; gap: 0; min-height: calc(var(--tap) + var(--space-3)); padding-inline: var(--space-1); }
@@ -95,10 +95,10 @@
   .cd-day { display: inline-block; width: var(--space-3); height: var(--space-3); border-radius: var(--space-1); background: var(--surface-sunken); }
   .cd-day.on { outline: calc(var(--hairline) * 2) solid var(--text); outline-offset: calc(var(--hairline) * -1); }
   .cd-scale { display: flex; align-items: center; gap: var(--space-1); }
-  .level-1 { background: color-mix(in oklab, var(--accent) 35%, var(--surface-sunken)); }
-  .level-2 { background: color-mix(in oklab, var(--accent) 55%, var(--surface-sunken)); }
-  .level-3 { background: color-mix(in oklab, var(--accent) 78%, var(--surface-sunken)); }
-  .level-4 { background: var(--accent); }
+  .cd-level-1 { background: color-mix(in oklab, var(--accent) 35%, var(--surface-sunken)); }
+  .cd-level-2 { background: color-mix(in oklab, var(--accent) 55%, var(--surface-sunken)); }
+  .cd-level-3 { background: color-mix(in oklab, var(--accent) 78%, var(--surface-sunken)); }
+  .cd-level-4 { background: var(--accent); }
   .cd-forecast { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: calc(var(--hairline) * 2); height: calc(var(--space-7) * 3); padding: var(--space-1); }
   .cd-column { --part: 0; position: relative; }
   .cd-column::before { content: ""; position: absolute; inset: auto 0 0; height: max(var(--hairline), 100% * var(--part)); border-radius: var(--space-1) var(--space-1) 0 0; background: var(--accent); pointer-events: none; }

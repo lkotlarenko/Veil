@@ -1,7 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
 @layer addon {
-  .mt-page { max-width: 68rem; margin-inline: auto; }
+  .mt-page { width: 100%; max-width: 60rem; margin-inline: auto; }
   .mt-page > *, .mt-work > *, .mt-tool > * { min-width: 0; }
   .mt-tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: var(--space-3); }
   .mt-tools .preset { height: 100%; align-items: flex-start; text-decoration: none; }
@@ -48,11 +48,12 @@
   .mt-unit > *, .mt-past > * { min-width: 0; overflow-wrap: anywhere; }
 
   .mt-line { font-size: var(--text-large); font-variant-numeric: tabular-nums; }
+  .mt-board { container-type: inline-size; }
   .mt-board > .field { max-width: none; }
   .mt-screen { min-height: calc(var(--space-7) * 1.5); text-align: end; }
   .mt-keys { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-2); }
   .mt-key { display: grid; place-items: center; min-height: calc(var(--tap) + var(--space-2)); padding: 0; border: var(--hairline) solid var(--line); border-radius: var(--radius-1); background: var(--surface-sunken); color: var(--text); font-weight: var(--weight-medium); transition: background var(--quick); }
-  .mt-key.word { font-size: var(--text-small); }
+  .mt-key.word { font-size: clamp(var(--text-least), 3.6cqi, var(--text-small)); }
   .mt-key.digit { background: var(--surface-raised); font-size: var(--text-large); }
   .mt-key:hover { background: var(--surface-hover); }
   .mt-key.equals { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
@@ -71,6 +72,7 @@
     .mt-answer-place { position: sticky; top: var(--space-5); }
   }
   @media (max-width: 29.99rem) {
+    .mt-keys { gap: min(var(--space-1), 1cqi); }
     .mt-order > li { flex-wrap: wrap; padding-block: var(--space-2); }
     .mt-buttons { width: 100%; justify-content: flex-end; }
   }

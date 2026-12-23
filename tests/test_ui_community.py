@@ -87,7 +87,7 @@ def test_from_nothing_to_an_addon_and_back(open_page: OpenPage, shop: Repository
     page.keyboard.press("Escape")
     page.get_by_role("button", name="Open", exact=True).click()
     expect(frame_of(page).get_by_role("heading", name="Hello from outside")).to_be_visible()
-    expect(page.locator(".guest-bar")).to_have_text("Hello by Somebody. Not part of Veil.About")
+    expect(page.locator(".guest-bar")).to_have_text("Helloby Somebody. Not part of Veil.About")
     look(page, "community-page")
     page.goto(page.url.split("#")[0] + "#/")
     expect(page.locator(".addon-card", has_text="Hello")).to_contain_text("By Somebody")

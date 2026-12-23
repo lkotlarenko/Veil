@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 @layer addon {
   .addon-editor { gap: var(--space-4); }
-  .ed-head > h1 { font-size: var(--text-title); }
+  .ed-head:not(.choosing) > h1 { font-size: var(--text-title); }
   .ed-work { display: grid; gap: var(--space-4); align-items: start; }
   .ed-work > * { min-width: 0; }
   .ed-head.choosing { width: 100%; max-width: 60rem; margin-inline: auto; }

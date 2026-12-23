@@ -1,0 +1,137 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Every screen of Veil on every size of display, in every kind of theme, and with every help for the eyes."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.browser import CHECK_DESIGN, OpenPage, playwright  # type: ignore[attr-defined]
+from tests.community import Repository, allow, install, manifest
+from tests.helpers import Browser, FakeWeb
+from tests.test_ui_cards import Cards
+from tests.test_ui_folio import folio  # noqa: F401 - a fixture
+from veil.app import Application
+
+expect = playwright.expect
+
+# What a page needs for people who listen to it instead of looking at it.
+CHECK_STRUCTURE = """() => {
+  const problems = [];
+  const visible = e => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.getBoundingClientRect().width > 1;
+  const all = kind => [...document.querySelectorAll(kind)].filter(visible);
+  const name = e => (e.getAttribute('aria-label') || (e.getAttribute('aria-labelledby') || '').split(' ').map(id => document.getElementById(id)?.textContent || '').join('')
+    || e.labels?.[0]?.textContent || e.textContent || e.title || e.alt || '').trim();
+  if (all('h1').length !== 1) problems.push(`${all('h1').length} main headings`);
+  let before = 0;
+  for (const heading of all('h1, h2, h3, h4')) { const level = Number(heading.tagName[1]); if (level > before + 1) problems.push(`heading ${level} after ${before}: ${heading.textContent}`); before = level; }
+  for (const item of all('button, a[href], input, textarea, select, summary, [role=button], [role=slider], [role=switch], [tabindex="0"], iframe, progress, [role=progressbar], [role=group], [role=region], nav')) if (!name(item)) problems.push(`no name: ${item.outerHTML.slice(0, 120)}`);
+  for (const image of all('img')) if (!image.hasAttribute('alt')) problems.push(`picture without a text: ${image.outerHTML.slice(0, 120)}`);
+  for (const drawing of all('svg')) if (!drawing.closest('[aria-hidden=true]') && !drawing.getAttribute('aria-label') && drawing.getAttribute('role') !== 'img') problems.push(`drawing without a text: ${drawing.outerHTML.slice(0, 120)}`);
+  const ids = [...document.querySelectorAll('[id]')].map(e => e.id);
+  for (const id of new Set(ids.filter((id, at) => ids.indexOf(id) !== at))) problems.push(`the id ${id} exists twice`);
+  if (all('main').length !== 1) problems.push(`${all('main').length} main areas`);
+  if (!document.querySelector('[aria-live], [role=status], [role=log]')) problems.push('nothing tells news to a screen reader');
+  // Nothing is pushed out of the screen, except in a place that can be scrolled sideways.
+  const scrolls = e => { for (let p = e.parentElement; p; p = p.parentElement) if (['auto', 'scroll', 'hidden', 'clip'].includes(getComputedStyle(p).overflowX) && p !== document.body && p !== document.documentElement) return true; return false; };
+  for (const e of all('main *')) { const box = e.getBoundingClientRect(); if ((box.right > Math.min(innerWidth, screen.width) + 1 || box.left < -1) && !scrolls(e)) { problems.push(`outside of the screen: ${e.className || e.tagName} ${e.textContent.slice(0, 40)}`); break; } }
+  // Words are not broken in the middle, and nothing covers its neighbour.
+  for (const e of all('button, .nav-item, .choice > *, .pill, .chip, .badge')) {
+    const range = document.createRange();
+    for (const node of e.childNodes) if (node.nodeType === 3 || node.nodeName === 'SPAN') {
+      const text = node.nodeType === 3 ? node : node.firstChild; if (!text || text.nodeType !== 3) continue;
+      for (const word of text.textContent.matchAll(/[^\\s\\u00ad-]{2,}/gu)) {
+        range.setStart(text, word.index); range.setEnd(text, word.index + word[0].length);
+        const lines = new Set([...range.getClientRects()].map(box => Math.round(box.top))); if (lines.size > 1 && word[0].length < 16) { problems.push(`word broken: ${word[0]}`); break; }
+      }
+    }
+  }
+  return problems;
+}"""
+
+SCREENS = [
+    "", "settings/program", "settings/addons", "settings/appearance", "settings/security",
+    "gallery", "gallery/albums", "gallery/saved", "booru", "drop", "text",
+    "folio", "folio/discover", "folio/history", "folio/marks", "cards", "cards/browse", "cards/stats", "cards/add", "cards/study/1",
+    "kana", "kana/chart", "kana/words", "kana/learn/h-a", "kana/practise/read", "math", "math/calculator", "math/three", "math/percent", "math/statistics", "math/units",
+    "compressor", "converter", "editor", "downloader", "x-hello", "nowhere",
+]  # fmt: skip
+DESKTOP, FULL, WINDOW = [{"viewport": {"width": w, "height": h}} for w, h in ((1366, 768), (1920, 1080), (1024, 768))]  # fmt: skip
+PHONE, SMALL = [{"viewport": {"width": w, "height": 740}, "has_touch": True, "is_mobile": True} for w in (390, 320)]  # fmt: skip
+# Zooming to 200 percent halves the room that a page has.
+ZOOMED: dict[str, Any] = {"viewport": {"width": 683, "height": 384}, "device_scale_factor": 2}
+DARK: dict[str, Any] = {"color_scheme": "dark"}
+OWN = {"name": "Own", "accent": "#c026d3", "surface": "#fff7ed", "raised": "#fffbeb", "text": "#1c1917", "roundness": 200, "density": "compact", "contrast": "normal"}  # fmt: skip
+LOOKS: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
+    "desktop-light": (DESKTOP, {}), "desktop-dark": ({**DESKTOP, **DARK}, {}), "full-light": (FULL, {}), "full-dark": ({**FULL, **DARK}, {}),
+    "window-own": (WINDOW, {"theme": "own:1", "look": OWN}), "phone-light": (PHONE, {}), "phone-dark": ({**PHONE, **DARK}, {}),
+    "phone-large": (PHONE, {"textSize": 130}), "small-light": (SMALL, {}), "small-contrast": ({**SMALL, **DARK}, {"contrast": "high"}),
+    "small-largest": (SMALL, {"textSize": 150}), "window-largest": (WINDOW, {"textSize": 150, "contrast": "high"}),
+    "desktop-contrast": (DESKTOP, {"contrast": "high"}), "desktop-largest": (DESKTOP, {"textSize": 150, "strongFocus": True}),
+    "zoomed": (ZOOMED, {}), "wide-menu": ({**DESKTOP, **DARK}, {"wideRail": True}),
+}  # fmt: skip
+
+
+@pytest.fixture
+def lived_in(filled: Application, browser: Browser, web: FakeWeb, folio: Any) -> Application:  # noqa: F811
+    """Veil after some weeks of use."""
+    cards = Cards(browser)
+    deck = cards.deck("Words")
+    for front, back in (("Hund", "dog"), ("Katze", "cat"), ("Donaudampfschifffahrtsgesellschaft", "a long word")):  # fmt: skip
+        cards.add(deck, front, back, tags=("animals",))
+    cards.deck("A deck with a name that is quite a lot longer than usual")
+    browser.send("POST", "/api/addons/drop/upload?name=notes.txt", b"text", {"Content-Type": "application/octet-stream"})  # fmt: skip
+    allow(filled)
+    Repository(web).offer(manifest())
+    install(filled)
+    return filled
+
+
+@pytest.mark.parametrize("name", LOOKS)
+def test_every_screen_fits(open_page: OpenPage, lived_in: Application, name: str) -> None:
+    options, prefs = LOOKS[name]
+    page = open_page("#/", **options)
+    page.evaluate("prefs => localStorage.setItem('veil.prefs', JSON.stringify(prefs))", {"guideSeen": True, **prefs})  # fmt: skip
+    page.reload()
+    expect(page.locator(".addon-card").first).to_be_visible()
+    problems: list[str] = []
+    for screen in SCREENS:
+        page.evaluate("place => { location.hash = `#/${place}`; }", screen)
+        page.wait_for_timeout(120)
+        page.wait_for_function("() => !document.querySelector('main .spinner')")
+        page.evaluate("() => { document.querySelectorAll('main details').forEach(item => { item.open = true; }); scrollTo(0, 0); }")  # fmt: skip
+        page.wait_for_timeout(80)
+        if folder := os.environ.get("SHOTS"):
+            page.screenshot(path=Path(folder) / f"{name}--{screen.replace('/', '-') or 'home'}.png")
+        found = [*page.evaluate(CHECK_DESIGN), *(page.evaluate(CHECK_STRUCTURE))]
+        problems += [f"{screen or 'home'}: {' '.join(text.split())}" for text in dict.fromkeys(found)]
+    assert problems == [], json.dumps(problems, indent=1, ensure_ascii=False)
+
+
+def test_no_tool_changes_how_another_one_looks(open_page: OpenPage, lived_in: Application) -> None:
+    """The styles of every tool stay loaded. So they must only be about its own parts."""
+    measure = """() => [...document.querySelectorAll('main > *, main > * > *, main > * > * > *, main h1')].filter(e => e.checkVisibility())
+      .map(e => { const { x, width } = e.getBoundingClientRect(); const { fontSize, color, display } = getComputedStyle(e); return [e.className || e.tagName, Math.round(x), Math.round(width), fontSize, color, display].join(' '); })"""
+    places = ["cards", "drop", "math", "kana", "text", "folio/history", "gallery/albums", "compressor", "converter", "editor", "booru"]  # fmt: skip
+
+    def look(page: Any, place: str) -> Any:
+        page.evaluate("place => { location.hash = `#/${place}`; }", place)
+        page.wait_for_timeout(150)
+        page.wait_for_function("() => !document.querySelector('main .spinner')")
+        before, now = None, page.evaluate(measure)
+        while before != now:
+            page.wait_for_timeout(200)
+            before, now = now, page.evaluate(measure)
+        return now
+
+    alone = {place: look(open_page(f"#/{place}"), place) for place in places}
+    page = open_page("#/")
+    for place in places:
+        look(page, place)
+    for place in places:
+        assert look(page, place) == alone[place], place

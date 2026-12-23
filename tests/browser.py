@@ -271,6 +271,8 @@ CHECK_DESIGN = """() => {
     if (box.height < 43.5 || (box.width < 43.5 && !element.matches('.key'))) problems.push(`small target ${Math.round(box.width)}x${Math.round(box.height)}: ${element.getAttribute('aria-label') || element.textContent}`);
   }
   for (const element of scope.querySelectorAll('button, .nav-item, .addon-card')) if (visible(element) && element.scrollWidth > element.clientWidth + 1) problems.push(`text wider than its place: ${element.textContent}`);
-  if (document.documentElement.scrollWidth > innerWidth + 1) problems.push(`wider than the screen by ${document.documentElement.scrollWidth - innerWidth}`);
+  // Phones zoom out if a page is too wide, and then say that everything fits.
+  const room = Math.min(innerWidth, screen.width);
+  if (document.documentElement.scrollWidth > room + 1) problems.push(`wider than the screen by ${document.documentElement.scrollWidth - room}`);
   return problems;
 }"""

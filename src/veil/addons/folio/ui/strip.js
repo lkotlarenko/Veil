@@ -118,7 +118,7 @@ export function createStrip({ host, area, look, moved, measured, finished, fetch
       moved(book, current.at, current.at);
       later();
     },
-    turn: step => area.scrollBy({ top: step * area.clientHeight * 0.85, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }),
+    turn: step => area.scrollBy({ top: step * area.clientHeight * 0.85, behavior: document.documentElement.dataset.motion === 'less' ? 'auto' : 'smooth' }),
     go: page => { const part = parts.find(item => item.book === current?.book); const item = part?.frames[page]; if (item) { goTo(item); later(); } },
     zoom: factor => { const next = factor ? Math.max(0.4, Math.min(3, scale * factor)) : 1; if (next !== scale) { keepPlace(() => { scale = next; place(); }); load(); } },
     zoomed: () => scale !== 1,

@@ -33,7 +33,7 @@ const opening = {
   clear: () => { try { localStorage.removeItem(OPENING); } catch { /* A private window may refuse. */ } },
 };
 
-const chosenPrefs = () => ({ theme: prefs.theme, look: prefs.look, keyboard: prefs.keyboard, blur: prefs.blur, blurLevel: prefs.blurLevel });
+const chosenPrefs = () => ({ theme: prefs.theme, look: prefs.look, textSize: prefs.textSize, contrast: prefs.contrast, motion: prefs.motion, strongFocus: prefs.strongFocus, keyboard: prefs.keyboard, blur: prefs.blur, blurLevel: prefs.blurLevel });
 const inputKind = () => ({ kind: document.documentElement.dataset.input, pad: document.documentElement.dataset.pad || 'generic' });
 
 /**
@@ -55,7 +55,7 @@ export function guestPage(addon, root, shell) {
   const waiting = new Map();
   const place = h('div', { class: 'guest-place' });
   root.classList.add('guest');
-  fill(root, h('div', { class: 'guest-bar' }, icon('blocks'), h('p', { class: 'grow cut' }, h('strong', {}, addon.name), ` by ${about.author}. Not part of Veil.`),
+  fill(root, h('div', { class: 'guest-bar' }, icon('blocks'), h('h1', { tabIndex: -1 }, addon.name), h('p', { class: 'grow cut' }, `by ${about.author}. Not part of Veil.`),
     h('a', { href: '#/settings/addons' }, 'About')), place);
 
   /** Say something to the frame, and wait until it has done it. @param {string} say @param {Record<string, unknown>} given @returns {Promise<void>} */

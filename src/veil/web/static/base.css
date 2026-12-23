@@ -55,6 +55,8 @@
   .stack-tight { gap: var(--space-2); }
   .fill > * { justify-self: stretch; }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  :is(h1, h2, h3).row { flex-wrap: nowrap; }
+  :is(h1, h2, h3).row > .icon { flex: none; }
   .row-apart { justify-content: space-between; width: 100%; }
   .grow { flex: 1 1 0; min-width: 0; }
   .soft { color: var(--text-soft); }
@@ -100,7 +102,7 @@
   .stack-none { gap: 0; }
   .folder:hover { background: var(--surface-hover); }
   .choice { display: flex; flex-wrap: wrap; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-1); background: var(--surface-sunken); width: fit-content; max-width: 100%; }
-  .choice > button, .choice > a { min-height: var(--tap); padding: var(--space-1) var(--space-4); border: var(--hairline) solid transparent; border-radius: var(--radius-1); background: transparent; color: var(--text-soft); font-weight: var(--weight-medium); }
+  .choice > button, .choice > a { min-height: var(--tap); padding: var(--space-1) var(--space-4); border: var(--hairline) solid transparent; border-radius: var(--radius-1); background: transparent; color: var(--text-soft); font-weight: var(--weight-medium); text-align: start; }
   .choice > a { display: inline-flex; align-items: center; text-decoration: none; }
   .choice > :is(button, a):hover { color: var(--text); }
   .choice > [aria-pressed="true"], .choice > [aria-current="page"] { background: var(--surface-raised); border-color: var(--line-strong); color: var(--text); }
@@ -124,7 +126,14 @@
   .pick > .thumb { width: 100%; }
   .pick[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
   .pick > .tick { position: absolute; inset: var(--space-2) var(--space-2) auto auto; border-radius: var(--radius-round); background: var(--surface-raised); }
-  .tool { display: grid; gap: var(--space-5); max-width: 60rem; margin-inline: auto; }
+  /* The page of an addon, and what most of them have in common. */
+  .addon { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  .addon-head { display: grid; gap: var(--space-3); }
+  .addon-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .addon-selection { position: sticky; top: var(--space-2); z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-2); background: var(--surface-raised); box-shadow: var(--shadow); }
+  .addon-tools > .search { flex: 1 1 14rem; }
+  .addon-selection > .grow { min-width: 7rem; }
+  .tool { display: grid; gap: var(--space-5); width: 100%; max-width: 60rem; margin-inline: auto; }
   .tool > * { min-width: 0; }
 
   .slider { display: grid; width: 100%; }
@@ -134,7 +143,7 @@
 
   .range { width: 100%; min-height: var(--tap); margin: 0; accent-color: var(--accent); cursor: pointer; }
 
-  .card { padding: var(--space-5); border: var(--hairline) solid var(--line); border-radius: var(--radius-2); background: var(--surface-raised); }
+  .card { padding: min(var(--space-5), 5vw); border: var(--hairline) solid var(--line); border-radius: var(--radius-2); background: var(--surface-raised); }
   .list > li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; }
   .list > li + li { border-top: var(--hairline) solid var(--line); }
   .list { width: 100%; }
@@ -163,6 +172,7 @@
   .progress::-moz-progress-bar { background: var(--accent); }
 
   .empty { display: grid; justify-items: center; gap: var(--space-3); max-width: var(--reading); margin: var(--space-7) auto; padding: var(--space-4); text-align: center; }
+  .empty > h1 { font-size: var(--text-title); }
   .empty > .icon { width: var(--space-7); height: var(--space-7); color: var(--accent); stroke-width: 1.5; }
 
   .dialog {

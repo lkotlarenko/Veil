@@ -43,7 +43,7 @@ def test_an_addon_disappears_and_comes_back(
     expect(other.locator(".addon-card", has_text="Gallery")).to_have_count(0)
     expect(other.locator(".addon-card", has_text="Drop")).to_be_visible()
     other.evaluate("location.hash = '#/gallery'")
-    expect(other.get_by_role("heading", name="What would you like to do?")).to_be_visible()
+    expect(other.get_by_role("heading", name="There is nothing at this address")).to_be_visible()
     assert "gallery" not in filled.addons.addons
     switch.click()
     expect(switch).to_be_checked()

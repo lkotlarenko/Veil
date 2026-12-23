@@ -50,11 +50,12 @@
 
     --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
     --font-mono: ui-monospace, "SF Mono", Consolas, "Noto Sans Mono", monospace;
+    --text-least: 12px;
     --text-small: 0.8125rem;
     --text-body: 1rem;
     --text-large: 1.125rem;
     --text-title: 1.5rem;
-    --text-display: clamp(1.75rem, 1.4rem + 1.6vw, 2.5rem);
+    --text-display: clamp(min(1.75rem, 9vw), min(1.4rem + 1.6vw, 9vw), 2.5rem);
     --text-code: clamp(2rem, 8vw, 2.75rem);
     --weight-medium: 550;
     --weight-strong: 680;
@@ -126,11 +127,12 @@
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    :root {
-      --quick: 0ms;
-      --calm: 0ms;
-      --spin: 4s;
-    }
+  :root[data-focus="strong"] { --focus-width: 5px; }
+
+  /* kit/prefs.js decides, from the wish of the device and the choice in the settings. */
+  :root[data-motion="less"] {
+    --quick: 0ms;
+    --calm: 0ms;
+    --spin: 4s;
   }
 }

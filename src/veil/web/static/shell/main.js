@@ -104,9 +104,11 @@ async function show() {
       settings?.show(path);
       // Links from outside lead to one place, which takes the focus itself.
       if (['updates', 'connect', 'uninstall'].includes(path)) { settling = false; return; }
+    } else if (id) {
+      fill(main, emptyState({ page: true, icon: 'compass', title: 'There is nothing at this address', text: 'Perhaps the addon that belongs here was switched off. You can switch it on again in the settings.', action: { label: 'Go to the homepage', run: () => { location.hash = '#/'; } } }));
     } else if (isNew) await showHome();
   } catch (error) {
-    if (mine === turn) fill(main, emptyState({ icon: 'triangle-exclamation-point', title: 'This page could not be opened', text: explain(error), action: { label: 'Try again', run: () => { pages.delete(id); fill(main); void show(); } } }));
+    if (mine === turn) fill(main, emptyState({ page: true, icon: 'triangle-exclamation-point', title: 'This page could not be opened', text: explain(error), action: { label: 'Try again', run: () => { pages.delete(id); fill(main); void show(); } } }));
   }
   if (mine !== turn) return;
   const first = settling;

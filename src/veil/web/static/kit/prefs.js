@@ -15,6 +15,11 @@ const DEFAULTS = {
   theme: 'system',
   /** The values of an own theme, so that the page has them before anybody logs in. @type {Theme | null} */
   look: null,
+  /** In percent. Every size of Veil follows the size of the text. */
+  textSize: 100,
+  contrast: /** @type {'system' | 'high' | 'normal'} */ ('system'),
+  motion: /** @type {'system' | 'less' | 'full'} */ ('system'),
+  strongFocus: false,
   keyboard: /** @type {'auto' | 'always' | 'never'} */ ('auto'),
   wideRail: false,
   blur: false,
@@ -57,6 +62,9 @@ export function setPrefs(changes) {
 }
 
 const dark = matchMedia('(prefers-color-scheme: dark)');
+const moreContrast = matchMedia('(prefers-contrast: more)');
+const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
+export const TEXT_SIZES = [100, 115, 130, 150];
 /** A theme that somebody is working on. @type {Theme | null} */
 let draft = null;
 /** The properties of the theme that is shown now. @type {string[]} */
@@ -74,10 +82,15 @@ function chosenTheme() {
 
 export function applyPrefs() {
   const root = document.documentElement;
-  const theme = draft || chosenTheme();
-  const made = theme && propertiesOf(theme);
   const plain = prefs.theme === 'light' || prefs.theme === 'dark' ? prefs.theme : dark.matches ? 'dark' : 'light';
+  const high = prefs.contrast === 'high' || (prefs.contrast === 'system' && moreContrast.matches);
+  const chosen = chosenTheme();
+  const theme = draft || (high ? { .../** @type {Theme} */ (chosen || PRESETS[plain]), contrast: /** @type {const} */ ('high') } : chosen);
+  const made = theme && propertiesOf(theme);
   root.dataset.theme = made ? (made.dark ? 'dark' : 'light') : plain;
+  root.dataset.motion = prefs.motion === 'less' || (prefs.motion !== 'full' && lessMotion.matches) ? 'less' : 'full';
+  root.dataset.focus = prefs.strongFocus || high ? 'strong' : 'normal';
+  root.style.fontSize = TEXT_SIZES.includes(prefs.textSize) && prefs.textSize !== 100 ? `${prefs.textSize}%` : '';
   root.dataset.blur = prefs.blur ? 'on' : 'off';
   root.dataset.rail = prefs.wideRail ? 'wide' : 'slim';
   shown.forEach(name => root.style.removeProperty(name));
@@ -89,4 +102,4 @@ export function applyPrefs() {
   document.dispatchEvent(new CustomEvent('veil:prefs'));
 }
 
-dark.addEventListener('change', applyPrefs);
+for (const wish of [dark, moreContrast, lessMotion]) wish.addEventListener('change', applyPrefs);

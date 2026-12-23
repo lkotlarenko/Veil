@@ -1,7 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
 @layer addon {
-  .kn-page { max-width: 60rem; margin-inline: auto; }
+  .kn-page { width: 100%; max-width: 60rem; margin-inline: auto; }
   .kn-page > * { min-width: 0; }
   .kn-page :lang(ja), .kn-detail :lang(ja) { font-family: "Hiragino Sans", "Yu Gothic UI", "Noto Sans CJK JP", "Noto Sans JP", var(--font); }
   .kn-options { align-items: end; gap: var(--space-3) var(--space-5); }
@@ -11,15 +11,15 @@
   .kn-mode > .icon { flex: none; color: var(--accent); }
 
   .kn-line { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); }
-  .kn-chart { display: grid; gap: var(--space-2); }
+  .kn-chart { display: grid; gap: var(--space-2); container-type: inline-size; }
   .kn-tile { display: grid; justify-items: center; align-content: center; gap: var(--space-1); min-height: calc(var(--space-7) * 2); padding: var(--space-2) var(--space-1); border: var(--hairline) solid var(--line); border-radius: var(--radius-1); background: var(--surface-raised); }
   .kn-tile:hover { border-color: var(--line-strong); }
-  .kn-sign { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--space-2); font-size: var(--text-title); line-height: 1.3; white-space: nowrap; }
+  .kn-sign { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--space-2); font-size: min(var(--text-title), 7cqi); line-height: 1.3; white-space: nowrap; }
   .kn-tile.level-1, .kn-swatch.level-1 { background: color-mix(in oklab, var(--accent-soft) 40%, var(--surface-raised)); }
   .kn-tile.level-2, .kn-swatch.level-2 { background: color-mix(in oklab, var(--accent-soft) 75%, var(--surface-raised)); }
   .kn-tile.level-3, .kn-swatch.level-3 { border-color: var(--accent); background: var(--accent-soft); }
-  .kn-dots { display: flex; gap: var(--space-1); }
-  .kn-dots > span { width: var(--space-2); height: var(--space-1); border-radius: var(--radius-round); background: var(--line); }
+  .kn-dots { display: flex; gap: min(var(--space-1), 1cqi); }
+  .kn-dots > span { width: min(var(--space-2), 3cqi); height: var(--space-1); border-radius: var(--radius-round); background: var(--line); }
   .kn-dots > .on { background: var(--accent); }
   .kn-swatch { width: var(--space-4); height: var(--space-4); border: var(--hairline) solid var(--line-strong); border-radius: var(--space-1); background: var(--surface-raised); }
   .kn-legend { gap: var(--space-2) var(--space-4); }
@@ -88,7 +88,7 @@
   @media (max-width: 47.99rem) {
     .kn-line { gap: var(--space-1); }
     .kn-tile { min-height: calc(var(--space-7) * 1.75); }
-    .kn-tile.both .kn-sign { font-size: var(--text-large); }
+    .kn-tile.both .kn-sign { font-size: min(var(--text-large), 5cqi); }
     .kn-legend { display: none; }
   }
 }

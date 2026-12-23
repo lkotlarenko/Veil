@@ -28,11 +28,7 @@ export function keepOnTop(element) {
 function raise() {
   // Outside of the newest dialog, the browser ignores every click, also on the buttons of a message.
   const home = open.at(-1) || document.body;
-  if (region.isConnected && region.parentElement !== home) {
-    const visible = region.matches(':popover-open');
-    home.append(region);
-    if (visible) region.showPopover();
-  }
+  if (region.parentElement !== home) { home.append(region); region.showPopover(); }
   for (const element of floating) {
     if (element.matches(':popover-open')) { element.hidePopover(); element.showPopover(); }
   }
@@ -111,8 +107,11 @@ export async function ask({ title, text, confirm }) {
 }
 
 const MAX_TOASTS = 3;
+// Screen readers only notice news in a place that existed before, so this one is always there.
 const region = h('div', { class: 'toasts', popover: 'manual', role: 'status', 'aria-live': 'polite' });
 keepOnTop(region);
+document.body.append(region);
+region.showPopover();
 
 /**
  * Show a short message.
@@ -120,25 +119,20 @@ keepOnTop(region);
  * @param {{ problem?: boolean, action?: { label: string, run: () => void } }} [options]
  */
 export function toast(message, { problem = false, action } = {}) {
-  if (!region.isConnected) (open.at(-1) || document.body).append(region);
+  if (!region.isConnected) { (open.at(-1) || document.body).append(region); region.showPopover(); }
   const element = h('div', { class: 'toast' }, icon(problem ? 'triangle-exclamation-point' : 'check'), h('span', {}, message),
     action && button({ label: action.label, onClick: () => { element.remove(); action.run(); } }));
   while (region.childElementCount >= MAX_TOASTS) region.firstElementChild?.remove();
   region.append(element);
-  if (region.matches(':popover-open')) region.hidePopover();
-  region.showPopover();
-  setTimeout(() => {
-    element.remove();
-    if (!region.childElementCount && region.matches(':popover-open')) region.hidePopover();
-  }, action || problem ? 9000 : 3500);
+  setTimeout(() => element.remove(), action || problem ? 9000 : 3500);
 }
 
 /**
- * The same friendly message wherever there is nothing to show.
- * @param {{ icon: string, title: string, text?: string, action?: { label: string, icon?: string, run: () => void } }} options
+ * The same friendly message wherever there is nothing to show. With ``page`` it is all there is to see.
+ * @param {{ icon: string, title: string, text?: string, page?: boolean, action?: { label: string, icon?: string, run: () => void } }} options
  */
-export function emptyState({ icon: name, title, text, action }) {
-  return h('div', { class: 'empty' }, icon(name), h('h2', {}, title), text && h('p', { class: 'soft' }, text),
+export function emptyState({ icon: name, title, text, action, page = false }) {
+  return h('div', { class: 'empty' }, icon(name), page ? h('h1', { tabIndex: -1 }, title) : h('h2', {}, title), text && h('p', { class: 'soft' }, text),
     action && button({ label: action.label, icon: action.icon, kind: 'primary', first: true, onClick: action.run }));
 }
 

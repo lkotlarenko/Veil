@@ -278,7 +278,7 @@ export default function start(host) {
       actions: [{ label: 'Save to a Gallery folder', icon: 'folder-down', run: position => { void keepPosts([items()[position]]); } }],
       details: (position, close) => {
         const all = items()[position].tags || [];
-        return [h('h3', {}, all.length ? 'Tags' : 'This post has no tags.'), h('div', { class: 'stack stack-tight' }, all.slice(0, MANY_TAGS).map(tag => h('div', { class: 'tag-row' },
+        return [h('h3', {}, all.length ? 'Tags' : 'This post has no tags.'), h('div', { class: 'stack stack-tight' }, all.slice(0, MANY_TAGS).map(tag => h('div', { class: 'booru-tags' },
           h('button', { type: 'button', class: 'chip', 'aria-label': `Search for ${tag}`, on: { click: () => { close(); tags.set([tag]); find(); } } }, host.icon('search'), tag),
           button({ label: `Avoid ${tag}`, icon: 'ban', iconOnly: true, kind: 'quiet', onClick: () => { close(); avoid.set([...avoid.tags(), tag]); toast(`Posts with ${tag} are hidden from now on.`); } })))),
         all.length > MANY_TAGS && h('p', { class: 'soft small' }, `And ${all.length - MANY_TAGS} more.`)];
