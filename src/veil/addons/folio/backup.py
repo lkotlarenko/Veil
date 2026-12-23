@@ -19,6 +19,7 @@ from typing import Any
 from veil.addons.folio import opds
 from veil.addons.folio.feeds import feed_id
 from veil.addons.folio.library import Chapter, Library
+from veil.addons.folio.repositories import Repositories, index_address
 from veil.addons.folio.schema import (
     MAX_ABOUT,
     MAX_FEEDS,
@@ -26,6 +27,7 @@ from veil.addons.folio.schema import (
     MAX_NOTE,
     MAX_NOTES,
     MAX_PAGES,
+    MAX_REPOSITORIES,
     MAX_SHELVES,
     MAX_WORK_CHAPTERS,
     MODES,
@@ -68,12 +70,14 @@ _CHAPTER = (
 
 class Backup:
     def __init__(
-        self, context: AddonContext, library: Library, folders: Callable[[], dict[int, Path]]
-    ) -> None:
+        self, context: AddonContext, library: Library, folders: Callable[[], dict[int, Path]],
+        repositories: Repositories,
+    ) -> None:  # fmt: skip
         self._context = context
         self._database = context.database
         self._library = library
         self._folders = folders
+        self._repositories = repositories
 
     # --- Saving ---
 
@@ -92,6 +96,7 @@ class Backup:
             "format": "veil-folio", "version": 1, "created": time.time(),
             "shelves": [row["name"] for row in self._database.read("SELECT name FROM folio_shelves ORDER BY place, id")],
             "feeds": [dict(row) for row in self._database.read("SELECT name, url, user FROM folio_feeds ORDER BY name")],
+            "repositories": [{"name": item["name"], "url": item["url"]} for item in self._repositories.all()],
         }  # fmt: skip
         with (job.folder / name).open("x", encoding="utf-8") as file:
             file.write(json.dumps(head, ensure_ascii=False)[:-1] + ', "works": [')
@@ -200,6 +205,18 @@ class Backup:
                     "INSERT OR IGNORE INTO folio_feeds VALUES (?, ?, ?, ?, ?)", feed_id(url),
                     _text(feed.get("name"), MAX_NAME) or "Catalog", url, _text(feed.get("user"), 200), time.time(),
                 )  # fmt: skip
+
+        known = {item["url"] for item in self._repositories.all()}
+        for item in _list(part.get("repositories"), MAX_REPOSITORIES):
+            # Aidoku only has the addresses. Nothing is opened here, and extensions stay switched off.
+            found, title = (item.get("url"), item.get("name")) if isinstance(item, dict) else (item, "")
+            try:
+                address = index_address(_text(found, MAX_KEY))
+                if address not in known:
+                    self._repositories.remember(address, _text(title, MAX_NAME))
+                    known.add(address)
+            except (Problem, ValueError):
+                continue
 
     def _shelf(self, name: object) -> int:
         """Return the id of the shelf with this name, or 0 if there cannot be one."""

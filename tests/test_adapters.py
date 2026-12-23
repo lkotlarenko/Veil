@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from urllib.parse import urlsplit
 
 import pytest
@@ -22,6 +23,7 @@ from veil.addons.booru.adapters.base import rating_from
 from veil.addons.booru.adapters.dapi import DapiParser
 from veil.addons.booru.adapters.listing import ListingParser
 from veil.addons.booru.definition import SourceDefinition, SourceError
+from veil.addons.booru.discovery import find_picture, site_name
 
 
 def parse(source_id: str, html: str) -> ListingParser:
@@ -90,6 +92,17 @@ def test_json_api_page_sends_credentials_from_the_environment_first(monkeypatch:
     assert item["url"] == "https://api-cdn.keyed.example//images/1351/1900.png"
     assert "user_id=42&api_key=env-key" in requested[0]
     client.close()
+
+
+@pytest.mark.parametrize("piece", ["<a ", "<!--", "<title", "<img src='x", "</span ", "<span class=thumb>"])
+def test_hostile_pages_are_read_quickly(piece: str) -> None:
+    """The reader of older Python versions needs hours for some of these."""
+    page = piece * (1_000_000 // len(piece))
+    started = time.monotonic()
+    assert parse("openapi", page).items == []
+    assert find_picture(page) == ""
+    assert site_name(page, "my_site") == "My Site"
+    assert time.monotonic() - started < 10
 
 
 def test_xml_with_a_document_type_is_refused() -> None:

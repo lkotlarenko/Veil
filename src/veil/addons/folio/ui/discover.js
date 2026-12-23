@@ -1,6 +1,9 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
-// Where new things to read come from: the catalogs that somebody added.
+// Where new things to read come from: the catalogs and the extensions that somebody added.
+
+import { allowExtensions, languageNames, removeExtension, signOf } from './extensions.js';
+import { openOptions } from './options.js';
 
 /** @typedef {{ id: string, name: string, host: string, user: string, url: string }} Feed */
 
@@ -33,7 +36,8 @@ export async function editFeed(host, feed) {
 export function createDiscover(host) {
   const { h, fill, icon, button } = host;
   const list = h('div', { class: 'stack fill' });
-  const element = h('div', { class: 'stack fill' }, list);
+  const sites = h('div', { class: 'stack fill' });
+  const element = h('div', { class: 'stack fill' }, list, sites);
 
   const add = async () => { const id = await editFeed(host); if (id) host.go(`feed/${id}`); };
   /** @param {Feed} feed */
@@ -44,12 +48,35 @@ export function createDiscover(host) {
     else if (chosen === 'remove' && await host.ask({ title: `Remove “${feed.name}”?`, text: 'What you added to your library stays there, and so do your downloads. Only what is not downloaded cannot be read any more.', confirm: 'Remove' })) await host.attempt(() => host.api('feed-remove', { id: feed.id }));
     if (chosen) await load();
   };
+  /** @param {import('./extensions.js').Extension} extension */
+  const siteMenu = async extension => {
+    const chosen = await host.choose(extension.name, [{ value: 'open', label: 'Open', icon: 'compass' }, { value: 'settings', label: 'Settings', icon: 'settings' }, { value: 'remove', label: 'Remove', icon: 'trash', danger: true }]);
+    if (chosen === 'open') host.go(`site/${encodeURIComponent(extension.id)}`);
+    else if (chosen === 'settings') await openOptions(host, extension);
+    else if (chosen === 'remove' && await removeExtension(host, extension)) await load();
+  };
+  /** @param {import('./extensions.js').Overview} overview */
+  const drawSites = ({ allowed, items }) => {
+    const manage = button({ label: items.length ? 'Extensions' : 'Add extensions', icon: 'puzzle', onClick: () => host.go('extensions') });
+    manage.dataset.key = 'extensions';
+    const allow = button({ label: 'Allow extensions', icon: 'puzzle', onClick: async () => { if (await allowExtensions(host)) host.go('extensions'); } });
+    allow.dataset.key = 'extensions';
+    fill(sites, h('div', { class: 'row row-apart' }, h('h2', {}, 'Sites'), allowed ? manage : allow),
+      (!allowed || !items.length) && h('p', { class: 'soft' }, 'Extensions teach Folio to read from other sites. They are made by other people, and Veil comes without any.'),
+      allowed && h('ul', { class: 'fo-chapters' }, items.map(extension => h('li', { class: 'fo-chapter' },
+        h('button', { type: 'button', class: 'fo-open', data: { key: `site-${extension.id}` }, on: { click: () => host.go(`site/${encodeURIComponent(extension.id)}`) } }, signOf(host, extension), h('span', { class: 'fo-text' }, h('strong', { class: 'any-name' }, extension.name), h('span', { class: 'soft small cut' }, languageNames(extension.languages)))),
+        button({ label: `More for ${extension.name}`, icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: () => { void siteMenu(extension); } })))));
+  };
   const load = async () => {
-    /** @type {Feed[]} */
-    const feeds = (await host.api('feeds')).items;
+    /** @type {[{ items: Feed[] }, import('./extensions.js').Overview]} */
+    const [{ items: feeds }, overview] = await Promise.all([host.api('feeds'), host.api('extensions')]);
     const active = document.activeElement;
     const key = active === document.body ? 'first' : active instanceof HTMLElement && element.contains(active) ? active.dataset.key || 'first' : '';
-    if (!feeds.length) {
+    if (!feeds.length && overview.items.length) {
+      const adding = button({ label: 'Add a catalog', icon: 'plus', onClick: () => { void add(); } });
+      adding.dataset.key = 'add';
+      fill(list, h('div', { class: 'row row-apart' }, h('h2', {}, 'Catalogs'), adding), h('p', { class: 'soft' }, 'Many libraries, publishers and servers for books offer a catalog (OPDS). Add its address to look around, read and download.'));
+    } else if (!feeds.length) {
       fill(list, host.emptyState({ icon: 'compass', title: 'Read from the internet', text: 'Many libraries, publishers and servers for books offer a catalog (OPDS). Add its address to look around, read and download. Folio comes without any catalog.', action: { label: 'Add a catalog', icon: 'plus', run: () => { void add(); } } }));
     } else {
       fill(list, h('div', { class: 'row row-apart' }, h('h2', {}, 'Catalogs'), button({ label: 'Add a catalog', icon: 'plus', onClick: () => { void add(); } })),
@@ -57,7 +84,8 @@ export function createDiscover(host) {
           h('button', { type: 'button', class: 'fo-open', data: { key: feed.id, ...(index ? {} : { first: '' }) }, on: { click: () => host.go(`feed/${feed.id}`) } }, icon('rss'), h('span', { class: 'fo-text' }, h('strong', { class: 'any-name' }, feed.name), h('span', { class: 'soft small cut' }, feed.host))),
           button({ label: `More for ${feed.name}`, icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: () => { void menu(feed); } })))));
     }
-    if (key) /** @type {HTMLElement | null} */ (list.querySelector(`[data-key="${key}"]`) || list.querySelector('[data-first]'))?.focus({ preventScroll: true });
+    drawSites(overview);
+    if (key) /** @type {HTMLElement | null} */ (element.querySelector(`[data-key="${CSS.escape(key)}"]`) || element.querySelector('[data-first], .fo-open'))?.focus({ preventScroll: true });
   };
   return { element, show: load, changed: () => { load().catch(() => {}); } };
 }

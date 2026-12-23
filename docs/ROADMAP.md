@@ -17,7 +17,11 @@ the [changelog](../CHANGELOG.md).
 | M6.6 Videos and text | 0.18.0 | The Editor cuts, joins and reshapes videos. A new addon for everyday work with text, with a finder for hidden characters | Done |
 | M6.7 Cards | 0.19.0 | Learning with cards: FSRS, decks, four kinds of cards, pictures and sound, Anki packages in and out | Done |
 | M6.8 Folio | 0.20.0 | A reader for comics, manga and books, with own files, OPDS catalogues and Aidoku extensions in a sandbox | Planned |
-| M7 Launch | 1.0.0 | Performance, accessibility, outside security review, documentation | No open serious findings |
+| M6.9 Settings, themes, subtitles, Gallery | 0.21.0 | Tray, port and addons in the settings, a theme studio with a contrast guard, subtitles for videos, collections, tags and pictures from the web in the Gallery | Planned |
+| M6.10 Kana and Math | 0.22.0 | A trainer for hiragana and katakana that fills decks in Cards, and a toolbox for everyday and technical maths | Planned |
+| M6.11 Addons by others | 0.23.0 | A documented way to write addons, repositories, and a manager that keeps addons of strangers in a sandbox | Planned |
+| M6.12 Polish and demo | 0.24.0 | A pass over every screen, controls for accessibility, and Veil's own pages as a demo on GitHub Pages | Planned |
+| M7 Launch | 1.0.0 | Attack tests of every surface, performance, the whole chain of updates, cleaned-up code | No open serious findings |
 
 ## What the principles mean for each milestone
 
@@ -73,18 +77,49 @@ compared for size, support on every system and isolation, and the result is writ
 extension has no files, no programs and no network of its own. Veil ships no repository, no source and
 no content, and says so if a site asks for a check that only a real browser passes.
 
+**M6.9.** The settings get four parts: *Program* (tray icon, start with the computer, port),
+*Addons* (switch off and on), *Appearance* and *Security*. An addon that is switched off is gone from the
+homepage, the menu, the search and every list of tools, and does no work at the start. Its data stays.
+A theme is a small set of checked values (colours, roundness, density) and never CSS. All other
+colours are worked out from them, so that text and buttons always keep the contrast of WCAG 2.2 AA.
+Subtitles become plain cues before a page sees them: no markup, no styles, no positions from the file
+except the safe ones. The Gallery keeps albums, tags, favourites and ratings in the database, never in
+the files. A folder is added by choosing it, or by an address that the owner confirms. Pictures from the
+web are saved into a folder or kept as a bookmark that is shown through Veil.
+
+**M6.10.** *Kana* works without the internet. Its strokes come from a free source whose licence is checked
+and recorded, or are drawn for Veil. It hands decks to Cards through a service in the core that
+no addon has to know: an addon offers a deck with a name of its own, and an addon that keeps decks takes it
+and updates the same cards the next time. *Math* reads what people type with its own small parser. It has
+limits for length, depth and the size of numbers, and never runs text as a program. Every tool shows its
+steps. People choose which tools they see.
+
+**M6.11.** The rules for addons get a version number and a guide, and the addons of Veil follow them too.
+Addons by others are off until the owner allows them, and each one is confirmed with its address, author,
+licence and rights. They never run inside Veil:
+
+- Their pages run in a frame with an origin of its own. They have no session, no cookies and no network, and
+  talk with Veil only through messages that Veil checks against the confirmed rights.
+- Their programs run in the process without permissions that extensions of Folio use, with the same limits.
+
+A damaged addon is switched off by itself and explained. It can never take the name of a built-in addon
+or stop Veil from starting.
+
+**M6.12.** Every screen is looked at in five sizes and four themes. The settings get the size of
+text, reduced motion, more contrast and a stronger focus ring. The demo on GitHub Pages is built from the real
+pages. Addons that work inside the browser are usable there, and all others lead to a page about the program
+with its downloads.
+
 **M7.** Four parts, in this order:
 
-1. *Real people and devices.* People without technical knowledge install, pair, update and
-   uninstall Veil on all three systems, with real phones, gamepads and a TV. What confuses them is
-   changed.
-2. *Accessibility.* A check of all addons with screen readers on each system, zoom of 200 % and
-   reduced motion. A short guide for people who test Veil for the first time.
-3. *Outside security review.* Somebody who did not build Veil attacks the network, updates and
-   downloader. Every finding gets a test. The four older messages
-   of the code scanner in `core/filing.py` and `shell/login.js` are settled or explained.
-4. *Launch.* Signatures of Windows and Apple if the accounts exist, final pictures and documents, a
-   week with a release candidate, then 1.0.0.
+1. *Attacks.* Every surface is attacked again, and every protection is taken out once to see that a
+   test notices. The four older messages of the code scanner in `core/filing.py` and `shell/login.js` are
+   settled or explained.
+2. *Speed and size.* Start, idle work, memory, installers and a Gallery with 50 000 files, compared with 0.20.0.
+3. *Errors.* All addons on a phone, with zoom of 200 %, in every theme, with a keyboard and a gamepad.
+   Updates from 0.11.0 over 0.16.0, 0.20.0 and 0.24.0 to 1.0.0 lose nothing.
+4. *Launch.* Final documents and pictures, signatures of Windows and Apple if the accounts exist. People
+   without technical knowledge and an outside reviewer are still wanted, because no test replaces them.
 
 ## Shared parts of the milestones before 1.0.0
 
@@ -99,6 +134,13 @@ These are decided together, so that no addon needs a special case in the core or
 | `security/unpack.py`: archives with limits for size, number and paths | 0.16.0 | `.apkg`, `.cbz`, `.aix` |
 | Jobs with progress, stop and a check of the disk | 0.11.0 | Import, export, downloads of chapters |
 | `security/outbound.py` as the only way to the internet | 0.10.0 | OPDS, repositories, every request of an extension |
+
+| Switching addons off and on, with the reason why one is off | 0.21.0 | Addons by others, broken addons (0.23.0) |
+| Design values as checked data (`tokens.css` stays the only place for sizes) | 0.21.0 | Frames of addons by others (0.23.0), contrast and size of text (0.24.0) |
+| Subtitles as plain cues, and one viewer for videos | 0.21.0 | Gallery, Drop, Editor |
+| Decks that one addon offers and another one keeps, through the core | 0.22.0 | Kana to Cards, later addons by others |
+| Pages that work without the program | 0.18.0 (Text) | Math and Kana (0.22.0), the demo (0.24.0) |
+| Programs without permissions that only talk with Veil | 0.20.0 (extensions of Folio) | Addons by others (0.23.0) |
 
 Each addon has its own numbered steps in the database, named after its id. No addon reads the tables
 of another one, and a released step never changes. So 0.19.0 and 0.20.0 only add tables. 0.18.0 needs none.

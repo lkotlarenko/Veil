@@ -7,13 +7,13 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Callable
-from html.parser import HTMLParser
 from typing import Any
 from urllib import parse
 
 from veil.addons.booru.client import USER_AGENT
 from veil.addons.booru.definition import dedupe, host_matches_source
 from veil.core.errors import Problem
+from veil.core.markup import tokens
 from veil.core.media_types import safe_media_type
 from veil.security.outbound import CHUNK, OutboundClient, OutboundError
 
@@ -21,13 +21,7 @@ BOORU_PROBE_TIMEOUT = 8.0
 BOORU_PROBE_MAX_HTML = 4 * 1024 * 1024
 BOORU_PROBE_MAX_IMAGE = 128 * 1024
 BOORU_PROBE_POST_ATTEMPTS = 10
-
-_BOORU_IMAGE_PATTERNS = (
-    re.compile(r'<img\b[^>]*\bid=["\']image["\'][^>]*\bsrc=["\']([^"\']+)["\']', re.I | re.S),
-    re.compile(r'<img\b[^>]*\bsrc=["\']([^"\']+)["\'][^>]*\bid=["\']image["\']', re.I | re.S),
-    re.compile(r'<img\b[^>]*\balt=["\']img["\'][^>]*\bsrc=["\']([^"\']+)["\']', re.I | re.S),
-    re.compile(r'<img\b[^>]*\bsrc=["\']([^"\']+)["\'][^>]*\balt=["\']img["\']', re.I | re.S),
-)
+MAX_TITLE = 500
 
 
 def normalize_booru_input(raw: str) -> tuple[str, str]:
@@ -121,19 +115,23 @@ def _is_image(headers: dict[str, str], url: str, body: bytes) -> bool:
     return bool(body) and media_type.startswith("image/")
 
 
-class _ProbeListingParser(HTMLParser):
+class _ProbeListingParser:
     """Extract a small set of post IDs and thumbnail URLs from a generic booru listing."""
 
     def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
         self.posts: list[tuple[int, str]] = []
         self._depth = 0
         self._anchor: dict[str, str] | None = None
         self._img: dict[str, str] | None = None
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        attrs_d = {k.lower(): (v or "") for k, v in attrs}
-        low = tag.lower()
+    def feed(self, text: str) -> None:
+        for kind, name, attributes in tokens(text):
+            if kind == "start":
+                self._start(name, attributes)
+            elif kind == "end":
+                self._end(name)
+
+    def _start(self, low: str, attrs_d: dict[str, str]) -> None:
         if low == "span" and "thumb" in {x.casefold() for x in attrs_d.get("class", "").split()}:
             if self._depth == 0:
                 self._anchor = None
@@ -144,8 +142,8 @@ class _ProbeListingParser(HTMLParser):
         if self._depth and low == "img" and self._img is None:
             self._img = attrs_d
 
-    def handle_endtag(self, tag: str) -> None:
-        if tag.lower() == "span" and self._depth:
+    def _end(self, low: str) -> None:
+        if low == "span" and self._depth:
             self._depth -= 1
             if self._depth == 0:
                 a = self._anchor or {}
@@ -171,11 +169,31 @@ class _ProbeListingParser(HTMLParser):
                         self.posts.append(item)
 
 
-def _source_alias_from_title(text: str, fallback: str) -> str:
-    match = re.search(r"<title[^>]*>(.*?)</title>", text, re.I | re.S)
-    if not match:
-        return fallback.replace("_", " ").replace("-", " ").title()
-    title = re.sub(r"\s+", " ", html.unescape(match.group(1))).strip()
+def find_picture(text: str) -> str:
+    """Return the address of the picture on the page of a post, as the usual themes mark it."""
+    other = ""
+    for kind, name, attributes in tokens(text):
+        if kind != "start" or name != "img" or not attributes.get("src"):
+            continue
+        address = attributes["src"].replace("\\/", "/")
+        if attributes.get("id", "").lower() == "image":
+            return address
+        if not other and attributes.get("alt", "").lower() == "img":
+            other = address
+    return other
+
+
+def _title(text: str) -> str:
+    inside = False
+    for kind, name, _attributes in tokens(text):
+        if kind == "text" and inside:
+            return name[:MAX_TITLE]
+        inside = kind == "start" and name == "title"
+    return ""
+
+
+def site_name(text: str, fallback: str) -> str:
+    title = re.sub(r"\s+", " ", _title(text)).strip()
     title = re.sub(r"\s*[-|–—:]?\s*(?:booru|imageboard|image board)\s*$", "", title, flags=re.I).strip(
         " -|–—:"
     )
@@ -295,7 +313,7 @@ def discover_booru_source(
         if thumb_result:
             image_root, image_final = thumb_result
             key = re.sub(r"[^a-z0-9_-]+", "_", host.removeprefix("www.")).strip("_") or "booru"
-            alias = _source_alias_from_title(text, key)
+            alias = site_name(text, key)
             post_url = parse.urlunsplit(
                 (
                     source_parts.scheme,
@@ -348,12 +366,7 @@ def discover_booru_source(
                 same_host=host,
             )
             post_text = post_body.decode("utf-8", "replace")
-            image = None
-            for pattern in _BOORU_IMAGE_PATTERNS:
-                match = pattern.search(post_text)
-                if match:
-                    image = html.unescape(match.group(1)).replace("\\/", "/")
-                    break
+            image = find_picture(post_text)
             if not image:
                 last_error = "Its posts have no picture that Veil can find."
                 continue
@@ -395,7 +408,7 @@ def discover_booru_source(
             else:
                 image_root, _ = root_info
             key = re.sub(r"[^a-z0-9_-]+", "_", host.removeprefix("www.")).strip("_") or "booru"
-            alias = _source_alias_from_title(post_text or text, key)
+            alias = site_name(post_text or text, key)
             return {
                 "key": key[:32],
                 "alias": alias[:80],

@@ -255,6 +255,22 @@ def test_the_system_can_still_end_a_new_version(installation: Installation) -> N
     assert Instance(installation.data).wait_until_free(5)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows does not ask programs without a window to end")
+def test_a_try_that_the_system_ends_leaves_nothing_behind(installation: Installation) -> None:
+    """Shutting the computer down is no fault of the new version, so it gets another try."""
+    installation.update("0.17.0", "hang")
+    process = installation.start(patience=30)
+    instance = Instance(installation.data)
+    wait_for(lambda: instance.is_running() and installation.fact() == "0.17.0", 20)
+    process.send_signal(signal.SIGTERM)
+    assert process.wait(20) == 0
+    assert not instance.is_running()
+    assert installation.fact() == "from before"
+    state = installation.versions.load()
+    assert (state.pending, state.trying, state.failed_versions) == ("0.17.0", False, {})
+    assert installation.starts() == ["0.17.0 "]
+
+
 # --- State ---
 
 

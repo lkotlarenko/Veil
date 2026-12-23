@@ -41,15 +41,10 @@ class _Worker:
 
     def ask(self, task: dict[str, Any], timeout: float, limit: int) -> bytes:
         self.tasks += 1
-        guard = threading.Timer(timeout, self._process.stop)
-        guard.daemon = True
-        guard.start()
         try:
-            return self._process.ask(json.dumps(task).encode() + b"\n", limit)
+            return self._process.ask(json.dumps(task).encode() + b"\n", limit, timeout)
         except (OSError, ValueError) as exc:
             raise WorkerCrash from exc
-        finally:
-            guard.cancel()
 
     def stop(self) -> None:
         self._process.stop()

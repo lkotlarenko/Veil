@@ -7,7 +7,7 @@ import { edgeFor } from './pages.js';
 /**
  * @typedef {import('./parts.js').Chapter} Chapter
  * @typedef {{ id: number, work: number, work_title: string, title: string, number: number | null, volume: number | null, page: number, read: boolean, mode: string, chosen_mode: string,
- *   version: string, drawn: boolean, live: boolean, sizes: [number, number][], marks: { page: number, note: string }[], previous: Chapter | null, next: Chapter | null }} Book
+ *   version: string, drawn: boolean, live: boolean, sizes: [number, number][], texts: Record<string, string>, marks: { page: number, note: string }[], previous: Chapter | null, next: Chapter | null }} Book
  * @typedef {{ element: HTMLElement, resize: (width: number, height: number) => void, load: () => void, unload: () => void, at: number, book: Book }} Frame
  */
 
@@ -20,7 +20,9 @@ export const wantedEdge = (book, at, width, original) => (book.live ? 0 : edgeFo
 /** @param {import('./parts.js').Host} host @param {Book} book @param {number} at @param {() => boolean} original whether the pictures are wanted as they are @param {(book: Book, at: number, image: HTMLImageElement) => void} measured @returns {Frame} */
 export function createFrame(host, book, at, original, measured) {
   const { h, fill, icon, button } = host;
-  const element = h('div', { class: 'fo-page', data: { page: String(at) } });
+  const text = book.texts[at];
+  const element = h('div', { class: `fo-page ${text === undefined ? '' : 'fo-words'}`, dir: text === undefined ? '' : 'auto', data: { page: String(at) } }, text);
+  if (text !== undefined) return { element, book, at, load: () => {}, unload: () => {}, resize: width => { element.style.width = `${width}px`; } };
   let width = 0;
   let edge = -1;
   let tries = 0;

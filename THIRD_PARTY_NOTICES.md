@@ -55,6 +55,65 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+### parse5 8.1.1 and entities 9.0.0
+
+Extensions of Folio read web pages with [parse5](https://github.com/inikulin/parse5), which
+uses [entities](https://github.com/fb55/entities). Both are in the one file
+`src/veil/addons/folio/host/parse5.js` (305 KB), which only runs in the locked-in process for
+extensions. Python's own parser reads broken pages differently from a browser, and the
+extensions expect what a browser sees. The file was made from the packages on npm with
+esbuild 0.28.2 (`--bundle --format=esm --target=es2022 --charset=utf8 --legal-comments=none`):
+
+- parse5: `sha512-EcR/6WDcU7b2N3vQSxKALCk9lXGtUMQxXio008OEMBE0kavu/7JLfBEeFPzi43nMqVDSbEn3QCK+BMCc9zO//w==`
+- entities: `sha512-oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg==`
+
+parse5:
+
+```text
+Copyright (c) 2013-2019 Ivan Nikulin (ifaaan@gmail.com, https://github.com/inikulin)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+```
+
+entities:
+
+```text
+Copyright (c) Felix Böhm
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+THIS IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS,
+EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+### The interface of Aidoku extensions
+
+Folio runs extensions that were written for the app [Aidoku](https://github.com/Aidoku/Aidoku).
+Veil contains no code and no extensions of that project. The names and numbers of the
+interface come from its public library for extension authors,
+[aidoku-rs](https://github.com/Aidoku/aidoku-rs) (MIT).
+
 ## Added to the installers
 
 The installers contain the [runtime packages](#runtime-packages) and the parts below. The folder
@@ -126,7 +185,7 @@ keeps it in its private data folder. Programs that are already on the computer a
 | FFmpeg 9.1 | GPL-3.0-or-later | [BtbN](https://github.com/BtbN/FFmpeg-Builds) for Linux and Windows, [Martin Riedl](https://ffmpeg.martin-riedl.de) for macOS | [ffmpeg.org](https://ffmpeg.org/download.html) and the pages of both builds | Reading and writing videos and sound |
 | yt-dlp 2026.12.12 | Unlicense | [PyPI](https://pypi.org/project/yt-dlp/) | [GitHub](https://github.com/yt-dlp/yt-dlp) | Finding the videos on a page |
 | yt-dlp-ejs 0.9.0 | Unlicense, MIT and ISC | [PyPI](https://pypi.org/project/yt-dlp-ejs/) | [GitHub](https://github.com/yt-dlp/ejs) | Scripts for yt-dlp |
-| Deno 2.9.10 | MIT | [GitHub](https://github.com/denoland/deno) | the same page | Running these scripts without access to files or the network |
+| Deno 2.9.10 | MIT | [GitHub](https://github.com/denoland/deno) | the same page | Running these scripts, and extensions of Folio, without access to files or the network |
 
 The FFmpeg builds contain x264 and x265 (GPL-2.0-or-later), LAME (LGPL), libvpx, Opus, dav1d,
 SVT-AV1 and other libraries under licences that fit the GPL. They are built with `--enable-gpl`

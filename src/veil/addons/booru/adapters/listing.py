@@ -6,13 +6,13 @@ from __future__ import annotations
 
 import html
 import re
-from html.parser import HTMLParser
 from itertools import pairwise
 from math import gcd
 from urllib import parse
 
 from veil.addons.booru.adapters.base import Adapter, Page, Post, rating_from
 from veil.addons.booru.definition import SourceDefinition, SourceError, dedupe, normalize_url, tags_from_title
+from veil.core.markup import tokens
 from veil.core.media_types import type_for_name
 
 
@@ -46,11 +46,10 @@ class ListingAdapter(Adapter):
         )
 
 
-class ListingParser(HTMLParser):
+class ListingParser:
     """Finds posts in ``span.thumb > a > img``, and links to other pages."""
 
     def __init__(self, source: SourceDefinition) -> None:
-        super().__init__(convert_charrefs=True)
         self.source = source
         self.items: list[Post] = []
         self.pids = {0}
@@ -63,8 +62,18 @@ class ListingParser(HTMLParser):
         self._thumb_img: dict[str, str] | None = None
         self._all_text: list[str] = []
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        attrs_d = {k.lower(): (v or "") for k, v in attrs}
+    def feed(self, text: str) -> None:
+        for kind, name, attributes in tokens(text):
+            if kind == "start":
+                self._start(name, attributes)
+            elif kind == "text":
+                self._all_text.append(name)
+            elif name == "span" and self._thumb_depth:
+                self._thumb_depth -= 1
+                if self._thumb_depth == 0:
+                    self._finish_thumb()
+
+    def _start(self, tag: str, attrs_d: dict[str, str]) -> None:
         href = html.unescape(attrs_d.get("href", ""))
         if "page=post" in href and "s=list" in href and "pid=" in href:
             try:
@@ -78,25 +87,15 @@ class ListingParser(HTMLParser):
                         self.last_pid_explicit = True
             except (TypeError, ValueError):
                 pass
-        if tag.lower() == "span" and "thumb" in {c.lower() for c in attrs_d.get("class", "").split()}:
+        if tag == "span" and "thumb" in {c.lower() for c in attrs_d.get("class", "").split()}:
             if self._thumb_depth == 0:
                 self._thumb_anchor = None
                 self._thumb_img = None
             self._thumb_depth += 1
-        if self._thumb_depth and tag.lower() == "a" and self._thumb_anchor is None:
+        if self._thumb_depth and tag == "a" and self._thumb_anchor is None:
             self._thumb_anchor = attrs_d
-        if self._thumb_depth and tag.lower() == "img" and self._thumb_img is None:
+        if self._thumb_depth and tag == "img" and self._thumb_img is None:
             self._thumb_img = attrs_d
-
-    def handle_endtag(self, tag: str) -> None:
-        low = tag.lower()
-        if low == "span" and self._thumb_depth:
-            self._thumb_depth -= 1
-            if self._thumb_depth == 0:
-                self._finish_thumb()
-
-    def handle_data(self, data: str) -> None:
-        self._all_text.append(data)
 
     def _finish_thumb(self) -> None:
         anchor = self._thumb_anchor or {}

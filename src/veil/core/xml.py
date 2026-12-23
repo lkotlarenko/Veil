@@ -20,10 +20,13 @@ class BadXml(ValueError):
     """This is no XML that Veil reads."""
 
 
-def read_xml(data: bytes) -> ElementTree.Element:
-    """Return the root. Names with a namespace look like ``{address}name``."""
+def read_xml(data: bytes, encoding: str | None = None) -> ElementTree.Element:
+    """Return the root. Names with a namespace look like ``{address}name``.
+
+    ``encoding`` counts more than what the file says about itself.
+    """
     builder = ElementTree.TreeBuilder()
-    parser = expat.ParserCreate(namespace_separator="}")
+    parser = expat.ParserCreate(encoding, "}")
     parser.buffer_text = True
     depth = parts = 0
 

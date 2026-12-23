@@ -47,9 +47,17 @@ class FolioAddon(Addon):
         Setting("capacity", "number", "Room for downloads and added files", default=10, minimum=1, maximum=10_000,
                 presets=(5, 10, 25, 50), unit="GB",
                 help="Veil always leaves at least 1 GB of the disk free."),
+        Setting("extensions", "switch", "Extensions for sites", default=False,
+                help="Lets you add small programs by other people that read from sites. They run locked in, without"
+                     " your files or your network."),
     )  # fmt: skip
     capabilities = Capabilities(
-        folders=("folders",), storage=True, input_files=True, network=True, shared_folders=True
+        folders=("folders",),
+        storage=True,
+        input_files=True,
+        network=True,
+        shared_folders=True,
+        required_binaries=("deno",),
     )
     offers_files = True
     offered_kinds = ("book",)
@@ -112,6 +120,23 @@ class FolioAddon(Addon):
             Route("GET", "feed/{id}", self._browse),
             Route("POST", "feed", changing(self._save_feed)),
             Route("POST", "feed-remove", changing(self._remove_feed)),
+            Route("GET", "extensions", self._extensions),
+            Route(
+                "GET", "offers", lambda call: self.desk.extensions.offers(fresh=call.text("fresh", 1) == "1")
+            ),
+            Route("GET", "icon", self._icon),
+            Route(
+                "POST", "repository", lambda call: {"id": self.desk.repositories.add(call.text("url", 2000))}
+            ),
+            Route("POST", "repository-remove", self._remove_repository),
+            Route("POST", "install", self._install, MAX_LIST),
+            Route("POST", "uninstall", changing(self._uninstall)),
+            Route("GET", "site", lambda call: self.desk.sites.about(call.text("id"))),
+            Route("GET", "home", lambda call: {"sections": self.desk.sites.home(call.text("id"))}),
+            Route("POST", "browse", lambda call: self.desk.sites.browse(call.text("id"), call.data)),
+            Route("GET", "options", lambda call: {"items": self.desk.extensions.settings(call.text("id"))}),
+            Route("POST", "option", self._option),
+            Route("POST", "login", self._login),
             Route("POST", "keep", changing(self._keep)),
             Route("POST", "keep-list", changing(self._keep_list)),
             Route("POST", "refresh", self._refresh),
@@ -136,6 +161,12 @@ class FolioAddon(Addon):
                 keep=600.0,
                 max_bytes=64 * 1024**3,
                 resume=True,
+            ),
+            "install": JobHandler(
+                lambda job, params: self.desk.extensions.install(job, params),
+                timeout=1800.0,
+                keep=600.0,
+                max_bytes=8 * 1024**3,
             ),
             "check": JobHandler(
                 lambda job, params: self.desk.downloader.check(job, params), timeout=2 * 3600.0, keep=600.0
@@ -218,7 +249,7 @@ class FolioAddon(Addon):
             "mode": row["chosen_mode"] or row["mode"], "chosen_mode": row["chosen_mode"],
             "version": desk.books.version(row), "drawn": (row["file_kind"] or row["kind"]) == "pdf",
             "live": desk.books.is_remote(row),
-            "sizes": sizes, "marks": desk.library.marks_of(row["id"]),
+            "texts": desk.books.texts(row), "sizes": sizes, "marks": desk.library.marks_of(row["id"]),
             **desk.library.neighbours(row),
         }  # fmt: skip
 
@@ -278,6 +309,60 @@ class FolioAddon(Addon):
 
     def _remove_feed(self, call: Call) -> Reply:
         self.desk.feeds.remove(call.text("id", 16))
+        return {}
+
+    # --- Extensions for sites ---
+
+    def _extensions(self, call: Call) -> Reply:
+        """What is installed. This never asks anybody on the internet."""
+        extensions = self.desk.extensions
+        return {
+            "allowed": extensions.allowed, "ready": extensions.engine.ready, "items": extensions.all(),
+            "repositories": self.desk.repositories.all(),
+        }  # fmt: skip
+
+    def _icon(self, call: Call) -> Reply:
+        path = self.desk.extensions.offered_icon(call.text("id"), call.text("repository", 16))
+        if path is None:
+            raise Problem("There is no picture.", status=404)
+        return FileReply(path, "image/webp")
+
+    def _remove_repository(self, call: Call) -> Reply:
+        self.desk.repositories.remove(call.text("id", 16))
+        return {}
+
+    def _install(self, call: Call) -> Reply:
+        files, offers = call.data.get("files"), call.data.get("offers")
+        params: dict[str, Any] = {"refs": [], "offers": []}
+        if files:
+            params["refs"] = [file.ref for file in self.context.inputs.open_all(files, ("extension",))]
+        elif isinstance(offers, list):
+            pairs = [
+                (item.get("repository"), item.get("id")) for item in offers[:300] if isinstance(item, dict)
+            ]
+            params["offers"] = [
+                [first, name] for first, name in pairs if isinstance(first, str) and isinstance(name, str)
+            ]
+        total = len(params["refs"]) + len(params["offers"])
+        if not total:
+            raise Problem("Choose at least one extension.")
+        title = "Install an extension" if total == 1 else f"Install {total:,} extensions"
+        return {"job": self._submit("install", params, title, total)}
+
+    def _uninstall(self, call: Call) -> Reply:
+        self.desk.extensions.remove(call.text("id"))
+        return {}
+
+    def _option(self, call: Call) -> Reply:
+        self.desk.extensions.change(call.text("id"), call.text("key", 300), call.data.get("value"))
+        return {}
+
+    def _login(self, call: Call) -> Reply:
+        extensions, name, key = self.desk.extensions, call.text("id"), call.text("key", 300)
+        if call.data.get("out") is True:
+            extensions.logout(name, key)
+        else:
+            extensions.login(name, key, call.text("user", 500), str(call.data.get("password") or "")[:500])
         return {}
 
     def _keep(self, call: Call) -> Reply:

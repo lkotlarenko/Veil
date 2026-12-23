@@ -23,6 +23,8 @@ sys.path.append(str(Path(__file__).resolve().parents[3]))
 
 from PIL import Image
 
+from veil.addons.folio.drawing import draw
+from veil.addons.folio.drawing import measure as measure_picture
 from veil.addons.folio.names import is_picture
 from veil.core.media.picture_worker import FORMATS, MAX_PIXELS, Refused, open_plain, serve, shrink
 from veil.core.naming import natural
@@ -247,6 +249,10 @@ def do(task: dict[str, Any]) -> bytes:
     if task["do"] == "shrink":  # A picture from the internet that was already saved.
         with open_plain(task["path"]) as file:
             return shrink(file, COVER, True)
+    if task["do"] == "measure":  # Pictures that an extension works with.
+        return json.dumps(measure_picture(task["path"])).encode()
+    if task["do"] == "draw":
+        return draw(int(task["width"]), int(task["height"]), task["steps"], task["paths"], bool(task["last"]))
     if task.get("kind") == "picture":  # A page from the internet.
         with open_plain(task["path"]) as file:
             return fit(io.BytesIO(file.read(MAX_PAGE)), int(task["edge"]))

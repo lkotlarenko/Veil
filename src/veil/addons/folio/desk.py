@@ -12,10 +12,13 @@ from typing import Any
 from veil.addons.folio.backup import Backup
 from veil.addons.folio.books import Books
 from veil.addons.folio.downloads import Downloader
+from veil.addons.folio.extensions import Extensions
 from veil.addons.folio.feeds import Feeds
 from veil.addons.folio.folders import FolderScan
 from veil.addons.folio.library import MAX_WORDS, Library
 from veil.addons.folio.online import Online, Source
+from veil.addons.folio.repositories import Repositories
+from veil.addons.folio.sites import Sites
 from veil.addons.folio.store import BookStore
 from veil.addons.folio.taking import Taker
 from veil.core.contract import AddonContext
@@ -37,20 +40,26 @@ class Desk:
         )
         self.feeds = Feeds(context, self.library, clock)
         self.online = Online(context, self.library, self._source)
+        self.repositories = Repositories(context, clock)
         self.books = Books(context, self.library, self.folders, self.store, self.online)
+        self.extensions = Extensions(context, self.books.ask, self.repositories, clock)
+        self.sites = Sites(context, self.library, self.extensions)
         self.taker = Taker(context, self.library, self.books, self.store)
         self.downloader = Downloader(context, self.library, self.books, self.store, self.online)
-        self.backup = Backup(context, self.library, self.folders.folders)
+        self.backup = Backup(context, self.library, self.folders.folders, self.repositories)
         self._lock = threading.Lock()
         self._scan = ""  # The id of the last search for files.
         self._scanned = -RESCAN_AFTER
         self.store.tidy()
+        self.extensions.tidy()
 
     def close(self) -> None:
         self.books.close()
 
     def _source(self, origin: str) -> Source | None:
         kind, _, name = origin.partition(":")
+        if kind == "ext":
+            return self.sites.source(name)
         return self.feeds.source(name) if kind == "feed" else None
 
     def delete(self, chapters: Sequence[int]) -> int:

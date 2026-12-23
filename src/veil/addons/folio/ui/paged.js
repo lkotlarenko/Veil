@@ -51,7 +51,7 @@ export function createPaged({ host, area, look, moved, measured, fetchBook, bord
   const prepare = () => {
     if (!book) return;
     const now = book;
-    const near = [...units.slice(unit + 1).flat().slice(0, AHEAD), ...(units[unit - 1] || [])];
+    const near = [...units.slice(unit + 1).flat().slice(0, AHEAD), ...(units[unit - 1] || [])].filter(at => !(at in now.texts));
     for (const at of near) {
       const own = units.find(pages => pages.includes(at)) || [at];
       const width = sizes(own)[own.indexOf(at)][0];

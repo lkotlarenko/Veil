@@ -23,6 +23,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+from tests.comics import cbz, pdf
 from tests.helpers import PASSWORD, Browser, FakeWeb, finish, wait_for
 from tests.signing import Signer
 from tests.test_cards_packages import modern
@@ -185,6 +186,28 @@ def learn(browser: Browser, base: Path) -> None:
     wait_for(lambda: browser.get("/api/addons/cards/find").json["total"] == 1, PATIENCE)
 
 
+def read(installed: Installed, base: Path) -> None:
+    """Open a comic and a PDF. A process of its own draws them, with libraries that only it loads."""
+    browser, refs = installed.browser, []
+    for file in (cbz(base / "Moon.cbz"), pdf(base / "Manual.pdf")):
+        sent = browser.send(
+            "POST",
+            "/api/files/upload",
+            file.read_bytes(),
+            {"X-Veil-Name": file.name, "Content-Type": "application/octet-stream"},
+        )
+        assert sent.status == 200, sent.body
+        refs.append(sent.json["file"]["ref"])
+    folio = "/api/addons/folio"
+    assert browser.post(f"{folio}/take", {"files": refs}).status == 200
+    wait_for(lambda: browser.get(f"{folio}/works").json["total"] == 2, PATIENCE)
+    for work in browser.get(f"{folio}/works").json["items"]:
+        chapter = browser.get(f"{folio}/work/{work['id']}").json["list"][0]["id"]
+        assert browser.get(f"{folio}/open/{chapter}").json["sizes"]
+        page = browser.get(f"{folio}/page/{chapter}?at=0&edge=1200")
+        assert page.status == 200 and page.headers["Content-Type"].startswith("image/"), page.body[:300]
+
+
 def main(launcher: Path, update: Path, uninstall: bool) -> None:
     match = re.fullmatch(r"Veil-([\d.]+)-(.+)-update\.zip", update.name)
     assert match and match[2] == this_computer(), "The update is for another computer."
@@ -209,6 +232,9 @@ def main(launcher: Path, update: Path, uninstall: bool) -> None:
             step("A package of cards")
             learn(installed.browser, base)
 
+            step("A comic and a PDF")
+            read(installed, base)
+
             step(f"A signed update from {first} to {good}")
             offer(installed, good, update.read_bytes(), base)
             step("It is in place, and Veil starts again")
@@ -220,6 +246,8 @@ def main(launcher: Path, update: Path, uninstall: bool) -> None:
             # The launcher notes this as soon as the new version answers, so a moment after us.
             wait_for(lambda: shown(installed.browser)["notice"], PATIENCE)
             assert shown(installed.browser)["notice"] == {"kind": "updated", "version": good}
+            # Extensions of Folio run in scripts, which a build could forget.
+            assert list((installed.versions.updates / good).rglob("folio/host/host.js"))
             program = installed.versions.updates / good / PROGRAM
             subprocess.run([program, WARM_UP], check=True, timeout=PATIENCE)
 

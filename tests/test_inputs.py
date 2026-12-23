@@ -150,7 +150,7 @@ def test_gallery_files_are_offered_by_reference(browser: Browser, gallery: Galle
         {
             "id": "drop",
             "name": "Drop",
-            "kinds": ["image", "video", "audio", "text", "deck", "book", "backup"],
+            "kinds": ["image", "video", "audio", "text", "deck", "book", "backup", "extension"],
         },
         {"id": "folio", "name": "Folio", "kinds": ["book"]},
     ]

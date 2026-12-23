@@ -88,7 +88,7 @@ class Books:
     def version(self, row: Any) -> str:
         """Return a text that changes when the pages change, so that a browser can keep them."""
         if self.is_remote(row):
-            return f"w{hash_of(' '.join(page.url for page in self._online.pages(row)))}"
+            return f"w{hash_of(' '.join(page.url or str(page.data) for page in self._online.pages(row)))}"
         return f"{int(row['modified'])}-{row['size']}"
 
     def sizes(self, row: Any) -> list[list[int]]:
@@ -97,6 +97,13 @@ class Books:
             return [[0, 0]] * len(self._online.pages(row))
         path, kind = self.locate(row)
         return [[int(width), int(height)] for width, height in self.look(path, kind, sizes=True)["sizes"]]
+
+    def texts(self, row: Any) -> dict[int, str]:
+        """Return the pages that are a text and no picture."""
+        if not self.is_remote(row):
+            return {}
+        pages = self._online.pages(row)
+        return {at: str(page.data["text"]) for at, page in enumerate(pages) if "text" in page.data}
 
     def page(self, row: Any, at: int, edge: int, job: Job | None = None) -> tuple[bytes, str]:
         """Return one page and its type, which its first bytes decide."""

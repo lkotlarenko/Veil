@@ -7,7 +7,8 @@ from __future__ import annotations
 import inspect
 import re
 import sys
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
@@ -22,7 +23,7 @@ from veil.core.jobs import Job, JobEngine, JobHandler
 from veil.core.media_types import FILE_KINDS, KINDS
 from veil.core.packaged import part_command
 from veil.core.picker import FolderPicker
-from veil.core.process import ProcessResult, RunningProcess, run
+from veil.core.process import ProcessResult, RunningProcess, conversation, run
 from veil.core.settings import Setting, Settings
 from veil.core.shared import SharedFolders
 from veil.security.files import private_folder
@@ -32,6 +33,8 @@ from veil.security.secrets import SecretStore
 _ID = re.compile(r"[a-z][a-z0-9-]{1,30}")
 _ROUTE = re.compile(r"[a-z0-9-]+(/[a-z0-9-]+)*(/\{[a-z]+\})?")
 MAX_BODY = 64 * 1024
+# Where programs look for the files of a person. They get an empty folder instead.
+_HOMES = ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "TMPDIR", "DENO_DIR")
 MAX_LIST_BODY = 4 * 1024 * 1024  # 1000 saved items with their tags.
 
 
@@ -267,6 +270,29 @@ class AddonContext:
         job.check()
         return result
 
+    @contextmanager
+    def talk(self, job: Job | None, binary: Path, options: Sequence[str], *,
+             environment: Mapping[str, str] | None = None, memory: int = 0) -> Iterator[RunningProcess]:  # fmt: skip
+        """Start a declared program that answers questions, see ``RunningProcess.ask``.
+
+        It ends with the block, and earlier if the job is cancelled. Its home folder is an empty one.
+        """
+        if binary.stem not in self._addon.capabilities.required_binaries:
+            raise ContractError(f"{self._addon.id} did not declare the program {binary.stem}.")
+        home = private_folder(self.cache / "home")
+        with conversation(
+            binary,
+            options,
+            folder=home,
+            environment={**(environment or {}), **dict.fromkeys(_HOMES, str(home))},
+            memory=memory,
+        ) as process:
+            withdraw = job.on_stop(process.stop) if job else lambda: None
+            try:
+                yield process
+            finally:
+                withdraw()
+
     def run_script(self, job: Job, script: str, question: bytes, *, timeout: float,
                    watch: Callable[[bytes], None], memory: int = 0) -> ProcessResult:  # fmt: skip
         """Run a Python file of the addon in its own process, without any installed packages.
@@ -275,21 +301,10 @@ class AddonContext:
         """
         path = Path(inspect.getfile(self._addon)).with_name(script)
         home = str(private_folder(job.folder / "home"))
-        names = (
-            "HOME",
-            "USERPROFILE",
-            "APPDATA",
-            "LOCALAPPDATA",
-            "TEMP",
-            "TMP",
-            "TMPDIR",
-            "PATH",
-            "DENO_DIR",
-        )
         # -I: no variables, no user packages, nothing from the current folder. -S: no installed packages.
         program, *options = part_command(path, ["-I", "-S", "-B", "-X", "utf8"])
         return self._run_in(job, Path(program), options, timeout=timeout, watch=watch, data=question,
-                            environment=dict.fromkeys(names, home), memory=memory)  # fmt: skip
+                            environment=dict.fromkeys((*_HOMES, "PATH"), home), memory=memory)  # fmt: skip
 
     def submit(self, kind: str, params: dict[str, Any], *, title: str, total: int = 0) -> Job:
         return self._jobs.submit(self._addon.id, kind, params, title=title, total=total)

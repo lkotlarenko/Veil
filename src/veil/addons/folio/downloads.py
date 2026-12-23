@@ -137,7 +137,10 @@ class Downloader:
 
     def _collect(self, job: Job, row: Any, folder: Path, path: Path) -> None:
         """Get all pages of a chapter and bind them."""
-        pages = self._online.pages(row, job)
+        # Notes between the pictures are only for reading online.
+        pages = [page for page in self._online.pages(row, job) if "text" not in page.data]
+        if not pages:
+            raise Problem("This chapter only has text, so it can only be read online.")
         source = self._online.source(row["origin"])
         ready = 0
 

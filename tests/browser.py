@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from tests.files import picture
-from tests.helpers import Answer, Browser, FakeWeb, Seen, open_api_page
+from tests.helpers import Answer, Browser, FakeWeb, Seen, open_api_page, wait_for
 from veil.app import Application
 
 REQUIRED = bool(os.environ.get("VEIL_REQUIRE_BROWSER"))  # CI must not skip these tests.
@@ -186,11 +186,14 @@ class Pad:
         find = """name => {
           const box = document.activeElement.getBoundingClientRect();
           const scope = [...document.querySelectorAll('dialog[open]')].at(-1) || document.querySelector('main');
-          const target = [...scope.querySelectorAll('button')].filter(item => item.checkVisibility()).find(item => item.textContent.includes(name));
+          const target = [...scope.querySelectorAll('button')].filter(item => item.checkVisibility()).find(item => item.textContent.includes(name) || item.getAttribute('aria-label') === name);
           if (target === document.activeElement) return '';
+          if (!target) return 'WAIT';
           const to = target.getBoundingClientRect(); const y = to.y + to.height / 2;
           return y < box.top ? 'UP' : y > box.bottom ? 'DOWN' : to.x < box.x ? 'LEFT' : 'RIGHT';
         }"""
+        # Somebody who does not see the button yet waits for it.
+        wait_for(lambda: self.page.evaluate(find, name) != "WAIT", 15)
         for _ in range(40):
             way = self.page.evaluate(find, name)
             if not way:

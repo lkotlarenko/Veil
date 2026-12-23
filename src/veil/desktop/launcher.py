@@ -76,6 +76,8 @@ class Launcher:
             "PYINSTALLER_RESET_ENVIRONMENT": "1",
         }  # fmt: skip
         self._environment.pop(READY, None)
+        self._new: OwnProgram | None = None
+        self._asked_to_end = False
 
     @property
     def _copy(self) -> Path:
@@ -89,6 +91,8 @@ class Launcher:
             self._go_back(state, "interrupted")
         elif state.pending and (new := self._try(state, options)):
             return self._stay(new)
+        if self._asked_to_end:
+            return 0
         self._versions.save(state)
         folder = self._versions.folder(state.current)
         if folder is None:
@@ -116,8 +120,10 @@ class Launcher:
         ready.unlink(missing_ok=True)
         log.info("Trying %s.", state.pending)
         new = None
+        self._listen()
         try:
             new = OwnProgram([*self._program(folder), *options], {**self._environment, READY: str(ready)})
+            self._new = new
             reason = self._watch(new, ready, state.pending)
         except ProcessError:
             reason = "start"
@@ -126,9 +132,16 @@ class Launcher:
             log.info("%s works.", state.pending)
             self._versions.promote(state)
             return new
-        log.warning("%s does not work: %s", state.pending, reason)
         if new is not None:
             new.end(ENDING)
+        if self._asked_to_end:
+            # The system ends everything, for example to shut down. The next start tries again.
+            log.info("The try of %s was ended by the system.", state.pending)
+            self._put_back()
+            state.trying = False
+            self._versions.save(state)
+            return None
+        log.warning("%s does not work: %s", state.pending, reason)
         self._go_back(state, reason)
         return None
 
@@ -136,6 +149,8 @@ class Launcher:
         """Return an empty text if the new version answers correctly, otherwise what was wrong."""
         deadline = time.monotonic() + self._patience
         while time.monotonic() < deadline:
+            if self._asked_to_end:
+                return "asked"
             if new.code is not None:
                 return "ended"
             try:
@@ -151,6 +166,10 @@ class Launcher:
 
     def _go_back(self, state: State, reason: str) -> None:
         """Return to the version and the data from before."""
+        self._put_back()
+        self._versions.give_up(state, reason)
+
+    def _put_back(self) -> None:
         instance = Instance(self._data)
         if not instance.wait_until_free(1.0):
             # A part of the new version is left. It would write into the data that comes back.
@@ -159,16 +178,22 @@ class Launcher:
             instance.wait_until_free(ENDING)
         if self._copy.is_dir():
             snapshot.put_back(self._copy, self._data)
-        self._versions.give_up(state, reason)
+
+    def _listen(self) -> None:
+        """Pass on that the system wants Veil to end. The new version would stay behind otherwise."""
+        if sys.platform != "win32":
+            for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+                signal.signal(number, self._end)
+
+    def _end(self, *_: object) -> None:
+        self._asked_to_end = True
+        if self._new is not None:
+            self._new.ask_to_end()
 
     @staticmethod
     def _stay(new: OwnProgram) -> int:
         """Remain until the new version ends, because the system may be watching this process."""
-        if sys.platform == "win32":
-            return 0
-        for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-            signal.signal(number, lambda *_: new.ask_to_end())
-        return max(0, new.wait())
+        return 0 if sys.platform == "win32" else max(0, new.wait())
 
 
 def places(launcher: Path, data: Path) -> Versions:

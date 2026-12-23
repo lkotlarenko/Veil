@@ -128,6 +128,18 @@ def replace_links(folder: Path) -> None:
         shutil.rmtree(framework)
 
 
+def refuse_missing_parts() -> None:
+    """A library that is not here would only be missed when somebody uses what needs it."""
+    not_needed = {
+        "jeepney": sys.platform != "linux",
+        "typing-extensions": sys.version_info >= (3, 15),
+    }
+    known = {str(package.name).lower().replace("_", "-") for package in importlib.metadata.distributions()}
+    missing = [name for name in RUNTIME if name not in known and not not_needed.get(name)]
+    if missing:
+        raise SystemExit(f"Install {', '.join(missing)} first. See requirements-build.txt.")
+
+
 def add_licences(folder: Path) -> None:
     """Put the licence of everything that is included next to it."""
     folder.mkdir()
@@ -201,6 +213,7 @@ def refuse_private_paths(folder: Path) -> None:
 
 def build(target: Path) -> Path:
     """Build everything into ``target``. Return the folder of the launcher."""
+    refuse_missing_parts()
     target.mkdir(parents=True, exist_ok=True)
     app = target / ("Veil.app" if sys.platform == "darwin" else "Veil")
     versions = app / ("Contents/Resources/versions" if sys.platform == "darwin" else "versions")

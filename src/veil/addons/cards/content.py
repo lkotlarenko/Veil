@@ -16,7 +16,7 @@ from html import escape
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
-from veil.addons.cards.markup import tokens
+from veil.core.markup import tokens
 
 MAX_NODES = 20_000
 MAX_DEPTH = 40

@@ -5,13 +5,13 @@
 from __future__ import annotations
 
 import json
-import xml.etree.ElementTree as ET
 from typing import Any
 from urllib import parse
 
 from veil.addons.booru.adapters.base import Adapter, Page, Post, rating_from
 from veil.addons.booru.definition import SourceDefinition, SourceError, normalize_url, tags_from_title
 from veil.core.media_types import type_for_name
+from veil.core.xml import BadXml, read_xml
 
 
 class DapiAdapter(Adapter):
@@ -128,12 +128,9 @@ class DapiParser:
                     if isinstance(record, dict):
                         self._append_post({str(k).lower(): str(v or "") for k, v in record.items()})
                 return self.items, self.count
-        # Parsed as text, so the document cannot choose an encoding that hides a DTD.
-        if "<!DOCTYPE" in decoded:
-            raise SourceError("The site sent an answer that is not safe to read.")
         try:
-            root = ET.fromstring(decoded)  # noqa: S314 - DTDs and entities are refused above
-        except ET.ParseError as exc:
+            root = read_xml(decoded.encode(), "utf-8")
+        except BadXml as exc:
             raise SourceError("The site sent an answer that Veil cannot read.") from exc
         if root.tag.lower().split("}")[-1] != "posts":
             raise SourceError("The site sent an unexpected answer.")

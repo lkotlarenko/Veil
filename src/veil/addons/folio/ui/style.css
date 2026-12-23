@@ -7,6 +7,17 @@
   .fo-cover { position: relative; display: grid; place-items: center; flex: none; width: var(--space-7); aspect-ratio: 2 / 3; border-radius: var(--radius-1); background: var(--surface-sunken); color: var(--text-soft); overflow: hidden; }
   .fo-cover > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
+  .fo-sign { position: relative; display: grid; place-items: center; flex: none; width: var(--space-6); aspect-ratio: 1; border-radius: var(--radius-1); background: var(--surface-sunken); color: var(--text-soft); overflow: hidden; }
+  .fo-sign > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .fo-offer { gap: var(--space-3); padding: var(--space-2); }
+  .fo-row { display: grid; grid-auto-flow: column; grid-auto-columns: 8rem; gap: var(--space-3); overflow-x: auto; padding: var(--space-2); margin-inline: calc(var(--space-2) * -1); scroll-padding-inline: var(--space-3); }
+  .fo-card { display: grid; align-content: start; gap: var(--space-2); width: 100%; padding: 0; border: 0; border-radius: var(--radius-1); background: transparent; color: var(--text); text-align: start; }
+  .fo-card > .fo-cover { width: 100%; }
+  .fo-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+  .fo-card:hover > .fo-name { text-decoration: underline; }
+  .fo-range > .field { flex: 1 1 8rem; }
+  .fo-more > .stack { padding-block: var(--space-3); }
+
   .fo-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .fo-tools > .search { flex: 1 1 16rem; }
   .fo-find { flex-wrap: nowrap; }
@@ -39,6 +50,7 @@
   .fo-strip > section { display: grid; justify-items: center; }
   .fo-page { display: grid; place-items: center; flex: none; overflow: hidden; color: var(--stage-soft); }
   .fo-page > img { width: 100%; height: 100%; }
+  .fo-words { place-items: start; padding: var(--space-5); background: var(--surface-raised); color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
   .fo-between { padding: var(--space-6) var(--space-4); }
   .fo-between, .fo-end { color: var(--stage-soft); }
   .fo-stage:is([data-paper="sepia"], [data-paper="light"]) :is(.fo-between, .fo-page) { color: var(--paper-ink); }

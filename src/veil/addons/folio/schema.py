@@ -59,6 +59,13 @@ MIGRATIONS: tuple[Migration, ...] = (
         "CREATE TABLE folio_places (id TEXT PRIMARY KEY, feed TEXT NOT NULL REFERENCES folio_feeds (id)"
         " ON DELETE CASCADE, address TEXT NOT NULL, used REAL NOT NULL) WITHOUT ROWID",
         "CREATE INDEX folio_places_by_use ON folio_places (used)",
+        # Extensions for sites, and the repositories where they come from. What an extension keeps, such as a
+        # login, is among the secrets of Veil.
+        "CREATE TABLE folio_repositories (id TEXT PRIMARY KEY, name TEXT NOT NULL, url TEXT NOT NULL,"
+        " added REAL NOT NULL) WITHOUT ROWID",
+        "CREATE TABLE folio_extensions (id TEXT PRIMARY KEY, name TEXT NOT NULL, version INTEGER NOT NULL,"
+        " about TEXT NOT NULL, repository TEXT NOT NULL, folder TEXT NOT NULL, added REAL NOT NULL,"
+        " updated REAL NOT NULL) WITHOUT ROWID",
     ),
 )
 
@@ -81,5 +88,7 @@ MAX_TITLE = 500
 MAX_ABOUT = 10_000
 MAX_FEEDS = 50
 MAX_PLACES = 20_000
+MAX_REPOSITORIES = 30
+MAX_EXTENSIONS = 300
 MAX_VISITED = 3000  # Works that somebody only looked at.
 MAX_LIST = 200  # Works that a page gets at once.

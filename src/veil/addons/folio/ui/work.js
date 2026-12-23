@@ -7,6 +7,8 @@ import { chapterName, chooseShelves, chooseStatus, coverPicture, dateText, isOnl
 
 /** A work can have thousands of chapters. So many are drawn at once. */
 const PART = 100;
+/** What somebody only looks at is asked for again after so many seconds. */
+const FRESH = 3600;
 const RATINGS = ['', 'For everyone', 'Suggestive', 'For adults'];
 /** @type {Record<string, string>} */
 const STATES = { ongoing: 'Ongoing', completed: 'Finished', cancelled: 'Cancelled', hiatus: 'On a break' };
@@ -23,6 +25,8 @@ export function createWork(host) {
   let shown = PART;
   let shownId = 0;
   let run = 0;
+  /** Whether the site is being asked for the chapters. */
+  let asking = false;
   /** What had the focus last. It can be drawn again while a dialog is open. */
   let lastKey = '';
   const element = h('div', { class: 'stack fill fo-work', on: { focusin: (/** @type {FocusEvent} */ event) => { lastKey = /** @type {HTMLElement} */ (event.target).dataset.key || ''; } } });
@@ -143,6 +147,7 @@ export function createWork(host) {
       now.about && h('details', { class: 'fo-about', open: now.about.length < 400 }, h('summary', { data: { key: 'about' } }, 'What it is about'), h('p', {}, now.about)),
       now.tags.length > 0 && h('ul', { class: 'row small soft', 'aria-label': 'Tags' }, now.tags.slice(0, 30).map(tag => h('li', { class: 'fo-tag' }, tag))),
       h('div', { class: 'row row-apart' }, h('h2', {}, 'Chapters'), list.length > 1 && keyed('order', button({ label: newest ? 'Newest first' : 'Oldest first', icon: 'arrow-up-down', kind: 'quiet', onClick: () => { newest = !newest; draw(); } }))),
+      asking && !list.length ? h('p', { class: 'row soft', role: 'status' }, icon('loader-circle', 'spinner'), 'Asking the site for the chapters…') : !list.length && h('p', { class: 'soft' }, 'There are no chapters here.'),
       h('ul', { class: 'fo-chapters' }, list.slice(0, shown).map(row)),
       list.length > shown && h('div', {}, keyed('rest', button({ label: `Show more of ${list.length.toLocaleString()} chapters`, icon: 'chevron-down', onClick: () => {
         const from = shown;
@@ -161,9 +166,19 @@ export function createWork(host) {
     work = found;
     draw();
   };
+  /** A site that was only searched did not say yet which chapters there are. */
+  const complete = async () => {
+    if (!work || !isOnline(work) || asking) return;
+    const { id, list, kept, checked } = work;
+    if (list.length && (kept || !checked || Date.now() / 1000 - checked < FRESH)) return;
+    asking = true;
+    draw();
+    try { await host.attempt(() => host.api('refresh', { id })); } finally { asking = false; }
+    if (shownId === id) await load(); else await complete();
+  };
   return {
     element,
-    show: async next => { if (next !== shownId) { shownId = next; shown = PART; lastKey = ''; work = null; host.showLoading(element); } await load(); },
+    show: async next => { if (next !== shownId) { shownId = next; shown = PART; lastKey = ''; work = null; host.showLoading(element); } await load(); void complete(); },
     changed: () => { if (shownId) load().catch(() => {}); },
   };
 }

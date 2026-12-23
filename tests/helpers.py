@@ -4,7 +4,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import http.client
+import ipaddress
 import json
 import socket
 import ssl
@@ -155,6 +157,8 @@ class FakeWeb:
 
     def resolve(self, host: str) -> list[str]:
         """Answer from ``addresses``. Several entries are given out one after another."""
+        with contextlib.suppress(ValueError):
+            return [str(ipaddress.ip_address(host))]
         answers = self.addresses.get(host, [[PUBLIC_IP]])
         return answers.pop(0) if len(answers) > 1 else answers[0]
 

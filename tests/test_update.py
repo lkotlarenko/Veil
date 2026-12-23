@@ -11,13 +11,17 @@ from pathlib import Path
 
 import pytest
 
+from tests.comics import cbz, choose, works
 from tests.conftest import booru_of
 from tests.helpers import FakeWeb, finish
+from veil.addons.cards.addon import CardsAddon
 from veil.addons.drop.addon import DropAddon
 from veil.addons.editor.addon import EditorAddon
+from veil.addons.folio.addon import FolioAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 from veil.core.folders import Folders
+from veil.security.files import private_folder
 
 VERSION_0_11 = """
 CREATE TABLE migrations (component TEXT, number INTEGER, applied_at REAL, PRIMARY KEY (component, number));
@@ -68,6 +72,40 @@ VERSION_0_15 = """
 CREATE TABLE editor_presets (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE,
   version INTEGER NOT NULL, recipe TEXT NOT NULL);
 INSERT INTO migrations VALUES ('tool/editor', 1, 0);
+"""
+
+# What 0.17.0 and 0.19.0 added. 0.18.0 has the layout of 0.17.0.
+VERSION_0_19 = """
+CREATE TABLE drop_files (id TEXT PRIMARY KEY, name TEXT NOT NULL, size INTEGER NOT NULL, state TEXT NOT
+  NULL, created REAL NOT NULL, expires REAL) WITHOUT ROWID;
+CREATE TABLE cards_decks (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, key TEXT NOT NULL
+  UNIQUE, options TEXT, created REAL NOT NULL);
+CREATE TABLE cards_models (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, kind TEXT NOT NULL,
+  fields TEXT NOT NULL, templates TEXT NOT NULL, mark TEXT NOT NULL UNIQUE);
+CREATE TABLE cards_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, guid TEXT NOT NULL UNIQUE, model INTEGER NOT
+  NULL REFERENCES cards_models (id), fields TEXT NOT NULL, html INTEGER NOT NULL, tags TEXT NOT NULL, title
+  TEXT NOT NULL, search TEXT NOT NULL, created REAL NOT NULL, changed REAL NOT NULL);
+CREATE TABLE cards_cards (id INTEGER PRIMARY KEY AUTOINCREMENT, note INTEGER NOT NULL REFERENCES cards_notes
+  (id) ON DELETE CASCADE, deck INTEGER NOT NULL REFERENCES cards_decks (id), number INTEGER NOT NULL,
+  position INTEGER NOT NULL, flag INTEGER NOT NULL DEFAULT 0, revision INTEGER NOT NULL DEFAULT 0, state
+  INTEGER NOT NULL DEFAULT 0, due REAL NOT NULL DEFAULT 0, step INTEGER NOT NULL DEFAULT 0, days INTEGER NOT
+  NULL DEFAULT 0, stability REAL, difficulty REAL, last REAL, reps INTEGER NOT NULL DEFAULT 0, lapses
+  INTEGER NOT NULL DEFAULT 0, suspended INTEGER NOT NULL DEFAULT 0, buried REAL NOT NULL DEFAULT 0, UNIQUE
+  (note, number));
+CREATE INDEX cards_by_deck ON cards_cards (deck, suspended, state, due, buried);
+CREATE INDEX cards_by_position ON cards_cards (deck, state, position);
+CREATE TABLE cards_reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, card INTEGER NOT NULL, deck INTEGER NOT
+  NULL, at REAL NOT NULL, day INTEGER NOT NULL, rating INTEGER NOT NULL, state INTEGER NOT NULL, days
+  INTEGER NOT NULL, next INTEGER NOT NULL, took INTEGER NOT NULL, undo TEXT);
+CREATE INDEX cards_reviews_by_day ON cards_reviews (day, deck, state, rating);
+CREATE INDEX cards_reviews_by_card ON cards_reviews (card);
+CREATE TABLE cards_media (id TEXT PRIMARY KEY, name TEXT NOT NULL, key TEXT NOT NULL UNIQUE, type TEXT NOT
+  NULL, size INTEGER NOT NULL, sha TEXT NOT NULL, created REAL NOT NULL) WITHOUT ROWID;
+CREATE INDEX cards_media_by_sha ON cards_media (sha);
+CREATE TABLE cards_uses (note INTEGER NOT NULL, media TEXT NOT NULL, PRIMARY KEY (note, media)) WITHOUT
+  ROWID;
+CREATE INDEX cards_uses_by_media ON cards_uses (media);
+INSERT INTO migrations VALUES ('tool/cards', 1, 0), ('tool/drop', 1, 0);
 """
 
 
@@ -218,8 +256,8 @@ def test_every_older_version_gets_a_place_for_dropped_files(
     before.close()
 
 
-def test_the_data_of_0_16_has_exactly_this_layout(folders: Folders, web: FakeWeb) -> None:
-    """What this version makes for a new user is what an update makes from 0.16.0."""
+def test_the_data_of_older_versions_gets_exactly_this_layout(folders: Folders, web: FakeWeb) -> None:
+    """What this version makes for a new user is what an update makes from 0.16.0 and 0.19.0."""
 
     def tables(folder: Folders, layout: str) -> dict[str, list[str]]:
         folder.create()
@@ -240,10 +278,56 @@ def test_the_data_of_0_16_has_exactly_this_layout(folders: Folders, web: FakeWeb
         finally:
             app.close()
 
-    other = Folders(
-        *(
-            path.with_name(f"new-{path.name}")
-            for path in (folders.data, folders.cache, folders.logs, folders.before)
+    def place(name: str) -> Folders:
+        old = (folders.data, folders.cache, folders.logs, folders.before)
+        return Folders(*(path.with_name(f"{name}-{path.name}") for path in old))
+
+    version_0_16 = VERSION_0_11 + VERSION_0_12 + VERSION_0_13 + VERSION_0_15
+    expected = tables(place("new"), "")
+    assert tables(folders, version_0_16) == expected
+    assert tables(place("later"), version_0_16 + VERSION_0_19) == expected
+
+
+def test_cards_and_dropped_files_of_0_19_are_kept(folders: Folders, web: FakeWeb, tmp_path: Path) -> None:
+    """Folio gets its own tables, and nothing else changes. There is a copy from before the update."""
+    folders.create()
+    with sqlite3.connect(folders.data / "veil.db") as old:
+        old.executescript(VERSION_0_11 + VERSION_0_12 + VERSION_0_13 + VERSION_0_15 + VERSION_0_19)
+        old.execute(
+            "INSERT INTO drop_files VALUES (?, 'a.txt', 5, 'ready', ?, NULL)", ("c" * 32, time.time())
         )
-    )
-    assert tables(other, "") == tables(folders, VERSION_0_11 + VERSION_0_12 + VERSION_0_13 + VERSION_0_15)
+        old.execute("INSERT INTO cards_decks (name, key, created) VALUES ('Words', 'words', 1)")
+    old.close()
+    stored = private_folder(folders.files / "drop") / ("c" * 32)
+    stored.write_bytes(b"hello")
+    shelf = cbz(tmp_path / "comics" / "Moon.cbz").parent
+    for _start in (1, 2):
+        app = Application(folders, outbound=web.client(), announce=lambda code: None)
+        try:
+            drop, cards, folio = (app.addons.addons[name] for name in ("drop", "cards", "folio"))
+            assert isinstance(drop, DropAddon) and isinstance(cards, CardsAddon)
+            assert isinstance(folio, FolioAddon)
+            assert [file["name"] for file in drop.store.public()["files"]] == ["a.txt"]
+            assert stored.read_bytes() == b"hello"
+            assert [deck.name for deck in cards.decks.all()] == ["Words"]
+            assert folio.context.settings.get("extensions") is False
+            choose(folio, shelf)
+            assert list(works(folio)) == ["Moon"]
+        finally:
+            app.close()
+    (backup,) = folders.data.rglob("veil-*-before-update.db")
+    with sqlite3.connect(backup) as before:
+        assert not before.execute("SELECT 1 FROM sqlite_master WHERE name LIKE 'folio_%'").fetchall()
+        assert before.execute("SELECT name FROM cards_decks").fetchall() == [("Words",)]
+    before.close()
+
+
+def test_what_folio_stores_goes_with_the_rest(folders: Folders, web: FakeWeb) -> None:
+    """Updates copy no comics, and an uninstall that deletes the data also deletes them. See Folders.files."""
+    app = Application(folders, outbound=web.client(), announce=lambda code: None)
+    try:
+        context = app.addons.addons["folio"].context
+        assert context.storage.is_relative_to(folders.files.resolve())
+        assert context.cache.is_relative_to(folders.cache.resolve())
+    finally:
+        app.close()

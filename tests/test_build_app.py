@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib.metadata
 import sys
+import tomllib
 from pathlib import Path
 
 import build_app
@@ -76,3 +77,27 @@ def test_every_licence_text_of_a_package_is_included(tmp_path: Path) -> None:
     installed = {str(package.name).lower() for package in importlib.metadata.distributions()}
     for package in installed & set(build_app.RUNTIME):
         assert list((tmp_path / "licences").glob(f"{package}-*")), package
+
+
+def test_a_package_has_every_file_that_is_no_module() -> None:
+    """A page or a script that is missing from the list only fails on the computers of other people."""
+    settings = tomllib.loads((build_app.ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    source = build_app.ROOT / "src" / "veil"
+    packed = {
+        path
+        for pattern in settings["tool"]["setuptools"]["package-data"]["veil"]
+        for path in source.glob(f"{pattern}/*" if pattern.endswith("**") else pattern)
+    }
+    others = {
+        path
+        for path in source.rglob("*")
+        if path.is_file() and path.suffix not in {".py", ".pyc"} and path.name != "py.typed"
+    }
+    assert sorted(others - packed) == []
+
+
+def test_a_build_without_a_library_is_refused(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(build_app, "RUNTIME", ("pillow", "not-installed-here"))
+    with pytest.raises(SystemExit, match="Install not-installed-here first"):
+        build_app.build(tmp_path / "dist")
+    assert not (tmp_path / "dist").exists()

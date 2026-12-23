@@ -10,7 +10,8 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Any
@@ -171,15 +172,24 @@ class RunningProcess:
         assert self._process.stdout is not None  # noqa: S101
         return self._process.stdout
 
-    def ask(self, question: bytes, limit: int) -> bytes:
-        """Send one question and read one answer: four bytes for its length, then the answer."""
+    def ask(self, question: bytes, limit: int, timeout: float) -> bytes:
+        """Send one question and read one answer: four bytes for its length, then the answer.
+
+        A program that needs longer is stopped, which raises an OSError here.
+        """
         assert self._process.stdin is not None and self._process.stdout is not None  # noqa: S101
-        self._process.stdin.write(question)
-        self._process.stdin.flush()
-        size = int.from_bytes(self._read(4), "big")
-        if size > limit:
-            raise ValueError("The answer is too long.")
-        return self._read(size)
+        guard = threading.Timer(max(0.0, timeout), self.stop)
+        guard.daemon = True
+        guard.start()
+        try:
+            self._process.stdin.write(question)
+            self._process.stdin.flush()
+            size = int.from_bytes(self._read(4), "big")
+            if size > limit:
+                raise ValueError("The answer is too long.")
+            return self._read(size)
+        finally:
+            guard.cancel()
 
     def _read(self, size: int) -> bytes:
         assert self._process.stdout is not None  # noqa: S101
@@ -280,6 +290,25 @@ def run(
         code, bytes(process.output.data), bytes(process.errors.data),
         process.output.truncated or process.errors.truncated,
     )  # fmt: skip
+
+
+@contextmanager
+def conversation(
+    binary: Path,
+    options: Sequence[str],
+    *,
+    folder: Path,
+    environment: Mapping[str, str],
+    memory: int = 0,
+) -> Iterator[RunningProcess]:
+    """Start a program that answers questions, see ``RunningProcess.ask``. It ends with the block."""
+    command = _check(binary, options, ())
+    passed = passed_environment({"PATH": str(binary.parent), **environment})
+    process = RunningProcess(command, folder, passed, talk=True, memory=memory)
+    try:
+        yield process
+    finally:
+        process.close()
 
 
 class OwnProgram:
