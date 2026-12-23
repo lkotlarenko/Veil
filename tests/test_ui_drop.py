@@ -271,6 +271,23 @@ def test_pictures_go_on_to_other_addons(
     assert (tmp_path / "media" / "Converted" / "sunset.webp").is_file()
 
 
+def test_a_file_can_still_be_opened_after_others_arrived(open_page: OpenPage, store: DropStore) -> None:
+    page = open_page("#/drop")
+    drop(page, file("first.png", picture(1)))
+    expect(row(page, "first.png")).to_be_visible()
+    page.evaluate("() => { document.querySelector('.drop-files > li').dataset.old = 'yes'; }")
+    drop(page, file("second.png", picture(2)), file("notes.txt"))
+    expect(page.get_by_role("heading", name="3 files")).to_be_visible()
+    expect(page.locator("li[data-old]")).to_have_count(1)  # The row is the same as before.
+    page.get_by_role("button", name="Open first.png").click()
+    viewer = page.get_by_role("dialog", name="Viewer")
+    expect(viewer.get_by_text("first.png")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(viewer).to_have_count(0)
+    page.get_by_role("button", name="Open second.png").click()
+    expect(viewer.get_by_text("second.png")).to_be_visible()
+
+
 def test_drop_works_with_a_gamepad(open_page: OpenPage, store: DropStore) -> None:
     page = open_page("#/drop")
     page.context.add_init_script(FAKE_PAD)

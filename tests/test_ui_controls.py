@@ -67,6 +67,14 @@ def token(page: Any, name: str) -> tuple[int, int, int]:
     return (value[0], value[1], value[2])
 
 
+def distance(page: Any, place: str, colour: tuple[int, ...]) -> int:
+    """How much the colour at the corner of a control differs from another one."""
+    channels = Image.open(io.BytesIO(page.locator(place).screenshot())).convert("RGB").split()
+    return max(
+        abs(int(str(part.getpixel((12, 12)))) - want) for part, want in zip(channels, colour, strict=True)
+    )
+
+
 @pytest.mark.parametrize("theme", THEMES)
 def test_every_control_has_the_colours_of_the_theme(open_page: OpenPage, theme: str) -> None:
     page = show(open_page, theme)
@@ -79,8 +87,8 @@ def test_every_control_has_the_colours_of_the_theme(open_page: OpenPage, theme: 
         assert on_accent in colours(page, place), place
     # A choice is round and a box is not. The corner of what is visible, 10 pixels in, tells them apart.
     # Two pixels further, because the letters of a computer can move both by a part of a pixel.
-    corner = [Image.open(io.BytesIO(page.locator(place).screenshot())).convert("RGB").getpixel((12, 12)) for place in ("#box", "#radio")]  # fmt: skip
-    assert corner[0] == accent and corner[1] != accent
+    corner = [distance(page, place, accent) for place in ("#box", "#radio")]
+    assert corner[0] <= 2 and corner[1] > 20  # Mixing colours may round the other way.
     # The handle is in the middle, so both sides of the line can be seen.
     picture = Image.open(io.BytesIO(page.locator("#range").screenshot())).convert("RGB")
     middle = picture.height // 2

@@ -36,6 +36,10 @@
 - `scripts/addon.py try` opens an addon in a private Veil, and `test` asks its program questions. `check` also mentions what a browser will block.
 - Scrollbars and all usual controls match the theme by themselves, also in the frame of an addon by others.
 
+### Fixed
+- A picture, video or sound in **Drop** could not be opened any more after another file had arrived.
+- A message could lie over the button that a dialog asks for. Messages now appear at the top of a dialog.
+
 ## 1.0.0 — Ready for everybody
 
 The first complete version of Veil: twelve tools for pictures, videos, comics, files, words, numbers and learning, on your own

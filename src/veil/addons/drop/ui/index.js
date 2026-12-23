@@ -137,7 +137,7 @@ export default function start(host) {
     return { note: details, element: h('li', {}, icon(ICONS[file.kind] || 'file'), h('div', { class: 'grow' }, h('p', { class: 'name', title: file.name }, file.name), details),
       h('div', { class: 'row actions' },
         SHOWN.includes(file.kind) && button({ label: `Open ${file.name}`, icon: file.kind === 'image' ? 'eye' : 'play', iconOnly: true, kind: 'quiet', onClick: () => { void open(file); } }),
-        (SHOWN.includes(file.kind) || (file.kind && host.canSend([file]))) && button({ label: `Use ${file.name}`, icon: 'wand-sparkles', iconOnly: true, kind: 'quiet', onClick: () => { void use(file); } }),
+        (SHOWN.includes(file.kind) || (file.kind && host.canSend([file]))) && button({ label: `Use ${file.name}`, icon: 'wand-sparkles', iconOnly: true, kind: 'quiet', onClick: () => { void use(latest(file)); } }),
         h('a', { class: 'button icon-only', href: host.url(`download/${file.id}`), download: file.name, 'aria-label': `Download ${file.name}`, title: 'Download' }, icon('download')),
         button({ label: `Delete ${file.name}`, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => { void remove(file); } }))) };
   };
@@ -241,18 +241,22 @@ export default function start(host) {
       });
     } catch (error) { toast(explain(error), { problem: true }); }
   };
+  /** What is known about a file now. A row stays, while its file may have moved to a service. @param {DropFile} file */
+  const latest = file => state?.files.find(({ id }) => id === file.id) || file;
   /** Look at a picture, or play a video or sound. @param {DropFile} file */
   const open = async file => {
     const media = (state?.files || []).filter(item => SHOWN.includes(item.kind));
+    const start = media.indexOf(latest(file));
+    if (start < 0) { toast('This file is not in Drop any more.', { problem: true }); return; }
     const last = await host.openViewer({
       count: () => media.length,
       item: index => {
         const { id, name, kind } = media[index];
         return { name, ref: `${host.addon.id}:${id}`, sources: [{ url: host.url(`media/${id}`), kind }], download: host.url(`download/${id}`) };
       },
-    }, media.indexOf(file));
+    }, start);
     const row = rows.get(media[last].id)?.element;
-    if (last !== media.indexOf(file)) row?.querySelector('button')?.focus();
+    if (last !== start) row?.querySelector('button')?.focus();
   };
   /** @param {DropFile} file */
   const use = async file => { if (await bring(file)) await pass(file); };

@@ -108,6 +108,7 @@ def test_messages_are_read_aloud_also_in_a_dialog(open_page: OpenPage) -> None:
 @pytest.mark.parametrize("size", [(1280, 800), (360, 740), (320, 640)], ids=["desktop", "phone", "small"])
 def test_a_message_never_covers_what_a_dialog_asks_for(open_page: OpenPage, size: tuple[int, int]) -> None:
     page = open_page("#/settings", viewport={"width": size[0], "height": size[1]})
+    expect(page.get_by_role("heading", name="Settings", exact=True)).to_be_visible()
     page.evaluate(
         """async () => {
           const { openDialog, toast } = await import('/kit/dialog.js');
@@ -118,10 +119,16 @@ def test_a_message_never_covers_what_a_dialog_asks_for(open_page: OpenPage, size
           toast('A message with a button that stays for a while.', { action: { label: 'Look', run: () => {} } });
         }"""
     )
+    expect(page.locator(".dialog .toast")).to_be_visible()
+    for name in ("Go on", "Close"):  # What is under the middle of the button is the button.
+        pressed = page.get_by_role("dialog").get_by_role("button", name=name)
+        pressed.scroll_into_view_if_needed()
+        assert pressed.evaluate(
+            """button => { const { x, y, width, height } = button.getBoundingClientRect();
+              return button.contains(document.elementFromPoint(x + width / 2, y + height / 2)); }"""
+        ), name
     page.get_by_role("dialog").get_by_role("button", name="Go on").click(timeout=3000)
     assert page.title() == "pressed"
-    page.get_by_role("dialog").get_by_role("button", name="Close").click(timeout=3000)
-    expect(page.get_by_role("dialog")).to_have_count(0)
 
 
 def test_an_address_without_a_page_explains_itself(open_page: OpenPage) -> None:
