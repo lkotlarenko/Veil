@@ -1,0 +1,27 @@
+{
+  "sdk_version": 1,
+  "id": "editor",
+  "name": "Editor",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Improve pictures, and cut, join and reshape videos.",
+  "category": "media-tools",
+  "icon": "sliders-horizontal",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "shared_folders": true,
+    "input_files": true,
+    "programs": [
+      "ffmpeg",
+      "ffprobe"
+    ]
+  },
+  "accepts": {
+    "action": "Edit",
+    "kinds": [
+      "image",
+      "video"
+    ]
+  }
+}

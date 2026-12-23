@@ -1,6 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Serves the files of the page. They contain nothing private."""
+"""Serves the files of the page. They contain nothing private.
+
+The page of an addon by other people is a frame at an address with a secret name. The browser gives it an origin of
+its own, without cookies or storage, and it may only load what is below its own address. See docs/ADDON_SDK.md.
+"""
 
 from __future__ import annotations
 
@@ -10,6 +14,7 @@ from pathlib import Path
 from starlette.responses import Response
 
 from veil import __version__
+from veil.core.contract import Frame
 from veil.core.errors import Problem
 from veil.security.paths import resolve_inside
 
@@ -24,8 +29,52 @@ STATIC_TYPES = {
 PAGE_POLICY = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; "
     "media-src 'self' blob:; connect-src 'self' blob:; manifest-src 'self'; base-uri 'none'; "
-    "form-action 'self'; frame-ancestors 'none'; object-src 'none'"
+    "form-action 'self'; frame-ancestors 'none'; frame-src 'self'; object-src 'none'"
 )
+# What the page of an addon may use of Veil's own files.
+SHARED_FOLDERS = ("components", "guest", "input", "kit")
+SHARED_FILES = ("base.css", "tokens.css")
+FRAME_HEADERS = {
+    "cache-control": "no-store",
+    "x-dns-prefetch-control": "off",
+    "x-frame-options": "SAMEORIGIN",
+    # The frame has no origin, so even its own files come from somewhere else.
+    "access-control-allow-origin": "*",
+    "cross-origin-resource-policy": "cross-origin",
+}
+
+
+def frame_policy(address: str) -> str:
+    """Allow nothing but the files below this address. ``sandbox`` holds even if somebody opens it without the frame."""
+    return (
+        f"default-src 'none'; script-src {address}; style-src {address}; img-src {address} blob: data:; "
+        f"media-src {address} blob: data:; font-src {address}; connect-src 'none'; form-action 'none'; "
+        "base-uri 'none'; frame-ancestors 'self'; sandbox allow-scripts; webrtc 'block'"
+    )
+
+
+def frame_response(path: str, base: str, frames: Mapping[str, Frame]) -> Response:
+    """Return a file for the page of an addon by others, below ``/guests/<token>/``. ``base`` is how the browser reached Veil."""
+    _, _, token, *rest = path.split("/", 3)
+    relative, frame = "".join(rest), frames.get(token)
+    if frame is None:
+        raise Problem("Not found.", status=404)
+    if relative.startswith("addon/"):
+        found = frame.read(relative.removeprefix("addon/"))
+        if found is None:
+            raise Problem("Not found.", status=404)
+        body, content_type = found
+    else:
+        name = "guest/frame.html" if not relative else relative.removeprefix("veil/")
+        file = resolve_inside(STATIC, name)
+        shared = name in SHARED_FILES or name.split("/")[0] in SHARED_FOLDERS
+        if file is None or not shared or file.suffix not in STATIC_TYPES or (relative and name == relative):
+            raise Problem("Not found.", status=404)
+        body, content_type = file.read_bytes(), STATIC_TYPES[file.suffix]
+    # An address in brackets cannot be written in a policy.
+    address = "'self'" if "[" in base else f"{base}/guests/{token}/"
+    headers = {**FRAME_HEADERS, "content-security-policy": frame_policy(address)}
+    return Response(body, headers=headers, media_type=content_type)
 
 
 def page_response(path: str, query: str, addons: Mapping[str, Path]) -> Response:

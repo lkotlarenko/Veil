@@ -12,5 +12,5 @@
     "noUnusedLocals": true,
     "noImplicitReturns": true
   },
-  "include": ["../../src/veil/web/static/**/*.js", "../../src/veil/addons/*/ui/**/*.js", "../../src/veil/addons/*/host/**/*.js", "deno.d.ts"]
+  "include": ["../../src/veil/web/static/**/*.js", "../../src/veil/addons/*/ui/**/*.js", "../../src/veil/addons/*/host/**/*.js", "../../src/veil/core/**/*.js", "deno.d.ts"]
 }

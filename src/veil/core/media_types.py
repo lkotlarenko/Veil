@@ -56,6 +56,9 @@ BACKUPS = (".aib",)
 SUBTITLES = (".srt", ".vtt", ".ass", ".ssa")
 # Programs for an addon that only runs them locked in.
 EXTENSION_FILES = (".aix",)
+# Addons by other people, see core/community.
+ADDON = "addon"
+ADDON_FILES = (".veiladdon",)
 FILE_KINDS = (*KINDS, "text", "deck", "book", "backup", "extension", "subtitle")
 _OTHER_NAMES = {
     "image/jpg": "image/jpeg",
@@ -127,6 +130,8 @@ def kind_of(name: str) -> str | None:
         return "backup"
     if ending in EXTENSION_FILES:
         return "extension"
+    if ending in ADDON_FILES:
+        return ADDON
     if ending in SUBTITLES:
         return "subtitle"
     mime = local_type(name)

@@ -35,6 +35,11 @@ class Folders:
         """
         return self.data / "backups" / "files"
 
+    @property
+    def addons(self) -> Path:
+        """Addons by other people. They lie here for the same reason as ``files``."""
+        return self.data / "backups" / "addons"
+
     @classmethod
     def for_user(cls, override: str = "") -> Folders:
         """Return the usual folders of this system. ``override`` or VEIL_DATA_DIR replaces them all."""

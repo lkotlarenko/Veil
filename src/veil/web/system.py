@@ -14,10 +14,11 @@ from starlette.responses import Response
 from starlette.types import Receive, Scope, Send
 
 from veil import __version__
-from veil.core.contract import CATEGORIES, Call, FileReply, Receiver, Reply
+from veil.core.contract import Call, FileReply, Receiver, Reply
 from veil.core.contract import Route as AddonRoute
 from veil.core.errors import Problem
 from veil.core.jobs import SUCCEEDED, Job
+from veil.core.manifest import CATEGORIES
 from veil.core.media_types import local_type
 from veil.security.tls import MAX_PEM
 from veil.web.exchange import Endpoint, Exchange

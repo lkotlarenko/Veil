@@ -26,7 +26,6 @@ from veil.core.contract import (
     Addon,
     AddonContext,
     Call,
-    Capabilities,
     FileReply,
     Reply,
     Route,
@@ -36,7 +35,6 @@ from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import UNFINISHED, Job, JobHandler
 from veil.core.media.ffmpeg import FFmpeg
 from veil.core.media_types import KINDS
-from veil.core.settings import Setting
 from veil.core.zipping import MAX_ITEMS, ZipExport, safe_name, unique, zip_name
 from veil.security.paths import is_safe_relative
 
@@ -77,18 +75,7 @@ def _moment(value: object) -> int:
 
 
 class GalleryAddon(Addon):
-    id = "gallery"
-    name = "Gallery"
-    description = "View, sort and find the pictures and videos on this computer."
-    icon = "images"
-    settings_schema = (
-        Setting("folders", "folders", "Folders with your pictures and videos", default=(), maximum=32, shared=True,
-                help="Veil only changes your files when you ask it to. Other addons can add new ones here."),
-    )  # fmt: skip
     # FFmpeg only makes small pictures of videos and reads their size. The Gallery works without it.
-    capabilities = Capabilities(folders=("folders",), network=True, required_binaries=("ffmpeg", "ffprobe"))
-    offers_files = True
-    offered_kinds = (*KINDS, "subtitle")
     migrations = (SAVED, INDEX, LIBRARY)
 
     def __init__(self, context: AddonContext) -> None:

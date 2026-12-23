@@ -1,0 +1,21 @@
+{
+  "sdk_version": 1,
+  "id": "text",
+  "name": "Text",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Find hidden characters, and clean up, change and compare text.",
+  "category": "words",
+  "icon": "file-text",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "input_files": true
+  },
+  "accepts": {
+    "action": "Open as text",
+    "kinds": [
+      "text"
+    ]
+  }
+}

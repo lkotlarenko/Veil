@@ -29,13 +29,15 @@ from veil.addons.text.addon import TextAddon
 from veil.core import jobs, settings, themes
 from veil.core.addresses import network_addresses
 from veil.core.binaries import Binaries
-from veil.core.contract import Addon, AddonRegistry
+from veil.core.community import library as community
+from veil.core.contract import Addon
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.events import EventBus
 from veil.core.folders import Folders
 from veil.core.jobs import JobEngine
 from veil.core.picker import FolderPicker
+from veil.core.registry import AddonRegistry
 from veil.core.settings import Setting, Settings
 from veil.core.start_options import DEFAULT_PORT, StartOptions, check_port
 from veil.core.startup import BackgroundService
@@ -53,6 +55,7 @@ from veil.security.secrets import KeyKeeper, SecretStore
 from veil.security.tls import CertificateManager
 from veil.security.trusted_keys import TRUSTED_KEYS, TrustedKey
 from veil.web import account, appearance, system, upkeep
+from veil.web import community as community_pages
 from veil.web.guard import Guard
 from veil.web.server import PortTakenError, WebServer, open_socket
 
@@ -222,6 +225,7 @@ class Application:
                 "settings": settings.MIGRATIONS,
                 "jobs": jobs.MIGRATIONS,
                 "themes": themes.MIGRATIONS,
+                "community": community.MIGRATIONS,
                 **AddonRegistry.migrations(addons),
             })  # fmt: skip
             self.secrets = SecretStore(self.database, keepers or secrets.system_keepers(folders.data))
@@ -240,6 +244,10 @@ class Application:
                 addons, self.database, self.secrets, self.jobs, outbound, self.picker, self.binaries,
                 self.events, folders.files,
             )  # fmt: skip
+            self.community = community.Community(
+                self.database, self.secrets, self.jobs, outbound, self.addons, folders.addons, addons
+            )
+            self.community.load()
             self.subtitles = Subtitles(self.addons.inputs)
             self.notes = before.import_into(self)
         except BaseException:
@@ -262,7 +270,13 @@ class Application:
     def listen(self, port: int, host: str = "", names: Sequence[str] = ()) -> WebServer:
         """Open the port. ``host`` is only for people who chose an address themselves."""
         self.network.fixed_host = host
-        own = [*system.ENDPOINTS, *account.ENDPOINTS, *upkeep.ENDPOINTS, *appearance.ENDPOINTS]
+        own = [
+            *system.ENDPOINTS,
+            *account.ENDPOINTS,
+            *upkeep.ENDPOINTS,
+            *appearance.ENDPOINTS,
+            *community_pages.ENDPOINTS,
+        ]
         guard = Guard(self, [*own, *system.addon_endpoints(self)])
         self.server = WebServer(guard, self.tls, self.network.host, port)
         try:
@@ -374,6 +388,7 @@ class Application:
     def start(self) -> None:
         self.binaries.clean_up()
         self.updates.clean_up()
+        self.community.clean_up()
         self.updates.look_regularly(bool(self.settings.get("look_for_updates")))
         self.jobs.start()
 

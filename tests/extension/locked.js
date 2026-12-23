@@ -3,7 +3,7 @@
 // Tries everything that a process for extensions must not be able to do, with all that Deno has.
 // Nobody could get this far, because extensions and scripts never see these functions.
 
-import { receive, send } from '../../src/veil/addons/folio/host/channel.js';
+import { receive, send } from '../../src/veil/core/sandbox/channel.js';
 
 const { head } = receive();
 const { hostname, port, file, target, program } = head;

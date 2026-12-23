@@ -1,0 +1,12 @@
+{
+  "sdk_version": 1,
+  "id": "math",
+  "name": "Math",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Rule of three, percentages, units, equations, money, dates and a calculator.",
+  "category": "words",
+  "icon": "calculator",
+  "entry_frontend": "ui/index.js"
+}

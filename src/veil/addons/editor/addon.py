@@ -13,7 +13,7 @@ from veil.addons.editor.engine import EDGES, Engine
 from veil.addons.editor.film_desk import FilmDesk
 from veil.addons.editor.presets import MIGRATIONS, Presets
 from veil.addons.editor.recipe import clean
-from veil.core.contract import Accepts, Addon, AddonContext, Call, Capabilities, Reply, Route, StreamReply
+from veil.core.contract import Addon, AddonContext, Call, Reply, Route, StreamReply
 from veil.core.errors import Problem
 from veil.core.inputs import MAX_FILES, InputFile
 from veil.core.jobs import Job, JobHandler
@@ -36,15 +36,6 @@ def form_for(name: str, chosen: str) -> str:
 
 
 class EditorAddon(Addon):
-    id = "editor"
-    name = "Editor"
-    description = "Improve pictures, and cut, join and reshape videos."
-    icon = "sliders-horizontal"
-    category = "media-tools"
-    accepts = Accepts("Edit", (*KINDS, "video"))
-    capabilities = Capabilities(
-        input_files=True, shared_folders=True, required_binaries=("ffmpeg", "ffprobe")
-    )
     migrations = MIGRATIONS
 
     def __init__(self, context: AddonContext) -> None:

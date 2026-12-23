@@ -1,0 +1,33 @@
+{
+  "sdk_version": 1,
+  "id": "downloader",
+  "name": "Video Downloader",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Save videos and sound from web pages.",
+  "category": "media-tools",
+  "icon": "cloud-download",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "network": [
+      "*"
+    ],
+    "shared_folders": true,
+    "programs": [
+      "yt-dlp",
+      "deno",
+      "ffmpeg",
+      "ffprobe"
+    ]
+  },
+  "settings_schema": [
+    {
+      "name": "enabled",
+      "kind": "switch",
+      "label": "Allow downloading videos",
+      "help": "Only for videos that you may copy, such as your own or freely licensed ones.",
+      "default": false
+    }
+  ]
+}

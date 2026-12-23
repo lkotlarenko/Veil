@@ -28,8 +28,8 @@ export function onNews(kind, handler) {
   return () => changes.removeEventListener(kind, listener);
 }
 
-/** @param {string} kind @param {any} [detail] */
-function tell(kind, detail) { changes.dispatchEvent(new CustomEvent(kind, { detail })); }
+/** Only pages of addons by others hear news from somebody else. @param {string} kind @param {any} [detail] */
+export function tell(kind, detail) { changes.dispatchEvent(new CustomEvent(kind, { detail })); }
 
 /** @type {Record<Job['state'], number>} */
 const STAGE = { queued: 0, running: 1, succeeded: 2, failed: 2, cancelled: 2 };

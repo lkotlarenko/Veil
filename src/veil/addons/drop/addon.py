@@ -9,13 +9,12 @@ from pathlib import Path
 from typing import Any
 
 from veil.addons.drop.store import MIGRATION, DropStore, Part
-from veil.core.contract import Addon, AddonContext, Call, Capabilities, FileReply, Reply, Route
+from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
 from veil.core.errors import Problem
 from veil.core.inputs import FilePage, InputFile, OfferedFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.media.work import FileTool, Made
-from veil.core.media_types import FILE_KINDS, KINDS, local_type
-from veil.core.settings import Setting
+from veil.core.media_types import KINDS, local_type
 
 GIGABYTE = 1000**3
 MAX_GIGABYTES = 10_000
@@ -25,22 +24,6 @@ KEEP: dict[str, float | None] = {"Until I delete them": None, "24 hours": DAY, "
 
 
 class DropAddon(Addon):
-    id = "drop"
-    name = "Drop"
-    description = "Drop files here to grab them on any device."
-    icon = "inbox"
-    category = "devices"
-    settings_schema = (
-        Setting("capacity", "number", "Room for files", default=2, minimum=1, maximum=MAX_GIGABYTES,
-                presets=(1, 2, 5, 10), unit="GB",
-                help="Veil always leaves at least 1 GB of the disk free, even if less fits into Drop then."),
-        Setting("keep", "choice", "Keep files", default="Until I delete them", choices=tuple(KEEP),
-                help="After a change, files that are there already get the whole new time."),
-    )  # fmt: skip
-    capabilities = Capabilities(storage=True, shared_folders=True, input_files=True)
-    offers_files = True
-    offered_kinds = FILE_KINDS
-    keeps_files = True
     migrations = (MIGRATION,)
 
     def __init__(self, context: AddonContext) -> None:

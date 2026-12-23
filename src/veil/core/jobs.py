@@ -248,6 +248,13 @@ class JobEngine:
         for thread in threads:
             thread.join(max(0.0, deadline - time.monotonic()))
 
+    def forget(self, addon: str) -> None:
+        """Delete all finished jobs of an addon with their files."""
+        with self._lock:
+            for job in self._jobs("addon = ?", addon):
+                if job.id not in self._running:
+                    self._remove(job)
+
     # --- Requests ---
 
     def submit(self, addon: str, kind: str, params: dict[str, Any], *, title: str, total: int = 0) -> Job:

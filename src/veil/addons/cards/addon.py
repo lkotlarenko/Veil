@@ -10,11 +10,10 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from veil.addons.cards.schema import MAX_FIELDS, MIGRATIONS, TIMEOUT
-from veil.core.contract import Accepts, Addon, AddonContext, Call, Capabilities, FileReply, Reply, Route
+from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
 from veil.core.errors import Problem
 from veil.core.jobs import JobHandler
 from veil.core.learning import KeptCards, StudyCard
-from veil.core.settings import Setting
 
 if TYPE_CHECKING:
     from veil.addons.cards.browse import CardBrowser
@@ -32,19 +31,6 @@ MAX_FILES = 20  # For one card at once.
 
 
 class CardsAddon(Addon):
-    id = "cards"
-    name = "Cards"
-    description = "Learn anything with cards that come back just in time."
-    icon = "layers"
-    category = "words"
-    accepts = Accepts("Learn", ("deck",))
-    keeps_cards = True
-    settings_schema = (
-        Setting("capacity", "number", "Room for pictures and sound", default=2, minimum=1, maximum=1000,
-                presets=(1, 2, 5, 10), unit="GB",
-                help="Veil always leaves at least 1 GB of the disk free."),
-    )  # fmt: skip
-    capabilities = Capabilities(storage=True, input_files=True)
     migrations = MIGRATIONS
 
     def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:

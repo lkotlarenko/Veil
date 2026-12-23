@@ -41,10 +41,11 @@ ALLOWED_FILES = (
 # Folder -> file types that may be packaged from it, including subfolders.
 ALLOWED_TREES = {
     ".github": {".md", ".yml"},
-    "docs": {".md", ".png"},
+    # With the example addon.
+    "docs": {".css", ".js", ".json", ".md", ".png"},
     "packaging": {"", ".desktop", ".iss", ".manifest", ".plist", ".xml"},
     "scripts": {".py"},
-    "src": {".css", ".html", ".js", ".py", ".svg", ".webmanifest"},
+    "src": {".css", ".html", ".js", ".json", ".py", ".svg", ".webmanifest"},
     # With the example extensions, their source code, and the program that they were made into.
     "tests": {".c", ".h", ".js", ".json", ".py", ".ts", ".wasm"},
 }

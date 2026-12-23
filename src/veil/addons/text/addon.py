@@ -7,9 +7,8 @@ from __future__ import annotations
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
-from typing import ClassVar
 
-from veil.core.contract import Accepts, Addon, Call, Capabilities, FileReply, Reply, Route
+from veil.core.contract import Addon, Call, FileReply, Reply, Route
 from veil.core.errors import Problem
 from veil.core.media_types import kind_of
 from veil.security.files import private_folder
@@ -20,14 +19,6 @@ MAX_REQUEST = 13_000_000  # Some characters need six bytes in JSON.
 
 
 class TextAddon(Addon):
-    id = "text"
-    name = "Text"
-    description = "Find hidden characters, and clean up, change and compare text."
-    icon = "file-text"
-    category = "words"
-    accepts: ClassVar[Accepts | None] = Accepts("Open as text", KINDS)
-    capabilities = Capabilities(input_files=True)
-
     @property
     def routes(self) -> Sequence[Route]:
         return (

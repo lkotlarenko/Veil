@@ -18,10 +18,12 @@ from tests.extensions import HOST, SECRET, ComicSite, foreign_program, program, 
 from tests.helpers import Answer, FakeWeb
 from tests.tools import Listener, needs_tools, use_tools
 from veil.addons.folio import engine as engines
-from veil.addons.folio.engine import Engine, Refusal, pack, unpack
+from veil.addons.folio.engine import Engine, Refusal
 from veil.addons.folio.fetching import BROWSER_CHECK
 from veil.addons.folio.visits import Visitor
 from veil.app import Application
+from veil.core import sandbox
+from veil.core.sandbox import pack, unpack
 
 WORK = {
     "key": "/work/1", "title": "Moon Garden 1", "cover": None, "artists": None, "authors": None, "about": None,
@@ -75,7 +77,7 @@ def test_messages_are_read_strictly(monkeypatch: pytest.MonkeyPatch) -> None:
                   b"\x00\x00\x00\x0e{\"parts\":[-5]}", b"\x00\x01\x86\xa0" + b"[" * 100_000):  # fmt: skip
         with pytest.raises(ValueError):
             unpack(wrong)
-    monkeypatch.setattr(engines, "MAX_HEAD", 5)
+    monkeypatch.setattr(sandbox, "MAX_HEAD", 5)
     with pytest.raises(ValueError, match="no message"):
         unpack(good)
 
@@ -357,11 +359,11 @@ def test_the_process_itself_may_do_nothing(runner: Runner, tmp_path: Path) -> No
     assert deno is not None
     script = str(Path(__file__).with_name("extension") / "locked.js")
     seen: list[str] = []
-    options = (*engines.OPTIONS, script)
-    with Listener(seen) as port, runner.engine._context.talk(None, deno, options, environment={**engines.QUIET, "HTTPS_PROXY": f"http://127.0.0.1:{port}"}) as process:  # fmt: skip
+    options = (*sandbox.OPTIONS, script)
+    with Listener(seen) as port, runner.engine._context.talk(None, deno, options, environment={**sandbox.QUIET, "HTTPS_PROXY": f"http://127.0.0.1:{port}"}) as process:  # fmt: skip
         question = {"hostname": "127.0.0.1", "port": port, "file": (tmp_path / "secret.txt").as_posix(),
                     "target": (tmp_path / "new.txt").as_posix(), "program": str(deno)}  # fmt: skip
-        found, _ = unpack(process.ask(pack(question), engines.MAX_HEAD, 30.0))
+        found, _ = unpack(process.ask(pack(question), sandbox.MAX_HEAD, 30.0))
     assert found.pop("permissions") == ""
     assert {name for name, result in found.items() if result == "worked"} <= {"worker"}  # With as few rights.
     assert {
@@ -441,7 +443,7 @@ def test_only_so_many_scripts_run_at_once(runner: Runner, monkeypatch: pytest.Mo
 @needs_tools
 def test_memory_has_a_limit(runner: Runner) -> None:
     grown = runner.probe("grow")
-    assert 1024 <= int(grown.removeprefix("grown ")) <= engines.MEMORY * 16
+    assert 1024 <= int(grown.removeprefix("grown ")) <= sandbox.MEMORY * 16
     assert runner.probe("eval", "const all = []; for (;;) all.push(new Array(1e6).fill(1.5))") == "code -1"
     assert runner.probe("eval", "'x'.repeat(2 ** 29 - 24)") == "code -1"
 

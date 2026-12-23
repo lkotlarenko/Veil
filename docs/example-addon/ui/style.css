@@ -1,0 +1,7 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Only sizes and colours from tokens.css, so that the page follows every theme. */
+
+@layer addon {
+  .numbers strong { color: var(--accent); font-size: var(--text-title); }
+}

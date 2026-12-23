@@ -24,7 +24,6 @@ from veil.core.contract import (
     Addon,
     AddonContext,
     Call,
-    Capabilities,
     Reply,
     Route,
     StreamReply,
@@ -32,22 +31,12 @@ from veil.core.contract import (
 from veil.core.errors import Problem
 from veil.core.jobs import Job, JobHandler
 from veil.core.media_types import safe_media_type
-from veil.core.settings import Setting
 from veil.core.zipping import check_count, safe_name, unique, zip_name
 
 _CONTENT_RANGE = re.compile(r"bytes (\d+-\d+|\*)/(\d+|\*)")
 
 
 class BooruAddon(Addon):
-    id = "booru"
-    name = "Booru Explorer"
-    description = "Search image boards that you add yourself."
-    icon = "globe"
-    settings_schema = (
-        Setting("rating", "choice", "Posts to show", default="Everything", choices=tuple(RATING_FILTERS),
-                help="Sites rate their posts themselves. Posts without a rating only appear under “Everything”."),
-    )  # fmt: skip
-    capabilities = Capabilities(network=True, shared_folders=True)
     migrations = (*MIGRATIONS, MIGRATION)
     min_interval = 0.65
 

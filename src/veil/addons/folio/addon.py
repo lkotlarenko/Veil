@@ -12,11 +12,9 @@ from typing import TYPE_CHECKING, Any
 
 from veil.addons.folio.schema import MAX_NAME, MAX_NOTE, MAX_NOTES, MAX_SHELVES, MAX_WORK_CHAPTERS, MIGRATIONS
 from veil.core.contract import (
-    Accepts,
     Addon,
     AddonContext,
     Call,
-    Capabilities,
     FileReply,
     Reply,
     Route,
@@ -25,7 +23,6 @@ from veil.core.contract import (
 from veil.core.errors import Problem
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import Job, JobHandler
-from veil.core.settings import Setting
 
 if TYPE_CHECKING:
     from veil.addons.folio.desk import Desk
@@ -36,31 +33,6 @@ GIGABYTE = 1000**3
 
 
 class FolioAddon(Addon):
-    id = "folio"
-    name = "Folio"
-    description = "Read comics, manga and books, and keep your place on every device."
-    icon = "book-open"
-    accepts = Accepts("Read", ("book",))
-    settings_schema = (
-        Setting("folders", "folders", "Folders with your comics and books", default=(), maximum=32,
-                help="CBZ, ZIP and PDF files and folders with pictures. Veil never changes them."),
-        Setting("capacity", "number", "Room for downloads and added files", default=10, minimum=1, maximum=10_000,
-                presets=(5, 10, 25, 50), unit="GB",
-                help="Veil always leaves at least 1 GB of the disk free."),
-        Setting("extensions", "switch", "Extensions for sites", default=False,
-                help="Lets you add small programs by other people that read from sites. They run locked in, without"
-                     " your files or your network."),
-    )  # fmt: skip
-    capabilities = Capabilities(
-        folders=("folders",),
-        storage=True,
-        input_files=True,
-        network=True,
-        shared_folders=True,
-        required_binaries=("deno",),
-    )
-    offers_files = True
-    offered_kinds = ("book",)
     migrations = MIGRATIONS
 
     def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:

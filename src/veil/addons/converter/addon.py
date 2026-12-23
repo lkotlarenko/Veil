@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from veil.addons.converter.formats import BY_KIND, FORMATS, film_options, guess
-from veil.core.contract import Accepts, Addon, AddonContext, Call, Capabilities, Reply, Route
+from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
 from veil.core.inputs import InputFile
 from veil.core.jobs import Job, JobHandler
@@ -21,16 +21,6 @@ KINDS = ("image", "video", "audio")
 
 
 class ConverterAddon(Addon):
-    id = "converter"
-    name = "Converter"
-    description = "Change the format of videos, sound and pictures."
-    icon = "replace"
-    category = "media-tools"
-    accepts = Accepts("Change the format", KINDS)
-    capabilities = Capabilities(
-        input_files=True, shared_folders=True, required_binaries=("ffmpeg", "ffprobe")
-    )
-
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self.ffmpeg = FFmpeg(context)

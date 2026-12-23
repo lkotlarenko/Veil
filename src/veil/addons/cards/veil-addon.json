@@ -1,0 +1,43 @@
+{
+  "sdk_version": 1,
+  "id": "cards",
+  "name": "Cards",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Learn anything with cards that come back just in time.",
+  "category": "words",
+  "icon": "layers",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "input_files": true,
+    "storage": true
+  },
+  "accepts": {
+    "action": "Learn",
+    "kinds": [
+      "deck"
+    ]
+  },
+  "provides": {
+    "keeps_cards": true
+  },
+  "settings_schema": [
+    {
+      "name": "capacity",
+      "kind": "number",
+      "label": "Room for pictures and sound",
+      "minimum": 1,
+      "maximum": 1000,
+      "help": "Veil always leaves at least 1 GB of the disk free.",
+      "presets": [
+        1,
+        2,
+        5,
+        10
+      ],
+      "unit": "GB",
+      "default": 2
+    }
+  ]
+}

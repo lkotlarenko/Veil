@@ -17,6 +17,12 @@ export class VeilError extends Error {
   }
 }
 
+/** The page of an addon by others cannot reach Veil itself. There, the page around it does this. @type {((path: string, data?: Record<string, unknown>) => Promise<any>) | null} */
+let instead = null;
+
+/** @param {NonNullable<typeof instead>} ask */
+export function askThrough(ask) { instead = ask; }
+
 /** @param {string} token */
 export function setCsrf(token) { csrf = token; }
 
@@ -57,7 +63,7 @@ async function send(path, data, read) {
  * @param {Record<string, unknown>} [data]
  * @returns {Promise<any>}
  */
-export function api(path, data) { return withLogin(() => send(path, data)); }
+export function api(path, data) { return instead ? instead(path, data) : withLogin(() => send(path, data)); }
 
 /**
  * Ask for a picture that depends on a lot of data.

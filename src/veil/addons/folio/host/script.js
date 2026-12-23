@@ -4,7 +4,7 @@
 // may not read, write, connect or start anything. All it can do is send a text back, and Veil takes nothing
 // but such a text from it. So a script cannot reach the extension, Veil or another script.
 
-import { receive, send } from './channel.js';
+import { receive, send } from '../../../core/sandbox/channel.js';
 
 const MAX_TEXT = 8 * 1024 ** 2;
 const run = globalThis.eval;

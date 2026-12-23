@@ -1,37 +1,29 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
-// What the shell offers to the page of an addon. Addons import nothing themselves.
+// What the shell offers to the page of an addon. Addons import nothing themselves. Pages of addons by other
+// people get the host in ``guest/host.js``.
 
 import { fileField, pickOne } from '../components/file-picker.js';
 import { fileTool } from '../components/file-tool.js';
 import { folderField } from '../components/folder-field.js';
-import { downloadJob, jobCard, jobProblem, sizeText } from '../components/job-card.js';
-import { presetCards } from '../components/preset-cards.js';
+import { hostKit } from '../components/host-kit.js';
+import { downloadJob } from '../components/job-card.js';
 import { setupCard } from '../components/programs.js';
 import { resultCard } from '../components/result-card.js';
 import { chooseReceiver, receivers } from '../components/send-to.js';
 import { chooseSharedFolder } from '../components/shared-folder.js';
-import { sliderField } from '../components/slider-field.js';
 import { createSubtitles } from '../components/subtitles.js';
-import { api, apiBytes, apiPicture, upload } from '../kit/api.js';
-import { askText, attempt, choose } from '../kit/choose.js';
-import { ask, emptyState, openDialog, showLoading, showModal, toast } from '../kit/dialog.js';
-import { button, explain, fill, h, icon, svg } from '../kit/dom.js';
-import { createFeed } from '../kit/feed.js';
-import { pickFolder } from '../kit/folders.js';
-import { choiceField, settingsForm, switchField, textField } from '../kit/form.js';
-import { createGrid } from '../kit/grid.js';
-import { tagInput } from '../kit/tags.js';
-import { openViewer } from '../kit/viewer.js';
-import { createWindow } from '../kit/window.js';
-import { createZoom } from '../kit/zoom.js';
-import { isTextField, onAction } from '../input/actions.js';
-import { focusElement } from '../input/focus.js';
 import { definePrompts } from '../input/prompts.js';
+import { api, apiBytes, apiPicture, upload } from '../kit/api.js';
+import { openDialog, toast } from '../kit/dialog.js';
+import { explain } from '../kit/dom.js';
 import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
+import { pickFolder } from '../kit/folders.js';
+import { settingsForm } from '../kit/form.js';
 
 /**
  * @typedef {{ id: string, name: string, description: string, icon: string, category: string, has_page: boolean, has_style: boolean,
+ *   frame: { token: string, entry: string, has_style: boolean, author: string, version: string } | null,
  *   accepts: { action: string, kinds: string[] } | null, programs: string[],
  *   settings: import('../kit/form.js').Setting[], values: Record<string, any> }} AddonInfo
  */
@@ -131,9 +123,8 @@ export function createHost(addon, root, shell) {
     runningJob: () => [...jobs.values()].find(job => job.addon === addon.id && !isFinished(job)),
     /** Say what the buttons of a gamepad do while the focus is inside an element. @param {HTMLElement} element @param {[string[], string][]} set */
     showPrompts: (element, set) => { const id = `${addon.id}-${prompts += 1}`; definePrompts(id, set); element.dataset.prompts = id; },
-    h, svg, icon, button, fill, explain, ask, askText, attempt, choose, toast, openDialog, showModal, emptyState, showLoading, textField, switchField, choiceField, settingsForm,
-    createFeed, createWindow, createGrid, openViewer, sizeText, tagInput, focusElement, jobCard, jobProblem, downloadJob, resultCard, presetCards, folderField, fileField, sliderField, createSubtitles,
-    createZoom, onAction, isTextField,
+    ...hostKit,
+    settingsForm, downloadJob, resultCard, folderField, fileField, createSubtitles,
     /** The whole page of a tool that makes new files from chosen ones. @param {import('../components/file-tool.js').FileTool} tool @returns {Page} */
     fileTool: tool => fileTool(/** @type {any} */ (host), tool),
   };

@@ -34,7 +34,7 @@ from veil.web.exchange import (
     file_response,
     stream_response,
 )
-from veil.web.pages import page_response
+from veil.web.pages import frame_response, page_response
 
 if TYPE_CHECKING:
     from veil.app import Application
@@ -76,7 +76,9 @@ class Guard:
         paths = [(endpoint.method, endpoint.path) for endpoint in endpoints]
         if len(set(paths)) != len(paths):
             raise ValueError("Two routes have the same address.")
-        self._pages = {addon.id: addon.ui() for addon in self._app.addons.addons.values()}
+        addons = list(self._app.addons.addons.values())
+        self._pages = {addon.id: addon.ui() for addon in addons if addon.frame is None}
+        self._frames = {addon.frame.token: addon.frame for addon in addons if addon.frame}
         self._routes = [
             (Route(endpoint.path, lambda request: Response(), methods=[endpoint.method]), endpoint)
             for endpoint in endpoints
@@ -197,6 +199,11 @@ class Guard:
                 scheme, name = "https" if exchange.secure else "http", hosts[0].rpartition(":")[0]
                 address = f"{scheme}://{name}:{app.server.port}/"
                 return Response(status_code=307, headers={"location": address, "cache-control": "no-store"})
+            if exchange.path.startswith("/guests/"):
+                base = f"{'https' if exchange.secure else 'http'}://{hosts[0]}"
+                return await anyio.to_thread.run_sync(
+                    frame_response, exchange.path, base, self._frames, limiter=self._threads
+                )
             return page_response(exchange.path, query, self._pages)
         return await self._answer_api(request, exchange)
 

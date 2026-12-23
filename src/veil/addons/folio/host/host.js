@@ -4,7 +4,7 @@
 // read or write files, connect, start programs or see variables. What an extension wants from the internet, and
 // everything it wants to keep, goes through the questions in channel.js, which Veil checks.
 
-import { receive, send } from './channel.js';
+import { receive, send } from '../../../core/sandbox/channel.js';
 import { fileOf, functionsFor, keepPicture } from './functions.js';
 import { decode, list, maybe, table, text, whole } from './postcard.js';
 import * as shapes from './shapes.js';

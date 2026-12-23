@@ -1,0 +1,15 @@
+{
+  "sdk_version": 1,
+  "id": "kana",
+  "name": "Kana",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Learn to read and write Japanese hiragana and katakana.",
+  "category": "words",
+  "icon": "languages",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "study_cards": true
+  }
+}

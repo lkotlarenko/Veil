@@ -1,0 +1,29 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The on-screen keyboard, and what the buttons of a gamepad do. */
+
+@layer components {
+  .prompts { position: fixed; inset: auto 0 0; width: fit-content; max-width: 100vw; margin: 0 auto; padding: var(--space-2) var(--space-4); border: 0; border-radius: var(--radius-2) var(--radius-2) 0 0; background: var(--stage-panel); color: var(--stage-text); font-size: var(--text-small); pointer-events: none; }
+  .prompts:popover-open { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1) var(--space-4); }
+  .prompt { display: inline-flex; align-items: center; gap: var(--space-1); }
+  .glyph { display: grid; place-items: center; min-width: var(--space-5); height: var(--space-5); padding: 0 var(--space-1); border: var(--hairline) solid var(--stage-soft); border-radius: var(--radius-round); font-weight: var(--weight-strong); }
+  .glyph-place { width: var(--space-5); height: var(--space-5); fill: none; stroke: var(--stage-soft); }
+  .glyph-place .on { fill: var(--stage-text); }
+
+  .keys { position: fixed; inset: auto 0 0; z-index: 4; display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-2) calc(var(--space-3) + var(--safe-bottom)); border-top: var(--hairline) solid var(--line-strong); background: var(--surface-raised); color: var(--text); box-shadow: var(--shadow); }
+  :root[data-input="gamepad"] .keys { padding-bottom: var(--bar); }
+  .keys-head { display: grid; width: 100%; max-width: 48rem; }
+  .keys-preview { min-height: var(--space-5); overflow: hidden; white-space: pre; font-size: var(--text-large); }
+  .keys-preview .cursor { display: inline-block; width: calc(var(--hairline) * 2); height: 1em; vertical-align: text-bottom; background: var(--accent); }
+  .keys-rows { display: grid; gap: var(--space-1); width: 100%; max-width: 48rem; }
+  .keys-row { display: flex; justify-content: center; gap: var(--space-1); }
+  .key { display: grid; place-items: center; flex: 1 1 0; min-width: 0; max-width: calc(var(--tap) * 1.6); min-height: var(--tap); padding: 0; border: 0; border-radius: var(--radius-1); background: var(--surface-sunken); color: var(--text); font-size: var(--text-large); touch-action: manipulation; }
+  .key:hover { background: var(--surface-hover); }
+  .key.wide, .key.space { min-width: max-content; }
+  .key.wide { flex-grow: 1.4; font-size: var(--text-small); }
+  .key.space { flex-grow: 3; max-width: none; font-size: var(--text-small); }
+  .key.on { background: var(--accent-soft); color: var(--accent); }
+  .key.done { background: var(--accent); color: var(--on-accent); font-weight: var(--weight-strong); }
+  :root[data-keys="open"] .dialog { margin-bottom: 0; }
+  :root[data-keys="open"] body { padding-bottom: 20rem; }
+}

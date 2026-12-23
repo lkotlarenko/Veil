@@ -12,7 +12,7 @@ from dataclasses import asdict
 from typing import Any
 
 from veil.addons.kana.progress import MIGRATIONS, Progress
-from veil.core.contract import Addon, AddonContext, Call, Capabilities, Reply, Route
+from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
 from veil.core.learning import MAX_PICTURE
 
@@ -21,12 +21,6 @@ MAX_BODY = MAX_SENT * (MAX_PICTURE * 4 // 3 + 100) + 10_000
 
 
 class KanaAddon(Addon):
-    id = "kana"
-    name = "Kana"
-    description = "Learn to read and write Japanese hiragana and katakana."
-    icon = "languages"
-    category = "words"
-    capabilities = Capabilities(study_cards=True)
     migrations = MIGRATIONS
 
     def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:

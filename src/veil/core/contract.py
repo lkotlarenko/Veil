@@ -5,13 +5,10 @@
 from __future__ import annotations
 
 import inspect
-import re
 import sys
-import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar, Literal, Protocol
 
@@ -20,8 +17,9 @@ from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.events import EventBus
 from veil.core.inputs import UPLOADS, FilePage, InputFiles, OfferedFile
-from veil.core.jobs import Job, JobEngine, JobHandler
+from veil.core.jobs import SUCCEEDED, Job, JobEngine, JobHandler
 from veil.core.learning import KeptCards, Learning, StudyCard
+from veil.core.manifest import ADDON_ID, CATEGORIES, Accepts, Capabilities, Manifest, own_manifest
 from veil.core.media_types import FILE_KINDS, KINDS
 from veil.core.packaged import part_command
 from veil.core.picker import FolderPicker
@@ -34,9 +32,7 @@ from veil.security.secrets import SecretStore
 
 SWITCHES = "addons"  # Whose settings tell which addons are on.
 # Names that already belong to a part of Veil.
-RESERVED = frozenset({OWNER, SWITCHES, UPLOADS})
-_ID = re.compile(r"[a-z][a-z0-9-]{1,30}")
-_ROUTE = re.compile(r"[a-z0-9-]+(/[a-z0-9-]+)*(/\{[a-z]+\})?")
+RESERVED = frozenset({OWNER, SWITCHES, UPLOADS, "community"})
 MAX_BODY = 64 * 1024
 # Where programs look for the files of a person. They get an empty folder instead.
 _HOMES = ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "TMPDIR", "DENO_DIR")
@@ -74,6 +70,19 @@ class StreamReply:
 
 
 Reply = dict[str, Any] | FileReply | StreamReply
+
+
+@dataclass(frozen=True)
+class Frame:
+    """The page of an addon by other people. It lives at an address with a secret name and never reaches Veil's pages.
+
+    ``read`` returns one of its files with its type. ``entry`` is the name of the first one.
+    """
+
+    token: str
+    entry: str
+    read: Callable[[str], tuple[bytes, str] | None]
+    has_style: bool = False
 
 
 class Receiver(Protocol):
@@ -128,41 +137,6 @@ class Route:
     handler: Callable[[Call], Reply] = _only_uploads
     max_body: int = MAX_BODY
     upload: Callable[[Call, int], Receiver] | None = None
-
-
-@dataclass(frozen=True)
-class Capabilities:
-    """Everything an addon may touch. Whatever is missing here is refused.
-
-    ``folders`` names settings of kind "folders". ``network`` allows public
-    addresses through ``context.outbound``. ``shared_folders`` allows new files in
-    folders that other addons share, and ``input_files`` the files that the user
-    hands over. ``study_cards`` allows to give cards to an addon that keeps them. ``storage`` allows files of its own, which are kept until the addon deletes
-    them. ``required_binaries`` are other programs that it starts. Veil offers to fetch those
-    that are in ``core/binary_catalog.py``.
-    """
-
-    folders: tuple[str, ...] = ()
-    network: bool = False
-    shared_folders: bool = False
-    input_files: bool = False
-    study_cards: bool = False
-    storage: bool = False
-    required_binaries: tuple[str, ...] = ()
-
-
-# Shown as groups on the homepage, in this order, as soon as addons use more than one.
-CATEGORIES = {
-    "browse": "Browse", "devices": "Between your devices", "words": "Words, numbers and learning", "media-tools": "Media tools",
-}  # fmt: skip
-
-
-@dataclass(frozen=True)
-class Accepts:
-    """What other addons can hand over. ``action`` is a verb for a button, such as "Compress"."""
-
-    action: str
-    kinds: tuple[str, ...]
 
 
 class AddonContext:
@@ -333,6 +307,13 @@ class AddonContext:
         job = self._jobs.get(job_id)
         return job if job is not None and job.addon == self._addon.id else None
 
+    def keep_result(self, job_id: str, keeper_id: str) -> str:
+        """Give a copy of the finished file of an own job to another addon. Return its name there."""
+        job = self.job(job_id)
+        if job is None or job.state != SUCCEEDED or not job.file:
+            raise Problem("This result is not there any more.", status=404)
+        return self._inputs.keep(keeper_id, job.file, job.folder / job.file)
+
     def get_secret(self, name: str) -> str:
         return self._secrets.get(f"tool/{self._addon.id}/{name}") or ""
 
@@ -344,9 +325,9 @@ class AddonContext:
 
 
 class Addon:
-    """Base class of all addons. ``icon`` is the name of a Lucide icon.
+    """Base class of all addons. What it says about itself comes from the file ``veil-addon.json`` next to its module.
 
-    The page of an addon is ``ui/index.js`` next to the module of the class.
+    ``icon`` is the name of a Lucide icon. The page of an addon is ``ui/index.js`` next to the module of the class.
     ``category`` is a key of ``CATEGORIES``. With ``accepts``, other addons offer to
     hand over files, which reach ``receive`` of the page. With ``offers_files``,
     the addon answers ``find_files`` and ``locate_file`` for its ``offered_kinds``. With
@@ -358,6 +339,8 @@ class Addon:
     name: ClassVar[str]
     description: ClassVar[str]
     icon: ClassVar[str]
+    version: ClassVar[str] = ""
+    author: ClassVar[str] = ""
     category: ClassVar[str] = "browse"
     accepts: ClassVar[Accepts | None] = None
     offers_files: ClassVar[bool] = False
@@ -367,6 +350,31 @@ class Addon:
     settings_schema: ClassVar[tuple[Setting, ...]] = ()
     capabilities: ClassVar[Capabilities] = Capabilities()
     migrations: ClassVar[tuple[Migration, ...]] = ()
+    frame: ClassVar[Frame | None] = None  # Only addons by other people have one.
+
+    def __init_subclass__(cls, **options: Any) -> None:
+        super().__init_subclass__(**options)
+        module = getattr(sys.modules.get(cls.__module__), "__file__", None)
+        if "id" not in cls.__dict__ and module and (manifest := own_manifest(Path(module))):
+            cls.use(manifest)
+
+    @classmethod
+    def use(cls, manifest: Manifest) -> None:
+        """Take over what the description of the addon says."""
+        cls.id, cls.name, cls.description, cls.icon = (
+            manifest.id,
+            manifest.name,
+            manifest.description,
+            manifest.icon,
+        )
+        cls.version, cls.author, cls.category = manifest.version, manifest.author, manifest.category
+        cls.accepts, cls.capabilities, cls.settings_schema = (
+            manifest.accepts,
+            manifest.capabilities,
+            manifest.settings,
+        )
+        cls.offers_files, cls.offered_kinds = bool(manifest.offered_kinds), manifest.offered_kinds or KINDS
+        cls.keeps_files, cls.keeps_cards = manifest.keeps_files, manifest.keeps_cards
 
     def __init__(self, context: AddonContext) -> None:
         self.context = context
@@ -416,7 +424,7 @@ class Addon:
         for name in ("id", "name", "description", "icon"):
             if not isinstance(getattr(cls, name, None), str) or not getattr(cls, name):
                 raise ContractError(f"{cls.__name__} has no {name}.")
-        if not _ID.fullmatch(cls.id) or cls.id in RESERVED:
+        if not ADDON_ID.fullmatch(cls.id) or cls.id in RESERVED:
             raise ContractError(f"{cls.id!r} is not a valid addon id.")
         if cls.category not in CATEGORIES:
             raise ContractError(f"{cls.id} has the unknown category {cls.category}.")
@@ -431,142 +439,3 @@ class Addon:
             raise ContractError(f"{cls.id} has two settings with the same name.")
         if any(settings.get(name) != "folders" for name in cls.capabilities.folders):
             raise ContractError(f"{cls.id} declares a folder without a folder setting.")
-
-
-class AddonRegistry:
-    """All addons of this Veil. Nothing else in the core or web layer knows them.
-
-    ``addons`` holds those that are switched on. An addon that is off does not exist for the
-    rest of Veil: nothing of it is started, but its settings and its data stay.
-    """
-
-    def __init__(self, addons: Sequence[type[Addon]], database: Database, secrets: SecretStore, jobs: JobEngine,
-                 outbound: OutboundClient, picker: FolderPicker, binaries: Binaries, events: EventBus,
-                 storage: Path) -> None:  # fmt: skip
-        self.addons: dict[str, Addon] = {}
-        self.binaries = binaries
-        self.shared = SharedFolders(picker)
-        self.inputs = InputFiles(jobs.folder.parent / "uploads")
-        self.learning = Learning()
-        # Called after an addon appeared or disappeared, and before the old one ends.
-        self.on_change: Callable[[], None] = lambda: None
-        self._jobs = jobs
-        self._known = {addon.id: addon for addon in addons}
-        self._lock = threading.Lock()
-        self._state_lock = threading.Lock()
-        self._switches = Settings(
-            database, secrets, SWITCHES, [Setting(addon.id, "switch", addon.name, default=True) for addon in addons]
-        )  # fmt: skip
-        self._make: Callable[[type[Addon]], AddonContext] = lambda addon: AddonContext(
-            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage
-        )  # fmt: skip
-        for addon in addons:
-            if self._switches.get(addon.id):
-                self._start(addon)
-
-    def _start(self, addon: type[Addon]) -> None:
-        context = self._make(addon)
-        instance = addon(context)
-        seen = set()
-        for route in instance.routes:
-            if not _ROUTE.fullmatch(route.path) or (route.method, route.path) in seen:
-                raise ContractError(f"{addon.id} has an invalid route: {route.path}")
-            seen.add((route.method, route.path))
-        self._jobs.register(addon.id, instance.job_handlers)
-        if addon.offers_files:
-            self.inputs.offer(addon.id, addon.name, instance, addon.offered_kinds)
-        if addon.keeps_files:
-            self.inputs.take(addon.id, addon.name, instance)
-        if addon.keeps_cards:
-            self.learning.take(addon.id, addon.name, instance)
-        for setting in addon.settings_schema:
-            if setting.shared:
-                owner = {"id": addon.id, "name": addon.name}
-                self.shared.offer(owner, partial(context.folders, setting.name), instance.files_added)
-        self._arrange({**self.addons, addon.id: instance})
-
-    def _arrange(self, addons: dict[str, Addon]) -> None:
-        """Show exactly these addons, in the usual order. Others may be reading the old list."""
-        self.addons = {name: addons[name] for name in self._known if name in addons}
-        self.inputs.arrange(list(self.addons))
-        self.learning.arrange(list(self.addons))
-        self.shared.arrange(list(self.addons))
-
-    def switch(self, addon_id: str, enabled: bool) -> None:
-        """Switch an addon on or off, now and for later starts."""
-        with self._lock:
-            if addon_id not in self._known:
-                raise Problem("This addon does not exist any more.", status=404)
-            if enabled == (addon_id in self.addons):
-                return
-            if enabled:
-                try:
-                    self._start(self._known[addon_id])
-                except Exception:
-                    self._jobs.withdraw(addon_id)
-                    self._arrange(self.addons)
-                    raise
-                self._switches.set(addon_id, True)
-                self.on_change()
-                return
-            self._switches.set(addon_id, False)
-            old = self.addons[addon_id]
-            self._arrange({name: addon for name, addon in self.addons.items() if name != addon_id})
-            self.on_change()
-            self._jobs.withdraw(addon_id)
-            old.close()
-
-    def overview(self) -> list[dict[str, Any]]:
-        """Describe all addons for the settings, also those that are off."""
-        return [
-            {"id": addon.id, "name": addon.name, "description": addon.description, "icon": addon.icon,
-             "enabled": addon.id in self.addons}
-            for addon in self._known.values()
-        ]  # fmt: skip
-
-    @staticmethod
-    def migrations(addons: Sequence[type[Addon]]) -> dict[str, Sequence[Migration]]:
-        """Check all addons and return their database changes."""
-        for addon in addons:
-            addon.check()
-        if len({addon.id for addon in addons}) != len(addons):
-            raise ContractError("Two addons have the same id.")
-        return {f"tool/{addon.id}": addon.migrations for addon in addons}
-
-    def programs(self) -> list[dict[str, Any]]:
-        """Describe the other programs and which addons use them."""
-        needed: dict[str, list[str]] = {}
-        for addon in self.addons.values():
-            for program in addon.capabilities.required_binaries:
-                needed.setdefault(program, []).append(addon.name)
-        return self.binaries.public(needed)
-
-    def state_of(self, memory: dict[str, Any], addon_id: str) -> Any:
-        """Return what an addon remembers about one browser. ``memory`` belongs to the session."""
-        addon = self.addons.get(addon_id)
-        if addon is None:
-            raise Problem("This addon is switched off.", status=404)
-        with self._state_lock:
-            owner, state = memory.get(addon_id, (None, None))
-            if owner is not addon:  # The addon was switched off in between, or this is the first time.
-                state = addon.new_state()
-                memory[addon_id] = addon, state
-        return state
-
-    def public(self) -> list[dict[str, Any]]:
-        return [
-            {
-                "id": addon.id, "name": addon.name, "description": addon.description, "icon": addon.icon,
-                "category": addon.category, "has_page": (addon.ui() / "index.js").is_file(),
-                "has_style": (addon.ui() / "style.css").is_file(),
-                "accepts": addon.accepts and {"action": addon.accepts.action, "kinds": addon.accepts.kinds},
-                "programs": self.binaries.packages_of(addon.capabilities.required_binaries),
-                "settings": [setting.public() for setting in addon.settings_schema],
-                "values": addon.context.settings.public(),
-            }
-            for addon in self.addons.values()
-        ]  # fmt: skip
-
-    def close(self) -> None:
-        for addon in self.addons.values():
-            addon.close()

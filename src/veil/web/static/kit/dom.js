@@ -62,14 +62,14 @@ export function icon(name, extra = '') {
 
 /**
  * A button with an icon, a text, or both. ``iconOnly`` hides the text of a
- * button from the eye, but not from a screen reader.
- * @param {{ label: string, icon?: string, iconOnly?: boolean, kind?: string, type?: 'button' | 'submit', pressed?: boolean, first?: boolean, disabled?: boolean, onClick?: (event: MouseEvent) => void }} options
+ * button from the eye, but not from a screen reader. ``about`` tells a screen reader which one of several is meant.
+ * @param {{ label: string, icon?: string, iconOnly?: boolean, kind?: string, type?: 'button' | 'submit', pressed?: boolean, first?: boolean, disabled?: boolean, about?: string, onClick?: (event: MouseEvent) => void }} options
  */
 export function button(options) {
-  const { label, icon: name, iconOnly, kind = '', type = 'button', pressed, first, disabled, onClick } = options;
+  const { label, icon: name, iconOnly, kind = '', type = 'button', pressed, first, disabled, about, onClick } = options;
   return h('button', {
     type, class: `button ${kind} ${iconOnly ? 'icon-only' : ''}`, disabled, 'aria-pressed': pressed,
-    'aria-label': iconOnly ? label : null, title: iconOnly ? label : undefined,
+    'aria-label': about ? `${label}: ${about}` : iconOnly ? label : null, title: iconOnly ? label : undefined,
     data: first ? { first: '' } : {}, on: onClick ? { click: onClick } : {},
   }, name && icon(name), !iconOnly && label);
 }

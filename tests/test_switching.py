@@ -16,10 +16,11 @@ from tests.helpers import PASSWORD, Browser, wait_for
 from tests.test_contract import NotesAddon
 from tests.test_server import Events
 from veil.app import ADDONS, Application
-from veil.core.contract import Addon, AddonContext, Call, Capabilities, ContractError, Reply, Route
+from veil.core.contract import Addon, AddonContext, Call, ContractError, Reply, Route
 from veil.core.folders import Folders
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import CANCELLED, QUEUED, RUNNING, Job, JobHandler
+from veil.core.manifest import Capabilities
 from veil.core.settings import Setting
 
 

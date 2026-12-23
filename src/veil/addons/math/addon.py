@@ -15,11 +15,6 @@ from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 
 
 class MathAddon(Addon):
-    id = "math"
-    name = "Math"
-    description = "Rule of three, percentages, units, equations, money, dates and a calculator."
-    icon = "calculator"
-    category = "words"
     migrations = MIGRATIONS
 
     def __init__(self, context: AddonContext) -> None:

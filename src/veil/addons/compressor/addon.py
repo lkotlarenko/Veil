@@ -18,7 +18,7 @@ from veil.addons.compressor.plan import (
     plan_target,
     shrink,
 )
-from veil.core.contract import Accepts, Addon, AddonContext, Call, Capabilities, Reply, Route
+from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
 from veil.core.inputs import InputFile
 from veil.core.jobs import Job, JobHandler
@@ -34,16 +34,6 @@ SAMPLES = 4  # Pictures that are tried out for an estimate.
 
 
 class CompressorAddon(Addon):
-    id = "compressor"
-    name = "Compressor"
-    description = "Make videos, pictures and sound smaller for sharing."
-    icon = "shrink"
-    category = "media-tools"
-    accepts = Accepts("Make smaller", KINDS)
-    capabilities = Capabilities(
-        input_files=True, shared_folders=True, required_binaries=("ffmpeg", "ffprobe")
-    )
-
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self.ffmpeg = FFmpeg(context)

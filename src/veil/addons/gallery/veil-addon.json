@@ -1,0 +1,42 @@
+{
+  "sdk_version": 1,
+  "id": "gallery",
+  "name": "Gallery",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "View, sort and find the pictures and videos on this computer.",
+  "category": "browse",
+  "icon": "images",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "folders": [
+      "folders"
+    ],
+    "network": [
+      "*"
+    ],
+    "programs": [
+      "ffmpeg",
+      "ffprobe"
+    ]
+  },
+  "provides": {
+    "files": [
+      "image",
+      "video",
+      "audio",
+      "subtitle"
+    ]
+  },
+  "settings_schema": [
+    {
+      "name": "folders",
+      "kind": "folders",
+      "label": "Folders with your pictures and videos",
+      "maximum": 32,
+      "help": "Veil only changes your files when you ask it to. Other addons can add new ones here.",
+      "shared": true
+    }
+  ]
+}

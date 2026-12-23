@@ -86,6 +86,7 @@ export function applyPrefs() {
   root.style.setProperty('--blur', `${prefs.blurLevel}px`);
   const colour = getComputedStyle(root).getPropertyValue('--surface').trim();
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colour);
+  document.dispatchEvent(new CustomEvent('veil:prefs'));
 }
 
 dark.addEventListener('change', applyPrefs);

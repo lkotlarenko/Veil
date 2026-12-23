@@ -26,7 +26,7 @@ export function isTextField(element) {
 
 /** @type {(field: HTMLInputElement | HTMLTextAreaElement) => void} */
 let openKeyboard = () => {};
-/** @type {{ switchTab: (step: number) => void, menu: () => void, back: () => void }} */
+/** ``edge`` learns that there is nothing more in a direction. @type {{ switchTab: (step: number) => void, menu: () => void, back: () => void, edge?: (direction: import('./focus.js').Direction) => void }} */
 let page = { switchTab: () => {}, menu: () => {}, back: () => {} };
 
 /** @param {typeof openKeyboard} open */
@@ -76,11 +76,11 @@ function usual(action, target, y) {
         target.dispatchEvent(new Event('change', { bubbles: true }));
         break;
       }
-      moveFocus(action);
+      if (!moveFocus(action) && currentScope() === document.body) page.edge?.(action);
       break;
     case 'up':
     case 'down':
-      moveFocus(action);
+      if (!moveFocus(action) && currentScope() === document.body) page.edge?.(action);
       break;
     case 'confirm':
       if (isTextField(target)) openKeyboard(target);
@@ -123,7 +123,9 @@ const KEYS = {
   '+': 'zoomIn', '=': 'zoomIn', '-': 'zoomOut', '[': 'prevTab', ']': 'nextTab', '/': 'search',
 };
 
-/** @param {'touch' | 'mouse' | 'keyboard' | 'gamepad'} kind */
+/** @typedef {'touch' | 'mouse' | 'keyboard' | 'gamepad'} InputKind */
+
+/** @param {InputKind} kind */
 export function setInputKind(kind) {
   const root = document.documentElement;
   if (root.dataset.input === kind) return;

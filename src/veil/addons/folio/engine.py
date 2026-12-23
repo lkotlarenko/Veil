@@ -5,7 +5,7 @@
 The process only talks with this file. It cannot read or write files, connect, start programs or see
 variables, so an extension reaches nothing by itself. What it asks for is done here, or refused:
 requests through ``visits.py``, pictures in the isolated picture process, and scripts of web pages in one more
-Deno process, which can only answer with a text. See ``host/channel.js`` for the other side.
+Deno process, which can only answer with a text. See ``core/sandbox`` for the way in and out.
 """
 
 from __future__ import annotations
@@ -27,20 +27,12 @@ from veil.core.errors import Problem
 from veil.core.jobs import Job
 from veil.core.media_types import picture_type
 from veil.core.process import ProcessError, RunningProcess
+from veil.core.sandbox import MAX_HEAD, MAX_MESSAGE, MAX_PROCESS, OPTIONS, QUIET, pack, unpack
 from veil.security.files import private_folder
 
 HOST = Path(__file__).resolve().parent / "host"
-MEMORY = 256  # MB for the values of an extension, and as much for its own memory.
-MAX_PROCESS = 1536 * 1024**2  # For everything. Windows enforces this one.
-OPTIONS = (
-    "run", "--quiet", "--no-prompt", "--no-config", "--no-remote", "--no-npm", "--no-lock", "--cached-only",
-    f"--v8-flags=--max-old-space-size={MEMORY},--wasm-max-mem-pages={MEMORY * 16}",
-)  # fmt: skip
-QUIET = {"DENO_NO_UPDATE_CHECK": "1", "DENO_NO_PROMPT": "1", "NO_COLOR": "1"}
 PARALLEL = 4
 MAX_WAIT = 60.0
-MAX_MESSAGE = 128 * 1024**2
-MAX_HEAD = 32 * 1024**2
 MAX_TURN = 15.0  # An extension that thinks longer than this is stuck.
 MAX_TOTAL = 90.0
 MAX_TOTAL_IN_JOB = 300.0
@@ -80,35 +72,6 @@ class Refusal(Problem):
         super().__init__(text, status=502, code="browser_check" if kind == "browser" else "")
         self.kind = kind
         self.changes = changes
-
-
-def pack(head: Mapping[str, Any], parts: Sequence[bytes] = ()) -> bytes:
-    text = json.dumps({**head, "parts": [len(part) for part in parts]}).encode()
-    size = 4 + len(text) + sum(len(part) for part in parts)
-    if size > MAX_MESSAGE:
-        raise ValueError("This message is too long.")
-    return b"".join((size.to_bytes(4, "big"), len(text).to_bytes(4, "big"), text, *parts))
-
-
-def unpack(data: bytes) -> tuple[dict[str, Any], list[bytes]]:
-    """Read a message. Raises ValueError for anything that is none."""
-    size = int.from_bytes(data[:4], "big")
-    if size > MAX_HEAD or size + 4 > len(data):
-        raise ValueError("This is no message.")
-    try:
-        head = json.loads(data[4 : 4 + size])
-    except RecursionError as exc:
-        raise ValueError("This is no message.") from exc
-    sizes = head.get("parts") if isinstance(head, dict) else None
-    if not isinstance(sizes, list) or not all(type(part) is int and part >= 0 for part in sizes):
-        raise ValueError("This is no message.")
-    parts, at = [], 4 + size
-    for part in sizes:
-        parts.append(data[at : at + part])
-        at += part
-    if at != len(data):
-        raise ValueError("This message has another length.")
-    return head, parts
 
 
 class _Scripts:

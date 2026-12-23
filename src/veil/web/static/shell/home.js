@@ -12,7 +12,7 @@ import { offerCertificateGuide, openConnect } from './connect.js';
 function card(addon) {
   return h('a', { class: 'addon-card', href: `#/${addon.id}` },
     h('span', { class: 'mark' }, icon(addon.icon)),
-    h('span', {}, h('span', { class: 'name' }, addon.name), h('span', { class: 'soft' }, addon.description)));
+    h('span', {}, h('span', { class: 'name' }, addon.name), h('span', { class: 'soft' }, addon.description), addon.frame && h('span', { class: 'soft small by' }, `By ${addon.frame.author}`)));
 }
 
 /**
@@ -32,7 +32,7 @@ export function homePage(addons, categories, network, refresh) {
     h('header', { class: 'home-head' }, h('h1', { tabIndex: -1 }, 'What would you like to do?'),
       h('div', { class: 'status' },
         h('button', { type: 'button', class: `pill ${network.enabled ? 'on' : ''}`, on: { click: open } }, icon(network.enabled ? 'wifi' : 'monitor'), network.enabled ? 'Open to your Wi-Fi' : 'Only on this computer'),
-        connect)),
+        connect, h('a', { class: 'pill', href: '#/settings/addons' }, icon('blocks'), 'Manage addons'))),
     offerCertificateGuide(),
     !addons.length && emptyState({ icon: 'blocks', title: 'All addons are switched off', text: 'Choose in the settings what you would like to use.', action: { label: 'Choose addons', run: () => { location.hash = '#/settings/addons'; } } }),
     groups.filter(group => group.items.length).map(group => h('section', { class: 'group', 'aria-label': group.name || 'Addons' }, group.name && h('h2', {}, group.name),

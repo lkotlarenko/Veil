@@ -9,12 +9,11 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from veil.addons.downloader.fetch import MAX_BYTES, Fetcher, check_address
-from veil.core.contract import Addon, AddonContext, Call, Capabilities, Reply, Route
+from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
 from veil.core.jobs import Job, JobHandler
 from veil.core.media.ffmpeg import FFmpeg, Info
 from veil.core.media.work import Delivery
-from veil.core.settings import Setting
 from veil.security.files import private_folder
 from veil.security.outbound import page_address
 
@@ -25,19 +24,6 @@ IN_WEBM = {"vp8", "vp9", "av1"}
 
 
 class DownloaderAddon(Addon):
-    id = "downloader"
-    name = "Video Downloader"
-    description = "Save videos and sound from web pages."
-    icon = "cloud-download"
-    category = "media-tools"
-    settings_schema = (
-        Setting("enabled", "switch", "Allow downloading videos", default=False,
-                help="Only for videos that you may copy, such as your own or freely licensed ones."),
-    )  # fmt: skip
-    capabilities = Capabilities(
-        network=True, shared_folders=True, required_binaries=("yt-dlp", "deno", "ffmpeg", "ffprobe")
-    )
-
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self.ffmpeg = FFmpeg(context)

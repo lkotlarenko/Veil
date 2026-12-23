@@ -3,7 +3,7 @@
 // Every other function that an extension can call. Whatever needs more than numbers and texts is a question
 // to Veil: requests to the internet, pictures and scripts. Veil checks each of them.
 
-import { ask } from './channel.js';
+import { ask } from '../../../core/sandbox/channel.js';
 import { readDate } from './dates.js';
 import * as dom from './dom.js';
 import { pageFunctions } from './pages.js';

@@ -250,6 +250,10 @@ class SecretStore:
             sealed,
         )
 
+    def forget(self, start: str) -> None:
+        """Delete all secrets whose names begin like this."""
+        self._database.write("DELETE FROM secrets WHERE substr(name, 1, ?) = ?", len(start), start)
+
     def has(self, name: str) -> bool:
         return bool(self._database.read("SELECT 1 FROM secrets WHERE name = ?", name))
 

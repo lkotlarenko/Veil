@@ -1,0 +1,22 @@
+{
+  "sdk_version": 1,
+  "id": "word-count",
+  "name": "Word count",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Counts the words of a text and says how long it takes to read.",
+  "homepage": "https://github.com/lkotlarenko/Veil",
+  "category": "words",
+  "icon": "case-sensitive",
+  "permissions": { "input_files": true, "storage": true },
+  "entry_frontend": "ui/index.js",
+  "entry_backend": "backend.js",
+  "accepts": { "action": "Count words", "kinds": ["text"] },
+  "settings_schema": [
+    {
+      "name": "speed", "kind": "number", "label": "Words per minute", "help": "How fast you read. Most people read 200 to 250 words.",
+      "minimum": 50, "maximum": 1000, "default": 230, "presets": [150, 230, 350], "unit": "words"
+    }
+  ]
+}

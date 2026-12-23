@@ -1,0 +1,28 @@
+{
+  "sdk_version": 1,
+  "id": "compressor",
+  "name": "Compressor",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Make videos, pictures and sound smaller for sharing.",
+  "category": "media-tools",
+  "icon": "shrink",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "shared_folders": true,
+    "input_files": true,
+    "programs": [
+      "ffmpeg",
+      "ffprobe"
+    ]
+  },
+  "accepts": {
+    "action": "Make smaller",
+    "kinds": [
+      "image",
+      "video",
+      "audio"
+    ]
+  }
+}

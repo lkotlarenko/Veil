@@ -41,7 +41,8 @@ function glyph(place) {
 }
 
 function update() {
-  const active = document.documentElement.dataset.input === 'gamepad';
+  // The page of an addon by others shows its own ones.
+  const active = document.documentElement.dataset.input === 'gamepad' && !(document.activeElement instanceof HTMLIFrameElement);
   if (!active) { if (bar.matches(':popover-open')) bar.hidePopover(); return; }
   if (!bar.isConnected) document.body.append(bar);
   const area = document.activeElement?.closest('[data-prompts]');

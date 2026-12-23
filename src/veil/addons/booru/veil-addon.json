@@ -1,0 +1,32 @@
+{
+  "sdk_version": 1,
+  "id": "booru",
+  "name": "Booru Explorer",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Search image boards that you add yourself.",
+  "category": "browse",
+  "icon": "globe",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "network": [
+      "*"
+    ],
+    "shared_folders": true
+  },
+  "settings_schema": [
+    {
+      "name": "rating",
+      "kind": "choice",
+      "label": "Posts to show",
+      "choices": [
+        "Everything",
+        "Hide explicit posts",
+        "Only safe posts"
+      ],
+      "help": "Sites rate their posts themselves. Posts without a rating only appear under “Everything”.",
+      "default": "Everything"
+    }
+  ]
+}

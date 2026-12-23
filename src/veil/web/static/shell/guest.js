@@ -1,0 +1,265 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// The page of an addon by other people: a frame that cannot reach Veil, and everything that it may ask for.
+// Nothing that comes out of the frame is trusted. ``guest/frame.js`` is the other side.
+
+import { fileField } from '../components/file-picker.js';
+import { downloadJob } from '../components/job-card.js';
+import { setupCard } from '../components/programs.js';
+import { onAction, setInputKind } from '../input/actions.js';
+import { focusElement, moveFocus } from '../input/focus.js';
+import { api, VeilError } from '../kit/api.js';
+import { choose } from '../kit/choose.js';
+import { emptyState, openDialog, toast } from '../kit/dialog.js';
+import { button, explain, fill, h, icon } from '../kit/dom.js';
+import { jobs, noteJob, onNews } from '../kit/events.js';
+import { settingsForm } from '../kit/form.js';
+import { prefs } from '../kit/prefs.js';
+
+/** @typedef {import('./host.js').AddonInfo} AddonInfo */
+/** @typedef {import('../components/send-to.js').InputFile} InputFile */
+
+const PATIENCE = 10000; // Milliseconds in which a page must open or react.
+const MAX_WAITING = 32; // Questions of one page at the same time.
+/** The name of an addon whose page is just opening. If it is still there later, that page froze the browser. */
+const OPENING = 'veil.opening';
+const KINDS = ['touch', 'mouse', 'keyboard', 'gamepad'];
+const DIRECTIONS = /** @type {const} */ (['up', 'down', 'left', 'right']);
+
+const opening = {
+  read: () => { try { return localStorage.getItem(OPENING); } catch { return null; } },
+  /** @param {string} id */
+  note: id => { try { localStorage.setItem(OPENING, id); } catch { /* A private window may refuse. */ } },
+  clear: () => { try { localStorage.removeItem(OPENING); } catch { /* A private window may refuse. */ } },
+};
+
+const chosenPrefs = () => ({ theme: prefs.theme, look: prefs.look, keyboard: prefs.keyboard, blur: prefs.blur, blurLevel: prefs.blurLevel });
+const inputKind = () => ({ kind: document.documentElement.dataset.input, pad: document.documentElement.dataset.pad || 'generic' });
+
+/**
+ * The frame only exists while somebody looks at it. So the addon does nothing in the background.
+ * @param {AddonInfo} addon
+ * @param {HTMLElement} root
+ * @param {{ switchTab: (step: number) => void, back: () => void }} shell
+ * @returns {import('./host.js').Page & { end: () => void }}
+ */
+export function guestPage(addon, root, shell) {
+  const base = `/api/addons/${addon.id}/`;
+  const about = /** @type {NonNullable<AddonInfo['frame']>} */ (addon.frame);
+  /** @type {{ frame: HTMLIFrameElement, port: MessagePort, stops: (() => void)[] } | null} */
+  let live = null;
+  let asked = 0;
+  let busy = 0;
+  let dialogOpen = false;
+  /** @type {Map<number, (problem?: string) => void>} */
+  const waiting = new Map();
+  const place = h('div', { class: 'guest-place' });
+  root.classList.add('guest');
+  fill(root, h('div', { class: 'guest-bar' }, icon('blocks'), h('p', { class: 'grow cut' }, h('strong', {}, addon.name), ` by ${about.author}. Not part of Veil.`),
+    h('a', { href: '#/settings/addons' }, 'About')), place);
+
+  /** Say something to the frame, and wait until it has done it. @param {string} say @param {Record<string, unknown>} given @returns {Promise<void>} */
+  function tell(say, given) {
+    asked += 1;
+    const id = asked;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { waiting.delete(id); reject(new VeilError(`“${addon.name}” does not react.`, 'silent')); }, PATIENCE);
+      waiting.set(id, problem => { clearTimeout(timer); waiting.delete(id); if (problem === undefined) resolve(); else reject(new VeilError(problem, 'page')); });
+      if (live) live.port.postMessage({ say, id, given }); else waiting.get(id)?.();
+    });
+  }
+  /** @param {string} say @param {Record<string, unknown>} [given] */
+  const mention = (say, given = {}) => live?.port.postMessage({ say, given });
+
+  function close() {
+    if (!live) return;
+    live.stops.forEach(stop => stop());
+    live.port.close();
+    live.frame.remove();
+    live = null;
+    for (const done of [...waiting.values()]) done();
+    if (opening.read() === addon.id) opening.clear();
+  }
+
+  /** Say calmly that the page does not work, and offer to get rid of it. @param {string} text @param {string} path @param {string} [detail] what its author may want to know */
+  function refuse(text, path, detail) {
+    close();
+    fill(place, h('div', { class: 'stack fill guest-notice' }, emptyState({ icon: 'triangle-exclamation-point', title: `“${addon.name}” could not be opened`, text: `${text} The rest of Veil is not affected.`,
+      action: { label: 'Try again', run: () => { void open(path).catch(error => refuseFor(error, path)); } } }),
+    h('div', { class: 'row guest-choice' }, button({ label: 'Switch this addon off', onClick: async () => { try { await api('/api/community/block', { addon: addon.id }); } catch (error) { toast(explain(error), { problem: true }); } } })),
+    detail && h('details', { class: 'guest-detail' }, h('summary', {}, 'Technical details'), h('p', { class: 'small any-name' }, detail.slice(0, 300)))));
+  }
+
+  /** What a page says about its own mistakes is for its author. @param {unknown} error @param {string} path */
+  function refuseFor(error, path) {
+    if (error instanceof VeilError && error.code === 'page') refuse('Something in it does not work. An update of the addon may help.', path, error.message);
+    else refuse(explain(error), path);
+  }
+
+  /** Only one dialog at a time, so that a page cannot flood the screen. @template T @param {() => Promise<T>} show @returns {Promise<T>} */
+  async function trusted(show) {
+    if (dialogOpen) throw new VeilError('Another question is open already.', '');
+    dialogOpen = true;
+    try { return await show(); } finally { dialogOpen = false; }
+  }
+
+  /** @param {unknown} id */
+  const ownJob = id => {
+    const job = jobs.get(String(id));
+    if (!job || job.addon !== addon.id) throw new VeilError('This task is not there any more.', '');
+    return job;
+  };
+
+  /** Let the user choose files in Veil's own dialog. Only then the addon learns their names. @param {string[]} kinds @param {number} most */
+  async function chooseFiles(kinds, most) {
+    /** @type {InputFile[]} */
+    let chosen = [];
+    let agreed = false;
+    const use = button({ label: `Hand to ${addon.name}`, kind: 'primary', disabled: true, onClick: () => { agreed = true; dialog.close(); } });
+    const field = fileField({ kinds, most, changed: files => { chosen = files; use.disabled = !files.length; } });
+    const dialog = openDialog({ title: most === 1 ? 'Choose a file' : 'Choose files', content: [h('p', { class: 'soft' }, `“${addon.name}” can read what you hand to it, and nothing else.`), field.element, h('div', { class: 'dialog-actions sticky' }, use)] });
+    dialog.body.classList.add('fill');
+    await field.load();
+    /** @type {HTMLElement | null} */ (field.element.querySelector('button'))?.focus();
+    await dialog.closed;
+    return agreed && chosen.length ? (await api(`${base}give`, { refs: chosen.map(file => file.ref) })).files : [];
+  }
+
+  async function changeSettings() {
+    let saved = false;
+    const dialog = openDialog({ title: `${addon.name} settings`, content: [settingsForm({ settings: addon.settings, values: addon.values, save: async values => {
+      addon.values = (await api('/api/settings', { addon: addon.id, values })).values;
+      saved = true;
+      dialog.close();
+    } })] });
+    dialog.body.classList.add('fill');
+    await dialog.closed;
+    return { saved, values: addon.values };
+  }
+
+  /** @param {string} url */
+  async function openLink(url) {
+    let address = null;
+    try { address = new URL(url); } catch { /* Said below. */ }
+    if (!address || !['https:', 'http:'].includes(address.protocol)) throw new VeilError('This is no address of a website.', '');
+    const dialog = openDialog({ title: 'Open this website?', content: [h('p', {}, `“${addon.name}” wants to open a website in a new tab.`), h('p', { class: 'any-name' }, address.href.slice(0, 500)),
+      h('div', { class: 'dialog-actions' }, button({ label: 'Cancel', first: true, onClick: () => dialog.close() }),
+        h('a', { class: 'button primary', href: address.href, target: '_blank', rel: 'noopener noreferrer', on: { click: () => dialog.close() } }, 'Open'))] });
+    await dialog.closed;
+  }
+
+  /** @param {import('../kit/events.js').Job} job */
+  async function keepJob(job) {
+    const keepers = (await api('/api/files')).keepers;
+    if (!keepers.length) throw new VeilError('There is no addon that takes files. Switch one on in the settings, such as the Gallery.', '');
+    const keeper = await choose('Where should the file go?', keepers.map((/** @type {{ id: string, name: string }} */ item) => ({ value: item.id, label: item.name })));
+    if (!keeper) return false;
+    const { name } = await api(`${base}keep`, { job: job.id, keeper });
+    toast(`Saved as “${name}”.`);
+    return true;
+  }
+
+  /** Everything that a page may ask for. @type {Record<string, (given: any) => unknown>} */
+  const allowed = {
+    run: ({ name, data }) => api(`${base}run`, { name, data }),
+    task: async ({ name, data, files, title }) => { const { job } = await api(`${base}task`, { name, data, files, title }); noteJob(job); return { job }; },
+    service: ({ service, given }) => api(`${base}ask`, { service, given }),
+    'jobs.stop': async ({ id }) => { await api('/api/jobs/cancel', { id: ownJob(id).id }); return {}; },
+    'jobs.download': ({ id }) => { const job = ownJob(id); if (job.file) downloadJob(job); },
+    'jobs.keep': ({ id }) => { const job = ownJob(id); return trusted(() => keepJob(job)); },
+    'files.choose': ({ kinds, most }) => trusted(() => chooseFiles((Array.isArray(kinds) ? kinds : []).map(String).slice(0, 20), Math.max(1, Math.min(100, Number(most) || 1)))),
+    'settings.open': () => trusted(changeSettings),
+    'settings.save': async ({ values }) => { addon.values = (await api('/api/settings', { addon: addon.id, values })).values; return { values: addon.values }; },
+    link: ({ url }) => trusted(() => openLink(String(url))),
+    go: ({ path }) => { location.hash = `#/${addon.id}${path ? `/${String(path).slice(0, 500).split('/').map(encodeURIComponent).join('/')}` : ''}`; },
+    back: () => shell.back(),
+    tab: ({ step }) => shell.switchTab(step === -1 ? -1 : 1),
+    menu: () => { location.hash = '#/settings'; },
+    leave: ({ direction }) => { if (live && document.activeElement === live.frame && DIRECTIONS.includes(direction)) moveFocus(direction); },
+    input: ({ kind }) => { if (KINDS.includes(kind)) setInputKind(kind); },
+  };
+
+  /** @param {MessageEvent} event @param {MessagePort} port @param {(problem?: string) => void} opened */
+  async function hear({ data }, port, opened) {
+    if (!data || typeof data !== 'object') return;
+    if (typeof data.done === 'number') { waiting.get(data.done)?.(data.problem === undefined ? undefined : String(data.problem)); return; }
+    if (typeof data.id !== 'number') return;
+    if (data.ask === 'ready') { opened(); return; }
+    if (data.ask === 'failed') { opened(String(data.given?.text).slice(0, 300)); return; }
+    /** @type {Record<string, unknown>} */
+    let answer;
+    busy += 1;
+    try {
+      if (busy > MAX_WAITING) throw new VeilError('Too many questions at once.', 'busy');
+      if (!Object.hasOwn(allowed, data.ask)) throw new VeilError('Veil does not know this question.', '');
+      answer = { answer: data.id, value: await allowed[data.ask](data.given && typeof data.given === 'object' ? data.given : {}) };
+    } catch (error) { answer = { answer: data.id, problem: explain(error), code: error instanceof VeilError ? error.code : '' }; } finally { busy -= 1; }
+    if (live?.port === port) port.postMessage(answer);
+  }
+
+  /** @param {string} path */
+  async function open(path) {
+    close();
+    const setup = addon.programs.length ? await setupCard({ programs: addon.programs, reason: `“${addon.name}” brings a program. Veil runs it locked in, without access to your files or the internet.`, ready: () => { void open(path).catch(error => refuseFor(error, path)); } }) : null;
+    if (setup) { fill(place, h('div', { class: 'guest-notice' }, setup)); return; }
+    const frame = h('iframe', { class: 'guest-frame', title: `${addon.name}, an addon by ${about.author}`, tabIndex: 0, data: { first: '' } });
+    // Before the address, or the first page would load without it.
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.setAttribute('referrerpolicy', 'no-referrer');
+    const { port1, port2 } = new MessageChannel();
+    let loads = 0;
+    opening.note(addon.id);
+    /** @type {Promise<void>} */
+    const ready = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new VeilError('Its page does not answer.', 'silent')), PATIENCE);
+      port1.onmessage = event => { void hear(event, port1, problem => { clearTimeout(timer); if (problem === undefined) resolve(); else reject(new VeilError(problem, 'page')); }); };
+      frame.addEventListener('load', () => {
+        loads += 1;
+        if (loads > 1) { refuse('Its page tried to leave its place.', path); return; }
+        const own = [...jobs.values()].filter(job => job.addon === addon.id);
+        // The frame has no origin that could be named here. Only this window can receive the message.
+        frame.contentWindow?.postMessage({ addon: { id: addon.id, name: addon.name, description: addon.description, icon: addon.icon, author: about.author, version: about.version, values: addon.values },
+          entry: about.entry, has_style: about.has_style, path, prefs: chosenPrefs(), ...inputKind(), jobs: own }, '*', [port2]);
+      });
+    });
+    const sayPrefs = () => mention('prefs', chosenPrefs());
+    const sayInput = () => mention('input', inputKind());
+    document.addEventListener('veil:prefs', sayPrefs);
+    document.addEventListener('veil:input', sayInput);
+    /** @type {Map<string, import('../kit/events.js').Job>} */
+    const told = new Map(jobs);
+    live = { frame, port: port1, stops: [
+      () => document.removeEventListener('veil:prefs', sayPrefs), () => document.removeEventListener('veil:input', sayInput),
+      onNews(`addon:${addon.id}`, () => mention('changed')), onNews('missed', () => mention('changed')),
+      onNews('jobs', () => {
+        const fresh = [...jobs.values()].filter(job => job.addon === addon.id && told.get(job.id) !== job);
+        fresh.forEach(job => told.set(job.id, job));
+        if (fresh.length) mention('jobs', { jobs: fresh });
+      }),
+    ] };
+    // The buttons of a gamepad only arrive out here.
+    onAction(frame, detail => { mention('action', detail); return true; });
+    frame.addEventListener('focus', () => { if (['keyboard', 'gamepad'].includes(document.documentElement.dataset.input || '')) mention('enter'); });
+    frame.src = `/guests/${about.token}/`;
+    fill(place, frame);
+    await ready;
+    if (live?.frame === frame && opening.read() === addon.id) setTimeout(() => { if (opening.read() === addon.id) opening.clear(); }, 2000);
+  }
+
+  return {
+    show: async path => {
+      try {
+        if (live) { await tell('show', { path }); return; }
+        if (opening.read() === addon.id) { opening.clear(); refuse('The last time, its page did not finish opening.', path); return; }
+        await open(path);
+      } catch (error) { refuseFor(error, path); }
+    },
+    hide: () => { close(); fill(place); },
+    receive: files => {
+      api(`${base}give`, { refs: files.map(file => file.ref) }).then(reply => tell('receive', { files: reply.files }))
+        .then(() => { if (live) focusElement(live.frame); }).catch(error => toast(error instanceof VeilError && error.code === 'page' ? `“${addon.name}” could not open these files.` : explain(error), { problem: true }));
+    },
+    settingsChanged: () => {}, // The page learns them when it opens.
+    end: close,
+  };
+}

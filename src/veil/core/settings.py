@@ -161,6 +161,11 @@ class Settings:
         for changed in self.on_change:
             changed(name)
 
+    def forget(self) -> None:
+        """Delete all values, also the secret ones."""
+        self._database.write("DELETE FROM settings WHERE owner = ?", self.owner)
+        self._secrets.forget(self._secret_name(""))
+
     def set_from_page(self, name: str, value: Any) -> None:
         """Change a setting for the page, which names folders by their ids."""
         setting = self.schema.get(name)

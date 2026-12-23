@@ -12,6 +12,7 @@ import { closeAll, currentScope, emptyState, showLoading } from '../kit/dialog.j
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { applyPrefs, prefs, reloadPrefs, setPrefs } from '../kit/prefs.js';
 import { onNews, startEvents } from '../kit/events.js';
+import { guestPage } from './guest.js';
 import { homePage } from './home.js';
 import { createHost } from './host.js';
 import { jobsButton } from './jobs.js';
@@ -143,9 +144,13 @@ function settingsChanged(addon) {
 /** An addon was switched on or off, here or on another device. @param {import('./settings-addons.js').AddonList} next */
 function useAddons(next) {
   const before = list.addons.map(addon => addon.id).join();
+  const renewed = next.addons.filter(addon => pages.has(addon.id) && addon.frame?.token !== list.addons.find(item => item.id === addon.id)?.frame?.token).map(addon => addon.id);
   // Pages that are open keep their addon, with the settings that they know.
   next.addons = next.addons.map(addon => { const known = list.addons.find(item => item.id === addon.id); return known ? Object.assign(known, addon) : addon; });
   list = next;
+  // An addon by others got a new version.
+  for (const id of renewed) closePage(id);
+  if (renewed.includes(current)) void show();
   if (before === next.addons.map(addon => addon.id).join()) return;
   for (const id of [...pages.keys()]) if (!next.addons.some(addon => addon.id === id)) closePage(id);
   const rail = document.querySelector('.rail');
@@ -167,12 +172,17 @@ const shell = {
 async function showAddon(addon, path, mine) {
   let entry = pages.get(addon.id);
   if (!entry) {
-    showLoading(main);
-    const module = await loadAddon(addon);
-    if (mine !== turn) return; // The newer address waits for the same files, and shows them.
     const root = h('div', { class: `addon addon-${addon.id}` });
-    const host = createHost(addon, root, shell);
-    entry = { root, page: module.default(host), end: host.end, scroll: 0 };
+    if (addon.frame) {
+      const page = guestPage(addon, root, { switchTab, back });
+      entry = { root, page, end: page.end, scroll: 0 };
+    } else {
+      showLoading(main);
+      const module = await loadAddon(addon);
+      if (mine !== turn) return; // The newer address waits for the same files, and shows them.
+      const host = createHost(addon, root, shell);
+      entry = { root, page: module.default(host), end: host.end, scroll: 0 };
+    }
     pages.set(addon.id, entry);
   }
   if (entry.root.parentElement !== main) fill(main, entry.root);
@@ -207,6 +217,12 @@ function switchTab(step) {
   location.hash = `#/${places[(index + step + places.length) % places.length]}`;
 }
 
+function back() {
+  if (current === 'settings') location.hash = '#/';
+  else if (route().path) location.hash = `#/${current}`;
+  else if (current) location.hash = '#/';
+}
+
 async function start() {
   applyPrefs();
   startKeyboardAndPointer();
@@ -217,11 +233,7 @@ async function start() {
   setPageActions({
     switchTab,
     menu: () => { location.hash = '#/settings'; },
-    back: () => {
-      if (current === 'settings') location.hash = '#/';
-      else if (route().path) location.hash = `#/${current}`;
-      else if (current) location.hash = '#/';
-    },
+    back,
   });
   try {
     await ensureSession();

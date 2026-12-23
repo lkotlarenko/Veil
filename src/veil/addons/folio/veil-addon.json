@@ -1,0 +1,69 @@
+{
+  "sdk_version": 1,
+  "id": "folio",
+  "name": "Folio",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Read comics, manga and books, and keep your place on every device.",
+  "category": "browse",
+  "icon": "book-open",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "folders": [
+      "folders"
+    ],
+    "network": [
+      "*"
+    ],
+    "shared_folders": true,
+    "input_files": true,
+    "storage": true,
+    "programs": [
+      "deno"
+    ]
+  },
+  "accepts": {
+    "action": "Read",
+    "kinds": [
+      "book"
+    ]
+  },
+  "provides": {
+    "files": [
+      "book"
+    ]
+  },
+  "settings_schema": [
+    {
+      "name": "folders",
+      "kind": "folders",
+      "label": "Folders with your comics and books",
+      "maximum": 32,
+      "help": "CBZ, ZIP and PDF files and folders with pictures. Veil never changes them."
+    },
+    {
+      "name": "capacity",
+      "kind": "number",
+      "label": "Room for downloads and added files",
+      "minimum": 1,
+      "maximum": 10000,
+      "help": "Veil always leaves at least 1 GB of the disk free.",
+      "presets": [
+        5,
+        10,
+        25,
+        50
+      ],
+      "unit": "GB",
+      "default": 10
+    },
+    {
+      "name": "extensions",
+      "kind": "switch",
+      "label": "Extensions for sites",
+      "help": "Lets you add small programs by other people that read from sites. They run locked in, without your files or your network.",
+      "default": false
+    }
+  ]
+}

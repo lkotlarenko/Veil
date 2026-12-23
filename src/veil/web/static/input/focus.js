@@ -4,7 +4,7 @@
 
 import { currentScope } from '../kit/dialog.js';
 
-const FOCUSABLE = 'button:not(:disabled), a[href], summary, input:not(:disabled), textarea:not(:disabled), [tabindex="0"]';
+const FOCUSABLE = 'button:not(:disabled), a[href], summary, input:not(:disabled), textarea:not(:disabled), [tabindex="0"], iframe';
 
 /** @typedef {'up' | 'down' | 'left' | 'right'} Direction */
 

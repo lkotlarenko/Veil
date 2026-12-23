@@ -97,11 +97,13 @@ OpenPage = Callable[..., Any]
 
 @pytest.fixture
 def open_page(chromium: Any, filled: Application, browser: Browser) -> Iterator[OpenPage]:
-    """Open logged-in pages. The test fails if one of them reports a problem."""
+    """Open logged-in pages. The test fails if one of them reports a problem, unless it is about blocked attacks."""
     contexts: list[Any] = []
     problems: list[str] = []
 
-    def start(place: str = "", *, login: bool = True, expect: str = "", **options: Any) -> Any:
+    def start(
+        place: str = "", *, login: bool = True, expect: str = "", attacks: bool = False, **options: Any
+    ) -> Any:
         context = chromium.new_context(
             **{"viewport": {"width": 1280, "height": 800}, "reduced_motion": "reduce", **options}
         )
@@ -113,7 +115,9 @@ def open_page(chromium: Any, filled: Application, browser: Browser) -> Iterator[
         page = context.new_page()
 
         def note(text: str) -> None:
-            if not expect or expect not in text:
+            # The rule for frames that not every browser knows yet, see ``frame_policy``.
+            unknown_rule = text == "Unrecognized Content-Security-Policy directive 'webrtc'."
+            if not unknown_rule and not attacks and (not expect or expect not in text):
                 problems.append(text)
 
         def console(item: Any) -> None:

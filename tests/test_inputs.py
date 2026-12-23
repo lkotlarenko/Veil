@@ -18,9 +18,11 @@ from veil.addons.gallery.addon import GalleryAddon
 from veil.addons.gallery.index import Choice
 from veil.app import Application
 from veil.core import inputs as inputs_module
-from veil.core.contract import Accepts, Addon, AddonRegistry, Capabilities, ContractError
+from veil.core.contract import Addon, ContractError
 from veil.core.errors import Problem
 from veil.core.inputs import InputFiles
+from veil.core.manifest import Accepts, Capabilities
+from veil.core.registry import AddonRegistry
 from veil.web import server as server_module
 
 UPLOAD = "/api/files/upload"
@@ -223,7 +225,7 @@ def test_an_addon_only_gets_input_files_if_it_asked(gallery: GalleryAddon) -> No
 
 def test_the_page_learns_categories_and_folders(browser: Browser, gallery: GalleryAddon) -> None:
     reply = browser.get("/api/addons").json
-    assert list(reply["categories"]) == ["browse", "devices", "words", "media-tools"]
+    assert list(reply["categories"]) == ["browse", "devices", "words", "media-tools", "more"]
     assert {addon["category"] for addon in reply["addons"]} <= set(reply["categories"])
     shared = browser.get("/api/shared-folders").json
     assert [folder["name"] for folder in shared["folders"]] == ["media"]

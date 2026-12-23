@@ -1,0 +1,28 @@
+{
+  "sdk_version": 1,
+  "id": "converter",
+  "name": "Converter",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Change the format of videos, sound and pictures.",
+  "category": "media-tools",
+  "icon": "replace",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "shared_folders": true,
+    "input_files": true,
+    "programs": [
+      "ffmpeg",
+      "ffprobe"
+    ]
+  },
+  "accepts": {
+    "action": "Change the format",
+    "kinds": [
+      "image",
+      "video",
+      "audio"
+    ]
+  }
+}
