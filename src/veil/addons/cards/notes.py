@@ -193,13 +193,16 @@ class Notes:
         self._check(model, written)
         with self._database.transaction():
             self._decks.get(deck_id)
-            if self._database.read("SELECT COUNT(*) AS n FROM cards_notes")[0]["n"] >= MAX_NOTES:
-                raise Problem(f"Veil keeps up to {MAX_NOTES:,} notes.")
+            self.check_room()
             guid = "".join(secrets.choice(_GUID_SIGNS) for _ in range(16))
             note_id = self.insert(guid, model_id, written, self._clock())
             for number in written.cards:
                 self.insert_card(note_id, deck_id, number)
         return {"id": note_id, "cards": len(written.cards)}
+
+    def check_room(self, new: int = 1) -> None:
+        if self._database.read("SELECT COUNT(*) AS n FROM cards_notes")[0]["n"] + new > MAX_NOTES:
+            raise Problem(f"Veil keeps up to {MAX_NOTES:,} notes.")
 
     @staticmethod
     def _check(model: Model, written: Written) -> None:

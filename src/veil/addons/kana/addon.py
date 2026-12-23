@@ -1,0 +1,100 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Kana: learn to read and write hiragana and katakana."""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import asdict
+from typing import Any
+
+from veil.addons.kana.progress import MIGRATIONS, Progress
+from veil.core.contract import Addon, AddonContext, Call, Capabilities, Reply, Route
+from veil.core.errors import Problem
+from veil.core.learning import MAX_PICTURE
+
+MAX_SENT = 40  # Characters in one request. The page sends more in parts, so it can show how far it is.
+MAX_BODY = MAX_SENT * (MAX_PICTURE * 4 // 3 + 100) + 10_000
+
+
+class KanaAddon(Addon):
+    id = "kana"
+    name = "Kana"
+    description = "Learn to read and write Japanese hiragana and katakana."
+    icon = "languages"
+    category = "words"
+    capabilities = Capabilities(study_cards=True)
+    migrations = MIGRATIONS
+
+    def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:
+        super().__init__(context)
+        self.progress = Progress(context.database, clock)
+
+    @property
+    def routes(self) -> Sequence[Route]:
+        return (
+            Route("GET", "content", self._content),
+            Route("GET", "state", lambda call: self._state()),
+            Route("POST", "answer", self._answer),
+            Route("POST", "prefs", self._prefs),
+            Route("POST", "reset", self._reset),
+            Route("POST", "cards", self._cards, max_body=MAX_BODY),
+        )
+
+    def _content(self, call: Call) -> Reply:
+        """Everything there is to learn. It only changes with a new version of Veil."""
+        from veil.addons.kana.content import public
+
+        return public()
+
+    def _state(self) -> dict[str, Any]:
+        return {
+            "progress": self.progress.all(), "weakest": self.progress.weakest(), "mixups": self.progress.mixups(),
+            "prefs": self.progress.prefs(), "keepers": self.context.card_keepers(),
+        }  # fmt: skip
+
+    def _changed(self) -> dict[str, Any]:
+        self.context.tell_pages()
+        return self._state()
+
+    def _answer(self, call: Call) -> Reply:
+        self.progress.answer(call.data.get("answers"))
+        return self._changed()
+
+    def _prefs(self, call: Call) -> Reply:
+        self.progress.set_prefs(call.data.get("prefs"))
+        return self._changed()
+
+    def _reset(self, call: Call) -> Reply:
+        self.progress.reset()
+        return self._changed()
+
+    def _cards(self, call: Call) -> Reply:
+        """Give characters to an addon that keeps cards. The pictures were drawn by the page."""
+        from veil.addons.kana.cards import cards_for
+
+        ids, pictures = call.data.get("ids"), call.data.get("pictures", {})
+        if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_SENT or not isinstance(pictures, dict):
+            raise Problem(f"Choose between 1 and {MAX_SENT} characters.")
+        kept = {"added": 0, "changed": 0, "same": 0, "own": 0}
+        drawn = {name: _picture(value) for name, value in pictures.items()}
+        decks = cards_for(
+            ids, drawn, weak=call.data.get("weak") is True, writing=call.data.get("writing") is True
+        )
+        for deck, cards in decks.items():
+            done = asdict(self.context.keep_cards(call.text("to", 50), deck, cards))
+            kept = {name: count + done[name] for name, count in kept.items()}
+        return kept
+
+
+def _picture(value: object) -> bytes:
+    try:
+        data = base64.b64decode(value if isinstance(value, str) else b"!", validate=True)
+    except (binascii.Error, ValueError):
+        data = b""
+    if not data.startswith(b"\x89PNG\r\n\x1a\n") or len(data) > MAX_PICTURE:
+        raise Problem("One of the pictures is not complete.")
+    return data

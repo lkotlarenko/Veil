@@ -13,6 +13,7 @@ from veil.addons.cards.schema import MAX_FIELDS, MIGRATIONS, TIMEOUT
 from veil.core.contract import Accepts, Addon, AddonContext, Call, Capabilities, FileReply, Reply, Route
 from veil.core.errors import Problem
 from veil.core.jobs import JobHandler
+from veil.core.learning import KeptCards, StudyCard
 from veil.core.settings import Setting
 
 if TYPE_CHECKING:
@@ -37,6 +38,7 @@ class CardsAddon(Addon):
     icon = "layers"
     category = "words"
     accepts = Accepts("Learn", ("deck",))
+    keeps_cards = True
     settings_schema = (
         Setting("capacity", "number", "Room for pictures and sound", default=2, minimum=1, maximum=1000,
                 presets=(1, 2, 5, 10), unit="GB",
@@ -223,6 +225,11 @@ class CardsAddon(Addon):
         (file, *_) = self.context.inputs.open_all(call.data.get("files"), ("deck",))
         params = {"ref": file.ref, "progress": call.data.get("progress") is True}
         return {"job": self.context.submit("import", params, title=f"Import “{file.name[:100]}”").snapshot()}
+
+    def keep_cards(self, source: str, deck: str, cards: Sequence[StudyCard]) -> KeptCards:
+        kept = self._parts().receiver.keep(source, deck, cards)
+        self.context.tell_pages()
+        return kept
 
     def _run_import(self, job: Any, params: dict[str, Any]) -> dict[str, Any]:
         self.media.tidy()

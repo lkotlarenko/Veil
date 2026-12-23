@@ -114,6 +114,20 @@ Veil contains no code and no extensions of that project. The names and numbers o
 interface come from its public library for extension authors,
 [aidoku-rs](https://github.com/Aidoku/aidoku-rs) (MIT).
 
+### The strokes of KanjiVG, release of 2026-07-14
+
+Kana shows how each character is written. The strokes in `src/veil/addons/kana/ui/strokes.js` are an excerpt of
+[KanjiVG](https://kanjivg.tagaini.net), Copyright (C) 2009-2013 Ulrich Apel, which is shared under
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Changed for Veil: only hiragana and katakana, only the paths of
+the strokes, and numbers with one digit after the point.
+
+The excerpt is shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), as section 4(b) of the
+older version allows. Creative Commons lists the GPL 3.0 as compatible with it, and so it can be a part of Veil under the AGPL
+3.0. The same applies to the pictures of strokes on cards that Kana makes. The material comes without any
+warranty.
+
+The memory aids, the explanations and the list of words in Kana were written for Veil.
+
 ## Added to the installers
 
 The installers contain the [runtime packages](#runtime-packages) and the parts below. The folder

@@ -12,6 +12,7 @@ from veil.addons.cards.exporting import Exporter
 from veil.addons.cards.importing import Importer
 from veil.addons.cards.media import MediaStore
 from veil.addons.cards.notes import Notes
+from veil.addons.cards.receiving import Receiver
 from veil.addons.cards.stats import Stats
 from veil.addons.cards.study import Study
 from veil.core.contract import AddonContext
@@ -31,4 +32,5 @@ class Desk:
         self.browser = CardBrowser(database, self.decks, self.notes, clock)
         self.stats = Stats(database, self.decks, clock)
         self.importer = Importer(context, self.decks, self.notes, self.media, clock)
+        self.receiver = Receiver(context, self.decks, self.notes, self.media, clock)
         self.exporter = Exporter(context, self.decks, self.notes, self.media, clock)

@@ -16,7 +16,7 @@ import { createSubtitles } from '../components/subtitles.js';
 import { api, apiBytes, apiPicture, upload } from '../kit/api.js';
 import { askText, attempt, choose } from '../kit/choose.js';
 import { ask, emptyState, openDialog, showLoading, showModal, toast } from '../kit/dialog.js';
-import { button, explain, fill, h, icon } from '../kit/dom.js';
+import { button, explain, fill, h, icon, svg } from '../kit/dom.js';
 import { createFeed } from '../kit/feed.js';
 import { pickFolder } from '../kit/folders.js';
 import { choiceField, settingsForm, switchField, textField } from '../kit/form.js';
@@ -131,7 +131,7 @@ export function createHost(addon, root, shell) {
     runningJob: () => [...jobs.values()].find(job => job.addon === addon.id && !isFinished(job)),
     /** Say what the buttons of a gamepad do while the focus is inside an element. @param {HTMLElement} element @param {[string[], string][]} set */
     showPrompts: (element, set) => { const id = `${addon.id}-${prompts += 1}`; definePrompts(id, set); element.dataset.prompts = id; },
-    h, icon, button, fill, explain, ask, askText, attempt, choose, toast, openDialog, showModal, emptyState, showLoading, textField, switchField, choiceField, settingsForm,
+    h, svg, icon, button, fill, explain, ask, askText, attempt, choose, toast, openDialog, showModal, emptyState, showLoading, textField, switchField, choiceField, settingsForm,
     createFeed, createWindow, createGrid, openViewer, sizeText, tagInput, focusElement, jobCard, jobProblem, downloadJob, resultCard, presetCards, folderField, fileField, sliderField, createSubtitles,
     createZoom, onAction, isTextField,
     /** The whole page of a tool that makes new files from chosen ones. @param {import('../components/file-tool.js').FileTool} tool @returns {Page} */

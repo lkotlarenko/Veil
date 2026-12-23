@@ -252,7 +252,9 @@ CHECK_DESIGN = """() => {
   while (texts.nextNode()) {
     const element = texts.currentNode.parentElement; const text = texts.currentNode.textContent.trim();
     if (!text || !visible(element) || element.closest('noscript, :disabled, .tile, option')) continue;
-    const style = getComputedStyle(element); const size = parseFloat(style.fontSize);
+    const style = getComputedStyle(element);
+    // Text inside of a drawing grows and shrinks with it.
+    const size = parseFloat(style.fontSize) * (element instanceof SVGGraphicsElement ? element.getScreenCTM().a : 1);
     if (size < 12) problems.push(`small text: ${text}`);
     const back = behind(element); const [a, b] = [light(over(parse(style.color), back)), light(back)].sort((x, y) => y - x);
     const ratio = (a + 0.05) / (b + 0.05);

@@ -23,6 +23,7 @@ from veil.addons.drop.addon import DropAddon
 from veil.addons.editor.addon import EditorAddon
 from veil.addons.folio.addon import FolioAddon
 from veil.addons.gallery.addon import GalleryAddon
+from veil.addons.kana.addon import KanaAddon
 from veil.addons.text.addon import TextAddon
 from veil.core import jobs, settings, themes
 from veil.core.addresses import network_addresses
@@ -64,6 +65,7 @@ ADDONS: tuple[type[Addon], ...] = (
     FolioAddon,
     TextAddon,
     CardsAddon,
+    KanaAddon,
     CompressorAddon,
     ConverterAddon,
     EditorAddon,

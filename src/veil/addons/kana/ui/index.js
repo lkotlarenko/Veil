@@ -1,0 +1,90 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// The page of Kana.
+
+import { createDrill, MODES } from './drill.js';
+import { createChart, createLesson, createPractise, createWords } from './pages.js';
+import { createDesk } from './parts.js';
+
+/** @type {[string, string][]} */
+const TABS = [['', 'Practise'], ['chart', 'Characters'], ['words', 'Words']];
+
+/** @type {import('../../../web/static/shell/host.js').StartPage} */
+export default function start(host) {
+  const { h, fill, button } = host;
+  /** @type {import('./parts.js').Desk | null} */
+  let desk = null;
+  /** @type {Map<string, import('./parts.js').View>} */
+  const views = new Map();
+  /** @type {ReturnType<typeof createDrill> | null} */
+  let drill = null;
+  let current = '';
+
+  const title = h('h1', { tabIndex: -1 }, host.addon.name);
+  const back = button({ label: 'Back', icon: 'arrow-left', iconOnly: true, kind: 'quiet', onClick: () => host.go('') });
+  const tabs = h('div', { class: 'choice', role: 'group', 'aria-label': 'Parts of Kana' }, TABS.map(([name, label]) => h('button', { type: 'button', on: { click: () => host.go(name) } }, label)));
+  const place = h('div');
+  fill(host.root, h('div', { class: 'stack fill kn-page' }, h('div', { class: 'row' }, back, title), tabs, place));
+
+  host.onAction(host.root, ({ action }) => {
+    if (action !== 'back' || !['learn', 'practise'].includes(current)) return false;
+    host.go('');
+    return true;
+  });
+  host.onChange(() => {
+    if (!desk || !host.root.isConnected) return;
+    const mine = desk;
+    void mine.reload().then(() => views.get(current)?.changed?.()).catch(() => {});
+  });
+
+  /** @param {import('./parts.js').Desk} own @param {string} name */
+  const view = (own, name) => {
+    const known = views.get(name);
+    if (known) return known;
+    const made = name === 'chart' ? createChart(own) : name === 'words' ? createWords(own) : name === 'learn' ? createLesson(own) : createPractise(own);
+    views.set(name, made);
+    return made;
+  };
+
+  /** Where questions come from. @param {import('./parts.js').Desk} own @param {string} mode @param {string} rest */
+  const roundOf = (own, mode, rest) => {
+    const row = own.row(rest);
+    let items = (row ? [row] : own.chosen()).flatMap(item => item.kana);
+    const wanted = /** @type {import('./drill.js').Mode} */ (mode in MODES ? mode : 'read');
+    if (wanted === 'match') items = items.filter(kana => kana.twin);
+    if (wanted === 'pairs') {
+      const scripts = own.scripts();
+      const pairs = own.content.pairs.filter(pair => scripts.includes(own.get(pair.ids[0]).script));
+      const ids = [...new Set(pairs.flatMap(pair => pair.ids))];
+      return { mode: wanted, items: ids.map(own.get), pairs };
+    }
+    return { mode: wanted, items: items.length ? items : own.rows[0].kana };
+  };
+
+  return {
+    show: async next => {
+      if (!desk) {
+        host.showLoading(place);
+        const [content, state] = await Promise.all([host.api('content'), host.api('state')]);
+        desk = createDesk(host, content, state);
+        drill = createDrill(desk, { leave: () => host.go(''), title: text => fill(title, text) });
+      }
+      const own = desk;
+      const [name = '', mode = '', rest = ''] = next.split('/');
+      const known = ['chart', 'words', 'learn', 'practise'].includes(name) ? name : '';
+      if (current === 'practise') drill?.hide(); else if (current !== known) views.get(current)?.hide?.();
+      current = known;
+      const inside = known === 'learn' || known === 'practise';
+      tabs.hidden = inside;
+      back.hidden = !inside;
+      [...tabs.children].forEach((tab, index) => { if (TABS[index][0] === known) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current'); });
+      if (known === 'practise' && drill) { fill(place, drill.element); drill.start(roundOf(own, mode, rest)); return; }
+      fill(title, known === 'learn' ? 'New characters' : host.addon.name);
+      const now = view(own, known);
+      if (now.element.parentElement !== place) fill(place, now.element);
+      await now.show(mode);
+    },
+    hide: () => { if (current === 'practise') drill?.hide(); else views.get(current)?.hide?.(); },
+    settingsChanged: () => {},
+  };
+}

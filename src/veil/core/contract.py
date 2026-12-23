@@ -21,6 +21,7 @@ from veil.core.errors import Problem
 from veil.core.events import EventBus
 from veil.core.inputs import UPLOADS, FilePage, InputFiles, OfferedFile
 from veil.core.jobs import Job, JobEngine, JobHandler
+from veil.core.learning import KeptCards, Learning, StudyCard
 from veil.core.media_types import FILE_KINDS, KINDS
 from veil.core.packaged import part_command
 from veil.core.picker import FolderPicker
@@ -136,7 +137,7 @@ class Capabilities:
     ``folders`` names settings of kind "folders". ``network`` allows public
     addresses through ``context.outbound``. ``shared_folders`` allows new files in
     folders that other addons share, and ``input_files`` the files that the user
-    hands over. ``storage`` allows files of its own, which are kept until the addon deletes
+    hands over. ``study_cards`` allows to give cards to an addon that keeps them. ``storage`` allows files of its own, which are kept until the addon deletes
     them. ``required_binaries`` are other programs that it starts. Veil offers to fetch those
     that are in ``core/binary_catalog.py``.
     """
@@ -145,6 +146,7 @@ class Capabilities:
     network: bool = False
     shared_folders: bool = False
     input_files: bool = False
+    study_cards: bool = False
     storage: bool = False
     required_binaries: tuple[str, ...] = ()
 
@@ -168,12 +170,13 @@ class AddonContext:
 
     def __init__(self, addon: type[Addon], database: Database, secrets: SecretStore, jobs: JobEngine,
                  outbound: OutboundClient, picker: FolderPicker, shared: SharedFolders,
-                 inputs: InputFiles, binaries: Binaries, events: EventBus, storage: Path) -> None:  # fmt: skip
+                 inputs: InputFiles, learning: Learning, binaries: Binaries, events: EventBus, storage: Path) -> None:  # fmt: skip
         self._addon = addon
         self._events = events
         self._storage = storage / addon.id
         self._shared = shared
         self._inputs = inputs
+        self._learning = learning
         self._binaries = binaries
         self._jobs = jobs
         self._outbound = outbound
@@ -226,6 +229,18 @@ class AddonContext:
         if not self._addon.capabilities.input_files:
             raise ContractError(f"{self._addon.id} did not declare input files.")
         return self._inputs
+
+    def card_keepers(self) -> list[dict[str, str]]:
+        """The addons to which this one can give cards for learning."""
+        if not self._addon.capabilities.study_cards:
+            raise ContractError(f"{self._addon.id} did not declare study cards.")
+        return self._learning.keepers()
+
+    def keep_cards(self, keeper_id: str, deck: str, cards: Sequence[StudyCard]) -> KeptCards:
+        """Give cards to another addon. Cards with the same key are updated there."""
+        if not self._addon.capabilities.study_cards:
+            raise ContractError(f"{self._addon.id} did not declare study cards.")
+        return self._learning.keep(keeper_id, self._addon.id, deck, cards)
 
     def find_binary(self, name: str) -> Path | None:
         if name not in self._addon.capabilities.required_binaries:
@@ -335,7 +350,8 @@ class Addon:
     ``category`` is a key of ``CATEGORIES``. With ``accepts``, other addons offer to
     hand over files, which reach ``receive`` of the page. With ``offers_files``,
     the addon answers ``find_files`` and ``locate_file`` for its ``offered_kinds``. With
-    ``keeps_files``, it takes new files from other addons in ``keep_file``.
+    ``keeps_files``, it takes new files from other addons in ``keep_file``, and with ``keeps_cards``
+    cards for learning in ``keep_cards``.
     """
 
     id: ClassVar[str]
@@ -347,6 +363,7 @@ class Addon:
     offers_files: ClassVar[bool] = False
     offered_kinds: ClassVar[tuple[str, ...]] = KINDS
     keeps_files: ClassVar[bool] = False
+    keeps_cards: ClassVar[bool] = False
     settings_schema: ClassVar[tuple[Setting, ...]] = ()
     capabilities: ClassVar[Capabilities] = Capabilities()
     migrations: ClassVar[tuple[Migration, ...]] = ()
@@ -379,6 +396,10 @@ class Addon:
 
     def keep_file(self, name: str, path: Path) -> str:
         """Take a copy of a finished file from another addon. Return the name for people."""
+        raise NotImplementedError
+
+    def keep_cards(self, source: str, deck: str, cards: Sequence[StudyCard]) -> KeptCards:
+        """Take cards from another addon, and update those with the same key."""
         raise NotImplementedError
 
     def close(self) -> None:
@@ -426,6 +447,7 @@ class AddonRegistry:
         self.binaries = binaries
         self.shared = SharedFolders(picker)
         self.inputs = InputFiles(jobs.folder.parent / "uploads")
+        self.learning = Learning()
         # Called after an addon appeared or disappeared, and before the old one ends.
         self.on_change: Callable[[], None] = lambda: None
         self._jobs = jobs
@@ -436,7 +458,7 @@ class AddonRegistry:
             database, secrets, SWITCHES, [Setting(addon.id, "switch", addon.name, default=True) for addon in addons]
         )  # fmt: skip
         self._make: Callable[[type[Addon]], AddonContext] = lambda addon: AddonContext(
-            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, binaries, events, storage
+            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage
         )  # fmt: skip
         for addon in addons:
             if self._switches.get(addon.id):
@@ -455,6 +477,8 @@ class AddonRegistry:
             self.inputs.offer(addon.id, addon.name, instance, addon.offered_kinds)
         if addon.keeps_files:
             self.inputs.take(addon.id, addon.name, instance)
+        if addon.keeps_cards:
+            self.learning.take(addon.id, addon.name, instance)
         for setting in addon.settings_schema:
             if setting.shared:
                 owner = {"id": addon.id, "name": addon.name}
@@ -465,6 +489,7 @@ class AddonRegistry:
         """Show exactly these addons, in the usual order. Others may be reading the old list."""
         self.addons = {name: addons[name] for name in self._known if name in addons}
         self.inputs.arrange(list(self.addons))
+        self.learning.arrange(list(self.addons))
         self.shared.arrange(list(self.addons))
 
     def switch(self, addon_id: str, enabled: bool) -> None:

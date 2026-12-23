@@ -19,7 +19,11 @@ def test_relative_links_point_to_real_files(document: Path) -> None:
 
 
 # Files from other projects keep their licence. THIRD_PARTY_NOTICES.md contains its text.
-OTHER_LICENCES = {"icons.js": "ISC AND MIT", "parse5.js": "MIT AND BSD-2-Clause"}
+OTHER_LICENCES = {
+    "icons.js": "ISC AND MIT",
+    "parse5.js": "MIT AND BSD-2-Clause",
+    "strokes.js": "CC-BY-SA-4.0",
+}
 
 
 def test_source_files_state_their_licence() -> None:

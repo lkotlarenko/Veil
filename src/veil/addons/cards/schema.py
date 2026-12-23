@@ -77,6 +77,10 @@ MIGRATIONS: tuple[Migration, ...] = (
             for number, name, kind, fields, templates in BUILT_IN
         ),
     ),
+    (  # Cards from other addons: the text as they gave it, and the deck where it was put.
+        "CREATE TABLE cards_received (note INTEGER PRIMARY KEY REFERENCES cards_notes (id) ON DELETE CASCADE,"
+        " text TEXT NOT NULL, home INTEGER NOT NULL)",
+    ),
 )
 
 
