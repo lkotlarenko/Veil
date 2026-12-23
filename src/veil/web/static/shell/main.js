@@ -13,7 +13,7 @@ import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { applyPrefs, prefs, reloadPrefs, setPrefs } from '../kit/prefs.js';
 import { onNews, startEvents } from '../kit/events.js';
 import { guestPage } from './guest.js';
-import { homePage } from './home.js';
+import { demoHome, homePage } from './home.js';
 import { createHost } from './host.js';
 import { jobsButton } from './jobs.js';
 import { ensureSession } from './login.js';
@@ -64,7 +64,7 @@ function markPlace() {
 
 function drawShell() {
   const rail = h('nav', { class: 'rail', 'aria-label': 'Main', data: { region: 'nav' } },
-    h('div', { class: 'rail-tools' }, navLink('', 'Home', 'house'), addonLinks()),
+    h('div', { class: 'rail-tools' }, navLink('', 'Home', 'house'), addonLinks(), list.demo && h('a', { class: 'nav-item desktop', href: list.demo.href }, icon('download'), h('span', {}, 'Download'))),
     h('div', { class: 'rail-end' }, jobsButton(), navLink('settings', 'Settings', 'settings'),
       h('button', { type: 'button', class: 'nav-item desktop', 'aria-label': 'Show or hide names', title: 'Show or hide names', on: { click: () => setPrefs({ wideRail: !prefs.wideRail }) } }, icon('panel-left'))));
   document.body.prepend(h('a', { class: 'button primary skip', href: '#main', on: { click: (/** @type {Event} */ event) => { event.preventDefault(); main.focus(); } } }, 'Skip to the page'),
@@ -90,6 +90,7 @@ async function show() {
     settling = true;
   }
   markPlace();
+  if (list.demo && list.all.some(item => item.id === id && !item.enabled)) { location.replace(list.demo.href); return; }
   const addon = list.addons.find(item => item.id === id && item.has_page);
   document.title = addon ? `${addon.name} – Veil` : id === 'settings' ? 'Settings – Veil' : 'Veil';
   main.toggleAttribute('data-wide', !!addon);
@@ -126,7 +127,7 @@ async function show() {
 async function showHome() {
   const [network, update] = await Promise.all([api('/api/network'), api('/api/update')]);
   if (current) return;
-  fill(main, updateNotice(update), homePage(list.addons.filter(addon => addon.has_page), list.categories, network, () => { void showHome(); }));
+  fill(main, updateNotice(update), list.demo ? demoHome(list) : homePage(list.addons.filter(addon => addon.has_page), list.categories, network, () => { void showHome(); }));
 }
 
 /** @param {string} id */
@@ -198,8 +199,8 @@ async function showAddon(addon, path, mine) {
 function loadAddon(addon) {
   const known = loading.get(addon.id);
   if (known) return known;
-  const files = (addon.has_style ? loadStyle(`/addons/${addon.id}/style.css?v=${list.version}`) : Promise.resolve())
-    .then(() => import(`/addons/${addon.id}/index.js`)).finally(() => { loading.delete(addon.id); });
+  const files = (addon.has_style ? loadStyle(`addons/${addon.id}/style.css?v=${list.version}`) : Promise.resolve())
+    .then(() => import(`../addons/${addon.id}/index.js`)).finally(() => { loading.delete(addon.id); });
   loading.set(addon.id, files);
   return files;
 }

@@ -9,6 +9,8 @@
 phone, a tablet, a TV or the computer itself, and use it by touch, mouse, keyboard or gamepad.
 No account, no cloud, no tracking.
 
+**[Try it in your browser](https://lkotlarenko.github.io/Veil/)** · **[Download](https://github.com/lkotlarenko/Veil/releases/latest)** · **[How to use it](docs/USER_GUIDE.md)** · **[Help with testing](docs/TESTER_GUIDE.md)**
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/home-dark.png">
   <img src="docs/images/home-light.png" alt="The start page of Veil with its tools" width="840">
@@ -44,9 +46,21 @@ Everywhere in Veil:
 - **One place for all devices.** Favourites are shared and can be downloaded as a ZIP.
 - **Made for the sofa, too.** Everything works with a gamepad alone, including typing.
 - **Looks the way you like it.** Ten themes, light and dark, or make your own. Veil keeps every text readable.
+- **Easy to see and use.** Larger text and buttons, high contrast, less motion and a stronger mark around what is
+  selected, for each device.
 - **Only what you need.** Switch off the tools that you do not use.
 - **Open for more.** Add tools by other people, locked in and only with your permission.
 - **Light.** No CPU use while idle and about 50 MB of memory.
+
+## A look inside
+
+| | |
+|---|---|
+| ![The Gallery with pictures in a grid](docs/images/gallery-light.png) | ![Math with the steps of a calculation](docs/images/math-light.png) |
+| ![Kana with the strokes of a character](docs/images/kana-dark.png) | ![Cards with a question and its answer](docs/images/cards-dark.png) |
+
+The [demo](https://lkotlarenko.github.io/Veil/) has the real pages of Text, Cards, Kana and Math, and the themes. Nothing you type there leaves
+your browser. All tools that work with files need the program.
 
 ## Install
 
@@ -87,103 +101,6 @@ settings. Your pictures and videos always stay.
 The connection is encrypted. [SECURITY.md](SECURITY.md#use-in-your-network) explains the
 warning. Under **Settings**, **Security** you can see and log out all devices.
 
-## Add an online source
-
-Open the Booru Explorer, choose **Add a source** and paste one or more HTTPS addresses.
-Veil checks each site before saving it. If a site needs a user ID and an API key, enter them
-under **Sources**. They are stored encrypted. You are responsible for following the rules of
-the sites you add and the law where you live.
-
-## Show your own files
-
-Open the Gallery and choose the folders with your pictures and videos. All options are in
-[docs/CONFIGURATION.md](docs/CONFIGURATION.md).
-
-- **Find:** the search knows names, folders and tags. **Sort and filter** also knows stars, date, shape and size.
-- **Collect:** choose **Select**, then some files, and give them tags or stars or put them into an album. Your
-  files do not change for that and stay where they are.
-- **Change:** **Details** of a picture has everything about it, and buttons to rename, move, copy or delete it.
-  Veil never replaces a file. What you delete waits under **Sort and filter**, **Recently deleted** for 30 days.
-- **From the web:** choose **Add** and paste the address of a picture or video. Veil saves it into your folder, or keeps
-  only the link. Please add only what you are allowed to use.
-
-## Subtitles
-
-Open a video and choose **Subtitles**, or press C. Files with the same name next to the video are found by
-themselves, such as `Film.en.srt` for `Film.mp4`. You can also open one from your device or from Drop. Veil reads SRT, VTT, SSA and
-ASS, and you choose size, colour, background, place and timing.
-
-## Pass files between your devices
-
-Open **Drop** on both devices. Choose files on one, or drag them onto the page, and download them on
-the other. Large files survive a short loss of the Wi-Fi if you leave the page open. Pictures, videos and
-sound can be opened there, too. Under **Settings**, **Addons** you choose how much Drop may hold, and whether files disappear after 24 hours or 7 days. Everybody
-who is logged in to your Veil sees these files.
-
-## Clean a text
-
-Open **Text** and paste. Veil counts everything that cannot be seen and names each character with its
-code. **Show them in the text** marks the places, and **Clean the text** removes them. Emoji, accents and
-line breaks stay. The other tools there tidy up lines, change capital letters, find and replace, compare two
-texts, and read or write Base64, web addresses, HTML and JSON.
-
-## Learn with cards
-
-Open **Cards**, create a deck and add cards, or choose **Import** for a package from Anki. Then choose the deck.
-Think of the answer, show it, and say honestly how well you knew it: **Again**, **Hard**, **Good** or
-**Easy**. Veil plans the rest. Under **···** each deck has options, for example how many new cards you want a
-day. If you learn on your phone, your computer shows the same state at once.
-
-| | Show the answer | Again, Hard, Good, Easy | Take back | Play again |
-|---|---|---|---|---|
-| Keyboard | Space or Enter | 1, 2, 3, 4 | U | R |
-| Gamepad (Xbox) | A | X, LT, A, Y | LB | RB |
-
-## Learn hiragana and katakana
-
-Open **Kana** and choose **Start**. It shows five new characters with their strokes and something to remember them by, and then
-asks for them. The next row comes when you can read all of the last one, or you choose your own rows under **My choice**. Besides
-reading, you can write, draw, listen, match the two scripts, and practise the ones that look alike. **Words** opens
-as soon as you can read five of them.
-
-Listening needs a Japanese voice on your device. Veil does not use voices that work through the internet, and
-explains each sound in words as well. **Practise in Cards** makes a deck of the characters you choose, or of your weakest.
-Doing it again updates the same cards.
-
-## Calculate
-
-Open **Math** and choose a tool. Results appear while you type, and **Step by step** shows how they come about. For the
-rule of three, leave the box empty that you want to know. Number fields also take small calculations such as `3/4` or `12*5`.
-
-Under **Customize tools** you pin the tools you use, hide the others and change their order, for all your devices. There
-you also choose between a decimal point and a comma.
-
-## Read comics and books
-
-Open **Folio** and choose the folders with your CBZ and PDF files or pictures, or add single files. Choose a work, then
-a chapter. Under **Display** you choose the direction, the size and the background, and Veil remembers it for each work.
-
-Under **Discover** you can add a catalogue by its address. If you want to read from sites, choose **Allow
-extensions** there. They are small programs by other people, made for the app Aidoku. Veil contains none and recommends none, so
-you need the address of a repository or a file. Extensions need the free program Deno, which Veil sets up with
-one click. You are responsible for following the rules of the sites and the law where you live.
-
-| | Turn the page | Chapters | Bookmark | Display | Zoom |
-|---|---|---|---|---|---|
-| Touch and mouse | Tap left or right | Tap the middle | Tap the middle | Tap the middle | Two fingers, or **Display** |
-| Keyboard | Arrows or Space | Enter | B | D | Plus and minus |
-| Gamepad (Xbox) | LB, RB or the D-pad | Y | X | Menu | LT, RT |
-
-## Add tools by other people
-
-1. Open **Settings**, then **Addons**, and switch on **Allow addons by other people**.
-2. Paste the address of a repository that you know, for example from GitHub, and choose **Add**.
-3. Choose **Install**, and read who made the addon and what it may do before you confirm.
-
-Such an addon cannot see your files, your passwords or the rest of Veil. It can still misuse what you type into it or hand to
-it, so only install what you trust. Veil comes with no addresses. If you want to write an addon, start with
-the [guide](docs/ADDON_SDK.md).
-
 ## Update from an older version
 
 Install Veil like above. It takes over the data of version 0.11.0 and newer by itself, and you can
@@ -206,12 +123,12 @@ The next step is version 1.0.0, see the [roadmap](docs/ROADMAP.md).
 
 | For users | For developers |
 |---|---|
-| [Settings, folders and limits](docs/CONFIGURATION.md) | [Write an addon](docs/ADDON_SDK.md) |
+| [How to use the tools](docs/USER_GUIDE.md) | [Write an addon](docs/ADDON_SDK.md) |
+| [Settings, folders and limits](docs/CONFIGURATION.md) | [Architecture](ARCHITECTURE.md) |
 | [Security](SECURITY.md), and how to report a problem | [Contributing](CONTRIBUTING.md) |
 | [Privacy](PRIVACY.md) | [Code of conduct](CODE_OF_CONDUCT.md) |
 | [Changelog](CHANGELOG.md) | [Signing and releases](docs/SIGNING_AND_RELEASES.md) |
-| | [Architecture](ARCHITECTURE.md) |
-| | [Software and icons from others](THIRD_PARTY_NOTICES.md) |
+| [Help with testing](docs/TESTER_GUIDE.md) | [Software and icons from others](THIRD_PARTY_NOTICES.md) |
 
 ## Licence
 

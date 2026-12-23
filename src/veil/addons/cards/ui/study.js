@@ -17,6 +17,10 @@ const RATINGS = ['Again', 'Hard', 'Good', 'Easy'];
 /** The buttons of a gamepad that answer at once. @type {Record<string, number>} */
 const BUTTONS = { extra: 1, zoomOut: 2, search: 4 };
 
+const SHORT = 90; // Up to so many letters are shown larger.
+/** @param {import('./content.js').Node[]} tree @returns {number} */
+const lettersIn = tree => tree.reduce((sum, node) => sum + (typeof node === 'string' ? node.length : lettersIn(node[2])), 0);
+
 /** @param {import('./parts.js').Host} host @param {(name: string) => void} setTitle @returns {import('./parts.js').View} */
 export function createStudy(host, setTitle) {
   const { h, fill, icon, button } = host;
@@ -53,6 +57,8 @@ export function createStudy(host, setTitle) {
   /** @param {import('./content.js').Node[]} tree @param {HTMLElement} [typed] */
   const put = (tree, typed) => {
     const drawn = content.draw(tree, typed);
+    // The back decides for both, so that the question does not change its size when the answer appears.
+    drawn.element.classList.toggle('cd-short', lettersIn(state?.card?.back || tree) <= SHORT);
     fill(face, h('div', { class: 'card cd-card' }, drawn.element));
     return drawn.sounds;
   };

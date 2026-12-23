@@ -20,7 +20,7 @@ the [changelog](../CHANGELOG.md).
 | M6.9 Settings, themes, subtitles, Gallery | 0.21.0 | Tray, port and addons in the settings, a theme studio with a contrast guard, subtitles for videos, albums, tags and pictures from the web in the Gallery | Done |
 | M6.10 Kana and Math | 0.22.0 | A trainer for hiragana and katakana that fills decks in Cards, and a toolbox for everyday and technical maths | Done |
 | M6.11 Addons by others | 0.23.0 | A documented way to write addons, repositories, and a manager that keeps addons of strangers in a sandbox | Done |
-| M6.12 Polish and demo | 0.24.0 | A pass over every screen, controls for accessibility, and Veil's own pages as a demo on GitHub Pages | Planned |
+| M6.12 Polish and demo | 0.24.0 | A pass over every screen, controls for accessibility, and Veil's own pages as a demo on GitHub Pages | Done |
 | M7 Launch | 1.0.0 | Attack tests of every surface, performance, the whole chain of updates, cleaned-up code | No open serious findings |
 
 ## What the principles mean for each milestone
@@ -108,7 +108,7 @@ or stop Veil from starting.
 
 **M6.12.** Every screen is looked at in five sizes and four themes. The settings get the size of
 text, reduced motion, more contrast and a stronger focus ring. The demo on GitHub Pages is built from the real
-pages. Addons that work inside the browser are usable there, and all others lead to a page about the program
+pages of the newest release. Addons that work inside the browser are usable there, and all others lead to a page about the program
 with its downloads.
 
 **M7.** Four parts, in this order:

@@ -1,0 +1,58 @@
+# Help with testing
+
+Thank you for trying Veil. You need no technical knowledge. What confuses you is just as useful as what breaks. You need about half
+an hour, and you can stop at any point.
+
+Your own files are safe: tools make new files, and the Gallery only changes a file when you ask it to. If you want to be extra careful,
+make a folder with a few copies of pictures and use only that.
+
+## 1. A first look, 2 minutes
+
+Open the [demo](https://lkotlarenko.github.io/Veil/) and try **Math** or **Kana**. Did you know what to do without an explanation?
+
+## 2. Install, 5 minutes
+
+1. Get the file for your system from the [release page](https://github.com/lkotlarenko/Veil/releases/latest). The [README](../README.md#install)
+   says which one, and what to do about the question that your system asks.
+2. Open it, choose a password and look around.
+
+Please note: Did a virus scanner complain? Was there a step where you hesitated?
+
+## 3. Connect your phone, 5 minutes
+
+1. Choose **Connect a phone** on the homepage and follow the page.
+2. The first time, the browser of the phone shows a warning. Follow the steps that Veil shows to remove it.
+3. Open the address again after a minute. The warning should be gone, and you should still be logged in.
+
+Please note: the model of the phone, its browser, and whether the steps matched what you saw. **This is where real devices help
+most.**
+
+## 4. Use the tools, 15 minutes
+
+Choose what you would really use. Some ideas:
+
+- **Gallery:** add a folder. Find a picture, give it a tag, and put some into an album. Open a video.
+- **Drop:** put a photo in on the phone, and get it on the computer.
+- **Compressor:** make a video smaller. Veil offers to set up FFmpeg. Does that work?
+- **Cards** or **Kana:** learn for a few minutes, once on the computer and once on the phone.
+- **Folio:** open a comic, a PDF or a folder with pictures.
+
+Try some of it in an unusual way: turn the phone, make the window very small, zoom to 200 %, choose another theme, or use only the keyboard.
+With a gamepad, connect it and press a direction. You should reach everything, also typing.
+
+## 5. Start, stop and remove, 3 minutes
+
+1. Restart the computer with **Start automatically at login** on. Does Veil come back?
+2. Look for updates under **Settings**, **Program**.
+3. If you do not want to keep Veil, choose **Uninstall Veil** in the menu of its icon. Is anything left that should not be?
+
+## Tell us
+
+Open a [bug report](https://github.com/lkotlarenko/Veil/issues/new/choose), one for each problem. It helps most if it has:
+
+- what you did, what happened, and what you expected,
+- the version from **Settings**, **Program**, your system, and your browser or phone,
+- a picture of the screen, if it shows nothing private.
+
+Please leave out passwords, private file names and personal pictures. If you find a way to get into somebody's Veil, do not open an issue but
+follow [SECURITY.md](../SECURITY.md).

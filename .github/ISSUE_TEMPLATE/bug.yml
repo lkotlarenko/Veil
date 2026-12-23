@@ -26,6 +26,6 @@ body:
   - type: input
     id: system
     attributes:
-      label: Operating system, Python version, browser and device
+      label: Operating system, browser and device
     validations:
       required: true

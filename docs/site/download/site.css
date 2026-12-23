@@ -1,0 +1,38 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The page about Veil and its downloads. */
+
+@layer components {
+  .skip { position: fixed; inset: var(--space-2) auto auto var(--space-2); z-index: 3; transform: translateY(-200%); }
+  .skip:focus { transform: none; }
+  .top, main, footer { width: 100%; max-width: var(--page); margin-inline: auto; padding: var(--space-4) min(var(--space-5), 4.5vw); }
+  .top, .top > nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .top { justify-content: space-between; }
+  .brand { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--tap); color: var(--text); font-size: var(--text-large); font-weight: var(--weight-strong); text-decoration: none; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(var(--space-7) * 1.5); padding-block: var(--space-6); }
+  main > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  main h2 { font-size: var(--text-title); }
+  main h3 { font-size: var(--text-large); }
+  main p { max-width: 46rem; }
+  .hero { align-items: center; }
+  .hero h1 { font-size: clamp(min(2rem, 9vw), 1.2rem + 3.4vw, 3.5rem); }
+  .lead { font-size: var(--text-large); }
+  .big { padding: var(--space-3) var(--space-6); font-size: var(--text-large); }
+  .shot { display: block; width: 100%; height: auto; border: var(--hairline) solid var(--line); border-radius: var(--radius-3); box-shadow: var(--shadow); }
+  .points, .steps, .tools, .downloads { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-4); list-style: none; }
+  .points > li, .steps > li { display: grid; align-content: start; gap: var(--space-2); }
+  .steps { counter-reset: step; }
+  .steps > li::before { content: counter(step); counter-increment: step; display: grid; place-items: center; width: var(--space-6); height: var(--space-6); border-radius: var(--radius-round); background: var(--accent-soft); color: var(--accent); font-weight: var(--weight-strong); }
+  .tools > li { padding-inline-start: var(--space-4); border-inline-start: var(--focus-width) solid var(--accent-soft); }
+  .downloads a { display: grid; align-content: start; gap: var(--space-1); height: 100%; padding: var(--space-4); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-2); background: var(--surface-raised); color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+  .downloads a:hover { border-color: var(--accent); background: var(--surface-hover); }
+  .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: var(--space-5); }
+  .shots > figure { display: grid; align-content: start; gap: var(--space-2); margin: 0; }
+  main details.card { padding-block: var(--space-2); }
+  details[open].card { padding-bottom: var(--space-5); }
+  details > p, details > pre { margin-top: var(--space-3); }
+  pre { max-width: 100%; padding: var(--space-3); border-radius: var(--radius-1); background: var(--surface-sunken); font-family: var(--font-mono); overflow-x: auto; }
+  footer { display: grid; gap: var(--space-2); border-top: var(--hairline) solid var(--line); }
+  footer a { display: inline-flex; align-items: center; min-height: var(--tap); margin-inline-start: var(--space-3); }
+  @media (min-width: 60rem) { .hero { grid-template-columns: 1.1fr 1fr; gap: var(--space-7); } }
+}

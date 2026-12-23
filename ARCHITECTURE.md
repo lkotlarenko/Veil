@@ -559,9 +559,26 @@ contrast of 4.5 and lines of 3, as WCAG 2.2 AA asks. The result only sets values
 move. The old address only leads to the new one, and closes after ten minutes. `start.json` is read before
 the database, because both choices in it count from the first moment.
 
+**Easier to see.** `kit/prefs.js` keeps the choices of a device and puts them on the root of the page. The size of text changes the size of
+the root, so that everything measured in `rem` grows with it. High contrast is worked out from the current theme. Without a choice, the
+wishes of the device count, also when they change. Pages react to `data-motion="less"` and never ask the device themselves.
+
 **Grid.** Only the tiles near the visible part exist, and four pictures load at a time.
 
 **Live events** are only connected while the page is visible.
+
+## The website
+
+`scripts/build_site.py` puts the real pages into a folder that any web server can offer. `kit/api.js` can hand every request to
+something else. In the frames of addons that is the page around them, and in the demo it is `docs/site/demo`, which answers from the storage of
+the browser. The list of addons names a `demo` there, so the shell shows addons that need the program with a badge, and links to the
+downloads. All addresses in the pages are relative, because the demo lives in a folder.
+
+The demo has its own small version of what the server does for Cards, Kana, Math and themes. A test compares its learning plan with
+`fsrs.py`. The other addons work with files, videos or other servers. The Editor is one of them, because Pillow on the server makes its pictures.
+
+`.github/workflows/pages.yml` always builds the newest published release, so the website shows what people can download. The addresses and sizes of the
+files are written into the page then. The browser of a visitor asks no other site.
 
 ## Another device
 
@@ -656,6 +673,10 @@ memory from then on. An installed Veil takes 111 MB on the disk on Linux, and an
 the code. `tests/test_ui.py` uses the page in a real browser, also with a simulated
 gamepad alone. The other `test_ui_*.py` do the same for single addons, and run the rules of Text and of cutting videos. All tests use fake servers on this computer. The test setup blocks every
 other connection and never touches the real key store.
+
+`tests/test_ui_screens.py` opens 37 screens in 16 looks: five sizes from 320 to 1920 pixels, 200 % zoom, large text, and light, dark, own and
+high-contrast themes. It finds small or pale text, small buttons, broken words, pages that are too wide and missing names or headings.
+`tests/test_ui_site.py` does this for the website, which it serves from a folder without a program.
 
 `tests/test_signed_updates.py` attacks manifests, and `tests/test_launcher.py` starts versions that crash,
 hang or lie. `tests/installed.py` tries a finished installer on a real system: start, signed update,

@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The settings page with its four parts.
 
+import { emptyState } from '../kit/dialog.js';
 import { fill, h } from '../kit/dom.js';
 import { addonsPart } from './settings-addons.js';
 import { appearancePart } from './settings-appearance.js';
@@ -14,6 +15,10 @@ import { securityPart } from './settings-security.js';
 const PARTS = [['program', 'Program'], ['addons', 'Addons'], ['appearance', 'Appearance'], ['security', 'Security']];
 /** Places that something links to, such as the icon next to the clock. @type {Record<string, string>} */
 const PLACES = { updates: 'program', uninstall: 'program', connect: 'security' };
+
+/** @type {(list: AddonList) => HTMLElement} */
+const awayPart = ({ demo }) => emptyState({ icon: 'monitor', title: 'This is part of the desktop app', text: 'There you connect your phone, set a password, install updates and add tools by other people. In this demo you can change how Veil looks.',
+  action: { label: 'Get Veil', icon: 'download', run: () => { location.assign(demo?.href || ''); } } });
 
 /**
  * @param {() => AddonList} list
@@ -38,7 +43,7 @@ export function settingsPage(list, shell) {
     if (name !== current) {
       part?.stop?.();
       current = name;
-      part = make[name]();
+      part = list().demo && name !== 'appearance' ? { element: awayPart(list()) } : make[name]();
       fill(place, part.element);
       [...tabs.children].forEach((tab, index) => { if (PARTS[index][0] === name) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current'); });
     }

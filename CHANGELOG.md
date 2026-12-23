@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.24.0 — Easy on the eyes
+
+Every screen was looked at again, on phones, small windows and large displays. Veil can be made easier to see and use, and
+everybody can try it in the browser before installing it.
+
+### Added
+- **Easier to see and use**, in **Settings** under **Appearance**, for each device: four sizes of text and buttons, high contrast for every
+  theme, less motion, and a wide frame around what is selected. At first, Veil follows the settings of the device.
+- **A demo on the web:** [the real pages of Veil](https://lkotlarenko.github.io/Veil/) with Text, Cards, Kana, Math and the themes, and a page with the
+  right download for your computer. Nothing you type there leaves your browser.
+- **Guides:** [how to use every tool](docs/USER_GUIDE.md), and [how to help with testing](docs/TESTER_GUIDE.md).
+
+### Changed
+- All pages of the tools have the same width, headings and spaces. Short learning cards are shown larger, and the question stays where it is when the
+  answer appears.
+- With large text or a very small phone, the menu shows fewer tools instead of breaking their names. The homepage always has all of them.
+- Screen readers hear every message, and find a main heading on every page.
+
+### Fixed
+- An address that does not exist showed an empty page. Now it says so and leads back.
+- A fault inside a page could show its technical text. Now it says in plain words what to do.
+- The styles of the Gallery changed the pages of other tools after it was opened once.
+- On phones, the video editor was a little wider than the screen.
+
 ## 0.23.0 — Addons by others
 
 Veil can be extended now. With your permission, it installs addons by other people, and keeps them locked in. Nothing

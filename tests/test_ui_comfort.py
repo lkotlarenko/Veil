@@ -26,6 +26,7 @@ def choose(page: Any, group: str, name: str) -> None:
 def test_text_and_buttons_grow_together_and_stay_so(open_page: OpenPage) -> None:
     page = open_page(APPEARANCE)
     button = page.get_by_role("button", name="Make your own theme")
+    expect(button).to_be_visible()
     before = button.bounding_box()["height"]
     choose(page, "Size of text and buttons", "Largest")
     assert button.bounding_box()["height"] == pytest.approx(before * 1.5, abs=1)

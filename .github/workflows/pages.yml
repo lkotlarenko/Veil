@@ -1,0 +1,75 @@
+# The website: a demo of Veil in the browser, and the downloads. It is always built from the newest
+# published release, so that it never shows what nobody can download yet. release.yml starts it.
+name: Website
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      ready: ${{ steps.look.outputs.ready }}
+    steps:
+      - name: Look for the newest release and GitHub Pages
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          stop() { echo "::notice::$1"; echo "ready=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/release.json"
+          tag=$(jq -r .tag_name "$RUNNER_TEMP/release.json")
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::The newest release has a strange name."; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/contents/scripts/build_site.py?ref=$tag" --silent 2> /dev/null \
+            || stop "Release $tag has no website yet. The website starts with the first release that has one."
+          gh api "repos/$GITHUB_REPOSITORY/pages" --silent 2> /dev/null \
+            || stop "GitHub Pages is switched off. Choose Settings, Pages, Source: GitHub Actions. Then start this again."
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.look.outputs.ready == 'true'
+        with:
+          ref: refs/tags/${{ steps.look.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: steps.look.outputs.ready == 'true'
+        with:
+          python-version: "3.14"
+      - name: Build the website
+        if: steps.look.outputs.ready == 'true'
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r requirements.txt
+          python scripts/build_site.py "$RUNNER_TEMP/site" --release "$RUNNER_TEMP/release.json"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: steps.look.outputs.ready == 'true'
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    name: Publish
+    needs: build
+    if: needs.build.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: publish

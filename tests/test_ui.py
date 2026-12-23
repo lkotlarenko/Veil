@@ -935,3 +935,14 @@ def test_unknown_gamepads_get_a_picture_of_the_button(open_page: OpenPage) -> No
         " return ['Xbox 360 (045e)', 'DualSense Wireless (054c)', 'Some Pad (1234)'].map(padFamily); }"
     )
     assert names == ["xbox", "playstation", "generic"]
+
+
+def test_a_fault_of_the_program_is_never_shown_as_code(open_page: OpenPage) -> None:
+    page = open_page("#/", expect="Failed to load resource")
+    page.route("**/addons/text/index.js*", lambda route: route.abort())
+    page.evaluate("location.hash = '#/text'")
+    main = page.locator("main")
+    expect(main).to_contain_text("This page could not be opened")
+    expect(main).to_contain_text("Something went wrong. Please try again.")
+    page.unroute("**/addons/text/index.js*")
+    page.get_by_role("button", name="Try again").click()

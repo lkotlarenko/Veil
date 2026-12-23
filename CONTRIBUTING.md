@@ -17,7 +17,8 @@ pip install --require-hashes -r requirements-dev.txt
 On Windows, activate with `.venv\Scripts\activate`.
 
 To start your working copy, use `python scripts/start.py`. To add an addon, read
-[How to add an addon](ARCHITECTURE.md#how-to-add-an-addon).
+[How to add an addon](ARCHITECTURE.md#how-to-add-an-addon). You can also help without writing code: see
+[Help with testing](docs/TESTER_GUIDE.md).
 
 ## Check your change
 
@@ -35,6 +36,13 @@ The tests in a real browser are skipped until you install one:
 ```bash
 pip install --require-hashes -r requirements-ui.txt
 playwright install --only-shell chromium
+```
+
+To see the [website](ARCHITECTURE.md#the-website) with your change, build it and open it through any web server:
+
+```bash
+python scripts/build_site.py dist/site
+python -m http.server --directory dist/site --bind 127.0.0.1 8000
 ```
 
 To build an installer, use a separate environment with `requirements-build.txt`:

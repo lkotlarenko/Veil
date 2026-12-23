@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Live news from Veil. Only connected while the page is visible.
 
-import { api } from './api.js';
+import { api, isAlone } from './api.js';
 
 /**
  * @typedef {{ id: string, addon: string, kind: string, title: string, state: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled',
@@ -58,7 +58,7 @@ async function loadJobs() {
 }
 
 function connect() {
-  if (source || document.hidden) return;
+  if (source || document.hidden || isAlone()) return;
   source = new EventSource('/api/events');
   source.addEventListener('hello', event => { 
     const { complete, port } = JSON.parse(event.data);

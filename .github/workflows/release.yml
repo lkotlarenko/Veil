@@ -186,3 +186,17 @@ jobs:
           if [ "$highest" = "$GITHUB_REF_NAME" ]; then latest=true; fi
           gh release create "$GITHUB_REF_NAME" files/* --verify-tag --latest="$latest" \
             --title "Veil $GITHUB_REF_NAME" --notes-file notes/notes.md
+
+  # The website shows what the newest release can do, so it is built again now. See pages.yml.
+  website:
+    name: Renew the website
+    if: github.ref_type == 'tag'
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}

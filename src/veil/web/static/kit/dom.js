@@ -74,7 +74,7 @@ export function button(options) {
   }, name && icon(name), !iconOnly && label);
 }
 
-/** @param {unknown} problem */
+/** What went wrong, in words for people. Faults of the program, such as a TypeError, have no such words. @param {unknown} problem */
 export function explain(problem) {
-  return problem instanceof Error ? problem.message : 'Something went wrong. Please try again.';
+  return problem instanceof Error && problem.name === 'Error' ? problem.message : 'Something went wrong. Please try again.';
 }

@@ -43,7 +43,9 @@ def test_token_is_read_only_by_default(workflow: str) -> None:
 # Every permission to write, by file and job. Everything else is read-only.
 MAY_WRITE = {
     ("codeql.yml", "analyze"): {"security-events"},
+    ("pages.yml", "deploy"): {"pages", "id-token"},
     ("release.yml", "publish"): {"contents", "id-token", "attestations"},
+    ("release.yml", "website"): {"actions"},
     ("ytdlp-manifest.yml", "publish"): {"contents", "id-token", "attestations"},
 }
 
@@ -89,8 +91,18 @@ def test_the_job_that_publishes_runs_no_code_of_the_repository(file: str) -> Non
     assert re.search(r"needs: \[.*\bverify\]", publish), "only what was checked is published"
 
 
+def test_the_jobs_that_renew_the_website_run_no_code_of_the_repository() -> None:
+    """What is published comes from the tag of a release, which nobody can change."""
+    for text in (job("pages.yml", "deploy"), job("release.yml", "website")):
+        assert "actions/checkout@" not in text
+        assert not re.search(r"\b(python|pip|npm|scripts/)", text)
+    assert "ref: refs/tags/${{ steps.look.outputs.tag }}" in job("pages.yml", "build")
+    pages = next(path for path in WORKFLOWS if path.name == "pages.yml").read_text("utf-8")
+    assert "\non:\n  workflow_dispatch:\n\n" in pages
+
+
 def test_releases_only_come_from_tags() -> None:
-    for name in ("manifest", "sign", "verify", "publish"):
+    for name in ("manifest", "sign", "verify", "publish", "website"):
         assert "    if: github.ref_type == 'tag'\n" in job("release.yml", name)
 
 

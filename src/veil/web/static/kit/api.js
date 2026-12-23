@@ -17,11 +17,14 @@ export class VeilError extends Error {
   }
 }
 
-/** The page of an addon by others cannot reach Veil itself. There, the page around it does this. @type {((path: string, data?: Record<string, unknown>) => Promise<any>) | null} */
+/** The page of an addon by others cannot reach Veil itself, and the demo has none. There, something else answers. @type {((path: string, data?: Record<string, unknown>) => Promise<any>) | null} */
 let instead = null;
 
 /** @param {NonNullable<typeof instead>} ask */
 export function askThrough(ask) { instead = ask; }
+
+/** Whether something else answers for Veil, so that there is no connection to it. */
+export const isAlone = () => !!instead;
 
 /** @param {string} token */
 export function setCsrf(token) { csrf = token; }
@@ -106,6 +109,7 @@ const SILENCE = 20000; // Milliseconds without any news until a connection count
  * @returns {Promise<any>}
  */
 export async function upload(path, file, progress, signal) {
+  if (instead) return instead(path, {});
   const attempt = () => new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     let timer = 0;
@@ -139,4 +143,4 @@ export async function upload(path, file, progress, signal) {
  * @param {Record<string, unknown>} [data]
  * @returns {Promise<any>}
  */
-export function apiWithoutLogin(path, data) { return send(path, data); }
+export function apiWithoutLogin(path, data) { return instead ? instead(path, data) : send(path, data); }

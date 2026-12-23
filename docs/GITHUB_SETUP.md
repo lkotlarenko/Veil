@@ -38,6 +38,14 @@ under `.github/` and are checked by `tests/test_workflow_security.py`.
 - Workflow permissions: read repository contents only.
 - Do not allow Actions to create or approve pull requests.
 
+## Website
+
+**Settings → Pages → Source:** GitHub Actions. This one click switches the website on. Afterwards, open **Actions → Website → Run workflow** once.
+From then on, every release renews it by itself. While Pages is off, the workflow only says so and changes nothing.
+
+- **Settings → Environments → `github-pages`:** only the branch `main` may publish. GitHub sets this up by itself.
+- **About:** choose **Use your GitHub Pages website**.
+
 ## Security
 
 **Settings → Advanced Security**

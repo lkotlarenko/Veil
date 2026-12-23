@@ -105,6 +105,8 @@ protection rules**. GitHub offers no command for that.
    gh attestation verify FILE --repo lkotlarenko/Veil
    ```
 
+The workflow then renews the [website](GITHUB_SETUP.md#website), if GitHub Pages is on.
+
 If something fails, fix it and use the next version number.
 
 ## Review a new yt-dlp

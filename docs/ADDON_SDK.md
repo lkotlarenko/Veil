@@ -256,7 +256,12 @@ These pairs always have enough contrast, in every theme: `--text` and `--text-so
 Often no style is needed at all. Useful classes are `stack` (below each other), `row` (side by side), `fill` (children as wide as the page), `tool`
 (a centred page), `card`, `grow`, `cut` (one line, cut off with dots), `soft`, `small`, `list`, `chips` and `progress`.
 
-Pages have to work from 320 pixels upwards.
+Pages have to work from 320 pixels upwards, and with text of 150 %. People can choose that, just like high contrast and less motion, and your page gets
+these choices by itself:
+
+- Measure in `rem` or with the tokens, never in pixels. Then everything grows together.
+- Ask for the room of an element with a container query instead of the width of the window. It knows the size of the text.
+- Put animations under `:root:not([data-motion="less"])`. Do not use `prefers-reduced-motion`, because the choice in Veil may differ from that of the device.
 
 ## Touch, mouse, keyboard and gamepad
 

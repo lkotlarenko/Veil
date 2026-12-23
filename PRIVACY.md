@@ -47,7 +47,7 @@ from it. The owner password is only used by your own copy of Veil.
 
 ## What stays in your browser
 
-Theme, blur, volume, the look of subtitles and similar choices for this device, and which sources you used
+Theme, size of text, contrast, motion, blur, volume, the look of subtitles and similar choices for this device, and which sources you used
 last. Clear the site's data to remove them. The Editor remembers your open pictures, videos and edits
 until you close the tab, so that loading the page again loses nothing.
 
@@ -80,6 +80,9 @@ If you allow addons by other people, Veil contacts a repository when you add it,
 address. An addon can contact the servers that you confirmed, or every public one if it says so before you install it. They get
 what it sends, which can be anything that you type into it or hand to it. The requests come from Veil, without cookies or details of your
 browser. Veil never looks for updates of addons by itself.
+
+If you visit [the website with the demo](https://lkotlarenko.github.io/Veil/), GitHub sees your IP address like for any page there. The website sets no cookies,
+counts nobody and loads nothing from other sites. What you do in the demo stays in the storage of your browser.
 
 If you set up FFmpeg, yt-dlp or Deno, Veil downloads it from GitHub, PyPI or
 ffmpeg.martin-riedl.de. That server sees your IP address and which program you fetch.

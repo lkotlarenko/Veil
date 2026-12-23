@@ -7,7 +7,7 @@ want the details. The settings have four parts:
 |---|---|
 | **Program** | Start at login, the icon next to the clock, the port, updates, uninstall |
 | **Addons** | Switch each addon on or off, its own settings, and helper programs |
-| **Appearance** | Themes, your own themes, and choices for this device |
+| **Appearance** | Size of text, contrast, motion, themes, your own themes, and other choices for this device |
 | **Security** | Devices in your network, logged-in devices, password, certificate |
 
 An addon that is off has no page, answers nothing and does no work. Its tasks end, and its data stays. While Drop is

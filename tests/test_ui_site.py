@@ -1,0 +1,286 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The website, served from a folder like GitHub Pages does: the demo without a program, and the downloads."""
+
+from __future__ import annotations
+
+import functools
+import json
+import re
+import threading
+from collections.abc import Callable, Iterator
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+import build_site
+import pytest
+
+from tests.browser import CHECK_DESIGN, FAKE_PAD, Pad, playwright  # type: ignore[attr-defined]
+from tests.test_ui_screens import CHECK_STRUCTURE
+from veil.addons.cards import fsrs
+from veil.app import ADDONS
+
+expect = playwright.expect
+VERSION = "9.8.7"
+RELEASE = {
+    "tag_name": f"v{VERSION}",
+    "assets": [{"name": f"Veil-{VERSION}-{end}", "size": 48_300_000} for *_, end in build_site.SYSTEMS],
+}
+AWAY = [addon.name for addon in ADDONS if addon.id not in build_site.LIVE]
+Open = Callable[..., Any]
+
+
+class Pages(SimpleHTTPRequestHandler):
+    """Answers like GitHub Pages: files, folders with an index.html, and 404.html for everything else."""
+
+    def guess_type(self, path: Any) -> str:
+        return {".js": "text/javascript", ".webmanifest": "application/manifest+json"}.get(Path(path).suffix) or super().guess_type(path)  # fmt: skip
+
+    def send_error(self, code: int, message: str | None = None, explain: str | None = None) -> None:
+        body = (Path(self.directory) / "Veil" / "404.html").read_bytes()
+        self.send_response(code)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format: str, *args: Any) -> None:
+        return
+
+
+@pytest.fixture(scope="module")
+def site(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
+    folder = tmp_path_factory.mktemp("site")
+    build_site.build(folder / "Veil", build_site.read_release(RELEASE))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Pages, directory=str(folder)))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_port}/Veil/"
+    server.shutdown()
+    server.server_close()
+    thread.join()
+
+
+@pytest.fixture
+def visit(chromium: Any, site: str) -> Iterator[Open]:
+    """Open pages of the website. Any message, any missing file and any other address fails the test."""
+    contexts: list[Any] = []
+    problems: list[str] = []
+
+    def start(place: str = "", *, missing: bool = False, **options: Any) -> Any:
+        context = chromium.new_context(
+            **{"viewport": {"width": 1280, "height": 800}, "reduced_motion": "reduce", **options}
+        )
+        contexts.append(context)
+        context.set_default_timeout(8000)
+        page = context.new_page()
+
+        def said(item: Any) -> None:
+            if item.type in {"error", "warning"} and not missing:
+                problems.append(item.text)
+
+        def answered(response: Any) -> None:
+            address = response.url
+            if not address.startswith((site, "blob:", "data:")):
+                problems.append(f"other address: {address}")
+            elif response.status >= 400 and not missing:
+                problems.append(f"{response.status}: {address}")
+
+        page.on("console", said)
+        page.on("pageerror", lambda error: problems.append(str(error)))
+        page.on("response", answered)
+        page.goto(site + place)
+        return page
+
+    yield start
+    for context in contexts:
+        context.close()
+    assert not problems, "\n".join(problems)
+
+
+def test_every_tool_is_shown_and_those_that_need_the_program_say_so(visit: Open, site: str) -> None:
+    page = visit()
+    expect(page.locator(".addon-card")).to_have_count(len(ADDONS))
+    away = page.locator(".addon-card.away")
+    expect(away).to_have_count(len(AWAY))
+    for name in AWAY:
+        card = away.filter(has=page.locator(".name", has_text=re.compile(f"^{name}$")))
+        expect(card.locator(".badge")).to_have_text("Desktop app")
+        assert card.evaluate("card => card.href") == f"{site}download/"
+    first = page.locator(".group").first
+    expect(first.locator(".addon-card:not(.away)")).to_have_count(len(build_site.LIVE))
+    away.first.click()
+    expect(page.get_by_role("heading", level=1)).to_have_text("Your own toolbox, on your own computer")
+
+
+def test_the_address_of_a_tool_that_needs_the_program_leads_to_the_downloads(visit: Open, site: str) -> None:
+    page = visit("#/gallery")
+    page.wait_for_url(f"{site}download/")
+    page = visit("#/nonsense")
+    expect(page.get_by_role("heading", name="There is nothing at this address")).to_be_visible()
+
+
+def test_text_works(visit: Open) -> None:
+    page = visit("#/text")
+    page.locator("main textarea").first.fill("a\u200bb")
+    page.get_by_role("button", name="Clean the text").click()
+    expect(page.locator("main")).to_contain_text("1")
+
+
+def test_math_calculates_and_remembers(visit: Open) -> None:
+    page = visit("#/math/calculator")
+    field = page.locator("main input").first
+    field.fill("12*4")
+    field.press("Enter")
+    history = page.locator("main").get_by_text("12*4").or_(page.locator("main").get_by_text("12 × 4"))
+    expect(history.first).to_be_visible()
+    expect(page.locator("main")).to_contain_text("48")
+    page.reload()
+    expect(history.first).to_be_visible()
+
+
+def test_kana_shows_its_characters_and_keeps_the_progress(visit: Open, site: str) -> None:
+    page = visit("#/kana")
+    expect(page.locator("main h1")).to_have_text("Kana")
+    ask = """async ([path, data]) => { const { api } = await import('./kit/api.js'); return api(path, data); }"""
+    right = {"answers": [{"id": "h-a", "skill": "read", "right": True}]}
+    state = page.evaluate(ask, ["/api/addons/kana/answer", right])
+    assert state["progress"]["h-a"]["score"] == 0.35 and state["weakest"] == ["h-a"]
+    page.reload()
+    again = page.evaluate(ask, ["/api/addons/kana/state", None])
+    assert again == state
+
+
+def test_learning_with_cards_works_without_a_program(visit: Open) -> None:
+    page = visit("#/cards")
+    main = page.locator("main")
+    expect(main).to_contain_text("Capitals")
+    main.get_by_role("button", name=re.compile("^Learn Capitals")).click()
+    expect(main).to_contain_text("Portugal")
+    page.keyboard.press("Space")
+    expect(main).to_contain_text("Lisbon")
+    page.keyboard.press("4")
+    expect(main).to_contain_text("Norway")
+    page.keyboard.press("u")
+    expect(main).to_contain_text("Portugal")
+
+
+def test_the_demo_plans_cards_like_the_program(visit: Open) -> None:
+    """The formulas exist twice, in Python and for the demo."""
+    page = visit("#/cards")
+    ratings = [3, 3, 4, 2, 1, 3, 3]
+    found = page.evaluate(
+        """async ratings => {
+          const { plan } = await import('./demo/schedule.js');
+          let card = { state: 2, due: 0, step: 0, days: 0, memory: null, last: null, reps: 0, lapses: 0 };
+          let now = Date.UTC(2026, 0, 5, 12) / 1000;
+          return ratings.map(rating => { card = plan(card, rating, now); card.state = 2; now += 86400 * 6; return [card.memory.s, card.memory.d, card.days]; });
+        }""",
+        ratings,
+    )
+    memory = None
+    for rating, (stability, difficulty, days) in zip(ratings, found, strict=True):
+        memory = fsrs.first(rating) if memory is None else fsrs.after(memory, rating, 6)
+        assert (stability, difficulty) == pytest.approx((memory.stability, memory.difficulty))
+        assert days == (0 if rating == fsrs.AGAIN else fsrs.interval(memory.stability, 0.9))
+
+
+def test_a_new_card_is_shown_found_and_counted(visit: Open) -> None:
+    page = visit("#/cards/add/1")
+    page.get_by_role("textbox", name="Front").fill("Peru")
+    page.get_by_role("textbox", name="Back").fill("**Lima**")
+    expect(page.get_by_role("region", name="Preview").locator("b")).to_have_text("Lima")
+    page.get_by_role("button", name="Add", exact=True).or_(page.get_by_role("button", name="Add card")).first.click()  # fmt: skip
+    expect(page.locator("[role=status]", has_text="1 card added.")).to_be_visible()
+    page.goto(page.url.split("#")[0] + "#/cards/browse")
+    page.get_by_label("Search in all cards").fill("peru")
+    expect(page.locator(".cd-item")).to_have_count(1)
+    page.goto(page.url.split("#")[0] + "#/cards/stats")
+    expect(page.locator("main")).to_contain_text("Cards")
+
+
+def test_what_needs_the_program_is_explained(visit: Open) -> None:
+    page = visit("#/settings/security")
+    expect(page.locator("main")).to_contain_text("This is part of the desktop app")
+    page = visit("#/cards")
+    page.get_by_role("button", name="Import", exact=True).click()
+    package = {"name": "words.apkg", "mimeType": "application/zip", "buffer": b"PK"}
+    page.locator("dialog input[type=file]").set_input_files(package)
+    expect(page.locator("dialog")).to_contain_text("This works in the desktop app")
+
+
+def test_own_themes_can_be_made_and_stay(visit: Open) -> None:
+    page = visit("#/settings/appearance")
+    page.get_by_role("button", name="Make your own theme").click()
+    page.get_by_role("textbox", name="Name").fill("Mine")
+    page.get_by_role("button", name="Save", exact=True).or_(page.get_by_role("button", name="Save theme")).first.click()  # fmt: skip
+    expect(page.get_by_role("button", name="Change Mine")).to_be_visible()
+    page.reload()
+    expect(page.get_by_role("button", name="Change Mine")).to_be_visible()
+
+
+def test_the_demo_works_with_a_gamepad(visit: Open) -> None:
+    page = visit()
+    page.evaluate(FAKE_PAD)
+    page.evaluate("dispatchEvent(new Event('gamepadconnected'))")
+    pad = Pad(page)
+    pad.press("DOWN")
+    pad.go_to("Math")
+    pad.press("A")
+    expect(page.locator("main h1")).to_have_text("Math")
+
+
+AGENTS = {
+    "Windows": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "windows-x64-setup.exe"),
+    "Mac": ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", "macos-arm64.dmg"),
+    "Linux": ("Mozilla/5.0 (X11; Linux x86_64)", "linux-x64.deb"),
+}
+
+
+@pytest.mark.parametrize("name", AGENTS)
+def test_the_download_fits_the_computer(visit: Open, name: str) -> None:
+    agent, end = AGENTS[name]
+    page = visit("download/", user_agent=agent)
+    # Chromium also says which system it really runs on. Other browsers do not.
+    page.context.add_init_script("Object.defineProperty(navigator, 'userAgentData', { value: undefined })")
+    page.reload()
+    button = page.locator("#best a")
+    expect(button).to_have_text(f"Download for {name}")
+    file = f"{build_site.REPOSITORY}/releases/download/v{VERSION}/Veil-{VERSION}-{end}"
+    assert button.get_attribute("href") == file
+
+
+def test_a_phone_is_not_offered_a_program_that_it_cannot_open(visit: Open) -> None:
+    page = visit("download/", user_agent="Mozilla/5.0 (Linux; Android 15; Pixel 9)")
+    expect(page.locator("#other")).to_contain_text("Veil runs on a computer")
+    expect(page.locator("#best")).to_be_hidden()
+
+
+def test_the_downloads_are_there_without_scripts(visit: Open) -> None:
+    page = visit("download/", java_script_enabled=False)
+    expect(page.locator(".downloads a")).to_have_count(len(build_site.SYSTEMS))
+
+
+def test_an_unknown_address_has_a_way_back(visit: Open) -> None:
+    page = visit("nothing/here", missing=True)
+    page.get_by_role("link", name="Go to the demo").click()
+    expect(page.locator(".addon-card").first).to_be_visible()
+
+
+@pytest.mark.parametrize("place", ["", "#/cards", "#/math", "#/kana", "#/settings/security", "download/"])
+@pytest.mark.parametrize("theme", ["light", "dark"])
+@pytest.mark.parametrize("width", [320, 390, 1024, 1366, 1920])
+def test_every_page_fits_and_can_be_read(visit: Open, place: str, theme: str, width: int) -> None:
+    page = visit(place, viewport={"width": width, "height": 800}, color_scheme=theme)
+    expect(page.locator("main h1")).to_be_visible()
+    expect(page.locator("main h1")).not_to_have_text("This page could not be opened")
+    page.wait_for_load_state("networkidle")
+    assert page.evaluate(CHECK_DESIGN) == []
+    if not place.startswith("download"):
+        assert page.evaluate(CHECK_STRUCTURE) == []
+
+
+def test_the_demo_describes_the_addons_like_the_program(site: str) -> None:
+    described = json.dumps(build_site.demo_addons())
+    assert all(addon.description in json.loads(described)["all"][at]["description"] for at, addon in enumerate(ADDONS))  # fmt: skip

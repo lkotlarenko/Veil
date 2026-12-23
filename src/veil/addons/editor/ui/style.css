@@ -63,10 +63,10 @@
   .ed-handle::before { content: ""; width: var(--space-1); height: var(--space-5); border-radius: var(--radius-round); background: var(--on-accent); }
   .ed-handle.from { translate: -100% 0; border-radius: var(--radius-1) 0 0 var(--radius-1); }
   .ed-handle.to { border-radius: 0 var(--radius-1) var(--radius-1) 0; }
-  /* The place to touch is wider than what is seen. */
+  /* The place to touch is wider than what is seen, but never wider than the edge of a phone. */
   .ed-handle::after { content: ""; position: absolute; inset-block: 0; width: var(--tap); }
-  .ed-handle.from::after { right: 0; }
-  .ed-handle.to::after { left: 0; }
+  .ed-handle.from::after { left: calc(-1 * min(var(--space-4), 4.5vw)); }
+  .ed-handle.to::after { right: calc(-1 * min(var(--space-4), 4.5vw)); }
   .ed-head-mark { width: var(--tap); translate: -50% 0; pointer-events: none; }
   .ed-head-mark::before { content: ""; position: absolute; inset-block: calc(var(--space-1) * -1); left: 50%; width: var(--space-1); translate: -50% 0; border-radius: var(--radius-round); background: var(--stage-text); outline: var(--hairline) solid var(--stage); }
   .ed-parts { display: flex; gap: var(--space-2); padding: var(--space-1); overflow-x: auto; overscroll-behavior-x: contain; position: relative; }

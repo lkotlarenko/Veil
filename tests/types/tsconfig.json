@@ -10,7 +10,8 @@
     "strict": true,
     "noEmit": true,
     "noUnusedLocals": true,
-    "noImplicitReturns": true
+    "noImplicitReturns": true,
+    "rootDirs": ["../../src/veil/web/static", "../../docs/site"]
   },
-  "include": ["../../src/veil/web/static/**/*.js", "../../src/veil/addons/*/ui/**/*.js", "../../src/veil/addons/*/host/**/*.js", "../../src/veil/core/**/*.js", "deno.d.ts"]
+  "include": ["../../src/veil/web/static/**/*.js", "../../src/veil/addons/*/ui/**/*.js", "../../src/veil/addons/*/host/**/*.js", "../../src/veil/core/**/*.js", "../../docs/site/**/*.js", "deno.d.ts"]
 }

@@ -31,6 +31,8 @@
   .cd-bar { display: flex; align-items: center; gap: var(--space-1); }
   .cd-face { min-width: 0; }
   .cd-card { overflow-wrap: anywhere; }
+  /* The question stays where it is when the answer appears below. */
+  .cd-study .cd-card { min-height: min(40dvh, 20rem); padding-block: min(var(--space-7), 6dvh); }
   .cd-turned { animation: cd-turn var(--calm) ease-out; }
   @keyframes cd-turn { from { opacity: 0; transform: translateY(var(--space-3)); } }
   .cd-answers { width: 100%; max-width: var(--reading); margin-inline: auto; position: sticky; bottom: calc(var(--bar) + var(--safe-bottom)); padding-block: var(--space-2); background: var(--surface); }
@@ -39,6 +41,7 @@
   .cd-rate { flex-direction: column; gap: 0; min-height: calc(var(--tap) + var(--space-3)); padding-inline: var(--space-1); }
 
   .cd-content { font-size: var(--text-large); text-align: center; }
+  .cd-content.cd-short { font-size: calc(var(--text-title) * 1.25); }
   .cd-content > * + div, .cd-content > * + p { margin-top: var(--space-2); }
   .cd-content img { display: inline-block; max-width: 100%; max-height: 60dvh; height: auto; border-radius: var(--radius-1); vertical-align: middle; }
   .cd-content hr, .cd-between { width: 100%; margin: var(--space-4) 0; border: 0; border-top: var(--hairline) solid var(--line); scroll-margin-bottom: calc(var(--space-7) * 3); }

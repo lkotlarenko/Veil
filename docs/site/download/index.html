@@ -1,0 +1,81 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+     SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="$policy">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Veil is a free toolbox for your own computer: pictures, comics, cards, videos and more. No account, no cloud, no tracking.">
+<title>Get Veil</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="site.css">
+<script type="module" src="download.js"></script>
+</head>
+<body>
+<a class="button primary skip" href="#main">Skip to the page</a>
+<header class="top"><a class="brand" href="../"><img src="../favicon.svg" alt="" width="32" height="32">Veil</a>
+<nav aria-label="Main"><a class="button" href="../">Try the demo</a> <a class="button quiet" href="$repository">Source code</a></nav></header>
+<main id="main" tabindex="-1">
+<section class="hero">
+<div class="stack">
+<h1>Your own toolbox, on your own computer</h1>
+<p class="lead">Pictures, comics, learning cards, video tools and more. Open them on every device at home, by touch, mouse, keyboard or gamepad.</p>
+<p class="soft">Free and open source. No account, no cloud, no tracking.</p>
+<div class="row" id="best" hidden><a class="button primary big" href="$latest"></a></div>
+<p class="soft small" id="other" hidden></p>
+<p><a href="#downloads">All downloads</a></p>
+</div>
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/home-dark.png"><img class="shot" src="../images/home-light.png" alt="The start page of Veil with its tools" width="1680" height="1728"></picture>
+</section>
+
+<section aria-labelledby="why"><h2 id="why">Why Veil</h2>
+<ul class="points">
+<li class="card"><h3>Private from the start</h3><p>Only your computer can connect until you allow your Wi-Fi. Veil has no account and collects nothing about you. Your files stay in your folders.</p></li>
+<li class="card"><h3>On every device at home</h3><p>Scan a code with your phone or tablet, or type a short one on your TV. The connection is encrypted, and those devices need no app.</p></li>
+<li class="card"><h3>From the desk to the sofa</h3><p>Everything works with a gamepad alone, including typing. Large text, high contrast and less motion are one click away.</p></li>
+<li class="card"><h3>Light</h3><p>Veil uses no processor time while you do nothing, and about 50 MB of memory. Tools that you do not need can be switched off.</p></li>
+</ul></section>
+
+<section aria-labelledby="tools"><h2 id="tools">The tools</h2>
+<ul class="tools">
+$tools
+</ul></section>
+
+<section aria-labelledby="look"><h2 id="look">A look inside</h2>
+<div class="shots">
+$shots
+</div></section>
+
+<section aria-labelledby="downloads"><h2 id="downloads">Downloads</h2>
+<p class="soft">$version Everything Veil needs to run is included. Extra helpers, such as FFmpeg for videos, are set up inside Veil with one click.</p>
+<ul class="downloads">
+$downloads
+</ul>
+<p class="soft small">Veil is new and has no paid signature from Microsoft or Apple yet, so your system asks once. <strong>Windows:</strong> choose <strong>More info</strong>, then <strong>Run anyway</strong>. <strong>Mac:</strong> open Veil once, then choose <strong>Open Anyway</strong> under <strong>System Settings</strong>, <strong>Privacy &amp; Security</strong>. Only do this for a file from this page.</p>
+</section>
+
+<section aria-labelledby="start"><h2 id="start">Start in three steps</h2>
+<ol class="steps">
+<li class="card"><h3>Open the file</h3><p>Windows: follow the steps. Mac: drag Veil into Applications. Linux: open the .deb file, or allow the AppImage to run and open it.</p></li>
+<li class="card"><h3>Choose a password</h3><p>Veil opens in your browser. The password protects your tools from others in your network.</p></li>
+<li class="card"><h3>Connect your phone</h3><p>Press <strong>Connect a phone</strong> on the homepage and scan the code. The first time, the browser of the phone shows a warning. Veil explains the few steps that remove it.</p></li>
+</ol></section>
+
+<section aria-labelledby="check"><h2 id="check">Check a download</h2>
+<p>This is optional and for people who want to be sure. Each release has a list of checksums, and GitHub signs where every file was built.</p>
+<details class="card"><summary>Compare the checksum</summary>
+<p>Open <a href="$sums">SHA256SUMS.txt</a> of the release. Then let your system work out the checksum of the file and compare the two.</p>
+<p>Windows, in PowerShell:</p><pre><code>Get-FileHash .\$windows</code></pre>
+<p>Mac and Linux:</p><pre><code>shasum -a 256 $linux</code></pre></details>
+<details class="card"><summary>Check where it was built</summary>
+<p>With the command-line tool of GitHub:</p><pre><code>gh attestation verify $linux --repo lkotlarenko/Veil</code></pre>
+<p>It says that the file was built from the public source code. <a href="$repository/blob/main/docs/SIGNING_AND_RELEASES.md">How releases are made and signed</a>.</p></details>
+</section>
+</main>
+<footer><p class="soft small">Veil is free software under the AGPL, version 3 or later. <a href="$repository/blob/main/PRIVACY.md">Privacy</a> <a href="$repository/blob/main/SECURITY.md">Security</a> <a href="$repository/blob/main/THIRD_PARTY_NOTICES.md">Licences</a> <a href="$repository/issues">Report a problem</a></p>
+<p class="soft small">This website sets no cookies and loads nothing from other sites. It is served by GitHub.</p></footer>
+</body>
+</html>
