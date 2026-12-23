@@ -133,7 +133,8 @@ def parse(data: bytes, ending: str) -> list[Cue]:
     """Return the subtitles of a file in their order."""
     if len(data) > MAX_SIZE:
         raise Problem(f"A subtitle file can have up to {MAX_SIZE // 1024**2} MB.")
-    lines = re.split(r"\r\n|\r|\n", decode(data))
+    # Some programs write a line end of Windows as if it was only half of one, which doubles the first sign.
+    lines = re.split(r"\r{0,2}\n|\r", decode(data))
     found = _events(lines) if ending.lower() in {".ass", ".ssa"} else _blocks(lines)
     cues = []
     for cue in found:

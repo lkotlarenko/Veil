@@ -18,7 +18,7 @@ from tests.browser import (  # type: ignore[attr-defined]
     playwright,
 )
 from tests.files import picture
-from tests.helpers import Answer, FakeWeb
+from tests.helpers import Answer, FakeWeb, wait_for
 from tests.tools import film, needs_tools, use_tools
 from veil.app import Application
 
@@ -261,6 +261,36 @@ def test_videos_get_a_picture(open_page: OpenPage, media: Path, filled: Applicat
     page = open_page("#/gallery", **DESKTOP)
     page.get_by_role("searchbox").fill("trip film")
     expect(page.get_by_role("button", name="trip film.mp4").locator("img.ready")).to_be_visible()
+
+
+def test_a_late_answer_does_not_change_the_list_behind_an_open_picture(
+    open_page: OpenPage, media: Path
+) -> None:
+    page = open_page("#/gallery")
+    page.get_by_role("searchbox").fill("trip one")
+    expect(page.get_by_text("1 file", exact=True)).to_be_visible()
+    expect(page.locator(".tile.loaded")).to_have_count(1)
+    held: list[Any] = []
+    page.route("**/api/addons/gallery/browse*", held.append)
+    page.get_by_role("searchbox").press("Enter")
+    wait_for(lambda: page.evaluate("1") and held)
+    press(page, "trip one.png")
+    expect(page.locator(".stage img")).to_be_visible()
+    press(page, "Details")
+    panel = page.get_by_role("complementary", name="Details")
+    expect(panel.get_by_text("80 × 40")).to_be_visible()
+    with page.expect_response("**/api/addons/gallery/browse*"):
+        held[0].continue_()
+    page.unroute("**/api/addons/gallery/browse*")
+    page.wait_for_timeout(300)
+    panel.get_by_role("button", name="Rename").click()
+    dialog(page).get_by_label("New name").fill("trip five")
+    dialog(page).get_by_role("button", name="Rename").click()
+    expect(page.locator(".stage-bar.top p")).to_have_text("trip five.png")
+    # What has arrived meanwhile is shown as soon as the picture is closed.
+    with page.expect_response("**/api/addons/gallery/browse*"):
+        page.keyboard.press("Escape")
+        page.keyboard.press("Escape")
 
 
 def test_an_album_is_made_with_a_gamepad(open_page: OpenPage, media: Path) -> None:

@@ -130,6 +130,11 @@ def test_eight_megabytes_take_only_a_moment() -> None:
     assert time.perf_counter() - started < 20
 
 
+def test_line_ends_that_a_program_doubled_are_no_empty_lines() -> None:
+    doubled = SRT.replace("\r\n", "\r\r\n").encode()
+    assert parse(doubled, ".srt") == parse(SRT.encode(), ".srt")
+
+
 # --- Next to a video ---
 
 
@@ -154,7 +159,7 @@ def test_files_with_the_same_name_belong_to_a_video(browser: Browser, films: tup
     folder, ref = films
     for name in ("clip.srt", "clip.pt-BR.vtt", "CLIP.en.forced.SRT", "clip2.srt", "clips.srt", "clip.txt", "other.srt",
                  "clip.mp4.html"):  # fmt: skip
-        (folder / name).write_text(SRT)
+        (folder / name).write_bytes(SRT.encode())
     (folder / "clip.de.srt").mkdir()
     tracks = browser.get(f"/api/subtitles?ref={ref}").json["tracks"]
     assert [(track["label"], track["type"]) for track in tracks] == [

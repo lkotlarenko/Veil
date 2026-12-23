@@ -34,6 +34,8 @@ export default function start(host) {
   let found = 0;
   let refreshed = 0;
   let viewing = false;
+  /** A new list has to wait until the picture is closed. */
+  let late = false;
   let problem = '';
   /** The selected files, or null while files are opened as usual. @type {Map<number, GalleryItem> | null} */
   let selected = null;
@@ -92,7 +94,7 @@ export default function start(host) {
     changed: (from, to) => grid.refreshRange(from, to),
     failed: error => {
       // Veil only remembers the newest lists. Another tab may have made some.
-      if (/** @type {any} */ (error)?.code === 'list_gone') void find(true);
+      if (/** @type {any} */ (error)?.code === 'list_gone') void find(true, true);
       else toast(explain(error), { problem: true });
     },
   });
@@ -154,14 +156,17 @@ export default function start(host) {
   /** The button that was pressed has gone. */
   const focusSoon = () => host.focusElement(/** @type {HTMLElement} */ (form.querySelector('button:not([hidden])')));
 
-  /** Ask for a new list. ``stay`` keeps the place on the page. @param {boolean} [stay] */
-  const find = async (stay = false) => {
+  /** Ask for a new list. ``stay`` keeps the place on the page, and ``anyway`` does not wait until a picture is closed. @param {boolean} [stay] @param {boolean} [anyway] */
+  const find = async (stay = false, anyway = false) => {
     if (view === 'albums') { describe(); return; }
+    // Behind an open picture, the list stays as it is. Otherwise its details would belong to another entry.
+    if (viewing && !anyway) { late = true; return; }
     run += 1;
     const mine = run;
     try {
       const reply = await host.api('browse', { search: search.value, ...filters.query(), near: near?.id || 0, saved: view === 'saved', album });
       if (mine !== run) return;
+      if (viewing && !anyway) { late = true; return; }
       problem = '';
       list = reply.list;
       state = reply;
@@ -172,6 +177,7 @@ export default function start(host) {
       if (reply.unread) void measure();
     } catch (error) {
       if (mine !== run) return;
+      if (viewing && !anyway) { late = true; return; }
       problem = explain(error);
       files.reset(0);
       grid.setCount(0, true);
@@ -377,7 +383,7 @@ export default function start(host) {
       },
     }, index);
     viewing = false;
-    if (view === 'saved' || gone) await find(true);
+    if (view === 'saved' || gone || late) { late = false; await find(true); }
     if (near && last >= files.count()) return;
     grid.focus(Math.min(last, files.count() - 1));
   };

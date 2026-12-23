@@ -38,6 +38,8 @@ arrives with this version too.
 - In a low window, the settings could not be reached in the menu at the side. Now the tools scroll and the settings
   always stay visible.
 - The archive with the source code has all files that its tests need.
+- On a slow computer, the details of an open picture could belong to an entry that was replaced meanwhile. Renaming it
+  then showed the old name.
 - A hostile page could keep the Booru Explorer busy for minutes while it checked a new source.
 
 ## 0.20.0 — Folio
