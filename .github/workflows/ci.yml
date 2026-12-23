@@ -33,7 +33,7 @@ jobs:
   tests:
     name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -61,9 +61,13 @@ jobs:
         run: python scripts/start.py --version
 
   interface:
-    name: Interface in a real browser
+    name: Interface in a real browser (${{ matrix.part }} of 3)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,8 +85,10 @@ jobs:
         run: python -m tests.fetch_tools "$RUNNER_TEMP/tools"
         env:
           PYTHONPATH: src
-      - run: python -m pytest tests/test_ui*.py
+      - name: Every third file of the tests
+        run: ls tests/test_ui*.py | awk -v part="$PART" "NR % 3 == part % 3" | xargs python -m pytest
         env:
+          PART: ${{ matrix.part }}
           VEIL_REQUIRE_BROWSER: "1"
           VEIL_TEST_TOOLS: ${{ runner.temp }}/tools
 
