@@ -490,9 +490,11 @@ def test_a_post_is_saved_into_a_gallery_folder(
 
     # The Gallery stays open in the background, but shows what was added in the meantime.
     page.goto(page.url.split("#")[0] + OPEN_API)
+    # The messages of the posts before must be gone. Otherwise they look like the one for this post.
+    expect(page.get_by_text("Saved to “second”.")).to_have_count(0, timeout=20_000)
     page.locator(".tile").nth(4).tap()
     page.get_by_role("button", name="Save to a Gallery folder").tap()
-    expect(page.get_by_text("Saved to “second”.").last).to_be_visible()
+    expect(page.get_by_text("Saved to “second”.")).to_be_visible()
     page.get_by_role("button", name="Close", exact=True).tap()
     page.get_by_role("link", name="Gallery").first.tap()
     expect(page.locator(".tile img.ready")).to_have_count(4)
