@@ -49,6 +49,14 @@ class InputFile:
 
 
 @dataclass(frozen=True)
+class OfferedFile:
+    """A checked file of an addon. ``name`` is for people: on the disk it may be called differently."""
+
+    path: Path
+    name: str
+
+
+@dataclass(frozen=True)
 class FilePage:
     """A part of what an addon offers. An item has an id, name, kind, size and thumb."""
 
@@ -61,7 +69,7 @@ class FileSource(Protocol):
 
     def find_files(self, search: str, kinds: Sequence[str], start: int, limit: int) -> FilePage: ...
 
-    def locate_file(self, item_id: str) -> Path | None: ...
+    def locate_file(self, item_id: str) -> OfferedFile | None: ...
 
 
 class Upload:
@@ -136,14 +144,16 @@ class InputFiles:
     def open(self, ref: str) -> InputFile:
         """Find and check a file. Do this again right before using it."""
         source_id, _, item_id = ref.partition(":")
-        path: Path | None = None
+        found: OfferedFile | None = None
         if source_id == UPLOADS:
             path = self._uploaded(item_id)
+            found = OfferedFile(path, path.name) if path else None
         elif source_id in self._sources:
-            path = self._sources[source_id][1].locate_file(item_id)
-        if path is None:
+            found = self._sources[source_id][1].locate_file(item_id)
+        if found is None:
             raise Problem("One of the files is not there any more. Please choose it again.")
-        return InputFile(ref, path.name, kind_of(path.name) or "", path.stat().st_size, path)
+        size = found.path.stat().st_size
+        return InputFile(ref, found.name, kind_of(found.name) or "", size, found.path)
 
     def open_all(self, refs: object, kinds: Sequence[str]) -> list[InputFile]:
         """Check what a page sent: a list of references to files of the right kinds."""

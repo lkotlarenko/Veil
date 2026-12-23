@@ -145,7 +145,10 @@ def test_gallery_files_are_offered_by_reference(browser: Browser, gallery: Galle
     for name in ("one.png", "two.mp4", "three.mp3"):
         (media / name).write_bytes(picture(1))
     gallery.index.scan(lambda: None, lambda seen: None)
-    assert browser.get("/api/files").json["sources"] == [{"id": "gallery", "name": "Gallery"}]
+    assert browser.get("/api/files").json["sources"] == [
+        {"id": "gallery", "name": "Gallery"},
+        {"id": "drop", "name": "Drop"},
+    ]
     page = browser.get("/api/files?source=gallery&kinds=image,audio&limit=1").json
     assert page["total"] == 2 and len(page["items"]) == 1
     (sound,) = browser.get("/api/files?source=gallery&kinds=audio").json["items"]
@@ -214,7 +217,7 @@ def test_an_addon_only_gets_input_files_if_it_asked(gallery: GalleryAddon) -> No
 
 def test_the_page_learns_categories_and_folders(browser: Browser, gallery: GalleryAddon) -> None:
     reply = browser.get("/api/addons").json
-    assert list(reply["categories"]) == ["browse", "media-tools"]
+    assert list(reply["categories"]) == ["browse", "devices", "media-tools"]
     assert {addon["category"] for addon in reply["addons"]} <= set(reply["categories"])
     shared = browser.get("/api/shared-folders").json
     assert [folder["name"] for folder in shared["folders"]] == ["media"]

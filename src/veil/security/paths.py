@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import re
 import stat
+from io import FileIO
 from pathlib import Path
 from typing import BinaryIO
 
@@ -54,6 +55,19 @@ def open_regular(path: Path) -> tuple[BinaryIO, os.stat_result]:
         if not stat.S_ISREG(info.st_mode):
             raise OSError("not a regular file")
         return os.fdopen(descriptor, "rb"), info
+    except BaseException:
+        os.close(descriptor)
+        raise
+
+
+def open_for_changes(path: Path) -> FileIO:
+    """Open an existing file of Veil itself, without a buffer. Fail if it was swapped for a link or a device."""
+    flags = os.O_RDWR | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    descriptor = os.open(path, flags | getattr(os, "O_NONBLOCK", 0))
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise OSError("not a regular file")
+        return FileIO(descriptor, "r+b")
     except BaseException:
         os.close(descriptor)
         raise

@@ -26,7 +26,7 @@ from veil.core.contract import (
     Route,
 )
 from veil.core.errors import Problem
-from veil.core.inputs import FilePage
+from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import UNFINISHED, Job, JobHandler
 from veil.core.media_types import KINDS
 from veil.core.settings import Setting
@@ -137,9 +137,9 @@ class GalleryAddon(Addon):
         items = self.index.describe(ids[start : start + limit])
         return FilePage([item for item in items if item is not None], len(ids))
 
-    def locate_file(self, item_id: str) -> Path | None:
+    def locate_file(self, item_id: str) -> OfferedFile | None:
         found = self.index.locate(item_id)
-        return found[0] if found is not None else None
+        return OfferedFile(found[0], found[0].name) if found is not None else None
 
     def _list_changed(self) -> None:
         """Pages that stay open compare this number to see whether their list is old."""

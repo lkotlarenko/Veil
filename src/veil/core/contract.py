@@ -11,11 +11,13 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, Protocol
 
 from veil.core.binaries import OWNER, Binaries
 from veil.core.database import Database, Migration
-from veil.core.inputs import FilePage, InputFiles
+from veil.core.errors import Problem
+from veil.core.events import EventBus
+from veil.core.inputs import FilePage, InputFiles, OfferedFile
 from veil.core.jobs import Job, JobEngine, JobHandler
 from veil.core.media_types import KINDS
 from veil.core.packaged import part_command
@@ -65,11 +67,22 @@ class StreamReply:
 Reply = dict[str, Any] | FileReply | StreamReply
 
 
+class Receiver(Protocol):
+    """Takes a file while it arrives."""
+
+    def write(self, data: bytes) -> None: ...
+
+    def finish(self) -> Reply: ...
+
+    def close(self) -> None:
+        """Called in the end, whatever happened."""
+
+
 @dataclass(frozen=True)
 class Call:
     """A checked request from a logged-in browser.
 
-    ``data`` is the JSON body of a POST or the query of a GET. ``state`` is what
+    ``data`` is the JSON body of a POST, or the query of a GET or an upload. ``state`` is what
     the addon remembers for this browser until it logs out.
     """
 
@@ -89,17 +102,23 @@ class Call:
             return default
 
 
+def _only_uploads(call: Call) -> Reply:
+    raise Problem("Not found.", status=404)
+
+
 @dataclass(frozen=True)
 class Route:
     """An address below ``/api/addons/<addon id>/``. The last part may be ``{name}``.
 
-    Handlers run in a thread, so they may wait for files and networks.
+    Handlers run in a thread, so they may wait for files and networks. With ``upload``, the
+    body is a file instead of JSON. It learns the announced length and must check that itself.
     """
 
     method: Literal["GET", "POST"]
     path: str
-    handler: Callable[[Call], Reply]
+    handler: Callable[[Call], Reply] = _only_uploads
     max_body: int = MAX_BODY
+    upload: Callable[[Call, int], Receiver] | None = None
 
 
 @dataclass(frozen=True)
@@ -109,19 +128,21 @@ class Capabilities:
     ``folders`` names settings of kind "folders". ``network`` allows public
     addresses through ``context.outbound``. ``shared_folders`` allows new files in
     folders that other addons share, and ``input_files`` the files that the user
-    hands over. ``required_binaries`` are other programs that it starts. Veil offers to
-    fetch those that are in ``core/binary_catalog.py``.
+    hands over. ``storage`` allows files of its own, which are kept until the addon deletes
+    them. ``required_binaries`` are other programs that it starts. Veil offers to fetch those
+    that are in ``core/binary_catalog.py``.
     """
 
     folders: tuple[str, ...] = ()
     network: bool = False
     shared_folders: bool = False
     input_files: bool = False
+    storage: bool = False
     required_binaries: tuple[str, ...] = ()
 
 
 # Shown as groups on the homepage, in this order, as soon as addons use more than one.
-CATEGORIES = {"browse": "Browse", "media-tools": "Media tools"}
+CATEGORIES = {"browse": "Browse", "devices": "Between your devices", "media-tools": "Media tools"}
 
 
 @dataclass(frozen=True)
@@ -137,8 +158,10 @@ class AddonContext:
 
     def __init__(self, addon: type[Addon], database: Database, secrets: SecretStore, jobs: JobEngine,
                  outbound: OutboundClient, picker: FolderPicker, shared: SharedFolders,
-                 inputs: InputFiles, binaries: Binaries) -> None:  # fmt: skip
+                 inputs: InputFiles, binaries: Binaries, events: EventBus, storage: Path) -> None:  # fmt: skip
         self._addon = addon
+        self._events = events
+        self._storage = storage / addon.id
         self._shared = shared
         self._inputs = inputs
         self._binaries = binaries
@@ -154,6 +177,17 @@ class AddonContext:
         if not self._addon.capabilities.network:
             raise ContractError(f"{self._addon.id} did not declare network access.")
         return self._outbound
+
+    @property
+    def storage(self) -> Path:
+        """The private folder for files that only this addon knows."""
+        if not self._addon.capabilities.storage:
+            raise ContractError(f"{self._addon.id} did not declare storage.")
+        return private_folder(self._storage).resolve()
+
+    def tell_pages(self) -> None:
+        """Let the open pages of this addon, on every device, load their state again."""
+        self._events.publish("addon", {"addon": self._addon.id})
 
     def folders(self, name: str) -> list[Path]:
         """Return the folders the user chose, as far as they can be used now."""
@@ -313,8 +347,8 @@ class Addon:
         """Return files that the user can hand to other addons."""
         return FilePage([], 0)
 
-    def locate_file(self, item_id: str) -> Path | None:
-        """Return the checked path of an offered file. ``item_id`` comes from a browser."""
+    def locate_file(self, item_id: str) -> OfferedFile | None:
+        """Find and check an offered file. ``item_id`` comes from a browser."""
         return None
 
     def close(self) -> None:
@@ -350,14 +384,15 @@ class AddonRegistry:
     """All addons of this Veil. Nothing else in the core or web layer knows them."""
 
     def __init__(self, addons: Sequence[type[Addon]], database: Database, secrets: SecretStore, jobs: JobEngine,
-                 outbound: OutboundClient, picker: FolderPicker, binaries: Binaries) -> None:  # fmt: skip
+                 outbound: OutboundClient, picker: FolderPicker, binaries: Binaries, events: EventBus,
+                 storage: Path) -> None:  # fmt: skip
         self.addons: dict[str, Addon] = {}
         self.binaries = binaries
         self.shared = shared = SharedFolders(picker)
         self.inputs = inputs = InputFiles(jobs.folder.parent / "uploads")
         for addon in addons:
             context = AddonContext(addon, database, secrets, jobs, outbound, picker, shared, inputs,
-                                   binaries)  # fmt: skip
+                                   binaries, events, storage)  # fmt: skip
             self.addons[addon.id] = instance = addon(context)
             seen = set()
             for route in instance.routes:

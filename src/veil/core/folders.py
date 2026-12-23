@@ -25,6 +25,16 @@ class Folders:
     logs: Path
     before: Path
 
+    @property
+    def files(self) -> Path:
+        """Files that addons keep, which can be large.
+
+        Only an installer replaces the launcher. The one of 0.16.0 copies the whole data folder
+        before an update, except for a few folders such as this one, and also deletes these if
+        the user removes Veil with all data. So the files must stay inside one of them.
+        """
+        return self.data / "backups" / "files"
+
     @classmethod
     def for_user(cls, override: str = "") -> Folders:
         """Return the usual folders of this system. ``override`` or VEIL_DATA_DIR replaces them all."""

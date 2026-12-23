@@ -39,8 +39,10 @@ def test_the_homepage_groups_the_addons(open_page: OpenPage, size: dict[str, Any
     page = open_page("#/", **size)
     groups = page.locator(".home .group")
     expect(groups.nth(0).get_by_role("heading", name="Browse", exact=True)).to_be_visible()
-    expect(groups.nth(1).get_by_role("heading", name="Media tools")).to_be_visible()
-    expect(groups.nth(1).get_by_role("link", name="Compressor")).to_be_visible()
+    expect(groups.nth(1).get_by_role("heading", name="Between your devices")).to_be_visible()
+    expect(groups.nth(1).get_by_role("link", name="Drop")).to_be_visible()
+    expect(groups.nth(2).get_by_role("heading", name="Media tools")).to_be_visible()
+    expect(groups.nth(2).get_by_role("link", name="Compressor")).to_be_visible()
     for picture in page.locator(".addon-card svg").all():
         expect(picture).to_be_visible()
     assert page.evaluate(CHECK_DESIGN) == []

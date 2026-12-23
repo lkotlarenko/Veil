@@ -17,6 +17,7 @@ from veil.addons.booru.addon import BooruAddon
 from veil.addons.compressor.addon import CompressorAddon
 from veil.addons.converter.addon import ConverterAddon
 from veil.addons.downloader.addon import DownloaderAddon
+from veil.addons.drop.addon import DropAddon
 from veil.addons.editor.addon import EditorAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.core import jobs, settings
@@ -52,6 +53,7 @@ log = logging.getLogger("veil")
 ADDONS: tuple[type[Addon], ...] = (
     GalleryAddon,
     BooruAddon,
+    DropAddon,
     CompressorAddon,
     ConverterAddon,
     EditorAddon,
@@ -172,8 +174,9 @@ class Application:
             self.binaries = Binaries(folders.data / "programs", outbound, self.jobs, keys=keys)
             self.updates = Updates(versions, outbound, self.jobs, self.changed, keys=keys)
             self.addons = AddonRegistry(
-                addons, self.database, self.secrets, self.jobs, outbound, self.picker, self.binaries
-            )
+                addons, self.database, self.secrets, self.jobs, outbound, self.picker, self.binaries,
+                self.events, folders.files,
+            )  # fmt: skip
             self.notes = before.import_into(self)
         except BaseException:
             self.database.close()

@@ -28,7 +28,8 @@ class Setting:
     """One setting. The page builds its form from this, so addons need no own form.
 
     ``folders`` is a list of folders on this computer, at most ``maximum``. The
-    page chooses them by clicking and only knows their names.
+    page chooses them by clicking and only knows their names. A number may have
+    ``presets``, which are shown as buttons, and a ``unit`` such as "GB".
     """
 
     name: str
@@ -40,6 +41,8 @@ class Setting:
     maximum: int = 2**31
     help: str = ""
     shared: bool = False  # Folders in which other addons may put files.
+    presets: tuple[int, ...] = ()
+    unit: str = ""
 
     def check(self, value: Any) -> Any:
         """Return a clean value or raise a Problem with a message for the user."""
@@ -83,7 +86,7 @@ class Setting:
         return {
             "name": self.name, "kind": self.kind, "label": self.label, "help": self.help,
             "default": None if self.kind == "secret" else self.default, "choices": list(self.choices),
-            "minimum": self.minimum, "maximum": self.maximum,
+            "minimum": self.minimum, "maximum": self.maximum, "presets": list(self.presets), "unit": self.unit,
         }  # fmt: skip
 
 
@@ -114,6 +117,8 @@ class Settings:
         self.owner = owner
         self.schema = {setting.name: setting for setting in schema}
         self.on_change: list[Callable[[str], None]] = []
+        # More checks for new values, by the name of the setting. They raise a Problem.
+        self.checks: dict[str, Callable[[Any], None]] = {}
 
     def _secret_name(self, name: str) -> str:
         return f"setting/{self.owner}/{name}"
@@ -144,6 +149,8 @@ class Settings:
             clean = setting._check_folders(value, keep=self.get(name) or ())
         else:
             clean = setting.check(value)
+        if check := self.checks.get(name):
+            check(clean)
         if setting.kind == "secret":
             self._secrets.set(self._secret_name(name), clean)
         else:

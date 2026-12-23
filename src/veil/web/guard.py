@@ -22,7 +22,7 @@ from starlette.responses import Response
 from starlette.routing import Match, Route
 from starlette.types import Message, Receive, Scope, Send
 
-from veil.core.contract import FileReply, Reply, StreamReply
+from veil.core.contract import FileReply, Receiver, Reply, StreamReply
 from veil.core.errors import Problem
 from veil.security.redact import redact
 from veil.security.requests import is_loopback
@@ -30,7 +30,6 @@ from veil.web.exchange import (
     ACCEPTED,
     Endpoint,
     Exchange,
-    Receiver,
     StreamInterruptedError,
     file_response,
     stream_response,
@@ -220,17 +219,12 @@ class Guard:
                     raise Problem("Please reload the page.", status=403, code="csrf")
         if endpoint is None:
             raise Problem("Not found.", status=404)
-        if endpoint.upload is not None:
-            return await self._receive(request, exchange, endpoint.upload)
-        if exchange.method == "POST":
+        if exchange.method == "POST" and endpoint.upload is None:
             exchange.data = await self._read_json(request, endpoint.max_body)
         else:
-            query = request.scope["query_string"].decode("ascii", "replace")
-            try:
-                values = urllib.parse.parse_qs(query, max_num_fields=20)
-            except ValueError:
-                raise Problem("Veil could not read this request.") from None
-            exchange.data = {key: value[0] for key, value in values.items()}
+            exchange.data = self._read_query(request)
+        if endpoint.upload is not None:
+            return await self._receive(request, exchange, endpoint.upload)
         handler = endpoint.handler
         return await anyio.to_thread.run_sync(
             lambda: self._respond(handler(exchange), exchange), limiter=self._threads
@@ -283,6 +277,15 @@ class Guard:
         if not isinstance(payload, dict):
             raise Problem("Veil could not read this request.")
         return payload
+
+    @staticmethod
+    def _read_query(request: Request) -> dict[str, Any]:
+        query = request.scope["query_string"].decode("ascii", "replace")
+        try:
+            values = urllib.parse.parse_qs(query, max_num_fields=20)
+        except ValueError:
+            raise Problem("Veil could not read this request.") from None
+        return {key: value[0] for key, value in values.items()}
 
     @staticmethod
     def _respond(reply: Reply | Response, exchange: Exchange) -> Response:

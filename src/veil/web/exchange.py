@@ -9,14 +9,14 @@ import urllib.parse
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from email.utils import formatdate
-from typing import TYPE_CHECKING, Any, BinaryIO, Protocol
+from typing import TYPE_CHECKING, Any, BinaryIO
 
 import anyio
 import anyio.to_thread
 from starlette.responses import Response
 from starlette.types import Receive, Scope, Send
 
-from veil.core.contract import MAX_BODY, FileReply, Reply, StreamReply
+from veil.core.contract import MAX_BODY, FileReply, Receiver, Reply, StreamReply
 from veil.core.errors import Problem
 from veil.security.auth import Session
 from veil.security.paths import open_regular
@@ -75,17 +75,6 @@ class Endpoint:
     public: bool = False
     max_body: int = MAX_BODY
     upload: Callable[[Exchange, int], Receiver] | None = None  # Instead of JSON, the body is a file.
-
-
-class Receiver(Protocol):
-    """Takes a file while it arrives."""
-
-    def write(self, data: bytes) -> None: ...
-
-    def finish(self) -> Reply: ...
-
-    def close(self) -> None:
-        """Called in the end, whatever happened."""
 
 
 class StreamInterruptedError(Exception):

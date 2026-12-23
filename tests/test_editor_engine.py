@@ -25,7 +25,7 @@ from veil.addons.editor.engine import EDGES, Engine
 from veil.addons.editor.fonts import MissingLetters, font_for
 from veil.addons.editor.recipe import MAX_TEXT, PLAIN, SLIDERS, clean, look_of
 from veil.core.errors import Problem
-from veil.core.inputs import FilePage, InputFiles
+from veil.core.inputs import FilePage, InputFiles, OfferedFile
 from veil.core.jobs import Job, JobEngine, JobHandler, Stopped
 from veil.core.media.pictures import PICTURE_FORMATS
 
@@ -49,9 +49,9 @@ class Shelf:
     def find_files(self, search: str, kinds: Any, start: int, limit: int) -> FilePage:
         return FilePage([], 0)
 
-    def locate_file(self, item_id: str) -> Path | None:
+    def locate_file(self, item_id: str) -> OfferedFile | None:
         path = self.folder / f"{item_id}.png"
-        return path if item_id.isalnum() and path.is_file() else None
+        return OfferedFile(path, path.name) if item_id.isalnum() and path.is_file() else None
 
 
 @pytest.fixture

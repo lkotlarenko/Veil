@@ -12,7 +12,7 @@ import { resultCard } from '../components/result-card.js';
 import { chooseReceiver, receivers } from '../components/send-to.js';
 import { chooseSharedFolder } from '../components/shared-folder.js';
 import { sliderField } from '../components/slider-field.js';
-import { api, apiPicture } from '../kit/api.js';
+import { api, apiPicture, upload } from '../kit/api.js';
 import { ask, emptyState, openDialog, showLoading, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { createFeed } from '../kit/feed.js';
@@ -38,9 +38,10 @@ import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
  * The page of an addon is ``ui/index.js``. Its default export receives this host
  * and returns ``show``, which is called every time the page appears. If it needs
  * time until there is something to focus, it returns a promise. ``receive`` gets
- * files that another addon handed over, after ``show``.
+ * files that another addon handed over, after ``show``. ``settingsChanged`` is called after a
+ * change on the settings page. Without it, the page is made again.
  * @typedef {ReturnType<typeof createHost>} Host
- * @typedef {{ show: (path: string) => void | Promise<unknown>, hide?: () => void, receive?: (files: import('../components/send-to.js').InputFile[]) => void }} Page
+ * @typedef {{ show: (path: string) => void | Promise<unknown>, hide?: () => void, receive?: (files: import('../components/send-to.js').InputFile[]) => void, settingsChanged?: () => void }} Page
  * @typedef {(host: Host) => Page} StartPage
  */
 
@@ -57,6 +58,10 @@ export function createHost(addon, root, shell) {
     api: (path, data) => api(base + path, data),
     /** Ask an own route for a picture. @param {string} path @param {Record<string, unknown>} data */
     picture: (path, data) => apiPicture(base + path, data),
+    /** Send a part of a file to an own route. @param {string} path @param {Record<string, string>} query @param {Blob} part @param {(done: number) => void} progress @param {AbortSignal} signal @returns {Promise<any>} */
+    upload: (path, query, part, progress, signal) => upload(host.url(path, query), part, progress, signal),
+    /** Learn that something changed on the server, perhaps because of another device. @param {() => void} handler */
+    onChange: handler => { onNews(`addon:${addon.id}`, handler); onNews('missed', handler); },
     /** The address of an own route, for pictures and downloads. @param {string} path @param {Record<string, string>} [query] */
     url: (path, query = {}) => `${base}${path}${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ''}`,
     /** Change the part of the address behind the name of the addon. @param {string} path */
@@ -88,10 +93,10 @@ export function createHost(addon, root, shell) {
     chooseSharedFolder,
     /** Whether another addon can use files of these kinds. @param {string[]} kinds */
     canSend: kinds => receivers(shell.addons(), kinds, addon.id).length > 0,
-    /** Open own files in another addon. @param {{ id: string | number, name: string, kind: string, size: number, thumb: string }[]} items */
-    sendTo: async items => {
+    /** Open own files in another addon, or do something else with them. @param {{ id: string | number, name: string, kind: string, size: number, thumb: string }[]} items @param {import('../components/send-to.js').Extra[]} [extras] */
+    sendTo: async (items, extras) => {
       const files = items.map(({ id, name, kind, size, thumb }) => ({ ref: `${addon.id}:${id}`, name, kind, size, thumb }));
-      const chosen = await chooseReceiver(receivers(shell.addons(), [...new Set(files.map(file => file.kind))], addon.id), files);
+      const chosen = await chooseReceiver(receivers(shell.addons(), [...new Set(files.map(file => file.kind))], addon.id), files, extras);
       if (chosen) shell.open(chosen.id, files);
     },
     /**

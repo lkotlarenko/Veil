@@ -1,0 +1,16 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+@layer addon {
+  .drop-zone { display: grid; justify-items: center; gap: var(--space-3); padding: var(--space-6) var(--space-4); border: calc(var(--hairline) * 2) dashed var(--line-strong); border-radius: var(--radius-3); background: var(--surface-raised); text-align: center; }
+  .drop-zone.over { border-color: var(--accent); background: var(--accent-soft); }
+  .drop-zone > .button { min-height: calc(var(--tap) + var(--space-3)); padding-inline: var(--space-6); font-size: var(--text-large); }
+  .drop-files .name { overflow-wrap: anywhere; }
+  .drop-files .actions { flex: none; flex-wrap: nowrap; }
+  @media (hover: none) {
+    .drag-hint { display: none; }
+  }
+  @media (max-width: 47.99rem) {
+    .drop-files > li { flex-wrap: wrap; }
+    .drop-files .actions { width: 100%; justify-content: flex-end; }
+  }
+}

@@ -16,7 +16,8 @@ const changes = new EventTarget();
 let source = null;
 
 /**
- * Run a function whenever something changes: "jobs", "paired" or "job:<id>".
+ * Run a function whenever something changes: "jobs", "paired", "job:<id>" or "addon:<id>".
+ * After "missed", everything may have changed, because the page was not connected for a while.
  * @param {string} kind
  * @param {(detail: any) => void} handler
  * @returns {() => void} stops it again
@@ -59,9 +60,10 @@ async function loadJobs() {
 function connect() {
   if (source || document.hidden) return;
   source = new EventSource('/api/events');
-  source.addEventListener('hello', event => { if (!JSON.parse(event.data).complete) loadJobs().catch(() => {}); });
+  source.addEventListener('hello', event => { if (!JSON.parse(event.data).complete) { loadJobs().catch(() => {}); tell('missed'); } });
   source.addEventListener('job', event => noteJob(JSON.parse(event.data)));
   source.addEventListener('job-removed', event => { jobs.delete(JSON.parse(event.data).id); tell('jobs'); });
+  source.addEventListener('addon', event => tell(`addon:${JSON.parse(event.data).addon}`));
   source.addEventListener('paired', event => tell('paired', JSON.parse(event.data)));
   source.addEventListener('error', () => {
     // The browser tries again by itself, except after an answer like "please log in".

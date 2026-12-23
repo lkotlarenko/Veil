@@ -7,7 +7,7 @@ import { pickFolder } from './folders.js';
 
 /**
  * @typedef {{ name: string, kind: 'switch' | 'number' | 'text' | 'choice' | 'folders' | 'secret', label: string,
- *   help: string, choices: string[], minimum: number, maximum: number }} Setting
+ *   help: string, choices: string[], minimum: number, maximum: number, presets: number[], unit: string }} Setting
  */
 
 let fields = 0;
@@ -77,6 +77,17 @@ function foldersField({ label, help, maximum }, value) {
   return { element: h('div', { class: 'field', role: 'group', 'aria-labelledby': id, 'aria-describedby': note && `${id}-help` }, h('span', { class: 'label', id }, label), list, h('div', {}, add), note), read: () => ids };
 }
 
+/** A number with buttons for the usual values. @param {Setting} setting @param {number} value */
+function presetNumber({ label, help, minimum, maximum, presets, unit }, value) {
+  let chosen = presets.includes(value) ? String(value) : '';
+  const other = textField({ label: `${label} in ${unit}`, help: `From ${minimum} to ${maximum.toLocaleString()}.`, type: 'number', inputMode: 'numeric', min: minimum, max: maximum, value });
+  other.element.hidden = !!chosen;
+  const { id, note } = helpText(help);
+  const choice = choiceField({ label, options: [...presets.map(preset => /** @type {[string, string]} */ ([String(preset), `${preset} ${unit}`])), ['', 'Other']], value: chosen, onChange: next => { chosen = next; other.element.hidden = !!next; } });
+  if (note) { choice.append(note); choice.querySelector('[role=group]')?.setAttribute('aria-describedby', `${id}-help`); }
+  return { element: h('div', { class: 'stack stack-tight fill' }, choice, other.element), read: () => Number(chosen || other.input.value) };
+}
+
 /**
  * @param {Setting} setting
  * @param {any} value
@@ -90,8 +101,12 @@ function field(setting, value) {
   }
   if (setting.kind === 'choice') {
     let chosen = String(value);
-    return { element: choiceField({ label, options: setting.choices.map(choice => [choice, choice]), value: chosen, onChange: next => { chosen = next; } }), read: () => chosen };
+    const { id, note } = helpText(help);
+    const element = choiceField({ label, options: setting.choices.map(choice => [choice, choice]), value: chosen, onChange: next => { chosen = next; } });
+    if (note) { element.append(note); element.querySelector('[role=group]')?.setAttribute('aria-describedby', `${id}-help`); }
+    return { element, read: () => chosen };
   }
+  if (setting.kind === 'number' && setting.presets.length) return presetNumber(setting, value);
   if (setting.kind === 'folders') return foldersField(setting, value || []);
   const { input, element } = textField({
     label, help,

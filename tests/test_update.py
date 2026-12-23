@@ -9,8 +9,11 @@ import sqlite3
 import time
 from pathlib import Path
 
+import pytest
+
 from tests.conftest import booru_of
 from tests.helpers import FakeWeb, finish
+from veil.addons.drop.addon import DropAddon
 from veil.addons.editor.addon import EditorAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
@@ -58,6 +61,13 @@ DROP TABLE gallery_saved;
 CREATE TABLE gallery_saved (folder INTEGER NOT NULL, relative TEXT NOT NULL, created REAL NOT NULL,
   PRIMARY KEY (folder, relative)) WITHOUT ROWID;
 INSERT INTO migrations VALUES ('tool/gallery', 2, 0);
+"""
+
+# What 0.15.0 added. 0.16.0 has the same layout.
+VERSION_0_15 = """
+CREATE TABLE editor_presets (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE,
+  version INTEGER NOT NULL, recipe TEXT NOT NULL);
+INSERT INTO migrations VALUES ('tool/editor', 1, 0);
 """
 
 
@@ -173,3 +183,67 @@ def test_a_database_of_0_14_gets_a_place_for_presets(folders: Folders, web: Fake
         finally:
             app.close()
         assert len(list(folders.data.rglob("veil-*-before-update.db"))) == 1
+
+
+@pytest.mark.parametrize(
+    "layout",
+    [VERSION_0_11, VERSION_0_11 + VERSION_0_12, VERSION_0_11 + VERSION_0_12 + VERSION_0_13,
+     VERSION_0_11 + VERSION_0_12 + VERSION_0_13 + VERSION_0_15],
+    ids=["0.11", "0.12", "0.13", "0.16"],
+)  # fmt: skip
+def test_every_older_version_gets_a_place_for_dropped_files(
+    folders: Folders, web: FakeWeb, layout: str
+) -> None:
+    folders.create()
+    with sqlite3.connect(folders.data / "veil.db") as old:
+        old.executescript(layout)
+        old.execute("INSERT INTO settings VALUES ('veil', 'look_for_updates', 'true')")
+    old.close()
+    file_id = ""
+    for start in (1, 2):
+        app = Application(folders, outbound=web.client(), announce=lambda code: None)
+        try:
+            drop = app.addons.addons["drop"]
+            assert isinstance(drop, DropAddon)
+            assert (drop.context.settings.get("capacity"), app.settings.get("look_for_updates")) == (2, True)
+            if start == 1:
+                file_id = drop.store.start("empty.txt", 0)["id"]
+                drop.store.finish(file_id)
+            assert [file["id"] for file in drop.store.public()["files"]] == [file_id]
+        finally:
+            app.close()
+    (backup,) = folders.data.rglob("veil-*-before-update.db")
+    with sqlite3.connect(backup) as before:
+        assert not before.execute("SELECT 1 FROM sqlite_master WHERE name = 'drop_files'").fetchall()
+    before.close()
+
+
+def test_the_data_of_0_16_has_exactly_this_layout(folders: Folders, web: FakeWeb) -> None:
+    """What this version makes for a new user is what an update makes from 0.16.0."""
+
+    def tables(folder: Folders, layout: str) -> dict[str, list[str]]:
+        folder.create()
+        if layout:
+            with sqlite3.connect(folder.data / "veil.db") as old:
+                old.executescript(layout)
+            old.close()
+        app = Application(folder, outbound=web.client(), announce=lambda code: None)
+        try:
+            names = [
+                row["name"]
+                for row in app.database.read("SELECT name FROM sqlite_master WHERE type = 'table'")
+            ]
+            return {
+                name: [row["name"] for row in app.database.read(f"PRAGMA table_info({name})")]
+                for name in names
+            }
+        finally:
+            app.close()
+
+    other = Folders(
+        *(
+            path.with_name(f"new-{path.name}")
+            for path in (folders.data, folders.cache, folders.logs, folders.before)
+        )
+    )
+    assert tables(other, "") == tables(folders, VERSION_0_11 + VERSION_0_12 + VERSION_0_13 + VERSION_0_15)

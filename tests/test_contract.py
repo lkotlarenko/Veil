@@ -15,11 +15,28 @@ from tests.conftest import Serve
 from tests.helpers import PASSWORD, Browser, finish
 from veil.app import Application
 from veil.core.contract import Addon, AddonContext, Call, Capabilities, ContractError, FileReply, Reply, Route
+from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.jobs import FAILED, SUCCEEDED, Job, JobHandler
 from veil.core.settings import Setting
 
 PROGRAM = Path(sys.executable)
+
+
+class Paper:
+    """Receives an uploaded file and remembers what happened to it."""
+
+    def __init__(self, name: str, length: int, seen: list[str]) -> None:
+        self.name, self.length, self.seen, self.data = name, length, seen, b""
+
+    def write(self, data: bytes) -> None:
+        self.data += data
+
+    def finish(self) -> Reply:
+        return {"name": self.name, "length": self.length, "text": self.data.decode()}
+
+    def close(self) -> None:
+        self.seen.append(self.name)
 
 
 class NotesAddon(Addon):
@@ -33,6 +50,7 @@ class NotesAddon(Addon):
         Setting("greeting", "text", "Greeting", default="Hello"),
         Setting("token", "secret", "Access token"),
         Setting("folder", "folders", "Folder", default=(), maximum=1),
+        Setting("pages", "number", "Pages", default=2, minimum=1, maximum=50, presets=(2, 5), unit="pages"),
     )
     capabilities = Capabilities(folders=("folder",), required_binaries=(PROGRAM.stem,))
     migrations = (("CREATE TABLE notes (text TEXT NOT NULL)",),)
@@ -44,11 +62,15 @@ class NotesAddon(Addon):
             Route("POST", "add", self.add),
             Route("POST", "shout", self.shout),
             Route("GET", "file/{name}", self.file),
+            Route("POST", "paper/{name}", upload=self.paper),
         )
 
     @property
     def job_handlers(self) -> Mapping[str, JobHandler]:
         return {"shout": JobHandler(run=self._shout)}
+
+    def paper(self, call: Call, length: int) -> Paper:
+        return Paper(call.params["name"] + call.text("ending", 9), length, call.state)
 
     def new_state(self) -> list[str]:
         return []
@@ -125,9 +147,47 @@ def test_a_addon_runs_programs_in_jobs(app: Application, notes: Browser) -> None
     assert finish(app.jobs, job["id"]).state == FAILED
 
 
+def test_an_addon_can_receive_files(notes: Browser) -> None:
+    path, kind = "/api/addons/notes/paper/list?ending=.txt", {"Content-Type": "application/octet-stream"}
+    reply = notes.send("POST", path, b"milk", dict(kind))
+    assert (reply.status, reply.json["name"], reply.json["length"], reply.json["text"]) == (
+        200,
+        "list.txt",
+        4,
+        "milk",
+    )
+    assert notes.get("/api/addons/notes/all").json["mine"] == ["list.txt"], "closed once"
+    for headers in (
+        {"Origin": "https://evil.example"},
+        {"X-Veil-CSRF": ""},
+        {"Cookie": None},
+        {"Content-Type": "text/plain"},
+    ):
+        assert notes.send("POST", path, b"milk", {**kind, **headers}).status in {401, 403, 415}
+    assert notes.get(path).status in {404, 405}
+    assert notes.get("/api/addons/notes/all").json["mine"] == ["list.txt"]
+
+
+def test_an_addon_can_check_its_settings(app: Application, notes: Browser) -> None:
+    def even(value: int) -> None:
+        if value % 2:
+            raise Problem("Choose an even number.")
+
+    settings = app.addons.addons["notes"].context.settings
+    settings.checks["pages"] = even
+    (addon,) = notes.get("/api/addons").json["addons"]
+    (pages,) = [setting for setting in addon["settings"] if setting["name"] == "pages"]
+    assert (pages["presets"], pages["unit"]) == ([2, 5], "pages")
+    reply = notes.post("/api/settings", {"addon": "notes", "values": {"pages": 5}})
+    assert (reply.status, reply.json["error"], settings.get("pages")) == (400, "Choose an even number.", 2)
+    assert notes.post("/api/settings", {"addon": "notes", "values": {"pages": 52}}).status == 400
+    assert notes.post("/api/settings", {"addon": "notes", "values": {"pages": 8}}).status == 200
+    assert settings.get("pages") == 8
+
+
 def test_undeclared_access_is_refused(app: Application) -> None:
     context: AddonContext = app.addons.addons["notes"].context
-    for action in (lambda: context.outbound, lambda: context.folders("greeting"),
+    for action in (lambda: context.outbound, lambda: context.storage, lambda: context.folders("greeting"),
                    lambda: context.find_binary("ffmpeg")):  # fmt: skip
         with pytest.raises(ContractError):
             action()

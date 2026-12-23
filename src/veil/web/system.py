@@ -14,7 +14,7 @@ from starlette.responses import Response
 from starlette.types import Receive, Scope, Send
 
 from veil import __version__
-from veil.core.contract import CATEGORIES, Call, FileReply, Reply
+from veil.core.contract import CATEGORIES, Call, FileReply, Receiver, Reply
 from veil.core.contract import Route as AddonRoute
 from veil.core.errors import Problem
 from veil.core.jobs import SUCCEEDED, Job
@@ -108,7 +108,14 @@ def addon_endpoints(app: Application) -> list[Endpoint]:
         def handle(exchange: Exchange) -> Reply:
             return route.handler(addon_call(exchange, addon_id))
 
-        return Endpoint(route.method, f"/api/addons/{addon_id}/{route.path}", handle, max_body=route.max_body)
+        def receive(exchange: Exchange, length: int) -> Receiver:
+            assert route.upload is not None  # noqa: S101 - only used below if there is one
+            return route.upload(addon_call(exchange, addon_id), length)
+
+        return Endpoint(
+            route.method, f"/api/addons/{addon_id}/{route.path}", handle, max_body=route.max_body,
+            upload=receive if route.upload else None,
+        )  # fmt: skip
 
     return [endpoint(addon.id, route) for addon in app.addons.addons.values() for route in addon.routes]
 

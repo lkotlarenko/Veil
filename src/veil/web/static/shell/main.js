@@ -22,7 +22,7 @@ import { updateNotice } from './upkeep.js';
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
 
 /** More places than this do not fit at the bottom of a phone. */
-const MAX_BAR_ADDONS = 2; // With home, tasks and settings, more do not fit on a small phone.
+const MAX_BAR_ADDONS = 3; // With home, tasks and settings, more do not fit on a small phone.
 
 const main = h('main', { id: 'main', tabIndex: -1, data: { region: 'main' } });
 /** @type {AddonInfo[]} */
@@ -82,7 +82,10 @@ async function show() {
     if (addon) await showAddon(addon, path);
     else if (id === 'settings') {
       if (isNew) {
-        const page = settingsPage(addons, version, changed => { pages.delete(changed.id); });
+        const page = settingsPage(addons, version, changed => {
+          const open = pages.get(changed.id)?.page;
+          if (open?.settingsChanged) open.settingsChanged(); else pages.delete(changed.id);
+        });
         leave = page.stop;
         openSetting = page.show;
         fill(main, page.element);
