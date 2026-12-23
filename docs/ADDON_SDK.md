@@ -110,7 +110,7 @@ Change something, pack it again and install the file again. The same version may
 | `permissions` | no | See [Services and permissions](#services-and-permissions). What is missing here is refused |
 | `entry_frontend` | no | The page. It has to lie in a folder of its own. Usually `ui/index.js` |
 | `entry_backend` | no | The program, outside the folder of the page. Leave it out if you need none |
-| `accepts` | no | Lets other addons hand files to yours: `action` is what the button says, `kinds` are [kinds of files](#files). Needs `input_files` |
+| `accepts` | no | Lets other addons hand files to yours: `action` is what the button says, `kinds` are [kinds of files](#files). `endings` can limit them, such as `[".pdf"]`, since Veil 1.1.0. Needs `input_files` |
 | `settings_schema` | no | See [Settings](#settings) |
 
 Every other field is refused, so a typing mistake never stays unnoticed. All texts are plain text without line breaks. The whole file has up to 64 KB.
@@ -172,7 +172,7 @@ The bar above your page belongs to Veil. It names you and says that the addon is
 | `sliderField({ label, min, max, step, value, usual, text, changed })` | `{ element, input, set }`. `usual` is where the button for "back" leads |
 | `presetCards({ label, presets: [{ id, name, help, icon }], value, onChange })` | An element with large cards to choose from |
 | `tagInput({ label, placeholder, spaces, onChange })` | `{ element, input, take, set, tags }` |
-| `fileField({ kinds, most, changed })` | `{ element, files, set }`, see [Files](#files) |
+| `fileField({ kinds, endings, sorted, most, changed })` | `{ element, files, set }`, see [Files](#files). With `sorted`, people can put the files in order |
 
 ### Talking with people
 
@@ -191,11 +191,25 @@ The bar above your page belongs to Veil. It names you and says that the addon is
 
 | Function | What it does |
 |---|---|
-| `createGrid({ label, ratio, titled, tile, open, extra, need })` | A grid of pictures that only draws what is visible. See [`grid.js`](../src/veil/web/static/kit/grid.js) |
+| `createGrid({ label, ratio, titled, tile, open, extra, need, moved })` | A grid of pictures that only draws what is visible. With `moved`, a mouse can drag a picture to another place. See [`grid.js`](../src/veil/web/static/kit/grid.js) |
+| `createOrder({ label, name, row, changed })` | A list that people put in order, with buttons or by dragging. Returns `{ element, list, set, items }` |
+| `moveItem(list, from, to)` | A copy of a list in which one item has another place |
 | `createWindow({ load, changed, failed })` | Keeps the visible parts of a list whose length is known. See [`window.js`](../src/veil/web/static/kit/window.js) |
 | `createFeed({ load, changed })` | Keeps a list that arrives piece by piece. See [`feed.js`](../src/veil/web/static/kit/feed.js) |
 | `openViewer(list, start)` | Shows pictures, videos and sound large. See [`viewer.js`](../src/veil/web/static/kit/viewer.js) |
 | `createZoom({ area, target, changed })` | Zooming and moving with fingers, mouse and gamepad |
+
+### Texts
+
+| Function | What it does |
+|---|---|
+| `markdown(text, { check, copy })` | An element that shows a text with the signs of Markdown. It never runs or loads anything in the text. `check(line, done)` is called when somebody ticks a box, and `copy(code)` adds a button to code |
+| `setCheck(text, line, done)` | The text with that box ticked or not |
+| `plainText(text)` | The text without the signs of Markdown |
+| `linked(text)` | A text for `fill` or `h` in which addresses can be opened |
+| `webAddress(text)` | The address if the text is one that begins with `http://` or `https://`, otherwise an empty text |
+| `copyText(text, message)` | Copies a text and says so. This only works while somebody presses a button |
+| `saveFile(name, content)` | Saves a text or a `Blob` as a file of this device, after Veil asked the user |
 
 ### The place in Veil
 
@@ -219,6 +233,7 @@ The bar above your page belongs to Veil. It names you and says that the addon is
 | `downloadJob(job)` | Lets the user download the file that a task made |
 | `keepJob(job)` | Lets the user put that file into another addon, such as the Gallery |
 | `onChange(handler)` | Hears that the program called `veil.tellPages()`, perhaps because of another device |
+| `live(load, draw)` | Loads something and draws it, now with `reload()` and whenever the program says that something changed. A late answer never replaces a newer one. Returns `{ reload, value, set }` |
 | `taskPage({ kinds, action, task, options, describe })` | A whole form for an addon that makes one file from others. Returns `{ element, show, receive }`. The example uses it |
 
 A job has `id`, `title`, `state` (`queued`, `running`, `succeeded`, `failed` or `cancelled`), `done`, `total`, `current`, `file`,

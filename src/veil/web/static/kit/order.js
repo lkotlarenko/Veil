@@ -51,7 +51,7 @@ export function dragToMove(area, moved) {
 export function createOrder({ label, name, row, changed }) {
   /** @type {T[]} */
   let items = [];
-  const status = h('p', { class: 'spoken', role: 'status' });
+  const status = h('p', { class: 'hidden-label', role: 'status' });
   const list = h('ol', { class: 'list order', 'aria-label': label });
   /** @param {number} from @param {number} to @param {string} [way] which button has the focus afterwards */
   const move = (from, to, way = '') => {

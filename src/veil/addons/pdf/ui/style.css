@@ -4,7 +4,6 @@
   .pdf-pages { --tile: 8.5rem; }
   .pdf-pages .tile { padding-bottom: 0; }
   .pdf-pages .tile img { object-fit: contain; padding: var(--space-1); }
-  .pdf-pages .tile[aria-pressed="true"] { outline: var(--focus) solid var(--accent); outline-offset: calc(-1 * var(--focus)); }
   .pdf-pages .tile .note { inset: auto auto var(--space-1) var(--space-1); }
   .pdf-pages .tile .chosen { inset: var(--space-1) var(--space-1) auto auto; }
   .pdf-bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: var(--space-2); padding-block: var(--space-2); background: var(--surface-raised); }

@@ -6,6 +6,13 @@
 - **PDF**: join PDFs and pictures in any order, move, turn and leave out pages, split a PDF into parts, turn its pages into pictures, and
   make it smaller. It also shows what a PDF tells about you, such as names, dates, the place of a photo or older notes, and makes a
   copy without that. Your original files never change.
+- **Notes**: a text, a link or some code that you share on one device appears at once on all others, with a button to copy it. Shared texts can
+  delete themselves after an hour or a day. Below are notes that stay, with folders, tags, search, and lists to tick off while you read.
+  They save themselves, and two devices never overwrite each other. Notes also works in the [demo](https://lkotlarenko.github.io/Veil/).
+
+### For people who write addons
+- Files can be limited by their ending, lists can be put in order by dragging or with buttons, and there is a safe view for Markdown, a way to
+  copy and to save texts, and a helper that keeps a page up to date. Addons made for earlier versions work as before.
 
 ## 1.0.0 — Ready for everybody
 

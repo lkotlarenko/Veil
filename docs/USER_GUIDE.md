@@ -36,6 +36,16 @@ the other. Large files survive a short loss of the Wi-Fi if you leave the page o
 sound can be opened there, too. Under **Settings**, **Addons** you choose how much Drop may hold, and whether files disappear after 24 hours or 7 days. Everybody
 who is logged in to your Veil sees these files.
 
+## Notes: share texts and keep notes
+
+- **On all your devices:** put in a text, a link or some code and press **Share**, or press **Paste and share**. It appears at once wherever Notes
+  is open. **Copy** takes it over. **Pin** keeps it on top. Under **Delete by itself** you choose whether shared texts go after 1 hour or 24 hours.
+- **Your notes:** press **New note**. A note saves itself while you write. The buttons above the text make headings, bold words, lists and lists to tick off.
+- While you read, tick off what is done. The other devices see it at once.
+- Folders, tags and the search find a note again. **Save as a file** gives you a copy for other programs, and **Use in another tool** opens the note in Text,
+  for example to find hidden characters.
+- If two devices change the same note at the same time, Veil asks which text to keep. Nothing is lost.
+
 ## Text: clean a text
 
 Open **Text** and paste. Veil counts everything that cannot be seen and names each character with its

@@ -34,7 +34,7 @@ export function createDesk(host, state) {
   const copy = async text => {
     // Other programs expect ordinary signs.
     const plain = text.replaceAll(/[\u202f\u00a0]/g, '').replaceAll('−', '-');
-    try { await navigator.clipboard.writeText(plain); host.toast('Copied.'); } catch { host.toast('This browser does not let Veil copy. Select the text to copy it.', { problem: true }); }
+    await host.copyText(plain);
   };
 
   /** The card with the result. It is read aloud when it changes. */

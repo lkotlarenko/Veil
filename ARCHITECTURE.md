@@ -347,6 +347,24 @@ searched once more. If something is still hidden in it, there is no result.
 | Small pictures of pages | 256 MB, the oldest go first |
 | One step of the helper | 5 minutes, 3 GB of memory |
 
+## Notes
+
+`store.py` keeps the notes and `clips.py` the shared texts, both in the database. The events of Veil only say that something changed. Every open page then
+loads its state again, so a text is on all devices within a moment.
+
+A change of a note names the version it is based on. If another device was faster, the answer is "changed", and the page asks which text to keep.
+The search looks for every word in one column with all texts of a note in small letters. This also finds parts of words and scripts without spaces.
+
+Markdown is shown by [`kit/markdown.js`](src/veil/web/static/kit/markdown.js), which only creates elements of a fixed list. It never uses a text as HTML. Pictures become links,
+because loading them would tell a server who reads the note.
+
+| Limit | Value |
+|---|---|
+| Notes | 10,000 with together 200 million characters |
+| One note | 400,000 characters, 20 tags |
+| Shared texts | 100, each up to 100,000 characters. The oldest go first, pinned ones never |
+| Timer for shared texts | One, and only while a text waits to be deleted |
+
 ## Text
 
 The server only opens and saves files. Everything else is JavaScript in `ui`, in modules without any page:
@@ -596,7 +614,7 @@ the browser. The list of addons names a `demo` there, so the shell shows addons 
 downloads. All addresses in the pages are relative, because the demo lives in a folder.
 
 The demo has its own small version of what the server does for Cards, Kana, Math and themes. A test compares its learning plan with
-`fsrs.py`. The other addons work with files, videos or other servers. The Editor is one of them, because Pillow on the server makes its pictures.
+`fsrs.py`. `notes.js` does the same for Notes. The other addons work with files, videos or other servers. The Editor is one of them, because Pillow on the server makes its pictures.
 
 `.github/workflows/pages.yml` always builds the newest published release, so the website shows what people can download. The addresses and sizes of the
 files are written into the page then. The browser of a visitor asks no other site.

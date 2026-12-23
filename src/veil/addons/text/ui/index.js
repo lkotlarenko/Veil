@@ -234,9 +234,7 @@ export default function start(host) {
     const fileName = () => { const wanted = field.input.value.trim() || 'Text'; return /\.(txt|md|csv|json|log)$/i.test(wanted) ? wanted : `${wanted}.txt`; };
     const done = (/** @type {string} */ message) => { name = fileName(); windows = crlf; if (area.value === text) safe = text; dialog.close(); say(message); };
     const own = button({ label: 'Save on this device', icon: 'download', kind: 'primary', onClick: () => {
-      const address = URL.createObjectURL(new Blob([content()], { type: 'text/plain' }));
-      h('a', { href: address, download: fileName() }).click();
-      setTimeout(() => URL.revokeObjectURL(address), 60_000);
+      host.saveFile(fileName(), content());
       done(`Saved “${fileName()}” on this device.`);
     } });
     const others = keepers.map(keeper => button({ label: `Save to ${keeper.name}`, icon: 'inbox', onClick: async event => {

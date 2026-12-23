@@ -21,6 +21,7 @@ import { explain } from '../kit/dom.js';
 import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
 import { pickFolder } from '../kit/folders.js';
 import { settingsForm } from '../kit/form.js';
+import { createLive } from '../kit/live.js';
 
 /**
  * @typedef {{ id: string, name: string, description: string, icon: string, category: string, has_page: boolean, has_style: boolean,
@@ -68,6 +69,15 @@ export function createHost(addon, root, shell) {
     upload: (path, query, part, progress, signal) => upload(host.url(path, query), part, progress, signal),
     /** Learn that something changed on the server, perhaps because of another device. @param {() => void} handler */
     onChange: handler => { follow(`addon:${addon.id}`, handler); follow('missed', handler); },
+    /**
+     * Load something now and whenever it may have changed on another device.
+     * @template T @param {() => Promise<T>} load @param {(value: T) => void} draw
+     */
+    live: (load, draw) => {
+      const live = createLive({ load, draw, failed: error => toast(explain(error), { problem: true }) });
+      host.onChange(() => { void live.reload(); });
+      return live;
+    },
     /** The addon was switched off: hear nothing any more. */
     end: () => { stops.forEach(stop => stop()); },
     /** The address of an own route, for pictures and downloads. @param {string} path @param {Record<string, string>} [query] */

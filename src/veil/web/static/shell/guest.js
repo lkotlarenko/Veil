@@ -10,7 +10,8 @@ import { setupCard } from '../components/programs.js';
 import { onAction, setInputKind } from '../input/actions.js';
 import { focusElement, moveFocus } from '../input/focus.js';
 import { api, VeilError } from '../kit/api.js';
-import { emptyState, openDialog, toast } from '../kit/dialog.js';
+import { saveFile } from '../kit/clipboard.js';
+import { ask, emptyState, openDialog, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { jobs, noteJob, onNews } from '../kit/events.js';
 import { settingsForm } from '../kit/form.js';
@@ -24,6 +25,8 @@ const MAX_WAITING = 32; // Questions of one page at the same time.
 /** The name of an addon whose page is just opening. If it is still there later, that page froze the browser. */
 const OPENING = 'veil.opening';
 const KINDS = ['touch', 'mouse', 'keyboard', 'gamepad'];
+const MOST_COPIED = 1_000_000; // Characters.
+const MOST_SAVED = 100 * 1000 ** 2;
 /** @param {unknown} value */
 const words = value => (Array.isArray(value) ? value : []).map(String).slice(0, 20);
 const DIRECTIONS = /** @type {const} */ (['up', 'down', 'left', 'right']);
@@ -159,6 +162,20 @@ export function guestPage(addon, root, shell) {
     'jobs.download': ({ id }) => { const job = ownJob(id); if (job.file) downloadJob(job); },
     'jobs.keep': ({ id }) => { const job = ownJob(id); return trusted(() => keepJob(base, job)); },
     'files.choose': ({ kinds, endings, most }) => trusted(() => chooseFiles(words(kinds), words(endings), Math.max(1, Math.min(100, Number(most) || 1)))),
+    'text.copy': async ({ text }) => {
+      // Otherwise an addon could change what somebody has copied, for example the number of an account.
+      if (!navigator.userActivation?.isActive) throw new VeilError('Copying needs a press on a button.', '');
+      if (typeof text !== 'string' || text.length > MOST_COPIED) throw new VeilError('This text is too long to copy.', '');
+      await navigator.clipboard.writeText(text);
+    },
+    'file.save': ({ name, content }) => trusted(async () => {
+      const size = typeof content === 'string' ? content.length : content instanceof Blob ? content.size : Infinity;
+      if (size > MOST_SAVED) throw new VeilError('This file is too large to save.', '');
+      const title = String(name).slice(0, 150);
+      const agreed = await ask({ title: `Save “${title}”?`, text: `“${addon.name}” made this file. Only save it if you expected it.`, confirm: 'Save' });
+      if (agreed) saveFile(title, content);
+      return agreed;
+    }),
     'settings.open': () => trusted(changeSettings),
     'settings.save': async ({ values }) => { addon.values = (await api('/api/settings', { addon: addon.id, values })).values; return { values: addon.values }; },
     link: ({ url }) => trusted(() => openLink(String(url))),

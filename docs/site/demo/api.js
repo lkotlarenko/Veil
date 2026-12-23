@@ -7,12 +7,13 @@ import { isTheme } from '../kit/theme.js';
 import { cards } from './cards.js';
 import { kana } from './kana.js';
 import { math } from './math.js';
+import { keepNotes, notes } from './notes.js';
 import { keep, notHere } from './store.js';
 
 /** @typedef {(path: string, query: URLSearchParams, data: any) => any} Tool */
 
 /** @type {Record<string, Tool>} */
-const TOOLS = { cards, kana, math };
+const TOOLS = { cards, kana, math, notes };
 /** @type {Promise<any> | null} */
 let list = null;
 const themes = keep('themes', () => /** @type {{ id: string, theme: any }[]} */ ([]));
@@ -42,6 +43,7 @@ const SHELL = {
   jobs: () => ({ jobs: [] }),
   themes: data => (data ? saveTheme(data.theme, data.id) : ownThemes()),
   'themes/import': ({ file }) => saveTheme(file?.format === 'veil-theme' && file.theme),
+  settings: data => { if (data?.addon !== 'notes') return undefined; keepNotes(data.values.keep); return { values: data.values }; },
   'themes/remove': ({ id }) => { themes.write(themes.read().filter(item => item.id !== id)); return ownThemes(); },
 };
 

@@ -6,7 +6,10 @@
 
 import { hostKit } from '../components/host-kit.js';
 import { definePrompts } from '../input/prompts.js';
+import { toast } from '../kit/dialog.js';
+import { explain } from '../kit/dom.js';
 import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
+import { createLive } from '../kit/live.js';
 import { chosenFiles } from './files.js';
 import { taskPage } from './task-page.js';
 
@@ -89,6 +92,25 @@ export function createGuestHost(addon, root, ask) {
     /** The part of a page in which files are chosen. @param {{ kinds: string[], endings?: string[], sorted?: boolean, changed: (files: GivenFile[]) => void, most?: number }} options */
     fileField: options => chosenFiles(host.chooseFiles, options),
 
+    // --- What the browser only lets Veil do ---
+    /** Copy a text. This only works while the user presses something. @param {string} text @param {string} [message] @returns {Promise<boolean>} whether it was copied */
+    copyText: async (text, message = 'Copied.') => {
+      try { await ask('text.copy', { text }); } catch (error) { toast(explain(error), { problem: true }); return false; }
+      toast(message);
+      return true;
+    },
+    /** Save a file on this device, after the user agreed. @param {string} name @param {string | Blob} content @returns {Promise<boolean>} whether it was saved */
+    saveFile: (name, content) => ask('file.save', { name, content }),
+    /**
+     * Load something now and whenever the backend calls ``veil.tellPages()``.
+     * @template T @param {() => Promise<T>} load @param {(value: T) => void} draw
+     */
+    live: (load, draw) => {
+      const live = createLive({ load, draw, failed: error => toast(explain(error), { problem: true }) });
+      onNews('changed', () => { void live.reload(); });
+      return live;
+    },
+
     // --- The place in Veil ---
     /** Change the part of the address behind the addon. Then Veil calls ``show``. @param {string} path */
     go: path => { void ask('go', { path }); },
@@ -105,5 +127,12 @@ export function createGuestHost(addon, root, ask) {
     /** A whole form for an addon that makes a file from others. @param {import('./task-page.js').TaskPage} options */
     taskPage: options => taskPage(/** @type {any} */ (host), options),
   };
+  // Links in texts lead to websites. The frame itself cannot open them.
+  root.addEventListener('click', event => {
+    const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+    if (!(link instanceof HTMLAnchorElement) || !['http:', 'https:'].includes(link.protocol) || link.target !== '_blank') return;
+    event.preventDefault();
+    host.openLink(link.href).catch(error => toast(explain(error), { problem: true }));
+  });
   return host;
 }

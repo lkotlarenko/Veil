@@ -1,0 +1,104 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// The notes of the demo, like addons/notes/store.py and clips.py. They stay in this browser.
+
+import { VeilError } from '../kit/api.js';
+import { plainText } from '../kit/markdown.js';
+import { keep } from './store.js';
+
+/** @typedef {import('../../../src/veil/addons/notes/ui/note.js').Note} Note */
+/** @typedef {import('../../../src/veil/addons/notes/ui/clips.js').Clip} Clip */
+
+const PAGE = 60;
+const MAX_NOTES = 200; // The browser gives a website little room.
+const MAX_CLIPS = 100;
+/** @type {Record<string, number>} */
+const TIMES = { '1 hour': 3600, '24 hours': 86400 };
+const WELCOME = `**Notes** keeps texts and lists. Try it: tick something off, or press **Edit**.
+
+- [x] Look at the demo
+- [ ] Install Veil
+- [ ] Share a text from the computer and copy it on the phone
+
+> In the desktop app, every device at home sees the same notes.
+
+\`\`\`
+Code has a button for copying.
+\`\`\``;
+
+const now = () => Date.now() / 1000;
+const kept = keep('notes', () => ({
+  last: 1, keep: 'Until I delete them', clips: /** @type {Clip[]} */ ([]),
+  notes: /** @type {Note[]} */ ([{ id: 1, title: 'Welcome', body: WELCOME, folder: '', tags: ['demo'], pinned: true, created: now(), changed: now(), version: 1 }]),
+}));
+
+/** @param {string} text */
+const searchable = text => text.normalize('NFKC').toLowerCase();
+/** @param {string[]} names */
+const count = names => [...new Set(names)].sort((a, b) => a.localeCompare(b)).map(name => ({ name, count: names.filter(item => item === name).length }));
+
+/** @type {Record<string, (state: ReturnType<typeof kept.read>, query: URLSearchParams, data: any) => any>} */
+const ACTIONS = {
+  list: ({ notes }, query) => {
+    const [search, folder, tag, start] = ['search', 'folder', 'tag', 'start'].map(name => query.get(name) || '');
+    const found = notes.filter(note => (!folder || note.folder === folder) && (!tag || note.tags.includes(tag))
+      && searchable(search).split(/\s+/).every(word => searchable([note.title, note.body, note.folder, ...note.tags].join('\n')).includes(word)))
+      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.changed - a.changed);
+    return { total: found.length, folders: count(notes.map(note => note.folder).filter(Boolean)), tags: count(notes.flatMap(note => note.tags)),
+      notes: found.slice(Number(start), Number(start) + PAGE).map(({ body, ...note }) => ({ ...note, size: body.length, excerpt: plainText(body.slice(0, 800)).replace(/\s+/g, ' ').trim().slice(0, 200) })) };
+  },
+  note: ({ notes }, query) => ({ note: one(notes, Number(query.get('id'))) }),
+  save: (state, _, { id, version, ...data }) => {
+    const old = id ? one(state.notes, id) : { id: 0, title: '', body: '', folder: '', tags: [], pinned: false, created: now(), changed: now(), version: 0 };
+    if (id && old.version !== version) throw new VeilError('This note was changed on another device.', 'changed');
+    if (!id && state.notes.length >= MAX_NOTES) throw new VeilError(`The demo holds up to ${MAX_NOTES} notes.`, '');
+    const note = { ...old, ...data, id: id || (state.last += 1), version: old.version + 1, changed: 'body' in data || 'title' in data ? now() : old.changed };
+    note.title = note.title.replace(/\s+/g, ' ').trim();
+    state.notes = [note, ...state.notes.filter(item => item.id !== note.id)];
+    return { note };
+  },
+  remove: (state, _, { ids }) => { state.notes = state.notes.filter(note => !ids.includes(note.id)); return {}; },
+  clips: state => shared(state),
+  share: (state, _, { text }) => {
+    const old = state.clips.find(clip => clip.text === text);
+    const clip = { id: old?.id || (state.last += 1), text, pinned: old?.pinned || false, created: now(), expires: expiry(state) };
+    state.clips = [clip, ...state.clips.filter(item => item !== old)].slice(0, MAX_CLIPS);
+    return shared(state);
+  },
+  pin: (state, _, { id, pinned }) => { state.clips = state.clips.map(clip => (clip.id === id ? { ...clip, pinned, expires: pinned ? null : expiry(state) } : clip)); return shared(state); },
+  unshare: (state, _, { id, all }) => { state.clips = state.clips.filter(clip => (all ? clip.pinned : clip.id !== id)); return shared(state); },
+};
+
+/** @param {Note[]} notes @param {number} id */
+function one(notes, id) {
+  const note = notes.find(item => item.id === id);
+  if (!note) throw new VeilError('This note no longer exists.', 'gone');
+  return note;
+}
+
+/** @param {{ keep: string }} state */
+const expiry = state => (TIMES[state.keep] ? now() + TIMES[state.keep] : null);
+
+/** @param {ReturnType<typeof kept.read>} state */
+function shared(state) {
+  state.clips = state.clips.filter(clip => !clip.expires || clip.expires > now());
+  return { keep: state.keep, clips: [...state.clips].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.created - a.created) };
+}
+
+/** Another time to keep shared texts. The settings of the demo call it. @param {string} value */
+export function keepNotes(value) {
+  const state = kept.read();
+  state.keep = value;
+  state.clips = state.clips.map(clip => (clip.pinned ? clip : { ...clip, expires: expiry(state) }));
+  kept.write(state);
+}
+
+/** @type {import('./api.js').Tool} */
+export function notes(path, query, data) {
+  const action = ACTIONS[path];
+  if (!action || ['save', 'remove', 'share', 'pin', 'unshare'].includes(path) !== !!data) return undefined;
+  const state = kept.read();
+  const answer = action(state, query, data);
+  kept.write(state);
+  return answer;
+}

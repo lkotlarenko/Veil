@@ -23,7 +23,7 @@ from tests.community import SITE, Repository, allow, install, manifest
 from tests.helpers import Answer, Browser, FakeWeb, wait_for
 from tests.test_ui_folio import DARK, PHONE
 from tests.tools import Listener, needs_tools, use_tools
-from veil.app import Application
+from veil.app import ADDONS, Application
 from veil.core.manifest import parse_manifest
 
 expect = playwright.expect
@@ -61,7 +61,7 @@ def test_from_nothing_to_an_addon_and_back(open_page: OpenPage, shop: Repository
     shop.offer(manifest(permissions={"network": ["*"], "storage": True}, homepage="https://example.org/"))
     page = open_page()
     page.get_by_role("link", name="Manage addons").click()
-    expect(page.get_by_text("Built-in", exact=True)).to_have_count(12)
+    expect(page.get_by_text("Built-in", exact=True)).to_have_count(len(ADDONS))
     assert not page.get_by_label("Address of a repository").is_visible()
     page.get_by_role("switch", name="Allow addons by other people").click()
     page.get_by_label("Address of a repository").fill(SITE)
@@ -276,6 +276,36 @@ def test_the_guide_describes_exactly_what_the_host_offers(open_page: OpenPage, b
         documented |= set(re.findall(r"`([a-zA-Z]+)\(", cell))
     documented |= {name for name in ("focusElement", "isTextField", "showPrompts") if f"`{name}" in guide}
     assert documented == offered
+
+
+def test_texts_are_copied_saved_and_opened_only_through_veil(open_page: OpenPage, busy: str) -> None:
+    page = open_page(f"#/{busy}", permissions=["clipboard-read", "clipboard-write"])
+    frame = frame_of(page)
+    expect(frame.locator("#status")).to_have_text("ready")
+    run = inside(page).evaluate
+    page.evaluate("() => navigator.clipboard.writeText('my own text')")
+    run("""() => {
+      const { h, button, fill, markdown } = testHost;
+      fill(testHost.root, button({ label: 'Copy it', onClick: () => testHost.copyText('from the addon') }), markdown('[site](https://example.org/a)'));
+      // A script that runs without a press, long after the last one.
+      setTimeout(async () => { window.copied = await testHost.copyText('stolen'); }, 6000);
+    }""")  # fmt: skip
+    page.wait_for_timeout(6500)  # Every look into the page counts as a press.
+    assert run("() => window.copied") is False
+    assert page.evaluate("() => navigator.clipboard.readText()") == "my own text"
+    frame.get_by_role("button", name="Copy it").click()
+    wait_for(lambda: page.evaluate("() => navigator.clipboard.readText()") == "from the addon", 5)
+    frame.get_by_role("link", name="site").click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog).to_contain_text("https://example.org/a")
+    dialog.get_by_role("button", name="Cancel").click()
+    run("() => { window.saved = testHost.saveFile('../evil.txt', 'words'); }")
+    expect(dialog).to_contain_text("“Hello” made this file.")
+    with page.expect_download() as waiting:
+        dialog.get_by_role("button", name="Save").click()
+    assert waiting.value.suggested_filename in {".._evil.txt", "_evil.txt"}
+    assert run("() => window.saved") is True
+    assert "too large" in run("async () => { try { await testHost.saveFile('a', {}); } catch (error) { return error.message; } }")  # fmt: skip
 
 
 def test_files_are_chosen_outside(open_page: OpenPage, busy: str) -> None:

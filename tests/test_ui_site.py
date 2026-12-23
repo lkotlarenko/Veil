@@ -278,3 +278,26 @@ def test_every_page_fits_and_can_be_read(visit: Open, place: str, theme: str, wi
     assert page.evaluate(CHECK_DESIGN) == []
     if not place.startswith("download"):
         assert page.evaluate(CHECK_STRUCTURE) == []
+
+
+def test_notes_stay_in_the_browser(visit: Open) -> None:
+    page = visit("#/notes")
+    page.get_by_role("textbox", name="A text, a link or some code").fill("https://example.org/")
+    page.get_by_role("button", name="Share", exact=True).click()
+    expect(page.get_by_role("link", name="https://example.org/")).to_be_visible()
+    page.get_by_text("Delete by itself").click()
+    page.get_by_role("button", name="1 hour").click()
+    expect(page.get_by_text("deleted in 1 hour")).to_be_visible()
+    page.get_by_role("link", name="Welcome").click()
+    page.get_by_role("checkbox", name="Install Veil").click()
+    expect(page.get_by_text("Saved", exact=True)).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    page.reload()
+    expect(page.get_by_role("checkbox", name="Install Veil")).to_be_checked()
+    page.get_by_role("button", name="All notes").click()
+    page.get_by_role("button", name="New note").click()
+    page.get_by_label("Title").fill("Second")
+    page.get_by_role("button", name="Done").click()
+    page.get_by_role("button", name="All notes").click()
+    page.get_by_role("searchbox").fill("second")
+    expect(page.locator(".notes-link")).to_have_count(1)

@@ -25,6 +25,7 @@ from veil.addons.folio.addon import FolioAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.addons.kana.addon import KanaAddon
 from veil.addons.math.addon import MathAddon
+from veil.addons.notes.addon import NotesAddon
 from veil.addons.pdf.addon import PdfAddon
 from veil.addons.text.addon import TextAddon
 from veil.core import jobs, settings, themes
@@ -66,6 +67,7 @@ ADDONS: tuple[type[Addon], ...] = (
     GalleryAddon,
     BooruAddon,
     DropAddon,
+    NotesAddon,
     FolioAddon,
     TextAddon,
     CardsAddon,

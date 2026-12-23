@@ -8,9 +8,11 @@ import { focusElement } from '../input/focus.js';
 import { askText, attempt, choose } from '../kit/choose.js';
 import { ask, emptyState, openDialog, showLoading, showModal, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon, svg } from '../kit/dom.js';
+import { copyText, saveFile } from '../kit/clipboard.js';
 import { createFeed } from '../kit/feed.js';
 import { choiceField, switchField, textField } from '../kit/form.js';
 import { createGrid } from '../kit/grid.js';
+import { linked, markdown, plainText, setCheck, webAddress } from '../kit/markdown.js';
 import { createOrder, moveItem } from '../kit/order.js';
 import { tagInput } from '../kit/tags.js';
 import { openViewer } from '../kit/viewer.js';
@@ -23,5 +25,6 @@ import { sliderField } from './slider-field.js';
 export const hostKit = {
   h, svg, icon, button, fill, explain, ask, askText, attempt, choose, toast, openDialog, showModal, emptyState, showLoading,
   textField, switchField, choiceField, sliderField, presetCards, tagInput, createFeed, createWindow, createGrid, createOrder, moveItem, createZoom, openViewer,
+  markdown, setCheck, plainText, linked, webAddress, copyText, saveFile,
   jobCard, jobProblem, sizeText, focusElement, onAction, isTextField,
 };

@@ -15,6 +15,7 @@ from it. The owner password is only used by your own copy of Veil.
 - Deleted files of the Gallery wait for up to 30 days in a hidden folder next to your others, see
   [the details](docs/CONFIGURATION.md#the-gallery-and-your-files).
 - Your own themes are kept in the database.
+- Notes and shared texts are kept in the database. What you delete, or what deletes itself, is overwritten there.
 - Presets of the Editor are kept in the database, with the text of their watermark.
 - ZIP files you request are kept in a private folder for up to 6 hours.
 - Files you upload to a tool are kept in a private folder for up to a day.

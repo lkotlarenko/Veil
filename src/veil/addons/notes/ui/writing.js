@@ -1,0 +1,49 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// Puts signs into a text field, so that nobody has to know them. The undo of the browser keeps working.
+
+/** @param {HTMLTextAreaElement} area @param {number} from @param {number} to @param {string} text */
+function put(area, from, to, text) {
+  area.focus();
+  area.setSelectionRange(from, to);
+  // Old, but the only way that can be undone with Ctrl+Z.
+  if (!document.execCommand('insertText', false, text)) { area.setRangeText(text, from, to, 'end'); area.dispatchEvent(new Event('input', { bubbles: true })); }
+  area.setSelectionRange(from + text.length, from + text.length); // Browsers disagree about it if nothing is put in.
+}
+
+/** Put a sign before and behind the marked text, or take it away. @param {HTMLTextAreaElement} area @param {string} sign */
+export function wrap(area, sign) {
+  const { selectionStart: from, selectionEnd: to, value } = area;
+  const text = value.slice(from, to);
+  if (value.slice(from - sign.length, from) === sign && value.slice(to, to + sign.length) === sign) {
+    put(area, from - sign.length, to + sign.length, text);
+    area.setSelectionRange(from - sign.length, to - sign.length);
+    return;
+  }
+  put(area, from, to, sign + text + sign);
+  area.setSelectionRange(from + sign.length, to + sign.length);
+}
+
+/** Put a sign at the start of every marked line, or take it away. @param {HTMLTextAreaElement} area @param {string} sign */
+export function prefix(area, sign) {
+  const { selectionStart, selectionEnd, value } = area;
+  const from = value.lastIndexOf('\n', selectionStart - 1) + 1;
+  const end = value.indexOf('\n', selectionEnd);
+  const to = end < 0 ? value.length : end;
+  const lines = value.slice(from, to).split('\n');
+  const has = lines.every(line => line.startsWith(sign));
+  put(area, from, to, lines.map(line => (has ? line.slice(sign.length) : sign + line.replace(/^(?:#{1,6} |[-*+] (?:\[[ xX]\] )?)/, ''))).join('\n'));
+}
+
+/** A new line in a list begins like the one before. An empty item ends the list. @param {HTMLTextAreaElement} area @returns {boolean} whether something was done */
+export function continueList(area) {
+  const { selectionStart: at, selectionEnd, value } = area;
+  if (at !== selectionEnd) return false;
+  const from = value.lastIndexOf('\n', at - 1) + 1;
+  const found = /^(\s*)(?:([-*+]) (\[[ xX]\] )?|(\d{1,8})([.)]) )(.*)$/.exec(value.slice(from, at));
+  if (!found) return false;
+  const [, space, dot, box, number, end, rest] = found;
+  if (!rest.trim()) { put(area, from, at, ''); return true; }
+  put(area, at, at, `\n${space}${dot ? `${dot} ${box ? '[ ] ' : ''}` : `${Number(number) + 1}${end} `}`);
+  return true;
+}
