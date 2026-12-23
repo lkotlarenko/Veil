@@ -211,7 +211,7 @@ def test_other_websites_cannot_send_parts(browser: Browser, store: DropStore) ->
 
 
 def test_the_room_is_reserved_before_anything_arrives(browser: Browser, store: DropStore) -> None:
-    store._capacity = lambda: 1000
+    store._capacity = lambda place: 1000
     first = begin(browser, "a.bin", 600).json["id"]
     assert (listed(browser)["used"], listed(browser)["arriving"], listed(browser)["room"]) == (0, 600, 400)
     reply = begin(browser, "b.bin", 401)
@@ -223,12 +223,12 @@ def test_the_room_is_reserved_before_anything_arrives(browser: Browser, store: D
 
 def test_devices_that_send_at_the_same_moment_cannot_pass_the_limit(store: DropStore) -> None:
     """All of them see the same free room, but only as many as fit get a place."""
-    store._capacity = lambda: 1000
+    store._capacity = lambda place: 1000
     barrier, accepted, refused = threading.Barrier(24), [], []
     real = store._stored
 
-    def slowly() -> int:
-        stored = real()
+    def slowly(place: str) -> int:
+        stored = real(place)
         time.sleep(0.002)  # A race would show here.
         return stored
 
@@ -247,7 +247,7 @@ def test_devices_that_send_at_the_same_moment_cannot_pass_the_limit(store: DropS
     for thread in threads:
         thread.join()
     assert (len(accepted), refused) == (6, [507] * 18)
-    assert real() == 900
+    assert real("") == 900
 
 
 def test_a_file_that_is_larger_than_announced_is_deleted(browser: Browser, store: DropStore) -> None:
@@ -267,14 +267,14 @@ def test_the_bytes_count_and_not_what_was_announced(store: DropStore) -> None:
     with pytest.raises(Problem, match="larger than announced"):
         receiver.write(b"x")
     receiver.close()
-    assert on_disk(store) == [] and store._stored() == 0
+    assert on_disk(store) == [] and store._stored("") == 0
 
 
 def test_a_part_that_cannot_fit_is_refused_before_it_arrives(store: DropStore) -> None:
     file_id = store.start("a.bin", 10)["id"]
     with pytest.raises(Problem, match="larger than announced"):
         store.receive(file_id, 0, 11, "")
-    assert on_disk(store) == [] and store._stored() == 0
+    assert on_disk(store) == [] and store._stored("") == 0
 
 
 @pytest.mark.parametrize("size", [-1, "5", 1.5, None, True, [1], 10**30])
@@ -526,9 +526,9 @@ def test_a_file_that_cannot_be_deleted_yet_is_hidden_and_deleted_later(
     monkeypatch.setattr(Path, "unlink", refuse)
     browser.post(f"{API}/remove", {"ids": [file_id]})
     assert names(browser) == [] and browser.get(f"{API}/download/{file_id}").status == 404
-    assert store._stored() == 4, "it still needs its place"
+    assert store._stored("") == 4, "it still needs its place"
     busy[0] = False
-    wait_for(lambda: on_disk(store) == [] and store._stored() == 0)
+    wait_for(lambda: on_disk(store) == [] and store._stored("") == 0)
 
 
 # --- Settings ---

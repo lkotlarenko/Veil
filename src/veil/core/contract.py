@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import inspect
 import sys
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -24,6 +24,8 @@ from veil.core.media_types import FILE_KINDS, KINDS
 from veil.core.packaged import part_command
 from veil.core.picker import FolderPicker
 from veil.core.process import ProcessResult, RunningProcess, conversation, run
+from veil.core.services.folder import ScopedFolder
+from veil.core.services.registry import Services
 from veil.core.settings import Setting, Settings
 from veil.core.shared import SharedFolders
 from veil.security.files import private_folder
@@ -69,7 +71,27 @@ class StreamReply:
     immutable: bool = False
 
 
-Reply = dict[str, Any] | FileReply | StreamReply
+class Source(Protocol):
+    """A file that is read from another computer."""
+
+    def read(self, count: int, /) -> bytes: ...
+
+    def abort(self) -> None: ...
+
+    def close(self) -> None: ...
+
+
+@dataclass(frozen=True)
+class RemoteReply:
+    """A file at a service. ``open`` gets the first byte, and the one behind the last."""
+
+    size: int
+    media_type: str
+    open: Callable[[int, int], Source]
+    download_name: str = ""
+
+
+Reply = dict[str, Any] | FileReply | StreamReply | RemoteReply
 
 
 @dataclass(frozen=True)
@@ -144,7 +166,8 @@ class AddonContext:
 
     def __init__(self, addon: type[Addon], database: Database, secrets: SecretStore, jobs: JobEngine,
                  outbound: OutboundClient, picker: FolderPicker, shared: SharedFolders,
-                 inputs: InputFiles, learning: Learning, binaries: Binaries, events: EventBus, storage: Path) -> None:  # fmt: skip
+                 inputs: InputFiles, learning: Learning, binaries: Binaries, events: EventBus, storage: Path,
+                 services: Services) -> None:  # fmt: skip
         self._addon = addon
         self._events = events
         self._storage = storage / addon.id
@@ -155,6 +178,7 @@ class AddonContext:
         self._jobs = jobs
         self._outbound = outbound
         self._secrets = secrets
+        self._services = services
         self.database = database
         self.settings = Settings(database, secrets, addon.id, addon.settings_schema, picker)
         self.cache = jobs.folder.parent / addon.id  # Can be deleted by the user at any time.
@@ -171,6 +195,16 @@ class AddonContext:
         if not self._addon.capabilities.storage:
             raise ContractError(f"{self._addon.id} did not declare storage.")
         return private_folder(self._storage).resolve()
+
+    def service_folder(self, service_id: str) -> ScopedFolder:
+        """The folder of this addon at a service. The owner has to be able to choose the service in its settings."""
+        if not any(setting.kind == "service" for setting in self._addon.settings_schema):
+            raise ContractError(f"{self._addon.id} did not declare a service.")
+        return self._services.folder(service_id, f"veil-{self._addon.id}")
+
+    def service_name(self, service_id: str) -> str:
+        """What the owner calls a service, or an empty text if it was removed."""
+        return self._services.name_of(service_id)
 
     def tell_pages(self) -> None:
         """Let the open pages of this addon, on every device, load their state again."""
@@ -409,6 +443,10 @@ class Addon:
     def keep_cards(self, source: str, deck: str, cards: Sequence[StudyCard]) -> KeptCards:
         """Take cards from another addon, and update those with the same key."""
         raise NotImplementedError
+
+    def services_in_use(self) -> Collection[str]:
+        """The ids of services that still have something of this addon, besides those chosen in its settings."""
+        return ()
 
     def close(self) -> None:
         """Stop everything. Called once when Veil ends."""

@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
-// The settings page with its four parts.
+// The settings page with its parts.
 
 import { emptyState } from '../kit/dialog.js';
 import { fill, h } from '../kit/dom.js';
@@ -8,11 +8,12 @@ import { addonsPart } from './settings-addons.js';
 import { appearancePart } from './settings-appearance.js';
 import { programPart } from './settings-program.js';
 import { securityPart } from './settings-security.js';
+import { servicesPart } from './settings-services.js';
 
 /** @typedef {import('./settings-addons.js').AddonList} AddonList */
 /** @typedef {{ element: HTMLElement, open?: (place: string) => void, stop?: () => void, show?: (list: AddonList) => void }} Part */
 
-const PARTS = [['program', 'Program'], ['addons', 'Addons'], ['appearance', 'Appearance'], ['security', 'Security']];
+const PARTS = [['program', 'Program'], ['addons', 'Addons'], ['appearance', 'Appearance'], ['services', 'Services'], ['security', 'Security']];
 /** Places that something links to, such as the icon next to the clock. @type {Record<string, string>} */
 const PLACES = { updates: 'program', uninstall: 'program', connect: 'security', bar: 'appearance' };
 
@@ -28,7 +29,7 @@ export function settingsPage(list, shell) {
   /** @type {Record<string, () => Part>} */
   const make = {
     program: () => programPart(list().version), addons: () => addonsPart(list(), shell),
-    appearance: () => appearancePart(list, shell.use), security: securityPart,
+    appearance: () => appearancePart(list, shell.use), security: securityPart, services: servicesPart,
   };
   let current = '';
   /** @type {Part | null} */

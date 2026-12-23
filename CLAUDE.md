@@ -44,7 +44,10 @@ Assume the user is not technical. These laws come first.
 6. Outbound HTTP goes through `security/outbound.py`: public IPs only, the
    connection pinned to the checked IP, every redirect rechecked, and streamed
    byte limits applied after decompression. Programs that Veil starts only reach the
-   internet through `security/proxy.py`, which follows the same rules.
+   internet through `security/proxy.py`, which follows the same rules. One exception, ordered by the owner:
+   a storage service may be in the home network if its owner allows that for this one service. Those requests
+   go through `security/service_client.py`, which never follows redirects and never reaches this computer,
+   link-local addresses or cloud metadata.
 7. Subprocesses go through `core/process.py`: argument lists, never a shell,
    absolute binary paths, timeouts, process-tree kill. User values can never
    become options.
@@ -61,7 +64,8 @@ Assume the user is not technical. These laws come first.
 12. Traffic to other devices is always HTTPS. Veil creates its own certificates
     through `security/tls.py` and renews them without asking. Private keys never
     leave the computer and are never stored unencrypted. Plain HTTP is answered only
-    on this computer, until its browser trusts Veil's certificate.
+    on this computer, until its browser trusts Veil's certificate. One exception, ordered by the owner: Veil may
+    talk to a storage service in the home network without encryption, if its owner allows that for this one service.
 
 ## 2. Lightweight and robust
 1. Stream media. Never load a whole video or unbounded response into memory.

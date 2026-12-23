@@ -52,7 +52,7 @@ _PERMISSIONS = {"network", "storage", "input_files", "study_cards"}
 _OWN_FIELDS = {"provides"}
 _OWN_PERMISSIONS = {"folders", "shared_folders", "programs"}
 _SETTING = {"name", "kind", "label", "default", "choices", "minimum", "maximum", "help", "presets", "unit"}
-_OWN_SETTING = {"shared"}
+_OWN_SETTING = {"shared", "needs"}
 
 
 class ManifestError(Problem):
@@ -178,7 +178,7 @@ def _setting(data: object, own: bool) -> Setting:
     name, kind = item.get("name"), item.get("kind")
     if not isinstance(name, str) or not _NAME.fullmatch(name):
         _wrong("settings_schema", "a name consists of small letters, digits and _.")
-    if kind not in (*SETTING_KINDS, *(("folders",) if own else ())):
+    if kind not in (*SETTING_KINDS, *(("folders", "service") if own else ())):
         _wrong(name, f"use one of these kinds: {', '.join(SETTING_KINDS)}.")
     numbers = {key: item[key] for key in ("minimum", "maximum") if key in item}
     presets = item.get("presets", [])
@@ -197,13 +197,14 @@ def _setting(data: object, own: bool) -> Setting:
         "switch": False,
         "number": numbers.get("minimum", 0),
         "text": "",
+        "service": "",
         "choice": (*choices, "")[0],
     }
     default = item.get("default", usual.get(kind))
     setting = Setting(
         name, kind, _text(item, "label", 80), default=tuple(default) if kind == "folders" and default else default,
         choices=tuple(choices), help=_text(item, "help", MAX_LONG, needed=False), shared=_switch(item, "shared"),
-        presets=tuple(presets), unit=_text(item, "unit", 12, needed=False), **numbers,
+        presets=tuple(presets), unit=_text(item, "unit", 12, needed=False), needs=_text(item, "needs", 40, needed=False), **numbers,
     )  # fmt: skip
     if kind == "secret" and default is not None:
         _wrong(name, "a secret cannot have a default.")

@@ -43,6 +43,10 @@ Until a device trusts that certificate, its browser shows a warning.
 | Stolen data files | API keys and private keys are encrypted, see below. Passwords are stored as salted scrypt hashes, session cookies as SHA-256 hashes in memory |
 | Hostile websites in your browser | Checks of `Host` and `Origin`, a CSRF token, and `HttpOnly`, `SameSite=Strict` cookies. This also stops DNS rebinding |
 | Sources that point Veil at your private network | Only public addresses are contacted, every redirect is checked again, and the connection goes to the checked address |
+| A service that points Veil at your computer or your network | Addresses of this computer, of Veil itself, link-local ones and those where clouds keep secrets are always refused. A device in your home network needs a switch for this one service, and so does a connection without encryption, which is never possible to the internet. All addresses of a name are checked, the connection goes to the checked one, and redirects are never followed |
+| Passwords and keys of services | They are encrypted like all secrets, never sent to a page and never part of a message. If somebody changes the address of a service, the password has to be entered again, so that it cannot be sent to another server |
+| Losing or mixing up files at a service | Each part of Veil only works in a folder of its own, such as `veil-drop`. A small file in it says to which Veil it belongs. Veil refuses a folder that is not empty and has no such file, or that belongs to another Veil. Names are checked, so none can lead out of the folder |
+| Harmful files in Drop at a service | They still pass through Veil and leave it as a download of unknown type. A file whose size has changed is refused |
 | Oversized or endless answers | Limits on size after unpacking, on time, on connections and on disk use |
 | Harmful files from sources | Only known image and video types pass. SVG is refused. Pages run no inline scripts |
 | Uploads to Drop that fill your disk | The whole size is reserved before a file arrives, in one step, so devices that send at the same moment cannot pass the limit together. Veil then counts the real bytes, whatever was announced, and looks at the disk before each write. One byte too much, or less than 1 GB free, ends the upload and deletes it. At most 500 files |
@@ -130,5 +134,6 @@ Until a device trusts that certificate, its browser shows a warning.
 - Other programs that run as you can change an installed Veil, like every program that is installed
   without an administrator.
 - Pictures and sounds of cards are not encrypted on the disk, like your other pictures.
-- Files in Drop are not checked for viruses and not encrypted on the disk. Only open what you expect.
+- Files in Drop are not checked for viruses and not encrypted, neither on the disk nor at a service. Only open what you expect.
+- Someone in your network, if you allow a service at home without encryption. They can read the files and the password on their way.
 - Sources see your IP address and what you search for. Veil is not a VPN.

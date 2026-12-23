@@ -50,6 +50,8 @@ addon, addons never import each other, and there are no import cycles.
 | `security/requests.py`, `security/auth.py` | Allowed `Host` and `Origin`, password, sessions |
 | `security/pairing.py`, `web/qr.py` | One-time codes for other devices, QR codes |
 | `security/outbound.py` | The only way to the internet |
+| `security/service_client.py` | The way to a storage service, which may be in the home network |
+| `core/services/` | Storage services: S3, WebDAV and the folder that a part of Veil has there |
 | `security/proxy.py` | The way to the internet for programs that Veil starts |
 | `core/media/` | FFmpeg, writing pictures, and jobs that make new files |
 | `security/paths.py`, `security/files.py` | The only way to the user's files; private files |
@@ -201,6 +203,28 @@ A list has an identity, and a page keeps a cursor into it. The server only sends
 comes after the cursor. A new search makes a new list, so an old cursor receives
 `reset` and starts over.
 
+## Services
+
+| Part | Task |
+|---|---|
+| `base.py` | `StorageService`: what every service can do, and the fields and presets of its form |
+| `s3.py`, `webdav.py` | One kind of service each |
+| `folder.py` | `ScopedFolder`: the only way for the rest of Veil to files at a service |
+| `registry.py` | The services of the owner, their secrets, and who uses them |
+
+To add a kind, write a class with `config_schema`, `presets` and the methods of `StorageService`, and name it in `TYPES`. The page builds its form from that.
+There is no library for S3: a request is signed in 25 lines, which `tests/test_services.py` compares with the examples of the standard. SFTP would need a
+library of several megabytes, and Google Drive and Dropbox a secret of the app inside Veil, so they are left out.
+
+A file never has to fit into the memory. S3 gets the SHA-256 of what it receives, which is read from the disk first. Files over 64 MB go in parts of
+16 MB or more, and are given up properly if something stops them. WebDAV gets `<name>.part`, which only gets its real name once its size is right.
+Busy services are asked three times, with short waits. Redirects are errors, because the login would go along.
+
+An addon uses a service through a setting of the kind `service`. `context.service_folder(id)` then opens the folder `veil-<addon id>`. A marker file
+says which installation it belongs to. `registry.py` refuses to remove a service while a setting or `services_in_use()` names it.
+
+`RemoteReply` passes a file from a service to the browser, with ranges, without keeping it.
+
 ## Gallery
 
 | Part | Task |
@@ -253,6 +277,8 @@ the folder hears about it at once. A damaged file is reported and the others go 
 | Part | Task |
 |---|---|
 | `store.py` | How much may be there, how files arrive and when they go |
+| `arriving.py` | A file, or a part of it, on its way to this computer |
+| `cloud.py` | Files at a service: sends, deletes and brings back |
 | `names.py` | Makes names from other devices harmless |
 | `ui/sender.js` | Sends files in parts, one after another. Knows nothing about the page |
 
@@ -268,6 +294,10 @@ the folder hears about it at once. A damaged file is reported and the others go 
 The database knows a file before it exists and until it is gone, so every start can bring both
 together. A complete file without a row is kept as "Recovered file". One timer waits for the next
 file that gets too old or upload that went silent. Without either, there is none.
+
+With a service, a complete file waits here until one thread has sent it and compared its size. The copy here goes an hour later, or as soon as the room is
+needed. The database remembers a file until it is deleted at the service, too. A service that does not answer is asked again after 1, 5, 15 and then every 60
+minutes, but only while something waits for it. After a start, the first contact compares the folder with the database: unfinished uploads are deleted, and unknown files come back as "Recovered file".
 
 The files lie in `backups/files`, because the launcher of 0.16.0 already leaves `backups` out when
 it copies the data before an update, and deletes it together with all data. An update never changes that launcher.

@@ -16,7 +16,7 @@ import anyio.to_thread
 from starlette.responses import Response
 from starlette.types import Receive, Scope, Send
 
-from veil.core.contract import MAX_BODY, FileReply, Receiver, Reply, StreamReply
+from veil.core.contract import MAX_BODY, FileReply, Receiver, RemoteReply, Reply, StreamReply
 from veil.core.errors import Problem
 from veil.security.auth import Session
 from veil.security.paths import open_regular
@@ -189,6 +189,25 @@ def file_response(reply: FileReply, byte_range: str) -> Response:
     file.seek(start)
     return BlockingStream(
         206 if wanted else 200, headers, reply.media_type, _part(file, end - start + 1), file.close
+    )
+
+
+def remote_response(reply: RemoteReply, byte_range: str) -> Response:
+    """Pass on a file, or the part of it that was asked for, straight from a service."""
+    headers = {"accept-ranges": "bytes", "cache-control": "private, no-store"}
+    try:
+        wanted = requested_range(byte_range, reply.size)
+    except IndexError:
+        return Response(status_code=416, headers={**headers, "content-range": f"bytes */{reply.size}"})
+    start, end = wanted or (0, reply.size - 1)
+    if wanted:
+        headers["content-range"] = f"bytes {start}-{end}/{reply.size}"
+    if reply.download_name:
+        headers["content-disposition"] = content_disposition(reply.download_name)
+    headers["content-length"] = str(end - start + 1)
+    source = reply.open(start, end + 1)
+    return BlockingStream(
+        206 if wanted else 200, headers, reply.media_type, source.read, source.close, source.abort
     )
 
 

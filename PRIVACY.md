@@ -22,7 +22,7 @@ from it. The owner password is only used by your own copy of Veil.
 - ZIP files you request are kept in a private folder for up to 6 hours.
 - Files you upload to a tool are kept in a private folder for up to a day.
 - Files in Drop lie in the data folder until you delete them, or for 24 hours or 7 days if you choose
-  that. They go straight from one of your devices to your computer and never to a cloud. Everybody who
+  that. They go straight from one of your devices to your computer. They only go to a cloud if you choose one for Drop, see below. Everybody who
   is logged in to your Veil can see and download them. Unfinished files are deleted.
 - **Cards** keeps your decks, your answers with their time, and pictures and sounds of cards on this computer. The
   import never loads anything from the internet: pictures that a package only links to are left out. An export
@@ -86,6 +86,12 @@ browser. Veil never looks for updates of addons by itself.
 
 If you visit [the website with the demo](https://lkotlarenko.github.io/Veil/), GitHub sees your IP address like for any page there. The website sets no cookies,
 counts nobody and loads nothing from other sites. What you do in the demo stays in the storage of your browser.
+
+If you connect a service and let Drop use it, that service gets the files that you put into Drop from then on. They are not encrypted there, so
+whoever runs the service could read them. It does not learn their names: a file has a random name there, and its real one stays in the
+database on your computer. The service also sees your IP address, when files come and go, and how large they are. A copy stays on
+your computer for an hour after a file was sent, and for a day after another tool needed it. When you delete a file in Drop, Veil deletes it at the service, too.
+Without a connection, this happens as soon as there is one. When you remove a service from Veil, what is stored there stays.
 
 If you set up FFmpeg, yt-dlp or Deno, Veil downloads it from GitHub, PyPI or
 ffmpeg.martin-riedl.de. That server sees your IP address and which program you fetch.

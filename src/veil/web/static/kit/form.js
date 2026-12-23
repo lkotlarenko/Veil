@@ -2,12 +2,13 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Builds a form from the settings that an addon declares.
 
+import { api } from './api.js';
 import { button, explain, fill, h, icon } from './dom.js';
 import { pickFolder } from './folders.js';
 
 /**
- * @typedef {{ name: string, kind: 'switch' | 'number' | 'text' | 'choice' | 'folders' | 'secret', label: string,
- *   help: string, choices: string[], minimum: number, maximum: number, presets: number[], unit: string }} Setting
+ * @typedef {{ name: string, kind: 'switch' | 'number' | 'text' | 'choice' | 'folders' | 'secret' | 'service', label: string,
+ *   help: string, choices: string[], minimum: number, maximum: number, presets: number[], unit: string, needs?: string }} Setting
  */
 
 let fields = 0;
@@ -96,15 +97,30 @@ function presetNumber({ label, help, minimum, maximum, presets, unit }, value) {
   return { element: h('div', { class: 'stack stack-tight fill' }, choice, other.element), read: () => Number(chosen || other.input.value) };
 }
 
+/** This computer, or one of the services that the owner connected. @param {Setting} setting @param {string} value @param {() => void} changed */
+function serviceField({ label, help }, value, changed) {
+  const { id, note } = helpText(help);
+  const select = h('select', { class: 'input', id, 'aria-describedby': note && `${id}-help`, on: { change: changed } }, h('option', { value: '' }, 'On this computer'), value && h('option', { value }, 'The chosen service'));
+  select.value = value;
+  void api('/api/services').then(({ services }) => {
+    const chosen = select.value;
+    fill(select, h('option', { value: '' }, 'On this computer'), services.map((/** @type {{ id: string, name: string }} */ service) => h('option', { value: service.id }, service.name)));
+    select.value = chosen;
+  }).catch(() => {}); // What is chosen stays.
+  return { element: h('div', { class: 'field' }, h('label', { class: 'label', htmlFor: id }, label), select, note, h('div', {}, h('a', { class: 'button', href: '#/settings/services' }, icon('cloud'), 'Connect a cloud or a device at home'))), read: () => select.value };
+}
+
 /**
  * @param {Setting} setting
  * @param {any} value
+ * @param {() => void} changed
  * @returns {{ element: HTMLElement, read: () => unknown }}
  */
-function field(setting, value) {
+function field(setting, value, changed) {
   const { label, help } = setting;
+  if (setting.kind === 'service') return serviceField(setting, value || '', changed);
   if (setting.kind === 'switch') {
-    const { input, element } = switchField({ label, help, checked: !!value });
+    const { input, element } = switchField({ label, help, checked: !!value, onChange: changed });
     return { element, read: () => input.checked };
   }
   if (setting.kind === 'choice') {
@@ -130,7 +146,10 @@ function field(setting, value) {
  * @param {{ settings: Setting[], values: Record<string, any>, save: (changes: Record<string, unknown>) => Promise<unknown> }} options
  */
 export function settingsForm({ settings, values, save }) {
-  const fields = settings.map(setting => ({ name: setting.name, ...field(setting, values[setting.name]) }));
+  const fields = settings.map(setting => ({ name: setting.name, needs: setting.needs, ...field(setting, values[setting.name], () => arrange()) }));
+  /** Some settings only matter together with another one. */
+  const arrange = () => { for (const item of fields) if (item.needs) item.element.hidden = !fields.find(other => other.name === item.needs)?.read(); };
+  arrange();
   let before = fields.map(item => item.read());
   const problem = h('p', { class: 'problem', role: 'alert' });
   const submit = button({ label: 'Save', type: 'submit', kind: 'primary' });

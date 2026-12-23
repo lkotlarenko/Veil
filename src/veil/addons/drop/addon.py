@@ -4,12 +4,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
+from functools import partial
 from pathlib import Path
 from typing import Any
 
-from veil.addons.drop.store import MIGRATION, DropStore, Part
-from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
+from veil.addons.drop import cloud
+from veil.addons.drop.arriving import Part
+from veil.addons.drop.store import MIGRATION, DropStore
+from veil.core.contract import Addon, AddonContext, Call, FileReply, RemoteReply, Reply, Route
 from veil.core.errors import Problem
 from veil.core.inputs import FilePage, InputFile, OfferedFile
 from veil.core.jobs import Job, JobHandler
@@ -18,12 +21,14 @@ from veil.core.media_types import KINDS, local_type
 
 GIGABYTE = 1000**3
 MAX_NAME = 1000
+FETCH = "fetch"
+SMALL = 64 * 1000**2
 DAY = 86400.0
 KEEP: dict[str, float | None] = {"Until I delete them": None, "24 hours": DAY, "7 days": 7 * DAY}
 
 
 class DropAddon(Addon):
-    migrations = (MIGRATION,)
+    migrations = (MIGRATION, cloud.MIGRATION)
 
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
@@ -31,7 +36,10 @@ class DropAddon(Addon):
         self.store = DropStore(
             context.database,
             context.storage,
-            capacity=lambda: int(settings.get("capacity")) * GIGABYTE,
+            capacity=lambda place: int(settings.get("cloud_capacity" if place else "capacity")) * GIGABYTE,
+            place=lambda: str(settings.get("place")),
+            open_folder=context.service_folder,
+            name_of=context.service_name,
             keep=lambda: KEEP[settings.get("keep")],
             changed=context.tell_pages,
         )
@@ -56,11 +64,19 @@ class DropAddon(Addon):
             Route("GET", "download/{id}", self.download),
             Route("GET", "media/{id}", self.media),
             Route("POST", "save", self.save),
+            Route("POST", "fetch", self.fetch),
+            Route("POST", "again", self.again),
         )
 
     @property
     def job_handlers(self) -> Mapping[str, JobHandler]:
-        return {self.tool.kind: self.tool.handler()}
+        return {
+            self.tool.kind: self.tool.handler(),
+            FETCH: JobHandler(self._run_fetch, timeout=12 * 3600.0, max_bytes=2**50, keep=900.0),
+        }
+
+    def services_in_use(self) -> Collection[str]:
+        return self.store.services()
 
     def close(self) -> None:
         self.store.close()
@@ -103,18 +119,58 @@ class DropAddon(Addon):
 
     def download(self, call: Call) -> Reply:
         """Send a file only as a download of unknown type, so that no browser ever opens it as a page of Veil."""
-        found = self.store.find(call.params["id"])
-        if found is None:
-            raise Problem("The file no longer exists.", status=404)
-        return FileReply(found.path, "application/octet-stream", found.name)
+        return self._reply(call.params["id"], "application/octet-stream", download=True)
 
     def media(self, call: Call) -> Reply:
         """Send a picture, video or sound to look at. Everything else stays a download."""
-        found = self.store.find(call.params["id"])
-        mime = local_type(found.name) if found is not None else None
-        if found is None or mime is None:
+        row = self.store.row(call.params["id"])
+        mime = local_type(row["name"]) if row is not None else None
+        if mime is None:
             raise Problem("The file cannot be shown.", status=404)
-        return FileReply(found.path, mime)
+        return self._reply(call.params["id"], mime, download=False)
+
+    def _reply(self, file_id: str, mime: str, *, download: bool) -> Reply:
+        """Send a file from this computer, or pass it on from its service while it arrives."""
+        if (found := self.store.find(file_id)) is not None:
+            return FileReply(found.path, mime, found.name if download else "")
+        row = self.store.row(file_id)
+        if row is None or row["here"]:
+            raise Problem("The file no longer exists.", status=404)
+        return RemoteReply(
+            row["size"], mime, partial(self.store.cloud.read, row), row["name"] if download else ""
+        )
+
+    # --- Files at a service ---
+
+    def again(self, call: Call) -> Reply:
+        """Ask a service at once that did not answer."""
+        self.store.cloud.again()
+        return {}
+
+    def fetch(self, call: Call) -> Reply:
+        """Bring a file back to this computer, so that other tools can use it."""
+        row = self.store.row(call.text("id", 32))
+        if row is None:
+            raise Problem("The file no longer exists.", status=404)
+        if row["here"]:
+            return {"job": None}
+        title = f"Getting “{row['name']}” from {self.context.service_name(row['service'])}"
+        return {"job": self.context.submit(FETCH, {"id": row["id"]}, title=title, total=100).snapshot()}
+
+    def _run_fetch(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        row = self.store.row(params["id"])
+        if row is None:
+            raise Problem("The file no longer exists.", status=404)
+        done = 0
+
+        def tell(count: int) -> None:
+            nonlocal done
+            done += count
+            job.check()
+            job.progress(done * 100 // max(1, row["size"]))
+
+        self.store.cloud.fetch(row, tell)
+        return {"id": row["id"]}
 
     # --- Other addons ---
 
@@ -128,6 +184,18 @@ class DropAddon(Addon):
         return FilePage(items[start : start + limit], len(items))
 
     def locate_file(self, item_id: str) -> OfferedFile | None:
+        """A small file at a service comes back at once. For a large one, people see the progress in Drop."""
+        found = self.store.find(item_id)
+        row = self.store.row(item_id) if found is None else None
+        if row is None or row["here"]:
+            return found
+        if row["size"] > SMALL:
+            name = self.context.service_name(row["service"])
+            raise Problem(
+                f"“{row['name']}” is at {name}. Open Drop and choose “Bring to this computer” first.",
+                status=409,
+            )
+        self.store.cloud.fetch(row, lambda count: None)
         return self.store.find(item_id)
 
     def keep_file(self, name: str, path: Path) -> str:

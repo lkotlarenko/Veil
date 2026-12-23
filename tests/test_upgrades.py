@@ -34,10 +34,11 @@ PUBLISHED: dict[str, tuple[str, ...]] = {
     "secrets": ("f12fe6fbf5f7a5f6",), "settings": ("f83bef268f94e862",), "themes": ("d50a3a5c149bc356",),
     "jobs": ("ff9738f120e4ca96", "1188ec8a7356ff54"), "community": ("543e90edbc062a0e",),
     "tool/gallery": ("785e57acfa5b9488", "4d0ffe77e440153c", "25b3905203cd5a4f"),
-    "tool/booru": ("f059dd35808af27d", "767c0ea9ec55ab21"), "tool/drop": ("1791c54fe10356ae",),
+    "tool/booru": ("f059dd35808af27d", "767c0ea9ec55ab21"), "tool/drop": ("1791c54fe10356ae", "eb34e7f5e64ba5f7"),
     "tool/folio": ("de4ca921d6371a38",), "tool/cards": ("63f60baa81757312", "ca1b3fdc5f0d9adb"),
     "tool/kana": ("47007ad28b79ce14",), "tool/math": ("ba7c52bf9be96602",), "tool/editor": ("e184e70a109352c7",),
-    # New in 1.1.0. These may change until it is published.
+    # New in 1.1.0, like the second step of Drop. These may change until it is published.
+    "services": ("489249855fe7df2c",),
     "navigation": ("fd6be7cde3359142",), "tool/notes": ("82a390811acdb8a6",), "tool/scan": ("8ce8c763776424b2",),
 }  # fmt: skip
 

@@ -29,11 +29,13 @@ class Setting:
 
     ``folders`` is a list of folders on this computer, at most ``maximum``. The
     page chooses them by clicking and only knows their names. A number may have
-    ``presets``, which are shown as buttons, and a ``unit`` such as "GB".
+    ``presets``, which are shown as buttons, and a ``unit`` such as "GB". A ``service`` is the id of a place
+    where files may be kept, or an empty text for this computer. A setting that ``needs`` another one is
+    only shown with it.
     """
 
     name: str
-    kind: Literal["switch", "number", "text", "choice", "folders", "secret"]
+    kind: Literal["switch", "number", "text", "choice", "folders", "secret", "service"]
     label: str
     default: Any = None
     choices: tuple[str, ...] = ()
@@ -43,6 +45,7 @@ class Setting:
     shared: bool = False  # Folders in which other addons may put files.
     presets: tuple[int, ...] = ()
     unit: str = ""
+    needs: str = ""
 
     def check(self, value: Any) -> Any:
         """Return a clean value or raise a Problem with a message for the user."""
@@ -87,6 +90,7 @@ class Setting:
             "name": self.name, "kind": self.kind, "label": self.label, "help": self.help,
             "default": None if self.kind == "secret" else self.default, "choices": list(self.choices),
             "minimum": self.minimum, "maximum": self.maximum, "presets": list(self.presets), "unit": self.unit,
+            "needs": self.needs,
         }  # fmt: skip
 
 

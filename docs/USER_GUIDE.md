@@ -36,6 +36,11 @@ the other. Large files survive a short loss of the Wi-Fi if you leave the page o
 sound can be opened there, too. Under **Settings**, **Addons** you choose how much Drop may hold, and whether files disappear after 24 hours or 7 days. Everybody
 who is logged in to your Veil sees these files.
 
+Drop can also keep its files in a cloud or on a network drive, so that they take no room on your computer. Connect it first, see
+[Services](#services-connect-a-cloud-or-a-network-drive). Then choose it in the settings of Drop under **Keep files**. A file still arrives on your computer first and moves by
+itself. Under its name you see where it is. If the service cannot be reached, the files wait, and **Try again** asks at once. Files that were in Drop
+before stay where they are.
+
 ## Notes: share texts and keep notes
 
 - **On all your devices:** put in a text, a link or some code and press **Share**, or press **Paste and share**. It appears at once wherever Notes
@@ -151,6 +156,20 @@ Choose **Arrange the bar** at the bottom of the bar, or on a phone under **More*
 - **My own order:** move the tools with the arrows, or drag them with a mouse.
 - **Most used first:** Veil puts the tools in front that you open most, and older use counts less and less. A pin keeps a tool in front.
   **Forget what was used** starts again. The counts never leave your computer, and there are none unless you choose this order.
+
+## Services: connect a cloud or a network drive
+
+Open **Settings**, then **Services**, and press **Connect a service**. Choose what you have. Veil fills in what it knows, and says where you find the rest.
+
+- **S3 storage** needs an address, a bucket and two keys. Create the bucket at the service first, and a key that may only use this bucket.
+- **WebDAV** needs an address, your name and a password. In Nextcloud, make an app password for Veil, so that you can take it back at any time.
+- For a **device at home**, switch on **This device is in my home network**. Use an address that begins with `https://` if the device can do that. Its
+  certificate must be one that computers trust.
+
+**Test connection** tells you whether everything is right. Veil makes a folder for each of its parts, such as `veil-drop`, and touches nothing else. **Remove** forgets
+the address and the password. What Veil stored there stays.
+
+These two kinds are supported now. SFTP, Google Drive and Dropbox are not, but many of their competitors speak WebDAV.
 
 ## Make Veil easier to see and use
 

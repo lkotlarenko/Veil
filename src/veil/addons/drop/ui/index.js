@@ -5,8 +5,9 @@
 import { createSender } from './sender.js';
 
 /**
- * @typedef {{ id: string, name: string, kind: string, size: number, created: number, expires: number | null }} DropFile
- * @typedef {{ files: DropFile[], used: number, arriving: number, capacity: number, room: number, most: number }} State
+ * @typedef {'here' | 'waiting' | 'sending' | 'both' | 'away'} Place
+ * @typedef {{ id: string, name: string, kind: string, size: number, created: number, expires: number | null, service: string, place: Place, sent: number }} DropFile
+ * @typedef {{ files: DropFile[], used: number, arriving: number, capacity: number, room: number, most: number, service: string, elsewhere: number, problem: string }} State
  * @typedef {import('./sender.js').Sending} Sending
  */
 
@@ -39,7 +40,8 @@ export default function start(host) {
 
   const input = h('input', { type: 'file', multiple: true, hidden: true, 'aria-label': 'Files to send', on: { change: () => { add([...input.files || []]); input.value = ''; } } });
   const choose = button({ label: 'Drop files', icon: 'upload', kind: 'primary', first: true, onClick: () => input.click() });
-  const zone = h('div', { class: 'drop-zone' }, choose, h('p', { class: 'soft' }, 'Choose files', h('span', { class: 'drag-hint' }, ', or drag them onto this page'), '. They stay on your computer with Veil.'), input);
+  const goal = h('span', {}, 'They stay on your computer with Veil.');
+  const zone = h('div', { class: 'drop-zone' }, choose, h('p', { class: 'soft' }, 'Choose files', h('span', { class: 'drag-hint' }, ', or drag them onto this page'), '. ', goal), input);
   const sendingHead = h('h2', { 'aria-live': 'polite' });
   const sendingList = h('ul', { class: 'list' });
   const stopAll = button({ label: 'Stop all', icon: 'x', onClick: () => { sender.stop([...sender.entries()]); } });
@@ -107,6 +109,10 @@ export default function start(host) {
   const meter = h('progress', { class: 'progress', max: 1, value: 0, 'aria-label': 'Used room in Drop' });
   const usage = h('p', { class: 'grow' });
   const tight = h('p', { class: 'small soft', hidden: true });
+  const elsewhere = h('p', { class: 'small soft', hidden: true });
+  const badge = h('span', { class: 'drop-badge' });
+  const problemText = h('p', { class: 'problem grow' });
+  const problem = h('div', { class: 'row', role: 'status', hidden: true }, problemText, button({ label: 'Try again', onClick: () => { host.api('again', {}).then(load).catch(error => { toast(explain(error), { problem: true }); }); } }));
   const count = h('h2');
   const clear = button({ label: 'Clear all', icon: 'trash', kind: 'danger', onClick: () => { void clearAll(); } });
   const field = h('input', { class: 'input', type: 'search', placeholder: 'Search by name', 'aria-label': 'Search by name', autocomplete: 'off', on: { input: () => { search = field.value.trim().toLowerCase(); draw(); } } });
@@ -118,7 +124,12 @@ export default function start(host) {
   /** @type {Map<string, { element: HTMLElement, note: HTMLElement }>} */
   const rows = new Map();
   /** @param {DropFile} file */
-  const note = file => [sizeText(file.size), new Date(file.created * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
+  const placeText = file => ({
+    here: '', away: `At ${file.service || 'a service that was removed'}`, both: `At ${file.service || 'a service that was removed'}`,
+    waiting: `Waits for ${file.service}`, sending: `${sizeText(file.sent)} are at ${file.service}`,
+  }[file.place]);
+  /** @param {DropFile} file */
+  const note = file => [sizeText(file.size), placeText(file), new Date(file.created * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
     file.expires && `Deleted in ${duration(Math.max(0, file.expires - Date.now() / 1000))}`].filter(Boolean).join(' · ');
   /** @param {DropFile} file */
   const makeRow = file => {
@@ -140,6 +151,14 @@ export default function start(host) {
     fill(usage, h('strong', {}, sizeText(used)), ` of ${sizeText(capacity)} used${arriving ? ` · ${sizeText(arriving)} arriving` : ''}`);
     const fits = Math.max(0, capacity - used - arriving);
     tight.hidden = room >= fits;
+    const { service } = state;
+    fill(goal, service ? `They are kept at ${service}.` : 'They stay on your computer with Veil.');
+    fill(badge, icon(service ? 'cloud' : 'hard-drive'), service || 'This computer');
+    elsewhere.hidden = !state.elsewhere;
+    fill(elsewhere, `${sizeText(state.elsewhere)} more are in another place, because Drop kept its files there before.`);
+    problem.hidden = !state.problem;
+    const words = state.problem && `${state.problem} Until it works, the files wait on this computer.`;
+    if (problemText.textContent !== words) fill(problemText, words);
     fill(tight, `The disk of the computer is almost full, so only ${sizeText(room)} more fit.`);
     fill(count, all.length ? `${all.length.toLocaleString()} ${all.length === 1 ? 'file' : 'files'}` : 'Nothing here yet');
     clear.hidden = !all.length;
@@ -191,8 +210,26 @@ export default function start(host) {
 
   // --- Other addons ---
 
+  /** Other tools need the file on this computer. @param {DropFile} file @returns {Promise<boolean>} whether it is there */
+  const bring = async file => {
+    if (!file.service) return true;
+    try {
+      const { job } = await host.api('fetch', { id: file.id });
+      if (!job) return true;
+      toast(`Getting “${file.name}” from ${file.service}…`);
+      return await new Promise(resolve => {
+        const stop = host.watchJob(job, now => {
+          if (['queued', 'running'].includes(now.state)) return;
+          stop();
+          if (now.state === 'failed') toast(now.error, { problem: true });
+          resolve(now.state === 'succeeded');
+        });
+      });
+    } catch (error) { toast(explain(error), { problem: true }); return false; }
+  };
   /** @param {DropFile} file */
   const save = async file => {
+    if (!await bring(file)) return;
     try {
       const target = await host.chooseSharedFolder({ inside: INSIDE });
       if (!target) return;
@@ -218,7 +255,9 @@ export default function start(host) {
     if (last !== media.indexOf(file)) row?.querySelector('button')?.focus();
   };
   /** @param {DropFile} file */
-  const use = file => host.sendTo([{ ...file, thumb: '' }], !SHOWN.includes(file.kind) ? [] : [{ icon: 'folder-down', action: 'Save to a folder', description: 'Keep it in one of the folders of your Gallery.', run: () => { void save(file); } }]);
+  const use = async file => { if (await bring(file)) await pass(file); };
+  /** @param {DropFile} file */
+  const pass = file => host.sendTo([{ ...file, thumb: '' }], !SHOWN.includes(file.kind) ? [] : [{ icon: 'folder-down', action: 'Save to a folder', description: 'Keep it in one of the folders of your Gallery.', run: () => { void save(file); } }]);
 
   // --- Dragging, anywhere on the page ---
 
@@ -248,7 +287,7 @@ export default function start(host) {
 
   const settings = button({ label: 'Drop settings', icon: 'settings', iconOnly: true, onClick: () => { void host.openSettings().then(saved => (saved ? load() : undefined)).catch(() => {}); } });
   fill(host.root, h('div', { class: 'tool' }, h('div', { class: 'row row-apart' }, h('div', { class: 'grow stack stack-tight' }, h('h1', { tabIndex: -1 }, host.addon.name), h('p', { class: 'soft' }, host.addon.description)), settings),
-    zone, sending, h('section', { class: 'stack stack-tight fill', 'aria-label': 'Room' }, usage, meter, tight), files));
+    zone, sending, h('section', { class: 'stack stack-tight fill', 'aria-label': 'Room' }, h('div', { class: 'row' }, usage, badge), meter, tight, elsewhere, problem), files));
 
   return {
     show: async () => {

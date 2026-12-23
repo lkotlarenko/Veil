@@ -42,6 +42,7 @@ from veil.core.jobs import JobEngine
 from veil.core.navigation import Navigation
 from veil.core.picker import FolderPicker
 from veil.core.registry import AddonRegistry
+from veil.core.services import registry as services
 from veil.core.settings import Setting, Settings
 from veil.core.start_options import DEFAULT_PORT, StartOptions, check_port
 from veil.core.startup import BackgroundService
@@ -56,6 +57,7 @@ from veil.security.outbound import OutboundClient
 from veil.security.pairing import PairingStore
 from veil.security.requests import RequestPolicy, is_loopback
 from veil.security.secrets import KeyKeeper, SecretStore
+from veil.security.service_client import ServiceClient
 from veil.security.tls import CertificateManager
 from veil.security.trusted_keys import TRUSTED_KEYS, TrustedKey
 from veil.web.endpoints import all_endpoints
@@ -232,6 +234,7 @@ class Application:
                 "jobs": jobs.MIGRATIONS,
                 "themes": themes.MIGRATIONS,
                 "navigation": navigation.MIGRATIONS,
+                "services": services.MIGRATIONS,
                 "community": community.MIGRATIONS,
                 **AddonRegistry.migrations(addons),
             })  # fmt: skip
@@ -246,10 +249,13 @@ class Application:
             self.picker = FolderPicker()
             outbound = outbound or OutboundClient()
             self.binaries = Binaries(folders.data / "programs", outbound, self.jobs, keys=keys)
+            self.services = services.Services(
+                self.database, self.secrets, ServiceClient(outbound, self._is_veil)
+            )
             self.updates = Updates(versions, outbound, self.jobs, self.changed, keys=keys)
             self.addons = AddonRegistry(
                 addons, self.database, self.secrets, self.jobs, outbound, self.picker, self.binaries,
-                self.events, folders.files,
+                self.events, folders.files, self.services,
             )  # fmt: skip
             self.navigation = Navigation(self.database, self.addons.known)
             self.community = community.Community(
@@ -307,6 +313,13 @@ class Application:
     def show_icon(self, shown: bool) -> None:
         self.options = self.options.write(self.folders.data, icon=shown)
         self.changed()
+
+    def _is_veil(self, address: str, port: int) -> bool:
+        """Whether this is Veil itself. A service must never be a way to talk to it."""
+        server = getattr(self, "server", None)
+        return (
+            server is not None and port in {server.port, server.old_port} and address in network_addresses()
+        )
 
     def _is_own_name(self, name: str) -> bool:
         """Names that only count together with a valid certificate."""

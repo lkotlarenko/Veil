@@ -23,7 +23,7 @@ from starlette.responses import Response
 from starlette.routing import Match, Route
 from starlette.types import Message, Receive, Scope, Send
 
-from veil.core.contract import FileReply, Receiver, Reply, StreamReply
+from veil.core.contract import FileReply, Receiver, RemoteReply, Reply, StreamReply
 from veil.core.errors import Problem
 from veil.security.redact import redact
 from veil.security.requests import is_loopback
@@ -33,6 +33,7 @@ from veil.web.exchange import (
     Exchange,
     StreamInterruptedError,
     file_response,
+    remote_response,
     stream_response,
 )
 from veil.web.pages import frame_response, page_response
@@ -322,6 +323,8 @@ class Guard:
             return file_response(reply, exchange.byte_range)
         if isinstance(reply, StreamReply):
             return stream_response(reply)
+        if isinstance(reply, RemoteReply):
+            return remote_response(reply, exchange.byte_range)
         return json_response({"ok": True, **reply})
 
 

@@ -15,6 +15,11 @@
 - **Your own navigation bar**, in **Settings** under **Appearance**: choose which tools are in it and put them in order, or let the ones that you
   use most come first and pin your favourites. It is the same on all your devices. On a phone, the bar shows as many tools as fit with
   their whole name, and **More** leads to all others. On a large screen, **Home** and **Settings** always stay in place.
+- **Services**, a new part of the settings: connect a cloud or a device at home that stores files. S3 storage works, such as Amazon S3, Cloudflare R2,
+  Backblaze B2 or MinIO, and so does WebDAV, such as Nextcloud and most network drives. Veil fills in what it knows, tests the connection and says
+  in plain words what is wrong. Passwords are stored encrypted, and no page ever shows them again.
+- **Drop in the cloud:** choose a service in the settings of Drop, and how much room it may take. A file arrives on your computer first and moves by
+  itself. Without a connection it waits. Every device downloads it like before, and other tools can use it.
 - **Controls that belong together:** scrollbars, boxes to tick, sliders, lists, switches and progress bars now have the colours of your theme, also
   a theme of your own. Numbers have large buttons for less and more. On a gamepad, left and right change a list or a number.
 

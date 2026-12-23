@@ -20,6 +20,7 @@ from veil.core.inputs import InputFiles
 from veil.core.jobs import JobEngine
 from veil.core.learning import Learning
 from veil.core.picker import FolderPicker
+from veil.core.services.registry import Services
 from veil.core.settings import Setting, Settings
 from veil.core.shared import SharedFolders
 from veil.security.outbound import OutboundClient
@@ -37,7 +38,7 @@ class AddonRegistry:
 
     def __init__(self, addons: Sequence[type[Addon]], database: Database, secrets: SecretStore, jobs: JobEngine,
                  outbound: OutboundClient, picker: FolderPicker, binaries: Binaries, events: EventBus,
-                 storage: Path) -> None:  # fmt: skip
+                 storage: Path, services: Services) -> None:  # fmt: skip
         self.addons: dict[str, Addon] = {}
         self.binaries = binaries
         self.shared = SharedFolders(picker)
@@ -46,6 +47,7 @@ class AddonRegistry:
         # Called after an addon appeared or disappeared, and before the old one ends.
         self.on_change: Callable[[], None] = lambda: None
         self._jobs = jobs
+        self._services = services
         self._known = {addon.id: addon for addon in addons}
         self._lock = threading.Lock()
         self._state_lock = threading.Lock()
@@ -53,7 +55,7 @@ class AddonRegistry:
             database, secrets, SWITCHES, [Setting(addon.id, "switch", addon.name, default=True) for addon in addons]
         )  # fmt: skip
         self._make: Callable[[type[Addon]], AddonContext] = lambda addon: AddonContext(
-            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage
+            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services
         )  # fmt: skip
         for addon in addons:
             if self._switches.get(addon.id):
@@ -89,6 +91,7 @@ class AddonRegistry:
         self._known = {name: addon for name, addon in self._known.items() if name != addon_id}
         self._switches.schema.pop(addon_id, None)
         self._jobs.withdraw(addon_id)
+        self._services.forget_use(addon_id)
         self._arrange(self.addons)
 
     def _start(self, addon: type[Addon]) -> None:
@@ -107,6 +110,9 @@ class AddonRegistry:
         if addon.keeps_cards:
             self.learning.take(addon.id, addon.name, instance)
         for setting in addon.settings_schema:
+            if setting.kind == "service":
+                context.settings.checks[setting.name] = self._services.check
+                self._services.tell_use(addon.id, addon.name, partial(_services_of, instance, setting.name))
             if setting.shared:
                 owner = {"id": addon.id, "name": addon.name}
                 self.shared.offer(owner, partial(context.folders, setting.name), instance.files_added)
@@ -202,3 +208,7 @@ class AddonRegistry:
     def close(self) -> None:
         for addon in self.addons.values():
             addon.close()
+
+
+def _services_of(addon: Addon, name: str) -> set[str]:
+    return {addon.context.settings.get(name), *addon.services_in_use()} - {""}

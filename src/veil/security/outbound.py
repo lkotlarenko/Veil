@@ -19,7 +19,7 @@ import sys
 import threading
 import time
 import zlib
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from email.message import Message
 from types import TracebackType
@@ -300,6 +300,10 @@ class OutboundClient:
             raise OutboundError("Only plain HTTPS addresses are allowed.")
         return host
 
+    def resolve(self, host: str) -> list[str]:
+        """Return the addresses of a name, unchecked."""
+        return self._resolve(host)
+
     def public_addresses(self, host: str) -> list[str]:
         """Resolve a name and refuse it if any of its addresses is not public."""
         try:
@@ -317,8 +321,14 @@ class OutboundClient:
         return self._dial(host, timeout, time.monotonic() + timeout, port)
 
     def _dial(self, host: str, idle: float, deadline: float, port: int = 443) -> socket.socket:
+        return self.reach(host, self.public_addresses(host), idle, deadline, port)
+
+    def reach(
+        self, host: str, addresses: list[str], idle: float, deadline: float, port: int
+    ) -> socket.socket:
+        """Connect to the first of these addresses that answers. They must have been checked."""
         problem: OSError | None = None
-        for address in self.public_addresses(host)[:4]:
+        for address in addresses[:4]:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 break
@@ -331,23 +341,36 @@ class OutboundClient:
     def _send(self, url: str, host: str, method: str, body: bytes, headers: Mapping[str, str], idle: float,
               deadline: float, limit: int) -> OutboundResponse:  # fmt: skip
         plain = self._dial(host, idle, deadline)
+        return self.talk(plain, url, host, method, body, headers, idle, deadline, deadline, limit)
+
+    def talk(self, plain: socket.socket, url: str, host: str, method: str, body: bytes | Iterable[bytes],
+              headers: Mapping[str, str], idle: float, handshake: float, deadline: float, limit: int, *,
+              port: int = 443, secure: bool = True, size: int | None = None) -> OutboundResponse:  # fmt: skip
+        """Send one request over a connection to a checked address. ``size`` belongs to a body in pieces."""
         connection = plain
         timer: threading.Timer | None = None
         try:
-            connection = self._tls(plain, host)
+            connection = self._tls(plain, host) if secure else plain
             connection.settimeout(idle)
-            timer = threading.Timer(max(0.0, deadline - time.monotonic()), _shut_down, (connection,))
+            timer = threading.Timer(max(0.0, handshake - time.monotonic()), _shut_down, (connection,))
             timer.daemon = True
             timer.start()
             if isinstance(connection, ssl.SSLSocket):
                 connection.do_handshake()
-            client = http.client.HTTPSConnection(host, 443)
+            if deadline != handshake:  # Sending a large body may take longer than getting to know each other.
+                timer.cancel()
+                timer = threading.Timer(max(0.0, deadline - time.monotonic()), _shut_down, (connection,))
+                timer.daemon = True
+                timer.start()
+            client = (http.client.HTTPSConnection if secure else http.client.HTTPConnection)(host, port)
             client.auto_open = 0  # Never reconnect to an unchecked address.
             wrapper = _ReaderSocket(connection)
             client.sock = wrapper
             parts = urlsplit(url)
             target = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
             allowed = {name: value for name, value in headers.items() if name.lower() not in _OWN_HEADERS}
+            if size is not None:
+                allowed["Content-Length"] = str(size)
             client.request(method, target, body or None, {**allowed, "Connection": "close"})
             answer = client.getresponse()
             if time.monotonic() >= deadline:
