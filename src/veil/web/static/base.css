@@ -193,11 +193,14 @@
   .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); justify-self: stretch; }
   @keyframes appear { from { opacity: 0; transform: translateY(var(--space-2)); } }
 
-  .toasts { position: fixed; inset: auto var(--space-4) calc(var(--bar) + var(--safe-bottom) + var(--space-3)); width: fit-content; max-width: calc(100vw - var(--space-6)); margin: 0 auto; padding: 0; border: 0; background: transparent; overflow: visible; }
+  .toasts { position: fixed; inset: auto var(--space-4) calc(var(--bar) + var(--safe-bottom) + var(--space-3)); width: fit-content; max-width: calc(100vw - var(--space-6)); margin: 0 auto; padding: 0; border: 0; background: transparent; overflow: visible; pointer-events: none; }
+  /* What a dialog asks for is at its lower end, so messages go to the top there, beside the button that closes it. */
+  .dialog > .toasts { inset: calc(var(--safe-top) + var(--space-2)) calc(var(--tap) + var(--space-6)) auto var(--space-4); max-width: calc(100vw - var(--tap) - var(--space-6) - var(--space-4)); margin: 0; }
+  @media (min-width: 48rem) { .dialog > .toasts { inset-inline: var(--space-4); max-width: calc(var(--dialog) - 2 * (var(--tap) + var(--space-5))); margin: 0 auto; } }
   .toasts:popover-open { display: grid; gap: var(--space-2); justify-items: center; }
   .toast { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); min-height: var(--tap); border-radius: var(--radius-2); background: var(--text); color: var(--surface); box-shadow: var(--shadow); animation: appear var(--calm) ease-out; }
   .toast > span { min-width: 0; overflow-wrap: anywhere; }
-  .toast .button { flex: none; background: transparent; color: inherit; border-color: currentColor; }
+  .toast .button { flex: none; pointer-events: auto; background: transparent; color: inherit; border-color: currentColor; }
   .toast .button:hover:not(:disabled) { background: var(--text-soft); }
 
   .grid { position: relative; width: 100%; }

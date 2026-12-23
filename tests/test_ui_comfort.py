@@ -105,6 +105,25 @@ def test_messages_are_read_aloud_also_in_a_dialog(open_page: OpenPage) -> None:
     expect(page.locator("body > [aria-live=polite].toasts")).to_have_count(1)
 
 
+@pytest.mark.parametrize("size", [(1280, 800), (360, 740), (320, 640)], ids=["desktop", "phone", "small"])
+def test_a_message_never_covers_what_a_dialog_asks_for(open_page: OpenPage, size: tuple[int, int]) -> None:
+    page = open_page("#/settings", viewport={"width": size[0], "height": size[1]})
+    page.evaluate(
+        """async () => {
+          const { openDialog, toast } = await import('/kit/dialog.js');
+          const { button, h } = await import('/kit/dom.js');
+          const lines = Array.from({ length: 40 }, (_, at) => h('p', {}, `Line ${at}`));
+          const go = button({ label: 'Go on', kind: 'primary', onClick: () => { document.title = 'pressed'; } });
+          openDialog({ title: 'A long one', content: [...lines, h('div', { class: 'dialog-actions' }, go)] });
+          toast('A message with a button that stays for a while.', { action: { label: 'Look', run: () => {} } });
+        }"""
+    )
+    page.get_by_role("dialog").get_by_role("button", name="Go on").click(timeout=3000)
+    assert page.title() == "pressed"
+    page.get_by_role("dialog").get_by_role("button", name="Close").click(timeout=3000)
+    expect(page.get_by_role("dialog")).to_have_count(0)
+
+
 def test_an_address_without_a_page_explains_itself(open_page: OpenPage) -> None:
     page = open_page("#/nothing-here")
     expect(page.get_by_role("heading", level=1)).to_have_text("There is nothing at this address")

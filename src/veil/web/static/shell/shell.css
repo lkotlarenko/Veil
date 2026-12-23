@@ -145,4 +145,8 @@
     .addon-card .name { font-size: var(--text-large); }
     .dialog { width: 100vw; max-width: 100vw; margin-bottom: 0; border-radius: var(--radius-3) var(--radius-3) 0 0; padding-bottom: var(--safe-bottom); }
   }
+
+  @media (max-width: 21rem) {
+    .rail, :root[data-rail="wide"] .rail { padding-inline: var(--space-1); }
+  }
 }
