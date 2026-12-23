@@ -146,8 +146,40 @@ def test_playing_jumps_over_what_was_cut_out(open_page: OpenPage, clips: Path) -
     expect(page.get_by_role("button", name="Pause", exact=True)).to_be_visible()
     expect(page.get_by_role("button", name="Play", exact=True)).to_be_visible(timeout=15_000)
     seen = page.evaluate("() => seen")
-    assert not [at for at in seen if 1.2 < at < 4.8] and max(seen) > 5.5 and min(seen) < 0.5
+    fault = page.evaluate(
+        "() => { const video = document.querySelector('video'); return [video.error?.message, video.hidden]; }"
+    )
+    assert not [at for at in seen if 1.2 < at < 4.8] and max(seen) > 5.5 and min(seen) < 0.5, (
+        seen[-5:],
+        fault,
+    )
     expect(page.locator(".ed-time")).to_have_text(re.compile(r"^0:0(1\.9|2\.0|2\.1) of 0:02\.\d$"))
+
+
+def test_a_short_fault_does_not_end_the_video(open_page: OpenPage, clips: Path) -> None:
+    """A phone may lose its Wi-Fi for a moment. A video that already played can be loaded again."""
+    page = open_page("#/gallery")
+    from_gallery(page, "clip one")
+    ready(page)
+    go_to(page, 2, 6)
+    video = page.locator(".ed-plane video")
+    fail = "() => document.querySelector('.ed-plane video').dispatchEvent(new Event('error'))"
+    page.evaluate(fail)
+    expect(video).to_be_visible()
+    page.wait_for_function(
+        "() => { const video = document.querySelector('.ed-plane video'); return video.readyState > 1 && Math.abs(video.currentTime - 2) < 0.1; }"
+    )
+    page.get_by_role("button", name="Play", exact=True).click()
+    page.wait_for_function("() => document.querySelector('.ed-plane video').currentTime > 2.3")
+    page.evaluate(fail)  # It goes on by itself.
+    page.wait_for_function(
+        "() => { const video = document.querySelector('.ed-plane video'); return !video.paused && video.currentTime > 2.6; }"
+    )
+    page.evaluate("() => { const video = document.querySelector('.ed-plane video'); video.load = () => {}; }")
+    for _ in range(4):  # But it does not try for ever.
+        page.evaluate(fail)
+    expect(video).to_be_hidden()
+    expect(page.get_by_text("This browser cannot play this video", exact=False)).to_be_visible()
 
 
 def test_handles_undo_and_before(open_page: OpenPage, clips: Path) -> None:

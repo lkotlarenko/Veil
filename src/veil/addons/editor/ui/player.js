@@ -17,6 +17,8 @@ const LARGE = 1280;
 const PAUSE = 120;
 /** The end of a part is found a little early, so that nothing behind it is seen. */
 const EARLY = 0.015;
+/** How often a video that was there already is loaded again, for example after the Wi-Fi was gone for a moment. */
+const MORE_TRIES = 2;
 
 /**
  * ``subtitles`` lie over the video while it is watched.
@@ -45,6 +47,9 @@ export function createPlayer(host, { source, moved, played, subtitles, cropped }
   let before = false;
   let playing = false;
   let loaded = '';
+  /** How often it may still be loaded again. Nobody knows before it was there once. */
+  let tries = 0;
+  let again = false;
   /** Videos that this browser does not know. @type {Set<string>} */
   const strange = new Set();
   const part = () => /** @type {Part | undefined} */ (parts[spot.index]);
@@ -144,6 +149,8 @@ export function createPlayer(host, { source, moved, played, subtitles, cropped }
     canvas.hidden = note.hidden = !unknown;
     if (!unknown && loaded !== now.ref) {
       loaded = now.ref;
+      tries = 0;
+      again = false;
       host.fill(status, icon('loader-circle', 'spinner'));
       video.src = host.url('films/media', { file: now.ref });
       void subtitles.open(video, now.ref);
@@ -196,10 +203,11 @@ export function createPlayer(host, { source, moved, played, subtitles, cropped }
   };
 
   video.addEventListener('loadedmetadata', () => { if (!video.videoWidth) { video.dispatchEvent(new Event('error')); return; } sound(); seek(); if (playing) void start(); });
-  video.addEventListener('loadeddata', () => host.fill(status));
+  video.addEventListener('loadeddata', () => { host.fill(status); if (!again) tries = MORE_TRIES; });
   video.addEventListener('seeked', () => { if (late) seek(); });
   video.addEventListener('error', () => {
     if (!loaded) return; // The page let go of it.
+    if (tries > 0) { tries -= 1; again = true; video.load(); return; } // It goes on where it was, see loadedmetadata.
     strange.add(loaded);
     loaded = '';
     subtitles.close();
