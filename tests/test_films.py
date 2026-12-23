@@ -399,6 +399,7 @@ def test_damaged_and_strange_files_are_explained(studio: Desk) -> None:  # noqa:
 @needs_tools
 def test_files_that_are_no_videos_are_refused(studio: Desk) -> None:  # noqa: F811
     Image.new("RGB", (8, 8)).save(studio.media / "a.png")
+    assert "cannot be used here" in start(studio, [part(studio.refs("a.png")[0])]).json["error"]
     for ref in (*studio.refs("a.png"), "gallery:999", "upload:../../etc/passwd", "/etc/passwd", ""):
         assert start(studio, [part(ref)]).status in {400, 404}
         assert studio.browser.get(f"{BASE}/media?file={ref}").status in {400, 404}

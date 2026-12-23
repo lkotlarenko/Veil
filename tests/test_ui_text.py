@@ -62,12 +62,13 @@ def write(page: Any, text: str) -> None:
         ("Cafe\u0301 a\u0303o A\u030a \u1112\u1161\u11ab", "Café ão Å 한", ["accent"]),
         ("So \ue200cite\ue202turn0search1\ue201.", "So .", ["marker"]),
         ("a\u200db", "ab", ["zero"]),
+        ("cafe\u200b\u0301", "café", ["zero", "accent"]),
         ("👩\u200d", "👩", ["zero"]),
         ("🏴" + "".join(chr(0xE0000 + ord(c)) for c in "data") + "\U000e007f", "🏴", ["tag"]),
         ("half \ud83d end", "half  end", ["control"]),
     ],
     ids=["zero", "space", "direction", "tag", "variation", "stray", "control", "line", "accent", "marker",
-         "joiner", "last", "flag", "half"],
+         "joiner", "between", "last", "flag", "half"],
 )  # fmt: skip
 def test_what_is_hidden_is_found_and_removed(
     open_page: OpenPage, dirty: str, tidy: str, groups: list[str]
@@ -421,6 +422,7 @@ def test_the_text_never_leaves_the_browser(open_page: OpenPage) -> None:
     page = open_page("#/text")
     sent: list[str] = []
     page.on("request", lambda request: sent.append(f"{request.method} {request.url} {request.post_data}"))
+    kept = page.evaluate("() => JSON.stringify([localStorage, sessionStorage])")
     write(page, "my secret\u200b text")
     press(page, "Clean the text")
     for name in ("Clean up", "Letters", "Find", "Compare", "Convert"):
@@ -428,7 +430,7 @@ def test_the_text_never_leaves_the_browser(open_page: OpenPage) -> None:
     press(page, "Text to Base64")
     expect(area(page)).to_have_value("bXkgc2VjcmV0IHRleHQ=")
     assert not [line for line in sent if "secret" in line or not line.startswith("GET")]
-    assert page.evaluate("() => JSON.stringify([localStorage, sessionStorage]).includes('secret')") is False
+    assert page.evaluate("() => JSON.stringify([localStorage, sessionStorage])") == kept
 
 
 def test_nothing_but_a_gamepad(open_page: OpenPage) -> None:
