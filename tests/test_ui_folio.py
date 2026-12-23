@@ -265,7 +265,7 @@ def test_adding_files_and_choosing_a_folder(open_page: OpenPage, veil: Applicati
     page.locator("dialog input[type=file]").set_input_files(cbz(tmp_path / "Sun 1.cbz"))
     page.get_by_role("button", name="Add to Folio").click()
     page.get_by_role("group", name="Works").get_by_role("button", name="Sun").click()
-    page.get_by_role("button", name="More", exact=True).click()
+    page.get_by_role("main").get_by_role("button", name="More", exact=True).click()
     page.get_by_role("button", name="Delete from Folio").click()
     page.get_by_role("button", name="Delete", exact=True).click()
     expect(page.get_by_text("Read your comics and books")).to_be_visible()

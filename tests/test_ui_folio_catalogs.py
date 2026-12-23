@@ -91,7 +91,7 @@ def test_downloads_and_new_chapters(
 ) -> None:
     work = series(browser)
     page = open_page(f"#/folio/work/{work}")
-    page.get_by_role("button", name="More", exact=True).click()
+    page.get_by_role("main").get_by_role("button", name="More", exact=True).click()
     page.get_by_role("button", name="Download").click()
     page.get_by_role("button", name="Everything", exact=False).last.click()
     expect(page.locator(".fo-chapter", has_text="Downloaded")).to_have_count(3)
@@ -191,7 +191,7 @@ def test_catalogs_can_be_seen_and_touched(
     expect(page.locator(".tile img.ready")).to_have_count(2)
     check("list")
     page.evaluate(f"location.hash = '#/folio/work/{work}'")
-    page.get_by_role("button", name="More", exact=True).click()
+    page.get_by_role("main").get_by_role("button", name="More", exact=True).click()
     check("menu")
     page.keyboard.press("Escape")
     page.evaluate("location.hash = '#/folio'")
