@@ -51,7 +51,8 @@ TEXT = {
 DECKS = (".apkg", ".colpkg")
 # Comics and books. A plain .zip can be anything, so only folders of comics are searched for those.
 BOOKS = (".cbz", ".pdf")
-FILE_KINDS = (*KINDS, "text", "deck", "book")
+BACKUPS = (".aib",)
+FILE_KINDS = (*KINDS, "text", "deck", "book", "backup")
 _OTHER_NAMES = {
     "image/jpg": "image/jpeg",
     "image/pjpeg": "image/jpeg",
@@ -118,6 +119,8 @@ def kind_of(name: str) -> str | None:
         return "deck"
     if ending in BOOKS:
         return "book"
+    if ending in BACKUPS:
+        return "backup"
     mime = local_type(name)
     return mime.partition("/")[0] if mime else None
 

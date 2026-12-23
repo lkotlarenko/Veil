@@ -9,13 +9,18 @@ import time
 from collections.abc import Callable, Sequence
 from typing import Any
 
+from veil.addons.folio.backup import Backup
 from veil.addons.folio.books import Books
+from veil.addons.folio.downloads import Downloader
+from veil.addons.folio.feeds import Feeds
 from veil.addons.folio.folders import FolderScan
-from veil.addons.folio.library import Library
+from veil.addons.folio.library import MAX_WORDS, Library
+from veil.addons.folio.online import Online, Source
 from veil.addons.folio.store import BookStore
 from veil.addons.folio.taking import Taker
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
+from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import UNFINISHED, Job
 
 GIGABYTE = 1000**3
@@ -30,8 +35,12 @@ class Desk:
         self.store = BookStore(
             context.database, context.storage, lambda: int(context.settings.get("capacity")) * GIGABYTE, clock
         )
-        self.books = Books(context, self.library, self.folders, self.store)
+        self.feeds = Feeds(context, self.library, clock)
+        self.online = Online(context, self.library, self._source)
+        self.books = Books(context, self.library, self.folders, self.store, self.online)
         self.taker = Taker(context, self.library, self.books, self.store)
+        self.downloader = Downloader(context, self.library, self.books, self.store, self.online)
+        self.backup = Backup(context, self.library, self.folders.folders)
         self._lock = threading.Lock()
         self._scan = ""  # The id of the last search for files.
         self._scanned = -RESCAN_AFTER
@@ -39,6 +48,10 @@ class Desk:
 
     def close(self) -> None:
         self.books.close()
+
+    def _source(self, origin: str) -> Source | None:
+        kind, _, name = origin.partition(":")
+        return self.feeds.source(name) if kind == "feed" else None
 
     def delete(self, chapters: Sequence[int]) -> int:
         """Delete the files that Folio itself keeps for these chapters. Return how many there were."""
@@ -100,3 +113,37 @@ class Desk:
         if self.taker.unknown():
             self.taker.learn(job, params)
         return result
+
+    # --- Files for other addons ---
+
+    def find_files(self, search: str, start: int, limit: int) -> FilePage:
+        """Return the chapters that are files. Folders with pictures are none."""
+        where, values = (
+            ["c.gone = 0", "c.problem = ''", "(c.file <> '' OR c.kind IN ('zip', 'pdf'))"],
+            list[Any](),
+        )
+        for word in search.casefold().split()[:MAX_WORDS]:
+            where.append("instr(w.search || char(10) || lower(c.title), ?) > 0")
+            values.append(word)
+        tables = f"folio_chapters c JOIN folio_works w ON w.id = c.work WHERE {' AND '.join(where)}"
+        read = self._context.database.read
+        rows = read(
+            f"SELECT c.id, c.size FROM {tables} ORDER BY w.sort, w.id, c.place LIMIT ? OFFSET ?",  # noqa: S608
+            *values, limit, start,
+        )  # fmt: skip
+        items = []
+        for found in rows:
+            row = self.library.chapter(found["id"])
+            items.append({
+                "id": str(row["id"]), "name": self.downloader.file_name(row, row["file_kind"] or row["kind"]), "kind": "book",
+                "size": row["size"], "thumb": f"/api/addons/folio/cover/{row['work']}",
+            })  # fmt: skip
+        return FilePage(items, read(f"SELECT COUNT(*) AS n FROM {tables}", *values)[0]["n"])  # noqa: S608
+
+    def locate_file(self, chapter: int) -> OfferedFile | None:
+        try:
+            row = self.library.chapter(chapter)
+            path, kind = self.books.locate(row)
+        except Problem:
+            return None
+        return OfferedFile(path, self.downloader.file_name(row, kind)) if kind != "images" else None

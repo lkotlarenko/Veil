@@ -101,6 +101,8 @@ class Seen:
     host: str
     path: str
     headers: dict[str, str]
+    method: str = "GET"
+    body: bytes = b""
 
 
 class FakeWeb:
@@ -119,7 +121,8 @@ class FakeWeb:
 
         class Site(BaseHTTPRequestHandler):
             def do_GET(self) -> None:
-                seen = Seen(self.headers["Host"], self.path, dict(self.headers.items()))
+                body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                seen = Seen(self.headers["Host"], self.path, dict(self.headers.items()), self.command, body)
                 web.requests.append(seen)
                 page = web.pages.get(f"{seen.host}{seen.path}", web.pages.get(seen.host, Answer(404)))
                 answer = page(seen) if callable(page) else page
@@ -137,7 +140,7 @@ class FakeWeb:
                 except OSError:
                     pass
 
-            do_POST = do_HEAD = do_GET
+            do_POST = do_HEAD = do_PUT = do_PATCH = do_DELETE = do_GET
 
             def _write(self, data: bytes) -> None:
                 self.wfile.write(data)

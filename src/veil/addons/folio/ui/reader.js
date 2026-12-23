@@ -110,9 +110,21 @@ export async function openReader(host, first, page) {
     } catch (error) {
       if (mine !== run || !dialog.open) return;
       wake();
-      fill(area, h('div', { class: 'fo-sheet' }, h('div', { class: 'fo-note' }, icon('triangle-exclamation-point'), h('p', {}, host.explain(error)), button({ label: 'Try again', icon: 'refresh-cw', onClick: () => { void open(id, place); } }), button({ label: 'Close', icon: 'x', onClick: () => dialog.close() }))));
+      const again = () => { void open(id, place); };
+      const first = /** @type {{ code?: string }} */ (error).code === 'download_first';
+      const action = first ? button({ label: 'Download', icon: 'download', kind: 'primary', onClick: () => { void downloadThen(id, again); } }) : button({ label: 'Try again', icon: 'refresh-cw', onClick: again });
+      fill(area, h('div', { class: 'fo-sheet' }, h('div', { class: 'fo-note' }, icon(first ? 'cloud-download' : 'triangle-exclamation-point'), h('p', {}, host.explain(error)), action, button({ label: 'Close', icon: 'x', onClick: () => dialog.close() }))));
+      if (document.activeElement === area) action.focus();
     }
   };
+  /** Some catalogs only have whole files. @param {number} id @param {() => void} then */
+  const downloadThen = (id, then) => host.attempt(async () => {
+    const mine = run;
+    const { job } = await host.api('download', { ids: [id] });
+    const card = host.jobCard(job, done => { if (done.state === 'succeeded') { if (mine === run) then(); return []; } return host.jobProblem(done, { label: 'Close', run: () => dialog.close() }); });
+    fill(area, h('div', { class: 'fo-sheet' }, h('div', { class: 'fo-note' }, card.element)));
+    /** @type {HTMLElement | null} */ (card.element.querySelector('button'))?.focus();
+  });
   /** The card before the first and after the last page. @param {Book} from @param {number} step */
   const border = (from, step) => {
     const other = step > 0 ? from.next : from.previous;
@@ -157,8 +169,15 @@ export async function openReader(host, first, page) {
   const whenHidden = () => { if (document.visibilityState === 'hidden') save(); };
   document.addEventListener('visibilitychange', whenHidden);
 
+  /** Learn the size of a page from the internet. Nobody knows it before the picture is there. @param {Book} now @param {number} page @param {HTMLImageElement} image */
+  const measured = (now, page, image) => {
+    if (!now.live || now.sizes[page][0] || !image.naturalWidth) return;
+    now.sizes = now.sizes.map((size, index) => (index === page ? [image.naturalWidth, image.naturalHeight] : size));
+    const found = now.sizes.filter(([width]) => width);
+    if (now === book && !now.mode && mode !== 'strip' && found.length > 1 && looksLikeStrip(found)) show(at); else way().layout();
+  };
   /** @type {import('./paged.js').Context} */
-  const context = { host, area, look, moved, fetchBook, border, open: (id, place) => { void open(id, place); }, finished: from => { host.api('progress', { id: from.id, page: from.sizes.length - 1 }).catch(() => {}); } };
+  const context = { host, area, look, moved, measured, fetchBook, border, open: (id, place) => { void open(id, place); }, finished: from => { host.api('progress', { id: from.id, page: from.sizes.length - 1 }).catch(() => {}); } };
   const paged = createPaged(context, () => mode === 'rtl');
   const strip = createStrip(context);
   const way = () => (mode === 'strip' ? strip : paged);

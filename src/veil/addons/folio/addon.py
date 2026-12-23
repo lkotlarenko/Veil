@@ -23,6 +23,7 @@ from veil.core.contract import (
     StreamReply,
 )
 from veil.core.errors import Problem
+from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.settings import Setting
 
@@ -47,7 +48,11 @@ class FolioAddon(Addon):
                 presets=(5, 10, 25, 50), unit="GB",
                 help="Veil always leaves at least 1 GB of the disk free."),
     )  # fmt: skip
-    capabilities = Capabilities(folders=("folders",), storage=True, input_files=True)
+    capabilities = Capabilities(
+        folders=("folders",), storage=True, input_files=True, network=True, shared_folders=True
+    )
+    offers_files = True
+    offered_kinds = ("book",)
     migrations = MIGRATIONS
 
     def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:
@@ -82,7 +87,7 @@ class FolioAddon(Addon):
         return (
             Route("GET", "overview", self._overview),
             Route("GET", "works", self._works),
-            Route("GET", "work/{id}", lambda call: self.desk.library.show(_id(call.params))),
+            Route("GET", "work/{id}", self._work),
             Route("POST", "work", changing(self._change)),
             Route("POST", "read", changing(self._read), MAX_LIST),
             Route("GET", "open/{id}", self._open),
@@ -103,6 +108,18 @@ class FolioAddon(Addon):
             Route("POST", "scan", lambda call: {"job": self.desk.start_scan()}),
             Route("POST", "take", self._take),
             Route("POST", "delete", changing(self._delete), MAX_LIST),
+            Route("GET", "feeds", lambda call: {"items": self.desk.feeds.all()}),
+            Route("GET", "feed/{id}", self._browse),
+            Route("POST", "feed", changing(self._save_feed)),
+            Route("POST", "feed-remove", changing(self._remove_feed)),
+            Route("POST", "keep", changing(self._keep)),
+            Route("POST", "keep-list", changing(self._keep_list)),
+            Route("POST", "refresh", self._refresh),
+            Route("POST", "check", self._check),
+            Route("POST", "download", self._download, MAX_LIST),
+            Route("POST", "export", self._export, MAX_LIST),
+            Route("POST", "backup", lambda call: {"job": self._submit("backup", {}, "Backup of Folio")}),
+            Route("POST", "restore", self._restore),
         )
 
     @property
@@ -112,6 +129,26 @@ class FolioAddon(Addon):
                 lambda job, params: self.desk.run_scan(job, params), timeout=6 * 3600.0, keep=1.0
             ),
             "take": JobHandler(self._run_take, timeout=3600.0, max_bytes=64 * 1024**3),
+            "download": JobHandler(
+                lambda job, params: self.desk.downloader.run(job, params),
+                parallel=2,
+                timeout=24 * 3600.0,
+                keep=600.0,
+                max_bytes=64 * 1024**3,
+                resume=True,
+            ),
+            "check": JobHandler(
+                lambda job, params: self.desk.downloader.check(job, params), timeout=2 * 3600.0, keep=600.0
+            ),
+            "export": JobHandler(
+                lambda job, params: self.desk.downloader.export(job, params),
+                timeout=2 * 3600.0,
+                max_bytes=16 * 1024**3,
+            ),
+            "backup": JobHandler(lambda job, params: self.desk.backup.save(job, params), timeout=600.0),
+            "restore": JobHandler(
+                lambda job, params: self.desk.backup.restore(job, params), timeout=1800.0, keep=600.0
+            ),
         }
 
     def _changing(self, handler: Callable[[Call], Reply]) -> Callable[[Call], Reply]:
@@ -140,6 +177,10 @@ class FolioAddon(Addon):
             unread=call.text("unread", 1) == "1", sort=call.text("sort", 20), start=call.number("start", 0),
             limit=call.number("limit", MAX_PAGE),
         )  # fmt: skip
+
+    def _work(self, call: Call) -> Reply:
+        found = self.desk.library.show(_id(call.params))
+        return {**found, "source": self.desk.online.name(found["origin"])}
 
     def _change(self, call: Call) -> Reply:
         names = ("status", "mode", "notes", "shelves")
@@ -175,7 +216,8 @@ class FolioAddon(Addon):
             "id": row["id"], "work": row["work"], "work_title": row["work_title"], "title": row["title"],
             "number": row["number"], "volume": row["volume"], "page": row["page"], "read": bool(row["read"]),
             "mode": row["chosen_mode"] or row["mode"], "chosen_mode": row["chosen_mode"],
-            "version": f"{int(row['modified'])}-{row['size']}", "drawn": row["kind"] == "pdf",
+            "version": desk.books.version(row), "drawn": (row["file_kind"] or row["kind"]) == "pdf",
+            "live": desk.books.is_remote(row),
             "sizes": sizes, "marks": desk.library.marks_of(row["id"]),
             **desk.library.neighbours(row),
         }  # fmt: skip
@@ -221,6 +263,79 @@ class FolioAddon(Addon):
         self.desk.library.forget(None if call.data.get("all") is True else _ids(call))
         return {}
 
+    # --- Catalogs on the internet ---
+
+    def _browse(self, call: Call) -> Reply:
+        return self.desk.feeds.browse(call.params["id"], call.text("to", 24), call.text("words", 200).strip())
+
+    def _save_feed(self, call: Call) -> Reply:
+        password = call.data.get("password")
+        feed = self.desk.feeds.save(
+            call.text("url", 2000), call.text("name", MAX_NAME), call.text("user", 200),
+            password[:500] if isinstance(password, str) else None,
+        )  # fmt: skip
+        return {"id": feed}
+
+    def _remove_feed(self, call: Call) -> Reply:
+        self.desk.feeds.remove(call.text("id", 16))
+        return {}
+
+    def _keep(self, call: Call) -> Reply:
+        self.desk.library.keep(_id(call.data), call.data.get("kept") is True)
+        return {}
+
+    def _keep_list(self, call: Call) -> Reply:
+        return {"work": self.desk.feeds.keep_list(call.text("feed", 16), call.text("to", 24))}
+
+    def _refresh(self, call: Call) -> Reply:
+        """Ask the source of one work for news while somebody waits."""
+        fresh = self.desk.online.update(_id(call.data))
+        if fresh:
+            self.context.tell_pages()
+        return {"fresh": fresh}
+
+    # --- Longer work ---
+
+    def _submit(self, kind: str, params: dict[str, Any], title: str, total: int = 0) -> dict[str, Any]:
+        return self.context.submit(kind, params, title=title, total=total).snapshot()
+
+    def _check(self, call: Call) -> Reply:
+        return {"job": self._submit("check", {}, "Checking for new chapters")}
+
+    def _download(self, call: Call) -> Reply:
+        ids = self._chosen(call)
+        return {"job": self._submit("download", {"ids": ids}, _some(ids, "Download"), len(ids))}
+
+    def _export(self, call: Call) -> Reply:
+        ids, folder, to = self._chosen(call), call.text("folder", 64), call.text("to", 50)
+        if folder:
+            self.context.shared.find(folder)
+        return {
+            "job": self._submit(
+                "export", {"ids": ids, "folder": folder, "to": to}, _some(ids, "Save"), len(ids)
+            )
+        }
+
+    def _chosen(self, call: Call) -> list[int]:
+        from veil.addons.folio.downloads import chosen
+
+        ids = chosen(self.context.database, _ids(call))
+        if not ids:
+            raise Problem("These chapters are no longer there.", status=404)
+        return ids
+
+    def _restore(self, call: Call) -> Reply:
+        (file,) = self.context.inputs.open_all([call.text("file", 200)], ("backup", "text"))
+        return {"job": self._submit("restore", {"ref": file.ref}, f"Restore “{file.name[:100]}”")}
+
+    # --- Files for other addons ---
+
+    def find_files(self, search: str, kinds: Sequence[str], start: int, limit: int) -> FilePage:
+        return self.desk.find_files(search, start, limit) if "book" in kinds else FilePage([], 0)
+
+    def locate_file(self, item_id: str) -> OfferedFile | None:
+        return self.desk.locate_file(_id({"id": item_id}))
+
     # --- Files that are handed over ---
 
     def _take(self, call: Call) -> Reply:
@@ -236,6 +351,10 @@ class FolioAddon(Addon):
 def _picture(data: bytes, media_type: str) -> StreamReply:
     file = io.BytesIO(data)
     return StreamReply(200, media_type, file.read, file.close, lambda: None, length=len(data), immutable=True)
+
+
+def _some(ids: Sequence[int], verb: str) -> str:
+    return f"{verb} {len(ids):,} {'chapter' if len(ids) == 1 else 'chapters'}"
 
 
 def _id(data: Mapping[str, Any], name: str = "id") -> int:

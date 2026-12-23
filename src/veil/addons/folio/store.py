@@ -46,6 +46,9 @@ class BookStore:
         self._clock = clock
         self._lock = threading.RLock()
 
+    def now(self) -> float:
+        return self._clock()
+
     def path(self, file: str) -> Path | None:
         return resolve_inside(self._folder, file) if _ID.fullmatch(file) else None
 

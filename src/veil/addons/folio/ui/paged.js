@@ -2,8 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Reading page by page, from left to right or from right to left.
 
-import { createFrame, pageUrl } from './frames.js';
-import { edgeFor, fitted, spreads } from './pages.js';
+import { createFrame, pageUrl, wantedEdge } from './frames.js';
+import { fitted, spreads } from './pages.js';
 
 /** So many pages are loaded before somebody turns to them, and so many pictures are kept. */
 const AHEAD = 4;
@@ -13,13 +13,13 @@ const MAX_ZOOM = 6;
 /**
  * @typedef {import('./frames.js').Book} Book
  * @typedef {{ fit: string, zoom: number, spread: string, alone: boolean, paper: string, original: boolean }} Look
- * @typedef {{ host: import('./parts.js').Host, area: HTMLElement, look: Look, moved: (book: Book, page: number, last: number) => void, finished: (book: Book) => void,
+ * @typedef {{ host: import('./parts.js').Host, area: HTMLElement, look: Look, moved: (book: Book, page: number, last: number) => void, measured: (book: Book, page: number, image: HTMLImageElement) => void, finished: (book: Book) => void,
  *   fetchBook: (id: number) => Promise<Book>, border: (book: Book, step: number) => HTMLElement, open: (id: number, page: number) => void }} Context ``open`` with the page -2 starts at the end
  * @typedef {{ show: (book: Book, page: number) => void, turn: (step: number) => void, go: (page: number) => void, zoom: (factor: number, x?: number, y?: number) => void, zoomed: () => boolean, layout: () => void, clear: () => void }} Way
  */
 
 /** @param {Context} context @param {() => boolean} fromRight @returns {Way} */
-export function createPaged({ host, area, look, moved, fetchBook, border, open }, fromRight) {
+export function createPaged({ host, area, look, moved, measured, fetchBook, border, open }, fromRight) {
   const { h, fill } = host;
   const sheet = h('div', { class: 'fo-sheet' });
   /** @type {Book | null} */
@@ -55,9 +55,10 @@ export function createPaged({ host, area, look, moved, fetchBook, border, open }
     for (const at of near) {
       const own = units.find(pages => pages.includes(at)) || [at];
       const width = sizes(own)[own.indexOf(at)][0];
-      const url = pageUrl(host, now, at, edgeFor(now.sizes[at], width * devicePixelRatio, now.drawn, look.original));
+      const url = pageUrl(host, now, at, wantedEdge(now, at, width, look.original));
       if (kept.has(url)) continue;
       const image = new Image();
+      image.onload = () => measured(now, at, image);
       image.src = url;
       kept.set(url, image);
     }
@@ -72,7 +73,7 @@ export function createPaged({ host, area, look, moved, fetchBook, border, open }
     scale = 1;
     sheet.dir = fromRight() ? 'rtl' : 'ltr';
     if (between) { frames = []; fill(sheet, border(now, between)); fill(area, sheet); return; }
-    frames = units[unit].map(at => createFrame(host, now, at, () => look.original));
+    frames = units[unit].map(at => createFrame(host, now, at, () => look.original, measured));
     fill(sheet, frames.map(frame => frame.element));
     fill(area, sheet);
     place();

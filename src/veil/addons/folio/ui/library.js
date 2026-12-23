@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // All works, what somebody is reading, and ways to find something.
 
+import { restoreBackup, saveBackup } from './files.js';
 import { STATUSES, chapterName, chooseShelves, chooseStatus, coverPicture, manageShelves, progressText, some, statusName } from './parts.js';
 
 const KEY = 'veil.folio.library';
@@ -16,7 +17,7 @@ export function createLibrary(host) {
   const { h, fill, icon, button } = host;
   const choice = { search: '', status: '', shelf: 0, unread: false, sort: 'title' };
   try { const { sort, unread } = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(choice, { sort: sort || 'title', unread: !!unread }); } catch { /* Start with the usual order. */ }
-  /** @type {{ total: number, statuses: Record<string, number>, shelves: Shelf[], unfinished: (Work & { chapter: Chapter })[], chosen: boolean, available: boolean, scan: any } | null} */
+  /** @type {{ total: number, statuses: Record<string, number>, shelves: Shelf[], unfinished: (Work & { chapter: Chapter })[], chosen: boolean, available: boolean, online: number, scan: any } | null} */
   let state = null;
   let scanning = false;
   let run = 0;
@@ -129,13 +130,41 @@ export function createLibrary(host) {
     await dialog.closed;
   };
 
+  /** Ask catalogs and extensions for news. Nothing ever does this by itself. */
+  const check = () => host.attempt(async () => {
+    const { job } = await host.api('check', {});
+    checkButton.disabled = true;
+    fill(status, 'Checking for new chapters…');
+    const stop = host.watchJob(job, now => {
+      if (now.state === 'running') { fill(status, `Checking for new chapters… ${now.done} of ${now.total}`); return; }
+      if (!['succeeded', 'failed', 'cancelled', 'interrupted'].includes(now.state)) return;
+      stop();
+      checkButton.disabled = false;
+      const result = /** @type {{ found: { id: number, title: string, fresh: number }[], failed: number, failures: { name: string, error: string }[] }} */ (/** @type {unknown} */ (now.result));
+      if (now.state !== 'succeeded') { fill(status); if (now.state === 'failed') host.toast(now.error, { problem: true }); return; }
+      fill(status, result.found.length ? 'New: ' : 'There are no new chapters.', result.found.slice(0, 8).flatMap(({ id, title, fresh }, index) => [index > 0 && ', ', h('a', { href: `#/${host.addon.id}/work/${id}` }, `${title} (${fresh})`)]), result.found.length > 8 && ` and ${some(result.found.length - 8, 'more work')}`,
+        result.failed > 0 && h('span', { class: 'problem' }, ` ${some(result.failed, 'work')} could not be checked. ${result.failures[0]?.name}: ${result.failures[0]?.error}`));
+      void load(true);
+    });
+  });
+  const more = async () => {
+    const chosen = await host.choose('Library', [
+      { value: 'save', label: 'Save a backup', note: 'What you read, shelves, notes and bookmarks', icon: 'download' },
+      { value: 'restore', label: 'Restore a backup', note: 'From Folio or the app Aidoku', icon: 'rotate-ccw-clock' },
+    ]);
+    if (chosen === 'save') await saveBackup(host);
+    else if (chosen === 'restore') { await restoreBackup(host); await load(true); }
+  };
+
   // --- Drawing ---
 
   const status = h('p', { class: 'soft small', role: 'status' });
   const amount = h('p', { class: 'soft small', role: 'status' });
   const going = h('section', { class: 'stack stack-tight fill', 'aria-label': 'Continue reading', hidden: true });
   const tools = h('div', { class: 'fo-tools' }, h('div', { class: 'search' }, icon('search'), field), h('div', { class: 'row fo-narrow' }, filterButton, sortButton, unreadButton));
-  const actions = h('div', { class: 'row fo-narrow' }, button({ label: 'Add files', icon: 'plus', onClick: () => { void addFiles(); } }), button({ label: 'Look for new files', icon: 'refresh-cw', onClick: () => { void scan(); } }));
+  const scanButton = button({ label: 'Look for new files', icon: 'folder-open', onClick: () => { void scan(); } });
+  const checkButton = button({ label: 'Check for new chapters', icon: 'refresh-cw', onClick: () => { void check(); } });
+  const actions = h('div', { class: 'row fo-narrow' }, button({ label: 'Add files', icon: 'plus', onClick: () => { void addFiles(); } }), scanButton, checkButton, button({ label: 'Backup', icon: 'file-archive', onClick: () => { void more(); } }));
   const message = h('div', { hidden: true });
   const element = h('div', { class: 'stack fill' }, going, tools, actions, status, message, amount, grid.element);
 
@@ -145,7 +174,8 @@ export function createLibrary(host) {
     const empty = !list.count();
     const filtered = choice.search || choice.status || choice.shelf || choice.unread;
     tools.hidden = !state.total && !filtered;
-    /** @type {HTMLButtonElement} */ (actions.lastElementChild).hidden = !state.chosen;
+    scanButton.hidden = !state.chosen;
+    checkButton.hidden = !state.online;
     message.hidden = !empty;
     actions.hidden = empty && !state.total && !state.chosen;
     if (!empty) return;
@@ -155,7 +185,7 @@ export function createLibrary(host) {
     else if (state.chosen) fill(message, host.emptyState({ icon: 'book-open', title: 'No comics or books yet', text: state.available ? 'There are no CBZ or PDF files and no folders with pictures in the folders you chose.' : 'The folders you chose cannot be opened now. Maybe a drive is not connected.', action: { label: 'Choose another folder', icon: 'folder-open', run: () => { void chooseFolders(); } } }));
     else {
       const nothing = host.emptyState({ icon: 'book-open', title: 'Read your comics and books', text: 'Choose the folder in which they are. Veil only reads it and never changes anything. CBZ and PDF files and folders with pictures work.', action: { label: 'Choose a folder', icon: 'folder-open', run: () => { void chooseFolders(); } } });
-      nothing.append(button({ label: 'Add single files', icon: 'plus', onClick: () => { void addFiles(); } }));
+      nothing.append(h('div', { class: 'row' }, button({ label: 'Add single files', icon: 'plus', onClick: () => { void addFiles(); } }), button({ label: 'Look on the internet', icon: 'compass', onClick: () => host.go('discover') }), button({ label: 'Restore a backup', icon: 'rotate-ccw-clock', onClick: () => { void restoreBackup(host).then(() => load(true)); } })));
       fill(message, nothing);
     }
     if (had) /** @type {HTMLElement | null} */ (message.querySelector('button'))?.focus();

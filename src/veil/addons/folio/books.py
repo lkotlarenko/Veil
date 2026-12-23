@@ -5,13 +5,15 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from pathlib import Path
 from typing import Any
 
 from veil.addons.folio.folders import FolderScan
-from veil.addons.folio.library import Library
-from veil.addons.folio.schema import MAX_PAGES
+from veil.addons.folio.library import Library, hash_of
+from veil.addons.folio.online import Online
+from veil.addons.folio.schema import LOCAL, MAX_PAGES
 from veil.addons.folio.store import BookStore
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
@@ -21,6 +23,7 @@ from veil.core.media.pictures import ask_for_picture
 from veil.core.media_types import picture_type
 from veil.core.workers import WorkerPool
 
+log = logging.getLogger("veil")
 SCRIPT = Path(__file__).resolve().with_name("book_worker.py")
 MEMORY = 1536 * 1024**2
 TIMEOUT = 60.0
@@ -42,11 +45,12 @@ PROBLEMS = {
 
 class Books:
     def __init__(
-        self, context: AddonContext, library: Library, folders: FolderScan, store: BookStore
+        self, context: AddonContext, library: Library, folders: FolderScan, store: BookStore, online: Online
     ) -> None:
         self._library = library
         self._folders = folders
         self._store = store
+        self._online = online
         self._cache = PictureCache(context.cache / "covers", MAX_CACHE)
         self._pool = WorkerPool(SCRIPT, parallel=max(1, min(4, (os.cpu_count() or 2) - 1)), memory=MEMORY)
 
@@ -61,11 +65,13 @@ class Books:
         path = None
         if row["file"]:
             path = self._store.path(row["file"])
+        elif row["kind"] == "online":
+            raise Problem("Download this chapter first.")
         elif row["origin"] == "folder":
             path = self._folders.locate(row["work_key"], row["key"], row["kind"])
         if path is None:
             raise Problem("This file is no longer there. Maybe its folder is not connected.", status=404)
-        return path, "zip" if row["kind"] == "online" else row["kind"]
+        return path, row["file_kind"] or row["kind"]
 
     def look(self, path: Path, kind: str, *, sizes: bool = False, job: Job | None = None) -> dict[str, Any]:
         """Return the number of pages and either what a file says about itself or how large its pages are."""
@@ -74,23 +80,39 @@ class Books:
             raise Problem(PROBLEMS[b"?crowded"])
         return dict(answer)
 
+    @staticmethod
+    def is_remote(row: Any) -> bool:
+        """Tell whether the pages of a chapter only lie on the internet."""
+        return row["kind"] == "online" and not row["file"]
+
+    def version(self, row: Any) -> str:
+        """Return a text that changes when the pages change, so that a browser can keep them."""
+        if self.is_remote(row):
+            return f"w{hash_of(' '.join(page.url for page in self._online.pages(row)))}"
+        return f"{int(row['modified'])}-{row['size']}"
+
     def sizes(self, row: Any) -> list[list[int]]:
-        """Return the width and height of all pages. Zeros mean that a page cannot be read."""
+        """Return the width and height of all pages. Zeros mean that nobody knows them."""
+        if self.is_remote(row):
+            return [[0, 0]] * len(self._online.pages(row))
         path, kind = self.locate(row)
         return [[int(width), int(height)] for width, height in self.look(path, kind, sizes=True)["sizes"]]
 
-    def page(self, row: Any, at: int, edge: int) -> tuple[bytes, str]:
+    def page(self, row: Any, at: int, edge: int, job: Job | None = None) -> tuple[bytes, str]:
         """Return one page and its type, which its first bytes decide."""
-        path, kind = self.locate(row)
         edge = min(EDGES, key=lambda known: abs(known - edge)) if edge else 0
+        if self.is_remote(row):
+            path, kind, at = self._online.picture(row, at), "picture", 0
+        else:
+            path, kind = self.locate(row)
         task = {"do": "page", "path": str(path), "kind": kind, "at": at, "edge": edge}
         if edge == THUMB:
             target = self._cache.place(f"{path}\0{row['size']}\0{row['modified']}\0{at}")
             if not target.is_file():
-                self._save(target, self.ask(task))
+                self._save(target, self.ask(task, job))
             data = target.read_bytes()
         else:
-            data = self.ask(task)
+            data = self.ask(task, job)
         media_type = picture_type(data[:16])
         if not media_type:
             raise Problem("This page cannot be shown.")
@@ -102,7 +124,17 @@ class Books:
         self._cache.write(target, data)
 
     def cover(self, work: int) -> Path | None:
-        """Return the small cover of a work, which is a page of its first chapter."""
+        """Return the small cover of a work: its own, or a page of its first chapter."""
+        row = self._library.row(work)
+        if row["cover"] and row["origin"] not in LOCAL:
+            target = self._cache.place(f"online\0{row['origin']}\0{row['key']}\0{row['cover']}")
+            if target.is_file():
+                return target
+            try:
+                self._save(target, self.ask({"do": "shrink", "path": str(self._online.cover(row))}))
+                return target
+            except Problem as exc:
+                log.debug("A cover could not be loaded: %s", exc)
         rows = self._library.first_chapter(work)
         if rows is None or rows["problem"]:
             return None

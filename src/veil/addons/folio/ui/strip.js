@@ -14,7 +14,7 @@ const USUAL_WIDTH = 800;
 /** @typedef {import('./frames.js').Book} Book @typedef {import('./frames.js').Frame} Frame */
 
 /** @param {import('./paged.js').Context} context @returns {import('./paged.js').Way} */
-export function createStrip({ host, area, look, moved, finished, fetchBook, border }) {
+export function createStrip({ host, area, look, moved, measured, finished, fetchBook, border }) {
   const { h, fill } = host;
   const column = h('div', { class: 'fo-strip' });
   /** @type {{ book: Book, element: HTMLElement, frames: Frame[] }[]} */
@@ -45,7 +45,7 @@ export function createStrip({ host, area, look, moved, finished, fetchBook, bord
 
   /** @param {Book} book */
   const append = book => {
-    const frames = book.sizes.map((_, at) => createFrame(host, book, at, () => look.original));
+    const frames = book.sizes.map((_, at) => createFrame(host, book, at, () => look.original, measured));
     const element = h('section', { 'aria-label': chapterName(book) }, parts.length > 0 && h('p', { class: 'fo-between' }, chapterName(book)), frames.map(item => item.element));
     end.before(element);
     parts.push({ book, element, frames });
@@ -122,7 +122,7 @@ export function createStrip({ host, area, look, moved, finished, fetchBook, bord
     go: page => { const part = parts.find(item => item.book === current?.book); const item = part?.frames[page]; if (item) { goTo(item); later(); } },
     zoom: factor => { const next = factor ? Math.max(0.4, Math.min(3, scale * factor)) : 1; if (next !== scale) { keepPlace(() => { scale = next; place(); }); load(); } },
     zoomed: () => scale !== 1,
-    layout: () => { keepPlace(place); load(); },
+    layout: () => { keepPlace(place); load(); later(); },
     clear,
   };
 }

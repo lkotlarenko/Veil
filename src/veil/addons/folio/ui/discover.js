@@ -1,0 +1,63 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// Where new things to read come from: the catalogs that somebody added.
+
+/** @typedef {{ id: string, name: string, host: string, user: string, url: string }} Feed */
+
+/** Add a catalog, or change one. @param {import('./parts.js').Host} host @param {Feed} [feed] @returns {Promise<string>} its id, or nothing */
+export async function editFeed(host, feed) {
+  const { h, fill, button, textField } = host;
+  let saved = '';
+  const address = textField({ label: 'Address', help: 'Look for “OPDS” in the help or the settings of the site. The address begins with https://', value: feed?.url, first: !feed, inputMode: 'url', required: true, readOnly: !!feed });
+  const name = textField({ label: 'Name', help: feed ? '' : 'Leave this empty to use the name of the catalog.', value: feed?.name, first: !!feed, maxLength: 100, autocapitalize: 'sentences' });
+  const user = textField({ label: 'Your name there', value: feed?.user, maxLength: 200 });
+  const password = textField({ label: 'Password', help: feed?.user ? 'Leave this empty to keep the one you saved.' : 'Veil keeps it encrypted and only sends it to this site.', type: 'password', maxLength: 500 });
+  const problem = h('p', { class: 'problem', role: 'alert' });
+  const go = button({ label: feed ? 'Save' : 'Add', type: 'submit', kind: 'primary' });
+  const dialog = host.openDialog({ title: feed ? 'Change this catalog' : 'Add a catalog', content: [h('form', { class: 'stack fill', on: { submit: async (/** @type {SubmitEvent} */ event) => {
+    event.preventDefault();
+    go.disabled = true;
+    fill(problem);
+    try {
+      saved = (await host.api('feed', { url: address.input.value, name: name.input.value, user: user.input.value, ...(password.input.value || !feed ? { password: password.input.value } : {}) })).id;
+      dialog.close();
+    } catch (error) { fill(problem, host.explain(error)); } finally { go.disabled = false; }
+  } } }, address.element, name.element, h('details', { open: !!feed?.user }, h('summary', {}, 'The catalog asks for a name and password'), h('div', { class: 'stack fill fo-login' }, user.element, password.element)),
+  problem, h('div', { class: 'dialog-actions' }, go))] });
+  dialog.body.classList.add('fill');
+  await dialog.closed;
+  return saved;
+}
+
+/** @param {import('./parts.js').Host} host @returns {import('./parts.js').View} */
+export function createDiscover(host) {
+  const { h, fill, icon, button } = host;
+  const list = h('div', { class: 'stack fill' });
+  const element = h('div', { class: 'stack fill' }, list);
+
+  const add = async () => { const id = await editFeed(host); if (id) host.go(`feed/${id}`); };
+  /** @param {Feed} feed */
+  const menu = async feed => {
+    const chosen = await host.choose(feed.name, [{ value: 'open', label: 'Open', icon: 'compass' }, { value: 'edit', label: 'Change', icon: 'pencil' }, { value: 'remove', label: 'Remove', icon: 'trash', danger: true }]);
+    if (chosen === 'open') { host.go(`feed/${feed.id}`); return; }
+    if (chosen === 'edit') await editFeed(host, feed);
+    else if (chosen === 'remove' && await host.ask({ title: `Remove “${feed.name}”?`, text: 'What you added to your library stays there, and so do your downloads. Only what is not downloaded cannot be read any more.', confirm: 'Remove' })) await host.attempt(() => host.api('feed-remove', { id: feed.id }));
+    if (chosen) await load();
+  };
+  const load = async () => {
+    /** @type {Feed[]} */
+    const feeds = (await host.api('feeds')).items;
+    const active = document.activeElement;
+    const key = active === document.body ? 'first' : active instanceof HTMLElement && element.contains(active) ? active.dataset.key || 'first' : '';
+    if (!feeds.length) {
+      fill(list, host.emptyState({ icon: 'compass', title: 'Read from the internet', text: 'Many libraries, publishers and servers for books offer a catalog (OPDS). Add its address to look around, read and download. Folio comes without any catalog.', action: { label: 'Add a catalog', icon: 'plus', run: () => { void add(); } } }));
+    } else {
+      fill(list, h('div', { class: 'row row-apart' }, h('h2', {}, 'Catalogs'), button({ label: 'Add a catalog', icon: 'plus', onClick: () => { void add(); } })),
+        h('ul', { class: 'fo-chapters' }, feeds.map((feed, index) => h('li', { class: 'fo-chapter' },
+          h('button', { type: 'button', class: 'fo-open', data: { key: feed.id, ...(index ? {} : { first: '' }) }, on: { click: () => host.go(`feed/${feed.id}`) } }, icon('rss'), h('span', { class: 'fo-text' }, h('strong', { class: 'any-name' }, feed.name), h('span', { class: 'soft small cut' }, feed.host))),
+          button({ label: `More for ${feed.name}`, icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: () => { void menu(feed); } })))));
+    }
+    if (key) /** @type {HTMLElement | null} */ (list.querySelector(`[data-key="${key}"]`) || list.querySelector('[data-first]'))?.focus({ preventScroll: true });
+  };
+  return { element, show: load, changed: () => { load().catch(() => {}); } };
+}

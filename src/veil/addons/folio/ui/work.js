@@ -2,7 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // One work: what it is, and its chapters.
 
-import { chapterName, chooseShelves, chooseStatus, coverPicture, dateText, progressText, some, statusName } from './parts.js';
+import { download, saveChapters } from './files.js';
+import { chapterName, chooseShelves, chooseStatus, coverPicture, dateText, isOnline, progressText, some, statusName } from './parts.js';
 
 /** A work can have thousands of chapters. So many are drawn at once. */
 const PART = 100;
@@ -11,7 +12,7 @@ const RATINGS = ['', 'For everyone', 'Suggestive', 'For adults'];
 const STATES = { ongoing: 'Ongoing', completed: 'Finished', cancelled: 'Cancelled', hiatus: 'On a break' };
 
 /** @typedef {import('./parts.js').Chapter} Chapter
- * @typedef {import('./parts.js').Work & { about: string, tags: string[], state: string, rating: number, link: string, notes: string, mode: string, shelves: number[], list: Chapter[], next: number, started: boolean }} Details */
+ * @typedef {import('./parts.js').Work & { about: string, tags: string[], state: string, rating: number, link: string, notes: string, mode: string, shelves: number[], list: Chapter[], next: number, started: boolean, checked: number, source: string }} Details */
 
 /** @param {import('./parts.js').Host} host @returns {import('./parts.js').View} */
 export function createWork(host) {
@@ -21,6 +22,7 @@ export function createWork(host) {
   let newest = false;
   let shown = PART;
   let shownId = 0;
+  let run = 0;
   /** What had the focus last. It can be drawn again while a dialog is open. */
   let lastKey = '';
   const element = h('div', { class: 'stack fill fo-work', on: { focusin: (/** @type {FocusEvent} */ event) => { lastKey = /** @type {HTMLElement} */ (event.target).dataset.key || ''; } } });
@@ -30,30 +32,78 @@ export function createWork(host) {
   /** @param {Chapter[]} chapters @param {boolean} read */
   const mark = (chapters, read) => host.attempt(() => host.api('read', { ids: chapters.map(chapter => chapter.id), read }));
 
+  /** Ask which chapters should come to this computer. @param {Chapter[]} away */
+  const downloadSome = async away => {
+    if (away.length === 1) { await download(host, [away[0].id]); return; }
+    const unread = away.filter(chapter => !chapter.read);
+    const chosen = await host.choose('Download', [
+      ...[5, 10, 25].filter(count => count < unread.length).map(count => ({ value: unread.slice(0, count), label: `The next ${count} chapters`, icon: 'cloud-download' })),
+      ...(unread.length && unread.length < away.length ? [{ value: unread, label: 'Everything unread', note: some(unread.length, 'chapter'), icon: 'eye' }] : []),
+      { value: away, label: 'Everything', note: some(away.length, 'chapter'), icon: 'library' },
+    ]);
+    if (chosen) await download(host, chosen.map(chapter => chapter.id));
+  };
+  /** @param {boolean} kept */
+  const keep = async kept => {
+    if (!work) return;
+    const { id } = work;
+    if (await host.attempt(() => host.api('keep', { id, kept }))) host.toast(kept ? 'Added to your library.' : 'Removed from your library.');
+    await load();
+  };
+  /** Ask the source for news. @param {boolean} tell whether to say that there are none */
+  const refresh = async tell => {
+    if (!work) return;
+    const { id } = work;
+    const worked = await host.attempt(async () => {
+      const { fresh } = await host.api('refresh', { id });
+      if (tell) host.toast(fresh ? `${some(fresh, 'new chapter')}.` : 'There are no new chapters.');
+    });
+    if (worked && shownId === id) await load();
+  };
+
   /** @param {Chapter} chapter */
   const chapterMenu = async chapter => {
     if (!work) return;
     const before = work.list.slice(0, work.list.indexOf(chapter) + 1);
-    const own = chapter.here && (work.origin !== 'folder');
+    const online = isOnline(work);
+    const own = chapter.here && work.origin !== 'folder';
     const chosen = await host.choose(chapterName(chapter), [
       { value: 'open', label: 'Read', icon: 'book-open' },
       chapter.read ? { value: 'unread', label: 'Mark as unread', icon: 'undo-2' } : { value: 'read', label: 'Mark as read', icon: 'check' },
       ...(before.length > 1 ? [{ value: 'before', label: 'Mark everything up to here as read', icon: 'list-checks' }] : []),
-      ...(own ? [{ value: 'delete', label: 'Delete this file from Folio', icon: 'trash', danger: true }] : []),
+      ...(online && !chapter.here && !chapter.locked ? [{ value: 'download', label: 'Download', icon: 'cloud-download' }] : []),
+      ...(chapter.here && !chapter.problem ? [{ value: 'save', label: 'Save as a file…', icon: 'download' }] : []),
+      ...(own ? [{ value: 'delete', label: online ? 'Delete the download' : 'Delete this file from Folio', icon: 'trash', danger: !online }] : []),
     ]);
     if (chosen === 'open') host.go(`read/${chapter.id}`);
     else if (chosen === 'read' || chosen === 'unread') await then(() => mark([chapter], chosen === 'read'));
     else if (chosen === 'before') await then(() => mark(before, true));
+    else if (chosen === 'download') await download(host, [chapter.id]);
+    else if (chosen === 'save') await saveChapters(host, [chapter.id]);
+    else if (chosen === 'delete' && online) await then(() => host.attempt(() => host.api('delete', { ids: [chapter.id] })));
     else if (chosen === 'delete' && await host.ask({ title: 'Delete this file?', text: 'Only the copy that Folio keeps is deleted. This cannot be undone.', confirm: 'Delete' })) await then(() => host.attempt(() => host.api('delete', { ids: [chapter.id] })));
   };
   const more = async () => {
     if (!work) return;
     const { id, list, unread, origin } = work;
+    const online = isOnline(work);
+    const here = list.filter(chapter => chapter.here && !chapter.problem);
+    const away = list.filter(chapter => !chapter.here && !chapter.locked);
     const chosen = await host.choose(work.title, [
       ...(unread ? [{ value: 'read', label: 'Mark everything as read', icon: 'check' }] : []), ...(unread < list.length ? [{ value: 'unread', label: 'Mark everything as unread', icon: 'undo-2' }] : []),
+      ...(online ? [{ value: 'refresh', label: 'Check for new chapters', icon: 'refresh-cw' }] : []),
+      ...(online && away.length ? [{ value: 'download', label: 'Download', note: `${some(away.length, 'chapter')} not here yet`, icon: 'cloud-download' }] : []),
+      ...(here.length ? [{ value: 'save', label: 'Save as files…', note: some(here.length, 'chapter'), icon: 'download' }] : []),
+      ...(online && here.length ? [{ value: 'free', label: 'Delete all downloads', note: some(here.length, 'chapter'), icon: 'trash' }] : []),
+      ...(online && work.kept ? [{ value: 'drop', label: 'Remove from the library', icon: 'x' }] : []),
       ...(origin === 'own' ? [{ value: 'delete', label: 'Delete from Folio', icon: 'trash', danger: true }] : []),
     ]);
     if (chosen === 'read' || chosen === 'unread') await then(() => host.attempt(() => host.api('read', { work: id, read: chosen === 'read' })));
+    else if (chosen === 'refresh') await refresh(true);
+    else if (chosen === 'download') await downloadSome(away);
+    else if (chosen === 'save') await saveChapters(host, here.map(chapter => chapter.id));
+    else if (chosen === 'free') await then(() => host.attempt(() => host.api('delete', { ids: here.map(chapter => chapter.id) })));
+    else if (chosen === 'drop') await keep(false);
     else if (chosen === 'delete' && await host.ask({ title: `Delete “${work.title}”?`, text: `The ${some(list.length, 'copy', 'copies')} that Folio keeps will be deleted. This cannot be undone.`, confirm: 'Delete' })) {
       const before = id;
       shownId = 0; // Nobody asks for it while it goes away.
@@ -63,7 +113,7 @@ export function createWork(host) {
 
   /** @param {Chapter} chapter */
   const row = chapter => {
-    const facts = [chapter.problem || progressText(chapter), chapter.team, chapter.language, chapter.published > 0 && dateText(chapter.published)].filter(Boolean).join(' · ');
+    const facts = [chapter.problem || progressText(chapter), chapter.locked && !chapter.here && 'Locked by its site', chapter.online && chapter.here && 'Downloaded', chapter.team, chapter.language, chapter.published > 0 && dateText(chapter.published)].filter(Boolean).join(' · ');
     return h('li', { class: `fo-chapter ${chapter.read ? 'read' : ''}` },
       h('button', { type: 'button', class: 'fo-open', data: { key: `open-${chapter.id}` }, on: { click: () => host.go(`read/${chapter.id}`) } },
         icon(chapter.problem ? 'triangle-exclamation-point' : chapter.read ? 'circle-check' : chapter.page > 0 ? 'book-open' : 'circle'),
@@ -76,13 +126,14 @@ export function createWork(host) {
     const now = work;
     const key = element.contains(document.activeElement) || document.activeElement === document.body ? lastKey : '';
     const next = now.list.find(chapter => chapter.id === now.next) || now.list[0];
-    const facts = [now.people.join(', '), STATES[now.state], RATINGS[now.rating], some(now.list.length, 'chapter'), now.unread > 0 && `${now.unread.toLocaleString()} unread`].filter(Boolean);
+    const facts = [now.people.join(', '), now.source, STATES[now.state], RATINGS[now.rating], some(now.list.length, 'chapter'), now.unread > 0 && `${now.unread.toLocaleString()} unread`].filter(Boolean);
     const list = newest ? [...now.list].reverse() : now.list;
     const keyed = (/** @type {string} */ name, /** @type {HTMLElement} */ item) => { item.dataset.key = name; return item; };
     fill(element,
       h('div', { class: 'fo-head' }, coverPicture(host, now.cover), h('div', { class: 'stack' }, h('h1', { tabIndex: -1 }, now.title), h('p', { class: 'soft' }, facts.join(' · ')),
         h('div', { class: 'row' },
           next && keyed('go', button({ label: now.next ? (now.started ? 'Continue' : 'Start reading') : 'Read again', icon: 'book-open', kind: 'primary', first: true, onClick: () => host.go(`read/${next.id}`) })),
+          isOnline(now) && !now.kept && keyed('keep', button({ label: 'Add to library', icon: 'plus', onClick: () => { void keep(true); } })),
           keyed('status', button({ label: statusName(now.status), icon: 'flag', onClick: () => { void then(() => chooseStatus(host, now)); } })),
           keyed('shelves', button({ label: now.shelves.length ? some(now.shelves.length, 'shelf', 'shelves') : 'Shelves', icon: 'library', onClick: () => { void then(() => chooseShelves(host, now.id)); } })),
           keyed('notes', button({ label: 'Notes', icon: 'pencil', onClick: () => { void then(() => host.askText({ title: 'Notes', label: 'Only you see this', value: now.notes, confirm: 'Save', multiline: true, maxLength: 20000 }, notes => host.api('work', { id: now.id, notes }))); } })),
@@ -102,10 +153,11 @@ export function createWork(host) {
     if (key) /** @type {HTMLElement | null} */ (element.querySelector(`[data-key="${key}"]`) || element.querySelector('[data-key="go"]'))?.focus({ preventScroll: true });
   };
   const load = async () => {
-    const mine = shownId;
+    // Several changes can follow each other quickly. Only the answer to the last question is new enough.
+    const mine = run += 1;
     /** @type {Details} */
-    const found = await host.api(`work/${mine}`);
-    if (mine !== shownId) return;
+    const found = await host.api(`work/${shownId}`);
+    if (mine !== run || found.id !== shownId) return;
     work = found;
     draw();
   };

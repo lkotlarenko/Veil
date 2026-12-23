@@ -6,9 +6,9 @@
  * @typedef {import('../../../web/static/shell/host.js').Host} Host
  * @typedef {{ id: number, work: number, title: string, number: number | null, volume: number | null, language: string, team: string, published: number,
  *   locked: boolean, pages: number, page: number, read: boolean, problem: string, opened: number, online: boolean, here: boolean }} Chapter
- * @typedef {{ id: number, title: string, people: string[], status: string, chapters: number, unread: number, origin: string, kept: boolean, cover: string }} Work
+ * @typedef {{ id: number, title: string, people: string[], status: string, chapters: number, unread: number, origin: string, kept: boolean, cover: string }} Work ``origin`` says where a work comes from. Only ``folder`` and ``own`` are on this computer
  * @typedef {{ id: number, name: string, works: number }} Shelf
- * @typedef {{ element: HTMLElement, show: (id: number) => Promise<unknown> | void, changed?: () => void }} View
+ * @typedef {{ element: HTMLElement, show: (id: number, path: string) => Promise<unknown> | void, changed?: () => void }} View
  */
 
 /** @type {[string, string, string][]} */
@@ -27,6 +27,9 @@ export function chapterName({ title, number, volume }) {
 
 /** @param {Chapter} chapter */
 export const progressText = chapter => (chapter.read ? 'Read' : chapter.page > 0 ? `Page ${chapter.page + 1}${chapter.pages ? ` of ${chapter.pages}` : ''}` : chapter.pages ? some(chapter.pages, 'page') : '');
+
+/** Whether a work comes from the internet. @param {{ origin: string }} work */
+export const isOnline = ({ origin }) => origin !== 'folder' && origin !== 'own';
 
 /** @param {number} seconds */
 export const dateText = seconds => new Date(seconds * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' });

@@ -12,13 +12,11 @@ from __future__ import annotations
 import io
 import json
 import os
-import re
 import stat
 import sys
 import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any, BinaryIO
-from xml.etree import ElementTree
 
 # This file is started alone, without anything of Veil. Let it find the rest of the source.
 sys.path.append(str(Path(__file__).resolve().parents[3]))
@@ -28,6 +26,7 @@ from PIL import Image
 from veil.addons.folio.names import is_picture
 from veil.core.media.picture_worker import FORMATS, MAX_PIXELS, Refused, open_plain, serve, shrink
 from veil.core.naming import natural
+from veil.core.xml import BadXml, read_xml
 
 PLAIN = {"JPEG", "PNG", "WEBP", "GIF", "AVIF"}  # Every browser shows these.
 MAX_PAGES = 5000
@@ -161,11 +160,9 @@ KINDS: dict[str, type[Book]] = {"zip": ZipBook, "images": FolderBook, "pdf": Pdf
 
 def read_details(data: bytes) -> tuple[dict[str, str], int]:
     """Read ComicInfo.xml. Return its texts and which page is the cover."""
-    if not data or re.search(rb"<!(DOCTYPE|ENTITY)", data, re.IGNORECASE):
-        return {}, 0  # Only an attack defines entities in such a file.
     try:
-        root = ElementTree.fromstring(data)  # noqa: S314 - small, without entities, in this process
-    except (ElementTree.ParseError, ValueError):
+        root = read_xml(data)
+    except BadXml:
         return {}, 0
     texts, cover = {}, 0
     for part in root:
@@ -223,7 +220,11 @@ def page(book: Book, at: int, edge: int) -> bytes:
         raise Refused("missing")
     if isinstance(book, PdfBook):
         return book.draw(at, min(edge, LARGEST_EDGE) or PDF_EDGE)
-    file = book.open(at)
+    return fit(book.open(at), edge)
+
+
+def fit(file: BinaryIO, edge: int) -> bytes:
+    """Return a picture as it is, if a browser can show it and it is small enough. Otherwise a copy."""
     with Image.open(file, formats=FORMATS) as image:
         form, pixels = image.format, image.size[0] * image.size[1]
         if pixels > MAX_PIXELS:
@@ -246,6 +247,9 @@ def do(task: dict[str, Any]) -> bytes:
     if task["do"] == "shrink":  # A picture from the internet that was already saved.
         with open_plain(task["path"]) as file:
             return shrink(file, COVER, True)
+    if task.get("kind") == "picture":  # A page from the internet.
+        with open_plain(task["path"]) as file:
+            return fit(io.BytesIO(file.read(MAX_PAGE)), int(task["edge"]))
     try:
         book = KINDS[task["kind"]](task["path"])
     except (zipfile.BadZipFile, EOFError, NotImplementedError) as exc:

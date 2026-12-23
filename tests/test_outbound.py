@@ -297,3 +297,70 @@ def test_stopping_never_looks_like_the_end_of_the_file(web: FakeWeb) -> None:
                 response.read()
     finally:
         release.set()
+
+
+# --- More than reading a page ---
+
+
+def test_a_form_is_sent_and_a_redirect_after_it_is_only_read(web: FakeWeb) -> None:
+    web.pages["a.example"] = lambda seen: (
+        Answer(302, {"Location": "/done", "Set-Cookie": "id=1"})
+        if seen.path == "/form"
+        else Answer(body=b"ok")
+    )
+    cookies = []
+    with web.client().open(
+        "https://a.example/form", method="POST", body=b"x=1", headers={"Content-Type": "text/plain"},
+        allow=lambda url: True, max_bytes=100,
+        answered=lambda url, headers: cookies.append((url, headers.get("Set-Cookie"))),
+    ) as response:  # fmt: skip
+        assert response.read() == b"ok"
+    assert [(seen.method, seen.path, seen.body) for seen in web.requests] == [
+        ("POST", "/form", b"x=1"),
+        ("GET", "/done", b""),
+    ]
+    assert cookies == [("https://a.example/form", "id=1"), ("https://a.example/done", None)]
+    web.pages["a.example"] = lambda seen: Answer(307, {"Location": "/b"}) if seen.path == "/a" else Answer()
+    web.client().open(
+        "https://a.example/a", method="PUT", body=b"y", headers={}, allow=lambda url: True, max_bytes=9
+    ).close()
+    assert (web.requests[-1].method, web.requests[-1].body) == ("PUT", b"y")
+
+
+def test_a_secret_stays_with_its_host(web: FakeWeb) -> None:
+    web.pages["a.example"] = Answer(302, {"Location": "https://b.example/"})
+    web.pages["b.example"] = Answer(body=b"ok")
+    web.client().open(
+        "https://a.example/", allow=lambda url: True, max_bytes=100,
+        headers=lambda url: {"Authorization": "secret"} if url.startswith("https://a.example/") else {},
+    ).close()  # fmt: skip
+    assert [seen.headers.get("Authorization") for seen in web.requests] == ["secret", None]
+
+
+def test_a_request_cannot_be_bent(web: FakeWeb) -> None:
+    web.pages["a.example"] = Answer(body=b"ok")
+    odd = {"Host": "b.example", "content-length": "0", "Transfer-Encoding": "chunked", "X-Fine": "1"}
+    web.client().open("https://a.example/", headers=odd, allow=lambda url: True, max_bytes=9).close()
+    (seen,) = web.requests
+    assert seen.host == "a.example"
+    assert seen.headers["X-Fine"] == "1"
+    assert not {"Transfer-Encoding", "Content-Length"} & set(seen.headers)
+    for headers in ({"X": "a\r\nHost: b"}, {"X\r\nY": "1"}, {"X": "\u2028"}):
+        with pytest.raises(OutboundError):
+            web.client().open("https://a.example/", headers=headers, allow=lambda url: True, max_bytes=9)
+    for method, body in (
+        ("CONNECT", b""),
+        ("TRACE", b""),
+        ("GET / HTTP/1.1\r\nX:", b""),
+        ("POST", b"x" * 5 * 1024**2),
+    ):
+        with pytest.raises(OutboundError):
+            web.client().open(
+                "https://a.example/",
+                method=method,
+                body=body,
+                headers={},
+                allow=lambda url: True,
+                max_bytes=9,
+            )
+    assert len(web.requests) == 1

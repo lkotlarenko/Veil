@@ -31,6 +31,14 @@ CHUNK = 64 * 1024
 # Windows does not wake a waiting read when the connection is shut down, so look regularly.
 WAKE_INTERVAL: float | None = 0.25 if sys.platform == "win32" else None
 REDIRECTS = {301, 302, 303, 307, 308}
+METHODS = {"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"}
+MAX_BODY = 4 * 1024**2
+# These decide where a request goes and where it ends, so only this module sets them.
+_OWN_HEADERS = {
+    "host", "connection", "content-length", "transfer-encoding", "te", "trailer", "upgrade", "expect", "keep-alive",
+    "proxy-authorization", "proxy-connection",
+}  # fmt: skip
+Headers = Mapping[str, str] | Callable[[str], Mapping[str, str]]
 
 _PUBLIC_IPV6 = ipaddress.ip_network("2000::/3")
 _BLOCKED = [
@@ -320,9 +328,8 @@ class OutboundClient:
                 problem = exc
         raise OutboundError(f"{host} could not be reached.") from problem
 
-    def _send(
-        self, url: str, host: str, headers: Mapping[str, str], idle: float, deadline: float, limit: int
-    ) -> OutboundResponse:
+    def _send(self, url: str, host: str, method: str, body: bytes, headers: Mapping[str, str], idle: float,
+              deadline: float, limit: int) -> OutboundResponse:  # fmt: skip
         plain = self._dial(host, idle, deadline)
         connection = plain
         timer: threading.Timer | None = None
@@ -340,7 +347,8 @@ class OutboundClient:
             client.sock = wrapper
             parts = urlsplit(url)
             target = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
-            client.request("GET", target, headers={**headers, "Connection": "close"})
+            allowed = {name: value for name, value in headers.items() if name.lower() not in _OWN_HEADERS}
+            client.request(method, target, body or None, {**allowed, "Connection": "close"})
             answer = client.getresponse()
             if time.monotonic() >= deadline:
                 # The timer cut the connection, which looks like the end of the headers.
@@ -362,22 +370,33 @@ class OutboundClient:
         self,
         url: str,
         *,
-        headers: Mapping[str, str],
+        headers: Headers,
         allow: Callable[[str], bool],
         max_bytes: int,
+        method: str = "GET",
+        body: bytes = b"",
+        answered: Callable[[str, Message], None] = lambda url, headers: None,
         idle_timeout: float = 10.0,
         connect_deadline: float = 20.0,
         total_timeout: float = 20.0,
     ) -> OutboundResponse:
-        """Request ``url``. ``allow`` is asked about it and about every redirect."""
+        """Request ``url``. ``allow`` is asked about it and about every redirect.
+
+        ``headers`` can be a function of the address, so that a password or cookie never goes to another
+        host. ``answered`` sees the headers of every answer, also of redirects.
+        """
         started = time.monotonic()
+        if method not in METHODS or len(body) > MAX_BODY:
+            raise OutboundError("This kind of request is not allowed.")
         for _hop in range(MAX_REDIRECTS + 1):
             host = self._host(url)
             if not allow(url):
                 raise OutboundError(f"{host} is not an allowed address for this request.")
             response = self._send(
-                url, host, headers, idle_timeout, started + min(connect_deadline, total_timeout), max_bytes
-            )
+                url, host, method, body, headers(url) if callable(headers) else headers,
+                idle_timeout, started + min(connect_deadline, total_timeout), max_bytes,
+            )  # fmt: skip
+            answered(url, response.headers)
             if response.status not in REDIRECTS:
                 response._deadline = started + total_timeout
                 return response
@@ -386,4 +405,6 @@ class OutboundClient:
             if not location:
                 raise OutboundError(f"{host} sent an invalid redirect.")
             url = urljoin(url, location)
+            if response.status == 303 or (response.status in {301, 302} and method == "POST"):
+                method, body = ("HEAD" if method == "HEAD" else "GET"), b""
         raise OutboundError("The server redirected too often.")

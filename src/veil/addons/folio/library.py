@@ -9,6 +9,7 @@ import json
 import time
 import zlib
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from veil.addons.folio.names import reading_order
@@ -21,6 +22,7 @@ from veil.addons.folio.schema import (
     MAX_NOTES,
     MAX_SHELVES,
     MAX_TITLE,
+    MAX_VISITED,
     MAX_WORK_CHAPTERS,
     MAX_WORKS,
     MODES,
@@ -41,9 +43,29 @@ _LIVE = "SELECT 1 FROM folio_chapters c WHERE c.work = w.id AND c.gone = 0"
 # Works from the internet stay in the library even if they have no chapters yet.
 _SHOWN = f"w.kept = 1 AND (w.origin NOT IN ('folder', 'own') OR EXISTS ({_LIVE}))"
 _WITH_WORK = (
-    "SELECT c.*, w.origin, w.key AS work_key, w.title AS work_title, w.mode, w.chosen_mode, w.kept"
+    "SELECT c.*, (SELECT f.kind FROM folio_files f WHERE f.id = c.file) AS file_kind, w.origin, w.key AS work_key, w.title AS work_title, w.mode, w.chosen_mode, w.kept"
     " FROM folio_chapters c JOIN folio_works w ON w.id = c.work"
 )
+
+
+_FROM_SOURCE = ("title", "number", "volume", "language", "team", "published", "link", "locked", "extra")
+
+
+@dataclass(frozen=True)
+class Chapter:
+    """A chapter as a source describes it. ``extra`` is only for the source itself."""
+
+    key: str
+    title: str = ""
+    number: float | None = None
+    volume: float | None = None
+    language: str = ""
+    team: str = ""
+    published: float = 0.0
+    link: str = ""
+    locked: bool = False
+    pages: int = 0
+    extra: str = ""
 
 
 def marks(values: Sequence[object]) -> str:
@@ -57,8 +79,8 @@ class Library:
 
     # --- Works, as sources write them ---
 
-    def work(self, origin: str, key: str, title: str, now: float | None = None) -> int:
-        """Return the id of a work, and make it if it is new."""
+    def work(self, origin: str, key: str, title: str, now: float | None = None, *, kept: bool = True) -> int:
+        """Return the id of a work, and make it if it is new. If not ``kept``, it is only remembered for a while."""
         rows = self._database.read("SELECT id FROM folio_works WHERE origin = ? AND key = ?", origin, key)
         if rows:
             return int(rows[0]["id"])
@@ -66,8 +88,8 @@ class Library:
             raise Problem(f"Folio can hold up to {MAX_WORKS:,} works.")
         title = title.strip()[:MAX_TITLE] or "Untitled"
         self._database.write(
-            "INSERT INTO folio_works (origin, key, title, sort, search, added) VALUES (?, ?, ?, ?, ?, ?)",
-            origin, key, title, natural(title), title.casefold(), now or self._clock(),
+            "INSERT INTO folio_works (origin, key, title, sort, search, added, kept) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            origin, key, title, natural(title), title.casefold(), now or self._clock(), kept,
         )  # fmt: skip
         return self.work(origin, key, title)
 
@@ -80,14 +102,79 @@ class Library:
         mode = details.get("mode") if details.get("mode") in MODES else row["mode"]
         search = "\n".join((title, *people, *tags)).casefold()
         values = [
-            details[name] if details.get(name) else row[name] for name in ("state", "rating", "link", "cover")
+            details[name] if details.get(name) else row[name]
+            for name in ("state", "rating", "link", "cover", "extra")
         ]
         self._database.write(
             "UPDATE folio_works SET title = ?, sort = ?, search = ?, people = ?, tags = ?, mode = ?, about = ?,"
-            " state = ?, rating = ?, link = ?, cover = ?, checked = ? WHERE id = ?",
+            " state = ?, rating = ?, link = ?, cover = ?, extra = ?, checked = ? WHERE id = ?",
             title, natural(title), search, json.dumps(people), json.dumps(tags), mode,
             str(details.get("about") or row["about"])[:MAX_ABOUT], *values, self._clock(), work,
         )  # fmt: skip
+
+    def update_chapters(self, work: int, chapters: Sequence[Chapter], *, ordered: bool) -> int:
+        """Take over the chapters that a source has now. Return how many are new.
+
+        ``ordered`` means that they are in the order for reading. Downloaded chapters stay, even if the
+        source does not have them any more.
+        """
+        now = self._clock()
+        chapters = list({chapter.key: chapter for chapter in chapters}.values())[:MAX_WORK_CHAPTERS]
+        known = {
+            row["key"]: row
+            for row in self._database.read("SELECT * FROM folio_chapters WHERE work = ?", work)
+        }
+        if not chapters:
+            return 0  # Mostly the source has a problem. What is known stays.
+        fresh = 0
+        with self._database.transaction():
+            for place, chapter in enumerate(chapters):
+                row = known.pop(chapter.key, None)
+                values = (
+                    chapter.title[:MAX_TITLE], chapter.number, chapter.volume, chapter.language[:20], chapter.team[:200],
+                    chapter.published, chapter.link, chapter.locked, chapter.extra,
+                )  # fmt: skip
+                if row is None:
+                    fresh += 1
+                    self._database.write(
+                        "INSERT INTO folio_chapters (work, key, kind, known, title, number, volume, language, team,"
+                        " published, link, locked, extra, pages, place, added)"
+                        " VALUES (?, ?, 'online', 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        work, chapter.key, *values, chapter.pages, place, now,
+                    )  # fmt: skip
+                    continue
+                before = tuple(row[name] for name in _FROM_SOURCE)
+                if before != values or row["gone"] or (ordered and row["place"] != place):
+                    self._database.write(
+                        f"UPDATE folio_chapters SET {', '.join(f'{name} = ?' for name in _FROM_SOURCE)}, gone = 0,"
+                        " place = ? WHERE id = ?",
+                        *values, place, row["id"],
+                    )  # fmt: skip
+            for row in known.values():
+                if not row["file"] and not row["gone"]:
+                    self.leave(row["id"])
+            if fresh:
+                self._database.write("UPDATE folio_works SET changed = ? WHERE id = ?", now, work)
+        if not ordered:
+            self.put_in_order(work)
+        return fresh
+
+    def keep(self, work: int, kept: bool) -> None:
+        """Put a work into the library, or take it out. What was read is remembered for a while."""
+        self.row(work)
+        self._database.write(
+            "UPDATE folio_works SET added = CASE WHEN kept THEN added ELSE ? END, kept = ? WHERE id = ?",
+            self._clock(), kept, work,
+        )  # fmt: skip
+
+    def forget_visited(self, most: int = MAX_VISITED) -> None:
+        """Forget what somebody only looked at, the oldest first. Downloads and bookmarks keep their work."""
+        self._database.write(
+            "DELETE FROM folio_works WHERE id IN (SELECT w.id FROM folio_works w WHERE w.kept = 0 AND w.notes = ''"
+            " AND NOT EXISTS (SELECT 1 FROM folio_chapters c WHERE c.work = w.id AND (c.file <> '' OR c.id IN"
+            " (SELECT chapter FROM folio_marks))) ORDER BY MAX(w.opened, w.checked, w.added) DESC LIMIT -1 OFFSET ?)",
+            most,
+        )
 
     def put_in_order(self, work: int) -> None:
         rows = self._database.read(
@@ -179,6 +266,9 @@ class Library:
         )
         return {
             "total": sum(row["n"] for row in rows),
+            "online": self._database.read(
+                "SELECT COUNT(*) AS n FROM folio_works WHERE kept = 1 AND origin NOT IN ('folder', 'own')"
+            )[0]["n"],
             "statuses": {row["status"]: row["n"] for row in rows if row["status"]},
             "shelves": [dict(row) for row in shelves],
         }
@@ -424,6 +514,16 @@ class Library:
 def hash_of(text: str) -> int:
     """Return a short number that changes with the text, and is the same after a restart."""
     return zlib.crc32(text.encode())
+
+
+def chapter_name(row: Any, *, short: bool = False) -> str:
+    """Name a chapter for people. The same as chapterName in ui/parts.js."""
+    parts = [
+        f"{word} {row[name]:g}"
+        for name, word in (("volume", "Volume"), ("number", "Chapter"))
+        if row[name] is not None
+    ]
+    return " – ".join(filter(None, (", ".join(parts), row["title"]))) or ("" if short else "All pages")
 
 
 def _entry(row: Any) -> dict[str, Any]:
