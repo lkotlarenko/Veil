@@ -69,6 +69,15 @@ export function apiPicture(path, data) {
   return withLogin(() => send(path, data, async response => createImageBitmap(await response.blob())));
 }
 
+/**
+ * Get the content of a small file.
+ * @param {string} path
+ * @returns {Promise<ArrayBuffer>}
+ */
+export function apiBytes(path) {
+  return withLogin(() => send(path, undefined, response => response.arrayBuffer()));
+}
+
 /** @param {() => Promise<any>} attempt */
 async function withLogin(attempt) {
   try {

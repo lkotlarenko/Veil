@@ -88,6 +88,7 @@ export function createSender(host, changed) {
           if (entry.state === 'lost') entry.state = 'sending';
           tries = 0;
           moved(entry.sent);
+          changed(entry);
         }
         signal.throwIfAborted();
         await host.api('finish', { id: entry.id });

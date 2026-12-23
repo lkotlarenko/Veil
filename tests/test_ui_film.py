@@ -277,7 +277,7 @@ def test_nothing_but_a_gamepad(open_page: OpenPage, clips: Path) -> None:
     handle(pad, "End of this part")
     pad.press("LEFT")
     assert cuts(page)[0][1] == pytest.approx(5.97, abs=0.03)
-    pad.press("UP")
+    pad.go_to("Split here", ("UP",))
     pad.go_to("Preview", ("LEFT",))
     pad.press("RB")
     expect(where).to_have_text(re.compile(r"^0:05\.\d of 0:05\.\d$"))

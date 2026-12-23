@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // What the shell offers to the page of an addon. Addons import nothing themselves.
 
-import { fileField } from '../components/file-picker.js';
+import { fileField, pickOne } from '../components/file-picker.js';
 import { fileTool } from '../components/file-tool.js';
 import { folderField } from '../components/folder-field.js';
 import { downloadJob, jobCard, jobProblem, sizeText } from '../components/job-card.js';
@@ -12,7 +12,7 @@ import { resultCard } from '../components/result-card.js';
 import { chooseReceiver, receivers } from '../components/send-to.js';
 import { chooseSharedFolder } from '../components/shared-folder.js';
 import { sliderField } from '../components/slider-field.js';
-import { api, apiPicture, upload } from '../kit/api.js';
+import { api, apiBytes, apiPicture, upload } from '../kit/api.js';
 import { ask, emptyState, openDialog, showLoading, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { createFeed } from '../kit/feed.js';
@@ -59,6 +59,12 @@ export function createHost(addon, root, shell) {
     api: (path, data) => api(base + path, data),
     /** Ask an own route for a picture. @param {string} path @param {Record<string, unknown>} data */
     picture: (path, data) => apiPicture(base + path, data),
+    /** Get the content of a small file from an own route. @param {string} path @param {Record<string, string>} query */
+    bytes: (path, query) => apiBytes(host.url(path, query)),
+    /** Choose one file: of this device, which is a ``File``, or of another addon. */
+    pickOne,
+    /** The addons that take new files, see ``Addon.keeps_files``. @returns {Promise<{ id: string, name: string }[]>} */
+    keepers: async () => (await api('/api/files')).keepers,
     /** Send a part of a file to an own route. @param {string} path @param {Record<string, string>} query @param {Blob} part @param {(done: number) => void} progress @param {AbortSignal} signal @returns {Promise<any>} */
     upload: (path, query, part, progress, signal) => upload(host.url(path, query), part, progress, signal),
     /** Learn that something changed on the server, perhaps because of another device. @param {() => void} handler */

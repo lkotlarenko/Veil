@@ -12,12 +12,14 @@ from it. The owner password is only used by your own copy of Veil.
 - Your own media files are read, never changed or uploaded. Veil only adds new files to your
   folders when you save something there. Their names, sizes and dates are
   kept in the database, and small previews in the cache folder.
-- Presets of the Image Editor are kept in the database, with the text of their watermark.
+- Presets of the Editor are kept in the database, with the text of their watermark.
 - ZIP files you request are kept in a private folder for up to 6 hours.
 - Files you upload to a tool are kept in a private folder for up to a day.
 - Files in Drop lie in the data folder until you delete them, or for 24 hours or 7 days if you choose
   that. They go straight from one of your devices to your computer and never to a cloud. Everybody who
   is logged in to your Veil can see and download them. Unfinished files are deleted.
+- Text that you open from Drop or save to Drop passes through your computer. Everything else you do in
+  **Text** never leaves the browser, see below.
 - The certificate you can download contains no personal data.
 - QR codes for other devices are drawn on your computer. No other service sees them.
 - Before an update, Veil keeps one copy of its own data, for the case that the new version does not
@@ -30,8 +32,13 @@ from it. The owner password is only used by your own copy of Veil.
 ## What stays in your browser
 
 Colours, blur, volume and similar choices for this device, and which sources you used
-last. Clear the site's data to remove them. The Image Editor remembers your open pictures and edits
-until you close the tab, so that loading the page again loses nothing. Lists that older versions kept in the browser
+last. Clear the site's data to remove them. The Editor remembers your open pictures, videos and edits
+until you close the tab, so that loading the page again loses nothing.
+
+What you write, paste or open in **Text** is only in the memory of the open page. It is never sent anywhere, stored or
+remembered: closing or loading the page again deletes it, so the browser asks first. Only **Save** writes it to a file.
+
+Lists that older versions kept in the browser
 are moved to your computer once.
 
 ## What other servers see

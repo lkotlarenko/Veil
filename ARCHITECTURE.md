@@ -1,6 +1,6 @@
 # Architecture
 
-This describes Veil 0.17.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
+This describes Veil 0.18.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
 limits in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ## Overview
@@ -139,7 +139,7 @@ export default function start(host) {
   writes the function that makes one file. Checks, progress, stopping, free names, the folder
   or the download, and files that did not work are the same for all of them. `host.fileTool()`
   is the page for it, and the addon only brings its options. See Compressor and Converter. An
-  addon with a page of its own, such as the Image Editor, uses the same parts one by one.
+  addon with a page of its own, such as the Editor, uses the same parts one by one.
 - **State** from `new_state()` belongs to one logged-in browser.
 - **The page** gets everything from `host`: requests, dialogs, messages, a grid for lists of
   any length, the viewer, and settings. It imports nothing from the shell or other addons.
@@ -237,7 +237,12 @@ file that gets too old or upload that went silent. Without either, there is none
 The files lie in `backups/files`, because the launcher of 0.16.0 already leaves `backups` out when
 it copies the data before an update, and deletes it together with all data. An update never changes that launcher.
 
-## Image Editor
+## Editor
+
+Pictures and videos have a page each, `ui/pictures.js` and `ui/film.js`. `ui/index.js` lets the user choose files and
+opens the right one. Only the open page is part of the document.
+
+### Pictures
 
 | Part | Task |
 |---|---|
@@ -262,6 +267,43 @@ for each move of a slider and 1 s for an export as JPG.
 
 The page asks for one preview at a time and only draws the newest one. The original file is
 only read. Location and camera are left out of the result unless the user wants to keep them.
+
+### Videos
+
+| Part | Task |
+|---|---|
+| `film_recipe.py` | What a page may ask for. Checks every number, and turns nothing into words for FFmpeg |
+| `films.py` | Plans each part: copy it or make it anew. Then joins them |
+| `film_desk.py` | The routes and the two jobs, for a film and for a single picture |
+| `core/media/encoding.py` | How FFmpeg writes each format, shared with the Converter |
+| `ui/cuts.js` | Parts, places in time and undo. Knows nothing about the page |
+| `ui/player.js`, `ui/timeline.js` | The preview from the original file, and the bar below it |
+
+A film is a list of **parts**. Each has a source, a beginning, an end, and its shape, speed and sound. Splitting
+makes two parts of one, and deleting a part cuts it out.
+
+1. If nothing about the picture changes and all parts begin at a key frame and have the same format, the picture is
+   copied without loss. The user can allow Veil to begin parts a little earlier for that. The page says before
+   the export which way it will be.
+2. Otherwise every part is made with the same codec, size, frame rate and sound, one after another. A part
+   without sound gets silence, and one with another shape gets black edges. So only one part at a time is open.
+3. FFmpeg joins the parts from a list that Veil writes itself, with names that Veil chose.
+
+The browser plays the original for the preview, and CSS shows the crop, turn and speed. If it cannot play the
+format, FFmpeg makes single pictures instead.
+
+## Text
+
+The server only opens and saves files. Everything else is JavaScript in `ui`, in modules without any page:
+`hidden.js`, `tidy.js`, `convert.js`, `find.js`, `diff.js` and `count.js`.
+
+`run.js` starts `worker.js` when there is something to do, and ends it after 30 seconds of rest or when the page is left.
+A task that takes too long is ended together with its worker. JavaScript cannot stop a regular expression in any other way.
+Patterns have a worker of their own, so the counters go on meanwhile.
+
+`scan()` finds what is hidden, and `clean()` repeats it until nothing is left, because removing one character can make
+the next one useless. What is needed stays: a joiner between two emoji, a style selector after a character that has
+styles, the letters of the three flags that are written with them, and joiners in scripts that shape their letters.
 
 ## Video Downloader
 
@@ -368,7 +410,7 @@ visible.
 
 ```text
 launcher (Veil.exe, veil, Veil.app)      small, only replaced by an installer
-  versions/0.17.0/veil-app               one complete folder for each version
+  versions/0.18.0/veil-app               one complete folder for each version
   versions/0.18.0/veil-app
 state.json                               current, previous, pending, failed_versions
 ```
@@ -426,12 +468,14 @@ Switching it off deletes the file. Without a window, messages go to `veil.log` i
 
 Measured on the same Linux computer with Python 3.14, as the median of 20 alternating starts and 30 idle seconds:
 
-| | 0.16.0 | 0.17.0 | Icon, measured with 0.16.0 |
+| | 0.17.0 | 0.18.0 | Icon, measured with 0.16.0 |
 |---|---|---|---|
-| Start until the first answer | 319 ms | 328 ms | 36 ms more, one start |
+| Start until the first answer | 409 ms | 421 ms | 36 ms more, one start |
 | Idle CPU time | 0 ms | 0 ms | 0 ms |
 | Idle wake-ups | 0 | 0 | 0 |
-| Idle memory (RSS) | 44 MB | 44.5 MB | 27 MB more, 16 MB without shared parts |
+| Idle memory (RSS) | 44.5 MB | 44.7 MB | 27 MB more, 16 MB without shared parts |
+
+Other programs kept the computer busy during these starts. On a quiet one, 0.17.0 needed 328 ms.
 
 A file of 96 MB goes in and out of Drop with less than 6 MB of additional memory for Python, which a test checks.
 
@@ -442,7 +486,7 @@ memory from then on. An installed Veil takes 111 MB on the disk on Linux, and an
 
 `tests/test_exploits.py` attacks a running server from outside and knows nothing about
 the code. `tests/test_ui.py` uses the page in a real browser, also with a simulated
-gamepad alone. All tests use fake servers on this computer. The test setup blocks every
+gamepad alone. The other `test_ui_*.py` do the same for single addons, and run the rules of Text and of cutting videos. All tests use fake servers on this computer. The test setup blocks every
 other connection and never touches the real key store.
 
 `tests/test_signed_updates.py` attacks manifests, and `tests/test_launcher.py` starts versions that crash,

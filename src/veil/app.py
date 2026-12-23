@@ -20,6 +20,7 @@ from veil.addons.downloader.addon import DownloaderAddon
 from veil.addons.drop.addon import DropAddon
 from veil.addons.editor.addon import EditorAddon
 from veil.addons.gallery.addon import GalleryAddon
+from veil.addons.text.addon import TextAddon
 from veil.core import jobs, settings
 from veil.core.addresses import network_addresses
 from veil.core.binaries import Binaries
@@ -54,6 +55,7 @@ ADDONS: tuple[type[Addon], ...] = (
     GalleryAddon,
     BooruAddon,
     DropAddon,
+    TextAddon,
     CompressorAddon,
     ConverterAddon,
     EditorAddon,

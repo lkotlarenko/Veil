@@ -143,6 +143,7 @@ def test_sending_can_be_stopped(open_page: OpenPage, store: DropStore) -> None:
         "**/api/addons/drop/part/**",
         lambda route: held.append(route) if "from=0" not in route.request.url else route.continue_(),
     )
+    page.evaluate("() => { performance.now = () => 0; }")  # As if the first part took no time at all.
     drop(page, file("film.mkv", bytes(store_module.PART + 5)), file("second.txt"), file("third.txt"))
     expect(page.get_by_role("heading", name="Sending 3 files")).to_be_visible()
     wait_for(lambda: page.evaluate("1") and held)
@@ -248,9 +249,9 @@ def test_pictures_go_on_to_other_addons(
     open_page: OpenPage, filled: Application, tmp_path: Path, size: dict[str, Any]
 ) -> None:
     page = open_page("#/drop", **size)
-    drop(page, file("sunset.png", picture(3)), file("notes.txt"))
+    drop(page, file("sunset.png", picture(3)), file("plan.xyz"))
     expect(row(page, "sunset.png")).to_be_visible()
-    expect(page.get_by_role("button", name="Use notes.txt")).to_have_count(0)
+    expect(page.get_by_role("button", name="Use plan.xyz")).to_have_count(0)
     page.get_by_role("button", name="Use sunset.png").click()
     dialog = page.get_by_role("dialog")
     for action in ("Save to a folder", "Make smaller", "Change the format", "Edit"):

@@ -82,6 +82,8 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Files in one ZIP | 1000 files, 2 GiB each, 8 GiB together |
 | Saving to a Gallery folder | 1000 posts at once, 2 GiB each, 8 GiB together, 2 hours |
 | Compressor and Converter | 100 files and 12 hours for each task. A certain size can be 1 to 4,000 MB. Downloads are kept for 6 hours |
+| Editor | 100 pictures, or 100 parts of videos, at once. 12 hours for each export. Videos have up to 60 pictures per second |
+| Text | 2,000,000 characters or 8 MB. Patterns are stopped after 2 seconds, everything else after 8 |
 | Video Downloader | 2 at a time, 8 GB and 6 hours each |
 | Uploads to Veil | 4 GiB each, 200 files and 8 GiB together. They are removed after a day |
 | Drop | 500 files. 2 GB together, or what you choose between 1 and 10,000 GB. 1 GB of the disk always stays free. Parts of 8 MB. An upload ends after 5 minutes without news |

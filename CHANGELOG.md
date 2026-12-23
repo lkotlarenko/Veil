@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.18.0 — Videos and text
+
+The Editor now edits videos, too. And a new tool finds what is hidden in a text, cleans it up and does
+the small jobs for which you otherwise look for a website.
+
+### Added
+- **Videos in the Editor**: cut the beginning and the end, cut out the middle, split a video into parts,
+  and join several in your order, also from different phones and cameras.
+- **Shape, speed and sound**: crop to a free or fixed shape, turn and mirror, play from a quarter of the
+  speed up to four times as fast, and make the sound louder, quieter or silent.
+- **Without any loss if possible.** If you only cut or join, Veil copies the picture as it is. It
+  tells you before the export which way it goes and about how large the file will be.
+- **Only the sound, or a single picture**: save the sound as MP3, M4A, Opus or WAV, and any moment of a
+  video as PNG or JPG.
+- **Text**: paste a text and see every hidden character with its code, such as those that AI chats
+  and websites leave behind. One click removes them. Emoji, accents and line breaks stay.
+- **More tools for text**: tidy up spaces and lines, sort, change capital letters, make names for files,
+  find and replace, compare two texts, and read or write Base64, web addresses, HTML and JSON.
+  Your text stays in your browser, unless you save it.
+- **Text files between devices**: open a text from Drop, and save it there.
+
+### Changed
+- The Image Editor is now called **Editor**. Your presets are still there.
+- The homepage shows the tools in groups with one more: **Words and learning**.
+
+### Fixed
+- With a fast connection, Drop sometimes showed too little progress for a large file.
+
 ## 0.17.0 — Drop
 
 Put a file in on one device and get it on any other. No cable, no cloud and no account: files go

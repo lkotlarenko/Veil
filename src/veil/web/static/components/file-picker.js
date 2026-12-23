@@ -80,7 +80,38 @@ export async function pickFiles({ source, kinds, room }) {
   return accepted ? [...chosen.values()] : [];
 }
 
+/** @param {string[]} kinds @returns {Promise<{ id: string, name: string }[]>} */
+async function sourcesOf(kinds) {
+  const reply = await api('/api/files');
+  return reply.sources.filter((/** @type {{ kinds: string[] }} */ source) => source.kinds.some(kind => kinds.includes(kind)));
+}
+
+/**
+ * Choose a single file, of this device or of an addon. One of this device is not sent anywhere.
+ * @param {string[]} kinds
+ * @returns {Promise<File | InputFile | null>}
+ */
+export async function pickOne(kinds) {
+  const sources = await sourcesOf(kinds);
+  /** @type {{ id: string, name: string } | null} */
+  let from = null;
+  /** @type {File | null} */
+  let own = null;
+  const input = h('input', { type: 'file', accept: accepted(kinds), hidden: true, 'aria-label': 'File', on: { change: () => { own = input.files?.[0] || null; dialog.close(); } } });
+  const row = (/** @type {string} */ name, /** @type {string} */ text, /** @type {string} */ sign, /** @type {() => void} */ choose, first = false) => h('button', { type: 'button', class: 'folder', data: first ? { first: '' } : {}, on: { click: choose } },
+    icon(sign), h('span', { class: 'stack stack-none' }, h('strong', {}, name), h('span', { class: 'soft small' }, text)));
+  const dialog = openDialog({ title: 'Open a file', content: [h('div', { class: 'folder-list short' },
+    row('From this device', 'It is only read here and not sent to Veil.', 'folder-open', () => input.click(), true),
+    sources.map(source => row(`From ${source.name}`, 'Choose one of the files there.', 'inbox', () => { from = source; dialog.close(); }))), input] });
+  await dialog.closed;
+  if (from) return (await pickFiles({ source: from, kinds, room: 1 }))[0] || null;
+  return own;
+}
+
 const ENDINGS = { image: '.jpg,.jpeg,.png,.webp,.bmp,.avif,.heic,.heif', video: '.mp4,.m4v,.mov,.mkv,.webm,.avi', audio: '.mp3,.m4a,.aac,.flac,.wav,.ogg,.opus', text: '.txt,.md,.csv,.json,.log' };
+
+/** @param {string[]} kinds */
+const accepted = kinds => /** @type {(keyof typeof ENDINGS)[]} */ (kinds).map(kind => ENDINGS[kind]).join(',');
 
 /**
  * The part of a page in which files are chosen.
@@ -94,7 +125,7 @@ export function fileField({ kinds, changed, most = MAX_FILES }) {
   const sending = h('div', { class: 'stack fill' });
   const status = h('p', { class: 'soft', role: 'status' });
   const sources = h('div', { class: 'row' });
-  const input = h('input', { type: 'file', multiple: most > 1, accept: /** @type {(keyof typeof ENDINGS)[]} */ (kinds).map(kind => ENDINGS[kind]).join(','), hidden: true, on: { change: () => { void send([...input.files || []]); input.value = ''; } } });
+  const input = h('input', { type: 'file', multiple: most > 1, accept: accepted(kinds), hidden: true, on: { change: () => { void send([...input.files || []]); input.value = ''; } } });
   const clear = button({ label: 'Remove all', kind: 'quiet', onClick: () => { files.forEach(forget); set([]); sources.querySelector('button')?.focus(); } });
 
   /** An upload is only here for this. @param {InputFile} file */
@@ -142,8 +173,8 @@ export function fileField({ kinds, changed, most = MAX_FILES }) {
     drop: (/** @type {DragEvent} */ event) => { if (event.dataTransfer?.files.length) { event.preventDefault(); void send([...event.dataTransfer.files]); } },
   } }, sources, input, h('div', { class: 'row row-apart' }, status, clear), sending, list);
   const load = async () => {
-    const reply = await api('/api/files');
-    fill(sources, reply.sources.filter((/** @type {{ kinds: string[] }} */ source) => source.kinds.some(kind => kinds.includes(kind))).map((/** @type {{ id: string, name: string }} */ source, /** @type {number} */ index) => button({ label: `From the ${source.name}`, icon: 'images', kind: index || most === 1 ? '' : 'primary', first: !index && most > 1, onClick: () => { void pick(source); } })),
+    const offered = await sourcesOf(kinds);
+    fill(sources, offered.map((source, index) => button({ label: `From the ${source.name}`, icon: 'images', kind: index || most === 1 ? '' : 'primary', first: !index && most > 1, onClick: () => { void pick(source); } })),
       button({ label: 'From this device', icon: 'upload', onClick: () => input.click() }));
   };
   set([]);
