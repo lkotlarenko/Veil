@@ -38,6 +38,10 @@ class ProcessError(RuntimeError):
     """The program could not be started or did not finish. The message is for the user."""
 
 
+class NotHeard(OSError):
+    """The program ended before it read its first question, so nothing has happened yet."""
+
+
 @dataclass(frozen=True)
 class ProcessResult:
     code: int
@@ -140,6 +144,7 @@ class RunningProcess:
         except OSError as exc:
             raise ProcessError(f"{Path(command[0]).stem} could not be started.") from exc
         self._stopping = threading.Lock()
+        self._heard = False
         if sys.platform == "win32":
             try:
                 self._group = windows.ProcessGroup(self._process, memory)
@@ -183,8 +188,12 @@ class RunningProcess:
         guard.daemon = True
         guard.start()
         try:
-            self._process.stdin.write(question)
-            self._process.stdin.flush()
+            try:
+                self._process.stdin.write(question)
+                self._process.stdin.flush()
+            except OSError as exc:
+                raise exc if self._heard else NotHeard("The program ended.") from exc
+            self._heard = True
             size = int.from_bytes(self._read(4), "big")
             if size > limit:
                 raise ValueError("The answer is too long.")

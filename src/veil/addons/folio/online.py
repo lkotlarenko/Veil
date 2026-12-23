@@ -12,8 +12,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
+from veil.addons.folio.chapters import Chapter, hash_of
 from veil.addons.folio.fetching import MAX_PICTURE, NO_SPACE
-from veil.addons.folio.library import Chapter, Library, hash_of
+from veil.addons.folio.library import Library
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import has_room
@@ -123,10 +124,6 @@ class Online:
             while len(self._lists) > MAX_PAGE_LISTS:
                 self._lists.popitem(last=False)
         return found
-
-    def forget_pages(self, chapter: int) -> None:
-        with self._lock:
-            self._lists.pop(chapter, None)
 
     def picture(self, row: Any, at: int) -> Path:
         """Return the picture of a page, from the cache or from the internet."""

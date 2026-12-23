@@ -17,8 +17,9 @@ from pathlib import Path
 from typing import Any
 
 from veil.addons.folio import opds
+from veil.addons.folio.chapters import Chapter
 from veil.addons.folio.feeds import feed_id
-from veil.addons.folio.library import Chapter, Library
+from veil.addons.folio.library import Library
 from veil.addons.folio.repositories import Repositories, index_address
 from veil.addons.folio.schema import (
     MAX_ABOUT,

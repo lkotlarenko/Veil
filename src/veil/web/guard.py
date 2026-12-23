@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import secrets
 import time
 import urllib.parse
@@ -45,6 +46,7 @@ T = TypeVar("T")
 
 MAX_THREADS = 24
 COOKIE_AGE = 7 * 24 * 3600
+_HALF = re.compile(rb"\\u[dD][89a-fA-F]|\xed[\xa0-\xbf]")
 DATA_POLICY = "default-src 'none'; frame-ancestors 'none'"
 PROTECTION = {
     "content-security-policy": DATA_POLICY,
@@ -291,7 +293,12 @@ class Guard:
         if cls._length(request, 12) > limit:
             raise Problem("This is too much at once. Choose fewer items.", status=413)
         try:
-            payload = json.loads(await request.body() or b"{}")
+            body = await request.body() or b"{}"
+            payload = json.loads(body)
+            if _HALF.search(body):
+                # Half a character, such as a part of an emoji, cannot be stored. It becomes the sign for an unknown one.
+                text = json.dumps(payload, ensure_ascii=False)
+                payload = json.loads(text.encode("utf-16", "surrogatepass").decode("utf-16", "replace"))
         except (ValueError, RecursionError):
             raise Problem("Veil could not read this request.") from None
         if not isinstance(payload, dict):

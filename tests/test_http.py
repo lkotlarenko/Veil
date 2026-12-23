@@ -18,8 +18,8 @@ from tests.helpers import GALLERY_THUMB, PASSWORD, Answer, Browser, FakeWeb, See
 from veil import __version__
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
-from veil.web import account, system
 from veil.web import server as server_module
+from veil.web.endpoints import all_endpoints
 from veil.web.exchange import Endpoint, content_disposition
 
 IMAGE = "https://img.gallery.example/gallery//images/105/a.jpg"
@@ -31,13 +31,11 @@ JPEG = {"Content-Type": "image/jpeg"}
 
 
 def endpoints(veil: Application, method: str) -> list[Endpoint]:
-    everything = [*system.ENDPOINTS, *account.ENDPOINTS, *system.addon_endpoints(veil)]
-    return [item for item in everything if item.method == method and not item.public]
+    return [item for item in all_endpoints(veil) if item.method == method and not item.public]
 
 
 def test_only_these_routes_are_open_to_strangers(veil: Application) -> None:
-    everything = [*system.ENDPOINTS, *account.ENDPOINTS, *system.addon_endpoints(veil)]
-    assert {item.path for item in everything if item.public} == {
+    assert {item.path for item in all_endpoints(veil) if item.public} == {
         "/api/health", "/api/session", "/api/setup", "/api/setup/link", "/api/login",
         "/api/pair", "/api/password/reset", "/api/password/reset/link",
     }  # fmt: skip

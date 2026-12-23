@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from veil.core.database import MAX_BACKUPS, Database, DatabaseError, Migration
+from veil.core.errors import Problem
 
 ONE: Migration = ("CREATE TABLE things (name TEXT)", "INSERT INTO things VALUES ('first')")
 TWO: Migration = ("ALTER TABLE things ADD COLUMN size INTEGER DEFAULT 7",)
@@ -77,4 +78,13 @@ def test_transactions_are_undone_as_a_whole(tmp_path: Path) -> None:
             database.write("INSERT INTO things VALUES ('third')")
         raise RuntimeError
     assert len(database.read("SELECT * FROM things")) == 1
+    database.close()
+
+
+def test_a_number_that_is_too_large_is_explained(tmp_path: Path) -> None:
+    database = Database(tmp_path / "veil.db")
+    for ask in (database.read, database.write):
+        with pytest.raises(Problem) as caught:
+            ask("SELECT ?", 2**63)
+        assert caught.value.status == 404
     database.close()

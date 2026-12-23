@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from veil.core.errors import Problem
 from veil.security.files import make_private, private_folder
 
 MAX_BACKUPS = 5
@@ -60,12 +61,19 @@ class Database:
 
     def read(self, sql: str, *values: Any) -> list[sqlite3.Row]:
         with self._lock:
-            return self._connection.execute(sql, values).fetchall()
+            return self._run(sql, values).fetchall()
 
     def write(self, sql: str, *values: Any) -> int:
         """Run one statement and return the number of changed rows."""
         with self._lock:
-            return self._connection.execute(sql, values).rowcount
+            return self._run(sql, values).rowcount
+
+    def _run(self, sql: str, values: tuple[Any, ...]) -> sqlite3.Cursor:
+        try:
+            return self._connection.execute(sql, values)
+        except OverflowError:
+            # A page can send any number, but nothing has a number that is this large.
+            raise Problem("This does not exist.", status=404) from None
 
     @contextmanager
     def transaction(self) -> Iterator[None]:

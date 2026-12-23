@@ -27,7 +27,7 @@ from veil.core.errors import Problem
 from veil.core.jobs import Job
 from veil.core.media_types import picture_type
 from veil.core.process import ProcessError, RunningProcess
-from veil.core.sandbox import MAX_HEAD, MAX_MESSAGE, MAX_PROCESS, OPTIONS, QUIET, pack, unpack
+from veil.core.sandbox import MAX_HEAD, MAX_MESSAGE, MAX_PROCESS, OPTIONS, QUIET, pack, second_try, unpack
 from veil.security.files import private_folder
 
 HOST = Path(__file__).resolve().parent / "host"
@@ -130,9 +130,13 @@ class Engine:
         if not self._places.acquire(timeout=MAX_WAIT):
             raise Problem("Veil is busy. Please try again.", status=503)
         trip, scripts = Trip(job), _Scripts(start)
-        try:
+
+        def ask() -> tuple[dict[str, Any], list[bytes]]:
             with start("host.js") as process:
-                head, parts = self._talk(process, pack(task, (wasm, *more)), visitor, trip, scripts)
+                return self._talk(process, pack(task, (wasm, *more)), visitor, trip, scripts)
+
+        try:
+            head, parts = second_try(ask)
         except (OSError, ValueError, KeyError, TypeError, IndexError, OverflowError, ProcessError) as exc:
             # It ended, was stopped or sent nonsense. All of these mean the same for people.
             if job:

@@ -14,7 +14,7 @@ import pytest
 
 from tests.helpers import wait_for
 from veil.core import process
-from veil.core.process import ProcessError, RunningProcess, find_binary, run
+from veil.core.process import NotHeard, ProcessError, RunningProcess, conversation, find_binary, run
 
 PYTHON = Path(sys.executable)
 # Starts a grandchild that keeps writing the time, then waits.
@@ -119,3 +119,18 @@ def test_the_system_ends_a_program_that_never_stops_working(
     monkeypatch.setattr(process, "MAX_WORK", 1)
     with process.conversation(PYTHON, ["-c", "while True: pass"], folder=tmp_path, environment={}) as busy:
         assert busy.wait(20) is not None
+
+
+def test_a_program_that_ended_before_the_first_question_can_be_told_apart(tmp_path: Path) -> None:
+    long = b"x" * 1_000_000  # More than fits between two programs, so somebody has to read it.
+    with (
+        conversation(PYTHON, ("-c", "pass"), folder=tmp_path, environment={}) as program,
+        pytest.raises(NotHeard),
+    ):
+        program.ask(long, 100, 10)
+    echo = "import sys; sys.stdin.buffer.read(1); sys.stdout.buffer.write(bytes([0, 0, 0, 1, 65])); sys.stdout.flush()"
+    with conversation(PYTHON, ("-c", echo), folder=tmp_path, environment={}) as program:
+        assert program.ask(b"x", 100, 10) == b"A"
+        with pytest.raises(OSError) as caught:  # It has heard something already.
+            program.ask(long, 100, 10)
+        assert not isinstance(caught.value, NotHeard)

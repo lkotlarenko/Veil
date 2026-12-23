@@ -46,6 +46,8 @@ DISK_RESERVE = 1024**3
 SPACE_CHECK_INTERVAL = 32 * 1024**2
 EVENT_INTERVAL = 0.25
 STOP_TIMEOUT = 8.0
+_CANCELLED, _TIMEOUT = "Cancelled.", "This took too long and was stopped."
+_CLOSING = "Veil was closed before this was finished. Please start it again."
 
 
 class Stopped(Exception):
@@ -196,15 +198,6 @@ class Job:
                 log.exception("A job could not be interrupted")
 
 
-def _free_space(folder: Path) -> int:
-    return shutil.disk_usage(folder).free
-
-
-_CANCELLED = "Cancelled."
-_TIMEOUT = "This took too long and was stopped."
-_CLOSING = "Veil was closed before this was finished. Please start it again."
-
-
 class JobEngine:
     """Starts jobs in order. Uses one thread per running job and none while idle."""
 
@@ -214,7 +207,7 @@ class JobEngine:
         events: EventBus,
         folder: Path,
         *,
-        free_space: Callable[[Path], int] = _free_space,
+        free_space: Callable[[Path], int] = lambda folder: shutil.disk_usage(folder).free,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._database = database

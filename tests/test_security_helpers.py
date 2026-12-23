@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from veil.core.media_types import safe_media_type
-from veil.security.paths import is_safe_relative, open_regular, resolve_inside
+from veil.security.paths import is_safe_relative, new_file_flags, open_regular, resolve_inside, usable_name
 from veil.security.redact import RedactingFormatter, redact
 from veil.security.requests import RequestPolicy
 
@@ -88,3 +88,17 @@ def test_svg_and_pages_are_never_shown_as_media() -> None:
     for refused in ("image/svg+xml", "text/html", "application/xhtml+xml", "text/plain"):
         assert safe_media_type(refused, url) is None
     assert safe_media_type("application/octet-stream", "https://img.example/a.svg") is None
+
+
+@pytest.mark.parametrize(
+    "name", ["a/b.jpg", "a\\b.jpg", "../a.jpg", "/a.jpg", ".hidden", "", "C:a.jpg", None]
+)
+def test_a_new_name_is_a_single_visible_part(name: object) -> None:
+    assert usable_name("a b.jpg") and not usable_name(name)
+
+
+def test_a_new_file_never_opens_one_that_exists(tmp_path: Path) -> None:
+    (tmp_path / "a").write_text("theirs")
+    with pytest.raises(FileExistsError):
+        os.open(tmp_path / "a", new_file_flags(), 0o600)
+    assert (tmp_path / "a").read_text() == "theirs"

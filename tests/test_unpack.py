@@ -92,3 +92,10 @@ def test_nonsense_and_existing_folders_are_refused(tmp_path: Path) -> None:
         unpack_zip(tmp_path / "a.zip", tmp_path / "new")
     with pytest.raises(FileExistsError):
         unpack_zip(archive(tmp_path / "b.zip", {"a": b""}), tmp_path / "new")
+
+
+def test_a_kind_of_compression_that_needs_much_memory_is_refused(tmp_path: Path) -> None:
+    with zipfile.ZipFile(tmp_path / "a.zip", "w", zipfile.ZIP_LZMA) as zipped:
+        zipped.writestr("good.txt", b"good")
+    with pytest.raises(BadArchive):
+        unpack_zip(tmp_path / "a.zip", tmp_path / "new")

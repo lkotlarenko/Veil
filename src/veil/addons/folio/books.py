@@ -10,8 +10,9 @@ import os
 from pathlib import Path
 from typing import Any
 
+from veil.addons.folio.chapters import hash_of
 from veil.addons.folio.folders import FolderScan
-from veil.addons.folio.library import Library, hash_of
+from veil.addons.folio.library import Library
 from veil.addons.folio.online import Online
 from veil.addons.folio.schema import LOCAL, MAX_PAGES
 from veil.addons.folio.store import BookStore

@@ -10,9 +10,13 @@ decides which questions it answers.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
+
+from veil.core.process import NotHeard
+
+T = TypeVar("T")
 
 FOLDER = Path(__file__).resolve().parent
 MEMORY = 256  # MB for the values of a program, and as much for its own memory.
@@ -24,6 +28,18 @@ OPTIONS = (
 QUIET = {"DENO_NO_UPDATE_CHECK": "1", "DENO_NO_PROMPT": "1", "NO_COLOR": "1"}
 MAX_MESSAGE = 128 * 1024**2
 MAX_HEAD = 32 * 1024**2
+
+
+def second_try(work: Callable[[], T]) -> T:
+    """Do it once more if the program ended before it heard anything.
+
+    A very busy computer or a virus scanner can take so long to start it that its time is over. Nothing has
+    happened then: whatever such a program does, it has to ask for.
+    """
+    try:
+        return work()
+    except NotHeard:
+        return work()
 
 
 def pack(head: Mapping[str, Any], parts: Sequence[bytes] = ()) -> bytes:

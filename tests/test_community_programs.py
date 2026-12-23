@@ -17,6 +17,7 @@ from tests.tools import Listener, needs_tools, use_tools
 from veil.app import Application
 from veil.core.community import runner
 from veil.core.community.library import CRASHING
+from veil.core.process import NotHeard, RunningProcess
 
 pytestmark = needs_tools
 
@@ -231,3 +232,20 @@ def test_bytes_survive_the_way(addon: str, browser: Browser, web: FakeWeb) -> No
     web.pages["api.example.org/bytes"] = Answer(body=data)
     found = service(browser, addon, "fetch", url="https://api.example.org/bytes")["answer"]
     assert base64.b64decode(found["body"]) == data
+
+
+def test_a_program_that_never_started_properly_gets_a_second_try(
+    addon: str, browser: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real, starts = RunningProcess.ask, []
+
+    def ask(self: RunningProcess, question: bytes, limit: int, timeout: float) -> bytes:
+        if self not in starts:
+            starts.append(self)
+        if len(starts) == 1:
+            raise NotHeard("The program ended.")
+        return real(self, question, limit, timeout)
+
+    monkeypatch.setattr(RunningProcess, "ask", ask)
+    assert run(browser, addon, "echo", 5)["result"]["data"] == 5
+    assert len(starts) == 2

@@ -14,8 +14,9 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from veil.addons.folio import opds
+from veil.addons.folio.chapters import Chapter
 from veil.addons.folio.fetching import Fetcher
-from veil.addons.folio.library import Chapter, Library
+from veil.addons.folio.library import Library
 from veil.addons.folio.names import parse
 from veil.addons.folio.online import Page, Stop, Update
 from veil.addons.folio.schema import MAX_FEEDS, MAX_NAME, MAX_PAGES, MAX_PLACES, MAX_WORK_CHAPTERS

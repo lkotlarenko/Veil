@@ -18,7 +18,7 @@ from veil.core.errors import Problem
 from veil.core.jobs import Job, Stopped
 from veil.core.media_types import kind_of
 from veil.core.process import ProcessError, RunningProcess
-from veil.core.sandbox import FOLDER, MAX_MESSAGE, MAX_PROCESS, OPTIONS, QUIET, pack, unpack
+from veil.core.sandbox import FOLDER, MAX_MESSAGE, MAX_PROCESS, OPTIONS, QUIET, pack, second_try, unpack
 from veil.core.zipping import safe_name
 
 HOST = FOLDER.with_name("community") / "backend.js"
@@ -54,11 +54,14 @@ class Runner:
             if job is None:
                 raise Problem("Veil is busy. Please try again.", status=503)
             job.check()
+
+        def ask() -> dict[str, Any]:
+            options = (*OPTIONS, str(HOST))
+            with context.talk(job, deno, options, environment=QUIET, memory=MAX_PROCESS) as process:
+                return self._talk(process, pack(question, (program,)), context, services, files, job)
+
         try:
-            with context.talk(
-                job, deno, (*OPTIONS, str(HOST)), environment=QUIET, memory=MAX_PROCESS
-            ) as process:
-                head = self._talk(process, pack(question, (program,)), context, services, files, job)
+            head = second_try(ask)
         except (OSError, ValueError, KeyError, TypeError, OverflowError, ProcessError) as exc:
             if isinstance(exc, Problem):
                 raise

@@ -116,7 +116,7 @@ class Call:
     def number(self, name: str, default: int) -> int:
         try:
             return max(-1, min(int(self.data.get(name, default)), 10**9))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return default
 
 

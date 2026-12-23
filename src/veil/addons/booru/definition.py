@@ -202,11 +202,6 @@ class SourceDefinition:
         """Return the source origin used to resolve relative links in listing HTML."""
         return parse.urlunsplit((self._source_parts.scheme, self._source_parts.netloc, "", "", ""))
 
-    def matches_name(self, value: str) -> bool:
-        """Return whether an input token refers to this source."""
-        token = str(value or "").strip().casefold()
-        return token in {x.casefold() for x in self.aliases}
-
     def public_dict(self, *, enabled: bool | None = None) -> dict[str, Any]:
         """Return frontend-safe metadata while keeping configuration internals private."""
         return {

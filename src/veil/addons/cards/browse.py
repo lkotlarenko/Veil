@@ -29,6 +29,14 @@ ORDERS = {
 }  # fmt: skip
 
 
+def _number(value: object) -> int:
+    """Return the number of a deck as a page sent it, or 0."""
+    try:
+        return max(0, int(str(value or 0)[:15]))
+    except ValueError:
+        return 0
+
+
 class CardBrowser:
     def __init__(
         self, database: Database, decks: Decks, notes: Notes, clock: Callable[[], float] = time.time
@@ -43,7 +51,7 @@ class CardBrowser:
         parts: list[str] = ["1"]
         values: list[Any] = []
         now = self._clock()
-        if deck := int(query.get("deck") or 0):
+        if deck := _number(query.get("deck")):
             ids = [item.id for item in self._decks.family(deck)]
             parts.append(f"deck IN ({', '.join('?' * len(ids))})")
             values += ids
@@ -151,7 +159,7 @@ class CardBrowser:
 
     def _statement(self, action: str, data: dict[str, Any]) -> tuple[str, list[Any]]:
         if action == "move":
-            return "deck = ?", [self._decks.get(int(data.get("deck") or 0)).id]
+            return "deck = ?", [self._decks.get(_number(data.get("deck"))).id]
         if action == "flag":
             flag = data.get("flag")
             if type(flag) is not int or not 0 <= flag <= FLAGS:

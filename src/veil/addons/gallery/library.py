@@ -81,7 +81,9 @@ class Library:
 
     def about(self, call: Call) -> Reply:
         """Return everything about one file that people may want to know. Its real place stays here."""
-        (item,) = self._index.describe([int(call.params["id"])] if call.params["id"].isdigit() else [0])
+        (item,) = self._index.describe(
+            [int(call.params["id"][:15])] if call.params["id"].isdecimal() else [0]
+        )
         if item is None:
             raise Problem("The file no longer exists.", status=404)
         facts: dict[str, Any] = {}

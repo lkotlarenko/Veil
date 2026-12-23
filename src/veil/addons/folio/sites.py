@@ -16,10 +16,11 @@ from pathlib import Path
 from typing import Any
 
 from veil.addons.folio import packages
+from veil.addons.folio.chapters import Chapter
 from veil.addons.folio.engine import STUCK, Outcome
 from veil.addons.folio.extensions import Extensions
 from veil.addons.folio.fetching import MAX_PICTURE
-from veil.addons.folio.library import Chapter, Library
+from veil.addons.folio.library import Library
 from veil.addons.folio.online import Page, Stop, Update
 from veil.addons.folio.schema import MAX_PAGES, MAX_WORK_CHAPTERS, MODES
 from veil.core.contract import AddonContext

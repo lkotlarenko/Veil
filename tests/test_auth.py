@@ -175,3 +175,18 @@ def test_cookies_rotate_without_logging_anybody_out() -> None:
     clock.now += store.GRACE + 1
     assert store.use(first) == (None, "")
     assert store.use(third)[0] is session
+
+
+def test_many_strangers_need_only_a_little_memory(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(LoginLimiter, "MAX_ADDRESSES", 3)
+    limiter = LoginLimiter(Clock())
+    for number in range(10):
+        limiter.begin(f"192.168.7.{number}")
+    assert len(limiter._failures) == 3
+
+
+def test_a_huge_password_costs_no_work(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    owner = OwnerPassword(tmp_path)
+    owner.set("a good password")
+    monkeypatch.setattr(owner, "_hash", lambda *values: pytest.fail("It was hashed."))
+    assert not owner.verify("x" * 100_000)

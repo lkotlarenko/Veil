@@ -405,13 +405,13 @@ The page calculates, and the server only remembers. So no text is ever evaluated
 
 | Module | Task |
 |---|---|
-| `library.py`, `store.py` | Works, chapters, shelves, progress and marks; downloaded files and their room |
+| `library.py`, `chapters.py`, `store.py` | Works, chapters, shelves, progress and marks; downloaded files and their room |
 | `folders.py`, `taking.py`, `names.py` | Finding chapters in folders and files, and reading numbers from their names |
 | `book_worker.py`, `books.py` | Opens CBZ and PDF files in a process of its own, and keeps small covers |
 | `online.py` | One `Source` for everything that is not on this computer: list of chapters, pages, pictures |
 | `opds.py`, `feeds.py` | Catalogues: reading them, and the ones that the owner added |
 | `downloads.py`, `backup.py`, `backup_reader.py` | Jobs for chapters, and the library as a file |
-| `packages.py`, `repositories.py`, `extensions.py` | Extensions: checking a package, reading lists, installing, settings and logins |
+| `packages.py`, `repositories.py`, `extensions.py`, `values.py` | Extensions: checking a package, reading lists, installing, settings and logins |
 | `engine.py`, `visits.py`, `drawing.py`, `host/` | Extensions: running them, their requests and their pictures |
 | `sites.py` | Works and pages of an extension as a `Source` |
 

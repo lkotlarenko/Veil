@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Every address of the program in one list. The tests use it as well, so that none is forgotten."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from veil.web import account, appearance, community, system, upkeep
+from veil.web.exchange import Endpoint
+
+if TYPE_CHECKING:
+    from veil.app import Application
+
+
+def all_endpoints(app: Application) -> list[Endpoint]:
+    return [
+        *system.ENDPOINTS,
+        *account.ENDPOINTS,
+        *upkeep.ENDPOINTS,
+        *appearance.ENDPOINTS,
+        *community.ENDPOINTS,
+        *system.addon_endpoints(app),
+    ]

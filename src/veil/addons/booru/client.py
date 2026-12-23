@@ -149,9 +149,6 @@ class SourceClient:
         )
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
-    def cache_key(self, tags: list[str], pid: int) -> str:
-        return self._canonical_listing_key(tags, pid)
-
     def _valid_item(self, item: Any) -> bool:
         if not isinstance(item, dict):
             return False

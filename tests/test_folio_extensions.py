@@ -370,7 +370,7 @@ def test_logging_in_with_an_extension(
     assert packages.flat(shown.json["items"])[-2]["value"] is True
     assert b"reader" not in shown.body and b'"pass"' not in shown.body
     assert browser.get(f"{API}open/{chapter}").status == 200
-    folio.desk.online.forget_pages(chapter)
+    folio.desk.online._lists.pop(chapter, None)
     assert browser.post(f"{API}login", {**login, "out": True}).status == 200
     assert "Log in" in browser.get(f"{API}open/{chapter}").json["error"]
 
@@ -513,7 +513,7 @@ def test_only_pictures_become_pages(folio: FolioAddon, veil: Application, browse
         for name in ("1.png", "2.png", "3.png", "../4.png")
     ]
     monkeypatch.setattr(sites.ExtensionSource, "pages", lambda self, chapter, job: pages)
-    folio.desk.online.forget_pages(chapter)
+    folio.desk.online._lists.pop(chapter, None)
     assert browser.get(f"{API}page/{chapter}?at=0&edge=0").status == 200
     source = folio.desk.sites.source("en.shelf")
     assert source is not None

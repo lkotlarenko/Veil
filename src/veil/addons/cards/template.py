@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from html import escape, unescape
+from html import escape
 
 from veil.addons.cards.content import GAP, SOLVED, TYPED, build, plain
 
@@ -229,7 +229,3 @@ class _Filler:
 def fields_in(template: str) -> set[str]:
     """Return the names of the fields that a template with gaps reads them from."""
     return {found[1].split(":")[-1].strip() for found in _PLACE.finditer(template) if "cloze:" in found[1]}
-
-
-def clean_answer(text: str) -> str:
-    return " ".join(unescape(text).replace("\xa0", " ").split())

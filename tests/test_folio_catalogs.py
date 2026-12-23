@@ -264,7 +264,7 @@ def test_chapters_are_downloaded_and_read_without_the_internet(
     job = job_of(veil, browser.post(f"{API}download", {"ids": ids[:2]}))
     assert (job.state, job.result["failed"]) == ("succeeded", 0)
     web.pages[HOST] = Answer(500)
-    folio.desk.online.forget_pages(ids[0])
+    folio.desk.online._lists.pop(ids[0], None)
     first, second, third = (browser.get(f"{API}open/{chapter}") for chapter in ids)
     assert (first.json["live"], first.json["sizes"]) == (False, [list(UPRIGHT)] * 3)
     assert browser.get(f"{API}page/{ids[0]}?at=1").body == picture(11, *UPRIGHT)

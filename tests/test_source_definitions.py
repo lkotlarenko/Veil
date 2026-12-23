@@ -47,11 +47,6 @@ def test_a_key_is_stored_encrypted_and_deleted_with_its_source(booru: BooruAddon
     assert booru.sources.client("keyed")._api_credentials() is None
 
 
-@pytest.mark.parametrize("name", ["keyed", "Keyed API", "KEYED.EXAMPLE"])
-def test_source_is_found_by_id_alias_or_host(name: str) -> None:
-    assert definition("keyed").matches_name(name)
-
-
 def test_search_tags_are_normalised() -> None:
     assert normalize_search_tags("two words, feet; stockings") == ["two_words", "feet", "stockings"]
     assert normalize_search_tags("artist-name") == ["artist_name"]

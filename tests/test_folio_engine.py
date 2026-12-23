@@ -23,6 +23,7 @@ from veil.addons.folio.fetching import BROWSER_CHECK
 from veil.addons.folio.visits import Visitor
 from veil.app import Application
 from veil.core import sandbox
+from veil.core.process import NotHeard, RunningProcess
 from veil.core.sandbox import pack, unpack
 
 WORK = {
@@ -476,3 +477,27 @@ def test_a_browser_check_is_explained(runner: Runner, site: ComicSite) -> None:
     with pytest.raises(Refusal) as caught:
         runner.run("shelf", {"do": "home"})
     assert str(caught.value) == BROWSER_CHECK and caught.value.code == "browser_check"
+
+
+@needs_tools
+@pytest.mark.parametrize("bad_starts", [1, 2])
+def test_a_program_that_never_started_properly_gets_a_second_try(
+    runner: Runner, web: FakeWeb, monkeypatch: pytest.MonkeyPatch, bad_starts: int
+) -> None:
+    web.pages["open.example/"] = Answer(body=b"hello")
+    real, starts = RunningProcess.ask, []
+
+    def ask(self: RunningProcess, question: bytes, limit: int, timeout: float) -> bytes:
+        if self not in starts:
+            starts.append(self)
+        if len(starts) <= bad_starts:
+            raise NotHeard("The program ended.")
+        return real(self, question, limit, timeout)
+
+    monkeypatch.setattr(RunningProcess, "ask", ask)
+    if bad_starts == 1:
+        assert runner.probe("fetch", "https://open.example/").endswith("hello")
+    else:
+        with pytest.raises(engines.Refusal, match="stopped working"):
+            runner.probe("fetch", "https://open.example/")
+    assert len(starts) == 2

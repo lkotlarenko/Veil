@@ -7,11 +7,10 @@ from __future__ import annotations
 
 import json
 import time
-import zlib
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
 from typing import Any
 
+from veil.addons.folio.chapters import Chapter, entry, hash_of, public_chapter
 from veil.addons.folio.names import reading_order
 from veil.addons.folio.schema import (
     MAX_ABOUT,
@@ -49,23 +48,6 @@ _WITH_WORK = (
 
 
 _FROM_SOURCE = ("title", "number", "volume", "language", "team", "published", "link", "locked", "extra")
-
-
-@dataclass(frozen=True)
-class Chapter:
-    """A chapter as a source describes it. ``extra`` is only for the source itself."""
-
-    key: str
-    title: str = ""
-    number: float | None = None
-    volume: float | None = None
-    language: str = ""
-    team: str = ""
-    published: float = 0.0
-    link: str = ""
-    locked: bool = False
-    pages: int = 0
-    extra: str = ""
 
 
 def marks(values: Sequence[object]) -> str:
@@ -483,8 +465,7 @@ class Library:
             "folio_marks m JOIN folio_chapters c ON c.id = m.chapter", "1 ORDER BY m.created DESC", start
         )
         return [
-            {**_entry(row), "mark": row["mark"], "note": row["note"], "created": row["marked"]}
-            for row in rows
+            {**entry(row), "mark": row["mark"], "note": row["note"], "created": row["marked"]} for row in rows
         ]
 
     def history(self, start: int = 0) -> list[dict[str, Any]]:
@@ -493,7 +474,7 @@ class Library:
             "c.opened > 0 ORDER BY c.opened DESC",
             start,
         )
-        return [_entry(row) for row in rows]
+        return [entry(row) for row in rows]
 
     def forget(self, chapters: Sequence[int] | None) -> None:
         """Remove chapters from the history, or all of them. How far they were read stays."""
@@ -509,34 +490,3 @@ class Library:
                     " folio_works.id), 0) WHERE id = (SELECT work FROM folio_chapters WHERE id = ?)",
                     chapter,
                 )
-
-
-def hash_of(text: str) -> int:
-    """Return a short number that changes with the text, and is the same after a restart."""
-    return zlib.crc32(text.encode())
-
-
-def chapter_name(row: Any, *, short: bool = False) -> str:
-    """Name a chapter for people. The same as chapterName in ui/parts.js."""
-    parts = [
-        f"{word} {row[name]:g}"
-        for name, word in (("volume", "Volume"), ("number", "Chapter"))
-        if row[name] is not None
-    ]
-    return " – ".join(filter(None, (", ".join(parts), row["title"]))) or ("" if short else "All pages")
-
-
-def _entry(row: Any) -> dict[str, Any]:
-    return {
-        "chapter": public_chapter(row), "work": row["work"], "title": row["work_title"], "opened": row["opened"],
-        "cover": f"/api/addons/folio/cover/{row['work']}?v={int(row['modified'])}-{hash_of(row['cover'])}",
-    }  # fmt: skip
-
-
-def public_chapter(row: Any) -> dict[str, Any]:
-    return {
-        "id": row["id"], "work": row["work"], "title": row["title"], "number": row["number"], "volume": row["volume"],
-        "language": row["language"], "team": row["team"], "published": row["published"], "locked": bool(row["locked"]),
-        "pages": row["pages"], "page": row["page"], "read": bool(row["read"]), "problem": row["problem"],
-        "opened": row["opened"], "online": row["kind"] == "online", "here": row["kind"] != "online" or bool(row["file"]),
-    }  # fmt: skip

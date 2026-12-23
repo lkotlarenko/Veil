@@ -24,6 +24,7 @@ from veil.addons.folio import packages
 from veil.addons.folio.engine import NO_DENO, Ask, Engine, Outcome, Refusal
 from veil.addons.folio.repositories import Repositories
 from veil.addons.folio.schema import MAX_EXTENSIONS
+from veil.addons.folio.values import all_values, checked, is_value
 from veil.addons.folio.visits import Visitor
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
@@ -36,7 +37,6 @@ log = logging.getLogger("veil")
 MAX_KEYS = 1000
 MAX_ICONS = 32 * 1024**2
 MAX_KEPT = 512 * 1024
-MAX_VALUE = 20_000
 FRESH = 10 * 60.0  # How long settings and filters count that an extension makes itself.
 OFF = "Extensions are switched off. Switch them on under Discover."
 GONE = "This extension is not installed any more."
@@ -207,7 +207,7 @@ class Extensions:
         state = self._state(package.id)
         about = dict(package.about)
         # An extension that does not start is never installed.
-        looked = self.engine.run(package.wasm, state.visitor, {"do": "look", "saved": self._values(about, state.saved)}, job=job)  # fmt: skip
+        looked = self.engine.run(package.wasm, state.visitor, {"do": "look", "saved": all_values(about, state.saved)}, job=job)  # fmt: skip
         offered = looked.result.get("can") if isinstance(looked.result, dict) else None
         about["can"] = [name for name in offered or [] if isinstance(name, str)][:100]
         folder = private_folder(private_folder(self._folder) / secrets.token_hex(12))
@@ -311,20 +311,6 @@ class Extensions:
                 self._states[extension] = state
             return state
 
-    @staticmethod
-    def _values(about: Mapping[str, Any], saved: Mapping[str, Any]) -> dict[str, Any]:
-        """Return all values that an extension can read: the standard ones, and over them what was saved."""
-        found = {
-            item["key"]: value for item in packages.flat(about["settings"]) if (value := _standard(item))
-        }
-        languages = about["languages"]
-        if languages:
-            chosen = languages[:1] if about["choose"] == "single" else languages
-            found |= {"languages": ["texts", chosen], "language": ["text", chosen[0]]}
-        if about["urls"]:
-            found["url"] = ["text", about["urls"][0]]
-        return {**found, **saved}
-
     def _change(self, extension: str, state: _State, changes: Mapping[str, Any]) -> None:
         """Take over what an extension or a person changed. Without the lock of the state."""
         with state.lock:
@@ -332,7 +318,7 @@ class Extensions:
             for key, value in changes.items():
                 if value is None:
                     saved.pop(key, None)
-                elif _is_value(value) and len(key) <= packages.MAX_TEXT:
+                elif is_value(value) and len(key) <= packages.MAX_TEXT:
                     saved[key] = value
             text = json.dumps({"saved": saved, "cookies": state.visitor.cookies()})
             if len(saved) > MAX_KEYS or len(text) > MAX_KEPT:
@@ -358,7 +344,7 @@ class Extensions:
         changes: Mapping[str, Any] = {}
         try:
             outcome = self.engine.run(
-                wasm, state.visitor, {**task, "saved": self._values(about, state.saved)}, more, job
+                wasm, state.visitor, {**task, "saved": all_values(about, state.saved)}, more, job
             )
             changes = outcome.changes
         except Refusal as exc:
@@ -463,7 +449,7 @@ class Extensions:
             raise Problem("Use the login for this.")
         state = self._state(extension)
         if item["type"] != "button":
-            clean = _checked(item, value)
+            clean = checked(item, value)
             changes: dict[str, Any] = {key: clean}
             if item.get("language") and clean and clean[0] == "text":
                 changes["languages"] = ["texts", [clean[1]]]
@@ -506,63 +492,3 @@ class Extensions:
 
 def _secret(extension: str) -> str:
     return f"ext-{hashlib.sha256(extension.encode()).hexdigest()[:24]}"
-
-
-def _is_value(value: object) -> bool:
-    kinds = {"data": str, "bool": bool, "int": int, "float": int | float, "text": str, "texts": list}
-    return isinstance(value, list) and len(value) == 2 and isinstance(value[0], str) and value[0] in kinds and (
-        isinstance(value[1], kinds[value[0]])
-    )  # fmt: skip
-
-
-def _standard(item: Mapping[str, Any]) -> list[Any] | None:
-    """Return the first value of a setting in the way that extensions read it."""
-    default = item.get("default")
-    if default is None:
-        return None
-    match item["type"]:
-        case "switch":
-            return ["bool", default]
-        case "segment":
-            return ["int", default]
-        case "stepper":
-            return ["int", int(default)] if float(default).is_integer() else ["float", default]
-        case "multi-select" | "editable-list":
-            return ["texts", default]
-        case "select" | "text":
-            return ["text", default]
-    return None
-
-
-def _checked(item: Mapping[str, Any], value: Any) -> list[Any] | None:
-    """Return a value as extensions read it. Nothing means the standard one."""
-    kind = item["type"]
-    known = [option["id"] for option in item.get("options") or ()]
-    wrong = Problem(f"{item['title'] or 'This setting'}: choose one of the options.")
-    if value is None:
-        return None
-    if kind == "switch":
-        if not isinstance(value, bool):
-            raise wrong
-        return ["bool", value]
-    if kind == "segment":
-        if type(value) is not int or not 0 <= value < len(known):
-            raise wrong
-        return ["int", value]
-    if kind == "stepper":
-        if (
-            isinstance(value, bool)
-            or not isinstance(value, int | float)
-            or not item["min"] <= value <= item["max"]
-        ):
-            raise Problem(f"{item['title']}: enter a number from {item['min']:g} to {item['max']:g}.")
-        return ["int", int(value)] if float(value).is_integer() else ["float", value]
-    if kind in {"multi-select", "editable-list"}:
-        if not isinstance(value, list) or len(value) > 500 or not all(isinstance(part, str) and len(part) <= packages.MAX_TEXT for part in value):  # fmt: skip
-            raise wrong
-        if kind == "multi-select" and not set(value) <= set(known):
-            raise wrong
-        return ["texts", list(dict.fromkeys(value))]
-    if not isinstance(value, str) or len(value) > MAX_VALUE or (kind == "select" and value not in known):
-        raise wrong
-    return ["text", value]

@@ -15,7 +15,8 @@ from typing import IO, Any
 from xml.sax.saxutils import escape
 
 from veil.addons.folio.books import Books
-from veil.addons.folio.library import Library, chapter_name
+from veil.addons.folio.chapters import chapter_name
+from veil.addons.folio.library import Library
 from veil.addons.folio.online import Online
 from veil.addons.folio.store import BookStore
 from veil.core.batch import Batch

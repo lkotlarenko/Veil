@@ -54,8 +54,7 @@ from veil.security.requests import RequestPolicy, is_loopback
 from veil.security.secrets import KeyKeeper, SecretStore
 from veil.security.tls import CertificateManager
 from veil.security.trusted_keys import TRUSTED_KEYS, TrustedKey
-from veil.web import account, appearance, system, upkeep
-from veil.web import community as community_pages
+from veil.web.endpoints import all_endpoints
 from veil.web.guard import Guard
 from veil.web.server import PortTakenError, WebServer, open_socket
 
@@ -270,14 +269,7 @@ class Application:
     def listen(self, port: int, host: str = "", names: Sequence[str] = ()) -> WebServer:
         """Open the port. ``host`` is only for people who chose an address themselves."""
         self.network.fixed_host = host
-        own = [
-            *system.ENDPOINTS,
-            *account.ENDPOINTS,
-            *upkeep.ENDPOINTS,
-            *appearance.ENDPOINTS,
-            *community_pages.ENDPOINTS,
-        ]
-        guard = Guard(self, [*own, *system.addon_endpoints(self)])
+        guard = Guard(self, all_endpoints(self))
         self.server = WebServer(guard, self.tls, self.network.host, port)
         try:
             self._policy = RequestPolicy.build(self.server.port, names, self._is_own_name)
@@ -286,7 +278,7 @@ class Application:
             raise
 
         def addons_changed() -> None:
-            guard.use([*own, *system.addon_endpoints(self)])
+            guard.use(all_endpoints(self))
             self.events.publish("addons", {})
 
         self.addons.on_change = addons_changed
