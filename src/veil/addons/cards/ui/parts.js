@@ -28,42 +28,16 @@ export function duration(seconds) {
 }
 
 /**
- * Choose one of several things. Unlike a menu of the browser, a gamepad can use it.
  * @template T
  * @param {Host} host
  * @param {string} title
  * @param {{ value: T, label: string, note?: string, icon?: string, sign?: Element | null, danger?: boolean }[]} options
  * @param {T} [current]
- * @returns {Promise<T | undefined>}
  */
-export async function choose(host, title, options, current) {
-  const { h, icon } = host;
-  /** @type {T | undefined} */
-  let chosen;
-  const start = Math.max(0, options.findIndex(option => option.value === current));
-  const dialog = host.openDialog({ title, content: [h('div', { class: 'folder-list short' }, options.map((option, index) => h('button', {
-    type: 'button', class: `folder ${option.danger ? 'problem' : ''}`, data: index === start ? { first: '' } : {}, 'aria-current': current !== undefined && option.value === current ? 'true' : null,
-    on: { click: () => { chosen = option.value; dialog.close(); } },
-  }, option.sign || (option.icon && icon(option.icon)), h('span', { class: 'grow stack stack-none' }, h('span', { class: 'cd-name' }, option.label), option.note && h('span', { class: 'soft small' }, option.note)),
-  current !== undefined && option.value === current && icon('check'))))] });
-  dialog.body.classList.add('fill');
-  await dialog.closed;
-  return chosen;
-}
+export const choose = (host, title, options, current) => host.choose(title, options, current);
 
 /** @param {Host} host @param {string} title @param {string} label @param {string} value @param {string} confirm @param {(text: string) => Promise<unknown>} save */
-export async function askText(host, title, label, value, confirm, save) {
-  const field = host.textField({ label, value, first: true, maxLength: 1000, autocapitalize: 'sentences' });
-  const problem = host.h('p', { class: 'problem', role: 'alert' });
-  let done = false;
-  const dialog = host.openDialog({ title, content: [host.h('form', { class: 'stack fill', on: { submit: async (/** @type {SubmitEvent} */ event) => {
-    event.preventDefault();
-    try { await save(field.input.value); done = true; dialog.close(); } catch (error) { host.fill(problem, host.explain(error)); }
-  } } }, field.element, problem, host.h('div', { class: 'dialog-actions' }, host.button({ label: confirm, type: 'submit', kind: 'primary' })))] });
-  dialog.body.classList.add('fill');
-  await dialog.closed;
-  return done;
-}
+export const askText = (host, title, label, value, confirm, save) => host.askText({ title, label, value, confirm }, save);
 
 /** Choose a deck, or make a new one. @param {Host} host @param {string} title @param {{ all?: string, current?: number }} [options] @returns {Promise<{ id: number, name: string } | undefined>} */
 export async function chooseDeck(host, title, { all, current } = {}) {
@@ -86,10 +60,8 @@ export async function newDeck(host) {
   return made;
 }
 
-/** Run something and say calmly if it did not work. @param {Host} host @param {() => Promise<unknown>} work @returns {Promise<boolean>} */
-export async function attempt(host, work) {
-  try { await work(); return true; } catch (error) { host.toast(host.explain(error), { problem: true }); return false; }
-}
+/** @param {Host} host @param {() => Promise<unknown>} work */
+export const attempt = (host, work) => host.attempt(work);
 
 /** Whether what had the focus is gone or hidden. Browsers only notice the latter a moment later. */
 export const focusLost = () => document.activeElement === document.body || !document.activeElement?.checkVisibility();

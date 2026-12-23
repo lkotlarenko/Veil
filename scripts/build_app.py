@@ -41,7 +41,7 @@ WITHOUT = {
     "turtledemo", "venv", "_tkinter",
 }  # fmt: skip
 NEVER = [*sorted(WITHOUT), "pytest", "mypy", "setuptools", "pip", "PyInstaller", "numpy", "IPython"]
-RUNTIME = ("anyio", "cffi", "click", "cryptography", "h11", "idna", "jeepney", "pillow", "pillow-heif", "pycparser", "segno", "starlette", "typing-extensions", "uvicorn")  # fmt: skip
+RUNTIME = ("anyio", "cffi", "click", "cryptography", "h11", "idna", "jeepney", "pillow", "pillow-heif", "pycparser", "pypdfium2", "segno", "starlette", "typing-extensions", "uvicorn")  # fmt: skip
 
 
 def standard_library() -> list[str]:
@@ -145,7 +145,7 @@ def add_licences(folder: Path) -> None:
             Path(str(package.locate_file(file)))
             for file in package.files or ()
             if "dist-info" in str(file)
-            and any(word in file.name.upper() for word in ("LICEN", "COPYING", "NOTICE"))
+            and any(word in str(file).upper() for word in ("LICEN", "COPYING", "NOTICE"))
         ]
         if not texts:
             raise SystemExit(f"The licence of {name} is missing.")

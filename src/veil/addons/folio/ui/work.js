@@ -1,0 +1,117 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// One work: what it is, and its chapters.
+
+import { chapterName, chooseShelves, chooseStatus, coverPicture, dateText, progressText, some, statusName } from './parts.js';
+
+/** A work can have thousands of chapters. So many are drawn at once. */
+const PART = 100;
+const RATINGS = ['', 'For everyone', 'Suggestive', 'For adults'];
+/** @type {Record<string, string>} */
+const STATES = { ongoing: 'Ongoing', completed: 'Finished', cancelled: 'Cancelled', hiatus: 'On a break' };
+
+/** @typedef {import('./parts.js').Chapter} Chapter
+ * @typedef {import('./parts.js').Work & { about: string, tags: string[], state: string, rating: number, link: string, notes: string, mode: string, shelves: number[], list: Chapter[], next: number, started: boolean }} Details */
+
+/** @param {import('./parts.js').Host} host @returns {import('./parts.js').View} */
+export function createWork(host) {
+  const { h, fill, icon, button } = host;
+  /** @type {Details | null} */
+  let work = null;
+  let newest = false;
+  let shown = PART;
+  let shownId = 0;
+  /** What had the focus last. It can be drawn again while a dialog is open. */
+  let lastKey = '';
+  const element = h('div', { class: 'stack fill fo-work', on: { focusin: (/** @type {FocusEvent} */ event) => { lastKey = /** @type {HTMLElement} */ (event.target).dataset.key || ''; } } });
+
+  /** Do something with the work and show the result. The focus stays on the same button. @param {() => Promise<unknown>} action */
+  const then = async action => { await action(); await load(); };
+  /** @param {Chapter[]} chapters @param {boolean} read */
+  const mark = (chapters, read) => host.attempt(() => host.api('read', { ids: chapters.map(chapter => chapter.id), read }));
+
+  /** @param {Chapter} chapter */
+  const chapterMenu = async chapter => {
+    if (!work) return;
+    const before = work.list.slice(0, work.list.indexOf(chapter) + 1);
+    const own = chapter.here && (work.origin !== 'folder');
+    const chosen = await host.choose(chapterName(chapter), [
+      { value: 'open', label: 'Read', icon: 'book-open' },
+      chapter.read ? { value: 'unread', label: 'Mark as unread', icon: 'undo-2' } : { value: 'read', label: 'Mark as read', icon: 'check' },
+      ...(before.length > 1 ? [{ value: 'before', label: 'Mark everything up to here as read', icon: 'list-checks' }] : []),
+      ...(own ? [{ value: 'delete', label: 'Delete this file from Folio', icon: 'trash', danger: true }] : []),
+    ]);
+    if (chosen === 'open') host.go(`read/${chapter.id}`);
+    else if (chosen === 'read' || chosen === 'unread') await then(() => mark([chapter], chosen === 'read'));
+    else if (chosen === 'before') await then(() => mark(before, true));
+    else if (chosen === 'delete' && await host.ask({ title: 'Delete this file?', text: 'Only the copy that Folio keeps is deleted. This cannot be undone.', confirm: 'Delete' })) await then(() => host.attempt(() => host.api('delete', { ids: [chapter.id] })));
+  };
+  const more = async () => {
+    if (!work) return;
+    const { id, list, unread, origin } = work;
+    const chosen = await host.choose(work.title, [
+      ...(unread ? [{ value: 'read', label: 'Mark everything as read', icon: 'check' }] : []), ...(unread < list.length ? [{ value: 'unread', label: 'Mark everything as unread', icon: 'undo-2' }] : []),
+      ...(origin === 'own' ? [{ value: 'delete', label: 'Delete from Folio', icon: 'trash', danger: true }] : []),
+    ]);
+    if (chosen === 'read' || chosen === 'unread') await then(() => host.attempt(() => host.api('read', { work: id, read: chosen === 'read' })));
+    else if (chosen === 'delete' && await host.ask({ title: `Delete “${work.title}”?`, text: `The ${some(list.length, 'copy', 'copies')} that Folio keeps will be deleted. This cannot be undone.`, confirm: 'Delete' })) {
+      const before = id;
+      shownId = 0; // Nobody asks for it while it goes away.
+      if (await host.attempt(() => host.api('delete', { ids: list.map(chapter => chapter.id) }))) host.go(''); else shownId = before;
+    }
+  };
+
+  /** @param {Chapter} chapter */
+  const row = chapter => {
+    const facts = [chapter.problem || progressText(chapter), chapter.team, chapter.language, chapter.published > 0 && dateText(chapter.published)].filter(Boolean).join(' · ');
+    return h('li', { class: `fo-chapter ${chapter.read ? 'read' : ''}` },
+      h('button', { type: 'button', class: 'fo-open', data: { key: `open-${chapter.id}` }, on: { click: () => host.go(`read/${chapter.id}`) } },
+        icon(chapter.problem ? 'triangle-exclamation-point' : chapter.read ? 'circle-check' : chapter.page > 0 ? 'book-open' : 'circle'),
+        h('span', { class: 'fo-text' }, h('span', { class: 'any-name' }, chapterName(chapter)), h('span', { class: `small ${chapter.problem ? 'problem' : 'soft'}` }, facts))),
+      h('button', { type: 'button', class: 'button quiet icon-only', 'aria-label': `More for ${chapterName(chapter)}`, title: 'More', data: { key: `more-${chapter.id}` }, on: { click: () => { void chapterMenu(chapter); } } }, icon('ellipsis')));
+  };
+
+  const draw = () => {
+    if (!work) return;
+    const now = work;
+    const key = element.contains(document.activeElement) || document.activeElement === document.body ? lastKey : '';
+    const next = now.list.find(chapter => chapter.id === now.next) || now.list[0];
+    const facts = [now.people.join(', '), STATES[now.state], RATINGS[now.rating], some(now.list.length, 'chapter'), now.unread > 0 && `${now.unread.toLocaleString()} unread`].filter(Boolean);
+    const list = newest ? [...now.list].reverse() : now.list;
+    const keyed = (/** @type {string} */ name, /** @type {HTMLElement} */ item) => { item.dataset.key = name; return item; };
+    fill(element,
+      h('div', { class: 'fo-head' }, coverPicture(host, now.cover), h('div', { class: 'stack' }, h('h1', { tabIndex: -1 }, now.title), h('p', { class: 'soft' }, facts.join(' · ')),
+        h('div', { class: 'row' },
+          next && keyed('go', button({ label: now.next ? (now.started ? 'Continue' : 'Start reading') : 'Read again', icon: 'book-open', kind: 'primary', first: true, onClick: () => host.go(`read/${next.id}`) })),
+          keyed('status', button({ label: statusName(now.status), icon: 'flag', onClick: () => { void then(() => chooseStatus(host, now)); } })),
+          keyed('shelves', button({ label: now.shelves.length ? some(now.shelves.length, 'shelf', 'shelves') : 'Shelves', icon: 'library', onClick: () => { void then(() => chooseShelves(host, now.id)); } })),
+          keyed('notes', button({ label: 'Notes', icon: 'pencil', onClick: () => { void then(() => host.askText({ title: 'Notes', label: 'Only you see this', value: now.notes, confirm: 'Save', multiline: true, maxLength: 20000 }, notes => host.api('work', { id: now.id, notes }))); } })),
+          now.link && h('a', { class: 'button', href: now.link, target: '_blank', rel: 'noopener noreferrer', data: { key: 'link' } }, icon('external-link'), 'Web page'),
+          keyed('menu', button({ label: 'More', icon: 'ellipsis', iconOnly: true, onClick: () => { void more(); } }))))),
+      now.notes && h('div', { class: 'card fo-notes' }, now.notes),
+      now.about && h('details', { class: 'fo-about', open: now.about.length < 400 }, h('summary', { data: { key: 'about' } }, 'What it is about'), h('p', {}, now.about)),
+      now.tags.length > 0 && h('ul', { class: 'row small soft', 'aria-label': 'Tags' }, now.tags.slice(0, 30).map(tag => h('li', { class: 'fo-tag' }, tag))),
+      h('div', { class: 'row row-apart' }, h('h2', {}, 'Chapters'), list.length > 1 && keyed('order', button({ label: newest ? 'Newest first' : 'Oldest first', icon: 'arrow-up-down', kind: 'quiet', onClick: () => { newest = !newest; draw(); } }))),
+      h('ul', { class: 'fo-chapters' }, list.slice(0, shown).map(row)),
+      list.length > shown && h('div', {}, keyed('rest', button({ label: `Show more of ${list.length.toLocaleString()} chapters`, icon: 'chevron-down', onClick: () => {
+        const from = shown;
+        shown += PART * 2;
+        draw();
+        /** @type {HTMLElement | null} */ (element.querySelector(`[data-key="open-${list[from].id}"]`))?.focus();
+      } }))));
+    if (key) /** @type {HTMLElement | null} */ (element.querySelector(`[data-key="${key}"]`) || element.querySelector('[data-key="go"]'))?.focus({ preventScroll: true });
+  };
+  const load = async () => {
+    const mine = shownId;
+    /** @type {Details} */
+    const found = await host.api(`work/${mine}`);
+    if (mine !== shownId) return;
+    work = found;
+    draw();
+  };
+  return {
+    element,
+    show: async next => { if (next !== shownId) { shownId = next; shown = PART; lastKey = ''; work = null; host.showLoading(element); } await load(); },
+    changed: () => { if (shownId) load().catch(() => {}); },
+  };
+}

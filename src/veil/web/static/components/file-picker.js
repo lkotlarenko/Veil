@@ -13,7 +13,7 @@ import { sizeText } from './job-card.js';
 export const MAX_FILES = 100;
 const PAGE = 60;
 /** @type {Record<string, string>} */
-export const KIND_ICONS = { image: 'image', video: 'film', audio: 'file-music', text: 'file-text', deck: 'layers' };
+export const KIND_ICONS = { image: 'image', video: 'film', audio: 'file-music', text: 'file-text', deck: 'layers', book: 'book-open' };
 
 /** @param {InputFile} file */
 export function thumbnail(file) {
@@ -108,7 +108,7 @@ export async function pickOne(kinds) {
   return own;
 }
 
-const ENDINGS = { image: '.jpg,.jpeg,.png,.webp,.bmp,.avif,.heic,.heif', video: '.mp4,.m4v,.mov,.mkv,.webm,.avi', audio: '.mp3,.m4a,.aac,.flac,.wav,.ogg,.opus', text: '.txt,.md,.csv,.json,.log', deck: '.apkg,.colpkg' };
+const ENDINGS = { image: '.jpg,.jpeg,.png,.webp,.bmp,.avif,.heic,.heif', video: '.mp4,.m4v,.mov,.mkv,.webm,.avi', audio: '.mp3,.m4a,.aac,.flac,.wav,.ogg,.opus', text: '.txt,.md,.csv,.json,.log', deck: '.apkg,.colpkg', book: '.cbz,.pdf' };
 
 /** @param {string[]} kinds */
 const accepted = kinds => /** @type {(keyof typeof ENDINGS)[]} */ (kinds).map(kind => ENDINGS[kind]).join(',');

@@ -24,6 +24,7 @@ from veil.addons.cards.content import Media
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.jobs import DISK_RESERVE
+from veil.core.media_types import picture_type
 from veil.core.zipping import safe_name, unique
 from veil.security.files import replace
 from veil.security.paths import new_file_flags, resolve_inside
@@ -43,11 +44,9 @@ ENDINGS = {
 
 def type_of(head: bytes) -> str:
     """Return the type that the first bytes show, or nothing. SVG is missing on purpose: it can hold scripts."""
+    if picture := picture_type(head):
+        return picture
     for start, name in (
-        (b"\x89PNG\r\n\x1a\n", "image/png"),
-        (b"\xff\xd8\xff", "image/jpeg"),
-        (b"GIF87a", "image/gif"),
-        (b"GIF89a", "image/gif"),
         (b"ID3", "audio/mpeg"),
         (b"OggS", "audio/ogg"),
         (b"fLaC", "audio/flac"),
@@ -55,18 +54,9 @@ def type_of(head: bytes) -> str:
         if head.startswith(start):
             return name
     if head[:4] == b"RIFF":
-        return {b"WEBP": "image/webp", b"WAVE": "audio/wav"}.get(head[8:12], "")
+        return "audio/wav" if head[8:12] == b"WAVE" else ""
     if head[4:8] == b"ftyp":
-        brand = head[8:12]
-        return (
-            "image/avif"
-            if brand in {b"avif", b"avis"}
-            else "audio/mp4"
-            if brand in {b"M4A ", b"M4B "}
-            else ""
-        )
-    if head[:2] == b"BM" and head[6:10] == b"\0\0\0\0":
-        return "image/bmp"
+        return "audio/mp4" if head[8:12] in {b"M4A ", b"M4B "} else ""
     if len(head) > 2 and head[0] == 0xFF and head[1] & 0xE0 == 0xE0:
         layer = head[1] >> 1 & 3
         return "audio/aac" if layer == 0 else "audio/mpeg"

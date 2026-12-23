@@ -95,7 +95,8 @@ def set_password(folder: str) -> None:
 
 def warm_up() -> None:
     """Load the parts with machine code, so that the system has checked them before they are needed."""
-    for name in ("veil.app", "cryptography.hazmat.primitives.asymmetric.ed25519", "PIL.Image", "pillow_heif"):
+    parts = ("veil.app", "cryptography.hazmat.primitives.asymmetric.ed25519", "PIL.Image", "pillow_heif")
+    for name in (*parts, "pypdfium2"):
         importlib.import_module(name)
 
 

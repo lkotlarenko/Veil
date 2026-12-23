@@ -49,7 +49,9 @@ TEXT = {
 }
 # Packages with cards to learn. Only an addon that says so ever opens one.
 DECKS = (".apkg", ".colpkg")
-FILE_KINDS = (*KINDS, "text", "deck")
+# Comics and books. A plain .zip can be anything, so only folders of comics are searched for those.
+BOOKS = (".cbz", ".pdf")
+FILE_KINDS = (*KINDS, "text", "deck", "book")
 _OTHER_NAMES = {
     "image/jpg": "image/jpeg",
     "image/pjpeg": "image/jpeg",
@@ -59,6 +61,25 @@ _OTHER_NAMES = {
 }
 # Some servers do not say what they send. Then the file extension decides.
 _UNKNOWN = {"", "application/octet-stream", "binary/octet-stream"}
+
+
+def picture_type(head: bytes) -> str:
+    """Return the type of a picture that its first bytes show, or nothing. Browsers can open all of these."""
+    for start, name in (
+        (b"\x89PNG\r\n\x1a\n", "image/png"),
+        (b"\xff\xd8\xff", "image/jpeg"),
+        (b"GIF87a", "image/gif"),
+        (b"GIF89a", "image/gif"),
+    ):
+        if head.startswith(start):
+            return name
+    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return "image/webp"
+    if head[4:8] == b"ftyp" and head[8:12] in {b"avif", b"avis"}:
+        return "image/avif"
+    if head[:2] == b"BM" and head[6:10] == b"\0\0\0\0":
+        return "image/bmp"
+    return ""
 
 
 def looks_like_media(head: bytes) -> bool:
@@ -95,6 +116,8 @@ def kind_of(name: str) -> str | None:
         return "text"
     if ending in DECKS:
         return "deck"
+    if ending in BOOKS:
+        return "book"
     mime = local_type(name)
     return mime.partition("/")[0] if mime else None
 

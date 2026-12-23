@@ -14,6 +14,7 @@ PARTS = (
     "veil.core.media.picture_worker",
     "veil.addons.editor.edit_worker",
     "veil.addons.cards.reader",
+    "veil.addons.folio.book_worker",
     "veil.addons.downloader.runner",
 )
 

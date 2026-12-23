@@ -62,6 +62,7 @@ class StreamReply:
     content_range: str = ""
     ranges: bool = False
     download_name: str = ""
+    immutable: bool = False
 
 
 Reply = dict[str, Any] | FileReply | StreamReply

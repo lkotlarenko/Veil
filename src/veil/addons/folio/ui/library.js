@@ -1,0 +1,196 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// All works, what somebody is reading, and ways to find something.
+
+import { STATUSES, chapterName, chooseShelves, chooseStatus, coverPicture, manageShelves, progressText, some, statusName } from './parts.js';
+
+const KEY = 'veil.folio.library';
+/** @type {[string, string][]} */
+const SORTS = [['title', 'Title'], ['read', 'Last read'], ['updated', 'New chapters first'], ['added', 'Added last']];
+const COVER = 1.5;
+
+/** @typedef {import('./parts.js').Work} Work @typedef {import('./parts.js').Shelf} Shelf @typedef {import('./parts.js').Chapter} Chapter */
+
+/** @param {import('./parts.js').Host} host @returns {import('./parts.js').View & { take: (files: import('../../../web/static/components/send-to.js').InputFile[]) => Promise<void> }} */
+export function createLibrary(host) {
+  const { h, fill, icon, button } = host;
+  const choice = { search: '', status: '', shelf: 0, unread: false, sort: 'title' };
+  try { const { sort, unread } = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(choice, { sort: sort || 'title', unread: !!unread }); } catch { /* Start with the usual order. */ }
+  /** @type {{ total: number, statuses: Record<string, number>, shelves: Shelf[], unfinished: (Work & { chapter: Chapter })[], chosen: boolean, available: boolean, scan: any } | null} */
+  let state = null;
+  let scanning = false;
+  let run = 0;
+  /** The first answer tells how many there are, so it need not be asked for again. @type {(Work | null)[] | null} */
+  let first = null;
+
+  const query = (/** @type {number} */ start, /** @type {number} */ limit) => `works?${new URLSearchParams({ search: choice.search, status: choice.status, shelf: String(choice.shelf), unread: choice.unread ? '1' : '', sort: choice.sort, start: String(start), limit: String(limit) })}`;
+  /** @type {import('../../../web/static/kit/window.js').Window<Work>} */
+  const list = host.createWindow({
+    load: async (from, limit) => { if (from === 0 && first) { const known = first; first = null; return known; } return (await host.api(query(from, limit))).items; },
+    changed: (from, to) => grid.refreshRange(from, to), failed: error => host.toast(host.explain(error), { problem: true }),
+  });
+  const grid = host.createGrid({
+    label: 'Works', ratio: COVER, titled: true, prompts: 'folio-library',
+    tile: index => { const work = list.item(index); return work ? { name: work.title, thumb: work.cover, kind: 'book', note: work.unread ? work.unread.toLocaleString() : '', noteLabel: work.unread ? some(work.unread, 'unread chapter') : 'all read' } : { name: '…', kind: 'book' }; },
+    open: index => { const work = list.item(index); if (work) host.go(`work/${work.id}`); },
+    extra: index => { const work = list.item(index); if (work) void menu(work, index); },
+    need: (last, from) => list.need(from, last),
+  });
+  grid.element.classList.add('fo-grid');
+  host.showPrompts(grid.element, [[['south'], 'Open'], [['west'], 'More'], [['east'], 'Back'], [['l2', 'r2'], 'Scroll'], [['north'], 'Search']]);
+
+  /** @param {Work} work @param {number} index */
+  const menu = async (work, index) => {
+    const chosen = await host.choose(work.title, [
+      { value: 'open', label: 'Open', icon: 'book-open' }, { value: 'status', label: 'Status', note: statusName(work.status), icon: 'flag' }, { value: 'shelves', label: 'Shelves', icon: 'library' },
+      work.unread ? { value: 'read', label: 'Mark everything as read', icon: 'check' } : { value: 'unread', label: 'Mark everything as unread', icon: 'undo-2' },
+    ]);
+    if (chosen === 'open') { host.go(`work/${work.id}`); return; }
+    if (chosen === 'status') await chooseStatus(host, work);
+    else if (chosen === 'shelves') await chooseShelves(host, work.id);
+    else if (chosen) await host.attempt(() => host.api('read', { work: work.id, read: chosen === 'read' }));
+    if (chosen) { await load(true); grid.focus(Math.min(index, list.count() - 1)); }
+  };
+
+  // --- Finding ---
+
+  let pause = 0;
+  const field = h('input', { class: 'input', type: 'search', placeholder: 'Search titles, people and tags', 'aria-label': 'Search your library', autocomplete: 'off', data: { search: '' }, on: { input: () => {
+    clearTimeout(pause);
+    pause = window.setTimeout(() => { choice.search = field.value; void load(); }, 250);
+  } } });
+  const filterButton = button({ label: 'Everything', icon: 'funnel', onClick: async () => {
+    if (!await host.attempt(async () => { state = await host.api('overview'); }) || !state) return;
+    const { shelves, statuses } = state;
+    const chosen = await host.choose('Show', [
+      { value: '', label: 'Everything', icon: 'library', note: some(state.total, 'work') },
+      ...STATUSES.map(([key, label, sign]) => ({ value: `s-${key}`, label, icon: sign, note: some(statuses[key] || 0, 'work') })),
+      ...shelves.map(shelf => ({ value: `${shelf.id}`, label: shelf.name, icon: 'folder', note: some(shelf.works, 'work') })),
+      { value: 'manage', label: shelves.length ? 'Change shelves…' : 'Make a shelf…', icon: 'pencil' },
+    ], choice.shelf ? `${choice.shelf}` : choice.status ? `s-${choice.status}` : '');
+    if (chosen === undefined) return;
+    if (chosen === 'manage') await manageShelves(host);
+    else Object.assign(choice, { status: chosen.startsWith('s-') ? chosen.slice(2) : '', shelf: Number(chosen) || 0 });
+    await load();
+    filterButton.focus();
+  } });
+  const sortButton = button({ label: 'Sort', icon: 'arrow-up-down', onClick: async () => {
+    const chosen = await host.choose('Sort by', SORTS.map(([value, label]) => ({ value, label })), choice.sort);
+    if (chosen === undefined) return;
+    choice.sort = chosen;
+    remember();
+    await load();
+    sortButton.focus();
+  } });
+  const unreadButton = button({ label: 'Unread', icon: 'eye', pressed: choice.unread, onClick: () => { choice.unread = !choice.unread; unreadButton.setAttribute('aria-pressed', String(choice.unread)); remember(); void load(); } });
+  const remember = () => { try { localStorage.setItem(KEY, JSON.stringify({ sort: choice.sort, unread: choice.unread })); } catch { /* A private window may refuse. */ } };
+
+  // --- Files ---
+
+  /** @param {any} job */
+  const follow = job => {
+    if (scanning) return;
+    scanning = true;
+    note(job);
+    const stop = host.watchJob(job, now => {
+      note(now);
+      if (!['succeeded', 'failed', 'cancelled', 'interrupted'].includes(now.state)) return;
+      scanning = false;
+      stop();
+      fill(status);
+      if (now.state === 'failed') host.toast(now.error || 'The folders could not be read.', { problem: true });
+      void load(true);
+    });
+  };
+  /** @param {any} job */
+  const note = job => fill(status, `Looking for comics and books… ${job.current || ''}`);
+  const scan = async () => { await host.attempt(async () => follow((await host.api('scan', {})).job)); };
+  /** @param {import('../../../web/static/components/send-to.js').InputFile[]} files */
+  const take = async files => {
+    await host.attempt(async () => {
+      const { job } = await host.api('take', { files: files.map(file => file.ref) });
+      host.toast(files.length === 1 ? 'The file is being added.' : `${files.length} files are being added.`);
+      const stop = host.watchJob(job, now => {
+        if (now.state === 'succeeded') {
+          stop();
+          const result = /** @type {any} */ (now.result);
+          host.toast(result.failed ? `${some(result.failed, 'file')} could not be added: ${result.failures[0]?.error || ''}` : 'Added to your library.', { problem: result.failed > 0 });
+          void load(true);
+        } else if (['failed', 'cancelled', 'interrupted'].includes(now.state)) { stop(); if (now.state === 'failed') host.toast(now.error || 'The files could not be added.', { problem: true }); }
+      });
+    });
+  };
+  const addFiles = async () => {
+    const go = button({ label: 'Add to Folio', icon: 'plus', kind: 'primary', disabled: true, onClick: () => { const files = chosen.files(); dialog.close(); void take(files); } });
+    const chosen = host.fileField({ kinds: ['book'], changed: files => { go.disabled = !files.length; } });
+    const dialog = host.openDialog({ title: 'Add comics and books', content: [h('p', { class: 'soft' }, 'Choose CBZ or PDF files. Folio keeps its own copy of them.'), chosen.element, h('div', { class: 'dialog-actions' }, go)] });
+    dialog.body.classList.add('fill');
+    void chosen.load();
+    await dialog.closed;
+  };
+
+  // --- Drawing ---
+
+  const status = h('p', { class: 'soft small', role: 'status' });
+  const amount = h('p', { class: 'soft small', role: 'status' });
+  const going = h('section', { class: 'stack stack-tight fill', 'aria-label': 'Continue reading', hidden: true });
+  const tools = h('div', { class: 'fo-tools' }, h('div', { class: 'search' }, icon('search'), field), h('div', { class: 'row fo-narrow' }, filterButton, sortButton, unreadButton));
+  const actions = h('div', { class: 'row fo-narrow' }, button({ label: 'Add files', icon: 'plus', onClick: () => { void addFiles(); } }), button({ label: 'Look for new files', icon: 'refresh-cw', onClick: () => { void scan(); } }));
+  const message = h('div', { hidden: true });
+  const element = h('div', { class: 'stack fill' }, going, tools, actions, status, message, amount, grid.element);
+
+  const chooseFolders = async () => { if (await host.addFolder('folders')) await load(); };
+  const drawMessage = () => {
+    if (!state) return;
+    const empty = !list.count();
+    const filtered = choice.search || choice.status || choice.shelf || choice.unread;
+    tools.hidden = !state.total && !filtered;
+    /** @type {HTMLButtonElement} */ (actions.lastElementChild).hidden = !state.chosen;
+    message.hidden = !empty;
+    actions.hidden = empty && !state.total && !state.chosen;
+    if (!empty) return;
+    const had = message.contains(document.activeElement);
+    if (state.total || filtered) fill(message, h('p', { class: 'soft' }, 'Nothing matches. Try another word, or show everything.'));
+    else if (scanning) host.showLoading(message);
+    else if (state.chosen) fill(message, host.emptyState({ icon: 'book-open', title: 'No comics or books yet', text: state.available ? 'There are no CBZ or PDF files and no folders with pictures in the folders you chose.' : 'The folders you chose cannot be opened now. Maybe a drive is not connected.', action: { label: 'Choose another folder', icon: 'folder-open', run: () => { void chooseFolders(); } } }));
+    else {
+      const nothing = host.emptyState({ icon: 'book-open', title: 'Read your comics and books', text: 'Choose the folder in which they are. Veil only reads it and never changes anything. CBZ and PDF files and folders with pictures work.', action: { label: 'Choose a folder', icon: 'folder-open', run: () => { void chooseFolders(); } } });
+      nothing.append(button({ label: 'Add single files', icon: 'plus', onClick: () => { void addFiles(); } }));
+      fill(message, nothing);
+    }
+    if (had) /** @type {HTMLElement | null} */ (message.querySelector('button'))?.focus();
+  };
+  const drawGoing = () => {
+    const items = state?.unfinished || [];
+    going.hidden = !items.length || !!choice.search;
+    const active = document.activeElement instanceof HTMLElement && going.contains(document.activeElement) ? document.activeElement.dataset.work : '';
+    fill(going, h('h2', {}, 'Continue reading'), h('ul', { class: 'fo-going' }, items.map((item, index) => {
+      const { chapter } = item;
+      const open = h('button', { type: 'button', class: 'fo-go', data: { work: String(item.id), ...(index ? {} : { first: '' }) }, on: { click: () => host.go(`read/${chapter.id}`) } }, coverPicture(host, item.cover),
+        h('span', { class: 'fo-text' }, h('strong', { class: 'cut' }, item.title), h('span', { class: 'cut small' }, chapterName(chapter)), h('span', { class: 'soft small' }, progressText(chapter)),
+          chapter.pages > 0 && h('progress', { class: 'progress', max: chapter.pages, value: chapter.page, 'aria-hidden': 'true' })));
+      return h('li', {}, open);
+    })));
+    if (active) /** @type {HTMLElement | null} */ (going.querySelector(`[data-work="${active}"]`))?.focus({ preventScroll: true });
+  };
+  /** @param {boolean} [stay] */
+  const load = async (stay = false) => {
+    const mine = run += 1;
+    const [overview, works] = await Promise.all([host.api('overview'), host.api(query(0, 100))]);
+    if (mine !== run) return;
+    state = overview;
+    first = works.items;
+    list.reset(works.total);
+    if (overview.scan) follow(overview.scan);
+    const shelf = overview.shelves.find((/** @type {Shelf} */ item) => item.id === choice.shelf);
+    if (choice.shelf && !shelf) { choice.shelf = 0; void load(stay); return; }
+    fill(filterButton, icon('funnel'), shelf?.name || (choice.status ? statusName(choice.status) : 'Everything'));
+    fill(sortButton, icon('arrow-up-down'), SORTS.find(([key]) => key === choice.sort)?.[1] || 'Sort');
+    fill(amount, works.total > 0 && some(works.total, 'work'));
+    drawGoing();
+    drawMessage();
+    grid.setCount(works.total, true, stay);
+    if (works.total) list.need(0, 0);
+  };
+  return { element, show: () => load(true), changed: () => { load(true).catch(() => {}); }, take };
+}

@@ -14,7 +14,7 @@ import os
 import sys
 import warnings
 from collections.abc import Callable
-from typing import Any
+from typing import Any, BinaryIO
 
 from PIL import ExifTags, Image, ImageOps
 
@@ -42,10 +42,14 @@ def limit_resources(memory: int) -> None:
             pass  # macOS does not support every limit.
 
 
-def shrink(path: str, edge: int, square: bool) -> bytes:
-    """Return a WebP. ``edge`` is the shorter side for tiles and the longer one for viewing."""
+def open_plain(path: str) -> BinaryIO:
     descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0))
-    with os.fdopen(descriptor, "rb") as file, Image.open(file, formats=FORMATS) as image:
+    return os.fdopen(descriptor, "rb")
+
+
+def shrink(source: BinaryIO, edge: int, square: bool) -> bytes:
+    """Return a WebP. ``edge`` is the shorter side for tiles and the longer one for viewing."""
+    with Image.open(source, formats=FORMATS) as image:
         width, height = image.size
         if width * height > MAX_PIXELS and image.format != "JPEG":
             raise ValueError("too large")
@@ -132,8 +136,7 @@ def open_upright(path: str, edge: int = 0, *, details: bool = False, changed: bo
     With ``edge``, the longer side gets at most that long. Return the picture, its full
     size and what belongs into the new file: the colour profile and the details.
     """
-    descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0))
-    with os.fdopen(descriptor, "rb") as file, Image.open(file, formats=FORMATS) as image:
+    with open_plain(path) as file, Image.open(file, formats=FORMATS) as image:
         if image.size[0] * image.size[1] > MAX_PIXELS:
             raise Refused("large")
         if getattr(image, "n_frames", 1) > 1 and image.format != "HEIF":
@@ -184,7 +187,8 @@ def do(task: dict[str, Any]) -> bytes:
     if task.get("do") == "write":
         return write(task["path"], task["format"], int(task["quality"]), int(task["edge"]),
                      int(task["limit"]), bool(task["details"]))  # fmt: skip
-    return shrink(task["path"], int(task["edge"]), bool(task["square"]))
+    with open_plain(task["path"]) as file:
+        return shrink(file, int(task["edge"]), bool(task["square"]))
 
 
 def serve(do: Callable[[dict[str, Any]], bytes]) -> None:

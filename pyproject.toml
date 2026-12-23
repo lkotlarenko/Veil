@@ -19,6 +19,7 @@ dependencies = [
   "jeepney>=0.9; sys_platform == 'linux'",
   "pillow>=13",
   "pillow-heif>=1.9",
+  "pypdfium2>=5.16",
   "segno>=1.6",
   "starlette>=1",
   "uvicorn>=0.40",
@@ -79,6 +80,10 @@ mypy_path = "src:scripts"
 
 [[tool.mypy.overrides]]
 module = "jeepney.*"  # Has no types, and is only there on Linux.
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "pypdfium2.*"  # Has no types.
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

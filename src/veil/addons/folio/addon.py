@@ -1,0 +1,257 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Folio: a library and reader for comics, manga and books in pages."""
+
+from __future__ import annotations
+
+import io
+import threading
+import time
+from collections.abc import Callable, Mapping, Sequence
+from typing import TYPE_CHECKING, Any
+
+from veil.addons.folio.schema import MAX_NAME, MAX_NOTE, MAX_NOTES, MAX_SHELVES, MAX_WORK_CHAPTERS, MIGRATIONS
+from veil.core.contract import (
+    Accepts,
+    Addon,
+    AddonContext,
+    Call,
+    Capabilities,
+    FileReply,
+    Reply,
+    Route,
+    StreamReply,
+)
+from veil.core.errors import Problem
+from veil.core.jobs import Job, JobHandler
+from veil.core.settings import Setting
+
+if TYPE_CHECKING:
+    from veil.addons.folio.desk import Desk
+
+MAX_LIST = 256 * 1024
+MAX_PAGE = 200
+GIGABYTE = 1000**3
+
+
+class FolioAddon(Addon):
+    id = "folio"
+    name = "Folio"
+    description = "Read comics, manga and books, and keep your place on every device."
+    icon = "book-open"
+    accepts = Accepts("Read", ("book",))
+    settings_schema = (
+        Setting("folders", "folders", "Folders with your comics and books", default=(), maximum=32,
+                help="CBZ, ZIP and PDF files and folders with pictures. Veil never changes them."),
+        Setting("capacity", "number", "Room for downloads and added files", default=10, minimum=1, maximum=10_000,
+                presets=(5, 10, 25, 50), unit="GB",
+                help="Veil always leaves at least 1 GB of the disk free."),
+    )  # fmt: skip
+    capabilities = Capabilities(folders=("folders",), storage=True, input_files=True)
+    migrations = MIGRATIONS
+
+    def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:
+        super().__init__(context)
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._desk: Desk | None = None
+        context.settings.on_change.append(self._setting_changed)
+
+    @property
+    def desk(self) -> Desk:
+        """Everything is loaded at the first use. There is only one of each part."""
+        with self._lock:
+            if self._desk is None:
+                from veil.addons.folio.desk import Desk
+
+                self._desk = Desk(self.context, self._clock)
+            return self._desk
+
+    def close(self) -> None:
+        with self._lock:
+            if self._desk is not None:
+                self._desk.close()
+
+    def _setting_changed(self, name: str) -> None:
+        if name == "folders":
+            self.desk.folders_changed()
+
+    @property
+    def routes(self) -> Sequence[Route]:
+        changing = self._changing
+        return (
+            Route("GET", "overview", self._overview),
+            Route("GET", "works", self._works),
+            Route("GET", "work/{id}", lambda call: self.desk.library.show(_id(call.params))),
+            Route("POST", "work", changing(self._change)),
+            Route("POST", "read", changing(self._read), MAX_LIST),
+            Route("GET", "open/{id}", self._open),
+            Route("GET", "page/{id}", self._page),
+            Route("GET", "cover/{id}", self._cover),
+            Route("POST", "progress", changing(self._progress)),
+            Route("POST", "shelf", changing(self._shelf)),
+            Route("POST", "shelf-remove", changing(self._remove_shelf)),
+            Route("POST", "shelf-order", changing(self._order_shelves)),
+            Route("POST", "mark", changing(self._mark)),
+            Route(
+                "GET", "marks", lambda call: {"items": self.desk.library.all_marks(call.number("start", 0))}
+            ),
+            Route(
+                "GET", "history", lambda call: {"items": self.desk.library.history(call.number("start", 0))}
+            ),
+            Route("POST", "forget", changing(self._forget), MAX_LIST),
+            Route("POST", "scan", lambda call: {"job": self.desk.start_scan()}),
+            Route("POST", "take", self._take),
+            Route("POST", "delete", changing(self._delete), MAX_LIST),
+        )
+
+    @property
+    def job_handlers(self) -> Mapping[str, JobHandler]:
+        return {
+            "scan": JobHandler(
+                lambda job, params: self.desk.run_scan(job, params), timeout=6 * 3600.0, keep=1.0
+            ),
+            "take": JobHandler(self._run_take, timeout=3600.0, max_bytes=64 * 1024**3),
+        }
+
+    def _changing(self, handler: Callable[[Call], Reply]) -> Callable[[Call], Reply]:
+        """After a change, the pages on other devices show the new state."""
+
+        def handle(call: Call) -> Reply:
+            reply = handler(call)
+            self.context.tell_pages()
+            return reply
+
+        return handle
+
+    # --- The library ---
+
+    def _overview(self, call: Call) -> Reply:
+        """What the library page shows besides the works themselves."""
+        desk = self.desk
+        return {
+            **desk.library.counts(), "unfinished": desk.library.unfinished(), "scan": desk.scan_if_old(),
+            "chosen": bool(self.context.settings.get("folders")), "available": bool(desk.folders.folders()),
+        }  # fmt: skip
+
+    def _works(self, call: Call) -> Reply:
+        return self.desk.library.find(
+            search=call.text("search"), status=call.text("status", 20), shelf=max(0, call.number("shelf", 0)),
+            unread=call.text("unread", 1) == "1", sort=call.text("sort", 20), start=call.number("start", 0),
+            limit=call.number("limit", MAX_PAGE),
+        )  # fmt: skip
+
+    def _change(self, call: Call) -> Reply:
+        names = ("status", "mode", "notes", "shelves")
+        if len(call.text("notes", MAX_NOTES + 1)) > MAX_NOTES:
+            raise Problem("These notes are too long.")
+        self.desk.library.change(
+            _id(call.data), {name: call.data[name] for name in names if name in call.data}
+        )
+        return {}
+
+    def _read(self, call: Call) -> Reply:
+        read = call.data.get("read") is True
+        if "work" in call.data:
+            self.desk.library.mark_all(_id(call.data, "work"), read)
+        else:
+            self.desk.library.mark_read(_ids(call), read)
+        return {}
+
+    def _delete(self, call: Call) -> Reply:
+        """Delete files that Folio keeps itself. Files in the folders of the user are never touched."""
+        return {"count": self.desk.delete(_ids(call))}
+
+    # --- Reading ---
+
+    def _open(self, call: Call) -> Reply:
+        """Everything the reader needs to know about one chapter."""
+        desk = self.desk
+        row = desk.library.chapter(_id(call.params))
+        sizes = desk.books.sizes(row)
+        if row["pages"] != len(sizes):  # It was not looked at yet.
+            desk.library.count_pages(row["id"], len(sizes))
+        return {
+            "id": row["id"], "work": row["work"], "work_title": row["work_title"], "title": row["title"],
+            "number": row["number"], "volume": row["volume"], "page": row["page"], "read": bool(row["read"]),
+            "mode": row["chosen_mode"] or row["mode"], "chosen_mode": row["chosen_mode"],
+            "version": f"{int(row['modified'])}-{row['size']}", "drawn": row["kind"] == "pdf",
+            "sizes": sizes, "marks": desk.library.marks_of(row["id"]),
+            **desk.library.neighbours(row),
+        }  # fmt: skip
+
+    def _page(self, call: Call) -> Reply:
+        desk = self.desk
+        row = desk.library.chapter(_id(call.params))
+        data, media_type = desk.books.page(row, call.number("at", 0), max(0, call.number("edge", 0)))
+        return _picture(data, media_type)
+
+    def _cover(self, call: Call) -> Reply:
+        path = self.desk.books.cover(_id(call.params))
+        if path is None:
+            raise Problem("There is no cover.", status=404)
+        return FileReply(path, "image/webp", immutable=True)
+
+    def _progress(self, call: Call) -> Reply:
+        return self.desk.library.progress(_id(call.data), max(0, call.number("page", 0)))
+
+    # --- Shelves, bookmarks, history ---
+
+    def _shelf(self, call: Call) -> Reply:
+        return {"id": self.desk.library.save_shelf(call.text("name", MAX_NAME * 2), _id(call.data))}
+
+    def _remove_shelf(self, call: Call) -> Reply:
+        self.desk.library.remove_shelf(_id(call.data))
+        return {}
+
+    def _order_shelves(self, call: Call) -> Reply:
+        shelves = call.data.get("shelves")
+        self.desk.library.order_shelves(shelves[:MAX_SHELVES] if isinstance(shelves, list) else ())
+        return {}
+
+    def _mark(self, call: Call) -> Reply:
+        note = call.data.get("note")
+        chapter = _id(call.data)
+        self.desk.library.mark(
+            chapter, call.number("page", -1), note[:MAX_NOTE] if isinstance(note, str) else None
+        )
+        return {"marks": self.desk.library.marks_of(chapter)}
+
+    def _forget(self, call: Call) -> Reply:
+        self.desk.library.forget(None if call.data.get("all") is True else _ids(call))
+        return {}
+
+    # --- Files that are handed over ---
+
+    def _take(self, call: Call) -> Reply:
+        files = self.context.inputs.open_all(call.data.get("files"), ("book",))
+        title = f"Add “{files[0].name[:100]}”" if len(files) == 1 else f"Add {len(files)} files to Folio"
+        params = {"refs": [[file.ref, file.name] for file in files]}
+        return {"job": self.context.submit("take", params, title=title, total=len(files)).snapshot()}
+
+    def _run_take(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        return self.desk.taker.take(job, params)
+
+
+def _picture(data: bytes, media_type: str) -> StreamReply:
+    file = io.BytesIO(data)
+    return StreamReply(200, media_type, file.read, file.close, lambda: None, length=len(data), immutable=True)
+
+
+def _id(data: Mapping[str, Any], name: str = "id") -> int:
+    """Read a number of the database. Anything else cannot exist."""
+    value = data.get(name)
+    if isinstance(value, str) and value.isascii() and value.isdigit() and len(value) < 16:
+        return int(value)
+    return value if type(value) is int and 0 < value < 10**15 else 0
+
+
+def _ids(call: Call) -> list[int]:
+    ids = call.data.get("ids")
+    if (
+        not isinstance(ids, list)
+        or not 1 <= len(ids) <= MAX_WORK_CHAPTERS
+        or not all(type(i) is int for i in ids)
+    ):
+        raise Problem("Choose at least one chapter.")
+    return ids

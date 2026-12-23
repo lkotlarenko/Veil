@@ -15,6 +15,7 @@ from typing import Any
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.media_types import local_type
+from veil.core.naming import natural
 from veil.security.paths import resolve_inside
 
 MIGRATION: Migration = (
@@ -51,19 +52,13 @@ INSERT = (
     "INSERT OR IGNORE INTO gallery_media (folder, relative, directory, sort_name, search, mime, size, modified)"
     " VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
 )
-_DIGITS = re.compile(r"\d+")
 _FROM = "FROM gallery_media m LEFT JOIN gallery_saved s ON s.folder = m.folder AND s.relative = m.relative"
-
-
-def _sort_name(name: str) -> str:
-    """Sort "picture 9" before "picture 10"."""
-    return _DIGITS.sub(lambda match: match[0].lstrip("0").zfill(12), name.casefold())
 
 
 def _row(folder: int, root: Path, relative: str, size: int, modified: float) -> tuple[Any, ...]:
     directory, _, name = relative.rpartition("/")
     search = f"{root.name}/{relative}".casefold()
-    return folder, relative, directory, _sort_name(name), search, local_type(name), size, modified
+    return folder, relative, directory, natural(name), search, local_type(name), size, modified
 
 
 def _text(value: str) -> str:

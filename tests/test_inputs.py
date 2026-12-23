@@ -147,7 +147,7 @@ def test_gallery_files_are_offered_by_reference(browser: Browser, gallery: Galle
     gallery.index.scan(lambda: None, lambda seen: None)
     assert browser.get("/api/files").json["sources"] == [
         {"id": "gallery", "name": "Gallery", "kinds": ["image", "video", "audio"]},
-        {"id": "drop", "name": "Drop", "kinds": ["image", "video", "audio", "text", "deck"]},
+        {"id": "drop", "name": "Drop", "kinds": ["image", "video", "audio", "text", "deck", "book"]},
     ]
     page = browser.get("/api/files?source=gallery&kinds=image,audio&limit=1").json
     assert page["total"] == 2 and len(page["items"]) == 1

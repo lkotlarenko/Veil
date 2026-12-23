@@ -95,6 +95,7 @@
 
   .folder-list { display: grid; gap: var(--space-1); min-height: 12rem; align-content: start; }
   .folder { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-1); background: transparent; color: var(--text); text-align: start; }
+  .any-name { min-width: 0; overflow-wrap: anywhere; }
   .folder-list.short { min-height: 0; }
   .stack-none { gap: 0; }
   .folder:hover { background: var(--surface-hover); }
@@ -196,6 +197,12 @@
   .tile[aria-pressed="true"] { background: var(--accent-soft); }
   .tile[aria-pressed="true"] img { padding: var(--space-2); }
   .tile .chosen { position: absolute; inset: var(--space-1) auto auto var(--space-1); border-radius: var(--radius-round); background: var(--surface-raised); color: var(--accent); }
+  .tile .note { position: absolute; inset: var(--space-1) auto auto var(--space-1); min-width: var(--space-5); padding: 0 var(--space-2); border-radius: var(--radius-round); background: var(--accent); color: var(--on-accent); font-size: var(--text-small); font-weight: var(--weight-strong); }
+  .tile.titled { background: transparent; color: var(--text); }
+  .tile.titled img, .tile.titled .kind { height: calc(100% - var(--caption)); }
+  .tile.titled img { position: absolute; inset: 0; border-radius: var(--radius-1); }
+  .tile.titled .kind { display: grid; place-items: center; inset: 0 0 auto; width: 100%; margin: 0; border-radius: var(--radius-1); background: var(--surface-sunken); color: var(--text-soft); }
+  .tile.titled .name { display: -webkit-box; height: var(--caption); padding-inline: var(--space-1); -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
   .tile:focus, .tile:focus-visible { outline-offset: calc(var(--focus-width) * -1); z-index: 1; }
   :root[data-blur="on"] .private { filter: blur(var(--blur)); }
 }

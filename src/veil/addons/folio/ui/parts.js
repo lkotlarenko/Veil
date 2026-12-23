@@ -1,0 +1,103 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// Small parts that several pages of Folio use.
+
+/**
+ * @typedef {import('../../../web/static/shell/host.js').Host} Host
+ * @typedef {{ id: number, work: number, title: string, number: number | null, volume: number | null, language: string, team: string, published: number,
+ *   locked: boolean, pages: number, page: number, read: boolean, problem: string, opened: number, online: boolean, here: boolean }} Chapter
+ * @typedef {{ id: number, title: string, people: string[], status: string, chapters: number, unread: number, origin: string, kept: boolean, cover: string }} Work
+ * @typedef {{ id: number, name: string, works: number }} Shelf
+ * @typedef {{ element: HTMLElement, show: (id: number) => Promise<unknown> | void, changed?: () => void }} View
+ */
+
+/** @type {[string, string, string][]} */
+export const STATUSES = [['reading', 'Reading', 'book-open'], ['planned', 'Plan to read', 'inbox'], ['completed', 'Completed', 'circle-check'], ['paused', 'On hold', 'pause'], ['dropped', 'Dropped', 'x']];
+/** @param {string} status */
+export const statusName = status => STATUSES.find(([key]) => key === status)?.[1] || 'No status';
+
+/** @param {number} count @param {string} one @param {string} [many] */
+export const some = (count, one, many = `${one}s`) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
+
+/** What a chapter is called. @param {Pick<Chapter, 'title' | 'number' | 'volume'>} chapter */
+export function chapterName({ title, number, volume }) {
+  const place = [volume !== null && `Volume ${volume}`, number !== null && `Chapter ${number}`].filter(Boolean).join(', ');
+  return [place, title].filter(Boolean).join(' – ') || 'All pages';
+}
+
+/** @param {Chapter} chapter */
+export const progressText = chapter => (chapter.read ? 'Read' : chapter.page > 0 ? `Page ${chapter.page + 1}${chapter.pages ? ` of ${chapter.pages}` : ''}` : chapter.pages ? some(chapter.pages, 'page') : '');
+
+/** @param {number} seconds */
+export const dateText = seconds => new Date(seconds * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' });
+
+/** A small cover. @param {Host} host @param {string} source */
+export function coverPicture({ h, icon }, source) {
+  const picture = h('img', { class: 'private', src: source, alt: '', loading: 'lazy', on: { error: () => picture.remove() } });
+  return h('span', { class: 'fo-cover' }, icon('book-open'), picture);
+}
+
+/** @param {Host} host @param {{ id: number, status: string }} work */
+export async function chooseStatus(host, work) {
+  const chosen = await host.choose('Status', [...STATUSES.map(([value, label, icon]) => ({ value, label, icon })), { value: '', label: 'No status', icon: 'ban' }], work.status);
+  if (chosen === undefined) return false;
+  return host.attempt(() => host.api('work', { id: work.id, status: chosen }));
+}
+
+/** @param {Host} host @param {number} [id] @param {string} [name] */
+export const nameShelf = (host, id = 0, name = '') => host.askText({ title: id ? 'Rename shelf' : 'New shelf', label: 'Name', value: name, confirm: id ? 'Save' : 'Create', maxLength: 80 }, text => host.api('shelf', { id, name: text }));
+
+/** Put a work on shelves. @param {Host} host @param {number} work */
+export async function chooseShelves(host, work) {
+  const { h, fill, button } = host;
+  const on = new Set((await host.api(`work/${work}`)).shelves);
+  const list = h('div', { class: 'stack fill' });
+  const draw = async () => {
+    /** @type {Shelf[]} */
+    const shelves = (await host.api('overview')).shelves;
+    fill(list, shelves.length ? shelves.map(shelf => host.switchField({ label: shelf.name, checked: on.has(shelf.id), onChange: async checked => {
+      if (checked) on.add(shelf.id); else on.delete(shelf.id);
+      await host.attempt(() => host.api('work', { id: work, shelves: [...on] }));
+    } }).element) : h('p', { class: 'soft' }, 'There are no shelves yet. A shelf can be anything, such as “Favourites” or “For the train”.'));
+  };
+  await draw();
+  const add = button({ label: 'New shelf', icon: 'plus', onClick: () => { void nameShelf(host).then(draw).then(() => add.focus()); } });
+  const dialog = host.openDialog({ title: 'Shelves', content: [list, h('div', { class: 'dialog-actions' }, add, button({ label: 'Done', kind: 'primary', onClick: () => dialog.close() }))] });
+  dialog.body.classList.add('fill');
+  /** @type {HTMLElement | null} */ (dialog.body.querySelector('input, button'))?.focus();
+  await dialog.closed;
+}
+
+/** Rename, sort and delete shelves. @param {Host} host */
+export async function manageShelves(host) {
+  const { h, fill, button } = host;
+  const list = h('ul', { class: 'list' });
+  /** @param {string} [focus] */
+  const draw = async focus => {
+    /** @type {Shelf[]} */
+    const shelves = (await host.api('overview')).shelves;
+    /** @param {number} at @param {number} to */
+    const move = async (at, to) => {
+      const order = shelves.map(shelf => shelf.id);
+      order.splice(to, 0, ...order.splice(at, 1));
+      await host.attempt(() => host.api('shelf-order', { shelves: order }));
+      await draw(`${to < at ? 'up' : 'down'}-${shelves[at].id}`);
+    };
+    fill(list, shelves.map((shelf, at) => h('li', {}, h('span', { class: 'grow any-name' }, shelf.name, h('span', { class: 'soft small' }, ` ${some(shelf.works, 'work')}`)),
+      [button({ label: `Move ${shelf.name} up`, icon: 'arrow-up', iconOnly: true, kind: 'quiet', disabled: at === 0, onClick: () => { void move(at, at - 1); } }),
+        button({ label: `Move ${shelf.name} down`, icon: 'chevron-down', iconOnly: true, kind: 'quiet', disabled: at === shelves.length - 1, onClick: () => { void move(at, at + 1); } }),
+        button({ label: `Rename ${shelf.name}`, icon: 'pencil', iconOnly: true, kind: 'quiet', onClick: () => { void nameShelf(host, shelf.id, shelf.name).then(() => draw(`name-${shelf.id}`)); } }),
+        button({ label: `Delete ${shelf.name}`, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: async () => {
+          if (await host.ask({ title: `Delete the shelf “${shelf.name}”?`, text: 'The works on it stay in your library.', confirm: 'Delete' })) await host.attempt(() => host.api('shelf-remove', { id: shelf.id }));
+          await draw();
+        } })].map((item, index) => { item.dataset.key = `${['up', 'down', 'name', 'delete'][index]}-${shelf.id}`; return item; }))));
+    const wanted = /** @type {HTMLButtonElement | null} */ (focus ? list.querySelector(`[data-key="${focus}"]`) : null);
+    if (wanted && !wanted.disabled) wanted.focus();
+    else if (document.activeElement === document.body || !document.activeElement?.isConnected || wanted) (/** @type {HTMLElement | null} */ (wanted?.parentElement?.querySelector('button:not(:disabled)')) || add).focus();
+  };
+  const add = button({ label: 'New shelf', icon: 'plus', first: true, onClick: () => { void nameShelf(host).then(() => draw()); } });
+  const dialog = host.openDialog({ title: 'Shelves', content: [list, h('div', {}, add)] });
+  dialog.body.classList.add('fill');
+  await draw();
+  await dialog.closed;
+}

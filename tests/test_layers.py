@@ -81,7 +81,7 @@ def test_there_are_no_import_cycles() -> None:
 
 def test_veil_itself_never_loads_an_image_library() -> None:
     """Pictures are only opened in separate processes. This also saves memory."""
-    code = "import sys, veil.app; print([name for name in ('PIL', 'pillow_heif') if name in sys.modules])"
+    code = "import sys, veil.app; print([name for name in ('PIL', 'pillow_heif', 'pypdfium2') if name in sys.modules])"
     result = subprocess.run(
         [sys.executable, "-c", code],
         capture_output=True,
@@ -101,4 +101,4 @@ def test_a_start_loads_only_what_every_start_needs() -> None:
     result = subprocess.run(
         [sys.executable, "-c", code], env=environment, capture_output=True, text=True, check=True
     )
-    assert not {"cryptography", "PIL", "pillow_heif", "jeepney"} & set(result.stdout.split())
+    assert not {"cryptography", "PIL", "pillow_heif", "pypdfium2", "jeepney"} & set(result.stdout.split())

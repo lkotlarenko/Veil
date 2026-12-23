@@ -161,6 +161,9 @@ def _part(file: BinaryIO, length: int) -> Callable[[int], bytes]:
     return read
 
 
+_KEEP = "private, max-age=31536000, immutable"
+
+
 def file_response(reply: FileReply, byte_range: str) -> Response:
     try:
         file, info = open_regular(reply.path)
@@ -170,7 +173,7 @@ def file_response(reply: FileReply, byte_range: str) -> Response:
     headers = {
         "accept-ranges": "bytes",
         "last-modified": formatdate(info.st_mtime, usegmt=True),
-        "cache-control": "private, max-age=31536000, immutable" if reply.immutable else "private, no-store",
+        "cache-control": _KEEP if reply.immutable else "private, no-store",
     }
     try:
         wanted = requested_range(byte_range, size)
@@ -190,7 +193,7 @@ def file_response(reply: FileReply, byte_range: str) -> Response:
 
 
 def stream_response(reply: StreamReply) -> Response:
-    headers = {"cache-control": "private, no-store"}
+    headers = {"cache-control": _KEEP if reply.immutable else "private, no-store"}
     if reply.length is not None:
         headers["content-length"] = str(reply.length)
     if reply.content_range:

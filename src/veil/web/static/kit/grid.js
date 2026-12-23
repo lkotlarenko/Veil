@@ -6,9 +6,10 @@ import { onAction } from '../input/actions.js';
 import { h, icon } from './dom.js';
 
 /** @type {Record<string, string>} */
-export const KIND_ICONS = { image: 'image', video: 'film', audio: 'file-music' };
+export const KIND_ICONS = { image: 'image', video: 'film', audio: 'file-music', book: 'book-open' };
 
-/** @typedef {{ name: string, thumb?: string, kind: string, saved?: boolean, selected?: boolean }} Tile ``selected`` is only given while files are being selected */
+/** @typedef {{ name: string, thumb?: string, kind: string, saved?: boolean, selected?: boolean, note?: string, noteLabel?: string }} Tile ``selected`` is only given while files are being selected.
+ * ``note`` is a short text on the picture, and ``noteLabel`` what a screen reader says instead. */
 
 const GAP = 6;
 /** Rows that are kept ready above and below. */
@@ -17,10 +18,11 @@ const EXTRA_ROWS = 2;
 const PARALLEL = 4;
 
 /**
- * @param {{ label: string, tile: (index: number) => Tile, open: (index: number) => void, extra?: (index: number) => void, need?: (last: number, first: number) => void }} options
+ * ``ratio`` is the height of a picture for a width of 1. With ``titled``, the names stand below the pictures.
+ * @param {{ label: string, ratio?: number, titled?: boolean, prompts?: string, tile: (index: number) => Tile, open: (index: number) => void, extra?: (index: number) => void, need?: (last: number, first: number) => void }} options
  */
-export function createGrid({ label, tile, open, extra, need }) {
-  const element = h('div', { class: 'grid', role: 'group', 'aria-label': label, data: { prompts: 'grid' } });
+export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid', tile, open, extra, need }) {
+  const element = h('div', { class: 'grid', role: 'group', 'aria-label': label, data: { prompts } });
   /** @type {Map<number, HTMLButtonElement>} */
   const shown = new Map();
   /** @type {Set<HTMLImageElement>} */
@@ -29,6 +31,7 @@ export function createGrid({ label, tile, open, extra, need }) {
   let active = 0;
   let columns = 1;
   let size = 0;
+  let height = 0;
   let frame = 0;
 
   const loadMore = () => {
@@ -52,14 +55,15 @@ export function createGrid({ label, tile, open, extra, need }) {
 
   /** @param {number} index */
   const create = index => {
-    const { name, thumb, kind, saved, selected } = tile(index);
-    const button = h('button', { type: 'button', class: 'tile', tabIndex: index === active ? 0 : -1, 'aria-label': `${name}${saved ? ', saved' : ''}`, 'aria-pressed': selected, data: { index }, on: {
+    const { name, thumb, kind, saved, selected, note, noteLabel } = tile(index);
+    const button = h('button', { type: 'button', class: `tile ${titled ? 'titled' : ''}`, tabIndex: index === active ? 0 : -1, 'aria-label': `${name}${saved ? ', saved' : ''}${noteLabel ? `, ${noteLabel}` : ''}`, 'aria-pressed': selected, data: { index }, on: {
       click: () => { setActive(index); open(index); },
       focus: () => setActive(index),
       contextmenu: (/** @type {Event} */ event) => { if (extra) { event.preventDefault(); extra(index); } },
     } }, h('span', { class: 'kind' }, icon(KIND_ICONS[kind] || 'image', 'icon-large')),
     thumb && h('img', { class: 'private', alt: '', decoding: 'async', draggable: false, data: { src: thumb } }),
-    h('span', { class: 'name cut' }, name),
+    h('span', { class: `name ${titled ? '' : 'cut'}` }, name),
+    note && h('span', { class: 'note' }, note),
     selected && h('span', { class: 'chosen' }, icon('circle-check')),
     h('span', { class: 'badges' }, kind === 'video' && h('span', { class: 'badge' }, icon('play', 'icon-filled')), saved && h('span', { class: 'badge' }, icon('star', 'icon-filled'))));
     place(button, index);
@@ -70,9 +74,9 @@ export function createGrid({ label, tile, open, extra, need }) {
 
   /** @param {HTMLElement} button @param {number} index */
   const place = (button, index) => {
-    const step = size + GAP;
-    button.style.width = button.style.height = `${size}px`;
-    button.style.transform = `translate(${(index % columns) * step}px, ${Math.floor(index / columns) * step}px)`;
+    button.style.width = `${size}px`;
+    button.style.height = `${height}px`;
+    button.style.transform = `translate(${(index % columns) * (size + GAP)}px, ${Math.floor(index / columns) * (height + GAP)}px)`;
   };
 
   /** @param {number} index */
@@ -96,15 +100,19 @@ export function createGrid({ label, tile, open, extra, need }) {
   const draw = () => {
     frame = 0;
     if (!element.isConnected || !element.clientWidth) return;
-    const wish = parseFloat(getComputedStyle(element).getPropertyValue('--tile')) * parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const style = getComputedStyle(element);
+    const wish = parseFloat(style.getPropertyValue('--tile')) * rem;
     const nextColumns = Math.max(2, Math.floor((element.clientWidth + GAP) / (wish + GAP)));
     const nextSize = Math.floor((element.clientWidth - (nextColumns - 1) * GAP) / nextColumns);
-    if (nextColumns !== columns || nextSize !== size) {
+    const nextHeight = Math.round(nextSize * ratio) + (titled ? Math.round(parseFloat(style.getPropertyValue('--caption')) * rem) : 0);
+    if (nextColumns !== columns || nextSize !== size || nextHeight !== height) {
       columns = nextColumns;
       size = nextSize;
+      height = nextHeight;
       for (const [index, button] of shown) place(button, index);
     }
-    const step = size + GAP;
+    const step = height + GAP;
     element.style.height = `${Math.max(0, Math.ceil(count / columns) * step - GAP)}px`;
     const { top } = element.getBoundingClientRect();
     const firstRow = Math.max(0, Math.floor(-top / step) - EXTRA_ROWS);
@@ -125,14 +133,14 @@ export function createGrid({ label, tile, open, extra, need }) {
   /** @param {number} index */
   const focus = index => {
     if (index < 0 || index >= count) return;
-    const step = size + GAP;
+    const step = height + GAP;
     const button = shown.get(index) || create(index);
     setActive(index);
     button.focus({ preventScroll: true });
     const top = element.getBoundingClientRect().top + Math.floor(index / columns) * step;
-    const margin = size / 2;
+    const margin = Math.min(height, Math.max(0, innerHeight - height)) / 2;
     if (top < margin) scrollBy({ top: top - margin });
-    else if (top + size > innerHeight - margin) scrollBy({ top: top + size - innerHeight + margin });
+    else if (top + height > innerHeight - margin) scrollBy({ top: top + height - innerHeight + margin });
     later();
   };
 

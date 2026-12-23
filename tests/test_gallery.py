@@ -374,7 +374,7 @@ def test_the_cache_has_a_limit(gallery: GalleryAddon, media: Path) -> None:
         gallery.previews.get(add(media, f"{number}.png", picture(number)), str(number), tile=True)
     folder = gallery.context.cache / "previews"
     size = sum(file.stat().st_size for file in folder.glob("*/*"))
-    gallery.previews.clean(size // 2)
+    gallery.previews.cache.clean(size // 2)
     left = list(folder.glob("*/*"))
     assert 0 < len(left) < 6
     assert not list(folder.glob("*/*.tmp"))

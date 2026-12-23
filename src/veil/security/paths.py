@@ -30,14 +30,14 @@ def is_safe_relative(value: object) -> bool:
     return ".." not in re.split(r"[/\\]", value)
 
 
-def resolve_inside(root: Path, relative: object) -> Path | None:
-    """Return the regular file at ``relative`` if it really is inside ``root``."""
+def resolve_inside(root: Path, relative: object, *, folder: bool = False) -> Path | None:
+    """Return the regular file at ``relative``, or the folder, if it really is inside ``root``."""
     if not is_safe_relative(relative):
         return None
     try:
         real_root = root.resolve(strict=True)
         candidate = (real_root / str(relative)).resolve(strict=True)
-        if candidate.is_relative_to(real_root) and candidate.is_file():
+        if candidate.is_relative_to(real_root) and (candidate.is_dir() if folder else candidate.is_file()):
             return candidate
     except (OSError, RuntimeError, ValueError):
         pass
