@@ -42,7 +42,7 @@ ALLOWED_FILES = (
 ALLOWED_TREES = {
     ".github": {".md", ".yml"},
     # With the example addon.
-    "docs": {".css", ".html", ".js", ".json", ".md", ".png", ".webp"},
+    "docs": {".css", ".html", ".js", ".json", ".md", ".png", ".txt", ".webp"},
     "packaging": {"", ".desktop", ".iss", ".manifest", ".plist", ".xml"},
     "scripts": {".py"},
     "src": {".css", ".html", ".js", ".json", ".py", ".svg", ".webmanifest"},
