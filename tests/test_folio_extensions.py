@@ -9,6 +9,7 @@ import json
 import struct
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -548,3 +549,13 @@ def test_a_backup_knows_repositories_but_no_logins(
     )
     assert [item["url"] for item in browser.get(f"{API}extensions").json["repositories"]] == [REPO]
     assert len(site.asked) == seen  # Restoring opens nothing.
+
+
+@pytest.mark.parametrize("work", [None, 5, "", ["a"], "x" * (sites.MAX_KEY + 1)])
+def test_an_address_that_belongs_to_no_work(
+    folio: FolioAddon, monkeypatch: pytest.MonkeyPatch, work: object
+) -> None:
+    answer = SimpleNamespace(result={"work": work})
+    monkeypatch.setattr(folio.desk.sites.extensions, "run", lambda extension, task: answer)
+    assert folio.desk.sites._by_address("en.shelf", "https://open.example/1") == 0
+    assert folio.context.database.read("SELECT COUNT(*) AS n FROM folio_works")[0]["n"] == 0

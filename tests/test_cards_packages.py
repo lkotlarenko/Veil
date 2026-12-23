@@ -668,6 +668,23 @@ def test_cancel_in_the_middle(
     assert (job.state, job.error) == ("cancelled", "Cancelled.") and nothing_happened(cards)
 
 
+def test_a_package_that_unpacks_to_too_much(
+    cards: CardsAddon, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    told: list[int] = []
+
+    def greedy(self: Any, job: Job, name: str, stdin: bytes, *, watch: Any, **_: Any) -> None:
+        for number in range(100):
+            told.append(number)
+            watch(b'{"wrote": 1073741824}\n')
+            job.check()
+
+    monkeypatch.setattr(type(cards.context), "run_script", greedy)
+    job = take(cards, write_package(tmp_path / "a.apkg", NOTES))
+    assert job.state == FAILED and "larger than 16 GB" in job.error and nothing_happened(cards)
+    assert len(told) == 17
+
+
 def test_a_full_disk(cards: CardsAddon, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = write_package(tmp_path / "a.apkg", NOTES, MEDIA)
     monkeypatch.setattr(type(cards.media), "room", lambda self: 100)
