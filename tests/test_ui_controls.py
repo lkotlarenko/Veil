@@ -78,7 +78,8 @@ def test_every_control_has_the_colours_of_the_theme(open_page: OpenPage, theme: 
     for place in ("#box", "#radio", "#switch"):
         assert on_accent in colours(page, place), place
     # A choice is round and a box is not. The corner of what is visible, 10 pixels in, tells them apart.
-    corner = [Image.open(io.BytesIO(page.locator(place).screenshot())).convert("RGB").getpixel((11, 11)) for place in ("#box", "#radio")]  # fmt: skip
+    # Two pixels further, because the letters of a computer can move both by a part of a pixel.
+    corner = [Image.open(io.BytesIO(page.locator(place).screenshot())).convert("RGB").getpixel((12, 12)) for place in ("#box", "#radio")]  # fmt: skip
     assert corner[0] == accent and corner[1] != accent
     # The handle is in the middle, so both sides of the line can be seen.
     picture = Image.open(io.BytesIO(page.locator("#range").screenshot())).convert("RGB")
