@@ -43,6 +43,7 @@ class InputFile:
     kind: str
     size: int
     path: Path  # Never leaves Veil.
+    root: Path | None = None  # Neither does this, see OfferedFile.
 
     def public(self) -> dict[str, Any]:
         return {"ref": self.ref, "name": self.name, "kind": self.kind, "size": self.size, "thumb": ""}
@@ -50,10 +51,15 @@ class InputFile:
 
 @dataclass(frozen=True)
 class OfferedFile:
-    """A checked file of an addon. ``name`` is for people: on the disk it may be called differently."""
+    """A checked file of an addon. ``name`` is for people: on the disk it may be called differently.
+
+    With ``root``, files with the same name next to it belong to it, such as subtitles. They have to be inside
+    of this folder.
+    """
 
     path: Path
     name: str
+    root: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -182,7 +188,7 @@ class InputFiles:
         if found is None:
             raise Problem("One of the files is not there any more. Please choose it again.")
         size = found.path.stat().st_size
-        return InputFile(ref, found.name, kind_of(found.name) or "", size, found.path)
+        return InputFile(ref, found.name, kind_of(found.name) or "", size, found.path, found.root)
 
     def open_all(self, refs: object, kinds: Sequence[str]) -> list[InputFile]:
         """Check what a page sent: a list of references to files of the right kinds."""

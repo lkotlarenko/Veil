@@ -78,6 +78,15 @@ def get_files(exchange: Exchange) -> dict[str, Any]:
     return inputs.find(source, exchange.text("search"), kinds, *numbers)
 
 
+def get_subtitles(exchange: Exchange) -> dict[str, Any]:
+    """List the subtitles that belong to a video."""
+    return {"tracks": exchange.app.subtitles.tracks(exchange.text("ref"))}
+
+
+def get_cues(exchange: Exchange) -> dict[str, Any]:
+    return {"cues": exchange.app.subtitles.cues(exchange.text("ref"), exchange.text("track", 16))}
+
+
 class _Upload:
     def __init__(self, exchange: Exchange, length: int) -> None:
         self._inputs = exchange.app.addons.inputs
@@ -306,6 +315,8 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/files", get_files),
     Endpoint("POST", "/api/files/upload", _no_handler, upload=_Upload),
     Endpoint("POST", "/api/files/remove", post_remove_upload),
+    Endpoint("GET", "/api/subtitles", get_subtitles),
+    Endpoint("GET", "/api/subtitles/cues", get_cues),
     Endpoint("GET", "/api/network", get_network),
     Endpoint("POST", "/api/network", post_network),
     Endpoint("POST", "/api/port", post_port),

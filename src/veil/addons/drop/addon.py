@@ -14,7 +14,7 @@ from veil.core.errors import Problem
 from veil.core.inputs import FilePage, InputFile, OfferedFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.media.work import FileTool, Made
-from veil.core.media_types import FILE_KINDS, KINDS
+from veil.core.media_types import FILE_KINDS, KINDS, local_type
 from veil.core.settings import Setting
 
 GIGABYTE = 1000**3
@@ -72,6 +72,7 @@ class DropAddon(Addon):
             Route("POST", "cancel", self.cancel),
             Route("POST", "remove", self.remove),
             Route("GET", "download/{id}", self.download),
+            Route("GET", "media/{id}", self.media),
             Route("POST", "save", self.save),
         )
 
@@ -124,6 +125,14 @@ class DropAddon(Addon):
         if found is None:
             raise Problem("The file no longer exists.", status=404)
         return FileReply(found.path, "application/octet-stream", found.name)
+
+    def media(self, call: Call) -> Reply:
+        """Send a picture, video or sound to look at. Everything else stays a download."""
+        found = self.store.find(call.params["id"])
+        mime = local_type(found.name) if found is not None else None
+        if found is None or mime is None:
+            raise Problem("The file cannot be shown.", status=404)
+        return FileReply(found.path, mime)
 
     # --- Other addons ---
 

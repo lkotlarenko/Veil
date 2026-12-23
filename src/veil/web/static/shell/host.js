@@ -12,6 +12,7 @@ import { resultCard } from '../components/result-card.js';
 import { chooseReceiver, receivers } from '../components/send-to.js';
 import { chooseSharedFolder } from '../components/shared-folder.js';
 import { sliderField } from '../components/slider-field.js';
+import { createSubtitles } from '../components/subtitles.js';
 import { api, apiBytes, apiPicture, upload } from '../kit/api.js';
 import { askText, attempt, choose } from '../kit/choose.js';
 import { ask, emptyState, openDialog, showLoading, showModal, toast } from '../kit/dialog.js';
@@ -131,7 +132,7 @@ export function createHost(addon, root, shell) {
     /** Say what the buttons of a gamepad do while the focus is inside an element. @param {HTMLElement} element @param {[string[], string][]} set */
     showPrompts: (element, set) => { const id = `${addon.id}-${prompts += 1}`; definePrompts(id, set); element.dataset.prompts = id; },
     h, icon, button, fill, explain, ask, askText, attempt, choose, toast, openDialog, showModal, emptyState, showLoading, textField, switchField, choiceField, settingsForm,
-    createFeed, createWindow, createGrid, openViewer, sizeText, tagInput, focusElement, jobCard, jobProblem, downloadJob, resultCard, presetCards, folderField, fileField, sliderField,
+    createFeed, createWindow, createGrid, openViewer, sizeText, tagInput, focusElement, jobCard, jobProblem, downloadJob, resultCard, presetCards, folderField, fileField, sliderField, createSubtitles,
     createZoom, onAction, isTextField,
     /** The whole page of a tool that makes new files from chosen ones. @param {import('../components/file-tool.js').FileTool} tool @returns {Page} */
     fileTool: tool => fileTool(/** @type {any} */ (host), tool),

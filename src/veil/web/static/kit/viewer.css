@@ -10,6 +10,16 @@
   .stage-media:focus, .stage-media:focus-visible { outline: none; box-shadow: none; }
   .stage-media > img, .stage-media > video { width: 100%; height: 100%; object-fit: contain; transform-origin: center; will-change: transform; }
   .stage-media > * { grid-area: 1 / 1; }
+  .stage-media { container-type: size; }
+  .subtitles { position: absolute; inset: auto var(--space-4) max(var(--space-2), var(--subtitle-place)); display: grid; justify-items: center; pointer-events: none; text-align: center; font-size: calc(var(--subtitle-scale) * clamp(1rem, 4.5cqmin, 3rem)); line-height: 1.35; }
+  .subtitles.top { inset-block: max(var(--space-2), var(--subtitle-place)) auto; }
+  .stage:not(.quiet) .subtitles:not(.top) { inset-block-end: max(calc(var(--tap) * 2 + var(--space-6) + var(--safe-bottom)), var(--subtitle-place)); }
+  .subtitle-lines { display: grid; justify-items: center; gap: var(--space-1); max-width: 100%; }
+  .subtitle-lines p { max-width: 100%; margin: 0; padding: 0 0.4em; border-radius: var(--radius-1); background: color-mix(in srgb, var(--subtitle-shade) var(--subtitle-box), transparent); color: var(--subtitle-white); font-weight: var(--weight-medium); white-space: pre-line; overflow-wrap: anywhere; unicode-bidi: isolate; }
+  .subtitles[data-colour="yellow"] p { color: var(--subtitle-yellow); }
+  .subtitles[data-colour="green"] p { color: var(--subtitle-green); }
+  .subtitles[data-colour="cyan"] p { color: var(--subtitle-cyan); }
+  .subtitles[data-outline="on"] p { text-shadow: 0.05em 0.05em 0.05em var(--subtitle-shade), -0.05em 0.05em 0.05em var(--subtitle-shade), 0.05em -0.05em 0.05em var(--subtitle-shade), -0.05em -0.05em 0.05em var(--subtitle-shade), 0 0 0.25em var(--subtitle-shade); }
   .stage-sound > .icon { width: calc(var(--space-7) * 3); height: calc(var(--space-7) * 3); color: var(--stage-soft); stroke-width: 1; }
   .stage-media > .empty { color: var(--stage-soft); }
   .stage-media > .empty .button { color: var(--stage); }
@@ -41,6 +51,9 @@
     .stage-bar { padding-inline: var(--space-1); }
     .stage-buttons { gap: 0; flex-wrap: nowrap; }
     .stage-buttons .button { flex: 1 1 var(--tap); max-width: calc(var(--tap) * 1.6); }
+    .stage:has(.see-video) .stage-media { inset-block-end: 60%; }
+    .stage:has(.see-video) .subtitles:not(.top) { inset-block-end: max(var(--space-2), var(--subtitle-place)); }
+    .stage-panel.see-video { inset-block-start: 40%; }
     .stage-panel { inset: 35% 0 0; width: 100%; border-radius: var(--radius-3) var(--radius-3) 0 0; }
   }
 }

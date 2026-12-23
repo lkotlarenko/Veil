@@ -139,7 +139,9 @@ class GalleryAddon(Addon):
 
     def locate_file(self, item_id: str) -> OfferedFile | None:
         found = self.index.locate(item_id)
-        return OfferedFile(found[0], found[0].name) if found is not None else None
+        return (
+            OfferedFile(found[0], found[0].name, self.index.root_of(item_id)) if found is not None else None
+        )
 
     def _list_changed(self) -> None:
         """Pages that stay open compare this number to see whether their list is old."""

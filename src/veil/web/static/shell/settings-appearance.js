@@ -18,7 +18,7 @@ function pictures() {
 
 function controls() {
   const keys = [['Arrow keys', 'Move'], ['Enter', 'Open or press'], ['Escape', 'Back'], ['/', 'Search'], ['[ and ]', 'Previous or next page'], ['+ and −', 'Scroll or zoom'],
-    ['S, I, B, F, M', 'In the viewer: save, details, blur, full screen, sound'], ['Space', 'In the viewer: play or pause']];
+    ['S, I, B, C, F, M', 'In the viewer: save, details, blur, subtitles, full screen, sound'], ['Space', 'In the viewer: play or pause']];
   return section('Controls', 'gamepad-2',
     choiceField({ label: 'On-screen keyboard', options: [['auto', 'With a gamepad'], ['always', 'Always'], ['never', 'Never']], value: prefs.keyboard, onChange: keyboard => setPrefs({ keyboard }) }),
     h('p', { class: 'soft' }, 'Connect a gamepad and press any button. The bottom of the page then shows what each button does.'),

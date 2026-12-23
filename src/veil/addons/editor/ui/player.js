@@ -19,17 +19,18 @@ const PAUSE = 120;
 const EARLY = 0.015;
 
 /**
+ * ``subtitles`` lie over the video while it is watched.
  * ``moved`` learns where the player is, ``played`` whether it plays.
  * @param {import('../../../web/static/shell/host.js').Host} host
- * @param {{ source: (ref: string) => Source | undefined, moved: (spot: Spot) => void, played: (on: boolean) => void, cropped: (frame: import('./edits.js').Frame) => void }} options
+ * @param {{ source: (ref: string) => Source | undefined, moved: (spot: Spot) => void, played: (on: boolean) => void, subtitles: ReturnType<import('../../../web/static/shell/host.js').Host['createSubtitles']>, cropped: (frame: import('./edits.js').Frame) => void }} options
  */
-export function createPlayer(host, { source, moved, played, cropped }) {
+export function createPlayer(host, { source, moved, played, subtitles, cropped }) {
   const { h, icon } = host;
   const video = h('video', { class: 'private', playsInline: true, preload: 'auto', disableRemotePlayback: true, tabIndex: -1, 'aria-hidden': 'true' });
   const canvas = h('canvas', { class: 'private', hidden: true, width: 1, height: 1 });
   const plane = h('div', { class: 'ed-plane' }, video, canvas);
   const cell = h('div', { class: 'ed-cell' }, plane);
-  const screen = h('div', { class: 'ed-screen' }, cell);
+  const screen = h('div', { class: 'ed-screen' }, cell, subtitles.element);
   const badge = h('p', { class: 'ed-badge', hidden: true }, 'Before');
   const note = h('p', { class: 'ed-note small', hidden: true }, 'This browser cannot play this video, so you see single pictures. The result will be fine.');
   const status = h('div', { class: 'ed-status', role: 'status' });
@@ -145,6 +146,7 @@ export function createPlayer(host, { source, moved, played, cropped }) {
       loaded = now.ref;
       host.fill(status, icon('loader-circle', 'spinner'));
       video.src = host.url('films/media', { file: now.ref });
+      void subtitles.open(video, now.ref);
     }
     place();
     sound();
@@ -200,6 +202,7 @@ export function createPlayer(host, { source, moved, played, cropped }) {
     if (!loaded) return; // The page let go of it.
     strange.add(loaded);
     loaded = '';
+    subtitles.close();
     pause();
     video.removeAttribute('src');
     host.fill(status);
@@ -221,6 +224,6 @@ export function createPlayer(host, { source, moved, played, cropped }) {
       draw();
     },
     /** Let go of the video, so that nothing is loaded any more. */
-    close: () => { pause(); loaded = ''; video.removeAttribute('src'); video.load(); host.fill(status); },
+    close: () => { pause(); loaded = ''; subtitles.close(); video.removeAttribute('src'); video.load(); host.fill(status); },
   };
 }

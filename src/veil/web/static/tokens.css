@@ -36,6 +36,11 @@
     --stage-text: #f2f6f5;
     --stage-soft: #b7c4c1;
     --stage-hover: rgb(255 255 255 / 16%);
+    --subtitle-white: #ffffff;
+    --subtitle-yellow: #ffe45c;
+    --subtitle-green: #7df09a;
+    --subtitle-cyan: #86e3ff;
+    --subtitle-shade: #000000;
     --paper-dark: #1b1e1d;
     --paper-sepia: #efe4cd;
     --paper-light: #ffffff;

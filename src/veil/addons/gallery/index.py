@@ -237,6 +237,10 @@ class MediaIndex:
         info = path.stat()
         return path, f"{path}\0{info.st_size}\0{info.st_mtime_ns}", mime
 
+    def root_of(self, media_id: str) -> Path | None:
+        rows = self._database.read("SELECT folder FROM gallery_media WHERE id = ?", int(media_id))
+        return self.folders().get(rows[0]["folder"]) if rows else None
+
     def resolve(self, folder: int, relative: str) -> Path | None:
         """Find a file again for a job that may run later."""
         root = self.folders().get(folder)

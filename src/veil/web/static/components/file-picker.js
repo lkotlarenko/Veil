@@ -13,7 +13,7 @@ import { sizeText } from './job-card.js';
 export const MAX_FILES = 100;
 const PAGE = 60;
 /** @type {Record<string, string>} */
-export const KIND_ICONS = { image: 'image', video: 'film', audio: 'file-music', text: 'file-text', deck: 'layers', book: 'book-open', backup: 'file-archive', extension: 'puzzle' };
+export const KIND_ICONS = { image: 'image', video: 'film', audio: 'file-music', text: 'file-text', deck: 'layers', book: 'book-open', backup: 'file-archive', extension: 'puzzle', subtitle: 'captions' };
 
 /** @param {InputFile} file */
 export function thumbnail(file) {
@@ -89,9 +89,10 @@ async function sourcesOf(kinds) {
 /**
  * Choose a single file, of this device or of an addon. One of this device is not sent anywhere.
  * @param {string[]} kinds
+ * @param {string} [note] what happens to a file of this device
  * @returns {Promise<File | InputFile | null>}
  */
-export async function pickOne(kinds) {
+export async function pickOne(kinds, note = 'It is only read here and not sent to Veil.') {
   const sources = await sourcesOf(kinds);
   /** @type {{ id: string, name: string } | null} */
   let from = null;
@@ -101,14 +102,14 @@ export async function pickOne(kinds) {
   const row = (/** @type {string} */ name, /** @type {string} */ text, /** @type {string} */ sign, /** @type {() => void} */ choose, first = false) => h('button', { type: 'button', class: 'folder', data: first ? { first: '' } : {}, on: { click: choose } },
     icon(sign), h('span', { class: 'stack stack-none' }, h('strong', {}, name), h('span', { class: 'soft small' }, text)));
   const dialog = openDialog({ title: 'Open a file', content: [h('div', { class: 'folder-list short' },
-    row('From this device', 'It is only read here and not sent to Veil.', 'folder-open', () => input.click(), true),
+    row('From this device', note, 'folder-open', () => input.click(), true),
     sources.map(source => row(`From ${source.name}`, 'Choose one of the files there.', 'inbox', () => { from = source; dialog.close(); }))), input] });
   await dialog.closed;
   if (from) return (await pickFiles({ source: from, kinds, room: 1 }))[0] || null;
   return own;
 }
 
-const ENDINGS = { image: '.jpg,.jpeg,.png,.webp,.bmp,.avif,.heic,.heif', video: '.mp4,.m4v,.mov,.mkv,.webm,.avi', audio: '.mp3,.m4a,.aac,.flac,.wav,.ogg,.opus', text: '.txt,.md,.csv,.json,.log', deck: '.apkg,.colpkg', book: '.cbz,.pdf', backup: '.aib' };
+const ENDINGS = { image: '.jpg,.jpeg,.png,.webp,.bmp,.avif,.heic,.heif', video: '.mp4,.m4v,.mov,.mkv,.webm,.avi', audio: '.mp3,.m4a,.aac,.flac,.wav,.ogg,.opus', text: '.txt,.md,.csv,.json,.log', deck: '.apkg,.colpkg', book: '.cbz,.pdf', backup: '.aib', subtitle: '.srt,.vtt,.ass,.ssa' };
 
 /** @param {string[]} kinds */
 const accepted = kinds => /** @type {(keyof typeof ENDINGS)[]} */ (kinds).map(kind => ENDINGS[kind]).join(',');

@@ -830,6 +830,8 @@ def test_veil_can_be_used_with_a_gamepad_alone(chromium: Any, filled: Applicatio
         pad.press("DOWN")
         assert pad.focused() == "Play or pause"
         pad.press("RIGHT")
+        assert pad.focused() == "Subtitles"
+        pad.press("RIGHT")
         assert pad.focused() == "Position"
         pad.press("UP", "Y")
         expect(page.locator(".stage-panel")).to_be_visible()

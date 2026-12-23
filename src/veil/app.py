@@ -37,6 +37,7 @@ from veil.core.picker import FolderPicker
 from veil.core.settings import Setting, Settings
 from veil.core.start_options import DEFAULT_PORT, StartOptions, check_port
 from veil.core.startup import BackgroundService
+from veil.core.subtitles import Subtitles
 from veil.core.themes import Themes
 from veil.core.updates import Updates
 from veil.core.versions import Versions
@@ -235,6 +236,7 @@ class Application:
                 addons, self.database, self.secrets, self.jobs, outbound, self.picker, self.binaries,
                 self.events, folders.files,
             )  # fmt: skip
+            self.subtitles = Subtitles(self.addons.inputs)
             self.notes = before.import_into(self)
         except BaseException:
             self.database.close()

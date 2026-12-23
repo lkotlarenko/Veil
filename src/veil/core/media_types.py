@@ -52,9 +52,11 @@ DECKS = (".apkg", ".colpkg")
 # Comics and books. A plain .zip can be anything, so only folders of comics are searched for those.
 BOOKS = (".cbz", ".pdf")
 BACKUPS = (".aib",)
+# What is said in a video. A page only gets plain text from these, see core/subtitles.py.
+SUBTITLES = (".srt", ".vtt", ".ass", ".ssa")
 # Programs for an addon that only runs them locked in.
 EXTENSION_FILES = (".aix",)
-FILE_KINDS = (*KINDS, "text", "deck", "book", "backup", "extension")
+FILE_KINDS = (*KINDS, "text", "deck", "book", "backup", "extension", "subtitle")
 _OTHER_NAMES = {
     "image/jpg": "image/jpeg",
     "image/pjpeg": "image/jpeg",
@@ -125,6 +127,8 @@ def kind_of(name: str) -> str | None:
         return "backup"
     if ending in EXTENSION_FILES:
         return "extension"
+    if ending in SUBTITLES:
+        return "subtitle"
     mime = local_type(name)
     return mime.partition("/")[0] if mime else None
 

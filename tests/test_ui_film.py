@@ -296,6 +296,30 @@ def test_nothing_but_a_gamepad(open_page: OpenPage, clips: Path) -> None:
     expect(page.get_by_role("heading", name="Finished")).to_be_visible(timeout=40_000)
 
 
+def test_subtitles_help_to_find_the_place(open_page: OpenPage, clips: Path) -> None:
+    (clips / "clip one.srt").write_text("1\n00:00:01,000 --> 00:00:02,000\nHere <b>it</b> is\n")
+    page = open_page("#/gallery")
+    from_gallery(page, "clip one")
+    ready(page)
+    shown = page.locator(".ed-screen .subtitles")
+    expect(shown).to_be_hidden()
+    go_to(page, 1.5, 6)
+    expect(shown).to_have_text("Here it is")
+    go_to(page, 3, 6)
+    expect(shown).to_be_hidden()
+    go_to(page, 1.5, 6)
+    page.get_by_role("button", name="Subtitles", exact=True).click()
+    dialog = page.get_by_role("dialog", name="Subtitles")
+    expect(dialog.get_by_text("The finished video does not contain them.")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    dialog.get_by_role("button", name="Off").click()
+    expect(shown).to_be_hidden()
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("button", name="Subtitles", exact=True)).to_have_attribute(
+        "aria-pressed", "false"
+    )
+
+
 def test_the_rules_for_parts(open_page: OpenPage) -> None:
     page = open_page("#/editor")
     result = page.evaluate("""async () => {

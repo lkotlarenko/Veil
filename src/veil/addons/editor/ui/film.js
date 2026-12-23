@@ -104,8 +104,24 @@ export function createFilm(host, { started, add, lost }) {
 
   // --- Parts of the page ---
 
+  const subtitles = host.createSubtitles({ changed: () => { captions.setAttribute('aria-pressed', String(subtitles.isOn())); drawSubtitles(); } });
+  /** @type {ReturnType<typeof host.openDialog> | null} */
+  let subtitlesOpen = null;
+  const drawSubtitles = () => {
+    if (!subtitlesOpen) return;
+    const items = [...subtitlesOpen.body.querySelectorAll('button, input')];
+    const place = items.findIndex(item => item === document.activeElement);
+    host.fill(subtitlesOpen.body, h('p', { class: 'soft small' }, 'Only for watching here. The finished video does not contain them.'), ...subtitles.controls());
+    if (place >= 0) { const now = [...subtitlesOpen.body.querySelectorAll('button, input')]; /** @type {HTMLElement} */ (now[Math.min(place, now.length - 1)]).focus(); }
+  };
+  const captions = button({ label: 'Subtitles', icon: 'captions', iconOnly: true, pressed: false, onClick: async () => {
+    subtitlesOpen = host.openDialog({ title: 'Subtitles', content: [] });
+    drawSubtitles();
+    await subtitlesOpen.closed;
+    subtitlesOpen = null;
+  } });
   const player = createPlayer(host, {
-    source, moved: next => { const other = next.index !== spot.index; spot = next; if (other) { update(); timeline.reveal(spot.index); } else { timeline.move(spot.at); showTime(); } if (!player.playing()) update(); },
+    source, subtitles, moved: next => { const other = next.index !== spot.index; spot = next; if (other) { update(); timeline.reveal(spot.index); } else { timeline.move(spot.at); showTime(); } if (!player.playing()) update(); },
     played: on => { play.firstChild?.replaceWith(host.icon(on ? 'pause' : 'play', 'icon-filled')); play.setAttribute('aria-label', on ? 'Pause' : 'Play'); play.title = on ? 'Pause' : 'Play'; },
     cropped: frame => set(cuts.restyle(parts(), spot.index, everything(), () => ({ crop: same(frame, [0, 0, 1, 1]) ? null : frame })), `crop ${part().id}`),
   });
@@ -133,7 +149,7 @@ export function createFilm(host, { started, add, lost }) {
   const tabs = SECTIONS.map(([id, text, symbol]) => h('button', { type: 'button', 'aria-pressed': 'false', data: { section: id }, on: { click: () => openSection(id) } }, host.icon(symbol), text));
   const tabRow = h('div', { class: 'choice ed-tabs', role: 'group', 'aria-label': 'Tools' }, tabs);
   const panel = h('div', { class: 'ed-panel stack fill' }, tabRow, scope.element, Object.values(sections).map(item => item.element));
-  const view = h('div', { class: 'ed-view' }, h('div', { class: 'ed-frame-area' }, player.element, h('div', { class: 'ed-bar', role: 'group', 'aria-label': 'Video' }, play, undo, redo, compare, time), timeline.bar), timeline.row);
+  const view = h('div', { class: 'ed-view' }, h('div', { class: 'ed-frame-area' }, player.element, h('div', { class: 'ed-bar', role: 'group', 'aria-label': 'Video' }, play, captions, undo, redo, compare, time), timeline.bar), timeline.row);
   const element = h('div', { class: 'ed-work ed-film', hidden: true }, view, panel);
 
   // --- Showing ---

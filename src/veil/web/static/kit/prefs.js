@@ -23,6 +23,12 @@ const DEFAULTS = {
   muted: false,
   loop: true,
   slideSeconds: 5,
+  subtitles: true,
+  subtitleSize: 100,
+  subtitleColour: 'white',
+  subtitleBox: 60,
+  subtitleOutline: true,
+  subtitlePlace: 6,
   guideSeen: false,
 };
 

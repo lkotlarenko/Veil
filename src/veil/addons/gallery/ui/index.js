@@ -231,7 +231,7 @@ export default function start(host) {
         const item = files.item(position);
         if (!item) return { name: 'This file no longer exists', sources: [], saved: false };
         const { name, url, kind, saved } = item;
-        return { name, sources: [{ url, kind }], saved, download: item.download_url };
+        return { name, sources: [{ url, kind }], ref: `${host.addon.id}:${item.id}`, saved, download: item.download_url };
       },
       need: position => files.need(position - 1, position),
       save: async position => { await toggleSaved(position); },

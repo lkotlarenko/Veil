@@ -38,7 +38,7 @@
   .ed-surface:focus, .ed-corner:focus { outline-offset: calc(var(--focus-width) * -1); }
 
   /* A video, with what is cut away hidden by its frame. */
-  .ed-screen { position: relative; display: grid; place-items: center; overflow: hidden; }
+  .ed-screen { position: relative; display: grid; place-items: center; overflow: hidden; container-type: size; }
   .ed-cell, .ed-plane { position: relative; }
   .ed-cell { overflow: hidden; }
   .ed-plane { position: absolute; }

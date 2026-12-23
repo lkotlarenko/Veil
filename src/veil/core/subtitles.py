@@ -1,0 +1,210 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Subtitles for videos. A page never gets the file, only times and plain text.
+
+Everything else that such a file can contain, such as styles, tags, links and drawings, is left out here.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import html
+import os
+import re
+import unicodedata
+from collections.abc import Iterator
+from dataclasses import dataclass
+from itertools import islice
+from pathlib import Path, PurePath
+from typing import Any
+
+from veil.core.errors import Problem
+from veil.core.inputs import InputFiles
+from veil.core.media_types import SUBTITLES
+from veil.security.paths import open_regular, resolve_inside
+
+MAX_SIZE = 8 * 1024 * 1024
+MAX_CUES = 20_000
+MAX_TEXT = 1000
+MAX_LINES = 8
+MAX_TIME = 100 * 3600 * 1000
+MAX_TRACKS = 50
+MAX_NEIGHBOURS = 200_000  # Files in one folder that are looked at.
+MAX_LABEL = 60
+
+_TIME = r"(?:(\d{1,3}):)?(\d{1,2}):(\d{1,2})[.,:](\d{1,3})"
+_TIMES = re.compile(rf"^[ \t]*{_TIME}[ \t]*-->[ \t]*{_TIME}(?![\d:])(.{{0,200}})")
+_ASS_TIME = re.compile(rf"^[ \t]*{_TIME}[ \t]*$")
+# Only what looks like a tag. "a < b" and "<3" stay.
+_TAG = re.compile(r"</?[A-Za-z][^<>]{0,300}>|<\d[\d:.]{0,20}>|</>")
+_CODES = re.compile(r"\{[^{}]{0,2000}\}")
+_SRT_CODES = re.compile(r"\{\\[^{}]{0,300}\}")
+_AT_TOP = re.compile(r"\\an?(?:[789])(?!\d)")
+_DRAWING = re.compile(r"\\p[1-9]")
+_LINE_AT_TOP = re.compile(r"(?:^|[ \t])line:(?:[0-4]|[0-3]?\d(?:\.\d{1,3})?%)(?=$|[ \t,])")
+
+
+@dataclass(frozen=True)
+class Cue:
+    """What is shown from one time to another, in thousandths of a second."""
+
+    start: int
+    end: int
+    text: str
+    top: bool = False
+
+
+def decode(data: bytes) -> str:
+    """Old subtitle files do not say how their letters are stored."""
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return data.decode("utf-16", "replace")
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode("cp1252", "replace")
+
+
+def _time(parts: tuple[str | None, ...]) -> int:
+    hours, minutes, seconds, rest = (part or "0" for part in parts)
+    return (int(hours) * 3600 + int(minutes) * 60 + int(seconds)) * 1000 + int(rest.ljust(3, "0"))
+
+
+def _plain(text: str) -> str:
+    """Keep only what people can read."""
+    lines = []
+    for line in text[: MAX_TEXT * 4].split("\n"):
+        kept = "".join(
+            " " if letter in "\t\u00a0" else letter
+            for letter in line
+            if letter in "\t\u00a0"
+            or unicodedata.category(letter) not in {"Cc", "Cs", "Co", "Cn", "Zl", "Zp"}
+        ).strip()
+        if kept:
+            lines.append(kept)
+    return "\n".join(lines[:MAX_LINES])[:MAX_TEXT].strip()
+
+
+def _blocks(lines: list[str]) -> Iterator[Cue]:
+    """Read SubRip and WebVTT. Blocks without a time, such as styles and notes, are skipped."""
+    position = 0
+    while position < len(lines):
+        found = _TIMES.match(lines[position])
+        position += 1
+        if found is None:
+            continue
+        texts = []
+        while position < len(lines) and lines[position].strip() and not _TIMES.match(lines[position]):
+            texts.append(lines[position][: MAX_TEXT * 4])
+            position += 1
+        if position < len(lines) and _TIMES.match(lines[position]) and texts and texts[-1].strip().isdigit():
+            texts.pop()  # The number of the next one, without an empty line before it.
+        text = "\n".join(texts[: MAX_LINES * 2])
+        top = bool(_LINE_AT_TOP.search(found[9])) or any(
+            _AT_TOP.search(code) for code in _SRT_CODES.findall(text)
+        )
+        text = html.unescape(_TAG.sub("", _SRT_CODES.sub("", text)))
+        yield Cue(_time(found.groups()[:4]), _time(found.groups()[4:8]), text, top)
+
+
+def _events(lines: list[str]) -> Iterator[Cue]:
+    """Read (Advanced) SubStation Alpha."""
+    columns: list[str] = []
+    inside = False
+    for line in lines:
+        head, _, rest = line.partition(":")
+        head = head.strip().casefold()
+        if line.lstrip().startswith("["):
+            inside = line.strip().casefold() == "[events]"
+        elif inside and head == "format":
+            columns = [name.strip().casefold() for name in rest.split(",")[:50]]
+        elif inside and head == "dialogue" and {"start", "end", "text"} <= set(columns):
+            values = dict(zip(columns, rest.split(",", len(columns) - 1), strict=False))
+            start, end = (_ASS_TIME.match(values.get(name, "")) for name in ("start", "end"))
+            text = values.get("text", "")[: MAX_TEXT * 8]
+            codes = _CODES.findall(text)
+            if start is None or end is None or any(_DRAWING.search(code) for code in codes):
+                continue
+            top = any(_AT_TOP.search(code) for code in codes)
+            text = re.sub(r"\\[Nn]", "\n", _CODES.sub("", text)).replace("\\h", " ")
+            yield Cue(_time(start.groups()), _time(end.groups()), text, top)
+
+
+def parse(data: bytes, ending: str) -> list[Cue]:
+    """Return the subtitles of a file in their order."""
+    if len(data) > MAX_SIZE:
+        raise Problem(f"A subtitle file can have up to {MAX_SIZE // 1024**2} MB.")
+    lines = re.split(r"\r\n|\r|\n", decode(data))
+    found = _events(lines) if ending.lower() in {".ass", ".ssa"} else _blocks(lines)
+    cues = []
+    for cue in found:
+        text = _plain(cue.text)
+        if text and 0 <= cue.start < cue.end <= MAX_TIME:
+            cues.append(Cue(cue.start, cue.end, text, cue.top))
+            if len(cues) > MAX_CUES:
+                raise Problem("There are too many subtitles in this file.")
+    if not cues:
+        raise Problem("Veil found no subtitles in this file.")
+    return sorted(cues, key=lambda cue: cue.start)
+
+
+def neighbours(video: Path, root: Path) -> dict[str, tuple[Path, str]]:
+    """Return the subtitle files next to a video, such as ``clip.en.srt`` for ``clip.mp4``.
+
+    Each gets an id that says nothing about its place, and the part of its name that tells it apart.
+    """
+    stem = video.stem.casefold()
+    found: dict[str, tuple[Path, str]] = {}
+    try:
+        folder = video.parent.relative_to(root.resolve(strict=True))
+        with os.scandir(video.parent) as entries:
+            names = [
+                entry.name
+                for entry in islice(entries, MAX_NEIGHBOURS)
+                if PurePath(entry.name).suffix.lower() in SUBTITLES and entry.is_file(follow_symlinks=False)
+            ]
+    except (OSError, ValueError, RuntimeError):
+        return {}
+    for name in sorted(names, key=lambda name: (len(name), name)):
+        own = PurePath(name).stem
+        if own.casefold() != stem and not own.casefold().startswith(f"{stem}."):
+            continue
+        path = resolve_inside(root, (folder / name).as_posix())
+        if path is not None and len(found) < MAX_TRACKS:
+            key = hashlib.sha256(os.fsencode(name)).hexdigest()[:16]
+            found[key] = path, _plain(own[len(video.stem) + 1 :])[:MAX_LABEL]
+    return found
+
+
+class Subtitles:
+    """Finds and reads the subtitles of files that the user can open."""
+
+    def __init__(self, inputs: InputFiles) -> None:
+        self._inputs = inputs
+
+    def tracks(self, ref: str) -> list[dict[str, str]]:
+        file = self._inputs.open(ref)
+        if file.kind != "video" or file.root is None:
+            return []
+        return [
+            {"id": key, "label": label, "type": path.suffix[1:].upper()}
+            for key, (path, label) in neighbours(file.path, file.root).items()
+        ]
+
+    def cues(self, ref: str, track: str = "") -> list[list[Any]]:
+        """Return the content of a subtitle file, or of a track that belongs to a video."""
+        file = self._inputs.open(ref)
+        path, ending = file.path, PurePath(file.name).suffix
+        if track:
+            found = neighbours(file.path, file.root).get(track) if file.root is not None else None
+            if found is None:
+                raise Problem("These subtitles are not there any more.", status=404)
+            path, ending = found[0], found[0].suffix
+        elif file.kind != "subtitle":
+            raise Problem(f"“{file.name}” is not a subtitle file.")
+        try:
+            stream, _info = open_regular(path)
+            with stream:
+                data = stream.read(MAX_SIZE + 1)
+        except OSError as exc:
+            raise Problem("These subtitles are not there any more.", status=404) from exc
+        return [[cue.start, cue.end, cue.text, int(cue.top)] for cue in parse(data, ending)]

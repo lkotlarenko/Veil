@@ -285,7 +285,8 @@ def test_drop_works_with_a_gamepad(open_page: OpenPage, store: DropStore) -> Non
     pad.type("beach")
     pad.press("START")
     expect(page.locator(".drop-files > li")).to_have_count(1)
-    pad.go_to("Use beach.png", ("DOWN",))
+    pad.go_to("Open beach.png", ("DOWN",))
+    pad.go_to("Use beach.png", ("RIGHT",))
     pad.go_to("Download beach.png", ("RIGHT",))
     with page.expect_download() as download:
         pad.press("A")
