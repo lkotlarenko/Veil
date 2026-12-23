@@ -56,7 +56,7 @@
   .fo-stage:is([data-paper="sepia"], [data-paper="light"]) :is(.fo-between, .fo-page) { color: var(--paper-ink); }
   .fo-note { display: grid; justify-items: center; gap: var(--space-3); width: min(24rem, 100vw - var(--space-6)); margin: var(--space-5); padding: var(--space-5); border-radius: var(--radius-2); background: var(--surface-raised); color: var(--text); text-align: center; }
   .fo-scrubber { display: flex; align-items: center; gap: var(--space-1); width: 100%; max-width: 60rem; margin-inline: auto; }
-  .fo-scrubber .range { accent-color: var(--stage-text); }
+  .fo-scrubber .range { --filled: var(--stage-text); --empty: var(--stage-soft); }
   .fo-scrubber[dir="rtl"] > .button .icon { transform: scaleX(-1); }
   .fo-position { flex: none; min-width: var(--space-7); font-variant-numeric: tabular-nums; text-align: center; direction: ltr; }
   .fo-stage .stage-panel .fo-chapters { justify-self: stretch; }

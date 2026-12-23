@@ -22,7 +22,7 @@ export default function start(host) {
     options: changed => {
       let preset = 'balanced';
       let size = '25';
-      const other = textField({ label: 'Size in MB', type: 'number', inputMode: 'numeric', min: 1, max: 4000, value: '10', on: { input: () => changed() } });
+      const other = textField({ label: 'Size in MB', type: 'number', steps: true, inputMode: 'numeric', min: 1, max: 4000, value: '10', on: { input: () => changed() } });
       other.element.hidden = true;
       const sizes = h('div', { class: 'stack fill', hidden: true }, choiceField({ label: 'Largest size of each file', options: SIZES, value: size, onChange: value => { size = value; other.element.hidden = !!value; changed(); } }), other.element);
       return {

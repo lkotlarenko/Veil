@@ -19,14 +19,22 @@ function helpText(help) {
   return { id, note: help ? h('span', { class: 'soft small', id: `${id}-help` }, help) : null };
 }
 
+/** @param {HTMLInputElement} input @param {string} about @param {1 | -1} way */
+function stepButton(input, about, way) {
+  return button({ label: way > 0 ? 'More' : 'Less', about, icon: way > 0 ? 'plus' : 'minus', iconOnly: true, disabled: input.disabled, onClick: () => {
+    if (way > 0) input.stepUp(); else input.stepDown();
+    for (const kind of ['input', 'change']) input.dispatchEvent(new Event(kind, { bubbles: true }));
+  } });
+}
+
 /**
- * A text field with its label.
- * @param {{ label: string, help?: string, first?: boolean, multiline?: boolean } & Record<string, any>} options
+ * A text field with its label. ``steps`` adds buttons for less and more to a number.
+ * @param {{ label: string, help?: string, first?: boolean, multiline?: boolean, steps?: boolean } & Record<string, any>} options
  */
-export function textField({ label, help, first, multiline, ...options }) {
+export function textField({ label, help, first, multiline, steps, ...options }) {
   const { id, note } = helpText(help);
   const input = h(multiline ? 'textarea' : 'input', { class: 'input', id, 'aria-describedby': note && `${id}-help`, autocomplete: 'off', spellcheck: false, autocapitalize: 'none', data: first ? { first: '' } : {}, ...options });
-  return { input, element: h('div', { class: 'field' }, h('label', { class: 'label', htmlFor: id }, label), input, note) };
+  return { input, element: h('div', { class: 'field' }, h('label', { class: 'label', htmlFor: id }, label), steps && input instanceof HTMLInputElement ? h('div', { class: 'steps' }, input, stepButton(input, label, -1), stepButton(input, label, 1)) : input, note) };
 }
 
 /**
@@ -80,7 +88,7 @@ function foldersField({ label, help, maximum }, value) {
 /** A number with buttons for the usual values. @param {Setting} setting @param {number} value */
 function presetNumber({ label, help, minimum, maximum, presets, unit }, value) {
   let chosen = presets.includes(value) ? String(value) : '';
-  const other = textField({ label: `${label} in ${unit}`, help: `From ${minimum} to ${maximum.toLocaleString()}.`, type: 'number', inputMode: 'numeric', min: minimum, max: maximum, value });
+  const other = textField({ label: `${label} in ${unit}`, help: `From ${minimum} to ${maximum.toLocaleString()}.`, type: 'number', inputMode: 'numeric', steps: true, min: minimum, max: maximum, value });
   other.element.hidden = !!chosen;
   const { id, note } = helpText(help);
   const choice = choiceField({ label, options: [...presets.map(preset => /** @type {[string, string]} */ ([String(preset), `${preset} ${unit}`])), ['', 'Other']], value: chosen, onChange: next => { chosen = next; other.element.hidden = !!next; } });
@@ -111,7 +119,7 @@ function field(setting, value) {
   const { input, element } = textField({
     label, help,
     type: { number: 'number', secret: 'password' }[/** @type {string} */ (setting.kind)] || 'text',
-    ...(setting.kind === 'number' ? { min: setting.minimum, max: setting.maximum, inputMode: 'numeric' } : {}),
+    ...(setting.kind === 'number' ? { min: setting.minimum, max: setting.maximum, inputMode: 'numeric', steps: true } : {}),
     placeholder: setting.kind === 'secret' && value ? 'Saved. Enter a new value to change it.' : '',
     value: setting.kind === 'secret' ? '' : value ?? '',
   });

@@ -12,14 +12,16 @@
 - **Scan**: photograph a letter, a receipt or a page of a book with your phone. Veil finds the paper, makes it straight, removes the shadows,
   and shows the page on every device at once. Correct the corners later on the computer, choose colour, grey or black and white, put pages in order,
   and make a PDF. Everything happens on your own devices. Scan also works in the [demo](https://lkotlarenko.github.io/Veil/).
-
 - **Your own navigation bar**, in **Settings** under **Appearance**: choose which tools are in it and put them in order, or let the ones that you
   use most come first and pin your favourites. It is the same on all your devices. On a phone, the bar shows as many tools as fit with
   their whole name, and **More** leads to all others. On a large screen, **Home** and **Settings** always stay in place.
+- **Controls that belong together:** scrollbars, boxes to tick, sliders, lists, switches and progress bars now have the colours of your theme, also
+  a theme of your own. Numbers have large buttons for less and more. On a gamepad, left and right change a list or a number.
 
 ### For people who write addons
 - Files can be limited by their ending, lists can be put in order by dragging or with buttons, and there is a safe view for Markdown, a way to
   copy and to save texts, and a helper that keeps a page up to date. Addons made for earlier versions work as before.
+- Scrollbars and all usual controls match the theme by themselves, also in the frame of an addon by others.
 
 ## 1.0.0 — Ready for everybody
 

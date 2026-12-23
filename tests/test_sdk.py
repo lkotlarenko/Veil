@@ -86,7 +86,7 @@ def test_the_tokens_in_the_guide_exist() -> None:
     tokens = set(re.findall(r"(--[a-z0-9-]+):", (STATIC / "tokens.css").read_text(encoding="utf-8")))
     used = set(re.findall(r"(?<![\w-])(--[a-z][a-z0-9-]*[a-z0-9])", "".join(re.findall(r"`[^`\n]*`|```css.*?```", GUIDE, re.DOTALL))))  # fmt: skip
     assert len(used) > 25 and used - tokens == set()
-    styles = (STATIC / "base.css").read_text(encoding="utf-8")
+    styles = "".join((STATIC / name).read_text(encoding="utf-8") for name in ("base.css", "kit/controls.css"))
     paragraph = GUIDE[GUIDE.index("Useful classes are") :].split("\n\n")[0]
     for name in re.findall(r"`([a-z]+)`", paragraph):
         assert f".{name}" in styles, name

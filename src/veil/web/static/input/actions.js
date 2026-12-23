@@ -24,6 +24,17 @@ export function isTextField(element) {
   return element instanceof HTMLTextAreaElement || (element instanceof HTMLInputElement && !NOT_TEXT.has(element.type));
 }
 
+const OWN_ARROWS = 'select, input:is([type="number"], [type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"], [type="radio"])';
+
+/** A gamepad cannot open the list of a browser, so it goes from one choice to the next. @param {HTMLSelectElement} select @param {1 | -1} step */
+function nextChoice(select, step) {
+  const choices = [...select.options].filter(option => !option.disabled);
+  if (select.disabled || !choices.length) return;
+  const at = choices.indexOf(select.options[select.selectedIndex]);
+  select.value = choices[(at + step + choices.length) % choices.length].value;
+  for (const kind of ['input', 'change']) select.dispatchEvent(new Event(kind, { bubbles: true }));
+}
+
 /** @type {(field: HTMLInputElement | HTMLTextAreaElement) => void} */
 let openKeyboard = () => {};
 /** ``edge`` learns that there is nothing more in a direction. @type {{ switchTab: (step: number) => void, menu: () => void, back: () => void, edge?: (direction: import('./focus.js').Direction) => void }} */
@@ -76,6 +87,7 @@ function usual(action, target, y) {
         target.dispatchEvent(new Event('change', { bubbles: true }));
         break;
       }
+      if (target instanceof HTMLSelectElement && !target.multiple) { nextChoice(target, action === 'left' ? -1 : 1); break; }
       if (!moveFocus(action) && currentScope() === document.body) page.edge?.(action);
       break;
     case 'up':
@@ -84,6 +96,7 @@ function usual(action, target, y) {
       break;
     case 'confirm':
       if (isTextField(target)) openKeyboard(target);
+      else if (target instanceof HTMLSelectElement && !target.multiple) nextChoice(target, 1);
       else if (target instanceof HTMLElement && target !== currentScope()) target.click();
       break;
     case 'back':
@@ -147,6 +160,8 @@ export function startKeyboardAndPointer() {
     }
     const action = KEYS[event.key];
     if (!action) return;
+    // The browser changes these with the arrows, up and down as well.
+    if (event.key.startsWith('Arrow') && target instanceof Element && target.matches(OWN_ARROWS)) return;
     if (typing && (target instanceof HTMLTextAreaElement || !['up', 'down'].includes(action))) return;
     if (target instanceof HTMLInputElement && target.type === 'range' && ['left', 'right'].includes(action)) return;
     event.preventDefault();

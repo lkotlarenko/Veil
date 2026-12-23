@@ -269,7 +269,11 @@ These pairs always have enough contrast, in every theme: `--text` and `--text-so
 `--on-danger` on `--danger`, and `--accent` on the surfaces.
 
 Often no style is needed at all. Useful classes are `stack` (below each other), `row` (side by side), `fill` (children as wide as the page), `tool`
-(a centred page), `card`, `grow`, `cut` (one line, cut off with dots), `soft`, `small`, `list`, `chips` and `progress`.
+(a centred page), `card`, `grow`, `cut` (one line, cut off with dots), `soft`, `small`, `list` and `chips`.
+
+Checkboxes, sliders, lists to choose from, date and number fields, bars for progress and scrollbars match every theme by themselves. Use the usual
+HTML elements for them and give them no colours of your own. `textField({ type: 'number', steps: true })` also gets buttons for less and more.
+On a gamepad, left and right change a `<select>`, a slider and a number.
 
 Pages have to work from 320 pixels upwards, and with text of 150 %. People can choose that, just like high contrast and less motion, and your page gets
 these choices by itself:

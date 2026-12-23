@@ -79,35 +79,6 @@
   .search > .icon { position: absolute; inset-block: 0; inset-inline-start: var(--space-3); margin: auto; color: var(--text-soft); pointer-events: none; }
   .search > .input { padding-inline-start: calc(var(--icon) + var(--space-5)); }
 
-  .switch { display: flex; align-items: center; gap: var(--space-4); width: 100%; min-height: var(--tap); cursor: pointer; }
-  .switch > .text { display: grid; flex: 1 1 0; min-width: 0; }
-  .switch > .text > :first-child { font-weight: var(--weight-medium); }
-  .switch > input {
-    appearance: none; position: relative; flex: none; margin: 0; cursor: inherit;
-    width: calc(var(--space-7) + var(--space-1)); height: var(--space-6); border-radius: var(--radius-round);
-    border: var(--hairline) solid var(--line-strong); background: var(--surface-sunken); transition: background var(--quick);
-  }
-  .switch > input::before {
-    content: ""; position: absolute; inset-block: 0; inset-inline-start: var(--space-1); margin-block: auto;
-    width: var(--space-5); height: var(--space-5); border-radius: var(--radius-round); background: var(--line-strong);
-    transition: transform var(--quick);
-  }
-  .switch > input:checked { background: var(--accent); border-color: var(--accent); }
-  .switch > input:checked::before { background: var(--on-accent); transform: translateX(calc(var(--space-4) + var(--space-1) / 2)); }
-
-  /* A box to tick. The place to touch is larger than what is visible. */
-  .check {
-    appearance: none; position: relative; flex: none; width: var(--tap); height: var(--tap); margin: 0; cursor: pointer;
-    border-radius: var(--radius-1); background: transparent;
-  }
-  .check::before, .check::after { content: ""; position: absolute; inset: 0; margin: auto; }
-  .check::before { width: var(--space-5); height: var(--space-5); border: calc(2 * var(--hairline)) solid var(--line-strong); border-radius: var(--space-1); background: var(--surface-raised); }
-  .check::after { width: 0.4rem; height: 0.8rem; border: solid transparent; border-width: 0 0.15rem 0.15rem 0; transform: translateY(-0.1rem) rotate(45deg); }
-  .check:hover:not(:disabled)::before { border-color: var(--accent); }
-  .check:checked::before { border-color: var(--accent); background: var(--accent); }
-  .check:checked::after { border-color: var(--on-accent); }
-  .check:disabled { cursor: default; opacity: 0.6; }
-
   .folder-list { display: grid; gap: var(--space-1); min-height: 12rem; align-content: start; }
   .folder { display: flex; align-items: center; gap: var(--space-3); min-height: var(--tap); padding: var(--space-1) var(--space-3); border: 0; border-radius: var(--radius-1); background: transparent; color: var(--text); text-align: start; }
   .any-name { min-width: 0; overflow-wrap: anywhere; }
@@ -153,8 +124,6 @@
   .slider-head { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap); font-weight: var(--weight-medium); }
   .slider-head > output { font-variant-numeric: tabular-nums; color: var(--text-soft); }
   .unseen { visibility: hidden; }
-
-  .range { width: 100%; min-height: var(--tap); margin: 0; accent-color: var(--accent); cursor: pointer; }
 
   .card { padding: min(var(--space-5), 5vw); border: var(--hairline) solid var(--line); border-radius: var(--radius-2); background: var(--surface-raised); }
   .list > li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; }
@@ -204,11 +173,6 @@
   .chip:hover { background: var(--surface-hover); }
   .chip.chosen { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
   .chip.avoid { border-color: var(--danger); color: var(--danger); }
-
-  .progress { width: 100%; height: var(--space-2); appearance: none; border: 0; border-radius: var(--radius-round); overflow: hidden; background: var(--surface-sunken); }
-  .progress::-webkit-progress-bar { background: var(--surface-sunken); }
-  .progress::-webkit-progress-value { background: var(--accent); }
-  .progress::-moz-progress-bar { background: var(--accent); }
 
   .empty { display: grid; justify-items: center; gap: var(--space-3); max-width: var(--reading); margin: var(--space-7) auto; padding: var(--space-4); text-align: center; }
   .empty > h1 { font-size: var(--text-title); }

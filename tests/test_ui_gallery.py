@@ -61,7 +61,7 @@ def select(page: Any, *names: str) -> None:
 
 
 def more(page: Any, name: str) -> None:
-    press(page, "More")
+    page.get_by_role("group", name="Selected files").get_by_role("button", name="More", exact=True).click()
     dialog(page).get_by_role("button", name=name, exact=True).click()
 
 

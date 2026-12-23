@@ -597,6 +597,7 @@ The page is made of native modules in `web/static`, without a build step or fram
 | Folder | Content |
 |---|---|
 | `tokens.css`, `base.css` | Every colour and size for the two usual themes; shared components |
+| `kit/controls.css` | How scrollbars and the controls of the browser look in every theme |
 | `kit/` | Elements, requests, dialogs, forms, lists, grid, viewer. Knows no addon |
 | `components/` | Larger parts that several addons use, such as choosing files or folders, sliders, tasks and the page for tools |
 | `input/` | Touch, mouse, keyboard and gamepad, focus, on-screen keyboard |

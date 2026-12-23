@@ -14,7 +14,9 @@
   }
   :root[data-rail="wide"] .rail { width: var(--rail-wide); }
   /* In a low window only the tools scroll. The settings stay where they are. */
-  .rail-tools { flex: 1 1 0; display: grid; align-content: start; gap: var(--space-1); min-height: 0; margin: calc(var(--space-1) * -1); padding: var(--space-1); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .rail-tools { flex: 1 1 0; display: grid; align-content: start; gap: var(--space-1); min-height: 0; margin: calc(var(--space-1) * -1); padding: var(--space-1); overflow-y: auto; overscroll-behavior: contain;  }
+  .rail-tools::-webkit-scrollbar { width: var(--space-2); }
+  .rail-tools::-webkit-scrollbar-thumb { border-width: calc(2 * var(--hairline)); }
   .more { width: 100%; }
   .more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(8rem, 100%), 1fr)); gap: var(--space-2); }
   .more-item { display: grid; justify-items: center; align-content: center; gap: var(--space-1); min-height: var(--tap); padding: var(--space-3) var(--space-1); border: var(--hairline) solid var(--line); border-radius: var(--radius-1); color: var(--text); text-decoration: none; }
@@ -109,7 +111,7 @@
   .theme-dot { width: var(--space-4); height: var(--space-3); border-radius: var(--radius-round); background: var(--accent); }
   .colour { width: 100%; border-top: var(--hairline) solid var(--line); }
   .colour .row { flex-wrap: nowrap; }
-  .colour summary { display: block; }
+  .colour summary > .row { flex: 1 1 0; min-width: 0; }
   .colour strong, .colour .soft { display: block; }
   .swatch { flex: none; width: var(--tap); height: var(--space-6); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-1); background: var(--swatch); }
   .code { font-family: var(--font-mono); font-size: var(--text-code); font-weight: var(--weight-strong); letter-spacing: 0.12em; line-height: 1.1; white-space: nowrap; }

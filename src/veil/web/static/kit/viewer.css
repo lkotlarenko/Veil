@@ -34,7 +34,7 @@
   .stage .stage-bar .button[aria-pressed="true"] { background: var(--stage-hover); border-color: var(--stage-soft); }
   .stage .stage-bar :is(.button, .range):focus { outline-color: var(--stage-text); box-shadow: 0 0 0 calc(var(--focus-width) + var(--space-1)) var(--stage); }
   .stage-video { display: flex; align-items: center; gap: var(--space-2); width: 100%; max-width: 60rem; margin: 0 auto; font-size: var(--text-small); font-variant-numeric: tabular-nums; }
-  .stage-video .range { accent-color: var(--stage-text); }
+  .stage-video .range { --filled: var(--stage-text); --empty: var(--stage-soft); }
   .stage-video .volume { max-width: 7rem; }
   .viewer > .toasts { bottom: calc(var(--tap) * 3 + var(--safe-bottom)); }
   .stage-panel { position: absolute; inset: 0 0 0 auto; width: min(24rem, 100%); display: flex; flex-direction: column; background: var(--surface-raised); color: var(--text); animation: appear var(--calm) ease-out; }
