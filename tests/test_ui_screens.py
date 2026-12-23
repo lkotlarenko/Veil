@@ -135,8 +135,8 @@ def test_the_menu_of_a_small_phone_holds_the_longest_names(open_page: OpenPage, 
     expect(page.locator("main h1")).to_be_visible()
     page.evaluate("textSize => localStorage.setItem('veil.prefs', JSON.stringify({ textSize }))", size)
     page.reload()
-    settings = page.get_by_role("navigation", name="Main").get_by_role("link", name="Settings")
-    expect(settings).to_be_in_viewport(ratio=1)
+    more = page.get_by_role("navigation", name="Main").get_by_role("button", name="More")
+    expect(more).to_be_in_viewport(ratio=1)
     assert page.evaluate(CHECK_DESIGN) == []
 
 

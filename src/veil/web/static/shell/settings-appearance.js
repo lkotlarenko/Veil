@@ -5,6 +5,7 @@
 import { h } from '../kit/dom.js';
 import { choiceField, switchField } from '../kit/form.js';
 import { prefs, setPrefs, TEXT_SIZES } from '../kit/prefs.js';
+import { barSection } from './settings-bar.js';
 import { section } from './settings-parts.js';
 import { themeStudio } from './themes.js';
 
@@ -37,7 +38,12 @@ function controls() {
     h('details', {}, h('summary', {}, 'Keyboard shortcuts'), h('ul', { class: 'list' }, keys.map(([key, text]) => h('li', {}, h('strong', { class: 'grow' }, key), h('span', { class: 'grow' }, text))))));
 }
 
-export function appearancePart() {
+/** @param {() => import('./settings-addons.js').AddonList} list @param {(list: import('./settings-addons.js').AddonList) => void} use */
+export function appearancePart(list, use) {
   const themes = themeStudio();
-  return { element: h('div', { class: 'settings-part' }, themes.element, comfort(), pictures(), controls()), stop: themes.stop };
+  const bar = barSection(list, use);
+  return {
+    element: h('div', { class: 'settings-part' }, themes.element, bar.element, comfort(), pictures(), controls()), stop: themes.stop, show: bar.draw,
+    open: () => { bar.element.scrollIntoView({ block: 'start' }); /** @type {HTMLElement | null} */ (bar.element.querySelector('button'))?.focus({ preventScroll: true }); },
+  };
 }

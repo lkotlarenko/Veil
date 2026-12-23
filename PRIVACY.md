@@ -14,7 +14,8 @@ from it. The owner password is only used by your own copy of Veil.
   small previews in the cache folder. If a picture contains the place where it was taken, the Gallery only says that it does.
 - Deleted files of the Gallery wait for up to 30 days in a hidden folder next to your others, see
   [the details](docs/CONFIGURATION.md#the-gallery-and-your-files).
-- Your own themes are kept in the database.
+- Your own themes and the order of the navigation bar are kept in the database. Only if you let the most used tools come first, Veil
+  also keeps one number and one time for each tool there. They are deleted when you choose your own order again.
 - Notes and shared texts are kept in the database. What you delete, or what deletes itself, is overwritten there.
 - Scan keeps your photos and pages in its own folder. The place, the time and the camera are removed from them.
 - Presets of the Editor are kept in the database, with the text of their watermark.

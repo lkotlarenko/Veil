@@ -38,6 +38,7 @@ def get_addons(exchange: Exchange) -> dict[str, Any]:
     addons = exchange.app.addons
     return {
         "version": __version__, "categories": CATEGORIES, "addons": addons.public(), "all": addons.overview(),
+        "bar": exchange.app.navigation.public(),
     }  # fmt: skip
 
 

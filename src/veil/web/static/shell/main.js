@@ -10,12 +10,12 @@ import { startPrompts } from '../input/prompts.js';
 import { api, onLoginNeeded } from '../kit/api.js';
 import { closeAll, currentScope, emptyState, showLoading } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
-import { applyPrefs, prefs, reloadPrefs, setPrefs } from '../kit/prefs.js';
+import { applyPrefs, reloadPrefs } from '../kit/prefs.js';
 import { onNews, startEvents } from '../kit/events.js';
+import { createBar, inBar } from './bar.js';
 import { guestPage } from './guest.js';
 import { demoHome, homePage } from './home.js';
 import { createHost } from './host.js';
-import { jobsButton } from './jobs.js';
 import { ensureSession } from './login.js';
 import { followMoves, takeAlong } from './moving.js';
 import { settingsPage } from './settings.js';
@@ -23,13 +23,11 @@ import { refreshTheme } from './themes.js';
 import { updateNotice } from './upkeep.js';
 
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
-
-/** More places than this do not fit at the bottom of a phone. */
-const MAX_BAR_ADDONS = 3; // With home, tasks and settings, more do not fit on a small phone.
+/** @typedef {import('./settings-addons.js').AddonList} AddonList */
 
 const main = h('main', { id: 'main', tabIndex: -1, data: { region: 'main' } });
-/** @type {import('./settings-addons.js').AddonList} */
-let list = { version: '', categories: {}, addons: [], all: [] };
+/** @type {AddonList} */
+let list = { version: '', categories: {}, addons: [], all: [], bar: { mode: 'fixed', order: [], hidden: [], pinned: [] } };
 /** Files on their way to the page of an addon. @type {Map<string, import('../components/send-to.js').InputFile[]>} */
 const incoming = new Map();
 /** Pages stay in memory, so that switching is instant. @type {Map<string, { root: HTMLElement, page: import('./host.js').Page, end: () => void, scroll: number }>} */
@@ -46,29 +44,21 @@ let leave = () => {};
 /** @type {ReturnType<typeof settingsPage> | null} */
 let settings = null;
 
-/** @param {string} id @param {string} name @param {string} iconName @param {string} [extra] */
-function navLink(id, name, iconName, extra = '') {
-  return h('a', { class: `nav-item ${extra}`, href: `#/${id}`, data: { place: id } }, icon(iconName), h('span', {}, name));
-}
-
-/** The addons in the navigation. They change when one is switched on or off. */
-function addonLinks() {
-  return list.addons.filter(addon => addon.has_page).map((addon, index) => navLink(addon.id, addon.name, addon.icon, index < MAX_BAR_ADDONS ? '' : 'desktop'));
-}
-
-function markPlace() {
-  for (const link of document.querySelectorAll('.nav-item[data-place]')) {
-    if (/** @type {HTMLElement} */ (link).dataset.place === current) { link.setAttribute('aria-current', 'page'); link.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } else link.removeAttribute('aria-current');
-  }
-}
+/** @type {ReturnType<typeof createBar>} */
+let bar;
+/** The newest order of a bar that follows the use. It is shown on the homepage, not under somebody's finger. @type {AddonList['bar'] | null} */
+let nextBar = null;
 
 function drawShell() {
-  const rail = h('nav', { class: 'rail', 'aria-label': 'Main', data: { region: 'nav' } },
-    h('div', { class: 'rail-tools' }, navLink('', 'Home', 'house'), addonLinks(), list.demo && h('a', { class: 'nav-item desktop', href: list.demo.href }, icon('download'), h('span', {}, 'Download'))),
-    h('div', { class: 'rail-end' }, jobsButton(), navLink('settings', 'Settings', 'settings'),
-      h('button', { type: 'button', class: 'nav-item desktop', 'aria-label': 'Show or hide names', title: 'Show or hide names', on: { click: () => setPrefs({ wideRail: !prefs.wideRail }) } }, icon('panel-left'))));
+  bar = createBar({ list: () => list, current: () => current });
   document.body.prepend(h('a', { class: 'button primary skip', href: '#main', on: { click: (/** @type {Event} */ event) => { event.preventDefault(); main.focus(); } } }, 'Skip to the page'),
-    h('div', { class: 'shell' }, rail, main));
+    h('div', { class: 'shell' }, bar.element, main));
+}
+
+/** @param {string} id */
+async function countUse(id) {
+  if (list.bar.mode !== 'smart') return;
+  try { nextBar = (await api('/api/navigation/opened', { addon: id })).bar; } catch { /* Only the order depends on it. */ }
 }
 
 function route() {
@@ -89,11 +79,13 @@ async function show() {
     current = id;
     settling = true;
   }
-  markPlace();
+  if (!id && nextBar) { list.bar = nextBar; nextBar = null; bar.update(); }
+  bar.mark();
   if (list.demo && list.all.some(item => item.id === id && !item.enabled)) { location.replace(list.demo.href); return; }
   const addon = list.addons.find(item => item.id === id && item.has_page);
   document.title = addon ? `${addon.name} – Veil` : id === 'settings' ? 'Settings – Veil' : 'Veil';
   main.toggleAttribute('data-wide', !!addon);
+  if (addon && isNew) void countUse(addon.id);
   try {
     if (addon) await showAddon(addon, path, mine);
     else if (id === 'settings') {
@@ -104,7 +96,7 @@ async function show() {
       }
       settings?.show(path);
       // Links from outside lead to one place, which takes the focus itself.
-      if (['updates', 'connect', 'uninstall'].includes(path)) { settling = false; return; }
+      if (['updates', 'connect', 'uninstall', 'bar'].includes(path)) { settling = false; return; }
     } else if (id) {
       fill(main, emptyState({ page: true, icon: 'compass', title: 'There is nothing at this address', text: 'Perhaps the addon that belongs here was switched off. You can switch it on again in the settings.', action: { label: 'Go to the homepage', run: () => { location.hash = '#/'; } } }));
     } else if (isNew) await showHome();
@@ -144,9 +136,10 @@ function settingsChanged(addon) {
   if (open?.settingsChanged) open.settingsChanged(); else closePage(addon.id);
 }
 
-/** An addon was switched on or off, here or on another device. @param {import('./settings-addons.js').AddonList} next */
+/** An addon was switched on or off, here or on another device. @param {AddonList} next */
 function useAddons(next) {
   const before = list.addons.map(addon => addon.id).join();
+  const arranged = JSON.stringify(list.bar) !== JSON.stringify(next.bar);
   const renewed = next.addons.filter(addon => pages.has(addon.id) && addon.frame?.token !== list.addons.find(item => item.id === addon.id)?.frame?.token).map(addon => addon.id);
   // Pages that are open keep their addon, with the settings that they know.
   next.addons = next.addons.map(addon => { const known = list.addons.find(item => item.id === addon.id); return known ? Object.assign(known, addon) : addon; });
@@ -154,12 +147,13 @@ function useAddons(next) {
   // An addon by others got a new version.
   for (const id of renewed) closePage(id);
   if (renewed.includes(current)) void show();
-  if (before === next.addons.map(addon => addon.id).join()) return;
+  if (before === next.addons.map(addon => addon.id).join()) {
+    if (arranged) { nextBar = null; bar.update(); settings?.refresh(); }
+    return;
+  }
   for (const id of [...pages.keys()]) if (!next.addons.some(addon => addon.id === id)) closePage(id);
-  const rail = document.querySelector('.rail');
-  rail?.querySelectorAll('.nav-item[data-place]').forEach(link => { if (!['', 'settings'].includes(/** @type {HTMLElement} */ (link).dataset.place || '')) link.remove(); });
-  rail?.querySelector('.nav-item')?.after(...addonLinks());
-  markPlace();
+  nextBar = null;
+  bar.update();
   if (current === 'settings') settings?.refresh();
   else if (!current) void showHome();
   else if (!next.addons.some(addon => addon.id === current)) location.hash = '#/';
@@ -215,8 +209,8 @@ function loadStyle(href) {
 
 /** @param {number} step */
 function switchTab(step) {
-  const places = ['', ...list.addons.filter(addon => addon.has_page).map(addon => addon.id), 'settings'];
-  const index = places.indexOf(current);
+  const places = ['', ...inBar(list).map(addon => addon.id), 'settings'];
+  const index = Math.max(0, places.indexOf(current)); // From a tool that is not in the bar, it goes on from the homepage.
   location.hash = `#/${places[(index + step + places.length) % places.length]}`;
 }
 

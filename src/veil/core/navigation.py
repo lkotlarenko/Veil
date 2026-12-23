@@ -1,0 +1,135 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Which addons are in the navigation bar, and in which order.
+
+People can fix the order, or let the addons that they use most come first. Only then does Veil count how often an
+addon is opened. A count fades: after two weeks it is worth half. It never leaves this computer.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+from collections.abc import Callable, Sequence
+from typing import Any
+
+from veil.core.database import Database, Migration
+from veil.core.errors import Problem
+
+MIGRATIONS: tuple[Migration, ...] = (
+    (
+        "CREATE TABLE navigation (only INTEGER PRIMARY KEY CHECK (only = 1), choices TEXT NOT NULL)",
+        "CREATE TABLE navigation_use (addon TEXT PRIMARY KEY, score REAL NOT NULL, at REAL NOT NULL) WITHOUT ROWID",
+    ),
+)
+FIXED, SMART = "fixed", "smart"
+HALF_LIFE = 14 * 86400.0
+PAUSE = 60.0  # Going back and forth between two addons counts once a minute.
+MAX_KNOWN = 500
+LISTS = ("order", "hidden", "pinned")
+USUAL: dict[str, Any] = {"mode": FIXED, "order": [], "hidden": [], "pinned": []}
+
+
+class Navigation:
+    """All methods may be called by any thread. ``known`` returns the ids of all addons in their usual order."""
+
+    def __init__(
+        self, database: Database, known: Callable[[], Sequence[str]], clock: Callable[[], float] = time.time
+    ) -> None:
+        self._database = database
+        self._known = known
+        self._clock = clock
+        self._lock = threading.Lock()
+
+    def _choices(self) -> dict[str, Any]:
+        rows = self._database.read("SELECT choices FROM navigation")
+        return {**USUAL, **(json.loads(rows[0]["choices"]) if rows else {})}
+
+    def public(self) -> dict[str, Any]:
+        """Return the choices with every addon in ``order``, as the bar shows them."""
+        choices = self._choices()
+        known = self._known()
+        order = place_new(choices["order"], known)
+        pinned = [name for name in choices["pinned"] if name in known]
+        if choices["mode"] == SMART:
+            scores = self._scores()
+            rest = [name for name in order if name not in pinned]
+            order = [*pinned, *sorted(rest, key=lambda name: -scores.get(name, 0.0))]
+        return {
+            "mode": choices["mode"], "order": order, "pinned": pinned,
+            "hidden": [name for name in choices["hidden"] if name in known],
+        }  # fmt: skip
+
+    def change(self, wanted: dict[str, Any]) -> None:
+        """Change some of the choices. Lists have the ids of addons."""
+        changes: dict[str, Any] = {}
+        if "mode" in wanted:
+            if wanted["mode"] not in (FIXED, SMART):
+                raise Problem("Choose one of the orders.")
+            changes["mode"] = wanted["mode"]
+        known = set(self._known())
+        for name in LISTS:
+            if name in wanted:
+                value = wanted[name]
+                if not isinstance(value, list) or len(value) > MAX_KNOWN or not all(isinstance(item, str) for item in value):  # fmt: skip
+                    raise Problem("Veil could not read this request.")
+                if len(set(value)) != len(value) or not known.issuperset(value):
+                    raise Problem("The addons have changed. Please try again.", status=409)
+                changes[name] = value
+        if not changes:
+            raise Problem("There is nothing to change.")
+        with self._lock, self._database.transaction():
+            choices = {**self._choices(), **changes}
+            self._database.write(
+                "INSERT INTO navigation (only, choices) VALUES (1, ?) ON CONFLICT (only) DO UPDATE SET choices = excluded.choices",
+                json.dumps(choices),
+            )
+            if choices["mode"] == FIXED:
+                self._database.write("DELETE FROM navigation_use")
+
+    # --- How often addons are used ---
+
+    def _scores(self) -> dict[str, float]:
+        now = self._clock()
+        return {
+            row["addon"]: _faded(row["score"], now - row["at"])
+            for row in self._database.read("SELECT addon, score, at FROM navigation_use")
+        }
+
+    def opened(self, addon: str) -> None:
+        """Count that somebody opened an addon, if the order depends on it."""
+        if addon not in self._known():
+            raise Problem("This addon does not exist any more.", status=404)
+        with self._lock:
+            if self._choices()["mode"] != SMART:
+                return
+            now = self._clock()
+            rows = self._database.read("SELECT score, at FROM navigation_use WHERE addon = ?", addon)
+            if rows and 0 <= now - rows[0]["at"] < PAUSE:
+                return
+            score = 1 + (_faded(rows[0]["score"], now - rows[0]["at"]) if rows else 0)
+            self._database.write(
+                "INSERT INTO navigation_use (addon, score, at) VALUES (?, ?, ?)"
+                " ON CONFLICT (addon) DO UPDATE SET score = excluded.score, at = excluded.at",
+                addon, score, now,
+            )  # fmt: skip
+
+    def forget_use(self) -> None:
+        self._database.write("DELETE FROM navigation_use")
+
+
+def _faded(score: float, age: float) -> float:
+    """A clock that was set back must not make a count larger."""
+    return float(score * 0.5 ** (max(0.0, age) / HALF_LIFE))
+
+
+def place_new(order: Sequence[str], known: Sequence[str]) -> list[str]:
+    """Put addons that the order does not have yet behind the one that usually comes before them."""
+    result = [name for name in order if name in known]
+    before = ""
+    for name in known:
+        if name not in result:
+            result.insert(result.index(before) + 1 if before else 0, name)
+        before = name
+    return result

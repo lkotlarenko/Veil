@@ -143,6 +143,15 @@ form becomes a normal part of the page. Veil does not open PDFs with a password 
 It is off at first. Switch it on in the tool, paste the address of a page and choose video or sound. It never gets around copy
 protection. Only save what you are allowed to.
 
+## Arrange the bar with your tools
+
+Choose **Arrange the bar** at the bottom of the bar, or on a phone under **More**. It is also in **Settings**, under **Appearance**.
+
+- **Leave tools out:** switch off what you rarely need. It stays on the homepage and under **More** and keeps working.
+- **My own order:** move the tools with the arrows, or drag them with a mouse.
+- **Most used first:** Veil puts the tools in front that you open most, and older use counts less and less. A pin keeps a tool in front.
+  **Forget what was used** starts again. The counts never leave your computer, and there are none unless you choose this order.
+
 ## Make Veil easier to see and use
 
 Under **Settings**, **Appearance**, **Easier to see and use** you choose for each device:

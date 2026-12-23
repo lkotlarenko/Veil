@@ -209,6 +209,22 @@ def test_what_needs_the_program_is_explained(visit: Open) -> None:
     expect(page.locator("dialog")).to_contain_text("This works in the desktop app")
 
 
+def test_the_bar_can_be_arranged_in_the_demo(visit: Open) -> None:
+    page = visit("#/settings/bar")
+    menu = page.get_by_role("navigation", name="Main")
+    page.get_by_role("switch", name="Show Math in the bar").click()
+    expect(menu.get_by_role("link", name="Math")).to_have_count(0)
+    page.reload()
+    expect(menu.get_by_role("link", name="Kana")).to_be_visible()
+    expect(menu.get_by_role("link", name="Math")).to_have_count(0)
+    page.get_by_role("button", name="Most used first").click()
+    expect(page.get_by_role("button", name="Forget what was used")).to_be_visible()
+    menu.get_by_role("link", name="Kana").click()
+    expect(page.get_by_role("heading", name="Kana", exact=True)).to_be_visible()
+    menu.get_by_role("link", name="Home").click()
+    expect(page.locator(".rail-tools .nav-item").first).to_have_text("Kana")
+
+
 def test_own_themes_can_be_made_and_stay(visit: Open) -> None:
     page = visit("#/settings/appearance")
     page.get_by_role("button", name="Make your own theme").click()

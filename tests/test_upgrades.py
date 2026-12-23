@@ -38,7 +38,7 @@ PUBLISHED: dict[str, tuple[str, ...]] = {
     "tool/folio": ("de4ca921d6371a38",), "tool/cards": ("63f60baa81757312", "ca1b3fdc5f0d9adb"),
     "tool/kana": ("47007ad28b79ce14",), "tool/math": ("ba7c52bf9be96602",), "tool/editor": ("e184e70a109352c7",),
     # New in 1.1.0. These may change until it is published.
-    "tool/notes": ("82a390811acdb8a6",), "tool/scan": ("8ce8c763776424b2",),
+    "navigation": ("fd6be7cde3359142",), "tool/notes": ("82a390811acdb8a6",), "tool/scan": ("8ce8c763776424b2",),
 }  # fmt: skip
 
 Steps = dict[str, Sequence[Migration]]

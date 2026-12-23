@@ -19,6 +19,19 @@ const TOOLS = { cards, kana, math, notes, scan };
 let list = null;
 const themes = keep('themes', () => /** @type {{ id: string, theme: any }[]} */ ([]));
 
+const bar = keep('bar', () => ({ mode: 'fixed', order: /** @type {string[]} */ ([]), hidden: /** @type {string[]} */ ([]), pinned: /** @type {string[]} */ ([]), used: /** @type {Record<string, number>} */ ({}) }));
+
+const described = () => (list ??= fetch('demo/addons.json').then(reply => reply.json()));
+
+/** The navigation bar. The program also lets old use fade. */
+async function barNow() {
+  const usual = (await described()).bar.order;
+  const { mode, order, hidden, pinned, used } = bar.read();
+  const all = [...order.filter(id => usual.includes(id)), ...usual.filter((/** @type {string} */ id) => !order.includes(id))];
+  const rest = all.filter(id => !pinned.includes(id));
+  return { bar: { mode, hidden, pinned, order: mode === 'smart' ? [...pinned, ...rest.sort((a, b) => (used[b] || 0) - (used[a] || 0))] : all } };
+}
+
 const ownThemes = () => ({ themes: themes.read(), format: 'veil-theme', format_version: 1 });
 
 /** @param {any} theme @param {string} [id] */
@@ -37,7 +50,10 @@ function saveTheme(theme, id) {
 const SHELL = {
   session: () => ({ authenticated: true, csrf: '' }),
   handover: () => ({ items: {} }),
-  addons: () => (list ??= fetch('demo/addons.json').then(reply => reply.json())),
+  addons: async () => ({ ...await described(), ...await barNow() }),
+  navigation: data => { bar.write({ ...bar.read(), ...data, ...(data.mode === 'fixed' && { used: {} }) }); return barNow(); },
+  'navigation/opened': ({ addon }) => { const now = bar.read(); bar.write({ ...now, used: { ...now.used, [addon]: (now.used[addon] || 0) + 1 } }); return barNow(); },
+  'navigation/forget': () => { bar.write({ ...bar.read(), used: {} }); return barNow(); },
   network: () => ({ enabled: false }),
   update: () => ({ notice: {} }),
   files: () => ({ sources: [], keepers: [] }),

@@ -613,6 +613,11 @@ visible.
 `kit/theme.js` works out all other colours in a space that matches the eye (OKLab), and moves each one until text has a
 contrast of 4.5 and lines of 3, as WCAG 2.2 AA asks. The result only sets values of `tokens.css`.
 
+**Navigation.** `core/navigation.py` keeps which addons are in the bar and their order. Only with "most used first" it counts how often an
+addon is opened, at most once a minute, with a half-life of 14 days. `shell/bar.js` measures the names and shows at the bottom of a small
+window only as many addons as fit. A change reaches all open pages as an `addons` event. An order that follows the use changes on the
+homepage only, so that nothing moves under a finger.
+
 **Another port.** The new address is opened first. Veil tells all open pages, which hand over what they keep in the browser and
 move. The old address only leads to the new one, and closes after ten minutes. `start.json` is read before
 the database, because both choices in it count from the first moment.

@@ -14,7 +14,7 @@ import { securityPart } from './settings-security.js';
 
 const PARTS = [['program', 'Program'], ['addons', 'Addons'], ['appearance', 'Appearance'], ['security', 'Security']];
 /** Places that something links to, such as the icon next to the clock. @type {Record<string, string>} */
-const PLACES = { updates: 'program', uninstall: 'program', connect: 'security' };
+const PLACES = { updates: 'program', uninstall: 'program', connect: 'security', bar: 'appearance' };
 
 /** @type {(list: AddonList) => HTMLElement} */
 const awayPart = ({ demo }) => emptyState({ icon: 'monitor', title: 'This is part of the desktop app', text: 'There you connect your phone, set a password, install updates and add tools by other people. In this demo you can change how Veil looks.',
@@ -28,7 +28,7 @@ export function settingsPage(list, shell) {
   /** @type {Record<string, () => Part>} */
   const make = {
     program: () => programPart(list().version), addons: () => addonsPart(list(), shell),
-    appearance: appearancePart, security: securityPart,
+    appearance: () => appearancePart(list, shell.use), security: securityPart,
   };
   let current = '';
   /** @type {Part | null} */

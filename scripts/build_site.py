@@ -91,7 +91,8 @@ def demo_addons() -> dict[str, Any]:
          "settings": [], "values": {}}
         for addon in ADDONS if addon.id in LIVE
     ]  # fmt: skip
-    return {"version": __version__, "categories": CATEGORIES, "addons": live, "all": described, "demo": {"href": "download/"}}  # fmt: skip
+    return {"version": __version__, "categories": CATEGORIES, "addons": live, "all": described, "demo": {"href": "download/"},
+            "bar": {"mode": "fixed", "order": [item["id"] for item in described], "hidden": [], "pinned": []}}  # fmt: skip
 
 
 def write_json(path: Path, data: Any) -> None:

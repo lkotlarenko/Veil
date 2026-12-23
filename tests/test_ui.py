@@ -83,6 +83,9 @@ def test_every_screen_is_readable_and_easy_to_touch(
     page.get_by_role("button", name="Sources").click()
     check("manage sources")
     page.get_by_role("button", name="Close").click()
+    if size["viewport"]["width"] < 768:  # At the bottom of a phone, the settings are under "More".
+        page.get_by_role("button", name="More").click()
+        check("all tools")
     page.get_by_role("link", name="Settings").click()
     for part, text in (("Program", "Run Veil automatically"), ("Addons", "Helper programs"),
                        ("Appearance", "Blur pictures"), ("Security", "Logged in now")):  # fmt: skip

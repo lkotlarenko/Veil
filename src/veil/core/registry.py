@@ -143,6 +143,10 @@ class AddonRegistry:
             self._jobs.withdraw(addon_id)
             old.close()
 
+    def known(self) -> list[str]:
+        """The ids of all addons in the usual order, also of those that are off."""
+        return list(self._known)
+
     def overview(self) -> list[dict[str, Any]]:
         """Describe all addons for the settings, also those that are off."""
         return [
