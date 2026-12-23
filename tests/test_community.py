@@ -555,7 +555,7 @@ def service(browser: Browser, addon_id: str, name: str, **given: Any) -> dict[st
 
 def test_without_permission_nothing_works(shop: Repository, veil: Application, browser: Browser) -> None:
     addon_id = install(veil)
-    for name in ("store.get", "store.set", "store.keys", "store.delete", "fetch", "cards.keepers", "cards.keep", "files.read"):  # fmt: skip
+    for name in ("store.get", "store.set", "store.keys", "store.all", "store.delete", "fetch", "cards.keepers", "cards.keep", "files.read"):  # fmt: skip
         reply = browser.post(f"/api/addons/{addon_id}/ask", {"service": name, "given": {}})
         assert reply.status == 403 and "no permission" in reply.json["error"], name
     for wrong in ("", "run", "store", "__class__", None, 5, ["store.get"]):
@@ -573,8 +573,11 @@ def test_values_are_kept_apart(able: str, shop: Repository, veil: Application, b
     assert service(browser, able, "store.get", key="a/1")["answer"] == value
     assert service(browser, other, "store.get", key="a/1")["answer"] is None
     assert service(browser, other, "store.keys")["answer"] == []
+    assert service(browser, other, "store.all")["answer"] == {}
     service(browser, able, "store.set", key="b", value=1)
     assert service(browser, able, "store.keys", start="a")["answer"] == ["a/1"]
+    assert service(browser, able, "store.all")["answer"] == {"a/1": value, "b": 1}
+    assert service(browser, able, "store.all", start="b")["answer"] == {"b": 1}
     service(browser, able, "store.delete", key="a/1")
     assert service(browser, able, "store.keys")["answer"] == ["b"]
     for key in ("", "a b", "x" * 201, 5, None, "ü"):

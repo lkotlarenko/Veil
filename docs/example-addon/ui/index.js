@@ -7,11 +7,16 @@ export default function start(host) {
 
   // One part of the page: type a text and see its numbers.
   const result = h('p', { class: 'numbers', role: 'status' });
-  const show = found => fill(result, found ? [h('strong', {}, String(found.words)), ` words, ${found.letters} letters, about ${found.minutes} min to read`] : 'Nothing counted yet.');
+  let last = null;
+  const show = found => { last = found; share.disabled = !found; fill(result, found ? [h('strong', {}, String(found.words)), ` words, ${found.letters} letters, about ${found.minutes} min to read`] : 'Nothing counted yet.'); };
+  // What a page made can go into other addons. The user decides what happens with it.
+  const share = button({ label: 'Save the numbers', icon: 'share-2', disabled: true, onClick: () => host.attempt(async () => {
+    await host.shareFile({ name: 'numbers.csv', kind: 'text', content: `Words,Letters,Minutes\n${last.words},${last.letters},${last.minutes}\n` });
+  }) });
   const text = textField({ label: 'Your text', multiline: true, maxLength: 100000 });
   const countNow = () => host.attempt(async () => { show(await host.run('count', { text: text.input.value })); });
   const typing = h('section', { class: 'card stack fill' }, h('h2', {}, 'Count a text'), text.element,
-    h('div', { class: 'row' }, button({ label: 'Count', icon: 'sigma', kind: 'primary', onClick: countNow }), button({ label: 'Reading speed', icon: 'settings', onClick: () => host.openSettings() })), result);
+    h('div', { class: 'row' }, button({ label: 'Count', icon: 'sigma', kind: 'primary', onClick: countNow }), button({ label: 'Reading speed', icon: 'settings', onClick: () => host.openSettings() }), share), result);
   // Every action also needs a visible button. This is only a shortcut: X on a gamepad.
   onAction(typing, ({ action }) => action === 'extra' && (countNow(), true));
   host.showPrompts(typing, [[['south'], 'Select'], [['west'], 'Count'], [['east'], 'Back']]);

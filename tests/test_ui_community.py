@@ -24,9 +24,10 @@ from tests.helpers import Answer, Browser, FakeWeb, wait_for
 from tests.test_ui_folio import DARK, PHONE
 from tests.tools import Listener, needs_tools, use_tools
 from veil.app import ADDONS, Application
-from veil.core.manifest import parse_manifest
+from veil.core.manifest import SDK, parse_manifest
 
 expect = playwright.expect
+FAULTS = "Failed to load resource"
 EXAMPLE = Path(__file__).parents[1] / "docs" / "example-addon"
 
 
@@ -255,6 +256,11 @@ def test_what_the_host_offers(open_page: OpenPage, busy: str, web: FakeWeb, veil
     run = inside(page).evaluate
     assert run("async () => { await testHost.store.set('a', [1]); return [await testHost.store.get('a'), await testHost.store.keys()]; }") == [[1], ["a"]]  # fmt: skip
     assert run("async () => { const found = await testHost.fetch('https://api.example.org/a'); return [found.ok, found.json(), found.headers['x-a']]; }") == [True, {"a": 1}, "b"]  # fmt: skip
+    assert run("async () => { await testHost.store.set('b', 2); return testHost.store.all(); }") == {
+        "a": [1],
+        "b": 2,
+    }
+    assert run("() => [testHost.sdk, testHost.has('shareFile'), testHost.has('store.all'), testHost.has('store.magic'), testHost.has('toString')]") == [SDK, True, True, False, False]  # fmt: skip
     assert "no permission" in run("async () => { try { await testHost.fetch('https://evil.example/'); } catch (error) { return error.message; } }")  # fmt: skip
     assert run("async () => (await testHost.cards.keepers()).length") == 1
     assert run("async () => { await testHost.saveSettings({ word: 'hi', key: 'hidden' }); return testHost.addon.values.word; }") == "hi"  # fmt: skip
@@ -306,6 +312,35 @@ def test_texts_are_copied_saved_and_opened_only_through_veil(open_page: OpenPage
     assert waiting.value.suggested_filename in {".._evil.txt", "_evil.txt"}
     assert run("() => window.saved") is True
     assert "too large" in run("async () => { try { await testHost.saveFile('a', {}); } catch (error) { return error.message; } }")  # fmt: skip
+
+
+def test_a_page_hands_its_file_to_another_addon(open_page: OpenPage, busy: str, veil: Application) -> None:
+    page = open_page(f"#/{busy}", expect=FAULTS)
+    expect(frame_of(page).locator("#status")).to_have_text("ready")
+    run = inside(page).evaluate
+    dialog = page.get_by_role("dialog")
+    run(
+        "() => { window.shared = testHost.shareFile({ name: 'words.txt', kind: 'text', content: 'from the addon' }); }"
+    )
+    expect(dialog).to_contain_text("“Hello” made “words.txt”. Only use it if you expected it.")
+    assert page.evaluate(CHECK_DESIGN) == []
+    page.keyboard.press("Escape")
+    assert run("() => window.shared") is False
+    run(
+        "() => { window.shared = testHost.shareFile({ name: 'words.txt', kind: 'text', content: 'from the addon' }); }"
+    )
+    dialog.get_by_role("button", name="Save in Drop").click()
+    assert run("() => window.shared") is True
+    expect(page.get_by_text("Saved as “words.txt” in Drop.")).to_be_visible()
+    # An addon cannot pass on what could do more than a file, or lie about what it is.
+    for name, kind in (("a.veiladdon", "addon"), ("a.aib", "backup"), ("a.html", "text"), ("a.txt", "image"), ("a.txt", "toString")):  # fmt: skip
+        said = run("async file => { try { await testHost.shareFile(file); } catch (error) { return error.message; } }", {"name": name, "kind": kind, "content": "x"})  # fmt: skip
+        assert "is no file of the kind" in said
+    assert "too large" in run("async () => { try { await testHost.shareFile({ name: 'a.txt', kind: 'text', content: {} }); } catch (error) { return error.message; } }")  # fmt: skip
+    # Another addon opens it at once.
+    run("() => { void testHost.shareFile({ name: 'words.txt', kind: 'text', content: 'from the addon' }); }")
+    dialog.get_by_role("button", name="Open as text").click()
+    expect(page.get_by_role("textbox", name="Your text")).to_have_value("from the addon")
 
 
 def test_files_are_chosen_outside(open_page: OpenPage, busy: str) -> None:

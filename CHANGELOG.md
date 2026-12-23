@@ -32,6 +32,8 @@
 ### For people who write addons
 - Files can be limited by their ending, lists can be put in order by dragging or with buttons, and there is a safe view for Markdown, a way to
   copy and to save texts, and a helper that keeps a page up to date. Addons made for earlier versions work as before.
+- A page can hand a file that it made to another addon, read many saved values at once, and ask which functions this Veil has.
+- `scripts/addon.py try` opens an addon in a private Veil, and `test` asks its program questions. `check` also mentions what a browser will block.
 - Scrollbars and all usual controls match the theme by themselves, also in the frame of an addon by others.
 
 ## 1.0.0 — Ready for everybody

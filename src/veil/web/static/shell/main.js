@@ -171,7 +171,7 @@ async function showAddon(addon, path, mine) {
   if (!entry) {
     const root = h('div', { class: `addon addon-${addon.id}` });
     if (addon.frame) {
-      const page = guestPage(addon, root, { switchTab, back });
+      const page = guestPage(addon, root, { ...shell, switchTab, back });
       entry = { root, page, end: page.end, scroll: 0 };
     } else {
       showLoading(main);

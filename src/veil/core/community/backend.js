@@ -26,6 +26,10 @@ function question(service, given = {}) {
 }
 
 const veil = Object.freeze({
+  /** The version of the SDK. It grows with what Veil offers. The same as ``SDK`` in core/manifest.py. */
+  sdk: '1.1',
+  /** Whether this Veil offers something, such as ``store.all``. @param {string} name */
+  has: name => Boolean(String(name).split('.').reduce((/** @type {any} */ at, key) => (at && Object.hasOwn(at, key) ? at[key] : null), veil)),
   /** The values of the settings, also of secret ones. */
   settings: Object.freeze(task.settings),
   /** The files that the user handed over: ref, name, kind and size. */
@@ -43,6 +47,8 @@ const veil = Object.freeze({
     delete: async key => { question('store.delete', { key }); },
     /** @param {string} [start] */
     keys: async start => question('store.keys', { start }),
+    /** @param {string} [start] */
+    all: async start => question('store.all', { start }),
   }),
   cards: Object.freeze({
     keepers: async () => question('cards.keepers'),

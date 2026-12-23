@@ -393,7 +393,7 @@ def plain(full: Application, browser: Browser, tmp_path: Path) -> Path:
 NAMES = (
     "../evil", "files/cards/media/../../../../evil", "/etc/evil", "C:/evil", "files/cards/media/..\\evil",
     "files/cards/media/a/../b", "files/../cards/media/a", "files/cards/media/.hidden", "files/cards/media/con:x",
-    "files/cards/media/", "files/cards/media/a//b", "evil.txt", "files/CARDS/media/a", "files/cards/media/a\0b",
+    "files/cards/media/a..b", "files/cards/media/", "files/cards/media/a//b", "evil.txt", "files/CARDS/media/a", "files/cards/media/a\0b",
 )  # fmt: skip
 
 
@@ -451,7 +451,9 @@ STRANGE: dict[str, Callable[[dict[str, bytes]], None]] = {
     "a manifest with a wrong time": _manifest(created="now"),
     "a manifest without files": _manifest(files={}),
     "a manifest with wrong sums": _manifest(files={"veil.db": [1, "00"]}),
-    "a right size with a wrong sum": lambda files: _manifest(files={"veil.db": [len(files["veil.db"]), "00" * 32]})(files),
+    "a right size with a wrong sum": lambda files: _manifest(files={
+        name: [len(data), "00" * 32 if name == "veil.db" else hashlib.sha256(data).hexdigest()] for name, data in files.items()
+    })(files),
     "a manifest that is no JSON": lambda files: files.update({"manifest.json": b"{"}),
     "a manifest that is very deep": lambda files: files.update({"manifest.json": b"[" * 200_000}),
 }  # fmt: skip
@@ -507,6 +509,23 @@ def test_an_open_backup_cannot_bring_secrets_or_programs(
     assert new.settings.get("network") is False
     assert not new.database.read("SELECT * FROM sqlite_master WHERE name LIKE 'evil%'")
     assert titles(new) == ["Shopping"] and len(new.themes.all()) == 1 and new.services.public() == []
+
+
+def test_a_private_key_never_comes_from_a_backup(
+    full: Application, browser: Browser, plain: Path, tmp_path: Path, again: Again
+) -> None:
+    """Veil never puts one in, not even encrypted. So one that is there comes from somebody else."""
+    with zipfile.ZipFile(plain) as file:
+        database = Path(file.extract("veil.db", tmp_path / "opened"))
+    values = {"tls/authority": "evil", "tool/good": "kept"}
+    archive.write(
+        tmp_path / "keys", database, [], secrets=values, passphrase=PHRASE, check=lambda count: None
+    )
+    before = full.secrets.get("tls/authority")
+    assert prepare(browser, full, tmp_path / "keys").state == "succeeded"
+    full.backups.apply()
+    new = again(full)
+    assert new.secrets.get("tool/good") == "kept" and new.secrets.get("tls/authority") == before != "evil"
 
 
 def test_files_that_no_addon_expects_stay_out(
@@ -569,7 +588,7 @@ def test_a_strange_table_of_contents_is_refused(plain: Path, tmp_path: Path, fau
         if fault == "twice":
             entries.append(zipfile.ZipInfo(name))
         elif fault == "only another case":
-            entries.append(zipfile.ZipInfo(name.replace("a.png", "A.png")))
+            entries.insert(0, zipfile.ZipInfo(name.replace("a.png", "A.png")))
         elif fault == "a link":
             entries[0].external_attr = 0o120777 << 16
         elif fault == "another kind":

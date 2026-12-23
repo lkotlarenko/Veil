@@ -18,6 +18,7 @@ from tests.tools import Listener, needs_tools, use_tools
 from veil.app import Application
 from veil.core.community import runner
 from veil.core.community.library import CRASHING
+from veil.core.manifest import SDK
 from veil.core.process import NotHeard, RunningProcess
 
 pytestmark = needs_tools
@@ -37,6 +38,7 @@ export default {
     async cyclic() { const a = {}; a.a = a; return a; },
     async noise() { console.log('x'.repeat(100000)); return 1; },
     async notes(data, veil) { await veil.store.set('n', data); await veil.tellPages(); return [await veil.store.get('n'), await veil.store.keys()]; },
+    async offers(data, veil) { await veil.store.set('n', 1); return [veil.sdk, veil.has('store.all'), veil.has('store.toString'), veil.has('magic.wand'), await veil.store.all()]; },
     async web({ url }, veil) { const found = await veil.fetch(url); return [found.status, found.ok, found.text()]; },
     async read({ ref }, veil) { return new TextDecoder().decode((await veil.files.read(ref)).bytes); },
     async listed(data, veil) { return veil.files.list(); },
@@ -98,6 +100,7 @@ def test_questions_and_answers(addon: str, browser: Browser, veil: Application) 
     assert run(browser, addon, "nothing")["result"] is None
     assert run(browser, addon, "noise")["result"] == 1
     assert run(browser, addon, "notes", 7)["result"] == [7, ["n"]]
+    assert run(browser, addon, "offers")["result"] == [SDK, True, False, False, {"n": 1}]
     assert run(browser, addon, "fails")["error"] == "“Hello” says: No luck today"
     for name in ("unknown", "constructor", "toString", "hasOwnProperty"):
         assert "does not exist" in run(browser, addon, name)["error"]

@@ -22,8 +22,8 @@ export function receivers(addons, files, except = '') {
  * @typedef {{ icon: string, action: string, description: string, run: () => void }} Extra
  */
 
-/** @param {AddonInfo[]} choices @param {InputFile[]} files @param {Extra[]} [extras] @returns {Promise<AddonInfo | null>} */
-export async function chooseReceiver(choices, files, extras = []) {
+/** @param {AddonInfo[]} choices @param {InputFile[]} files @param {Extra[]} [extras] @param {string} [note] what to know before @returns {Promise<AddonInfo | null>} */
+export async function chooseReceiver(choices, files, extras = [], note = '') {
   /** @type {AddonInfo | null} */
   let chosen = null;
   /** @type {Extra | null} */
@@ -33,6 +33,7 @@ export async function chooseReceiver(choices, files, extras = []) {
     ...choices.map(addon => ({ icon: addon.icon, action: addon.accepts?.action || addon.name, description: addon.description, choose: () => { chosen = addon; } })),
   ];
   const dialog = openDialog({ title: files.length === 1 ? 'What would you like to do?' : `What would you like to do with ${files.length} files?`, content: [
+    note && h('p', { class: 'soft' }, note),
     h('div', { class: 'folder-list short' }, rows.map((row, index) => h('button', { type: 'button', class: 'folder', data: index ? {} : { first: '' }, on: { click: () => { row.choose(); dialog.close(); } } },
       icon(row.icon), h('span', { class: 'stack stack-none' }, h('strong', {}, row.action), h('span', { class: 'soft small' }, row.description))))),
   ] });

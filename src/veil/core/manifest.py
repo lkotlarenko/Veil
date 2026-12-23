@@ -21,6 +21,7 @@ from veil.core.media_types import FILE_KINDS, kind_of
 from veil.core.settings import Setting
 
 SDK_VERSION = 1
+SDK = "1.1"  # What addons read as ``host.sdk``. The second number grows with each addition.
 FILE = "veil-addon.json"
 MAX_MANIFEST = 64 * 1024
 MAX_SETTINGS = 30

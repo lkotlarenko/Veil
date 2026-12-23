@@ -210,6 +210,7 @@ The bar above your page belongs to Veil. It names you and says that the addon is
 | `webAddress(text)` | The address if the text is one that begins with `http://` or `https://`, otherwise an empty text |
 | `copyText(text, message)` | Copies a text and says so. This only works while somebody presses a button |
 | `saveFile(name, content)` | Saves a text or a `Blob` as a file of this device, after Veil asked the user |
+| `shareFile({ name, kind, content })` | Lets the user save a file that your page made, put it into another addon, or open it there. `kind` has to fit the ending of `name`. Resolves to `true` if something was done with it |
 
 ### The place in Veil
 
@@ -220,6 +221,7 @@ The bar above your page belongs to Veil. It names you and says that the addon is
 | `openSettings()` | Opens the settings of the addon. Resolves to `true` if something was saved |
 | `saveSettings(values)` | Changes settings without a dialog |
 | `file(name)` | The address of a file in your folder `ui`, for pictures and sounds |
+| `has(name)` | Whether this Veil offers something, such as `has('shareFile')` or `has('store.all')`. See [Versions of the SDK](#versions-of-the-sdk) |
 
 ### Your program and its tasks
 
@@ -375,7 +377,8 @@ marked as new. Ask only for what you need: fewer permissions mean more trust.
 | `"input_files": true` | Reading files that the user hands over | `host.chooseFiles`, `host.fileField`, `host.readFile` | `veil.files` |
 | `"study_cards": true` | Giving flash cards to an addon that keeps them | `host.cards` | `veil.cards` |
 
-**Values.** `store.get(key)`, `store.set(key, value)`, `store.delete(key)` and `store.keys(start)`. A value is anything that JSON
+**Values.** `store.get(key)`, `store.set(key, value)`, `store.delete(key)`, `store.keys(start)`, and `store.all(start)` for many values at once, as an
+object with their names. `start` limits both to names that begin with it. A value is anything that JSON
 knows. Each addon only sees its own, on every device of the owner the same.
 
 **Requests.** `fetch(url, { method, headers, body })` resolves to `{ ok, status, url, headers, bytes, text(), json() }`. Veil makes the request, so there
@@ -436,22 +439,31 @@ the protection cannot do is written in [SECURITY.md](../SECURITY.md#what-veil-do
 
 ## Try and test it
 
-- `python scripts/addon.py check ../my-addon` finds mistakes in the description and the package, with the same code as Veil.
+You need a copy of the [source of Veil](../CONTRIBUTING.md) for these three commands. They never touch the Veil that you use at home.
+
+- `python scripts/addon.py try ../my-addon` opens your addon in a private Veil. Press Enter after a change, and the open page shows the new version. With
+  `--keep some-folder`, its password and Deno are still there the next time.
+- `python scripts/addon.py check ../my-addon` finds mistakes in the description and the package, with the same code as Veil. It also mentions what
+  a browser will block, and permissions that are missing or not used.
+- `python scripts/addon.py test ../my-addon` installs your addon in a private Veil and asks its program your questions, see below.
 - Messages of your page appear in the developer tools of the browser. If it does not open, Veil shows the reason under **Technical details**.
 - Try it with **Tab** and the arrow keys alone, in the light and the dark theme, and on a phone.
-- A program can be tested with Deno alone, because `veil` is only an object:
+
+**Questions for your program.** Write them into `.tests/questions.json`. `test` runs them like Veil does at home, in a process without permissions:
 
 ```js
-import { assertEquals } from 'jsr:@std/assert';
-import program from './backend.js';
-
-Deno.test('counts words', async () => {
-  const veil = { settings: { speed: 200 }, store: { set: async () => {} } };
-  assertEquals((await program.routes.count({ text: 'one two' }, veil)).words, 2);
-});
+[
+  { "run": "count", "data": { "text": "one two" }, "settings": { "speed": 200 }, "answer": { "words": 2 } },
+  { "run": "count", "data": { "text": 5 }, "problem": "There is no text" },
+  { "task": "report", "files": ["short.txt"], "answer": { "files": 1 }, "file": "words.csv" }
+]
 ```
 
-Keep tests in a folder whose name begins with a dot, such as `.tests`. Then they stay out of the package.
+`run` or `task` names the function, and `data` is what it gets. `answer` only has to contain what matters to you. `problem` is a part of the message if it should
+fail. `files` lie next to the questions, and `file` is the name of the file that a task should make. The program needs Deno: set it up once in a Veil that you
+opened with `try --keep some-folder`, or have it on your computer. The [example](example-addon) has such questions.
+
+Folders whose name begins with a dot stay out of the package.
 
 ## Publish it
 
@@ -508,8 +520,14 @@ An addon by somebody else cannot use these fields. How such an addon is built is
 ## Versions of the SDK
 
 `sdk_version` only goes up when something that this page describes stops working. New functions, fields and icons can come with any version
-of Veil. If your addon needs one of them, say in its description which version of Veil it needs.
+of Veil. `host.sdk` and `veil.sdk` say which ones there are, and `host.has(name)` and `veil.has(name)` whether a certain one is there. Then
+your addon can do without it, or tell people calmly that it needs a newer Veil:
+
+```js
+if (host.has('shareFile')) actions.append(button({ label: 'Share', onClick: share }));
+```
 
 | SDK | Since | Changes |
 |---|---|---|
-| 1 | Veil 0.23.0 | The first version |
+| 1.0 | Veil 0.23.0 | The first version |
+| 1.1 | Veil 1.1.0 | `shareFile`, `store.all`, `has`, `sdk`, `live`, `createOrder`, `moveItem`, `markdown`, `setCheck`, `plainText`, `linked`, `webAddress`, `copyText`, `saveFile`, `endings` of files |

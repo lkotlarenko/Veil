@@ -39,6 +39,10 @@ export function createGuestHost(addon, root, ask) {
   const host = {
     ...hostKit,
     addon, root,
+    /** The version of the SDK. It grows with what Veil offers. The same as ``SDK`` in core/manifest.py. */
+    sdk: '1.1',
+    /** Whether this Veil offers something, such as ``shareFile`` or ``store.all``. @param {string} name @returns {boolean} */
+    has: name => Boolean(String(name).split('.').reduce((/** @type {any} */ at, key) => (at && Object.hasOwn(at, key) ? at[key] : null), host)),
 
     // --- The program of the addon ---
     /** Call a function of ``routes`` in the backend. @param {string} name @param {unknown} [data] @returns {Promise<any>} */
@@ -70,6 +74,8 @@ export function createGuestHost(addon, root, ask) {
       delete: key => service('store.delete', { key }),
       /** @param {string} [start] @returns {Promise<string[]>} */
       keys: start => service('store.keys', { start }),
+      /** Many values at once, by their names. @param {string} [start] @returns {Promise<Record<string, any>>} */
+      all: start => service('store.all', { start }),
     },
     cards: {
       /** The addons that keep cards. @returns {Promise<{ id: string, name: string }[]>} */
@@ -101,6 +107,11 @@ export function createGuestHost(addon, root, ask) {
     },
     /** Save a file on this device, after the user agreed. @param {string} name @param {string | Blob} content @returns {Promise<boolean>} whether it was saved */
     saveFile: (name, content) => ask('file.save', { name, content }),
+    /**
+     * Let the user save a file that this page made, put it into another addon, or open it there.
+     * @param {{ name: string, kind: string, content: string | Blob }} file @returns {Promise<boolean>} whether something was done with it
+     */
+    shareFile: ({ name, kind, content }) => ask('file.share', { name, kind, content }),
     /**
      * Load something now and whenever the backend calls ``veil.tellPages()``.
      * @template T @param {() => Promise<T>} load @param {(value: T) => void} draw

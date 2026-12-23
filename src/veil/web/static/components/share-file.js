@@ -11,9 +11,11 @@ import { chooseReceiver, receivers } from './send-to.js';
 
 /**
  * @param {{ name: string, kind: string, content: Blob }} file ``kind`` is one of core/media_types.py
- * @param {{ addons: import('./send-to.js').AddonInfo[], self: string, open: (id: string, files: import('./send-to.js').InputFile[]) => void }} options
+ * @param {{ addons: import('./send-to.js').AddonInfo[], self: string, open: (id: string, files: import('./send-to.js').InputFile[]) => void, note?: string }} options ``note`` stands above the choices
+ * @returns {Promise<boolean>} whether something was done with it
  */
-export async function shareFile({ name, kind, content }, { addons, self, open }) {
+export async function shareFile({ name, kind, content }, { addons, self, open, note }) {
+  let saved = false;
   try {
     const send = async () => /** @type {import('./send-to.js').InputFile} */ ((await upload('/api/files/upload', new File([content], name), () => {}, new AbortController().signal)).file);
     /** @type {{ keepers: { id: string, name: string }[] }} */
@@ -22,9 +24,9 @@ export async function shareFile({ name, kind, content }, { addons, self, open })
     let keeper = null;
     const shown = { ref: '', name, kind, size: content.size, thumb: '' };
     const chosen = await chooseReceiver(receivers(addons, [shown], self), [shown], [
-      { icon: 'download', action: 'Save on this device', description: name, run: () => saveFile(name, content) },
+      { icon: 'download', action: 'Save on this device', description: name, run: () => { saveFile(name, content); saved = true; } },
       ...keepers.filter(({ id }) => id !== self).map(item => ({ icon: 'inbox', action: `Save in ${item.name}`, description: 'It stays there until you delete it.', run: () => { keeper = item; } })),
-    ]);
+    ], note);
     const target = /** @type {{ id: string, name: string } | null} */ (keeper);
     if (target) {
       const { ref } = await send();
@@ -32,5 +34,6 @@ export async function shareFile({ name, kind, content }, { addons, self, open })
       await api('/api/files/remove', { ref });
       toast(`Saved as “${kept.name}” in ${target.name}.`);
     } else if (chosen) open(chosen.id, [await send()]);
-  } catch (error) { toast(explain(error), { problem: true }); }
+    return saved || Boolean(target || chosen);
+  } catch (error) { toast(explain(error), { problem: true }); return false; }
 }

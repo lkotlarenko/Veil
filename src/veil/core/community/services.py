@@ -52,6 +52,13 @@ class Data:
         rows = self._database.read("SELECT key FROM community_data WHERE addon = ? ORDER BY key", addon)
         return [row["key"] for row in rows if row["key"].startswith(start)]
 
+    def all(self, addon: str, start: str = "") -> dict[str, Any]:
+        """Everything whose name begins like that. All values of an addon together are never larger than MAX_DATA."""
+        rows = self._database.read(
+            "SELECT key, value FROM community_data WHERE addon = ? ORDER BY key", addon
+        )
+        return {row["key"]: json.loads(row["value"]) for row in rows if row["key"].startswith(start)}
+
     def get(self, addon: str, key: str) -> Any:
         rows = self._database.read("SELECT value FROM community_data WHERE addon = ? AND key = ?", addon, key)
         return json.loads(rows[0]["value"]) if rows else None
@@ -108,6 +115,7 @@ class Services:
         self._functions: dict[str, tuple[str, Callable[..., Any]]] = {
             "store.get": ("storage", self._get), "store.set": ("storage", self._set),
             "store.delete": ("storage", self._delete), "store.keys": ("storage", self._keys),
+            "store.all": ("storage", self._all),
             "fetch": ("network", self._fetch), "cards.keepers": ("study_cards", self._keepers),
             "cards.keep": ("study_cards", self._cards), "files.read": ("input_files", self._read),
         }  # fmt: skip
@@ -137,6 +145,9 @@ class Services:
 
     def _keys(self, given: Mapping[str, Any], files: Collection[str], job: Job | None) -> list[str]:
         return self._data.keys(self._addon, str(given.get("start") or "")[:200])
+
+    def _all(self, given: Mapping[str, Any], files: Collection[str], job: Job | None) -> dict[str, Any]:
+        return self._data.all(self._addon, str(given.get("start") or "")[:200])
 
     # --- Internet ---
 

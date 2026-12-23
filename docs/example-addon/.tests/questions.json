@@ -1,0 +1,6 @@
+[
+  { "run": "count", "data": { "text": "It’s a well-known fact." }, "settings": { "speed": 200 }, "answer": { "words": 4, "minutes": 1 } },
+  { "run": "count", "data": { "text": "" }, "answer": { "words": 0, "letters": 0, "minutes": 0 } },
+  { "run": "count", "data": { "text": 5 }, "problem": "There is no text" },
+  { "task": "report", "files": ["short.txt", "longer.txt"], "answer": { "files": 2, "words": 7 }, "file": "words.csv" }
+]

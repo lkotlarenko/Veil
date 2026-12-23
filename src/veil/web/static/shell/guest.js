@@ -7,6 +7,7 @@ import { fileField } from '../components/file-picker.js';
 import { downloadJob } from '../components/job-card.js';
 import { keepJob } from '../components/keep-job.js';
 import { setupCard } from '../components/programs.js';
+import { shareFile } from '../components/share-file.js';
 import { onAction, setInputKind } from '../input/actions.js';
 import { focusElement, moveFocus } from '../input/focus.js';
 import { api, VeilError } from '../kit/api.js';
@@ -15,6 +16,7 @@ import { ask, emptyState, openDialog, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { jobs, noteJob, onNews } from '../kit/events.js';
 import { settingsForm } from '../kit/form.js';
+import { ENDINGS, fits } from '../kit/kinds.js';
 import { prefs } from '../kit/prefs.js';
 
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
@@ -27,6 +29,8 @@ const OPENING = 'veil.opening';
 const KINDS = ['touch', 'mouse', 'keyboard', 'gamepad'];
 const MOST_COPIED = 1_000_000; // Characters.
 const MOST_SAVED = 100 * 1000 ** 2;
+/** What a page may hand to other addons. A package or a backup could do more than a file, so people choose those themselves. */
+const SHARED = ['image', 'video', 'audio', 'text', 'book', 'deck', 'subtitle'];
 /** @param {unknown} value */
 const words = value => (Array.isArray(value) ? value : []).map(String).slice(0, 20);
 const DIRECTIONS = /** @type {const} */ (['up', 'down', 'left', 'right']);
@@ -45,7 +49,7 @@ const inputKind = () => ({ kind: document.documentElement.dataset.input, pad: do
  * The frame only exists while somebody looks at it. So the addon does nothing in the background.
  * @param {AddonInfo} addon
  * @param {HTMLElement} root
- * @param {{ switchTab: (step: number) => void, back: () => void }} shell
+ * @param {{ switchTab: (step: number) => void, back: () => void, addons: () => AddonInfo[], open: (id: string, files: InputFile[]) => void }} shell
  * @returns {import('./host.js').Page & { end: () => void }}
  */
 export function guestPage(addon, root, shell) {
@@ -142,6 +146,15 @@ export function guestPage(addon, root, shell) {
     return { saved, values: addon.values };
   }
 
+  /** Ask what to do with a file that the page made. @param {string} name @param {string} kind @param {unknown} content */
+  async function shareMade(name, kind, content) {
+    const made = typeof content === 'string' ? new Blob([content]) : content;
+    if (!(made instanceof Blob) || made.size > MOST_SAVED) throw new VeilError('This file is too large to hand over.', '');
+    // The ending decides what other addons do with the file, so it has to be true.
+    if (!SHARED.includes(kind) || !fits({ kind, name }, [kind], ENDINGS[kind])) throw new VeilError(`“${name}” is no file of the kind “${kind.slice(0, 20)}”.`, '');
+    return shareFile({ name, kind, content: made }, { addons: shell.addons(), self: addon.id, open: shell.open, note: `“${addon.name}” made “${name}”. Only use it if you expected it.` });
+  }
+
   /** @param {string} url */
   async function openLink(url) {
     let address = null;
@@ -176,6 +189,7 @@ export function guestPage(addon, root, shell) {
       if (agreed) saveFile(title, content);
       return agreed;
     }),
+    'file.share': ({ name, kind, content }) => trusted(() => shareMade(String(name).slice(0, 150), String(kind), content)),
     'settings.open': () => trusted(changeSettings),
     'settings.save': async ({ values }) => { addon.values = (await api('/api/settings', { addon: addon.id, values })).values; return { values: addon.values }; },
     link: ({ url }) => trusted(() => openLink(String(url))),
