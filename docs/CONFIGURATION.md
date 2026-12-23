@@ -115,6 +115,9 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Video Downloader | 2 at a time, 8 GB and 6 hours each |
 | Uploads to Veil | 4 GiB each, 200 files and 8 GiB together. They are removed after a day |
 | Cards | 500,000 notes, 5,000 decks, 65,536 characters in a field. Pictures and sounds: 100 MB each, 2 GB together, or what you choose. A package can have 500,000 notes and 100,000 files, and unpack to 12 GB. An import ends after an hour |
+| Cards from other addons | 1,000 at once, with 5,000 characters and a picture of 64 KB each |
+| Kana | 50 answers and 40 characters for Cards in one request. The page sends more in parts |
+| Math | 1,000 characters, 100 brackets in each other and about 12,000 digits. A calculation is stopped after 0.4 seconds. The last 100 calculations and 50 names are kept. Lists have up to 10,000 numbers |
 | Folio | 50,000 works, 200,000 chapters, 10,000 in one work, 5,000 pages in one chapter. 100 shelves and 10,000 bookmarks. 10 GB for downloads and added files, or what you choose. 1 GB for pages from the internet and 512 MB for small pictures |
 | Catalogues in Folio | 50. One page of a catalogue up to 8 MB, a book up to 2 GB |
 | Extensions in Folio | 30 repositories and 300 extensions. A package up to 40 MB, and 80 MB unpacked. Each question: 256 MB for the program and 256 MB for its values, 15 seconds without news, 90 seconds together or 5 minutes in a job, 300 requests with up to 24 MB each and 64 MB together. Scripts 10 seconds. 4 questions at a time |

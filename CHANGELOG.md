@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.22.0 — Kana and Math
+
+Two new tools: one teaches the Japanese scripts, and one calculates what comes up in everyday life. Both work without the
+internet.
+
+### Added
+- **Kana** teaches hiragana and katakana, row by row or as you choose.
+  - Tables of all characters, also side by side, with colours for what you know already.
+  - The strokes of each one, step by step, and a field to draw them in with a finger, a pen or the mouse. Veil says what to do
+    differently. If you cannot draw, you choose the strokes in their order.
+  - Questions in both directions, listening, matching the two scripts, writing, and the characters that look alike.
+  - Memory aids for each character, and 300 words that open as soon as you can read them.
+  - **Practise in Cards** makes a deck of the characters you want, or of your weakest. Doing it again updates the same cards.
+- **Math** has 17 tools that show each step.
+  - The rule of three, direct and inverse, and the compound one with as many quantities as you need.
+  - A calculator for whole expressions with exact fractions, names for results and a history on all your devices.
+  - Percentages, units, equations up to x², systems of equations, prime factors, fractions, statistics, combinations,
+    binary and hexadecimal numbers.
+  - Aspect ratio, file size and bitrate, compound interest, loans, splitting a bill, and dates.
+  - Pin what you use, hide what you do not, and change the order.
+- For people who write addons: an addon can give cards to Cards through the core, without knowing it.
+
+### Changed
+- The group on the homepage is now called **Words, numbers and learning**.
+
 ## 0.21.0 — Your Veil, your way
 
 Veil gets a new Gallery, themes, subtitles and settings that are easier to find. Nothing changes by itself: after the

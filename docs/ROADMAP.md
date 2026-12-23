@@ -18,7 +18,7 @@ the [changelog](../CHANGELOG.md).
 | M6.7 Cards | 0.19.0 | Learning with cards: FSRS, decks, four kinds of cards, pictures and sound, Anki packages in and out | Done |
 | M6.8 Folio | 0.20.0, published with 0.21.0 | A reader for comics, manga and books, with own files, OPDS catalogues and Aidoku extensions in a sandbox | Done |
 | M6.9 Settings, themes, subtitles, Gallery | 0.21.0 | Tray, port and addons in the settings, a theme studio with a contrast guard, subtitles for videos, albums, tags and pictures from the web in the Gallery | Done |
-| M6.10 Kana and Math | 0.22.0 | A trainer for hiragana and katakana that fills decks in Cards, and a toolbox for everyday and technical maths | Planned |
+| M6.10 Kana and Math | 0.22.0 | A trainer for hiragana and katakana that fills decks in Cards, and a toolbox for everyday and technical maths | Done |
 | M6.11 Addons by others | 0.23.0 | A documented way to write addons, repositories, and a manager that keeps addons of strangers in a sandbox | Planned |
 | M6.12 Polish and demo | 0.24.0 | A pass over every screen, controls for accessibility, and Veil's own pages as a demo on GitHub Pages | Planned |
 | M7 Launch | 1.0.0 | Attack tests of every surface, performance, the whole chain of updates, cleaned-up code | No open serious findings |
@@ -128,7 +128,7 @@ These are decided together, so that no addon needs a special case in the core or
 
 | Part | First used by | Later used by |
 |---|---|---|
-| Groups on the homepage: **Browse** (Gallery, Booru Explorer, Folio), **Between your devices** (Drop), **Words and learning** (Text, Cards), **Media tools** | 0.18.0 | 0.19.0, 0.20.0 |
+| Groups on the homepage: **Browse** (Gallery, Booru Explorer, Folio), **Between your devices** (Drop), **Words, numbers and learning** (Text, Cards, Kana, Math), **Media tools** | 0.18.0 | 0.19.0, 0.20.0 |
 | Kinds of files in `core/media_types.py` that addons hand over. `text` joins pictures, videos and sound | 0.18.0 | `deck` in 0.19.0, `book` in 0.20.0 |
 | `keeps_files`: an addon takes files from others, as Drop does | 0.18.0 | Packages of cards, chapters as CBZ |
 | `storage` with its own limits, outside of the copy before an update | 0.17.0 | Pictures and sound of cards, covers and chapters |

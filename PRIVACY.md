@@ -24,6 +24,10 @@ from it. The owner password is only used by your own copy of Veil.
 - **Cards** keeps your decks, your answers with their time, and pictures and sounds of cards on this computer. The
   import never loads anything from the internet: pictures that a package only links to are left out. An export
   contains what you learned only if you switch that on.
+- **Kana** keeps how well you know each character and which ones you mix up. It only speaks with voices that are on your
+  device, never with those that send the text to a company.
+- **Math** keeps your last 100 calculations, results that you gave a name, and how you arranged the tools. You can clear them.
+  What you type into the other tools never leaves the browser.
 - **Folio** keeps your library, the place in each chapter with its time, the history, bookmarks and notes on this computer,
   also downloaded chapters. Pages from the internet stay in the cache, up to 1 GB. Logins, cookies and settings
   of extensions are encrypted. A backup contains your library, but no passwords and no cookies.

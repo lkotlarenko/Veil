@@ -1,6 +1,6 @@
 # Architecture
 
-This describes Veil 0.21.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
+This describes Veil 0.22.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
 limits in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ## Overview
@@ -136,6 +136,9 @@ export default function start(host) {
   function returns a `Receiver` with `write`, `finish` and `close`, and must check the announced length.
 - **Storage.** With the capability `storage`, `context.storage` is a private folder for files that
   only this addon knows. It must limit them itself. The folder is not copied before an update.
+- **Cards.** With the capability `study_cards`, an addon can give flash cards to one that keeps them. `context.card_keepers()`
+  lists those, and `context.keep_cards(keeper, deck, cards)` hands over `StudyCard`s, see `core/learning.py`. Each has a key of its
+  own, so giving it again updates the card. An addon that keeps cards sets `keeps_cards` and has `keep_cards()`.
 - **Live news.** After `context.tell_pages()`, every open page of the addon hears it in
   `host.onChange()` and loads its state again. The news itself contains nothing.
 - **Checks for settings** that need more than a range go into `context.settings.checks`.
@@ -357,6 +360,37 @@ deletes the answer from the log. A study day begins at 4 in the morning.
 
 Newer packages are compressed with zstd. Python has it since 3.14, which all installers contain. An older Python says
 how to export the package in a way that it can read. No new package was needed.
+
+**Cards of other addons** come through `receiving.py`. The table `cards_received` knows for each one the text and the deck that it
+came with. If the owner rewrote the note, its text stays. If they moved it, its deck stays. A deleted card is made again
+only when somebody sends it again.
+
+## Kana
+
+| Module | Task |
+|---|---|
+| `content.py` | All characters, sounds, memory aids, words and pairs that look alike. It checks itself at the first use |
+| `progress.py` | How well each one is known, what was mixed up, and how somebody wants to learn |
+| `cards.py` | Characters as `StudyCard`s |
+| `ui/strokes.js`, `ui/glyph.js` | The strokes, drawing them in order, and judging a line that somebody drew |
+| `ui/drill.js`, `ui/draw.js`, `ui/voice.js` | Questions, drawing and speaking |
+
+Each answer moves a value between 0 and 1 a third of the way. From 0.5 on a character is known, from 0.8 on it is not weak any more. The
+next row comes when somebody can read every character of the one before. A drawn line is compared with the real one at 24 points, on
+average and at its ends, also backwards and with the strokes that come later. So Veil can say what was wrong. The page draws the pictures for Cards itself and
+sends them as PNG.
+
+## Math
+
+The page calculates, and the server only remembers. So no text is ever evaluated on the computer with Veil.
+
+| Module | Task |
+|---|---|
+| `ui/exact.js` | Fractions of whole numbers without a limit of 16 digits. Only roots and the like become ordinary numbers |
+| `ui/parse.js`, `ui/evaluate.js` | From a text to a tree with a few kinds of nodes, to a number, and to a text for people |
+| `ui/proportion.js`, `ui/algebra.js`, `ui/figures.js`, `ui/units.js` | What the tools work out, without a page |
+| `ui/forms.js` | A tool that is some fields and a result. `ui/tools.js` and `ui/everyday.js` only describe such tools |
+| `memory.py` | History, names, pinned and hidden tools |
 
 ## Folio
 

@@ -153,7 +153,7 @@ class Capabilities:
 
 # Shown as groups on the homepage, in this order, as soon as addons use more than one.
 CATEGORIES = {
-    "browse": "Browse", "devices": "Between your devices", "words": "Words and learning", "media-tools": "Media tools",
+    "browse": "Browse", "devices": "Between your devices", "words": "Words, numbers and learning", "media-tools": "Media tools",
 }  # fmt: skip
 
 

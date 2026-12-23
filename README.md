@@ -24,6 +24,8 @@ No account, no cloud, no tracking.
 | **Drop** | Passes files of any kind between your devices. Put them in on one, get them on another at once. You choose how much fits |
 | **Text** | Finds and removes hidden characters, for example from AI chats. Tidies up, compares and converts text. Your text never leaves the browser |
 | **Cards** | Learning with cards that come back right before you would forget them. Pictures, sound, gaps and typed answers. Opens and makes packages for Anki |
+| **Kana** | Teaches the Japanese scripts hiragana and katakana: strokes in their order, drawing, memory aids, questions and first words. Makes cards for Cards |
+| **Math** | Rule of three, percentages, units, equations, statistics, money and dates, each step explained. And a calculator with a history |
 | **Compressor** | Makes videos, pictures and sound smaller, also down to a certain size. Says first how small they will get |
 | **Converter** | Changes the format of videos, sound and pictures, for example HEIC photos into JPG |
 | **Editor** | Pictures: crop, straighten, light and colours, watermark, up to 100 at once. Videos: cut, join, crop, turn, change speed and sound, save single pictures |
@@ -135,6 +137,25 @@ day. If you learn on your phone, your computer shows the same state at once.
 |---|---|---|---|---|
 | Keyboard | Space or Enter | 1, 2, 3, 4 | U | R |
 | Gamepad (Xbox) | A | X, LT, A, Y | LB | RB |
+
+## Learn hiragana and katakana
+
+Open **Kana** and choose **Start**. It shows five new characters with their strokes and something to remember them by, and then
+asks for them. The next row comes when you can read all of the last one, or you choose your own rows under **My choice**. Besides
+reading, you can write, draw, listen, match the two scripts, and practise the ones that look alike. **Words** opens
+as soon as you can read five of them.
+
+Listening needs a Japanese voice on your device. Veil does not use voices that work through the internet, and
+explains each sound in words as well. **Practise in Cards** makes a deck of the characters you choose, or of your weakest.
+Doing it again updates the same cards.
+
+## Calculate
+
+Open **Math** and choose a tool. Results appear while you type, and **Step by step** shows how they come about. For the
+rule of three, leave the box empty that you want to know. Number fields also take small calculations such as `3/4` or `12*5`.
+
+Under **Customize tools** you pin the tools you use, hide the others and change their order, for all your devices. There
+you also choose between a decimal point and a comma.
 
 ## Read comics and books
 
