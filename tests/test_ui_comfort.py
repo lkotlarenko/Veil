@@ -11,7 +11,7 @@ import pytest
 
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad, playwright  # type: ignore[attr-defined]
 from tests.community import Repository, allow, install, manifest
-from tests.helpers import FakeWeb
+from tests.helpers import FakeWeb, wait_for
 from veil.app import Application
 
 expect = playwright.expect
@@ -23,18 +23,25 @@ def choose(page: Any, group: str, name: str) -> None:
     page.get_by_role("group", name=group).get_by_role("button", name=name, exact=True).click()
 
 
+def height(button: Any) -> float:
+    """The page draws its choices again after each one, so for a moment there is no button to measure."""
+    found: dict[str, float] = {}
+    wait_for(lambda: found.update(button.bounding_box() or {}) or found)
+    return found["height"]
+
+
 def test_text_and_buttons_grow_together_and_stay_so(open_page: OpenPage) -> None:
     page = open_page(APPEARANCE)
     button = page.get_by_role("button", name="Make your own theme")
     expect(button).to_be_visible()
-    before = button.bounding_box()["height"]
+    before = height(button)
     choose(page, "Size of text and buttons", "Largest")
-    assert button.bounding_box()["height"] == pytest.approx(before * 1.5, abs=1)
+    assert height(button) == pytest.approx(before * 1.5, abs=1)
     page.reload()
     expect(button).to_be_visible()
-    assert button.bounding_box()["height"] == pytest.approx(before * 1.5, abs=1)
+    assert height(button) == pytest.approx(before * 1.5, abs=1)
     choose(page, "Size of text and buttons", "Normal")
-    assert button.bounding_box()["height"] == before
+    assert height(button) == before
 
 
 @pytest.mark.parametrize("theme", ["Light", "Midnight", "Warm paper", "Forest"])

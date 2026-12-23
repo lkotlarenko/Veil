@@ -150,15 +150,14 @@ export function compareSection(host, { open, paste, now, compare }) {
   };
 }
 
-/** @param {Host} host @param {{ convert: (id: string, name: string) => void, characters: () => Promise<ReturnType<typeof import('./count.js').characters>> }} actions @returns {Section} */
+/** @param {Host} host @param {{ convert: (id: string, name: string) => void, characters: (show: (all: ReturnType<typeof import('./count.js').characters>) => void) => void }} actions @returns {Section} */
 export function convertSection(host, { convert, characters }) {
   const { h, fill } = host;
   const list = h('div', { class: 'tx-chars' });
-  const look = host.button({ label: 'Show every character', icon: 'scan-text', onClick: async () => {
-    const all = await characters();
+  const look = host.button({ label: 'Show every character', icon: 'scan-text', onClick: () => characters(all => {
     fill(list, all.length ? h('table', {}, h('thead', {}, h('tr', {}, ['Sign', 'Code', 'Kind', 'Bytes'].map(name => h('th', { scope: 'col' }, name)))),
       h('tbody', {}, all.map(({ char, code, kind, bytes }) => h('tr', {}, h('td', {}, char), h('td', {}, code), h('td', {}, kind), h('td', {}, bytes))))) : h('p', { class: 'soft' }, 'There is no text yet.'));
-  } });
+  }) });
   return {
     element: h('div', { class: 'stack fill' },
       buttons(host, 'Base64', [['base64', 'Text to Base64'], ['from-base64', 'Base64 to text']], convert),

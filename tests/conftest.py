@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib.util
 import ipaddress
+import logging
 import os
 import socket
 import threading
@@ -24,6 +25,31 @@ from veil.core.folders import Folders
 
 # One browser for all files with tests of the page.
 pytest_plugins = ["tests.browser"] if importlib.util.find_spec("playwright") else []
+
+
+class _SecondTries(logging.Handler):
+    """A program that needed a second start hides a fault, so the end of every run lists them."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.WARNING)
+        self.seen: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        test = os.environ.get("PYTEST_CURRENT_TEST", "")
+        if "started once more" in record.getMessage() and "second_try" not in test:
+            self.seen.append(f"{test}: {record.getMessage()}")
+
+
+_second_tries = _SecondTries()
+
+
+def pytest_configure() -> None:
+    logging.getLogger("veil").addHandler(_second_tries)
+
+
+def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
+    for line in _second_tries.seen:
+        terminalreporter.write_line(f"SECOND START {line}")
 
 
 def _is_loopback(host: object) -> bool:

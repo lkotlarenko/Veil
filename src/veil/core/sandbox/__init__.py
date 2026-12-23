@@ -10,6 +10,7 @@ decides which questions it answers.
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, TypeVar
@@ -17,6 +18,7 @@ from typing import Any, TypeVar
 from veil.core.process import NotHeard
 
 T = TypeVar("T")
+log = logging.getLogger("veil")
 
 FOLDER = Path(__file__).resolve().parent
 MEMORY = 256  # MB for the values of a program, and as much for its own memory.
@@ -33,12 +35,13 @@ MAX_HEAD = 32 * 1024**2
 def second_try(work: Callable[[], T]) -> T:
     """Do it once more if the program ended before it heard anything.
 
-    A very busy computer or a virus scanner can take so long to start it that its time is over. Nothing has
-    happened then: whatever such a program does, it has to ask for.
+    Seen on Windows only, and the cause is not known. So the log says how it ended. Nothing has happened
+    then: whatever such a program does, it has to ask for.
     """
     try:
         return work()
-    except NotHeard:
+    except NotHeard as exc:
+        log.warning("A locked-in program is started once more. %s", exc)
         return work()
 
 

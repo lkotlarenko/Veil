@@ -462,3 +462,15 @@ def test_nothing_but_a_gamepad(open_page: OpenPage) -> None:
     pad.go_to("Undo", ("UP", "RIGHT", "LEFT"))
     pad.press("A")
     expect(area(page)).to_have_value("ab  c")
+
+
+def test_leaving_the_page_in_the_middle_of_a_task_is_no_fault(open_page: OpenPage) -> None:
+    page = open_page("#/text")
+    write(page, "some words")
+    tool(page, "Convert")
+    page.evaluate("""() => {
+      [...document.querySelectorAll('button')].find(item => item.textContent.includes('Show every character')).click();
+      location.hash = '#/math';
+    }""")
+    expect(page.get_by_role("heading", name="Math", exact=True).first).to_be_visible()
+    page.wait_for_timeout(300)  # open_page fails if the page reports a problem.

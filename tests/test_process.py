@@ -124,8 +124,8 @@ def test_the_system_ends_a_program_that_never_stops_working(
 def test_a_program_that_ended_before_the_first_question_can_be_told_apart(tmp_path: Path) -> None:
     long = b"x" * 1_000_000  # More than fits between two programs, so somebody has to read it.
     with (
-        conversation(PYTHON, ("-c", "pass"), folder=tmp_path, environment={}) as program,
-        pytest.raises(NotHeard),
+        conversation(PYTHON, ("-c", "raise SystemExit(3)"), folder=tmp_path, environment={}) as program,
+        pytest.raises(NotHeard, match="ended with 3"),
     ):
         program.ask(long, 100, 10)
     echo = "import sys; sys.stdin.buffer.read(1); sys.stdout.buffer.write(bytes([0, 0, 0, 1, 65])); sys.stdout.flush()"

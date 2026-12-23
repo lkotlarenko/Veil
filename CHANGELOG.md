@@ -25,7 +25,7 @@ everybody can try it in the browser before installing it.
 - On phones, the video editor was a little wider than the screen.
 - With large text, Text, Math, Kana and Cards squeezed their parts next to each other. Now they go below each other in time.
 - The page of an addon by others was white for a moment in dark themes.
-- On a very busy computer, an extension or addon could fail to start. Veil now tries it a second time.
+- On Windows, the locked-in program of an extension or addon rarely ended right after its start. Veil now starts it a second time.
 - Damaged requests, such as numbers that are far too large or half of an emoji, ended in an unexplained error.
 
 ## 0.23.0 — Addons by others

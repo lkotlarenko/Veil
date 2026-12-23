@@ -11,8 +11,8 @@ from veil.core.zipping import safe_name
 
 FALLBACK = "File"
 MAX_BYTES = 200  # File systems allow 255, and a number may be added.
-# Signs that change the direction of a text can hide the real ending of a file. Half signs are no text.
-_MISLEADING = re.compile("[\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff\ud800-\udfff]")
+# Signs that change the direction of a text can hide the real ending of a file. Half signs are no text, and arrive as U+FFFD.
+_MISLEADING = re.compile("[\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069\ufeff\ufffd\ud800-\udfff]")
 
 
 def clean_name(name: str) -> str:

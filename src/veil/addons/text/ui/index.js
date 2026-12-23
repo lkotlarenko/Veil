@@ -45,6 +45,8 @@ export default function start(host) {
   const area = h('textarea', { class: 'input tx-area', 'aria-label': 'Your text', placeholder: 'Write or paste a text here.', spellcheck: false, autocapitalize: 'none', maxLength: MAX_TEXT, data: { first: '' } });
   const status = h('p', { class: 'small', role: 'status' });
   const say = (/** @type {string} */ text) => fill(status, text);
+  /** Say what went wrong. A task that was stopped, because nobody needs it any more, is no problem. @param {unknown} error */
+  const tell = error => { if (!(error instanceof Stopped)) say(explain(error)); };
   const undo = button({ label: 'Undo', icon: 'undo-2', iconOnly: true, disabled: true, onClick: () => go(-1) });
   const redo = button({ label: 'Redo', icon: 'redo-2', iconOnly: true, disabled: true, onClick: () => go(1) });
   const counters = h('p', { class: 'small soft tx-counters' });
@@ -129,7 +131,7 @@ export default function start(host) {
       sections[current].section.update(reply.groups);
       groups = reply.groups;
       if (revealed) reveal.show(text, reply.finds, reply.hidden);
-    } catch (error) { if (!(error instanceof Stopped)) say(explain(error)); }
+    } catch (error) { tell(error); }
   };
   /** @type {import('./hidden.js').Found[]} */
   let groups = [];
@@ -162,7 +164,7 @@ export default function start(host) {
       const part = to - from < text.length;
       set(next, part ? from : 0, part ? from + after.length : 0);
       say(`${describe(result, before, after)}${part ? ' Only the marked part was changed.' : ''}`);
-    } catch (error) { if (!(error instanceof Stopped)) say(explain(error)); } finally { clearTimeout(waiting); }
+    } catch (error) { tell(error); } finally { clearTimeout(waiting); }
   };
   /** @param {'change' | 'convert'} task @returns {(id: string, label: string) => void} */
   const simple = task => (id, label) => {
@@ -270,9 +272,9 @@ export default function start(host) {
     find: { label: 'Find', sign: 'search', section: find },
     compare: { label: 'Compare', sign: 'columns-2', section: compareSection(host, {
       open: async () => (await read(await open()))?.text ?? null, paste: readClipboard, now: () => area.value,
-      compare: (other, loose) => { tasks.run('compare', other, area.value, loose).then(difference.show, error => { if (!(error instanceof Stopped)) say(explain(error)); }); },
+      compare: (other, loose) => { tasks.run('compare', other, area.value, loose).then(difference.show, tell); },
     }) },
-    convert: { label: 'Convert', sign: 'binary', section: convertSection(host, { convert: simple('convert'), characters: async () => { const [from, to] = range(); return (await tasks.run('characters', area.value.slice(from, to), SHOWN_CHARACTERS)).list; } }) },
+    convert: { label: 'Convert', sign: 'binary', section: convertSection(host, { convert: simple('convert'), characters: show => { const [from, to] = range(); tasks.run('characters', area.value.slice(from, to), SHOWN_CHARACTERS).then(({ list }) => show(list), tell); } }) },
   };
   let current = 'hidden';
   const tabs = h('div', { class: 'choice tx-tabs', role: 'group', 'aria-label': 'Tools' }, Object.entries(sections).map(([key, { label, sign }]) => h('button', { type: 'button', 'aria-pressed': String(key === current), data: { key }, on: { click: () => choose(key) } }, icon(sign), label)));

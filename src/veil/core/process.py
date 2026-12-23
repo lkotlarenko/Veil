@@ -192,7 +192,7 @@ class RunningProcess:
                 self._process.stdin.write(question)
                 self._process.stdin.flush()
             except OSError as exc:
-                raise exc if self._heard else NotHeard("The program ended.") from exc
+                raise exc if self._heard else NotHeard(f"The program ended with {self.wait(1.0)}.") from exc
             self._heard = True
             size = int.from_bytes(self._read(4), "big")
             if size > limit:
