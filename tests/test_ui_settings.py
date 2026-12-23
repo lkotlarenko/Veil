@@ -80,7 +80,7 @@ def test_every_open_page_follows_to_another_port(
     browser.cookie = own
     expect(other.locator(".tile img.ready").first).to_be_visible()
     page = open_page("#/settings/appearance", expect="400", **size)
-    page.get_by_role("button", name="Dark").click()
+    page.get_by_role("button", name="Dark", exact=True).click()
     page.get_by_role("link", name="Program").click()
     page.get_by_text("Advanced").click()
     page.get_by_label("Port").fill("6666")

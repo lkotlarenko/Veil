@@ -706,7 +706,7 @@ def test_settings_are_changed_with_clicks(open_page: OpenPage, filled: Applicati
     expect(page.get_by_text("Veil only runs after you open it.")).to_be_visible()
     assert not list((tmp_path / "agents").iterdir())
     page.get_by_role("link", name="Appearance").click()
-    page.get_by_role("button", name="Dark").click()
+    page.get_by_role("button", name="Dark", exact=True).click()
     page.reload()
     expect(page.locator("html")).to_have_attribute("data-theme", "dark")
     page.get_by_role("link", name="Security").click()

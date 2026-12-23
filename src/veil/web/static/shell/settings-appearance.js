@@ -6,11 +6,11 @@ import { h } from '../kit/dom.js';
 import { choiceField, switchField } from '../kit/form.js';
 import { prefs, setPrefs } from '../kit/prefs.js';
 import { section } from './settings-parts.js';
+import { themeStudio } from './themes.js';
 
-function appearance() {
+function pictures() {
   const range = h('input', { type: 'range', class: 'range', min: 8, max: 60, step: 4, value: prefs.blurLevel, on: { input: () => setPrefs({ blurLevel: Number(range.value) }) } });
-  return section('Appearance', 'palette',
-    choiceField({ label: 'Colours', options: [['system', 'Like this device'], ['light', 'Light'], ['dark', 'Dark']], value: prefs.theme, onChange: theme => setPrefs({ theme }) }),
+  return section('Pictures', 'image',
     switchField({ label: 'Blur pictures and videos', help: 'Useful when somebody is looking over your shoulder.', checked: prefs.blur, onChange: blur => setPrefs({ blur }) }).element,
     h('label', { class: 'field' }, h('span', { class: 'label' }, 'Strength of the blur'), range),
     h('p', { class: 'soft small' }, 'These choices apply only to this device.'));
@@ -26,5 +26,6 @@ function controls() {
 }
 
 export function appearancePart() {
-  return { element: h('div', { class: 'settings-part' }, appearance(), controls()) };
+  const themes = themeStudio();
+  return { element: h('div', { class: 'settings-part' }, themes.element, pictures(), controls()), stop: themes.stop };
 }

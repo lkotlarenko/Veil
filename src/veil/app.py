@@ -24,7 +24,7 @@ from veil.addons.editor.addon import EditorAddon
 from veil.addons.folio.addon import FolioAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.addons.text.addon import TextAddon
-from veil.core import jobs, settings
+from veil.core import jobs, settings, themes
 from veil.core.addresses import network_addresses
 from veil.core.binaries import Binaries
 from veil.core.contract import Addon, AddonRegistry
@@ -37,6 +37,7 @@ from veil.core.picker import FolderPicker
 from veil.core.settings import Setting, Settings
 from veil.core.start_options import DEFAULT_PORT, StartOptions, check_port
 from veil.core.startup import BackgroundService
+from veil.core.themes import Themes
 from veil.core.updates import Updates
 from veil.core.versions import Versions
 from veil.legacy import OldInstallation
@@ -48,7 +49,7 @@ from veil.security.requests import RequestPolicy, is_loopback
 from veil.security.secrets import KeyKeeper, SecretStore
 from veil.security.tls import CertificateManager
 from veil.security.trusted_keys import TRUSTED_KEYS, TrustedKey
-from veil.web import account, system, upkeep
+from veil.web import account, appearance, system, upkeep
 from veil.web.guard import Guard
 from veil.web.server import PortTakenError, WebServer, open_socket
 
@@ -215,10 +216,12 @@ class Application:
                 "secrets": secrets.MIGRATIONS,
                 "settings": settings.MIGRATIONS,
                 "jobs": jobs.MIGRATIONS,
+                "themes": themes.MIGRATIONS,
                 **AddonRegistry.migrations(addons),
             })  # fmt: skip
             self.secrets = SecretStore(self.database, keepers or secrets.system_keepers(folders.data))
             self.settings = Settings(self.database, self.secrets, "veil", SETTINGS)
+            self.themes = Themes(self.database)
             self.events = EventBus()
             self.jobs = JobEngine(self.database, self.events, folders.cache / "jobs")
             before = OldInstallation(old, folders)
@@ -253,7 +256,7 @@ class Application:
     def listen(self, port: int, host: str = "", names: Sequence[str] = ()) -> WebServer:
         """Open the port. ``host`` is only for people who chose an address themselves."""
         self.network.fixed_host = host
-        own = [*system.ENDPOINTS, *account.ENDPOINTS, *upkeep.ENDPOINTS]
+        own = [*system.ENDPOINTS, *account.ENDPOINTS, *upkeep.ENDPOINTS, *appearance.ENDPOINTS]
         guard = Guard(self, [*own, *system.addon_endpoints(self)])
         self.server = WebServer(guard, self.tls, self.network.host, port)
         try:

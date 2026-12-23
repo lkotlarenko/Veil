@@ -2,10 +2,19 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Preferences of this device only. They stay in this browser.
 
+import { PRESETS, isTheme, propertiesOf } from './theme.js';
+
+/** @typedef {import('./theme.js').Theme} Theme */
+
 const KEY = 'veil.prefs';
+/** Before the names of themes that the owner made. The rest is their id. */
+export const OWN = 'own:';
 
 const DEFAULTS = {
-  theme: /** @type {'system' | 'light' | 'dark'} */ ('system'),
+  /** "system", the name of a theme that comes with Veil, or an own one. */
+  theme: 'system',
+  /** The values of an own theme, so that the page has them before anybody logs in. @type {Theme | null} */
+  look: null,
   keyboard: /** @type {'auto' | 'always' | 'never'} */ ('auto'),
   wideRail: false,
   blur: false,
@@ -42,13 +51,32 @@ export function setPrefs(changes) {
 }
 
 const dark = matchMedia('(prefers-color-scheme: dark)');
+/** A theme that somebody is working on. @type {Theme | null} */
+let draft = null;
+/** The properties of the theme that is shown now. @type {string[]} */
+let shown = [];
+
+/** Show a theme without choosing it, or go back to the chosen one. @param {Theme | null} theme */
+export function tryTheme(theme) { draft = theme; applyPrefs(); }
+
+/** The theme of this device. Null means the usual colours, which are in tokens.css. */
+function chosenTheme() {
+  const { theme, look } = prefs;
+  if (typeof theme !== 'string' || ['system', 'light', 'dark'].includes(theme)) return null;
+  return theme.startsWith(OWN) ? (isTheme(look) ? look : null) : Object.hasOwn(PRESETS, theme) ? PRESETS[theme] : null;
+}
 
 export function applyPrefs() {
   const root = document.documentElement;
-  const theme = prefs.theme === 'system' ? (dark.matches ? 'dark' : 'light') : prefs.theme;
-  root.dataset.theme = theme;
+  const theme = draft || chosenTheme();
+  const made = theme && propertiesOf(theme);
+  const plain = prefs.theme === 'light' || prefs.theme === 'dark' ? prefs.theme : dark.matches ? 'dark' : 'light';
+  root.dataset.theme = made ? (made.dark ? 'dark' : 'light') : plain;
   root.dataset.blur = prefs.blur ? 'on' : 'off';
   root.dataset.rail = prefs.wideRail ? 'wide' : 'slim';
+  shown.forEach(name => root.style.removeProperty(name));
+  shown = made ? Object.keys(made.values) : [];
+  if (made) for (const [name, value] of Object.entries(made.values)) root.style.setProperty(name, value);
   root.style.setProperty('--blur', `${prefs.blurLevel}px`);
   const colour = getComputedStyle(root).getPropertyValue('--surface').trim();
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colour);

@@ -16,7 +16,7 @@ const changes = new EventTarget();
 let source = null;
 
 /**
- * Run a function whenever something changes: "jobs", "paired", "addons", "moved", "job:<id>" or "addon:<id>".
+ * Run a function whenever something changes: "jobs", "paired", "addons", "themes", "moved", "job:<id>" or "addon:<id>".
  * After "missed", everything may have changed, because the page was not connected for a while.
  * @param {string} kind
  * @param {(detail: any) => void} handler
@@ -67,6 +67,7 @@ function connect() {
   });
   source.addEventListener('moved', event => tell('moved', JSON.parse(event.data).port));
   source.addEventListener('addons', () => tell('addons'));
+  source.addEventListener('themes', () => tell('themes'));
   source.addEventListener('job', event => noteJob(JSON.parse(event.data)));
   source.addEventListener('job-removed', event => { jobs.delete(JSON.parse(event.data).id); tell('jobs'); });
   source.addEventListener('addon', event => tell(`addon:${JSON.parse(event.data).addon}`));

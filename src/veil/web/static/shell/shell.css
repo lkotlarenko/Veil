@@ -53,6 +53,25 @@
   .settings-part > *, .settings > * { min-width: 0; }
   .settings .card { display: grid; gap: var(--space-4); }
   .settings .card > * { max-width: 100%; min-width: 0; }
+  .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); gap: var(--space-3); width: 100%; }
+  .theme-tile { display: grid; align-content: start; gap: var(--space-2); padding: var(--space-2); border: calc(var(--hairline) * 2) solid var(--line); border-radius: var(--radius-2); background: transparent; color: var(--text); font-weight: var(--weight-medium); text-align: start; }
+  .theme-tile:hover { background: var(--surface-hover); }
+  .theme-tile[aria-pressed="true"] { border-color: var(--accent); }
+  .theme-name { display: flex; align-items: center; gap: var(--space-2); }
+  .theme-name .icon { display: none; color: var(--accent); }
+  .theme-tile[aria-pressed="true"] .icon { display: block; }
+  .theme-samples { display: flex; overflow: hidden; border: var(--hairline) solid var(--line); border-radius: var(--radius-1); }
+  .theme-sample { flex: 1 1 0; min-width: 0; padding: var(--space-3) var(--space-3) 0; background: var(--surface); }
+  .theme-card { display: flex; align-items: center; justify-content: space-between; padding: var(--space-2); border-radius: var(--radius-1) var(--radius-1) 0 0; background: var(--surface-raised); }
+  .theme-sample:not(:only-child) { padding-inline: var(--space-1); }
+  .theme-sample:not(:only-child) .theme-card { padding-inline: var(--space-1); }
+  .theme-word { color: var(--text); font-weight: var(--weight-strong); }
+  .theme-dot { width: var(--space-4); height: var(--space-3); border-radius: var(--radius-round); background: var(--accent); }
+  .colour { width: 100%; border-top: var(--hairline) solid var(--line); }
+  .colour .row { flex-wrap: nowrap; }
+  .colour summary { display: block; }
+  .colour strong, .colour .soft { display: block; }
+  .swatch { flex: none; width: var(--tap); height: var(--space-6); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-1); background: var(--swatch); }
   .code { font-family: var(--font-mono); font-size: var(--text-code); font-weight: var(--weight-strong); letter-spacing: 0.12em; line-height: 1.1; white-space: nowrap; }
   .fingerprint { font-family: var(--font-mono); font-size: var(--text-small); overflow-wrap: anywhere; }
   .qr { width: var(--qr); max-width: 100%; padding: var(--space-3); border-radius: var(--radius-2); background: var(--qr-paper); }

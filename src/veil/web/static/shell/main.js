@@ -18,6 +18,7 @@ import { jobsButton } from './jobs.js';
 import { ensureSession } from './login.js';
 import { followMoves, takeAlong } from './moving.js';
 import { settingsPage } from './settings.js';
+import { refreshTheme } from './themes.js';
 import { updateNotice } from './upkeep.js';
 
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
@@ -238,6 +239,9 @@ async function start() {
   const refresh = () => { api('/api/addons').then(useAddons).catch(() => {}); };
   onNews('addons', refresh);
   onNews('missed', refresh);
+  const recolour = () => { refreshTheme().catch(() => {}); };
+  onNews('themes', recolour);
+  onNews('missed', recolour);
   addEventListener('hashchange', () => { void show(); });
   await show();
 }
