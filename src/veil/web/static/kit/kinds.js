@@ -9,6 +9,9 @@ export const ENDINGS = {
   book: ['.cbz', '.pdf'], backup: ['.aib'], subtitle: ['.srt', '.vtt', '.ass', '.ssa'], addon: ['.veiladdon'],
 };
 
+/** The kind of a file, or an empty text. @param {string} name */
+export const kindOf = name => Object.keys(ENDINGS).find(kind => ENDINGS[kind].some(ending => name.toLowerCase().endsWith(ending))) || '';
+
 /** The endings of a kind that are wanted. ``endings`` only limits kinds that it names. @param {string} kind @param {string[]} endings */
 const wanted = (kind, endings) => {
   const own = endings.filter(ending => ENDINGS[kind]?.includes(ending));

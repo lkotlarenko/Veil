@@ -68,6 +68,10 @@ export function createEditor(host, isNew, leave) {
     void field.load();
     await dialog.closed;
     if (!done) return;
+    await attach(chosen);
+  };
+  /** Put pictures and sounds where the cursor is, or on the front. @param {import('../../../web/static/components/send-to.js').InputFile[]} chosen */
+  const attach = async chosen => {
     await attempt(host, async () => {
       const { files } = await host.api('media', { files: chosen.map(file => file.ref) });
       const text = files.map((/** @type {{ name: string, kind: string }} */ file) => (file.kind === 'audio' ? `[sound:${file.name}]` : `![](${file.name})`)).join('\n');
@@ -166,7 +170,7 @@ export function createEditor(host, isNew, leave) {
   addEventListener('beforeunload', event => { if (areas.some(area => area.value) && saved !== now()) event.preventDefault(); });
 
   return {
-    element,
+    element, attach,
     show: async id => {
       if (isNew) {
         if (!kinds.length) { ({ kinds } = await host.api('kinds')); kind = kinds[0]; drawKinds(); drawFields(); saved = now(); }

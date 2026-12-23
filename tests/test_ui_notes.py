@@ -38,7 +38,7 @@ def test_a_text_appears_at_once_on_the_other_device(open_page: OpenPage, theme: 
     phone = open_page(
         "#/notes", color_scheme=theme, permissions=["clipboard-read", "clipboard-write"], **PHONE
     )
-    expect(phone.get_by_text("Share a text here.")).to_be_visible()
+    expect(phone.get_by_text("Share a text or a picture here.")).to_be_visible()
     assert computer.evaluate(CHECK_DESIGN) == phone.evaluate(CHECK_DESIGN) == []
     field = computer.get_by_role("textbox", name="A text, a link or some code")
     field.fill("Read https://example.org/page, please")

@@ -96,6 +96,9 @@ class Accepts:
     action: str
     kinds: tuple[str, ...]
     endings: tuple[str, ...] = ()  # Of a kind that is named here, only files with these endings.
+    actions: Mapping[str, str] = field(
+        default_factory=dict
+    )  # Another text of the button for some of the kinds.
 
 
 @dataclass(frozen=True)
@@ -278,9 +281,13 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
     capabilities = _capabilities(item.get("permissions", {}), own)
     accepts = None
     if (wanted := item.get("accepts")) is not None:
-        wanted = _only(wanted, {"action", "kinds", "endings"}, "accepts")
+        wanted = _only(wanted, {"action", "actions", "kinds", "endings"}, "accepts")
         kinds = _names(wanted.get("kinds"), "kinds", FILE_KINDS)
-        accepts = Accepts(_text(wanted, "action", 30), kinds, _endings(wanted.get("endings", []), kinds))
+        texts = _only(wanted.get("actions", {}), set(kinds), "actions")
+        actions = {kind: _text(texts, kind, 30) for kind in texts}
+        accepts = Accepts(
+            _text(wanted, "action", 30), kinds, _endings(wanted.get("endings", []), kinds), actions
+        )
         if not capabilities.input_files:
             _wrong("accepts", "this needs the permission input_files.")
     schema = item.get("settings_schema", [])

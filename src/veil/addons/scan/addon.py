@@ -9,12 +9,8 @@ camera and the place.
 
 from __future__ import annotations
 
-import os
 import re
-import secrets
-import shutil
-import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -24,67 +20,14 @@ from veil.core.contract import Addon, AddonContext, Call, FileReply, OwnFiles, R
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.inputs import FilePage, OfferedFile
-from veil.core.jobs import DISK_RESERVE
+from veil.core.media.arriving import Arrival, Arrivals
 from veil.core.media.pictures import PictureOptions, ask_for_picture, picture_workers, write_picture
-from veil.security.files import private_folder
-from veil.security.paths import new_file_flags
 
-MAX_PHOTO = 60 * 1000**2
-MAX_ARRIVING = 4
 EDGE = 4000  # The longest side of a kept photo. Phones could not open larger ones.
 SMALL = 480
 MEMORY = 2 * 1024**3
 MAX_REMOVED = 2000
 _UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
-
-
-class Arrival:
-    """A picture that is being sent."""
-
-    def __init__(self, addon: ScanAddon, length: int, done: Callable[[Path], Reply]) -> None:
-        if not 0 < length <= MAX_PHOTO:
-            raise Problem(f"This picture is larger than {MAX_PHOTO // 1000**2} MB.", status=413)
-        addon.arrivals.acquire_place()
-        self._addon, self._done, self._left = addon, done, length
-        self._path = addon.incoming / secrets.token_hex(16)
-        try:
-            if shutil.disk_usage(addon.incoming).free - 2 * length < DISK_RESERVE:
-                raise Problem("There is not enough free disk space.", status=507)
-            self._file = os.fdopen(os.open(self._path, new_file_flags(), 0o600), "wb")
-        except BaseException:
-            addon.arrivals.release_place()
-            raise
-
-    def write(self, data: bytes) -> None:
-        self._left -= len(data)
-        if self._left < 0:
-            raise Problem("The file is larger than announced.", status=413)
-        self._file.write(data)
-
-    def finish(self) -> Reply:
-        self._file.close()
-        if self._left:
-            raise Problem("The picture did not arrive completely. Please try again.")
-        return self._done(self._path)
-
-    def close(self) -> None:
-        self._file.close()
-        self._path.unlink(missing_ok=True)
-        self._addon.arrivals.release_place()
-
-
-class Places:
-    """How many pictures may arrive at the same time."""
-
-    def __init__(self, count: int) -> None:
-        self._free = threading.BoundedSemaphore(count)
-
-    def acquire_place(self) -> None:
-        if not self._free.acquire(blocking=False):
-            raise Problem("Veil is busy with other pictures. Please try again.", status=503)
-
-    def release_place(self) -> None:
-        self._free.release()
 
 
 class ScanAddon(Addon):
@@ -102,13 +45,7 @@ class ScanAddon(Addon):
         super().__init__(context)
         self.store = ScanStore(context.database, context.storage, context.tell_pages)
         self.workers = picture_workers(2, MEMORY)
-        self.arrivals = Places(MAX_ARRIVING)
-        for old in self.incoming.iterdir():
-            old.unlink(missing_ok=True)
-
-    @property
-    def incoming(self) -> Path:
-        return private_folder(self.context.cache / "incoming")
+        self.arrivals = Arrivals(context.cache / "incoming")
 
     @property
     def routes(self) -> Sequence[Route]:
@@ -177,16 +114,16 @@ class ScanAddon(Addon):
     def receive_photo(self, call: Call, length: int) -> Arrival:
         document = call.number("document", -1)
         self.store.check_room(document)
-        return Arrival(
-            self, length, lambda path: {"page": self._shown(self.store.add(document, self._read(path)))}
+        return self.arrivals.receive(
+            length, lambda path: {"page": self._shown(self.store.add(document, self._read(path)))}
         )
 
     def receive_result(self, call: Call, length: int) -> Arrival:
         page, version = call.number("page", -1), call.number("version", -1)
         recipe = read_recipe(call.text("recipe", 1000))
         self.store.page(page)
-        return Arrival(
-            self, length,
+        return self.arrivals.receive(
+            length,
             lambda path: {"page": self._shown(self.store.finish(page, version, recipe, self._read(path, 88)))},
         )  # fmt: skip
 
@@ -198,8 +135,7 @@ class ScanAddon(Addon):
         if len(files) + len(self.store.pages(document)) > MAX_PAGES:
             raise Problem(f"A document can have up to {MAX_PAGES} pages.", status=507)
         for file in files:
-            if shutil.disk_usage(self.incoming).free - 2 * file.size < DISK_RESERVE:
-                raise Problem("There is not enough free disk space.", status=507)
+            self.arrivals.check_room(file.size)
             self.store.add(document, self._read(file.path))
         return self._opened(document)
 

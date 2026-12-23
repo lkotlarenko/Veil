@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from tests.files import picture
-from tests.helpers import Browser, Reply, wait_for
+from tests.helpers import Browser, Reply, finish, wait_for
 from veil.addons.gallery.addon import GalleryAddon
 from veil.addons.gallery.index import Choice
 from veil.app import Application
@@ -21,6 +21,7 @@ from veil.core import inputs as inputs_module
 from veil.core.contract import Addon, ContractError
 from veil.core.errors import Problem
 from veil.core.inputs import InputFiles
+from veil.core.jobs import Job, JobHandler
 from veil.core.manifest import Accepts, Capabilities
 from veil.core.registry import AddonRegistry
 from veil.web import server as server_module
@@ -155,7 +156,7 @@ def test_gallery_files_are_offered_by_reference(browser: Browser, gallery: Galle
             "name": "Drop",
             "kinds": ["image", "video", "audio", "text", "deck", "book", "backup", "extension", "subtitle"],
         },
-        {"id": "notes", "name": "Notes", "kinds": ["text"]},
+        {"id": "notes", "name": "Notes", "kinds": ["text", "image"]},
         {"id": "scan", "name": "Scan", "kinds": ["image"]},
         {"id": "folio", "name": "Folio", "kinds": ["book"]},
     ]
@@ -260,3 +261,75 @@ def test_a_sent_file_goes_to_an_addon_that_keeps_files(browser: Browser) -> None
             keeper,
         )
     assert len(browser.get("/api/addons/drop/files").json["files"]) == 1
+
+
+def test_small_files_are_saved_in_a_folder(browser: Browser, gallery: GalleryAddon) -> None:
+    """Another addon can save there with one press. Nothing is ever replaced."""
+    media = gallery.context.folders("folders")[0]
+    folder = browser.get("/api/shared-folders").json["folders"][0]["id"]
+    first = upload(browser, "Shot.png", picture(1)).json["file"]["ref"]
+    second = upload(browser, "Shot.png", picture(2)).json["file"]["ref"]
+    saved = browser.post("/api/files/save", {"refs": [first, second], "folder": folder})
+    assert saved.json == {"ok": True, "names": ["Shot.png", "Shot (2).png"], "folder": "media"}
+    assert (media / "Veil" / "Shot.png").read_bytes() == picture(1)
+    assert (media / "Veil" / "Shot (2).png").read_bytes() == picture(2)
+    assert {path.name for path in (media / "Veil").iterdir()} == {"Shot.png", "Shot (2).png"}
+
+
+def test_saving_refuses_what_is_wrong(
+    browser: Browser, gallery: GalleryAddon, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    media = gallery.context.folders("folders")[0]
+    folder = browser.get("/api/shared-folders").json["folders"][0]["id"]
+    ref = upload(browser, "Shot.png", picture(1)).json["file"]["ref"]
+
+    def save(refs: Any, place: Any) -> int:
+        return browser.post("/api/files/save", {"refs": refs, "folder": place}).status
+
+    for refs in ([], None, "x", ["upload:../../x"], ["gallery:1/../2"], [str(tmp_path)], [7]):
+        assert 400 <= save(refs, folder) < 500, refs
+    for place in ("", "0" * 32, str(tmp_path), "../media", None, 7):
+        assert 400 <= save([ref], place) < 500, place
+    monkeypatch.setattr("veil.core.shared.has_room", lambda folder, needed: False)
+    assert save([ref], folder) == 507
+    monkeypatch.undo()
+    monkeypatch.setattr("veil.web.system.MAX_SAVED", 1)
+    assert save([ref, upload(browser, "Other.png", picture(2)).json["file"]["ref"]], folder) == 413
+    monkeypatch.setattr("veil.web.system.MAX_AT_ONCE", 10)
+    assert save([ref], folder) == 413
+    monkeypatch.undo()
+    monkeypatch.setattr("veil.core.shared.MAX_AT_ONCE", 10)
+    assert save([ref], folder) == 413
+    monkeypatch.undo()
+    assert not (media / "Veil").exists() or not list((media / "Veil").iterdir())
+    if os.name != "nt":
+        (tmp_path / "outside").mkdir()
+        if (media / "Veil").exists():
+            (media / "Veil").rmdir()
+        (media / "Veil").symlink_to(tmp_path / "outside")
+        assert save([ref], folder) == 400
+        assert not list((tmp_path / "outside").iterdir())
+
+
+def test_only_a_finished_result_can_be_handed_over(veil: Application, tmp_path: Path) -> None:
+    """While a task runs, its file is not complete."""
+
+    def run(job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        (job.folder / "Letter.txt").write_text("Hello")
+        job.file = "Letter.txt"
+        job.pause(30 if params["wait"] else 0)
+        return {}
+
+    veil.jobs.register("text", {"write": JobHandler(run=run, parallel=2)})
+    done = finish(veil.jobs, veil.jobs.submit("text", "write", {"wait": False}, title="Writing").id)
+    waiting = veil.jobs.submit("text", "write", {"wait": True}, title="Writing")
+    wait_for(lambda: bool((job := veil.jobs.get(waiting.id)) and job.file))
+    inputs = veil.addons.inputs
+    assert (inputs.open(f"job:{done.id}").name, inputs.open(f"job:{done.id}").path.read_text()) == (
+        "Letter.txt",
+        "Hello",
+    )
+    for wrong in (waiting.id, "", "../x", "0" * 32):
+        with pytest.raises(Problem):
+            inputs.open(f"job:{wrong}")
+    veil.jobs.cancel(waiting.id)

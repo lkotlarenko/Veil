@@ -4,12 +4,18 @@
 
 from __future__ import annotations
 
+import shutil
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from veil.core.errors import Problem
+from veil.core.filing import clean_up, has_room, save_free
 from veil.core.picker import FolderPicker
+from veil.core.zipping import safe_name
+from veil.security.paths import folder_inside
+
+MAX_AT_ONCE = 100 * 1000**2  # Larger files are copied by a job, see core/media/work.py.
 
 
 @dataclass(frozen=True)
@@ -61,6 +67,29 @@ class SharedFolders:
             if folder.id == folder_id:
                 return folder
         raise Problem("This folder is not available any more. Please choose it again.")
+
+    def save(self, folder_id: str, inside: str, name: str, path: Path) -> str:
+        """Copy a small file into a folder that Veil makes in a shared one, and return the name it got."""
+        folder, size = self.find(folder_id), path.stat().st_size
+        if size > MAX_AT_ONCE:
+            raise Problem("This file is too large to be saved this way.", status=413)
+        try:
+            target = folder_inside(folder.path, inside)
+        except OSError:
+            target = None
+        if target is None:
+            raise Problem(f"Veil cannot write into “{folder.name}”. Choose another folder.")
+        if not has_room(target, size):
+            raise Problem("There is not enough free disk space.", status=507)
+        clean_up(target)
+        with path.open("rb") as source:
+            name = save_free(
+                target,
+                safe_name(name, "file").lstrip(".- ") or "file",
+                lambda out: shutil.copyfileobj(source, out),
+            )
+        self.added(folder, [target / name])
+        return name
 
     def added(self, folder: SharedFolder, files: Sequence[Path]) -> None:
         for offer in self._offers:

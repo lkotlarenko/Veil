@@ -19,7 +19,8 @@ from veil.core.contract import Route as AddonRoute
 from veil.core.errors import Problem
 from veil.core.jobs import SUCCEEDED, Job
 from veil.core.manifest import CATEGORIES
-from veil.core.media_types import local_type
+from veil.core.media_types import KINDS, local_type
+from veil.core.shared import MAX_AT_ONCE
 from veil.security.tls import MAX_PEM
 from veil.web.exchange import Endpoint, Exchange
 
@@ -28,6 +29,7 @@ if TYPE_CHECKING:
 
 HEARTBEAT = 30.0
 MAX_EVENT_STREAMS = 32
+MAX_SAVED = 50
 HANDOVER = "page/handover"  # No addon can have this name.
 
 
@@ -125,6 +127,19 @@ def post_keep_upload(exchange: Exchange) -> dict[str, Any]:
     inputs = exchange.app.addons.inputs
     file = inputs.open(exchange.text("ref"))
     return {"name": inputs.keep(exchange.text("keeper", 64), file.name, file.path)}
+
+
+def post_save_files(exchange: Exchange) -> dict[str, Any]:
+    """Copy some small files into a shared folder, such as one of the Gallery. Anything larger is a job."""
+    addons = exchange.app.addons
+    refs, folder = exchange.data.get("refs"), exchange.text("folder", 64)
+    files = addons.inputs.open_all(refs, KINDS)
+    if len(files) > MAX_SAVED or sum(file.size for file in files) > MAX_AT_ONCE:
+        raise Problem("These are too many files to save at once. Choose fewer.", status=413)
+    names = [
+        addons.shared.save(folder, addons.inputs.name_of(file.ref), file.name, file.path) for file in files
+    ]
+    return {"names": names, "folder": addons.shared.find(folder).name}
 
 
 def post_folders(exchange: Exchange) -> dict[str, Any]:
@@ -328,6 +343,7 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("POST", "/api/files/upload", _no_handler, upload=_Upload),
     Endpoint("POST", "/api/files/remove", post_remove_upload),
     Endpoint("POST", "/api/files/keep", post_keep_upload),
+    Endpoint("POST", "/api/files/save", post_save_files),
     Endpoint("GET", "/api/subtitles", get_subtitles),
     Endpoint("GET", "/api/subtitles/cues", get_cues),
     Endpoint("GET", "/api/network", get_network),

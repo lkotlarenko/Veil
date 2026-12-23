@@ -5,17 +5,22 @@
   "version": "1.0.0",
   "author": "Elly (lkotlarenko)",
   "license": "AGPL-3.0-or-later",
-  "description": "Pass texts and links between your devices, and keep notes and lists.",
+  "description": "Pass texts, links and pictures between your devices, and keep notes and lists.",
   "category": "devices",
   "icon": "notebook-pen",
   "entry_frontend": "ui/index.js",
   "permissions": {
-    "input_files": true
+    "input_files": true,
+    "storage": true
   },
   "accepts": {
     "action": "Keep as a note",
+    "actions": {
+      "image": "Send to Notes"
+    },
     "kinds": [
-      "text"
+      "text",
+      "image"
     ],
     "endings": [
       ".txt",
@@ -24,20 +29,21 @@
   },
   "provides": {
     "files": [
-      "text"
+      "text",
+      "image"
     ]
   },
   "settings_schema": [
     {
       "name": "keep",
       "kind": "choice",
-      "label": "Keep shared texts",
+      "label": "Keep what you share",
       "choices": [
         "Until I delete them",
         "1 hour",
         "24 hours"
       ],
-      "help": "Pinned texts always stay. After a change, texts that are there already get the whole new time.",
+      "help": "Pinned texts and pictures always stay. After a change, those that are there already get the whole new time.",
       "default": "Until I delete them"
     }
   ]

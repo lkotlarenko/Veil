@@ -19,7 +19,7 @@ from typing import IO, Any
 
 from veil.core.contract import AddonContext, Call
 from veil.core.errors import Problem
-from veil.core.filing import clean_up, has_room, save_new
+from veil.core.filing import clean_up, has_room, save_free
 from veil.core.inputs import MAX_FILES, InputFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.shared import SharedFolder
@@ -28,7 +28,6 @@ from veil.security.files import private_folder
 from veil.security.paths import folder_inside
 
 CHUNK = 1024 * 1024
-MAX_NUMBER = 999
 TIMEOUT = 12 * 3600.0
 MAX_BYTES = 64 * 1024**3
 
@@ -101,12 +100,7 @@ class Delivery:
                     output.write(chunk)
             self.job.check()
 
-        stem, ending = Path(name).stem, Path(name).suffix
-        for number in range(1, MAX_NUMBER + 1):
-            candidate = name if number == 1 else f"{stem} ({number}){ending}"
-            if save_new(self.target, candidate, fill):
-                return candidate
-        raise Problem("There are too many files with this name in the folder.")
+        return save_free(self.target, name, fill)
 
     def finish(self, zip_name: str) -> None:
         """Offer the results as a download if they did not go into a folder."""

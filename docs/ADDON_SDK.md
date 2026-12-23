@@ -110,7 +110,7 @@ Change something, pack it again and install the file again. The same version may
 | `permissions` | no | See [Services and permissions](#services-and-permissions). What is missing here is refused |
 | `entry_frontend` | no | The page. It has to lie in a folder of its own. Usually `ui/index.js` |
 | `entry_backend` | no | The program, outside the folder of the page. Leave it out if you need none |
-| `accepts` | no | Lets other addons hand files to yours: `action` is what the button says, `kinds` are [kinds of files](#files). `endings` can limit them, such as `[".pdf"]`, since Veil 1.1.0. Needs `input_files` |
+| `accepts` | no | Lets other addons hand files to yours: `action` is what the button says, `kinds` are [kinds of files](#files). `endings` can limit them, such as `[".pdf"]`, since Veil 1.1.0. `actions` has another text for some of the kinds, such as `{ "image": "Put on a card" }`, since Veil 1.2.0. Needs `input_files` |
 | `settings_schema` | no | See [Settings](#settings) |
 
 Every other field is refused, so a typing mistake never stays unnoticed. All texts are plain text without line breaks. The whole file has up to 64 KB.

@@ -1,14 +1,16 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Shows Markdown. It only creates elements of a fixed list and never reads a text as HTML, so nothing that
-// somebody writes can run, load anything or change the page. Pictures become links, because loading them tells a server who reads.
+// somebody writes can run, load anything or change the page. Pictures of websites become links, because loading them tells a server
+// who reads. Only the page itself can show its own pictures, which are written as ![Name](image:id).
 
 import { button, h } from './dom.js';
 
 /**
  * ``check`` gets the line of a box and whether it is ticked now. Without it, boxes cannot be changed.
  * ``copy`` adds a button to every piece of code.
- * @typedef {{ check?: (line: number, done: boolean) => void, copy?: (text: string) => void }} Options
+ * ``picture`` returns what to show for the picture with an id.
+ * @typedef {{ check?: (line: number, done: boolean) => void, copy?: (text: string) => void, picture?: (id: string, name: string) => Child }} Options
  * @typedef {import('./dom.js').Child} Child
  */
 
@@ -23,6 +25,7 @@ const BOX = /^\[([ xX])\](?:[ \t]+(.*))?$/;
 const QUOTE = /^ {0,3}> ?(.*)$/;
 const ADDRESS = /^https?:\/\/[^\s<>"'`]{1,2000}/i;
 const WORD = /[\p{L}\p{N}]/u;
+const PICTURE = /^image:([0-9a-f]{32})$/;
 
 /** Return an address only if it leads to a website. @param {string} text */
 export function webAddress(text) {
@@ -61,8 +64,8 @@ export function linked(text) {
   return [...parts, text.slice(start)];
 }
 
-/** The signs of one line. Every search for an end goes through the line once at most. @param {string} text @param {number} [depth] @returns {Child[]} */
-function inline(text, depth = 0) {
+/** The signs of one line. Every search for an end goes through the line once at most. @param {string} text @param {Options} [options] @param {number} [depth] @returns {Child[]} */
+function inline(text, options = {}, depth = 0) {
   if (depth > DEEP || text.length > LONG_LINE) return linked(text);
   /** @type {Child[]} */
   const parts = [];
@@ -97,7 +100,9 @@ function inline(text, depth = 0) {
       const close = middle > 0 ? end(')', middle) : -1;
       const address = close > 0 && middle - from < 1000 && close - middle < 2100 ? webAddress(text.slice(middle + 2, close).trim().split(/\s/)[0]) : '';
       const name = text.slice(from, middle);
-      if (address && !name.includes('[')) { take(webLink(address, ...(name.trim() ? marks(name, depth + 1) : [address])), close + 1); continue; }
+      const own = options.picture && sign === '!' && close > 0 && middle - from < 1000 ? PICTURE.exec(text.slice(middle + 2, close))?.[1] : '';
+      if (own && !name.includes('[')) { take(options.picture?.(own, name.trim()), close + 1); continue; }
+      if (address && !name.includes('[')) { take(webLink(address, ...(name.trim() ? marks(name, options, depth + 1) : [address])), close + 1); continue; }
     }
     if (sign === 'h' || sign === 'H') {
       const address = WORD.test(text[at - 1] || '') ? '' : addressAt(text.slice(at, at + 2100));
@@ -113,7 +118,7 @@ function inline(text, depth = 0) {
       // An underline inside of a word, or a space before the end, ends nothing.
       if (close > 0 && (/\s/.test(text[close - 1]) || (sign === '_' && WORD.test(text[close + mark.length] || '')) || (mark.length === 1 && text[close + 1] === sign && text[close + 2] !== sign))) close = -1;
       if (close > 0) {
-        const inner = inline(text.slice(at + mark.length, close), depth + 1);
+        const inner = inline(text.slice(at + mark.length, close), options, depth + 1);
         take(three ? h('strong', {}, h('em', {}, inner)) : h(sign === '~' ? 's' : two ? 'strong' : 'em', {}, inner), close + mark.length);
         continue;
       }
@@ -128,8 +133,8 @@ function inline(text, depth = 0) {
   return parts;
 }
 
-/** The name of a link can be bold, but has no links of its own. @param {string} text @param {number} depth @returns {Child[]} */
-const marks = (text, depth) => (/https?:/i.test(text) ? [text] : inline(text, depth));
+/** The name of a link can be bold, but has no links of its own. @param {string} text @param {Options} options @param {number} depth @returns {Child[]} */
+const marks = (text, options, depth) => (/https?:/i.test(text) ? [text] : inline(text, options, depth));
 
 /** @typedef {{ text: string, line: number }} Line */
 
@@ -156,7 +161,7 @@ function blocks(lines, depth, options) {
     const heading = HEADING.exec(line);
     if (heading) {
       const level = /** @type {'h3' | 'h4' | 'h5' | 'h6'} */ (`h${Math.min(6, heading[1].length + 2)}`); // The title of the note is above.
-      made.push(h(level, {}, inline((heading[2] || '').replace(/(?:^|[ \t])#+[ \t]*$/, '').trim())));
+      made.push(h(level, {}, inline((heading[2] || '').replace(/(?:^|[ \t])#+[ \t]*$/, '').trim(), options)));
       at += 1;
       continue;
     }
@@ -173,14 +178,14 @@ function blocks(lines, depth, options) {
       const head = cells(line);
       const rows = [];
       for (at += 2; at < lines.length && text(at).includes('|'); at += 1) rows.push(cells(text(at)).slice(0, head.length));
-      made.push(h('div', { class: 'md-table', tabIndex: 0, role: 'group', 'aria-label': 'Table' }, h('table', {}, h('thead', {}, h('tr', {}, head.map(cell => h('th', { scope: 'col' }, inline(cell))))),
-        h('tbody', {}, rows.map(row => h('tr', {}, head.map((_, index) => h('td', {}, inline(row[index] || '')))))))));
+      made.push(h('div', { class: 'md-table', tabIndex: 0, role: 'group', 'aria-label': 'Table' }, h('table', {}, h('thead', {}, h('tr', {}, head.map(cell => h('th', { scope: 'col' }, inline(cell, options))))),
+        h('tbody', {}, rows.map(row => h('tr', {}, head.map((_, index) => h('td', {}, inline(row[index] || '', options)))))))));
       continue;
     }
     const paragraph = [line.trim()];
     for (at += 1; at < lines.length && text(at).trim() && ![FENCE, HEADING, RULE, QUOTE, ITEM].some(sign => sign.test(text(at))); at += 1) paragraph.push(text(at).trim());
     // A new line of the note is a new line here. That is what people expect who do not know Markdown.
-    made.push(h('p', {}, paragraph.flatMap((item, index) => [index > 0 && h('br'), ...inline(item)])));
+    made.push(h('p', {}, paragraph.flatMap((item, index) => [index > 0 && h('br'), ...inline(item, options)])));
   }
   return made;
 }
@@ -214,7 +219,7 @@ function list(lines, at, depth, options, made) {
       } else if (space < Math.min(2, room)) break;
       inside.push({ text: next.slice(Math.min(space, room)), line: lines[at].line });
     }
-    items.push(h('li', { class: box ? 'md-task' : '' }, box ? task(own, line, box[1] !== ' ', options) : inline(own), inside.length > 0 && blocks(inside, depth + 1, options)));
+    items.push(h('li', { class: box ? 'md-task' : '' }, box ? task(own, line, box[1] !== ' ', options) : inline(own, options), inside.length > 0 && blocks(inside, depth + 1, options)));
     while (at < lines.length && !lines[at].text.trim() && ITEM.test(lines[at + 1]?.text || '')) at += 1;
   }
   made.push(numbered ? h('ol', { start: Number.parseInt(first[2], 10) }, items) : h('ul', {}, items));
@@ -222,10 +227,11 @@ function list(lines, at, depth, options, made) {
 }
 
 /** @param {string} text @param {number} line @param {boolean} checked @param {Options} options */
-function task(text, line, checked, { check }) {
+function task(text, line, checked, options) {
+  const { check } = options;
   const input = h('input', { type: 'checkbox', class: 'check', checked, disabled: !check, data: { line }, on: { change: () => check?.(line, input.checked) } });
   // Links in the text stay links, because they are not inside of the label.
-  return h('div', { class: 'md-check' }, input, h('span', { on: { click: (/** @type {Event} */ event) => { if (check && !(/** @type {Element} */ (event.target).closest('a'))) input.click(); } } }, inline(text)));
+  return h('div', { class: 'md-check' }, input, h('span', { on: { click: (/** @type {Event} */ event) => { if (check && !(/** @type {Element} */ (event.target).closest('a'))) input.click(); } } }, inline(text, options)));
 }
 
 /** Show a text with the signs of Markdown. @param {string} text @param {Options} [options] @returns {HTMLElement} */
@@ -248,5 +254,5 @@ export function setCheck(text, line, done) {
 export function plainText(text) {
   return text.replace(/\r\n?/g, '\n').split('\n').filter(line => !FENCE.test(line)).map(line => line
     .replace(HEADING, '$2').replace(QUOTE, '$1').replace(/^(\s*)[-*+][ \t]+\[[xX]\]/, '$1☑').replace(/^(\s*)[-*+][ \t]+\[ \]/, '$1☐').replace(/^(\s*)[-*+][ \t]+/, '$1• ')
-    .replace(/!?\[([^[\]]{0,1000})\]\((\S{1,2000}?)\)/g, '$1 ($2)').replace(/(\*\*|__|~~)(?=\S)(.{1,2000}?)\1/g, '$2')).join('\n');
+    .replace(/!\[([^[\]]{0,1000})\]\(image:[0-9a-f]{32}\)/g, '$1').replace(/!?\[([^[\]]{0,1000})\]\((\S{1,2000}?)\)/g, '$1 ($2)').replace(/(\*\*|__|~~)(?=\S)(.{1,2000}?)\1/g, '$2')).join('\n');
 }

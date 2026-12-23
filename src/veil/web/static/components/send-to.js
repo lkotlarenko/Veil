@@ -2,9 +2,11 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Offers to open files in another addon. Which ones can is written in their description.
 
-import { openDialog } from '../kit/dialog.js';
-import { h, icon } from '../kit/dom.js';
+import { api } from '../kit/api.js';
+import { openDialog, toast } from '../kit/dialog.js';
+import { explain, h, icon } from '../kit/dom.js';
 import { fits } from '../kit/kinds.js';
+import { chooseSharedFolder } from './shared-folder.js';
 
 /**
  * ``ref`` stands for a file without telling where it is.
@@ -22,6 +24,39 @@ export function receivers(addons, files, except = '') {
  * @typedef {{ icon: string, action: string, description: string, run: () => void }} Extra
  */
 
+const SMALL = 100_000_000; // The same as MAX_AT_ONCE in core/shared.py.
+const FEW = 50;
+
+/**
+ * Places where small files can be kept: a folder of the Gallery, and addons such as Drop.
+ * @param {InputFile[]} files @param {{ self: string, inside: string }} options ``inside`` is the folder that Veil makes in the chosen one
+ * @returns {Promise<Extra[]>}
+ */
+export async function placesFor(files, { self, inside }) {
+  if (files.length > FEW || files.reduce((sum, file) => sum + file.size, 0) > SMALL) return [];
+  /** @type {{ keepers: { id: string, name: string }[] }} */
+  const { keepers } = await api('/api/files').catch(() => ({ keepers: [] }));
+  /** @param {() => Promise<void>} work */
+  const calm = work => () => { void work().catch(error => toast(explain(error), { problem: true })); };
+  /** @type {Extra[]} */
+  const places = keepers.filter(({ id }) => id !== self).map(({ id, name }) => ({ icon: 'inbox', action: `Save in ${name}`, description: 'It stays there until you delete it.', run: calm(async () => {
+    for (const { ref } of files) await api('/api/files/keep', { ref, keeper: id });
+    toast(files.length === 1 ? `Saved in ${name}.` : `${files.length} files saved in ${name}.`);
+  }) }));
+  if (files.every(({ kind }) => ['image', 'video', 'audio'].includes(kind))) {
+    places.unshift({ icon: 'folder-down', action: 'Save to a folder', description: 'Keep it in one of the folders of your Gallery.', run: calm(async () => {
+      const place = await chooseSharedFolder({ inside });
+      if (!place) return;
+      const { names, folder } = await api('/api/files/save', { refs: files.map(({ ref }) => ref), folder: place.folder.id });
+      toast(names.length === 1 ? `Saved as “${names[0]}” in “${folder}”.` : `${names.length} files saved in “${folder}”.`);
+    }) });
+  }
+  return places;
+}
+
+/** What an addon would do with these files. @param {AddonInfo} addon @param {InputFile[]} files */
+const actionFor = ({ accepts, name }, files) => (files.every(({ kind }) => kind === files[0].kind) && accepts?.actions?.[files[0].kind]) || accepts?.action || name;
+
 /** @param {AddonInfo[]} choices @param {InputFile[]} files @param {Extra[]} [extras] @param {string} [note] what to know before @returns {Promise<AddonInfo | null>} */
 export async function chooseReceiver(choices, files, extras = [], note = '') {
   /** @type {AddonInfo | null} */
@@ -30,7 +65,7 @@ export async function chooseReceiver(choices, files, extras = [], note = '') {
   let extra = null;
   const rows = [
     ...extras.map(item => ({ icon: item.icon, action: item.action, description: item.description, choose: () => { extra = item; } })),
-    ...choices.map(addon => ({ icon: addon.icon, action: addon.accepts?.action || addon.name, description: addon.description, choose: () => { chosen = addon; } })),
+    ...choices.map(addon => ({ icon: addon.icon, action: actionFor(addon, files), description: addon.description, choose: () => { chosen = addon; } })),
   ];
   const dialog = openDialog({ title: files.length === 1 ? 'What would you like to do?' : `What would you like to do with ${files.length} files?`, content: [
     note && h('p', { class: 'soft' }, note),

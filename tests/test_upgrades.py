@@ -39,7 +39,7 @@ PUBLISHED: dict[str, tuple[str, ...]] = {
     "tool/kana": ("47007ad28b79ce14",), "tool/math": ("ba7c52bf9be96602",), "tool/editor": ("e184e70a109352c7",),
     # New in 1.1.0, like the second step of Drop. These may change until it is published.
     "services": ("489249855fe7df2c",), "backup": ("3089f9e230552bef",),
-    "navigation": ("fd6be7cde3359142",), "tool/notes": ("82a390811acdb8a6",), "tool/scan": ("8ce8c763776424b2",),
+    "navigation": ("fd6be7cde3359142",), "tool/notes": ("82a390811acdb8a6", "57b511548fc863eb"), "tool/scan": ("8ce8c763776424b2",),
 }  # fmt: skip
 
 Steps = dict[str, Sequence[Migration]]

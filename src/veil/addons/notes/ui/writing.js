@@ -11,6 +11,12 @@ function put(area, from, to, text) {
   area.setSelectionRange(from + text.length, from + text.length); // Browsers disagree about it if nothing is put in.
 }
 
+/** Put something on a line of its own. @param {HTMLTextAreaElement} area @param {string} text */
+export function insert(area, text) {
+  const { selectionStart: from, selectionEnd: to, value } = area;
+  put(area, from, to, `${from && value[from - 1] !== '\n' ? '\n' : ''}${text}\n`);
+}
+
 /** Put a sign before and behind the marked text, or take it away. @param {HTMLTextAreaElement} area @param {string} sign */
 export function wrap(area, sign) {
   const { selectionStart: from, selectionEnd: to, value } = area;

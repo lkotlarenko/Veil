@@ -11,7 +11,7 @@ import { downloadJob } from '../components/job-card.js';
 import { keepJob } from '../components/keep-job.js';
 import { setupCard } from '../components/programs.js';
 import { resultCard } from '../components/result-card.js';
-import { chooseReceiver, receivers } from '../components/send-to.js';
+import { chooseReceiver, placesFor, receivers } from '../components/send-to.js';
 import { shareFile } from '../components/share-file.js';
 import { chooseSharedFolder } from '../components/shared-folder.js';
 import { createSubtitles } from '../components/subtitles.js';
@@ -22,12 +22,13 @@ import { explain } from '../kit/dom.js';
 import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
 import { pickFolder } from '../kit/folders.js';
 import { settingsForm } from '../kit/form.js';
+import { kindOf } from '../kit/kinds.js';
 import { createLive } from '../kit/live.js';
 
 /**
  * @typedef {{ id: string, name: string, description: string, icon: string, category: string, has_page: boolean, has_style: boolean,
  *   frame: { token: string, entry: string, has_style: boolean, author: string, version: string } | null,
- *   accepts: { action: string, kinds: string[], endings: string[] } | null, programs: string[],
+ *   accepts: { action: string, actions: Record<string, string>, kinds: string[], endings: string[] } | null, programs: string[],
  *   settings: import('../kit/form.js').Setting[], values: Record<string, any> }} AddonInfo
  */
 
@@ -54,6 +55,15 @@ export function createHost(addon, root, shell) {
   const stops = [];
   /** @type {typeof onNews} */
   const follow = (kind, handler) => { const stop = onNews(kind, handler); stops.push(stop); return stop; };
+  /** The finished file of an own job as another addon gets it. @param {import('../kit/events.js').Job} job */
+  const finished = job => [{ ref: `job:${job.id}`, name: job.file, kind: kindOf(job.file), size: job.size, thumb: '' }];
+  /** @param {import('../kit/events.js').Job} job */
+  const sendJob = async job => {
+    const chosen = await chooseReceiver(receivers(shell.addons(), finished(job), addon.id), finished(job));
+    if (chosen) shell.open(chosen.id, finished(job));
+  };
+  /** @param {import('../kit/events.js').Job} job */
+  const next = job => (receivers(shell.addons(), finished(job), addon.id).length ? () => sendJob(job) : undefined);
   const host = {
     addon, root,
     /** Ask the own routes. With ``data`` it is a change. @param {string} path @param {Record<string, unknown>} [data] @returns {Promise<any>} */
@@ -112,12 +122,17 @@ export function createHost(addon, root, shell) {
     chooseSharedFolder,
     /** Whether another addon can use these files, or files of these kinds. @param {(string | { kind: string, name: string })[]} files */
     canSend: files => receivers(shell.addons(), files.map(file => (typeof file === 'string' ? { kind: file } : file)), addon.id).length > 0,
-    /** Open own files in another addon, or do something else with them. @param {{ id: string | number, name: string, kind: string, size: number, thumb: string }[]} items @param {import('../components/send-to.js').Extra[]} [extras] */
-    sendTo: async (items, extras) => {
+    /**
+     * Open own files in another addon, or do something else with them. With ``save``, small files can also go into a folder or into Drop.
+     * @param {{ id: string | number, name: string, kind: string, size: number, thumb: string }[]} items @param {import('../components/send-to.js').Extra[]} [extras] @param {{ save?: boolean }} [options]
+     */
+    sendTo: async (items, extras = [], { save = false } = {}) => {
       const files = items.map(({ id, name, kind, size, thumb }) => ({ ref: `${addon.id}:${id}`, name, kind, size, thumb }));
-      const chosen = await chooseReceiver(receivers(shell.addons(), files, addon.id), files, extras);
+      const chosen = await chooseReceiver(receivers(shell.addons(), files, addon.id), files, [...extras, ...(save ? await placesFor(files, { self: addon.id, inside: addon.name }) : [])]);
       if (chosen) shell.open(chosen.id, files);
     },
+    /** Go on with the finished file of an own job in another addon. @param {import('../kit/events.js').Job} job */
+    sendJob,
     /**
      * Offer what can be done with a file that this page made: save it on the device, put it into another addon, or open it there.
      * @param {{ name: string, kind: string, content: Blob }} file
@@ -143,7 +158,9 @@ export function createHost(addon, root, shell) {
     /** Say what the buttons of a gamepad do while the focus is inside an element. @param {HTMLElement} element @param {[string[], string][]} set */
     showPrompts: (element, set) => { const id = `${addon.id}-${prompts += 1}`; definePrompts(id, set); element.dataset.prompts = id; },
     ...hostKit,
-    settingsForm, downloadJob, resultCard, folderField, fileField, createSubtitles,
+    settingsForm, downloadJob, folderField, fileField, createSubtitles,
+    /** Follow a task that makes files. A finished file can be opened in another addon. @type {typeof resultCard} */
+    resultCard: (job, options) => resultCard(job, { use: next, ...options }),
     /** The whole page of a tool that makes new files from chosen ones. @param {import('../components/file-tool.js').FileTool} tool @returns {Page} */
     fileTool: tool => fileTool(/** @type {any} */ (host), tool),
   };

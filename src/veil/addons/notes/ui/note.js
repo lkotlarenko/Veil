@@ -2,9 +2,10 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // One note: reading, ticking off, and writing. What is written is saved by itself.
 
-import { continueList, prefix, wrap } from './writing.js';
+import { createPictures, picturesOf, withoutPictures, written } from './pictures.js';
+import { continueList, insert, prefix, wrap } from './writing.js';
 
-/** @typedef {{ id: number, title: string, body: string, folder: string, tags: string[], pinned: boolean, created: number, changed: number, version: number }} Note */
+/** @typedef {{ id: number, title: string, body: string, folder: string, tags: string[], pinned: boolean, created: number, changed: number, version: number, pictures?: import('./pictures.js').Picture[] }} Note */
 
 const PAUSE = 700;
 const AGAIN = 5000;
@@ -18,6 +19,7 @@ const fresh = () => ({ id: 0, title: '', body: '', folder: '', tags: [], pinned:
  */
 export function createNote(host, place, folders) {
   const { h, fill, button } = host;
+  const pictures = createPictures(host);
   let note = fresh(); // As Veil has it.
   let draft = fresh(); // As it is on the page.
   let active = false;
@@ -44,11 +46,18 @@ export function createNote(host, place, folders) {
     if (chosen !== undefined) { folder.input.value = chosen; draft.folder = chosen; changed(); }
   } });
   const tags = host.tagInput({ label: 'Tags', placeholder: 'Add a tag', spaces: true, onChange: next => { draft.tags = next.map(tag => tag.toLowerCase().slice(0, 40)).slice(0, 20); changed(); } });
+  /** Put pictures where the cursor is. @param {File[]} files */
+  const attach = async files => {
+    host.toast(files.length === 1 ? 'Adding the picture…' : `Adding ${files.length} pictures…`);
+    await pictures.send(files, { sent: picture => insert(area, written(picture)) });
+    host.focusElement(area);
+  };
+  pictures.take(area, files => { void attach(files); });
   /** @param {string} label @param {string} icon @param {() => void} run */
   const sign = (label, icon, run) => button({ label, icon, iconOnly: true, onClick: () => { run(); host.focusElement(area); } });
   const tools = h('div', { class: 'row', role: 'group', 'aria-label': 'Signs' },
     sign('Heading', 'heading-2', () => prefix(area, '## ')), button({ label: 'Bold', onClick: () => { wrap(area, '**'); host.focusElement(area); } }), sign('List', 'list', () => prefix(area, '- ')),
-    sign('List to tick off', 'list-checks', () => prefix(area, '- [ ] ')), sign('Code', 'code', () => wrap(area, '`')));
+    sign('List to tick off', 'list-checks', () => prefix(area, '- [ ] ')), sign('Code', 'code', () => wrap(area, '`')), pictures.picker('Picture', files => { void attach(files); }));
   const form = h('div', { class: 'card stack fill' }, title.element, tools, body.element, h('div', { class: 'row notes-folder' }, h('div', { class: 'grow' }, folder.element), known), h('div', { class: 'field' }, h('span', { class: 'label' }, 'Tags'), tags.element));
 
   const name = () => draft.title.trim() || host.plainText(draft.body).trim().split('\n')[0].slice(0, 60) || 'New note';
@@ -62,9 +71,11 @@ export function createNote(host, place, folders) {
     button({ label: 'Save as a file', icon: 'download', iconOnly: true, onClick: async () => {
       const kind = await host.choose('Save as a file', [{ value: 'md', label: 'Markdown', note: 'With all signs, for other programs for notes' }, { value: 'txt', label: 'Plain text', note: 'Without signs' }]);
       const full = draft.title.trim() ? `# ${draft.title.trim()}\n\n${draft.body}` : draft.body;
-      if (kind) host.saveFile(`${name()}.${kind}`, kind === 'md' ? full : host.plainText(full));
+      // The pictures lie in Veil, so another program could not find them.
+      if (kind) host.saveFile(`${name()}.${kind}`, kind === 'md' ? withoutPictures(full) : host.plainText(full));
+      if (kind && picturesOf(full).length) host.toast('The file has the text only. Open a picture to download it.');
     } }),
-    host.canSend(['text']) && button({ label: 'Use in another tool', icon: 'wand-sparkles', iconOnly: true, onClick: async () => {
+    host.canSend(['text']) && button({ label: 'Use in another tool', icon: 'wrench', iconOnly: true, onClick: async () => {
       if ((await save()) && note.id) await host.sendTo([{ id: note.id, name: `${name()}.md`, kind: 'text', size: new Blob([note.body]).size, thumb: '' }]);
     } }),
     button({ label: 'Delete', icon: 'trash', iconOnly: true, kind: 'danger', onClick: async () => {
@@ -86,12 +97,13 @@ export function createNote(host, place, folders) {
     if (!writing) {
       const line = document.activeElement instanceof HTMLElement && text.contains(document.activeElement) ? document.activeElement.dataset.line : undefined;
       const about = [draft.folder, ...draft.tags.map(tag => `#${tag}`)].filter(Boolean).join(' · ');
-      fill(text, about && h('p', { class: 'soft small' }, about), draft.body.trim() ? host.markdown(draft.body, { copy: code => { void host.copyText(code); }, check: (at, done) => { draft.body = host.setCheck(draft.body, at, done); changed(0); draw(); } }) : h('p', { class: 'soft' }, 'This note is empty.'));
+      fill(text, about && h('p', { class: 'soft small' }, about), draft.body.trim() ? host.markdown(draft.body, { copy: code => { void host.copyText(code); }, picture: (id, title) => pictures.preview(id, title, () => picturesOf(draft.body)), check: (at, done) => { draft.body = host.setCheck(draft.body, at, done); changed(0); draw(); } }) : h('p', { class: 'soft' }, 'This note is empty.'));
       if (line) /** @type {HTMLElement | null} */ (text.querySelector(`[data-line="${line}"]`))?.focus();
     }
   };
   /** Show what Veil has. The cursor stays where it was. @param {Note} next */
   const take = next => {
+    pictures.learn(next.pictures || []);
     note = next;
     draft = { ...next, tags: [...next.tags] };
     title.input.value = draft.title;

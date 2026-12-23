@@ -27,6 +27,7 @@ from veil.security.files import private_folder
 from veil.security.paths import new_file_flags, resolve_inside
 
 UPLOADS = "upload"
+RESULTS = "job"  # The finished file of a task, until it is deleted.
 MAX_FILES = 100
 MAX_PAGE = 60
 MAX_UPLOAD = 4 * 1024**3
@@ -123,6 +124,7 @@ class InputFiles:
         self._lock = threading.Lock()
         self._sources: dict[str, tuple[str, FileSource, Sequence[str]]] = {}
         self._keepers: dict[str, tuple[str, FileKeeper]] = {}
+        self.find_result: Callable[[str], OfferedFile | None] = lambda job_id: None
         self._arriving: dict[str, int] = {}
         self.clean_up()
 
@@ -139,6 +141,11 @@ class InputFiles:
             {"id": source_id, "name": name, "kinds": list(kinds)}
             for source_id, (name, _source, kinds) in self._sources.items()
         ]
+
+    def name_of(self, ref: str) -> str:
+        """The name of the addon that offers a file, for people."""
+        offered = self._sources.get(ref.partition(":")[0])
+        return offered[0] if offered else "Veil"
 
     def take(self, keeper_id: str, name: str, keeper: FileKeeper) -> None:
         self._keepers[keeper_id] = name, keeper
@@ -183,6 +190,8 @@ class InputFiles:
         if source_id == UPLOADS:
             path = self._uploaded(item_id)
             found = OfferedFile(path, path.name) if path else None
+        elif source_id == RESULTS:
+            found = self.find_result(item_id)
         elif offered := self._sources.get(source_id):
             found = offered[1].locate_file(item_id)
         if found is None:

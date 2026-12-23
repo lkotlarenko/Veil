@@ -24,6 +24,7 @@ from veil.app import Application
 from veil.core.contract import Addon
 from veil.core.errors import Problem
 from veil.core.jobs import DISK_RESERVE
+from veil.core.media import arriving
 
 RECIPE = {"corners": [[0, 0], [1, 0], [1, 1], [0.1, 0.9]], "look": "black", "turn": 1}
 
@@ -161,7 +162,7 @@ def test_only_pictures_are_taken(desk: Desk, data: bytes) -> None:
     page = desk.add(document)["id"]
     assert desk.finish(page, data=data or b" ").status >= 400
     assert desk.get(f"page?id={page}").json["page"]["version"] == 0
-    assert list(desk.addon.incoming.iterdir()) == []
+    assert list(desk.addon.arrivals.folder.iterdir()) == []
 
 
 @pytest.mark.parametrize("recipe", [
@@ -204,14 +205,14 @@ def test_limits(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
     assert desk.send(f"photo?document={full}", photo()).status == 507
     assert desk.post("bring", document=full, files=[f"scan:{page}"]).status == 507
     assert desk.send("photo?document=99", photo()).status == 404
-    monkeypatch.setattr(scan_addon, "MAX_PHOTO", 100)
+    monkeypatch.setattr(arriving, "MAX_PHOTO", 100)
     assert desk.send(f"photo?document={document}", photo()).status == 413
 
 
 def test_the_disk_never_gets_full(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
     document = desk.document()
     page = desk.add(document)["id"]
-    real = shutil.disk_usage(desk.addon.incoming)
+    real = shutil.disk_usage(desk.addon.arrivals.folder)
     monkeypatch.setattr(shutil, "disk_usage", lambda path: real._replace(free=DISK_RESERVE + 100))
     assert desk.send(f"photo?document={document}", photo()).status == 507
     assert desk.finish(page).status == 507
@@ -222,11 +223,11 @@ def test_the_disk_never_gets_full(desk: Desk, monkeypatch: pytest.MonkeyPatch) -
 
 def test_only_a_few_pictures_arrive_at_once(desk: Desk) -> None:
     document = desk.document()
-    for _ in range(scan_addon.MAX_ARRIVING):
-        desk.addon.arrivals.acquire_place()
+    for _ in range(arriving.MAX_ARRIVING):
+        desk.addon.arrivals.take_place()
     assert desk.send(f"photo?document={document}", photo()).status == 503
-    for _ in range(scan_addon.MAX_ARRIVING):
-        desk.addon.arrivals.release_place()
+    for _ in range(arriving.MAX_ARRIVING):
+        desk.addon.arrivals.leave_place()
     desk.add(document)
 
 

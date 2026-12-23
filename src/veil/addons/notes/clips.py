@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Short texts that every device sees at once. They disappear by themselves, unless somebody pins them."""
+"""Short texts and pictures that every device sees at once. They disappear by themselves, unless somebody pins them."""
 
 from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from veil.addons.notes.texts import tidy
@@ -22,11 +22,17 @@ class ClipStore:
     """All methods may be called by any thread. A timer only runs while there is something to delete later."""
 
     def __init__(
-        self, database: Database, keep: Callable[[], float | None], changed: Callable[[], None]
+        self,
+        database: Database,
+        keep: Callable[[], float | None],
+        changed: Callable[[], None],
+        released: Callable[[Iterable[str]], None],
     ) -> None:
+        """``released`` learns which pictures belonged to deleted entries."""
         self._database = database
         self._keep = keep
         self._changed = changed
+        self._released = released
         self._lock = threading.RLock()
         self._timer: threading.Timer | None = None
         self._closed = False
@@ -42,7 +48,7 @@ class ClipStore:
         with self._lock:
             self._forget_old()
             rows = self._database.read(
-                "SELECT id, text, pinned, created, expires FROM notes_clips ORDER BY pinned DESC, created DESC"
+                "SELECT id, text, image, pinned, created, expires FROM notes_clips ORDER BY pinned DESC, created DESC"
             )
             return [{**dict(row), "pinned": bool(row["pinned"])} for row in rows]
 
@@ -56,25 +62,40 @@ class ClipStore:
         text = tidy(text, MAX_CLIP).strip("\n")
         if not text.strip():
             raise Problem("There is no text yet.")
+        self._add(text, "")
+
+    def add_image(self, image: str) -> None:
+        self._add("", image)
+
+    def _add(self, text: str, image: str) -> None:
+        gone: list[str] = []
         with self._lock, self._database.transaction():
             (created,) = self._database.next_times("notes_clips")
             if not self._database.write(
-                "UPDATE notes_clips SET created = ?, expires = CASE WHEN pinned THEN NULL ELSE ? END WHERE text = ?",
-                created, self._expiry(), text,
+                "UPDATE notes_clips SET created = ?, expires = CASE WHEN pinned THEN NULL ELSE ? END WHERE text = ? AND image = ?",
+                created, self._expiry(), text, image,
             ):  # fmt: skip
                 full = self._database.read("SELECT COUNT(*) AS n FROM notes_clips")[0]["n"] >= MAX_CLIPS
-                if full and not self._database.write(
-                    "DELETE FROM notes_clips WHERE id = (SELECT id FROM notes_clips WHERE NOT pinned ORDER BY created LIMIT 1)"
+                if full and not (
+                    gone := self._delete(
+                        "id = (SELECT id FROM notes_clips WHERE NOT pinned ORDER BY created LIMIT 1)"
+                    )
                 ):
                     raise Problem(
                         f"All {MAX_CLIPS} places are pinned. Delete or unpin some of them first.", status=507
                     )
                 self._database.write(
-                    "INSERT INTO notes_clips (text, pinned, created, expires) VALUES (?, 0, ?, ?)",
-                    text, created, self._expiry(),
+                    "INSERT INTO notes_clips (text, image, pinned, created, expires) VALUES (?, ?, 0, ?, ?)",
+                    text, image, created, self._expiry(),
                 )  # fmt: skip
+        self._released(gone)
         self._schedule()
         self._changed()
+
+    def _delete(self, which: str, *values: object) -> list[str]:
+        """Delete entries, and return the picture of each, or an empty text."""
+        rows = self._database.read(f"DELETE FROM notes_clips WHERE {which} RETURNING image", *values)  # noqa: S608 - fixed texts
+        return [row["image"] for row in rows]
 
     def pin(self, clip_id: int, pinned: bool) -> None:
         with self._lock:
@@ -88,10 +109,7 @@ class ClipStore:
     def remove(self, clip_id: int | None) -> None:
         """Delete one text, or all that are not pinned."""
         with self._lock:
-            if clip_id is None:
-                self._database.write("DELETE FROM notes_clips WHERE NOT pinned")
-            else:
-                self._database.write("DELETE FROM notes_clips WHERE id = ?", clip_id)
+            self._released(self._delete("NOT pinned") if clip_id is None else self._delete("id = ?", clip_id))
             self._schedule()
         self._changed()
 
@@ -108,7 +126,9 @@ class ClipStore:
         return None if keep is None else time.time() + keep
 
     def _forget_old(self) -> bool:
-        return self._database.write("DELETE FROM notes_clips WHERE expires <= ?", time.time()) > 0
+        gone = self._delete("expires <= ?", time.time())
+        self._released(gone)
+        return len(gone) > 0
 
     def _schedule(self) -> None:
         with self._lock:

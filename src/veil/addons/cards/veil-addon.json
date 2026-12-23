@@ -15,8 +15,14 @@
   },
   "accepts": {
     "action": "Learn",
+    "actions": {
+      "image": "Put on a card",
+      "audio": "Put on a card"
+    },
     "kinds": [
-      "deck"
+      "deck",
+      "image",
+      "audio"
     ]
   },
   "provides": {

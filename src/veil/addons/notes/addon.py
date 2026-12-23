@@ -1,19 +1,26 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Notes: texts that go from one device to another at once, and notes that stay."""
+"""Notes: texts and pictures that go from one device to another at once, and notes that stay."""
 
 from __future__ import annotations
 
 import re
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from veil.addons.notes.clips import MAX_CLIP, ClipStore
+from veil.addons.notes.images import MIGRATION as IMAGES
+from veil.addons.notes.images import Image, ImageStore, shown_in
 from veil.addons.notes.store import MAX_BODY, MIGRATION, NoteStore
-from veil.addons.notes.texts import decode, line
-from veil.core.contract import Addon, AddonContext, Call, Reply, Route
+from veil.addons.notes.texts import decode, line, without_pictures
+from veil.core.contract import Addon, AddonContext, Call, FileReply, OwnFiles, Receiver, Reply, Route
+from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.inputs import FilePage, OfferedFile
+from veil.core.media.arriving import Arrivals
+from veil.core.media.pictures import picture_workers
+from veil.core.media_types import EXTENSIONS
 from veil.security.files import private_folder, write_private
 
 HOUR = 3600.0
@@ -21,17 +28,39 @@ KEEP: dict[str, float | None] = {"Until I delete them": None, "1 hour": HOUR, "2
 MAX_REQUEST = 6 * MAX_BODY + 20_000  # Some characters need six bytes in JSON.
 MAX_FILE = 4 * MAX_BODY
 MAX_REMOVED = 1000
+MEMORY = 2 * 1024**3
+MAX_BROUGHT = 20
+MAX_SHOWN = 500  # Pictures of one note.
+_PICTURE = "image-"  # In front of the ids of pictures that other addons see.
 _UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 
 
 class NotesAddon(Addon):
-    migrations = (MIGRATION,)
+    migrations = (MIGRATION, IMAGES)
+    own_files = (OwnFiles("images", "Pictures in Notes", "images", tables=("notes_images",)),)
+
+    @classmethod
+    def restored(cls, database: Database, storage: Path) -> None:
+        """A shared picture without its file would show nothing. A note says that its picture is missing."""
+        for row in database.read("SELECT id FROM notes_images"):
+            if not (storage / "images" / str(row["id"])).is_dir():
+                database.write("DELETE FROM notes_images WHERE id = ?", row["id"])
+        for table in ("notes_clips", "notes_shown"):
+            database.write(
+                f"DELETE FROM {table} WHERE image != '' AND image NOT IN (SELECT id FROM notes_images)"  # noqa: S608 - fixed names
+            )
 
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
-        self.notes = NoteStore(context.database, context.tell_pages)
+        self.workers = picture_workers(1, MEMORY)
+        self.arrivals = Arrivals(context.cache / "incoming")
+        self.images = ImageStore(context.database, context.storage / "images", self.workers)
+        self.notes = NoteStore(context.database, context.tell_pages, self.images)
         self.clips = ClipStore(
-            context.database, lambda: KEEP[context.settings.get("keep")], context.tell_pages
+            context.database,
+            lambda: KEEP[context.settings.get("keep")],
+            context.tell_pages,
+            self.images.released,
         )
         context.settings.on_change.append(lambda name: self.clips.keep_changed())
         for old in self._offered.iterdir():  # Copies for other addons, from the last time.
@@ -45,7 +74,7 @@ class NotesAddon(Addon):
     def routes(self) -> Sequence[Route]:
         return (
             Route("GET", "list", self.list),
-            Route("GET", "note", lambda call: {"note": self.notes.get(call.number("id", -1))}),
+            Route("GET", "note", lambda call: self._opened(self.notes.get(call.number("id", -1)))),
             Route("POST", "save", self.save, max_body=MAX_REQUEST),
             Route("POST", "remove", self.remove),
             Route("POST", "import", self.bring_in),
@@ -53,10 +82,14 @@ class NotesAddon(Addon):
             Route("POST", "share", self.share, max_body=6 * MAX_CLIP + 1000),
             Route("POST", "pin", self.pin),
             Route("POST", "unshare", self.unshare),
+            Route("POST", "picture", upload=self.receive),
+            Route("POST", "bring-pictures", self.bring_pictures),
+            Route("GET", "picture/{id}", self.picture),
         )
 
     def close(self) -> None:
         self.clips.close()
+        self.workers.close()
 
     # --- Notes ---
 
@@ -67,7 +100,12 @@ class NotesAddon(Addon):
         return {**found, **self.notes.groups()}
 
     def save(self, call: Call) -> Reply:
-        return {"note": self.notes.save(call.data)}
+        return self._opened(self.notes.save(call.data))
+
+    def _opened(self, note: dict[str, Any]) -> Reply:
+        """A note and what its pictures are called. A picture that is missing is not on the list."""
+        found = [self.images.find(image) for image in sorted(shown_in(note["body"]))[:MAX_SHOWN]]
+        return {"note": {**note, "pictures": [self._shown(image) for image in found if image]}}
 
     def remove(self, call: Call) -> Reply:
         ids = call.data.get("ids")
@@ -92,7 +130,13 @@ class NotesAddon(Addon):
     # --- Shared texts ---
 
     def _clips(self) -> dict[str, object]:
-        return {"clips": self.clips.public(), "keep": self.context.settings.get("keep")}
+        clips = []
+        for clip in self.clips.public():
+            image = self.images.find(clip["image"]) if clip["image"] else None
+            if clip["image"] and image is None:
+                continue
+            clips.append({**clip, "image": image and self._shown(image)})
+        return {"clips": clips, "keep": self.context.settings.get("keep")}
 
     def share(self, call: Call) -> Reply:
         text = call.data.get("text")
@@ -109,20 +153,72 @@ class NotesAddon(Addon):
         self.clips.remove(None if call.data.get("all") is True else call.number("id", -1))
         return self._clips()
 
+    # --- Pictures ---
+
+    def _shown(self, image: Image) -> dict[str, object]:
+        address = f"/api/addons/{self.id}/picture/{image.id}"
+        return {
+            "id": image.id, "name": image.name, "file": image.file_name, "size": image.size, "width": image.width,
+            "height": image.height, "full": address, "small": f"{address}?small=1", "download": f"{address}?download=1",
+        }  # fmt: skip
+
+    def _keep(self, name: str, path: Path, share: bool) -> dict[str, object]:
+        image = self.images.add(name, path)
+        if share:
+            self.clips.add_image(image.id)
+        return self._shown(image)
+
+    def receive(self, call: Call, length: int) -> Receiver:
+        """Take a picture for a note. With ``share``, every device sees it at once."""
+        name, share = call.text("name", 200), call.text("share", 1) == "1"
+        return self.arrivals.receive(length, lambda path: {"picture": self._keep(name, path, share)})
+
+    def bring_pictures(self, call: Call) -> Reply:
+        """Take pictures of other addons."""
+        files = self.context.inputs.open_all(call.data.get("files"), ("image",))
+        share = call.data.get("share") is True
+        if len(files) > MAX_BROUGHT:
+            raise Problem(f"Choose up to {MAX_BROUGHT} pictures at once.")
+        for file in files:
+            self.arrivals.check_room(file.size)
+        return {"pictures": [self._keep(file.name, file.path, share) for file in files]}
+
+    def picture(self, call: Call) -> Reply:
+        image = self.images.get(call.params["id"])
+        if call.text("small", 1):
+            return FileReply(self.images.file(image, small=True), "image/webp", immutable=True)
+        name = image.file_name if call.text("download", 1) else ""
+        return FileReply(
+            self.images.file(image), EXTENSIONS[image.ending], download_name=name, immutable=True
+        )
+
     # --- Other addons ---
 
     def find_files(self, search: str, kinds: Sequence[str], start: int, limit: int) -> FilePage:
-        if "text" not in kinds:
-            return FilePage([], 0)
-        found = self.notes.find(search, "", "", start, limit)
-        items = [
-            {"id": str(note["id"]), "name": _file_name(note["title"] or note["excerpt"]), "kind": "text", "size": note["size"], "thumb": ""}
-            for note in found["notes"]
-        ]  # fmt: skip
-        return FilePage(items, found["total"])
+        """Notes first, then the pictures."""
+        items: list[dict[str, Any]] = []
+        total = 0
+        if "text" in kinds:
+            found = self.notes.find(search, "", "", start, limit)
+            total = found["total"]
+            items = [
+                {"id": str(note["id"]), "name": _file_name(note["title"] or note["excerpt"]), "kind": "text", "size": note["size"], "thumb": ""}
+                for note in found["notes"]
+            ]  # fmt: skip
+        if "image" in kinds:
+            images, count = self.images.search(search, max(0, start - total), limit - len(items))
+            items += [
+                {"id": f"{_PICTURE}{image.id}", "name": image.file_name, "kind": "image", "size": image.size, "thumb": self._shown(image)["small"]}
+                for image in images
+            ]  # fmt: skip
+            total += count
+        return FilePage(items, total)
 
     def locate_file(self, item_id: str) -> OfferedFile | None:
         """Write a copy of the note for the other addon. Only the newest one of each note is kept."""
+        if item_id.startswith(_PICTURE):
+            image = self.images.find(item_id.removeprefix(_PICTURE))
+            return OfferedFile(self.images.file(image), image.file_name) if image else None
         if not item_id.isascii() or not item_id.isdigit() or len(item_id) > 15:
             return None
         try:
@@ -133,7 +229,7 @@ class NotesAddon(Addon):
         if not path.is_file():
             for old in self._offered.glob(f"{note['id']}-*.md"):
                 old.unlink(missing_ok=True)
-            write_private(path, note["body"].encode())
+            write_private(path, without_pictures(note["body"]).encode())
         return OfferedFile(path, _file_name(note["title"] or line(note["body"][:200], 60)))
 
 

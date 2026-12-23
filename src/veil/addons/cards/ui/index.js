@@ -20,6 +20,8 @@ export default function start(host) {
   /** Where somebody came from before writing a card. */
   let from = '';
   let path = '';
+  /** Pictures and sounds of another addon that go on a new card. @type {import('../../../web/static/components/send-to.js').InputFile[]} */
+  let waiting = [];
   const leave = () => { host.go(from); };
 
   /** @param {string} name */
@@ -65,10 +67,16 @@ export default function start(host) {
       [...tabs.children].forEach((tab, index) => { if (TABS[index][0] === known) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current'); });
       if (now.element.parentElement !== place) fill(place, now.element);
       await now.show(/^\d{1,15}$/.test(id) ? Number(id) : 0);
+      if (known === 'add' && waiting.length) { const files = waiting; waiting = []; await now.attach?.(files); }
       if (writing) /** @type {HTMLElement | null} */ (host.root.querySelector('.cd-edit textarea'))?.focus({ preventScroll: true });
     },
     hide: () => { views.get(current)?.hide?.(); },
-    receive: files => { /** @type {ReturnType<typeof createDecks>} */ (view('')).importFiles(files); },
+    receive: files => {
+      const decks = files.filter(({ kind }) => kind === 'deck');
+      if (decks.length) { /** @type {ReturnType<typeof createDecks>} */ (view('')).importFiles(decks); return; }
+      waiting = files;
+      host.go('add');
+    },
     settingsChanged: () => {},
   };
 }

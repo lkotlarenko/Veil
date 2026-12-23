@@ -4,6 +4,7 @@
 
 import { createClips } from './clips.js';
 import { createNote } from './note.js';
+import { written } from './pictures.js';
 
 /**
  * @typedef {{ id: number, title: string, excerpt: string, size: number, folder: string, tags: string[], pinned: boolean, changed: number, version: number }} Row
@@ -81,6 +82,18 @@ export default function start(host) {
     hide: () => { void note.leave(); },
     settingsChanged: () => { void clips.load(); },
     receive: async files => {
+      const images = files.filter(file => file.kind === 'image').map(file => file.ref);
+      if (images.length) {
+        const where = await host.choose(images.length === 1 ? 'Where should the picture go?' : `Where should the ${images.length} pictures go?`, [
+          { value: 'share', label: 'On all your devices', note: 'They see it at once' }, { value: 'note', label: 'In a new note' }]);
+        if (!where) return;
+        await host.attempt(async () => {
+          const { pictures } = await host.api('bring-pictures', { files: images, share: where === 'share' });
+          if (where === 'share') { host.toast('Shared with all your devices.'); await clips.load(); return; }
+          host.go(`note/${(await host.api('save', { body: pictures.map(written).join('\n') })).note.id}`);
+        });
+        return;
+      }
       let last = 0;
       await host.attempt(async () => { for (const file of files) last = (await host.api('import', { file: file.ref })).note.id; });
       if (last) host.go(files.length > 1 ? '' : `note/${last}`);

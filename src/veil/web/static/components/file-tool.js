@@ -7,7 +7,6 @@ import { button, explain, fill, h } from '../kit/dom.js';
 import { switchField } from '../kit/form.js';
 import { fileField } from './file-picker.js';
 import { folderField } from './folder-field.js';
-import { resultCard } from './result-card.js';
 
 /**
  * ``read`` returns what the server needs, or a text that says what is missing. ``update`` learns about other files.
@@ -64,7 +63,7 @@ export function fileTool(host, { kinds, inside, action, reason, options, estimat
   function follow(job) {
     work.dataset.job = job.id;
     const again = () => { form.hidden = false; work.hidden = true; delete work.dataset.job; fill(work); host.focusElement(start.disabled ? /** @type {HTMLElement} */ (form.querySelector('button')) : start); };
-    const { element } = resultCard(job, { owner: folder.owner, back: again, more: [{ label: 'More files', run: () => { files.set([]); again(); } }] });
+    const { element } = host.resultCard(job, { owner: folder.owner, back: again, more: [{ label: 'More files', run: () => { files.set([]); again(); } }] });
     fill(work, element);
     form.hidden = true;
     work.hidden = false;

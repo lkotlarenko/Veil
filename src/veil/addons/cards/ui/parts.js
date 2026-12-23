@@ -5,7 +5,7 @@
 /**
  * @typedef {import('../../../web/static/shell/host.js').Host} Host
  * @typedef {{ id: number, name: string, short: string, depth: number, inside: number, new: number, learning: number, review: number }} Deck
- * @typedef {{ element: HTMLElement, show: (id: number) => Promise<unknown> | void, hide?: () => void, changed?: () => void }} View
+ * @typedef {{ element: HTMLElement, show: (id: number) => Promise<unknown> | void, hide?: () => void, changed?: () => void, attach?: (files: import('../../../web/static/components/send-to.js').InputFile[]) => Promise<void> }} View
  */
 
 /** The colours of flags. The first one means that there is none. */

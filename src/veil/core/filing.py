@@ -19,6 +19,7 @@ from veil.security.paths import usable_name
 HEAD = 64
 _PREFIX, _SUFFIX = ".veil-", ".part"
 OLD = 24 * 3600.0
+MAX_NUMBER = 999
 
 
 def _take(path: Path) -> None:
@@ -68,6 +69,16 @@ def save_new(
         return True
     finally:
         temporary.unlink(missing_ok=True)
+
+
+def save_free(folder: Path, name: str, fill: Callable[[IO[bytes]], object]) -> str:
+    """Write a new file and return its name, which gets a number if there is one with this name already."""
+    stem, ending = Path(name).stem, Path(name).suffix
+    for number in range(1, MAX_NUMBER + 1):
+        candidate = name if number == 1 else f"{stem} ({number}){ending}"
+        if save_new(folder, candidate, fill):
+            return candidate
+    raise Problem("There are too many files with this name in the folder.")
 
 
 def move_new(source: Path, final: Path) -> bool:

@@ -16,8 +16,8 @@ from veil.core.contract import SWITCHES, Addon, AddonContext, ContractError
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.events import EventBus
-from veil.core.inputs import InputFiles
-from veil.core.jobs import JobEngine
+from veil.core.inputs import InputFiles, OfferedFile
+from veil.core.jobs import SUCCEEDED, JobEngine
 from veil.core.learning import Learning
 from veil.core.picker import FolderPicker
 from veil.core.services.registry import Services
@@ -43,6 +43,7 @@ class AddonRegistry:
         self.binaries = binaries
         self.shared = SharedFolders(picker)
         self.inputs = InputFiles(jobs.folder.parent / "uploads")
+        self.inputs.find_result = self._find_result
         self.learning = Learning()
         # Called after an addon appeared or disappeared, and before the old one ends.
         self.on_change: Callable[[], None] = lambda: None
@@ -60,6 +61,14 @@ class AddonRegistry:
         for addon in addons:
             if self._switches.get(addon.id):
                 self._start(addon)
+
+    def _find_result(self, job_id: str) -> OfferedFile | None:
+        """The finished file of a task, so that another addon can go on with it."""
+        job = self._jobs.get(job_id)
+        if job is None or job.state != SUCCEEDED or not job.file:
+            return None
+        path = job.folder / job.file
+        return OfferedFile(path, job.file) if path.is_file() else None
 
     def add(self, addon: type[Addon]) -> None:
         """Add an addon while Veil runs. It replaces nothing: whoever wants that removes the old one first."""
@@ -197,7 +206,7 @@ class AddonRegistry:
                 "category": addon.category, "has_page": bool(addon.frame) or (addon.ui() / "index.js").is_file(),
                 "frame": addon.frame and {"token": addon.frame.token, "entry": addon.frame.entry, "has_style": addon.frame.has_style, "author": addon.author, "version": addon.version},
                 "has_style": (addon.ui() / "style.css").is_file(),
-                "accepts": addon.accepts and {"action": addon.accepts.action, "kinds": addon.accepts.kinds, "endings": addon.accepts.endings},
+                "accepts": addon.accepts and {"action": addon.accepts.action, "actions": dict(addon.accepts.actions), "kinds": addon.accepts.kinds, "endings": addon.accepts.endings},
                 "programs": self.binaries.packages_of(addon.capabilities.required_binaries),
                 "settings": [setting.public() for setting in addon.settings_schema],
                 "values": addon.context.settings.public(),
