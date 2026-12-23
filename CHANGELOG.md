@@ -5,7 +5,14 @@
 Veil gets a new Gallery, themes, subtitles and settings that are easier to find. Nothing changes by itself: after the
 update everything looks and works as before.
 
+Version 0.20.0 was built but never published, because its archive with the source code was incomplete. So Folio
+arrives with this version too.
+
 ### Added
+- **Folio**, a new tool for comics, manga and books. Read CBZ, ZIP and PDF files and folders with pictures, from right to
+  left, from left to right or as one long strip. Your place is the same on every device. Catalogues in the OPDS format and
+  extensions made for Aidoku are up to you: Veil brings none, and extensions run locked in. Chapters can be downloaded
+  for reading without the internet. [All about Folio](CHANGELOG.md) is in the notes of 0.20.0.
 - **Gallery: find and collect.** Albums across all folders, tags and up to five stars. Filters for tags, stars, date,
   folder, shape and size. All of this is kept in Veil, and your files do not change for it.
 - **Gallery: tidy up.** Rename, move, copy and delete, for one file or up to 1000 at once. Veil never replaces a
@@ -30,8 +37,12 @@ update everything looks and works as before.
 ### Fixed
 - In a low window, the settings could not be reached in the menu at the side. Now the tools scroll and the settings
   always stay visible.
+- The archive with the source code has all files that its tests need.
+- A hostile page could keep the Booru Explorer busy for minutes while it checked a new source.
 
 ## 0.20.0 — Folio
+
+This version was never published. Everything here arrived with 0.21.0.
 
 Read comics, manga and books in Veil, on the phone in bed or on the TV with a gamepad. Your place is the same on
 every device. Everything works with your own files. Online catalogues and extensions are up to you.

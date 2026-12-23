@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import subprocess
 import tarfile
 from pathlib import Path
 
@@ -79,6 +80,16 @@ def test_archive_is_complete_and_repeatable(project: Path, tmp_path: Path) -> No
         "src/veil/web/static/shell/main.js",
         "src/veil/addons/booru/ui/index.js",
     } <= names(first)
+
+
+def test_every_file_of_the_project_is_in_the_archive() -> None:
+    """A release runs all tests from its own archive. A file that only Git has would stop it at the very end."""
+    git = shutil.which("git")
+    if not git or not (ROOT / ".git").exists():
+        pytest.skip("This is not a copy with Git, such as an unpacked release.")
+    found = subprocess.run([git, "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True, timeout=60)
+    packed = {path.as_posix() for path in release_pack.release_files(ROOT)}
+    assert {name for name in found.stdout.decode().split("\0") if name} - packed == set()
 
 
 def test_a_missing_file_stops_the_release(project: Path) -> None:

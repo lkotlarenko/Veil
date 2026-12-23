@@ -45,7 +45,8 @@ ALLOWED_TREES = {
     "packaging": {"", ".desktop", ".iss", ".manifest", ".plist", ".xml"},
     "scripts": {".py"},
     "src": {".css", ".html", ".js", ".py", ".svg", ".webmanifest"},
-    "tests": {".json", ".py"},
+    # With the example extensions, their source code, and the program that they were made into.
+    "tests": {".c", ".h", ".js", ".json", ".py", ".ts", ".wasm"},
 }
 
 sys.path.insert(0, str(ROOT / "src"))

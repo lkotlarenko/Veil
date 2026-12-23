@@ -1,6 +1,6 @@
 # Architecture
 
-This describes Veil 0.20.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
+This describes Veil 0.21.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
 limits in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ## Overview
