@@ -26,6 +26,8 @@ VERSIONS: dict[str, dict[str, int]] = {
                "tool/editor": 1, "tool/folio": 1, "tool/gallery": 3},
     "0.24.0": {"community": 1, "jobs": 2, "secrets": 1, "settings": 1, "themes": 1, "tool/booru": 2, "tool/cards": 2,
                "tool/drop": 1, "tool/editor": 1, "tool/folio": 1, "tool/gallery": 3, "tool/kana": 1, "tool/math": 1},
+    "1.0.0": {"community": 1, "jobs": 2, "secrets": 1, "settings": 1, "themes": 1, "tool/booru": 2, "tool/cards": 2,
+               "tool/drop": 1, "tool/editor": 1, "tool/folio": 1, "tool/gallery": 3, "tool/kana": 1, "tool/math": 1},
 }  # fmt: skip
 # A step that was published once is never edited. A new step gets a new line here.
 PUBLISHED: dict[str, tuple[str, ...]] = {

@@ -653,12 +653,14 @@ Switching it off deletes the file. Without a window, messages go to `veil.log` i
 
 Measured on the same Linux computer with Python 3.14, as the median of 24 alternating starts and 30 idle seconds:
 
-| | 0.22.0 | 0.23.0 | 0.24.0 | Icon, measured with 0.16.0 |
+| | 0.16.0 | 0.20.0 | 1.0.0 | Icon, measured with 0.16.0 |
 |---|---|---|---|---|
-| Start until the first answer | 212 ms | 221 ms | 215 ms | 36 ms more, one start |
+| Start until the first answer | 193 ms | 202 ms | 225 ms | 36 ms more, one start |
 | Idle CPU time | 0 ms | 0 ms | 0 ms | 0 ms |
 | Idle wake-ups | 0 | 0 | 0 | 0 |
-| Idle memory (RSS) | 45.9 MB | 46.4 MB | 46.3 MB | 27 MB more, 16 MB without shared parts |
+| Idle memory (RSS) | 44.1 MB | 44.9 MB | 46.5 MB | 27 MB more, 16 MB without shared parts |
+
+The numbers of a Gallery with 50,000 files are in the part about the Gallery. They were measured again with 1.0.0, and nothing got slower.
 
 The parts of Cards and Folio are only loaded when somebody opens them. With 30,000 notes and 90,000 answers, an import takes
 8 seconds and an export 3. The next card, the decks and the search then answer within 25 ms.

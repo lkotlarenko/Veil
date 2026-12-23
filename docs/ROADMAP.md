@@ -21,7 +21,7 @@ the [changelog](../CHANGELOG.md).
 | M6.10 Kana and Math | 0.22.0 | A trainer for hiragana and katakana that fills decks in Cards, and a toolbox for everyday and technical maths | Done |
 | M6.11 Addons by others | 0.23.0 | A documented way to write addons, repositories, and a manager that keeps addons of strangers in a sandbox | Done |
 | M6.12 Polish and demo | 0.24.0 | A pass over every screen, controls for accessibility, and Veil's own pages as a demo on GitHub Pages | Done |
-| M7 Launch | 1.0.0 | Attack tests of every surface, performance, the whole chain of updates, cleaned-up code | No open serious findings |
+| M7 Launch | 1.0.0 | Attack tests of every surface, performance, the whole chain of updates, cleaned-up code | Done |
 
 ## What the principles mean for each milestone
 
@@ -114,13 +114,16 @@ with its downloads.
 **M7.** Four parts, in this order:
 
 1. *Attacks.* Every surface is attacked again, and every protection is taken out once to see that a
-   test notices. The four older messages of the code scanner in `core/filing.py` and `shell/login.js` are
-   settled or explained.
+   test notices. The older messages of the code scanner in `core/filing.py` and `shell/login.js` are
+   settled.
 2. *Speed and size.* Start, idle work, memory, installers and a Gallery with 50 000 files, compared with 0.20.0.
 3. *Errors.* All addons on a phone, with zoom of 200 %, in every theme, with a keyboard and a gamepad.
    Updates from 0.11.0 over 0.16.0, 0.20.0 and 0.24.0 to 1.0.0 lose nothing.
-4. *Launch.* Final documents and pictures, signatures of Windows and Apple if the accounts exist. People
-   without technical knowledge and an outside reviewer are still wanted, because no test replaces them.
+4. *Launch.* Final documents and pictures.
+
+**After 1.0.0** these are still wanted, because no test replaces them: signatures of Windows and Apple, which need paid or approved
+accounts, people without technical knowledge who try Veil on their own devices, and a security review by somebody from outside. On Windows, the
+program Deno rarely ends right after its start. Veil starts it again and notes how it ended, and the cause is still to be found.
 
 ## Shared parts of the milestones before 1.0.0
 

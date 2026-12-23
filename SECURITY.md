@@ -90,6 +90,11 @@ Until a device trusts that certificate, its browser shows a warning.
 | Files that only look like videos | FFmpeg may only read listed video and sound formats from the disk. Playlists and lists that would make it open other files or addresses are refused. Names never become options. It runs as a separate program with a time limit |
 | Secrets in logs | Passwords, keys and tokens are removed from log lines and error messages |
 
+## Known notices about parts of Veil
+
+- **Pillow, GHSA-rr9w-vmjp-9cg9.** This notice is about `ImageMath`, a part of the picture library Pillow. Veil never uses that part, so
+  it is not affected. There is no corrected version yet. Veil takes it over as soon as there is one.
+
 ## What Veil does not protect against
 
 - Someone who can change your network traffic, if you skip the browser warning on a

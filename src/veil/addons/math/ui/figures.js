@@ -66,7 +66,8 @@ export function readBase(text, base) {
   const plain = text.replaceAll(/[\s_]/g, '').replace('−', '-').toLowerCase();
   const minus = plain.startsWith('-');
   const start = BASES.find(([own]) => own === base)?.[2] || '';
-  const digits = plain.replace(/^[+-]/, '').replace(start || /^$/, '');
+  const unsigned = plain.replace(/^[+-]/, '');
+  const digits = start && unsigned.startsWith(start) ? unsigned.slice(start.length) : unsigned;
   if (!digits) throw new MathProblem('Type a number.');
   if (digits.length > MAX_DIGITS) throw new MathProblem(`This number is too long. Use up to ${MAX_DIGITS} digits.`);
   let value = 0n;

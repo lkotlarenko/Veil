@@ -724,3 +724,14 @@ def test_everything_works_with_a_gamepad(page: Any) -> None:
     pad.walk_to("Pin Calculator")
     pad.press("A", "B")
     expect(page.get_by_role("heading", name="Pinned")).to_be_visible()
+
+
+def test_the_sign_of_a_number_system_only_counts_at_the_start(open_page: OpenPage) -> None:
+    read = open_page("#/math").evaluate("""async () => {
+      const { readBase } = await import('/addons/math/figures.js');
+      const read = (text, base) => { try { return String(readBase(text, base)); } catch (error) { return error.message; } };
+      return [read('0x1F', 16), read('-0b101', 2), read('0b1', 16), read('12', 10), read('10x5', 16), read('10b1', 2), read('0x', 16), read('0x0x1', 16)];
+    }""")
+    assert read[:4] == ["31", "-5", "177", "12"]
+    assert read[4:6] == ["“x” is no digit of a hexadecimal number.", "“b” is no digit of a binary number."]
+    assert read[6:] == ["Type a number.", "“x” is no digit of a hexadecimal number."]

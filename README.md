@@ -117,7 +117,7 @@ folder and checks them. This copy does not update itself.
 | Windows | Open the folder `scripts` and double-click `start.py` |
 | Linux, macOS | Run `python3 scripts/start.py` in the folder of Veil |
 
-The next step is version 1.0.0, see the [roadmap](docs/ROADMAP.md).
+What was planned and what is still wanted is in the [roadmap](docs/ROADMAP.md).
 
 ## Documentation
 

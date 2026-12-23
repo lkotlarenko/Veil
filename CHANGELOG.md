@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.0.0 — Ready for everybody
+
+The first complete version of Veil: twelve tools for pictures, videos, comics, files, words, numbers and learning, on your own
+computer and on every device at home. This version adds nothing new. It went through one long check instead.
+
+### Checked
+- **Security:** the login, the connection, files, downloads, packages, extensions, addons by others and updates were attacked again.
+  About 350 protections were taken out one at a time, to see that a test or a second protection notices.
+- **Damaged requests:** Veil got about 200,000 requests full of nonsense. The few that ended in an unexplained error are corrected.
+- **Every page:** about 14,000 random taps, keys and words on a phone, a small window, a large screen and with zoom, in light, dark and
+  high-contrast themes.
+- **Updates:** data of version 0.11.0 went through 0.16.0, 0.20.0, 0.21.0 and 0.24.0 up to this version, and nothing was lost.
+- **Speed:** a Gallery with 50,000 files opens in half a second, and Veil uses no processor time while nobody uses it.
+
+### Fixed
+- **Math** ignored the sign of a number system in the middle of a number, so `10x5` counted as `15`. Now it says what is wrong.
+
+### Good to know
+- Veil has no paid signature from Microsoft or Apple yet, so your system asks once before it opens the installer.
+- The [security page](SECURITY.md) also says what Veil does not protect against.
+
 ## 0.24.0 — Easy on the eyes
 
 Every screen was looked at again, on phones, small windows and large displays. Veil can be made easier to see and use, and
