@@ -37,6 +37,7 @@
   .guest-place { min-height: 0; overflow: auto; }
   .guest-frame { display: block; width: 100%; height: 100%; border: 0; background: var(--surface); }
   .guest-notice { padding: var(--space-5); }
+  .facts .outside { display: inline-flex; align-items: center; min-height: var(--tap); }
   .guest-choice { justify-content: center; }
   .guest-detail { justify-self: center; max-width: 40rem; }
 
@@ -71,7 +72,7 @@
   .badge.warn { margin-inline-start: var(--space-2); border-color: var(--danger); color: var(--danger); }
   .warning { display: flex; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: calc(var(--hairline) * 2) solid var(--danger); border-radius: var(--radius-2); background: var(--danger-soft); }
   .warning > .icon { flex: none; color: var(--danger); }
-  .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; }
+  .facts { align-items: baseline; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; }
   .facts dt { color: var(--text-soft); }
   .facts dd { margin: 0; }
   .addon-card .by { display: block; }

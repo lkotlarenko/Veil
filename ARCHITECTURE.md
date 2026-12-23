@@ -1,6 +1,6 @@
 # Architecture
 
-This describes Veil 0.22.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
+This describes Veil 0.23.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
 limits in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ## Overview
@@ -9,6 +9,7 @@ limits in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 scripts/
   start.py      sets up the packages, then starts Veil
   check.py      runs what CI runs
+  addon.py      starts, checks and packs an addon for others
   build_*.py    build the programs and installers
   release_*.py, update_manifest.py, keygen_signing.py   what a release needs
 packaging/      what each system wants to know about an installed program
@@ -31,7 +32,9 @@ addon, addons never import each other, and there are no import cycles.
 | `web/server.py` | Uvicorn with one port for HTTP and HTTPS and without idle wake-ups |
 | `web/guard.py` | Every check before a request reaches a handler, and all headers |
 | `web/account.py`, `web/system.py` | Login, pairing and devices; addons, settings, network, certificate, jobs, events |
-| `core/contract.py` | What an addon is and what it may use |
+| `core/contract.py`, `core/manifest.py`, `core/registry.py` | What an addon is and may use, its description, and which ones are on |
+| `core/community/`, `web/community.py` | Addons by other people: finding, installing, services, their programs |
+| `core/sandbox/` | How a program in Deno talks with Veil |
 | `core/jobs.py`, `core/zipping.py` | Background jobs, ZIP files |
 | `core/events.py`, `core/paging.py` | Live events, lists that are never sent twice |
 | `core/database.py`, `core/settings.py` | SQLite with numbered updates, typed settings |
@@ -67,21 +70,26 @@ addon, addons never import each other, and there are no import cycles.
 
 ## How to add an addon
 
-1. Create `src/veil/addons/<id>/addon.py` with a subclass of `Addon`.
+This is about addons that are a part of Veil. [Write an addon](docs/ADDON_SDK.md) explains those by other people, and the
+file `veil-addon.json` that both use.
+
+1. Create `src/veil/addons/<id>/veil-addon.json`, which says what the addon is and what it needs, and `addon.py` with a subclass of `Addon`.
 2. Create `src/veil/addons/<id>/ui/index.js` with its page, and `style.css` if needed.
 3. Add the class to `ADDONS` in `src/veil/app.py`. Nothing else changes. The homepage,
    navigation and settings show the addon by themselves.
 
+```json
+{
+  "sdk_version": 1, "id": "notes", "name": "Notes", "version": "1.0.0", "author": "Your name", "license": "AGPL-3.0-or-later",
+  "description": "A place for short notes.", "icon": "notebook", "category": "browse",
+  "permissions": { "folders": ["folders"], "input_files": true, "programs": ["ffmpeg"] },
+  "accepts": { "action": "Attach to a note", "kinds": ["image"] },
+  "settings_schema": [{ "name": "folders", "kind": "folders", "label": "Folder with your notes", "maximum": 1 }]
+}
+```
+
 ```python
-class NotesAddon(Addon):
-    id = "notes"
-    name = "Notes"
-    description = "A place for short notes."
-    icon = "notebook"  # A Lucide icon from kit/icons.js.
-    category = "browse"  # The group on the homepage.
-    accepts = Accepts("Attach to a note", ("image",))  # Other addons can hand over pictures.
-    settings_schema = (Setting("folders", "folders", "Folder with your notes", default=(), maximum=1),)
-    capabilities = Capabilities(folders=("folders",), input_files=True, required_binaries=("ffmpeg",))
+class NotesAddon(Addon):  # Everything in veil-addon.json becomes an attribute, such as self.name.
     migrations = (("CREATE TABLE notes (text TEXT NOT NULL)",),)
 
     @property
@@ -113,18 +121,18 @@ export default function start(host) {
 - **Capabilities** list folders, internet access and programs. `AddonContext` refuses
   everything that is not listed. This prevents mistakes. It is not a sandbox against
   hostile code, so only add addons you trust.
-- **Shared folders.** A `folders` setting with `shared=True` lets other addons put new files
+- **Shared folders.** A `folders` setting with `"shared": true` lets other addons put new files
   there. They need the capability `shared_folders` and only know `context.shared`. The addon
   that owns the folder hears about new files in `files_added`. Neither imports the other.
-- **Other programs** such as FFmpeg are named in `required_binaries`. `host.setupCard()`
+- **Other programs** such as FFmpeg are named in `programs`. `host.setupCard()`
   returns a card with one button if one is missing, or nothing. See [Other programs](#other-programs).
 - **Subtitles.** An addon that offers videos can offer files of the kind `subtitle`, too. `core/subtitles.py` finds the ones next to
   a video and turns them into times and plain text. The viewer asks for them if an item has a `ref`.
 - **Off and on.** The owner can switch every addon off while Veil runs. `AddonRegistry` then closes it: its routes, jobs and offers are
   gone. Everything that runs beside requests must end in `close()`.
-- **Category** is a key of `CATEGORIES` in `core/contract.py`. The homepage shows headings
+- **Category** is a key of `CATEGORIES` in `core/manifest.py`. The homepage shows headings
   as soon as the addons use more than one.
-- **Handing over files.** An addon with `accepts = Accepts("Compress", ("image", "video"))`
+- **Handing over files.** An addon with `accepts`
   appears as a choice wherever another addon shows such files. An addon with `offers_files`
   answers `find_files` and `locate_file`. Between them only references travel, such as
   `gallery:12`. `context.inputs.open()` asks the owner of the file to find and check it
@@ -138,7 +146,7 @@ export default function start(host) {
   only this addon knows. It must limit them itself. The folder is not copied before an update.
 - **Cards.** With the capability `study_cards`, an addon can give flash cards to one that keeps them. `context.card_keepers()`
   lists those, and `context.keep_cards(keeper, deck, cards)` hands over `StudyCard`s, see `core/learning.py`. Each has a key of its
-  own, so giving it again updates the card. An addon that keeps cards sets `keeps_cards` and has `keep_cards()`.
+  own, so giving it again updates the card. An addon that keeps cards declares `keeps_cards` and has `keep_cards()`.
 - **Live news.** After `context.tell_pages()`, every open page of the addon hears it in
   `host.onChange()` and loads its state again. The news itself contains nothing.
 - **Checks for settings** that need more than a range go into `context.settings.checks`.
@@ -468,6 +476,33 @@ which fails if somebody else has it, and one rename. Files that exist count as "
 there" and are not loaded again. Unfinished files are removed, after a crash with the next
 job once they are a day old. The Gallery then adds only the new files to its index.
 
+## Addons by others
+
+`core/community/library.py` keeps what is installed. All of it is off until the owner allows it.
+
+```text
+page in a frame  -- messages -->  shell/guest.js  -- POST -->  Guest (core/community/guest.py)
+  /guests/<token>/                 dialogs of Veil                |            |
+  own origin, own policy                                      services.py   runner.py -- stdin/stdout --> Deno, no permission
+                                                              checks rights                 |
+                                                                  ^------------ questions --+
+```
+
+- **Finding.** `sources.py` turns the address of a repository into the one of its `addons.json` or `veil-addon.json`. Each entry is checked on
+  its own, so a wrong one does not hide the others. Names and ids that look like a part of Veil are refused.
+- **Installing** is a job. The package is loaded, compared with the SHA-256 that the owner saw, unpacked by `security/unpack.py` into a new folder, and
+  its description compared with the list. Only when the addon started does the database point to the new folder, and the old one goes.
+- **`Guest`** is the one class for all of them. It has the routes `ask`, `give`, `run`, `task` and `keep`, and the settings of its description.
+  For the registry it is an addon like any other, so switching, settings, jobs and handing over files need nothing special.
+- **The page.** `web/guard.py` answers `/guests/<token>/` with the files of the addon and the shared building blocks, each with the
+  policy of the frame. The token changes with every start, because a frame has no login. `guest/frame.js` runs inside, `shell/guest.js` outside. They only share a
+  `MessageChannel`, and the outside answers a fixed list of questions.
+- **The program.** `runner.py` starts Deno like Folio does, with the options in `core/sandbox`. Each call is one process.
+- **Files that changed** on the disk are noticed, because every file is compared with its SHA-256 when it is read.
+- **Trouble.** Loading is wrapped for each addon. The reason goes into the database, and the settings show it with **Try again**.
+- **Where.** The packages lie in `backups/addons` of the data folder, which every version of Veil removes when it is uninstalled. They are not in the copy before an
+  update: if one is missing after a way back, Veil says so and offers to install it again.
+
 ## Encryption
 
 **Between devices.** On first use, Veil creates its own certificate authority and a
@@ -507,6 +542,7 @@ The page is made of native modules in `web/static`, without a build step or fram
 | `kit/` | Elements, requests, dialogs, forms, lists, grid, viewer. Knows no addon |
 | `components/` | Larger parts that several addons use, such as choosing files or folders, sliders, tasks and the page for tools |
 | `input/` | Touch, mouse, keyboard and gamepad, focus, on-screen keyboard |
+| `guest/` | The inside of the frame for addons by others |
 | `shell/` | Navigation, homepage, login, connecting devices, settings, tasks, addon pages |
 
 **Input.** Every device ends up as the same actions, such as `down`, `confirm` or `back`. An
@@ -624,3 +660,6 @@ other connection and never touches the real key store.
 `tests/test_signed_updates.py` attacks manifests, and `tests/test_launcher.py` starts versions that crash,
 hang or lie. `tests/installed.py` tries a finished installer on a real system: start, signed update,
 broken update with its way back, removal. The workflow **Installers** runs it on all three.
+
+`tests/test_community.py`, `tests/test_community_programs.py` and `tests/test_ui_community.py` install addons that attack Veil: false lists and
+packages, a page that tries every way out of its frame, and a program that tries every way out of Deno.

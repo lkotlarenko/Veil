@@ -21,13 +21,13 @@ import { attempt, section } from './settings-parts.js';
  *   kept: { id: string, name: string }[], jobs: import('../kit/events.js').Job[] }} Community
  */
 
-/** Everything that somebody should know about an addon before trusting it. @param {Facts} addon */
-function factsOf(addon) {
+/** Everything that somebody should know about an addon before trusting it. @param {Facts} addon @param {boolean} [linked] whether its addresses can be opened */
+function factsOf(addon, linked = false) {
   /** @type {[string, string][]} */
   const rows = [['Author', addon.author], ['Version', addon.version], ['Licence', addon.license], ['From', addon.address || 'A file on this device'],
     ['Kind', addon.has_program ? 'A page and a program. The program runs locked in, without access to your files. It can learn the name of your account on this computer.' : 'Only a page. It brings no program.']];
   if (addon.homepage) rows.push(['Website', addon.homepage]);
-  return [h('dl', { class: 'facts' }, rows.flatMap(([name, value]) => [h('dt', {}, name), h('dd', { class: 'any-name' }, value)])),
+  return [h('dl', { class: 'facts' }, rows.flatMap(([name, value]) => [h('dt', {}, name), h('dd', { class: 'any-name' }, linked && value.startsWith('https://') ? h('a', { class: 'outside', href: value, target: '_blank', rel: 'noopener noreferrer' }, value) : value)])),
     h('h3', {}, 'What it may do'),
     h('ul', { class: 'list wants' }, addon.wants.length ? addon.wants.map(want => h('li', {}, icon(want.icon), h('div', { class: 'grow' },
       h('p', {}, h('strong', {}, want.title), want.new && h('span', { class: 'badge warn' }, 'New')), h('p', { class: want.strong ? '' : 'soft' }, want.text))))
@@ -118,7 +118,7 @@ export function communitySection(shell) {
       h('p', { class: 'small soft' }, h('span', { class: 'badge' }, 'By others'), ` ${item.author} · ${item.version}`),
       item.trouble && h('div', { class: 'warning' }, icon('triangle-exclamation-point'), h('div', { class: 'grow' }, h('p', {}, h('strong', {}, 'Veil switched this addon off.'), ` ${item.trouble}`), h('p', { class: 'soft small' }, 'Nothing else is affected.'))),
       h('div', { class: 'row' }, item.trouble && button({ label: 'Try again', about: item.name, onClick: () => { void attempt(async () => { try { use(await api('/api/community/retry', { addon: item.id })); } finally { await shell.reload(); } }); } }),
-        button({ label: 'Details', about: item.name, icon: 'info', onClick: () => { openDialog({ title: item.name, content: factsOf(item) }).body.classList.add('fill'); } }),
+        button({ label: 'Details', about: item.name, icon: 'info', onClick: () => { openDialog({ title: item.name, content: factsOf(item, true) }).body.classList.add('fill'); } }),
         button({ label: 'Uninstall', about: item.name, icon: 'trash', kind: 'quiet', onClick: () => { void attempt(() => uninstall(item)); } })),
       addon && addon.settings.length > 0 && h('details', { data: { addon: item.id } }, h('summary', {}, `Settings of ${item.name}`), settingsForm({ settings: addon.settings, values: addon.values, save: async values => {
         addon.values = (await api('/api/settings', { addon: addon.id, values })).values;

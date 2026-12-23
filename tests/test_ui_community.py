@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -79,6 +80,11 @@ def test_from_nothing_to_an_addon_and_back(open_page: OpenPage, shop: Repository
     expect(page.get_by_text("“Hello” is ready.")).to_be_visible()
     expect(page.get_by_text("Installed", exact=True)).to_be_visible()
     look(page, "community-installed")
+    page.get_by_role("button", name="Details: Hello").click()
+    source = dialog.get_by_role("link", name=f"https://{SITE}")
+    assert source.get_attribute("rel") == "noopener noreferrer" and source.get_attribute("target") == "_blank"
+    look(page, "community-details")
+    page.keyboard.press("Escape")
     page.get_by_role("button", name="Open", exact=True).click()
     expect(frame_of(page).get_by_role("heading", name="Hello from outside")).to_be_visible()
     expect(page.locator(".guest-bar")).to_have_text("Hello by Somebody. Not part of Veil.About")
@@ -244,6 +250,20 @@ def test_what_the_host_offers(open_page: OpenPage, busy: str, web: FakeWeb, veil
     assert veil.addons.addons[busy].context.settings.get("key") == "hidden"
     # A picture of the package, and one that the page makes.
     assert run("() => new Promise(done => { const image = new Image(); image.onload = () => done(image.width); image.onerror = () => done(-1); image.src = testHost.file('a.svg'); })") == 8  # fmt: skip
+
+
+def test_the_guide_describes_exactly_what_the_host_offers(open_page: OpenPage, busy: str) -> None:
+    page = open_page(f"#/{busy}")
+    expect(frame_of(page).locator("#status")).to_have_text("ready")
+    guide = (EXAMPLE.parent / "ADDON_SDK.md").read_text(encoding="utf-8")
+    offered = set(inside(page).evaluate("() => Object.keys(testHost)"))
+    documented = set(re.findall(r"\bhost\.([a-zA-Z]+)", guide)) - {"js"}
+    # The tables between the two headings name functions without the word host.
+    tables = guide[guide.index("### Building a page") : guide.index("## Look: tokens")]
+    for cell in re.findall(r"^\| (`.*?) \|", tables, re.MULTILINE):
+        documented |= set(re.findall(r"`([a-zA-Z]+)\(", cell))
+    documented |= {name for name in ("focusElement", "isTextField", "showPrompts") if f"`{name}" in guide}
+    assert documented == offered
 
 
 def test_files_are_chosen_outside(open_page: OpenPage, busy: str) -> None:

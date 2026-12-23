@@ -31,6 +31,8 @@ from it. The owner password is only used by your own copy of Veil.
 - **Folio** keeps your library, the place in each chapter with its time, the history, bookmarks and notes on this computer,
   also downloaded chapters. Pages from the internet stay in the cache, up to 1 GB. Logins, cookies and settings
   of extensions are encrypted. A backup contains your library, but no passwords and no cookies.
+- **Addons by other people** can keep up to 5 MB of their own values on this computer. When you uninstall one, you choose whether
+  they stay. Its secrets, such as an API key, are encrypted.
 - Text that you open from Drop or save to Drop passes through your computer. Everything else you do in
   **Text** never leaves the browser, see below.
 - The certificate you can download contains no personal data.
@@ -73,6 +75,11 @@ of tasks on your computer, which holds the newest 64.
 Folio contacts a catalogue, a repository or a site only when you add it, open it, read from it, download from it or choose
 **Check for new chapters**. They see your IP address and what you ask for. An extension decides which addresses it
 needs. Your browser gets every picture from Veil. Your own files are never looked up on the internet.
+
+If you allow addons by other people, Veil contacts a repository when you add it, look for addons or install one. It sees your IP
+address. An addon can contact the servers that you confirmed, or every public one if it says so before you install it. They get
+what it sends, which can be anything that you type into it or hand to it. The requests come from Veil, without cookies or details of your
+browser. Veil never looks for updates of addons by itself.
 
 If you set up FFmpeg, yt-dlp or Deno, Veil downloads it from GitHub, PyPI or
 ffmpeg.martin-riedl.de. That server sees your IP address and which program you fetch.

@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.23.0 — Addons by others
+
+Veil can be extended now. With your permission, it installs addons by other people, and keeps them locked in. Nothing
+changes until you allow that, and Veil comes with no addresses.
+
+### Added
+- **Addons by other people**, in **Settings** under **Addons**, or with **Manage addons** on the homepage. The switch is off at first.
+  - Paste the address of a repository on GitHub, see what it offers, and install or update with one click. Or install from a file.
+  - Before anything is installed, Veil shows the author, the version, the licence, the exact address and everything that the
+    addon wants to do. An update shows what it wants in addition.
+  - Look for updates, try an addon again, see its details, or uninstall it and choose whether to keep its data.
+- **Locked in.** The page of such an addon lives in a frame that cannot reach Veil, your files or the internet. A program that it
+  brings runs in Deno without any permission. Both can only ask Veil for what you confirmed.
+- **A broken addon never stops Veil.** One that cannot be loaded, does not open or keeps crashing is switched off, with a note.
+- **For authors:** a [guide](docs/ADDON_SDK.md), an example, and a script that starts, checks and packs an addon.
+
+### Changed
+- Every addon of Veil describes itself in the same file, `veil-addon.json`, that addons by others use.
+- The settings mark the addons of Veil as **Built-in**.
+- Buttons that appear several times, such as **Details**, tell screen readers which addon they belong to.
+
 ## 0.22.0 — Kana and Math
 
 Two new tools: one teaches the Japanese scripts, and one calculates what comes up in everyday life. Both work without the

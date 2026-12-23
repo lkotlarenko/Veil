@@ -45,6 +45,7 @@ Everywhere in Veil:
 - **Made for the sofa, too.** Everything works with a gamepad alone, including typing.
 - **Looks the way you like it.** Ten themes, light and dark, or make your own. Veil keeps every text readable.
 - **Only what you need.** Switch off the tools that you do not use.
+- **Open for more.** Add tools by other people, locked in and only with your permission.
 - **Light.** No CPU use while idle and about 50 MB of memory.
 
 ## Install
@@ -173,6 +174,16 @@ one click. You are responsible for following the rules of the sites and the law 
 | Keyboard | Arrows or Space | Enter | B | D | Plus and minus |
 | Gamepad (Xbox) | LB, RB or the D-pad | Y | X | Menu | LT, RT |
 
+## Add tools by other people
+
+1. Open **Settings**, then **Addons**, and switch on **Allow addons by other people**.
+2. Paste the address of a repository that you know, for example from GitHub, and choose **Add**.
+3. Choose **Install**, and read who made the addon and what it may do before you confirm.
+
+Such an addon cannot see your files, your passwords or the rest of Veil. It can still misuse what you type into it or hand to
+it, so only install what you trust. Veil comes with no addresses. If you want to write an addon, start with
+the [guide](docs/ADDON_SDK.md).
+
 ## Update from an older version
 
 Install Veil like above. It takes over the data of version 0.11.0 and newer by itself, and you can
@@ -195,10 +206,11 @@ The next step is version 1.0.0, see the [roadmap](docs/ROADMAP.md).
 
 | For users | For developers |
 |---|---|
-| [Settings, folders and limits](docs/CONFIGURATION.md) | [Architecture, and how to add an addon](ARCHITECTURE.md) |
+| [Settings, folders and limits](docs/CONFIGURATION.md) | [Write an addon](docs/ADDON_SDK.md) |
 | [Security](SECURITY.md), and how to report a problem | [Contributing](CONTRIBUTING.md) |
 | [Privacy](PRIVACY.md) | [Code of conduct](CODE_OF_CONDUCT.md) |
 | [Changelog](CHANGELOG.md) | [Signing and releases](docs/SIGNING_AND_RELEASES.md) |
+| | [Architecture](ARCHITECTURE.md) |
 | | [Software and icons from others](THIRD_PARTY_NOTICES.md) |
 
 ## Licence

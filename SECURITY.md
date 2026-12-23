@@ -78,6 +78,12 @@ Until a device trusts that certificate, its browser shows a warning.
 | Scripts of web pages that an extension runs | They run in another process without permissions, which has no way to the extension or to Veil except to answer with a text |
 | Harmful packages of extensions | Paths that leave the folder, links, double names, other kinds of compression and more data than allowed are refused. A program that asks for unknown functions, or does not start, is not installed. A repository cannot replace an extension with a different one, and never with an older one |
 | Extensions that spy on each other | Each one has its own cookies, settings and login. They are encrypted on the disk, and a login never goes into a backup |
+| Addons by other people that want to be more than they are | They are off until you allow them. Before each one is installed, Veil shows who made it, where it comes from and everything that it may do. It cannot use the id or the name of a part of Veil, also not with letters that only look alike. The package must be exactly the one that was shown: same SHA-256, same size, same description. What it saved is only given to an addon from the same address |
+| Pages of such addons | They live in a frame with an origin of its own, without cookies, storage, requests, forms or new windows, and with a policy that only allows their own files. Its only way out is a channel with a short list of questions, which Veil checks on the server. Choosing files, settings and opening a website happen in dialogs of Veil around the frame. The bar above always says that it is not a part of Veil |
+| Programs of such addons | Each question starts a process without any permission: no files, connections, environment or other programs. It can only ask Veil for what you confirmed. Its time, memory, answers and files have limits |
+| Requests of such addons | Only to the servers that you confirmed, checked again after each redirect, and never to your own network. Cookies and a false name of the server are left out |
+| Packages of such addons | Paths that leave the folder, links, names that only differ in large and small letters, and more data than allowed are refused. Files are written into a new folder, checked, and only then take the place of the old ones. Veil compares each file with its SHA-256 whenever it is used |
+| Broken addons | Each one is loaded on its own. If that fails, it stays off and Veil starts without it. A page that does not answer within 10 seconds is closed, and a program that keeps crashing is switched off |
 | Pages from sites that are no pictures | Only known picture types, recognised by their first bytes, never SVG. Your browser gets them from Veil, so the site does not see it |
 | Video pages that point Veil at your private network or files | Before anything starts, the address must be a usual web address on the public internet. yt-dlp then runs in its own process that can only reach a small proxy of Veil. The proxy connects to public addresses only, to exactly the address it checked, and counts every byte |
 | Video pages that try to take over yt-dlp | It is used as a library, so there are no options to smuggle in. It ignores all settings files, extensions and cookies, can only write into the folder of its task, only read Python's own files, and only start Deno, which gets no rights. Names of videos are cleaned and never reach another program |
@@ -100,6 +106,12 @@ Until a device trusts that certificate, its browser shows a warning.
   with your user account, so a fault in an image library could still read your files.
 - What an extension of Folio does with what it knows. It sees what you search and read on its site and the
   login that you enter for it, and it can send that to any public address. Only add repositories you trust.
+- What an addon by somebody else does with what you give it. It can send that to the servers that you confirmed. Inside its own
+  frame it can show anything, also something that looks like Veil. Never type a password into it.
+- Small ways out of such a frame. Browsers have no complete switch for direct connections between browsers (WebRTC), and may look up names
+  of servers on their own. Veil takes these functions away and asks the browser to block them, but an addon that goes to great lengths may
+  still pass on a little of what it knows. It knows only what you gave it.
+- The program of an addon can learn the folder in which Deno lies. That contains the name of your account on this computer.
 - Works that you downloaded or added in Folio are not encrypted on the disk.
 - A fault in Python, yt-dlp, FFmpeg or Deno themselves. Veil takes away what they do not need, but
   they run with your user account. This is not a full sandbox.

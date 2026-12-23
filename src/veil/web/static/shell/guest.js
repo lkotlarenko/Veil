@@ -200,7 +200,7 @@ export function guestPage(addon, root, shell) {
   /** @param {string} path */
   async function open(path) {
     close();
-    const setup = addon.programs.length ? await setupCard({ programs: addon.programs, reason: `“${addon.name}” brings a program. Veil runs it locked in, without access to your files or the internet.`, ready: () => { void open(path).catch(error => refuseFor(error, path)); } }) : null;
+    const setup = addon.programs.length ? await setupCard({ programs: addon.programs, reason: `“${addon.name}” brings a program. Veil runs it locked in: it can only do what you confirmed when you installed it.`, ready: () => { void open(path).catch(error => refuseFor(error, path)); } }) : null;
     if (setup) { fill(place, h('div', { class: 'guest-notice' }, setup)); return; }
     const frame = h('iframe', { class: 'guest-frame', title: `${addon.name}, an addon by ${about.author}`, tabIndex: 0, data: { first: '' } });
     // Before the address, or the first page would load without it.

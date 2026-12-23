@@ -83,8 +83,8 @@ def check_stranger(manifest: Manifest, taken: Iterable[str]) -> None:
     known = {_simple(name) for name in (*taken, "Veil", "Veil Official", "Veil Settings", "Settings", "Home")}
     if len(manifest.id) > MAX_ID or manifest.id.startswith("x-"):
         raise ManifestError(f"The id of the addon must have up to {MAX_ID} characters and must not begin with x-.")  # fmt: skip
-    if _simple(manifest.name) in known or _simple(manifest.id) in known:
-        raise ManifestError(f"This addon calls itself “{manifest.name}”, like a part of Veil. Veil does not install it.")  # fmt: skip
+    if used := next((name for name in (manifest.name, manifest.id) if _simple(name) in known), ""):
+        raise ManifestError(f"This addon calls itself “{used}”, like a part of Veil. Veil does not install it.")  # fmt: skip
     alphabets = {unicodedata.name(letter, "").split(" ")[0] for letter in manifest.name if letter.isalpha()}
     if "LATIN" in alphabets and alphabets & {"CYRILLIC", "GREEK", "ARMENIAN", "CHEROKEE", "COPTIC"}:
         raise ManifestError("The name of this addon mixes letters of different alphabets that look alike. Veil does not install it.")  # fmt: skip

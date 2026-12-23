@@ -608,6 +608,9 @@ def test_the_internet_only_as_far_as_confirmed(able: str, browser: Browser, web:
     assert "set-cookie" not in found["headers"]
     assert web.requests[-1].headers["User-Agent"] == "Veil"
     assert service(browser, able, "fetch", url="https://a.files.example/")["ok"]
+    # The name of another server on the same computer does not help either.
+    service(browser, able, "fetch", url="https://api.example.org/data", headers={"Host": "evil.example"})
+    assert web.requests[-1].headers["Host"] == "api.example.org"
     count = len(web.requests)
     for url in ("https://evil.example/", "https://files.example/", "https://api.example.org.evil.example/", "https://api.example.org@evil.example/",
                 "https://127.0.0.1/", "file:///etc/passwd", "", None, "https://" + "a" * 5000):  # fmt: skip
