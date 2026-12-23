@@ -2,9 +2,12 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Something that is loaded again whenever it may have changed, and never shows an old answer after a newer one.
 
+/** @template T @typedef {{ reload: () => Promise<void>, value: () => T | null, set: (next: T) => void }} Live */
+
 /**
  * @template T
  * @param {{ load: () => Promise<T>, draw: (value: T) => void, failed: (error: unknown) => void }} options
+ * @returns {Live<T>}
  */
 export function createLive({ load, draw, failed }) {
   let run = 0;
@@ -18,5 +21,5 @@ export function createLive({ load, draw, failed }) {
       if (mine === run) { value = next; draw(next); }
     } catch (error) { if (mine === run) failed(error); }
   };
-  return { reload, value: () => value, /** Show an answer that came with a change. */ set: (/** @type {T} */ next) => { run += 1; value = next; draw(next); } };
+  return { reload, value: () => value, /** Show an answer that came with a change. */ set: next => { run += 1; value = next; draw(next); } };
 }

@@ -56,6 +56,7 @@ on a phone, a tablet, a TV or the computer itself.
 | **Compressor** | Makes videos, pictures and sound smaller, also down to a certain size. Says first how small they will get |
 | **Converter** | Changes the format of videos, sound and pictures, for example HEIC photos into JPG |
 | **Notes** | Share a text, link or code with every device at once, and keep notes and lists to tick off |
+| **Scan** | Photograph letters and receipts with the phone, and get clean, straight pages and PDFs on every device |
 | **PDF** | Join, split, sort and turn pages, make files smaller, take out hidden details, pictures to PDF and back |
 | **Editor** | Pictures: crop, straighten, light and colours, watermark, up to 100 at once. Videos: cut, join, crop, turn, change speed and sound, save single pictures |
 | **Video Downloader** | Saves videos or their sound from web pages. Off until you switch it on, and never gets around copy protection |

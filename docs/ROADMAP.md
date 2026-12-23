@@ -23,6 +23,8 @@ the [changelog](../CHANGELOG.md).
 | M6.12 Polish and demo | 0.24.0 | A pass over every screen, controls for accessibility, and Veil's own pages as a demo on GitHub Pages | Done |
 | M7 Launch | 1.0.0 | Attack tests of every surface, performance, the whole chain of updates, cleaned-up code | Done |
 | 1.1 Paper, notes and safety | 1.1.0 | PDF, Notes, Scan, an own order for the bar, Services, Drop in the cloud, backups, an easier way to write addons | In work |
+| 1.2 Pictures, downloads and sound | 1.2.0 | Pictures in Notes, Fetch for downloads, sound in the Editor and a calmer Editor, many more tools in Text | Planned |
+| 1.3 Your own Veil | 1.3.0 | Addons by others that can do what built-in ones can, a studio for writing them, layouts for the homepage, a pointer for gamepads | Planned |
 
 ## What the principles mean for each milestone
 
@@ -140,6 +142,27 @@ program Deno rarely ends right after its start. Veil starts it again and notes h
    copy of the present state and returns to it if anything fails. Without a schedule, nothing wakes up.
 6. *Addons by others.* What the three tools needed becomes part of the guide for addons, and one command tests an addon.
 7. *Attacks, speed and documents*, as for 1.0.0.
+
+**1.2.0.** Starts when 1.1.0 is tagged:
+
+1. *Pictures in Notes.* Paste, drop or photograph them, in shared texts and in notes. They are read and written again before they are kept,
+   go to other tools through the core, and disappear with their note.
+2. *Fetch.* Collects links from a text, looks up names and sizes, and downloads in a queue that survives a restart: several connections for one
+   file, a limit for the speed, checksums, and unpacking with the limits of `security/unpack.py`. Every request goes through `security/outbound.py`.
+3. *Editor.* Sound with a waveform, cutting, joining, cleaning, loudness and tags. Pictures, videos and sound share one calm layout: the work in
+   the middle, and only the controls of the chosen task.
+4. *Text.* A tester for patterns, converters for data, checksums, passwords, tools for lines and saved chains of steps, with a search and favourites.
+5. *Attacks, speed and documents*, as for 1.0.0.
+
+**1.3.0.** Starts when 1.2.0 is tagged:
+
+1. *Addons by others* get a database, files, tasks, handing over files, services and a checked way to use ffmpeg. Each ability is declared,
+   shown in plain words before the installation, and enforced by the core. An example addon proves it.
+2. *A studio for addons* in the settings: a map of Veil, a form that writes the description of an addon, and all colours and parts to look at.
+   Drawings explain the documents.
+3. *Homepage and looks.* Layouts, an own greeting, a page to start with, and small cards with news that never wake Veil up.
+4. *Gamepad.* A pointer moved by the stick, own buttons for every action, and a page that shows what the gamepad sends.
+5. *Attacks, speed and documents*, as for 1.0.0.
 
 ## Shared parts of the milestones before 1.0.0
 

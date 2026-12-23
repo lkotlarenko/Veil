@@ -27,6 +27,7 @@ from veil.addons.kana.addon import KanaAddon
 from veil.addons.math.addon import MathAddon
 from veil.addons.notes.addon import NotesAddon
 from veil.addons.pdf.addon import PdfAddon
+from veil.addons.scan.addon import ScanAddon
 from veil.addons.text.addon import TextAddon
 from veil.core import jobs, settings, themes
 from veil.core.addresses import network_addresses
@@ -68,6 +69,7 @@ ADDONS: tuple[type[Addon], ...] = (
     BooruAddon,
     DropAddon,
     NotesAddon,
+    ScanAddon,
     FolioAddon,
     TextAddon,
     CardsAddon,

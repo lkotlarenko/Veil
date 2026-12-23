@@ -1,0 +1,27 @@
+{
+  "sdk_version": 1,
+  "id": "scan",
+  "name": "Scan",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Photograph letters and receipts with your phone, and get clean, straight pages on every device.",
+  "category": "devices",
+  "icon": "scan-line",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "input_files": true,
+    "storage": true
+  },
+  "accepts": {
+    "action": "Make a clean scan",
+    "kinds": [
+      "image"
+    ]
+  },
+  "provides": {
+    "files": [
+      "image"
+    ]
+  }
+}

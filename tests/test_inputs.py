@@ -155,6 +155,8 @@ def test_gallery_files_are_offered_by_reference(browser: Browser, gallery: Galle
             "name": "Drop",
             "kinds": ["image", "video", "audio", "text", "deck", "book", "backup", "extension", "subtitle"],
         },
+        {"id": "notes", "name": "Notes", "kinds": ["text"]},
+        {"id": "scan", "name": "Scan", "kinds": ["image"]},
         {"id": "folio", "name": "Folio", "kinds": ["book"]},
     ]
     page = browser.get("/api/files?source=gallery&kinds=image,audio&limit=1").json
@@ -244,3 +246,17 @@ def test_files_are_not_found_outside_the_folder(gallery: GalleryAddon, tmp_path:
     (media / "a.png").symlink_to(tmp_path / "secret.png")
     with pytest.raises(Problem):
         _inputs(gallery).open(f"gallery:{gallery.index.find()[0]}")
+
+
+def test_a_sent_file_goes_to_an_addon_that_keeps_files(browser: Browser) -> None:
+    headers: dict[str, str | None] = {"Content-Type": "application/octet-stream", "X-Veil-Name": "Letter.pdf"}
+    sent = browser.send("POST", "/api/files/upload", b"%PDF-1.5 test", headers).json["file"]
+    kept = browser.post("/api/files/keep", {"ref": sent["ref"], "keeper": "drop"})
+    assert kept.json["name"] == "Letter.pdf"
+    assert [file["name"] for file in browser.get("/api/addons/drop/files").json["files"]] == ["Letter.pdf"]
+    for ref, keeper in ((sent["ref"], "text"), (sent["ref"], ""), (sent["ref"], "../drop"), ("upload:../../x", "drop"), ("upload:" + "0" * 32, "drop"), ("", "drop")):  # fmt: skip
+        assert browser.post("/api/files/keep", {"ref": ref, "keeper": keeper}).status in {400, 404}, (
+            ref,
+            keeper,
+        )
+    assert len(browser.get("/api/addons/drop/files").json["files"]) == 1

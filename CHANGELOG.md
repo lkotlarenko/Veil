@@ -9,6 +9,9 @@
 - **Notes**: a text, a link or some code that you share on one device appears at once on all others, with a button to copy it. Shared texts can
   delete themselves after an hour or a day. Below are notes that stay, with folders, tags, search, and lists to tick off while you read.
   They save themselves, and two devices never overwrite each other. Notes also works in the [demo](https://lkotlarenko.github.io/Veil/).
+- **Scan**: photograph a letter, a receipt or a page of a book with your phone. Veil finds the paper, makes it straight, removes the shadows,
+  and shows the page on every device at once. Correct the corners later on the computer, choose colour, grey or black and white, put pages in order,
+  and make a PDF. Everything happens on your own devices. Scan also works in the [demo](https://lkotlarenko.github.io/Veil/).
 
 ### For people who write addons
 - Files can be limited by their ending, lists can be put in order by dragging or with buttons, and there is a safe view for Markdown, a way to

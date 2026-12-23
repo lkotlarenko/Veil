@@ -32,7 +32,14 @@ ADDRESS = "https://lkotlarenko.github.io/Veil/"
 SITE = ROOT / "docs" / "site"
 STATIC = ROOT / "src" / "veil" / "web" / "static"
 SHARED = ("components", "input", "kit", "shell", "base.css", "tokens.css", "favicon.svg")
-LIVE = ("notes", "text", "cards", "kana", "math")  # They work without the program, see docs/site/demo.
+LIVE = (
+    "notes",
+    "scan",
+    "text",
+    "cards",
+    "kana",
+    "math",
+)  # They work without the program, see docs/site/demo.
 POLICY = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src blob:; "
     "connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'"

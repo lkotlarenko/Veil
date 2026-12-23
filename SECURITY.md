@@ -66,6 +66,7 @@ Until a device trusts that certificate, its browser shows a warning.
 | A PDF that attacks the program that opens it | PDFs are only opened in a separate process with limited memory, time and size of files. Scripts in them never run |
 | A PDF that tells more than its pages | Everything that PDF makes is new and searched for hidden details. If one is left, there is no result |
 | A note or a shared text with hidden commands | It is only ever shown as text. Links lead to `http` and `https`, open in a new tab, and learn nothing about Veil |
+| A photo that attacks the program that opens it | A separate process without rights opens it and writes a new picture. The answer of the browser is treated the same way |
 | Sharing a place by accident | The Editor leaves out location, camera and date of pictures unless you switch that off, and always those of videos |
 | Harmful edits of videos | A page only sends numbers and choices from fixed lists, never words for FFmpeg. Veil checks each one and writes the filters itself. A video is named by a reference that Veil looks up again. At most 100 parts, and 12 hours for each export. Damaged or empty videos end with a message, and a stopped or failed export leaves nothing behind |
 | Text that tries to take over the page | Text only ever becomes text on the page, never HTML. The policy of the page forbids scripts from anywhere else |

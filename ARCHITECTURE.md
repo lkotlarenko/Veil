@@ -365,6 +365,25 @@ because loading them would tell a server who reads the note.
 | Shared texts | 100, each up to 100,000 characters. The oldest go first, pinned ones never |
 | Timer for shared texts | One, and only while a text waits to be deleted |
 
+## Scan
+
+The browser does the work, because it has the photo already and the computer may be a small one. [`ui/find.js`](src/veil/addons/scan/ui/find.js) looks for the paper:
+the edges of a small copy vote for straight lines, and of all shapes that four lines make, the one with the most edge along its sides wins.
+[`ui/flatten.js`](src/veil/addons/scan/ui/flatten.js) works out the form of the sheet, straightens it, and divides each part by the colour of the empty paper around it, which
+removes shadows. Both run in a worker. `ui/pdf-file.js` writes the PDF, and packs pages in black and white with one bit for each pixel.
+
+The server keeps the photo, the finished page and how it was made, so that every device can change it later. A page has a version, like a note.
+Pictures are never kept as they were sent: a separate process reads them and writes new ones, without the details of the camera.
+
+| Limit | Value |
+|---|---|
+| Documents | 2,000 with up to 200 pages each |
+| One photo | 60 MB, kept with up to 4,000 pixels on the longer side |
+| Photos that arrive at the same time | 4 |
+| Free disk space | At least 1 GB is always left |
+
+`host.shareFile` offers what can be done with a file that a page made. It uses the same upload as every other file.
+
 ## Text
 
 The server only opens and saves files. Everything else is JavaScript in `ui`, in modules without any page:
@@ -614,7 +633,7 @@ the browser. The list of addons names a `demo` there, so the shell shows addons 
 downloads. All addresses in the pages are relative, because the demo lives in a folder.
 
 The demo has its own small version of what the server does for Cards, Kana, Math and themes. A test compares its learning plan with
-`fsrs.py`. `notes.js` does the same for Notes. The other addons work with files, videos or other servers. The Editor is one of them, because Pillow on the server makes its pictures.
+`fsrs.py`. `notes.js` does the same for Notes. `scan.js` only keeps photos in the memory of the page. The other addons work with files, videos or other servers. The Editor is one of them, because Pillow on the server makes its pictures.
 
 `.github/workflows/pages.yml` always builds the newest published release, so the website shows what people can download. The addresses and sizes of the
 files are written into the page then. The browser of a visitor asks no other site.

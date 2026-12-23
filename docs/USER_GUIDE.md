@@ -46,6 +46,18 @@ who is logged in to your Veil sees these files.
   for example to find hidden characters.
 - If two devices change the same note at the same time, Veil asks which text to keep. Nothing is lost.
 
+## Scan: photograph paper
+
+1. Open Veil on your phone and go to **Scan**. Press **Take a photo** and photograph the paper on a table that has another colour than the paper.
+   On a computer, press **Choose photos** or drop them onto the page.
+2. Veil finds the edges, makes the page straight and takes the shadows out. Take the next page, or go on at the computer: the pages are there already.
+3. Press on a page to change it. Drag the four corners, or press on a corner with a key or the gamepad and move it with the arrows. A round
+   window shows the place enlarged. Choose **Colour**, **Grey**, **Black and white** or **Like the photo**, and turn the page.
+4. The arrows next to each page change the order.
+5. **Make a PDF** saves the document on this device or in Drop, or opens it in PDF. **Use the pictures** hands the pages to another tool.
+
+Black and white makes the smallest files. The photo stays in Veil with its page, so you can change everything later. Deleting the page deletes both.
+
 ## Text: clean a text
 
 Open **Text** and paste. Veil counts everything that cannot be seen and names each character with its

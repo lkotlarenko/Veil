@@ -301,3 +301,20 @@ def test_notes_stay_in_the_browser(visit: Open) -> None:
     page.get_by_role("button", name="All notes").click()
     page.get_by_role("searchbox").fill("second")
     expect(page.locator(".notes-link")).to_have_count(1)
+
+
+def test_a_scan_works_in_the_demo(visit: Open) -> None:
+    from tests.test_ui_scan import snap
+
+    page = visit("#/scan")
+    page.get_by_label("Photos").set_input_files(
+        [{"name": "a.jpg", "mimeType": "image/jpeg", "buffer": snap()}]
+    )
+    page.get_by_text("Touch to change").click(timeout=30_000)
+    expect(page.locator(".scan-result canvas")).to_be_visible(timeout=20_000)
+    page.get_by_role("button", name="Black and white").click()
+    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name="Make a PDF").click(timeout=20_000)
+    with page.expect_download() as waiting:
+        page.get_by_role("dialog").get_by_role("button", name="Save on this device").click()
+    assert Path(waiting.value.path()).read_bytes().startswith(b"%PDF-")

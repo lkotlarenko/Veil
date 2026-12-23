@@ -84,7 +84,7 @@ export function apiPicture(path, data) {
  * @returns {Promise<ArrayBuffer>}
  */
 export function apiBytes(path) {
-  return withLogin(() => send(path, undefined, response => response.arrayBuffer()));
+  return instead ? instead(path) : withLogin(() => send(path, undefined, response => response.arrayBuffer()));
 }
 
 /** @param {() => Promise<any>} attempt */
@@ -109,7 +109,7 @@ const SILENCE = 20000; // Milliseconds without any news until a connection count
  * @returns {Promise<any>}
  */
 export async function upload(path, file, progress, signal) {
-  if (instead) return instead(path, {});
+  if (instead) return instead(path, { file });
   const attempt = () => new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     let timer = 0;

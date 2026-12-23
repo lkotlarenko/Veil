@@ -118,6 +118,13 @@ def post_remove_upload(exchange: Exchange) -> dict[str, Any]:
     return {}
 
 
+def post_keep_upload(exchange: Exchange) -> dict[str, Any]:
+    """Give a file that the user has here to an addon that keeps files, such as Drop."""
+    inputs = exchange.app.addons.inputs
+    file = inputs.open(exchange.text("ref"))
+    return {"name": inputs.keep(exchange.text("keeper", 64), file.name, file.path)}
+
+
 def post_folders(exchange: Exchange) -> dict[str, Any]:
     """List folders to choose from. The owner's page knows them only by name and id."""
     if exchange.data.get("address"):
@@ -318,6 +325,7 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/files", get_files),
     Endpoint("POST", "/api/files/upload", _no_handler, upload=_Upload),
     Endpoint("POST", "/api/files/remove", post_remove_upload),
+    Endpoint("POST", "/api/files/keep", post_keep_upload),
     Endpoint("GET", "/api/subtitles", get_subtitles),
     Endpoint("GET", "/api/subtitles/cues", get_cues),
     Endpoint("GET", "/api/network", get_network),

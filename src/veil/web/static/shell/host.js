@@ -12,6 +12,7 @@ import { keepJob } from '../components/keep-job.js';
 import { setupCard } from '../components/programs.js';
 import { resultCard } from '../components/result-card.js';
 import { chooseReceiver, receivers } from '../components/send-to.js';
+import { shareFile } from '../components/share-file.js';
 import { chooseSharedFolder } from '../components/shared-folder.js';
 import { createSubtitles } from '../components/subtitles.js';
 import { definePrompts } from '../input/prompts.js';
@@ -117,6 +118,11 @@ export function createHost(addon, root, shell) {
       const chosen = await chooseReceiver(receivers(shell.addons(), files, addon.id), files, extras);
       if (chosen) shell.open(chosen.id, files);
     },
+    /**
+     * Offer what can be done with a file that this page made: save it on the device, put it into another addon, or open it there.
+     * @param {{ name: string, kind: string, content: Blob }} file
+     */
+    shareFile: file => shareFile(file, { addons: shell.addons(), self: addon.id, open: shell.open }),
     /**
      * A card that sets up the programs this addon needs, or null if they are there. ``ready`` runs afterwards.
      * @param {string} reason @param {() => void} ready

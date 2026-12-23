@@ -8,12 +8,13 @@ import { cards } from './cards.js';
 import { kana } from './kana.js';
 import { math } from './math.js';
 import { keepNotes, notes } from './notes.js';
+import { scan } from './scan.js';
 import { keep, notHere } from './store.js';
 
 /** @typedef {(path: string, query: URLSearchParams, data: any) => any} Tool */
 
 /** @type {Record<string, Tool>} */
-const TOOLS = { cards, kana, math, notes };
+const TOOLS = { cards, kana, math, notes, scan };
 /** @type {Promise<any> | null} */
 let list = null;
 const themes = keep('themes', () => /** @type {{ id: string, theme: any }[]} */ ([]));

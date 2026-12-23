@@ -1,0 +1,27 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+@layer addon {
+  .scan-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr)); gap: var(--space-4); width: 100%; margin: 0; padding: 0; list-style: none; }
+  .scan-tile { display: grid; gap: var(--space-1); min-width: 0; padding: var(--space-2); border-radius: var(--radius-1); color: var(--text); text-decoration: none; }
+  .scan-tile:hover, .scan-page:hover { background: var(--surface-sunken); }
+  .scan-sheet { display: grid; place-items: center; aspect-ratio: 3 / 4; overflow: hidden; border: var(--hairline) solid var(--line); border-radius: var(--radius-1); background: var(--surface-sunken); color: var(--text-soft); }
+  .scan-sheet > img { width: 100%; height: 100%; object-fit: contain; }
+  .scan-pages > ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr)); column-gap: var(--space-5); }
+  .scan-page { display: flex; flex: 1; align-items: center; gap: var(--space-3); min-width: 0; min-height: var(--tap); border-radius: var(--radius-1); color: var(--text); text-decoration: none; }
+  .scan-page .scan-sheet { flex: none; width: calc(var(--space-7) + var(--space-5)); }
+
+  .scan-editor { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); align-items: start; gap: var(--space-4); width: 100%; }
+  .scan-editor > * { min-width: 0; }
+  .scan-stage { position: relative; width: fit-content; max-width: 100%; margin: var(--space-3) auto; touch-action: pan-y; user-select: none; }
+  .scan-stage > img { display: block; max-width: 100%; max-height: 70vh; }
+  .scan-stage > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .scan-stage polygon { fill: none; stroke: var(--accent); stroke-width: 3; vector-effect: non-scaling-stroke; }
+  .scan-corner { position: absolute; width: var(--tap); height: var(--tap); margin: calc(var(--tap) / -2); padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: grab; touch-action: none; }
+  .scan-corner::before { content: ""; position: absolute; inset: 0; width: var(--space-5); height: var(--space-5); margin: auto; border: calc(2 * var(--hairline)) solid var(--on-accent); border-radius: 50%; background: var(--accent); }
+  .scan-corner[aria-pressed="true"]::before { width: var(--space-6); height: var(--space-6); }
+  .scan-loupe { position: absolute; inset-block-start: var(--space-2); left: var(--space-2); z-index: 1; width: 8rem; height: 8rem; border: calc(2 * var(--hairline)) solid var(--on-accent); border-radius: 50%; background-color: var(--surface); background-repeat: no-repeat; box-shadow: var(--shadow); pointer-events: none; }
+  .scan-loupe.right { left: auto; right: var(--space-2); }
+  .scan-loupe::after { content: ""; position: absolute; inset: 0; width: var(--space-2); height: var(--space-2); margin: auto; border: var(--hairline) solid var(--accent); border-radius: 50%; }
+  .scan-result { display: grid; place-items: center; min-height: 12rem; }
+  .scan-result > canvas { max-width: 100%; max-height: 70vh; border: var(--hairline) solid var(--line); }
+}

@@ -1,0 +1,88 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// The page of Scan: all documents, one document, or one page of it.
+
+import { createDocument } from './document.js';
+import { createEditor } from './editor.js';
+
+/** @typedef {{ id: number, name: string, created: number, changed: number, pages: number, size: number, cover: string }} Listed */
+
+const MANY = 8; // Documents after which a search helps.
+
+/** @type {import('../../../web/static/shell/host.js').StartPage} */
+export default function start(host) {
+  const { h, fill, icon } = host;
+  let search = '';
+  const document_ = createDocument(host);
+  const editor = createEditor(host);
+
+  /** Photos without a document start a new one. @param {File[]} photos */
+  const begin = async photos => {
+    if (!photos.length) return;
+    await host.attempt(async () => {
+      const { document } = await host.api('create', { name: '' });
+      host.go(`document/${document.id}`);
+      await document_.add(document.id, photos);
+    });
+  };
+  const field = h('input', { class: 'input', type: 'search', placeholder: 'Search by name', 'aria-label': 'Search by name', autocomplete: 'off', data: { search: '' }, on: { input: () => { search = field.value.trim().toLowerCase(); draw(live.value() || []); } } });
+  const finder = h('div', { class: 'search', hidden: true }, icon('search'), field);
+  const list = h('ul', { class: 'scan-grid' });
+  const status = h('p', { class: 'soft', role: 'status' });
+  const all = h('div', { class: 'stack fill' },
+    h('div', { class: 'stack stack-tight' }, h('h1', { tabIndex: -1 }, host.addon.name), h('p', { class: 'soft' }, host.addon.description)),
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'New document'),
+      h('p', { class: 'soft' }, 'Put the paper on a table and photograph it. Veil finds its edges, makes it straight and takes the shadows out. The photos stay on your computer.'),
+      document_.buttons(begin)),
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Your documents'), finder, status, list));
+  const single = h('div', { class: 'stack fill', hidden: true });
+
+  /** @param {Listed[]} documents */
+  const draw = documents => {
+    const shown = documents.filter(({ name }) => search.split(/\s+/).every(word => name.toLowerCase().includes(word)));
+    finder.hidden = documents.length <= MANY && !search;
+    fill(status, !documents.length ? 'No documents yet.' : shown.length ? `${shown.length.toLocaleString()} ${shown.length === 1 ? 'document' : 'documents'}` : 'Nothing matches.');
+    const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.document : undefined;
+    fill(list, shown.map(item => h('li', {}, h('a', { class: 'scan-tile', href: `#/scan/document/${item.id}`, data: { document: item.id } },
+      h('span', { class: 'scan-sheet' }, item.cover ? h('img', { class: 'private', src: item.cover, alt: '', loading: 'lazy' }) : icon('file-text')),
+      h('strong', { class: 'cut' }, item.name),
+      h('span', { class: 'soft small' }, `${item.pages} ${item.pages === 1 ? 'page' : 'pages'} · ${new Date(item.changed * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' })}`)))));
+    if (focused) /** @type {HTMLElement | null} */ (list.querySelector(`[data-document="${focused}"]`))?.focus();
+  };
+  /** @type {import('../../../web/static/kit/live.js').Live<Listed[]>} */
+  const live = host.live(async () => (all.hidden ? live.value() || [] : /** @type {Listed[]} */ ((await host.api('documents')).documents)), draw);
+
+  const root = h('div', { class: 'tool scan', on: {
+    dragover: (/** @type {DragEvent} */ event) => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault(); },
+    drop: (/** @type {DragEvent} */ event) => {
+      if (!event.dataTransfer?.files.length) return;
+      event.preventDefault();
+      const photos = [...event.dataTransfer.files];
+      const open = document_.open();
+      if (open) void document_.add(open, photos); else void begin(photos);
+    },
+  } }, all, single);
+  fill(host.root, root);
+
+  return {
+    show: async path => {
+      const [, kind, id] = /^(document|page)\/(\d{1,15})$/.exec(path) || [];
+      editor.leave();
+      document_.leave();
+      all.hidden = !!id;
+      single.hidden = !id;
+      if (kind === 'document') { fill(single, document_.element); return document_.show(Number(id)); }
+      if (kind === 'page') { fill(single, editor.element); return editor.show(Number(id)); }
+      return live.reload();
+    },
+    hide: () => { editor.leave(); document_.leave(); },
+    receive: async files => {
+      await host.attempt(async () => {
+        const { document } = await host.api('create', { name: files.length === 1 ? files[0].name.replace(/\.[^.]+$/, '') : '' });
+        await host.api('bring', { document: document.id, files: files.map(file => file.ref) });
+        host.go(`document/${document.id}`);
+        await document_.finish(document.id);
+      });
+    },
+  };
+}
