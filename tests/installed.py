@@ -172,7 +172,10 @@ def learn(browser: Browser, base: Path) -> None:
     """Open a new package from Anki. Its reader is a process of its own and needs zstd from Python."""
     package = modern(base / "words.apkg").read_bytes()
     sent = browser.send(
-        "POST", "/api/files/upload?name=words.apkg", package, {"Content-Type": "application/octet-stream"}
+        "POST",
+        "/api/files/upload",
+        package,
+        {"X-Veil-Name": "words.apkg", "Content-Type": "application/octet-stream"},
     )
     assert sent.status == 200, sent.body
     started = browser.post(

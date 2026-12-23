@@ -13,9 +13,10 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from html import escape
-from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import unquote, urlsplit
+
+from veil.addons.cards.markup import tokens
 
 MAX_NODES = 20_000
 MAX_DEPTH = 40
@@ -100,11 +101,10 @@ def _tone(value: str) -> str:
     return "amber" if red > green * 0.9 else "green"
 
 
-class _Builder(HTMLParser):
-    """Python reads the HTML, never the browser. Broken HTML only gives a strange tree."""
+class _Builder:
+    """Veil reads the HTML, never the browser. Broken HTML only gives a strange tree."""
 
     def __init__(self, find: FindMedia) -> None:
-        super().__init__(convert_charrefs=True)
         self._find = find
         self.root: list[Node] = []
         self._open: list[tuple[str, list[Node]]] = []  # What the source calls it, and where children go.
@@ -117,7 +117,7 @@ class _Builder(HTMLParser):
         if self._nodes <= MAX_NODES:
             (self._open[-1][1] if self._open else self.root).append(node)
 
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+    def start(self, tag: str, values: dict[str, str]) -> None:
         if self._skipping:
             self._skipped += tag == self._skipping
             return
@@ -125,7 +125,6 @@ class _Builder(HTMLParser):
             if tag not in _EMPTY:
                 self._skipping, self._skipped = tag, 1
             return
-        values = {name: value or "" for name, value in reversed(attrs)}
         if tag == "img":
             self._picture(values)
             return
@@ -189,10 +188,7 @@ class _Builder(HTMLParser):
             shown = "" if ":" in name[:12] or name.startswith("//") else unquote(name)[:MAX_NAME]
             self._add(["missing", {"name": shown}, []])
 
-    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        self.handle_starttag(tag, attrs)
-
-    def handle_endtag(self, tag: str) -> None:
+    def end(self, tag: str) -> None:
         if self._skipping:
             self._skipped -= tag == self._skipping
             if not self._skipped:
@@ -203,7 +199,7 @@ class _Builder(HTMLParser):
                 del self._open[index:]
                 return
 
-    def handle_data(self, data: str) -> None:
+    def text(self, data: str) -> None:
         if self._skipping:
             return
         end = 0
@@ -240,10 +236,13 @@ def _nothing(name: str, kind: str) -> Media | None:
 def build(html: str, find: FindMedia = _nothing) -> list[Node]:
     """Return the allowed part of the HTML as a tree."""
     builder = _Builder(find)
-    # Python keeps the content of an element that never ends. Its rest must not appear as text.
-    builder.feed(without_control(html))
-    if not builder._skipping:
-        builder.close()
+    for kind, value, attributes in tokens(without_control(html)):
+        if kind == "start":
+            builder.start(value, attributes)
+        elif kind == "end":
+            builder.end(value)
+        else:
+            builder.text(value)
     return builder.root
 
 

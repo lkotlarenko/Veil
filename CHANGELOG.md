@@ -24,6 +24,9 @@ Your decks are on your own computer, and every device that is logged in sees the
 ### Changed
 - The first button of a page now gets the focus even if another one is hidden, for gamepads and keyboards.
 
+### Fixed
+- After a quick click while a tool was still opening, Veil sometimes showed the wrong part of it.
+
 ## 0.18.0 — Videos and text
 
 The Editor now edits videos, too. And a new tool finds what is hidden in a text, cleans it up and does

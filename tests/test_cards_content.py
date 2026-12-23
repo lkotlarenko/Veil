@@ -181,6 +181,46 @@ def test_size_and_depth_are_limited() -> None:
     assert time.monotonic() - start < 20
 
 
+BROKEN = (
+    "<a ", "<a b=", "<a b='", '<a b="', "<a b='<c d=\"", "<!--", "<!", "<?", "</", "</a", "</a ", "<", "<a/", "<a =", "<a b ",
+    "<script>", "<script></", "<style><", "<svg>", "<title>", "&", "&#", "&#9", "&#x", "<a b=&", "<!-->", "<a>",
+)  # fmt: skip
+
+
+def test_reading_takes_no_longer_than_the_text_is_long() -> None:
+    """Python's own reader is not used, because some versions need hours for this."""
+
+    def seconds(text: str) -> float:
+        start = time.perf_counter()
+        build(text)
+        return time.perf_counter() - start
+
+    for text in BROKEN:
+        for end in ("", ">", "'>", '">', "-->"):
+            length = 400_000 // len(text)
+            assert seconds(text * length + end) < 3, text
+    assert plain(build("a&#" + "9" * 10_000 + ";b")) == "a\ufffdb"
+    assert plain(build("a<b title='&#x" + "f" * 10_000 + ";'>b")) == "ab"
+
+
+@pytest.mark.parametrize(
+    ("html", "tree"),
+    [
+        ("a < b, c<3 & d", ["a < b, c<3 & d"]),
+        ("a<!-- <b>x</b> -->b<!doctype html><?php x ?></ x>c", ["abc"]),
+        ("a<!-- never ends <b>x</b>", ["a"]),
+        ("a<b title='never ends>x</b>", ["a"]),
+        ("<B\nTITLE = '>' Dir=rtl dir=ltr/>x</B >y", [["b", {"dir": "rtl"}, ["x"]], "y"]),
+        ("<script>if (a<b) '</b>' </SCRIPT>x", ["x"]),
+        ("<b/>x", [["b", {}, ["x"]]]),
+        ("x<", ["x<"]),
+        ("x</", ["x</"]),
+    ],
+)
+def test_strange_html_is_read_like_in_a_browser(html: str, tree: list[Any]) -> None:
+    assert build(html) == tree
+
+
 def test_names_of_media_are_found() -> None:
     assert media_names("<img src=a.png>[sound:b.mp3]<img src='https://x.example/a.png'>") >= {
         "a.png",

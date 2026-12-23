@@ -34,7 +34,13 @@ const incoming = new Map();
 let version = '';
 /** Pages stay in memory, so that switching is instant. @type {Map<string, { root: HTMLElement, page: import('./host.js').Page, scroll: number }>} */
 const pages = new Map();
+/** The files of addons that are being loaded. @type {Map<string, Promise<{ default: import('./host.js').StartPage }>>} */
+const loading = new Map();
 let current = '';
+/** Counts the changes of the address. Only the last one decides what is shown. */
+let turn = 0;
+/** Whether the first view of the current place is not finished yet. */
+let settling = false;
 /** @type {() => void} */
 let leave = () => {};
 /** @type {(path: string) => void} */
@@ -64,6 +70,7 @@ function route() {
 async function show() {
   const { id, path } = route();
   closeAll();
+  const mine = turn += 1;
   const isNew = id !== current || !main.childElementCount;
   if (isNew) {
     const old = pages.get(current);
@@ -71,6 +78,7 @@ async function show() {
     leave();
     leave = () => {};
     current = id;
+    settling = true;
   }
   for (const link of document.querySelectorAll('.nav-item[data-place]')) {
     if (/** @type {HTMLElement} */ (link).dataset.place === id) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
@@ -79,7 +87,7 @@ async function show() {
   document.title = addon ? `${addon.name} – Veil` : id === 'settings' ? 'Settings – Veil' : 'Veil';
   main.toggleAttribute('data-wide', !!addon);
   try {
-    if (addon) await showAddon(addon, path);
+    if (addon) await showAddon(addon, path, mine);
     else if (id === 'settings') {
       if (isNew) {
         const page = settingsPage(addons, version, changed => {
@@ -90,15 +98,17 @@ async function show() {
         openSetting = page.show;
         fill(main, page.element);
       }
-      if (path) { openSetting(path); return; }
+      if (path) { settling = false; openSetting(path); return; }
     } else if (isNew) await showHome();
   } catch (error) {
-    if (current === id) fill(main, emptyState({ icon: 'triangle-exclamation-point', title: 'This page could not be opened', text: explain(error), action: { label: 'Try again', run: () => { pages.delete(id); fill(main); void show(); } } }));
+    if (mine === turn) fill(main, emptyState({ icon: 'triangle-exclamation-point', title: 'This page could not be opened', text: explain(error), action: { label: 'Try again', run: () => { pages.delete(id); fill(main); void show(); } } }));
   }
-  if (current !== id) return;
+  if (mine !== turn) return;
+  const first = settling;
+  settling = false;
   const byButtons = ['gamepad', 'keyboard'].includes(document.documentElement.dataset.input || '');
   // The pressed button may have disappeared together with the old view.
-  if (!isNew) { if (byButtons && document.activeElement === document.body) focusFirst(); return; }
+  if (!first) { if (byButtons && document.activeElement === document.body) focusFirst(); return; }
   // Somebody may already type or press buttons while the rest is loading.
   if (currentScope() !== document.body || (document.activeElement !== main && main.contains(document.activeElement))) return;
   scrollTo(0, pages.get(id)?.scroll || 0);
@@ -118,16 +128,14 @@ const shell = {
   open: (id, files) => { incoming.set(id, files); if (current === id) void show(); else location.hash = `#/${id}`; },
 };
 
-/** @param {AddonInfo} addon @param {string} path */
-async function showAddon(addon, path) {
+/** @param {AddonInfo} addon @param {string} path @param {number} mine */
+async function showAddon(addon, path, mine) {
   let entry = pages.get(addon.id);
   if (!entry) {
-    const root = h('div', { class: `addon addon-${addon.id}` });
     showLoading(main);
-    if (addon.has_style) await loadStyle(`/addons/${addon.id}/style.css?v=${version}`);
-    /** @type {{ default: import('./host.js').StartPage }} */
-    const module = await import(`/addons/${addon.id}/index.js`);
-    if (current !== addon.id) return;
+    const module = await loadAddon(addon);
+    if (mine !== turn) return; // The newer address waits for the same files, and shows them.
+    const root = h('div', { class: `addon addon-${addon.id}` });
     entry = { root, page: module.default(createHost(addon, root, shell)), scroll: 0 };
     pages.set(addon.id, entry);
   }
@@ -136,6 +144,16 @@ async function showAddon(addon, path) {
   const files = incoming.get(addon.id);
   incoming.delete(addon.id);
   if (files) entry.page.receive?.(files);
+}
+
+/** Load the files of an addon once, however often somebody asks. @param {AddonInfo} addon */
+function loadAddon(addon) {
+  const known = loading.get(addon.id);
+  if (known) return known;
+  const files = (addon.has_style ? loadStyle(`/addons/${addon.id}/style.css?v=${version}`) : Promise.resolve())
+    .then(() => import(`/addons/${addon.id}/index.js`)).finally(() => { loading.delete(addon.id); });
+  loading.set(addon.id, files);
+  return files;
 }
 
 /** @param {string} href @returns {Promise<void>} */

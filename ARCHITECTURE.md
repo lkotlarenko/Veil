@@ -312,7 +312,7 @@ styles, the letters of the three flags that are written with them, and joiners i
 | `fsrs.py`, `schedule.py` | How well a card is remembered; steps, limits, and the state after each answer. Pure functions with the time as a parameter |
 | `study.py` | Which card is next, answers, and taking them back |
 | `decks.py`, `notes.py`, `media.py`, `browse.py`, `stats.py` | The tables, one part each |
-| `markdown.py`, `template.py`, `content.py` | From the text of a note to the tree that a page may show |
+| `markdown.py`, `template.py`, `markup.py`, `content.py` | From the text of a note to the tree that a page may show |
 | `reader.py`, `importing.py`, `stage.py`, `exporting.py` | Packages |
 | `desk.py` | Puts them together at the first use |
 
@@ -320,9 +320,9 @@ styles, the letters of the three flags that are written with them, and joiners i
 the page shows the next card. Each answer stores the exact state before it, and taking it back restores that state and
 deletes the answer from the log. A study day begins at 4 in the morning.
 
-**The content of a card** never travels as HTML. `content.py` parses it, keeps a fixed list of elements and
-attributes, and sends lists such as `["b", {}, ["text"]]`. `ui/content.js` builds elements from them. Styles of
-other programs become one of four colours or nothing.
+**The content of a card** never travels as HTML. `markup.py` splits it in one pass, however broken it is.
+`content.py` keeps a fixed list of elements and attributes, and sends lists such as `["b", {}, ["text"]]`.
+`ui/content.js` builds elements from them. Styles of other programs become one of four colours or nothing.
 
 **An import** trusts nothing in the package:
 

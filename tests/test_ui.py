@@ -135,6 +135,24 @@ def test_a_short_task_ends_even_if_answers_overtake_each_other(
     expect(page.get_by_text("Looking for files")).to_have_count(0)
 
 
+def test_the_last_address_wins_while_a_tool_opens(open_page: OpenPage) -> None:
+    page = open_page()
+    page.get_by_role("heading", level=1).wait_for()
+    held: list[Any] = []
+    page.route("**/addons/cards/style.css*", held.append)
+    with page.expect_request("**/addons/cards/style.css*"):
+        page.evaluate("() => { location.hash = '#/cards'; }")
+    page.evaluate("() => { location.hash = '#/cards/stats'; }")
+    page.wait_for_timeout(500)  # Enough for a second try that does not wait for the first.
+    held[0].continue_()
+    tab = page.get_by_role("group", name="Parts of Cards").get_by_role("button", name="Statistics")
+    expect(tab).to_have_attribute("aria-current", "page")
+    page.wait_for_timeout(500)
+    expect(tab).to_have_attribute("aria-current", "page")
+    expect(page.locator(".addon-cards")).to_have_count(1)
+    expect(page.get_by_role("heading", level=1)).to_be_focused()
+
+
 def test_loading_never_takes_the_focus_from_somebody_who_types(open_page: OpenPage) -> None:
     page = open_page("#/")
     held: list[Any] = []
