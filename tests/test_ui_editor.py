@@ -455,6 +455,25 @@ def test_files_are_selected_in_the_gallery_with_a_gamepad(open_page: OpenPage, m
     expect(page.locator("dialog[open]")).to_be_visible()  # Files open as usual again.
 
 
+def test_a_file_can_be_selected_before_its_picture_is_there(open_page: OpenPage, media: Path) -> None:
+    page = open_page("#/gallery")
+    page.get_by_role("searchbox").fill("trip")
+    expect(page.get_by_text("3 files", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="trip one.jpg")).to_be_visible()
+    held: list[Any] = []
+    page.route("**/gallery/items?*", held.append)
+    with page.expect_request("**/gallery/items?*"):  # The new list is there, but not its files.
+        page.get_by_role("searchbox").fill("trip t")
+    page.get_by_role("button", name="Select", exact=True).click()
+    page.locator(".tile").nth(0).click()
+    page.locator(".tile").nth(1).dblclick()  # Taken back at once.
+    assert held
+    for route in held:
+        route.continue_()
+    expect(page.get_by_text("1 selected", exact=True)).to_be_visible()
+    expect(page.locator('.tile[aria-pressed="true"]')).to_have_count(1)
+
+
 def test_the_editor_fits_a_phone_on_its_side(open_page: OpenPage, media: Path) -> None:
     page = open_page("#/gallery", viewport={"width": 740, "height": 360}, has_touch=True, is_mobile=True)
     from_gallery(page, "trip one", "trip two")

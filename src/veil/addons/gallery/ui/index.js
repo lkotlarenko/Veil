@@ -105,7 +105,7 @@ export default function start(host) {
       const item = files.item(index);
       return item ? { name: item.name, thumb: item.thumb, kind: item.kind, saved: item.saved, selected: selected?.has(item.id), note: !selected && item.stars ? `${item.stars} ★` : '', noteLabel: item.stars ? `${item.stars} ${item.stars === 1 ? 'star' : 'stars'}` : '' } : { name: item === null ? 'This file no longer exists' : 'Loading', kind: 'image' };
     },
-    open: index => { if (selected) toggleSelected(index); else void open(index); },
+    open: index => { if (selected) void toggleSelected(index); else void open(index); },
     extra: index => { void toggleSaved(index).then(saved => toast(saved ? 'Saved.' : 'Removed from saved.'), error => toast(explain(error), { problem: true })); },
     need: (last, first) => files.need(first, last),
   });
@@ -277,7 +277,10 @@ export default function start(host) {
     if (on && files.count()) grid.focus(0); else if (inside) host.focusElement(selectButton);
   };
   /** @param {number} index */
-  const toggleSelected = index => {
+  const toggleSelected = async index => {
+    const asked = list;
+    if (files.item(index) === undefined) await files.ready(index); // A press counts, also while the list still loads.
+    if (asked !== list) return;
     const item = files.item(index);
     if (!item || !selected) return;
     if (!selected.delete(item.id)) {

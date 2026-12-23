@@ -17,6 +17,7 @@ computer and on every device at home. This version adds nothing new. It went thr
 ### Fixed
 - **Math** ignored the sign of a number system in the middle of a number, so `10x5` counted as `15`. Now it says what is wrong.
 - **Editor:** after a short break in the connection, a video counted as one that the browser cannot play. Now it is loaded again.
+- **Gallery:** while files are selected, a press on a file whose picture was still loading got lost. Now it counts.
 
 ### New around Veil
 - A new [front page](README.md) with pictures of the tools, a page for [getting help](docs/SUPPORT.md), and
