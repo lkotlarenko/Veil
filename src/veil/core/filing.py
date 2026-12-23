@@ -14,11 +14,16 @@ from typing import IO
 
 from veil.core.errors import Problem
 from veil.core.jobs import DISK_RESERVE
-from veil.security.paths import new_file_flags, usable_name
+from veil.security.paths import usable_name
 
 HEAD = 64
 _PREFIX, _SUFFIX = ".veil-", ".part"
 OLD = 24 * 3600.0
+
+
+def _take(path: Path) -> None:
+    """Take a name with an empty file. This fails if anything has it already, even a link that leads nowhere."""
+    path.open("xb").close()
 
 
 def save_new(
@@ -40,7 +45,7 @@ def save_new(
         return False
     temporary = folder / f"{_PREFIX}{secrets.token_hex(8)}{_SUFFIX}"
     try:
-        with os.fdopen(os.open(temporary, new_file_flags(), 0o666), "w+b") as file:
+        with temporary.open("x+b") as file:
             fill(file)
             file.flush()
             os.fsync(file.fileno())
@@ -52,7 +57,7 @@ def save_new(
             raise Problem("The file could not be written completely.")
         # Take the name first: this fails if somebody else took it in the meantime.
         try:
-            os.close(os.open(final, new_file_flags(), 0o666))
+            _take(final)
         except FileExistsError:
             return False
         try:
@@ -76,7 +81,7 @@ def move_new(source: Path, final: Path) -> bool:
         source.rename(final)
         return True
     try:
-        os.close(os.open(final, new_file_flags(), 0o666))
+        _take(final)
     except FileExistsError:
         return False
     try:

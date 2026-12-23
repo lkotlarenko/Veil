@@ -1,0 +1,100 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Data of every published version can be used by this one. What was published once never changes."""
+
+from __future__ import annotations
+
+import hashlib
+import sqlite3
+from collections.abc import Sequence
+from contextlib import closing
+from pathlib import Path
+
+import pytest
+
+from veil import app
+from veil.core.database import Database, Migration
+from veil.core.folders import Folders
+
+# How many steps the data of a version had already taken.
+VERSIONS: dict[str, dict[str, int]] = {
+    "0.11.0": {"jobs": 1, "secrets": 1, "settings": 1, "tool/booru": 1},
+    "0.16.0": {"jobs": 2, "secrets": 1, "settings": 1, "tool/booru": 2, "tool/editor": 1, "tool/gallery": 2},
+    "0.20.0": {"jobs": 2, "secrets": 1, "settings": 1, "tool/booru": 2, "tool/cards": 1, "tool/drop": 1,
+               "tool/editor": 1, "tool/folio": 1, "tool/gallery": 2},
+    "0.21.0": {"jobs": 2, "secrets": 1, "settings": 1, "themes": 1, "tool/booru": 2, "tool/cards": 1, "tool/drop": 1,
+               "tool/editor": 1, "tool/folio": 1, "tool/gallery": 3},
+    "0.24.0": {"community": 1, "jobs": 2, "secrets": 1, "settings": 1, "themes": 1, "tool/booru": 2, "tool/cards": 2,
+               "tool/drop": 1, "tool/editor": 1, "tool/folio": 1, "tool/gallery": 3, "tool/kana": 1, "tool/math": 1},
+}  # fmt: skip
+# A step that was published once is never edited. A new step gets a new line here.
+PUBLISHED: dict[str, tuple[str, ...]] = {
+    "secrets": ("f12fe6fbf5f7a5f6",), "settings": ("f83bef268f94e862",), "themes": ("d50a3a5c149bc356",),
+    "jobs": ("ff9738f120e4ca96", "1188ec8a7356ff54"), "community": ("543e90edbc062a0e",),
+    "tool/gallery": ("785e57acfa5b9488", "4d0ffe77e440153c", "25b3905203cd5a4f"),
+    "tool/booru": ("f059dd35808af27d", "767c0ea9ec55ab21"), "tool/drop": ("1791c54fe10356ae",),
+    "tool/folio": ("de4ca921d6371a38",), "tool/cards": ("63f60baa81757312", "ca1b3fdc5f0d9adb"),
+    "tool/kana": ("47007ad28b79ce14",), "tool/math": ("ba7c52bf9be96602",), "tool/editor": ("e184e70a109352c7",),
+}  # fmt: skip
+
+Steps = dict[str, Sequence[Migration]]
+
+
+@pytest.fixture
+def steps(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Steps:
+    """The steps that Veil itself takes when it starts."""
+    seen: Steps = {}
+    monkeypatch.setenv("VEIL_KEY_STORE", "file")
+    original = Database.migrate
+
+    def note(self: Database, components: Steps) -> None:
+        seen.update(components)
+        original(self, components)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Database, "migrate", note)
+        base = tmp_path / "empty"
+        app.Application(
+            Folders(base, base / "cache", base / "logs", base), announce=lambda code: None
+        ).close()
+    return seen
+
+
+def layout(path: Path) -> set[tuple[str, str]]:
+    with closing(sqlite3.connect(path)) as database:
+        return set(database.execute("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL"))
+
+
+def test_published_steps_never_change(steps: Steps) -> None:
+    now = {
+        name: tuple(hashlib.sha256("\n".join(step).encode()).hexdigest()[:16] for step in all_steps)
+        for name, all_steps in steps.items()
+        if all_steps
+    }
+    assert now == PUBLISHED
+
+
+@pytest.mark.parametrize("version", VERSIONS)
+def test_everything_of_an_old_version_is_kept(steps: Steps, tmp_path: Path, version: str) -> None:
+    path = tmp_path / "old" / "veil.db"
+    old = Database(path)
+    old.migrate({name: steps[name][:count] for name, count in VERSIONS[version].items()})
+    old.write("INSERT INTO settings VALUES ('gallery', 'folders', '[]')")
+    old.write(
+        "INSERT INTO booru_sources (id, alias, source_url, source_img_path)"
+        " VALUES ('one', 'One', 'https://a.example/', 'https://a.example/i/')"
+    )
+    before = {table: [dict(row) for row in old.read(f"SELECT * FROM {table}")] for table in ("settings", "booru_sources")}  # noqa: S608  # fmt: skip
+    old.close()
+
+    new = Database(path)
+    new.migrate(steps)
+    assert new.read("PRAGMA integrity_check")[0][0] == "ok" and not new.read("PRAGMA foreign_key_check")
+    for table, rows in before.items():
+        after = [dict(row) for row in new.read(f"SELECT * FROM {table}")]  # noqa: S608
+        assert [{key: value for key, value in row.items() if key in rows[0]} for row in after] == rows
+    new.close()
+    fresh = Database(tmp_path / "fresh" / "veil.db")
+    fresh.migrate(steps)
+    fresh.close()
+    assert layout(path) == layout(fresh.path)  # An old installation ends up exactly like a new one.

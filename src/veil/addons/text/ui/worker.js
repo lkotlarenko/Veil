@@ -29,6 +29,7 @@ const TASKS = {
 };
 /** @typedef {typeof TASKS} Tasks */
 
-addEventListener('message', ({ data: { id, task, args } }) => {
+addEventListener('message', ({ origin, data: { id, task, args } }) => {
+  if (origin !== '') return; // Only the page that started this can write here, and such messages have no origin.
   try { postMessage({ id, result: /** @type {any} */ (TASKS)[task](...args) }); } catch (error) { postMessage({ id, problem: error instanceof TextProblem ? error.message : 'This did not work with this text.' }); }
 });

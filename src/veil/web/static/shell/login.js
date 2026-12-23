@@ -21,6 +21,8 @@ let codes = takeCodes();
 /** @type {Promise<void> | null} */
 let running = null;
 
+// This page only chooses which question to show. Whether somebody may log in is decided by Veil alone, for every request.
+
 /** Return once somebody is logged in. */
 export function ensureSession() {
   running ||= start().finally(() => { running = null; });
@@ -36,12 +38,12 @@ async function start() {
   const reply = await new Promise(resolve => {
     /** @param {string} title @param {Step} step */
     const show = (title, step) => draw(card, title, step, resolve);
-    if (codes.reset) show('Choose a new password', newPassword('/api/password/reset', codes.reset));
+    if (codes.reset) show('Choose a new password', askNewPassword('/api/password/reset', codes.reset));
     else if (info.setup_required) {
-      if (info.setup_in_browser && !codes.setup) show('Welcome to Veil', openOnComputer('/api/setup/link', 'To set up Veil, open the setup page on the computer where Veil is running.', 'Open setup page'));
-      else show('Welcome to Veil', newPassword('/api/setup', codes.setup));
-    } else if (codes.pair) show('Connect to Veil', joinWithLink(show, info.can_reset));
-    else show('Log in to Veil', logIn(show, info.can_reset));
+      if (info.setup_in_browser && !codes.setup) show('Welcome to Veil', askToOpen('/api/setup/link', 'To set up Veil, open the setup page on the computer where Veil is running.', 'Open setup page'));
+      else show('Welcome to Veil', askNewPassword('/api/setup', codes.setup));
+    } else if (codes.pair) show('Connect to Veil', askForName(show, info.can_reset));
+    else show('Log in to Veil', askPassword(show, info.can_reset));
     void showModal(dialog, { dismissible: false });
   });
   codes = { setup: '', reset: '', pair: '' };
@@ -86,7 +88,7 @@ function draw(card, title, step, done) {
  * @param {string} code from the address, or empty if it has to be typed
  * @returns {Step}
  */
-function newPassword(path, code) {
+function askNewPassword(path, code) {
   const typed = textField({ label: 'Code', help: 'It is shown in the window where Veil is running.', first: !code });
   const password = textField({ label: 'Password', type: 'password', autocomplete: 'new-password', help: 'At least 8 characters.', first: !!code });
   const repeat = textField({ label: 'Repeat the password', type: 'password', autocomplete: 'new-password' });
@@ -107,7 +109,7 @@ function newPassword(path, code) {
  * @param {string} submit
  * @returns {Step}
  */
-function openOnComputer(path, text, submit) {
+function askToOpen(path, text, submit) {
   return {
     text, submit, fields: [],
     run: async () => {
@@ -122,13 +124,13 @@ function openOnComputer(path, text, submit) {
  * @param {boolean} canReset
  * @returns {Step}
  */
-function logIn(show, canReset) {
+function askPassword(show, canReset) {
   const password = textField({ label: 'Password', type: 'password', autocomplete: 'current-password', first: true });
   const extra = [{ label: 'Use a code instead', run: () => show('Connect with a code', joinWithCode(show, canReset)) }];
   if (canReset) {
     extra.push({ label: 'Forgot your password?', run: () => show('Forgot your password?', {
-      ...openOnComputer('/api/password/reset/link', 'Veil can open a page on this computer where you choose a new one. All other devices are logged out then.', 'Choose a new password'),
-      extra: [{ label: 'Back', run: () => show('Log in to Veil', logIn(show, canReset)) }],
+      ...askToOpen('/api/password/reset/link', 'Veil can open a page on this computer where you choose a new one. All other devices are logged out then.', 'Choose a new password'),
+      extra: [{ label: 'Back', run: () => show('Log in to Veil', askPassword(show, canReset)) }],
     }) });
   }
   return {
@@ -146,7 +148,7 @@ function joinWithCode(show, canReset) {
   const code = textField({ label: 'Six-digit code', inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 7, first: true });
   return {
     text: 'On a device that is already logged in, choose “Connect a phone”. Then enter the code shown there.', submit: 'Connect', fields: [code],
-    extra: [{ label: 'Use the password', run: () => show('Log in to Veil', logIn(show, canReset)) }],
+    extra: [{ label: 'Use the password', run: () => show('Log in to Veil', askPassword(show, canReset)) }],
     run: () => apiWithoutLogin('/api/pair', { code: code.input.value }),
   };
 }
@@ -156,10 +158,10 @@ function joinWithCode(show, canReset) {
  * @param {boolean} canReset
  * @returns {Step}
  */
-function joinWithLink(show, canReset) {
+function askForName(show, canReset) {
   return {
     text: 'This device will be able to use Veil until you log it out.', submit: 'Connect this device', fields: [],
-    extra: [{ label: 'Use the password', run: () => show('Log in to Veil', logIn(show, canReset)) }],
+    extra: [{ label: 'Use the password', run: () => show('Log in to Veil', askPassword(show, canReset)) }],
     run: () => apiWithoutLogin('/api/pair', { code: codes.pair }),
   };
 }
