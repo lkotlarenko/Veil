@@ -86,8 +86,9 @@ def move_new(source: Path, final: Path) -> bool:
     if not usable_name(final.name):
         raise Problem("This file name cannot be used.")
     if os.path.lexists(final):
-        # "a.jpg" and "A.jpg" can be the same file.
-        if source.name == final.name or not (source.parent == final.parent and final.samefile(source)):
+        # "a.jpg" and "A.jpg" can be the same file. A link that leads nowhere is not.
+        same = source.parent == final.parent and final.exists() and final.samefile(source)
+        if source.name == final.name or not same:
             return False
         source.rename(final)
         return True

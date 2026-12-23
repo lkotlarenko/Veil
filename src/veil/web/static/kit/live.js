@@ -21,5 +21,5 @@ export function createLive({ load, draw, failed }) {
       if (mine === run) { value = next; draw(next); }
     } catch (error) { if (mine === run) failed(error); }
   };
-  return { reload, value: () => value, /** Show an answer that came with a change. */ set: next => { run += 1; value = next; draw(next); } };
+  return { reload, value: () => value, /** Show an answer that came with a change. If something else can change the same thing meanwhile, use ``reload`` instead: the answer may be older than what is shown. */ set: next => { run += 1; value = next; draw(next); } };
 }

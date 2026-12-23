@@ -55,3 +55,11 @@ def test_the_rights_are_the_ones_that_the_user_chose(tmp_path: Path, mask: int, 
     finally:
         os.umask(before)
     assert stat.S_IMODE((tmp_path / "a.txt").stat().st_mode) == mode
+
+
+@pytest.mark.skipif(os.name == "nt", reason="links need special rights on Windows")
+def test_a_link_that_leads_nowhere_keeps_its_name(tmp_path: Path) -> None:
+    (tmp_path / "new.txt").write_text("mine")
+    (tmp_path / "a.txt").symlink_to(tmp_path / "gone")
+    assert not filing.move_new(tmp_path / "new.txt", tmp_path / "a.txt")
+    assert (tmp_path / "new.txt").read_text() == "mine" and (tmp_path / "a.txt").is_symlink()

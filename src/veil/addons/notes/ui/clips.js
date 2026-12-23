@@ -44,7 +44,7 @@ export function createClips(host) {
   /** @param {string} text */
   const share = async text => {
     if (!text.trim()) { host.toast('There is no text yet.'); host.focusElement(area.input); return; }
-    if (await host.attempt(async () => live.set(await host.api('share', { text })))) { area.input.value = ''; host.focusElement(area.input); }
+    if (await host.attempt(async () => { await host.api('share', { text }); await live.reload(); })) { area.input.value = ''; host.focusElement(area.input); }
   };
   const paste = async () => {
     let text = '';
@@ -72,7 +72,7 @@ export function createClips(host) {
     if (await host.ask({ title: 'Delete everything that you shared?', text: 'What is pinned stays.', confirm: 'Delete' })) await change('unshare', { all: true });
   } });
   /** @param {string} path @param {Record<string, unknown>} data */
-  const change = (path, data) => host.attempt(async () => live.set(await host.api(path, data)));
+  const change = (path, data) => host.attempt(async () => { await host.api(path, data); await live.reload(); });
 
   /** @param {Clip} clip */
   const row = clip => {

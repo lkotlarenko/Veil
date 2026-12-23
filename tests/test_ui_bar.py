@@ -80,7 +80,7 @@ def test_the_bar_follows_the_window(open_page: OpenPage) -> None:
     wait_for(lambda: len(shown(page)) < len(wide))
     assert page.evaluate(FITS) == []
     page.set_viewport_size({"width": 1280, "height": 400})
-    wait_for(lambda: len(shown(page)) == 15)
+    wait_for(lambda: len(shown(page)) == 16)
     menu = page.get_by_role("navigation", name="Main")
     for name in ("Home", "Settings"):
         expect(menu.get_by_role("link", name=name)).to_be_in_viewport(ratio=0.99)

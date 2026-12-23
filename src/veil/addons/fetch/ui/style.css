@@ -1,0 +1,20 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+@layer addon {
+  .fetch-choice { min-height: var(--tap); cursor: pointer; flex-wrap: nowrap; }
+  .fetch-choice > input { flex: none; }
+  .fetch-place { width: 100%; }
+  .fetch-place .block { display: block; }
+  .fetch-group { position: relative; width: 100%; padding-block: var(--space-3); }
+  .fetch-group > .button { position: absolute; inset-block-start: var(--space-3); inset-inline-end: min(var(--space-5), 5vw); }
+  .fetch-group summary { margin-inline-end: calc(var(--tap) + var(--space-2)); }
+  .fetch-sign { flex: none; display: grid; color: var(--text-soft); }
+  .fetch-items .actions { flex: none; flex-wrap: nowrap; }
+  @media (max-width: 47.99rem) {
+    .fetch-links > .with-tools, .fetch-items > li { flex-wrap: wrap; }
+    .fetch-links > .with-tools { justify-content: flex-end; }
+    .fetch-links > .with-tools > .fetch-choice { flex-basis: 100%; }
+    .fetch-items > li > .grow { flex: 1 1 9rem; }
+    .fetch-items .actions { margin-inline-start: auto; }
+  }
+}

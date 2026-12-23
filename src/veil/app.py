@@ -21,6 +21,7 @@ from veil.addons.converter.addon import ConverterAddon
 from veil.addons.downloader.addon import DownloaderAddon
 from veil.addons.drop.addon import DropAddon
 from veil.addons.editor.addon import EditorAddon
+from veil.addons.fetch.addon import FetchAddon
 from veil.addons.folio.addon import FolioAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.addons.kana.addon import KanaAddon
@@ -74,6 +75,7 @@ ADDONS: tuple[type[Addon], ...] = (
     GalleryAddon,
     BooruAddon,
     DropAddon,
+    FetchAddon,
     NotesAddon,
     ScanAddon,
     FolioAddon,

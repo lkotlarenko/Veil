@@ -87,7 +87,7 @@ def demo_addons() -> dict[str, Any]:
     ]  # fmt: skip
     live: list[dict[str, Any]] = [
         {"id": addon.id, "name": addon.name, "description": addon.description, "icon": addon.icon, "category": addon.category,
-         "has_page": True, "has_style": (addon.ui() / "style.css").is_file(), "frame": None, "accepts": None, "programs": [],
+         "has_page": True, "has_style": (addon.ui() / "style.css").is_file(), "frame": None, "accepts": None, "links": None, "programs": [],
          "settings": [], "values": {}}
         for addon in ADDONS if addon.id in LIVE
     ]  # fmt: skip

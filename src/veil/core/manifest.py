@@ -50,7 +50,7 @@ _FIELDS = {
 }  # fmt: skip
 _PERMISSIONS = {"network", "storage", "input_files", "study_cards"}
 # Only addons that are a part of Veil can have these. They run inside of it.
-_OWN_FIELDS = {"provides"}
+_OWN_FIELDS = {"provides", "accepts_links"}
 _OWN_PERMISSIONS = {"folders", "shared_folders", "programs"}
 _SETTING = {"name", "kind", "label", "default", "choices", "minimum", "maximum", "help", "presets", "unit"}
 _OWN_SETTING = {"shared", "needs"}
@@ -102,6 +102,14 @@ class Accepts:
 
 
 @dataclass(frozen=True)
+class AcceptsLinks:
+    """An address of a web page that other addons can hand over. ``needs`` names a switch that has to be on."""
+
+    action: str
+    needs: str = ""
+
+
+@dataclass(frozen=True)
 class Manifest:
     id: str
     name: str
@@ -116,6 +124,7 @@ class Manifest:
     entry_backend: str = ""
     capabilities: Capabilities = Capabilities()
     accepts: Accepts | None = None
+    accepts_links: AcceptsLinks | None = None
     settings: tuple[Setting, ...] = ()
     offered_kinds: tuple[str, ...] = ()
     keeps_files: bool = False
@@ -296,6 +305,14 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
     settings = tuple(_setting(entry, own) for entry in schema)
     if len({setting.name for setting in settings}) != len(settings):
         _wrong("settings_schema", "two settings have the same name.")
+    links = None
+    if (wanted := item.get("accepts_links")) is not None:
+        wanted = _only(wanted, {"action", "needs"}, "accepts_links")
+        links = AcceptsLinks(
+            _text(wanted, "action", 30), _text(wanted, "needs", 40) if "needs" in wanted else ""
+        )
+        if links.needs and links.needs not in {entry.name for entry in settings if entry.kind == "switch"}:
+            _wrong("accepts_links", "“needs” is the name of a switch in the settings.")
     provides = _only(item.get("provides", {}), {"files", "keeps_files", "keeps_cards"}, "provides")
     frontend = _file(item, "entry_frontend", "ui/index.js")
     backend = _file(item, "entry_backend", "")
@@ -305,7 +322,7 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
         id=addon_id, name=_text(item, "name", 40), version=version, author=_text(item, "author", 80),
         license=_text(item, "license", 60), description=_text(item, "description", 200), icon=icon,
         homepage=homepage, category=category, entry_frontend=frontend, entry_backend=backend,
-        capabilities=capabilities, accepts=accepts, settings=settings,
+        capabilities=capabilities, accepts=accepts, accepts_links=links, settings=settings,
         offered_kinds=_names(provides["files"], "files", FILE_KINDS) if "files" in provides else (),
         keeps_files=_switch(provides, "keeps_files"), keeps_cards=_switch(provides, "keeps_cards"), data=item,
     )  # fmt: skip

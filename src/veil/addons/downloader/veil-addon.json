@@ -21,6 +21,10 @@
       "ffprobe"
     ]
   },
+  "accepts_links": {
+    "action": "Look for a video",
+    "needs": "enabled"
+  },
   "settings_schema": [
     {
       "name": "enabled",

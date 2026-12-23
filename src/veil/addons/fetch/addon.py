@@ -1,0 +1,407 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Downloads files from links: many at once, with pauses, and further after a restart."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+from typing import Any, ClassVar
+from urllib.parse import urlsplit
+
+from veil.addons.fetch.links import (
+    MAX_LINKS,
+    MAX_TEXT,
+    checked_link,
+    checked_name,
+    checked_sum,
+    find_links,
+    look_at,
+)
+from veil.addons.fetch.runner import Runner, checksum
+from veil.addons.fetch.store import (
+    DONE,
+    FAILED,
+    MIGRATION,
+    PAUSED,
+    RIGHT,
+    WAITING,
+    WRONG,
+    Goal,
+    Item,
+    NewItem,
+    Store,
+)  # fmt: skip
+from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
+from veil.core.errors import Problem
+from veil.core.inputs import FilePage, OfferedFile
+from veil.core.jobs import Job, JobHandler
+from veil.core.media_types import kind_of
+from veil.core.subtitles import decode
+from veil.core.unpacking import archive_ending
+from veil.security.files import private_folder
+from veil.security.paths import resolve_inside
+
+INSIDE = "Downloads"
+LOOKING = 8  # Links that are looked at at the same time.
+MAX_REQUEST = 4_000_000
+MAX_SPEED = 1_000_000  # KB per second.
+
+
+class FetchAddon(Addon):
+    migrations = (MIGRATION,)
+    # They are about files on this computer, and links may hold something private.
+    stays_here: ClassVar[Mapping[str, str]] = {"fetch_packages": "1", "fetch_items": "1"}
+
+    def __init__(self, context: AddonContext) -> None:
+        super().__init__(context)
+        self._files = private_folder(context.storage / "files")
+        self.store = Store(context.database, context.tell_pages)
+        self.runner = Runner(context, self.store, self._files)
+        context.settings.on_change.append(self._setting_changed)
+        self._tidy()
+
+    @property
+    def routes(self) -> Sequence[Route]:
+        return (
+            Route("GET", "state", self.state),
+            Route("GET", "places", self.places),
+            Route("POST", "look", self.look, max_body=MAX_REQUEST),
+            Route("POST", "add", self.add, max_body=MAX_REQUEST),
+            Route("POST", "pause", self.pause),
+            Route("POST", "resume", self.resume),
+            Route("POST", "again", self.again),
+            Route("POST", "keep-anyway", self.keep_anyway),
+            Route("POST", "checksum", self.checksum),
+            Route("POST", "rename", self.rename),
+            Route("POST", "move", self.move),
+            Route("POST", "limit", self.limit),
+            Route("POST", "remove", self.remove),
+            Route("GET", "file/{id}", self.file),
+        )
+
+    @property
+    def job_handlers(self) -> Mapping[str, JobHandler]:
+        return {
+            # Pausing and closing Veil end it. The list knows how far every file is.
+            "run": JobHandler(run=self.runner.run, timeout=30 * 86400.0, keep=600.0, resume=True),
+            "look": JobHandler(run=self._look, parallel=2, timeout=900.0, keep=1800.0),
+            "check": JobHandler(run=self._check, parallel=1, timeout=6 * 3600.0, keep=600.0),
+        }
+
+    def _setting_changed(self, name: str) -> None:
+        self.runner.limit_all()
+        self.store.version += 1
+        self.context.tell_pages()
+
+    def _tidy(self) -> None:
+        """Delete private files that the list does not know, such as those of an interrupted change."""
+        known = {item.token for item in self.store.items()}
+        for path in self._files.iterdir():
+            token = path.name.removeprefix(".veil-fetch-").partition(".")[0]
+            if token not in known and path.is_file() and not path.is_symlink():
+                path.unlink(missing_ok=True)
+
+    # --- The list ---
+
+    def state(self, call: Call) -> Reply:
+        """What happens now. The whole list only comes with it if it changed since ``version``."""
+        version, now = self.store.version, self.runner.now()
+        reply: dict[str, Any] = {
+            "version": version, "running": bool(now), "now": {str(key): value for key, value in now.items()},
+            "speed": self.context.settings.get("speed"),
+        }  # fmt: skip
+        if call.text("version", 20) != str(version):
+            reply["packages"] = self._packages()
+        return reply
+
+    def _packages(self) -> list[dict[str, Any]]:
+        by_package: dict[int, list[dict[str, Any]]] = {}
+        for item in self.store.items():
+            by_package.setdefault(item.package, []).append(self._public(item))
+        return [
+            {
+                "id": row["id"],
+                "name": row["name"],
+                "place": self._place(row),
+                "items": by_package.get(row["id"], []),
+            }
+            for row in self.store.packages()
+        ]
+
+    def _place(self, row: Mapping[str, str]) -> str:
+        """Where the files go, in words. Never the whole path."""
+        if row["keeper"]:
+            return next(
+                (one["name"] for one in self.context.inputs.keepers() if one["id"] == row["keeper"]),
+                "Another addon",
+            )
+        if not row["root"]:
+            return ""
+        return " / ".join([Path(row["root"]).name, *([row["inside"]] if row["inside"] else [])])
+
+    @staticmethod
+    def _public(item: Item) -> dict[str, Any]:
+        return {
+            "id": item.id, "name": item.name, "host": urlsplit(item.url).netloc, "size": item.size, "loaded": item.loaded,
+            "state": item.state, "note": item.note, "checksum": item.checksum, "checked": item.checked,
+            "limit": item.speed, "kind": kind_of(item.name) or "", "plain": item.url.lower().startswith("http:"),
+            "here": item.state == DONE and not item.goal.root and bool(item.file),
+            "ready": item.state == DONE and bool(item.file), "saved": item.file if item.goal.root else item.name,
+            "unpacked": item.unpacked, "archive": bool(archive_ending(item.name)),
+        }  # fmt: skip
+
+    def places(self, call: Call) -> Reply:
+        """Where new files can go."""
+        own = self.context.folders("folders")
+        return {
+            "folders": [
+                {"id": folder.id, "name": folder.name if folder.path in own else f"{folder.name} / {INSIDE}"}
+                for folder in self.context.shared.all()
+            ],
+            "keepers": [{"id": one["id"], "name": one["name"]} for one in self.context.inputs.keepers()],
+        }
+
+    # --- Collecting links ---
+
+    def look(self, call: Call) -> Reply:
+        """Find the links of a text or a text file, and ask what is behind them."""
+        text = call.data.get("text")
+        if call.data.get("file"):
+            (file,) = self.context.inputs.open_all([call.text("file", 200)], ("text",))
+            if file.size > MAX_TEXT:
+                raise Problem("This file is too large. Use one with fewer links.", status=413)
+            text = decode(file.path.read_bytes())
+        if not isinstance(text, str):
+            raise Problem("Paste some links first.")
+        links = find_links(text)
+        if not links:
+            raise Problem("There are no links in this text. They begin with https:// or http://.")
+        params = {"links": [[link.url, link.checksum] for link in links]}
+        title = "Looking at one link" if len(links) == 1 else f"Looking at {len(links)} links"
+        return {"job": self.context.submit("look", params, title=title, total=len(links)).snapshot()}
+
+    def _look(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        links = params["links"]
+        found: list[dict[str, Any]] = [{} for _ in links]
+        pool = ThreadPoolExecutor(min(LOOKING, len(links)), "fetch-look")
+        try:
+            waiting = {
+                pool.submit(look_at, self.context.outbound, url): number
+                for number, (url, _sum) in enumerate(links)
+            }
+            for done, future in enumerate(as_completed(waiting), 1):
+                job.check()
+                number = waiting[future]
+                found[number] = {**future.result(), "checksum": links[number][1]}
+                job.progress(done, current=str(found[number]["name"]))
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
+        return {"links": found}
+
+    def add(self, call: Call) -> Reply:
+        links = call.data.get("links")
+        if (
+            not isinstance(links, list)
+            or not 0 < len(links) <= MAX_LINKS
+            or not all(isinstance(link, dict) for link in links)
+        ):
+            raise Problem(f"Choose between 1 and {MAX_LINKS} files.")
+        items = []
+        for link in links:
+            size = link.get("size")
+            known = isinstance(size, int) and not isinstance(size, bool) and 0 <= size < 2**62
+            items.append(
+                NewItem(
+                    checked_link(link.get("url")), checked_name(link.get("name")), size if known else -1,
+                    checked_sum(link.get("checksum") or ""),
+                )
+            )  # fmt: skip
+        name = " ".join(call.text("name", 200).split())[:100] or (
+            items[0].name if len(items) == 1 else f"{len(items)} files"
+        )
+        goal = self._goal(call)
+        start = call.data.get("start") is not False
+        package = self.store.add(
+            name, goal, items, start=start, unpack=call.data.get("unpack") is True and bool(goal.root)
+        )
+        if start:
+            self.runner.wake()
+        return {"package": package}
+
+    def _goal(self, call: Call) -> Goal:
+        folder_id, keeper = call.text("folder", 64), call.text("keeper", 40)
+        if keeper:
+            if keeper not in {one["id"] for one in self.context.inputs.keepers()}:
+                raise Problem("Choose where the files should go.")
+            return Goal(keeper=keeper)
+        if not folder_id:
+            return Goal()
+        folder = self.context.shared.find(folder_id)
+        # In a folder for downloads, another one would only be in the way.
+        goal = Goal(str(folder.path), "" if folder.path in self.context.folders("folders") else INSIDE)
+        self.runner.target(goal)
+        return goal
+
+    # --- Changing the list ---
+
+    def _ids(self, call: Call, states: Sequence[str]) -> list[int]:
+        """The chosen downloads, or all in these states."""
+        ids = call.data.get("ids")
+        if ids is None:
+            return [item.id for item in self.store.items() if item.state in states]
+        if not isinstance(ids, list) or not all(isinstance(item, int) and 0 <= item < 2**62 for item in ids):
+            raise Problem("Choose at least one download.")
+        return ids[:5000]
+
+    def pause(self, call: Call) -> Reply:
+        ids = self._ids(call, (WAITING,))
+        self.store.set_state(ids, PAUSED, (WAITING,))
+        self.runner.stop(set(ids))
+        return self.state(call)
+
+    def resume(self, call: Call) -> Reply:
+        """Go on with paused and failed downloads. Without a choice, this goes on with everything that waits."""
+        self.store.set_state(self._ids(call, (PAUSED,)), WAITING, (PAUSED, FAILED))
+        self.runner.wake()
+        return self.state(call)
+
+    def _failed(self, call: Call) -> Item:
+        item = self.store.get(call.data.get("id"))
+        if item.state != FAILED:
+            raise Problem("This download is not on hold any more.", status=409)
+        return item
+
+    def again(self, call: Call) -> Reply:
+        item = self._failed(call)
+        self.runner.stop({item.id}, wait=True)
+        self.runner.leftovers(item)
+        self.store.again(item.id)
+        self.runner.wake()
+        return self.state(call)
+
+    def keep_anyway(self, call: Call) -> Reply:
+        """Save a file although its checksum was wrong."""
+        item = self._failed(call)
+        if item.checked != WRONG:
+            raise Problem("This file is not complete yet.", status=409)
+        self.store.set(item.id, checksum="", checked="", state=WAITING, note="")
+        self.runner.wake()
+        return self.state(call)
+
+    def checksum(self, call: Call) -> Reply:
+        """Remember what a file must be. A finished one is compared at once."""
+        item, wanted = self.store.get(call.data.get("id")), checked_sum(call.data.get("checksum"))
+        if not wanted:
+            raise Problem("Paste the checksum from the website first.")
+        self.store.set(item.id, checksum=wanted, checked="")
+        if item.state == DONE:
+            title = f"Checking “{item.name}”"
+            return {"job": self.context.submit("check", {"id": item.id}, title=title, total=100).snapshot()}
+        if item.state == FAILED and item.checked == WRONG:
+            self.store.set(item.id, state=WAITING, note="")
+            self.runner.wake()
+        return {"job": None}
+
+    def _check(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        item = self.store.get(params["id"])
+        path = self._path(item)
+        if path is None or not item.checksum:
+            raise Problem("This file is not there any more.")
+        size = max(1, path.stat().st_size)
+        found = checksum(
+            path, item.checksum, job.check, lambda done: job.progress(done * 100 // size, current=item.name)
+        )
+        right = found == item.checksum
+        self.store.set(item.id, checked=RIGHT if right else WRONG)
+        return {"right": right}
+
+    def rename(self, call: Call) -> Reply:
+        if call.data.get("package"):
+            name = " ".join(call.text("name", 200).split())[:100]
+            if not name:
+                raise Problem("Give it a name.")
+            self.store.rename_package(call.number("package", 0), name)
+            return self.state(call)
+        item, name = self.store.get(call.data.get("id")), checked_name(call.data.get("name"))
+        if item.state == DONE:
+            raise Problem("This file is saved already, so it keeps its name here.", status=409)
+        self.store.set(item.id, name=name)
+        return self.state(call)
+
+    def move(self, call: Call) -> Reply:
+        table = "package" if call.data.get("package") else "item"
+        self.store.move(
+            table, call.number("package" if table == "package" else "id", 0), call.text("where", 10)
+        )
+        self.runner.wake()
+        return self.state(call)
+
+    def limit(self, call: Call) -> Reply:
+        """Change the highest speed of one download, or of all together."""
+        speed = call.data.get("speed")
+        if not isinstance(speed, int) or isinstance(speed, bool) or not 0 <= speed <= MAX_SPEED:
+            raise Problem(f"Choose a speed between 0 and {MAX_SPEED:,} KB per second.")
+        if call.data.get("id") is None:
+            self.context.settings.set("speed", speed)
+        else:
+            item = self.store.get(call.data.get("id"))
+            self.store.set(item.id, speed=speed)
+            self.runner.limit(item.id, speed)
+        return self.state(call)
+
+    def remove(self, call: Call) -> Reply:
+        """Take downloads off the list. Files that were saved into a folder stay there."""
+        ids = self._ids(call, (DONE,))
+        items = [item for item_id in ids if (item := self.store.find(item_id))]
+        self.store.remove([item.id for item in items])
+        self.runner.stop({item.id for item in items})
+        active = set(self.runner.now())
+        for item in items:
+            if item.state == DONE and not item.goal.root and item.file:
+                (self._files / item.token).unlink(missing_ok=True)
+            elif item.id not in active:
+                self.runner.leftovers(item)
+        return self.state(call)
+
+    # --- Finished files ---
+
+    def _path(self, item: Item) -> Path | None:
+        """A finished file, if it is still where it was put."""
+        if item.state != DONE or not item.file:
+            return None
+        if not item.goal.root:
+            return resolve_inside(self._files, item.token)
+        try:
+            return resolve_inside(self.runner.target(item.goal), item.file)
+        except Problem:
+            return None
+
+    def file(self, call: Call) -> Reply:
+        """Send a file only as a download of unknown type, so that no browser ever opens it as a page of Veil."""
+        text = call.params["id"]
+        item = self.store.get(int(text) if text.isascii() and text.isdigit() and len(text) < 16 else None)
+        path = self._path(item)
+        if path is None:
+            raise Problem("This file is not there any more.", status=404)
+        return FileReply(path, "application/octet-stream", self._public(item)["saved"])
+
+    def find_files(self, search: str, kinds: Sequence[str], start: int, limit: int) -> FilePage:
+        words = search.casefold().split()
+        found = [
+            {"id": str(item.id), "name": item.name, "kind": kind_of(item.name), "size": max(0, item.size), "thumb": ""}
+            for item in reversed(self.store.items())
+            if item.state == DONE and item.file and kind_of(item.name) in kinds
+            and all(word in item.name.casefold() for word in words)
+        ]  # fmt: skip
+        return FilePage(found[start : start + limit], len(found))
+
+    def locate_file(self, item_id: str) -> OfferedFile | None:
+        item = (
+            self.store.find(int(item_id))
+            if item_id.isascii() and item_id.isdigit() and len(item_id) < 16
+            else None
+        )
+        path = self._path(item) if item else None
+        return OfferedFile(path, self._public(item)["saved"]) if item and path else None

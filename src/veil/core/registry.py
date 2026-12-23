@@ -124,7 +124,8 @@ class AddonRegistry:
                 self._services.tell_use(addon.id, addon.name, partial(_services_of, instance, setting.name))
             if setting.shared:
                 owner = {"id": addon.id, "name": addon.name}
-                self.shared.offer(owner, partial(context.folders, setting.name), instance.files_added)
+                shows = type(instance).files_added is not Addon.files_added
+                self.shared.offer(owner, partial(context.folders, setting.name), instance.files_added, shows)
         self._arrange({**self.addons, addon.id: instance})
 
     def _arrange(self, addons: dict[str, Addon]) -> None:
@@ -207,6 +208,7 @@ class AddonRegistry:
                 "frame": addon.frame and {"token": addon.frame.token, "entry": addon.frame.entry, "has_style": addon.frame.has_style, "author": addon.author, "version": addon.version},
                 "has_style": (addon.ui() / "style.css").is_file(),
                 "accepts": addon.accepts and {"action": addon.accepts.action, "actions": dict(addon.accepts.actions), "kinds": addon.accepts.kinds, "endings": addon.accepts.endings},
+                "links": _links_of(addon),
                 "programs": self.binaries.packages_of(addon.capabilities.required_binaries),
                 "settings": [setting.public() for setting in addon.settings_schema],
                 "values": addon.context.settings.public(),
@@ -217,6 +219,14 @@ class AddonRegistry:
     def close(self) -> None:
         for addon in self.addons.values():
             addon.close()
+
+
+def _links_of(addon: Addon) -> dict[str, str] | None:
+    """What the addon does with an address, if it does that at the moment."""
+    links = addon.accepts_links
+    if links is None or (links.needs and not addon.context.settings.get(links.needs)):
+        return None
+    return {"action": links.action}
 
 
 def _services_of(addon: Addon, name: str) -> set[str]:

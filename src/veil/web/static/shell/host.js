@@ -28,7 +28,7 @@ import { createLive } from '../kit/live.js';
 /**
  * @typedef {{ id: string, name: string, description: string, icon: string, category: string, has_page: boolean, has_style: boolean,
  *   frame: { token: string, entry: string, has_style: boolean, author: string, version: string } | null,
- *   accepts: { action: string, actions: Record<string, string>, kinds: string[], endings: string[] } | null, programs: string[],
+ *   accepts: { action: string, actions: Record<string, string>, kinds: string[], endings: string[] } | null, links: { action: string } | null, programs: string[],
  *   settings: import('../kit/form.js').Setting[], values: Record<string, any> }} AddonInfo
  */
 
@@ -36,17 +36,17 @@ import { createLive } from '../kit/live.js';
  * The page of an addon is ``ui/index.js``. Its default export receives this host
  * and returns ``show``, which is called every time the page appears. If it needs
  * time until there is something to focus, it returns a promise. ``receive`` gets
- * files that another addon handed over, after ``show``. ``settingsChanged`` is called after a
+ * files that another addon handed over, after ``show``, and ``receiveLink`` an address. ``settingsChanged`` is called after a
  * change on the settings page. Without it, the page is made again.
  * @typedef {ReturnType<typeof createHost>} Host
- * @typedef {{ show: (path: string) => void | Promise<unknown>, hide?: () => void, receive?: (files: import('../components/send-to.js').InputFile[]) => void, settingsChanged?: () => void }} Page
+ * @typedef {{ show: (path: string) => void | Promise<unknown>, hide?: () => void, receive?: (files: import('../components/send-to.js').InputFile[]) => void, receiveLink?: (url: string) => void, settingsChanged?: () => void }} Page
  * @typedef {(host: Host) => Page} StartPage
  */
 
 /**
  * @param {AddonInfo} addon
  * @param {HTMLElement} root where the page draws itself
- * @param {{ addons: () => AddonInfo[], open: (id: string, files: import('../components/send-to.js').InputFile[]) => void }} shell
+ * @param {{ addons: () => AddonInfo[], open: (id: string, files: import('../components/send-to.js').InputFile[]) => void, openLink: (id: string, url: string) => void }} shell
  */
 export function createHost(addon, root, shell) {
   const base = `/api/addons/${addon.id}/`;
@@ -131,6 +131,10 @@ export function createHost(addon, root, shell) {
       const chosen = await chooseReceiver(receivers(shell.addons(), files, addon.id), files, [...extras, ...(save ? await placesFor(files, { self: addon.id, inside: addon.name }) : [])]);
       if (chosen) shell.open(chosen.id, files);
     },
+    /** The addons that can do something with the address of a web page now. */
+    linkTools: () => shell.addons().flatMap(({ id, icon, links }) => (links && id !== addon.id ? [{ id, icon, action: links.action }] : [])),
+    /** Hand an address to another addon. @param {string} id @param {string} url */
+    openLink: (id, url) => { shell.openLink(id, url); },
     /** Go on with the finished file of an own job in another addon. @param {import('../kit/events.js').Job} job */
     sendJob,
     /**
@@ -153,8 +157,8 @@ export function createHost(addon, root, shell) {
       queueMicrotask(() => changed(jobs.get(job.id) || job)); // It may be further already.
       return stop;
     },
-    /** The newest own job that is not finished. */
-    runningJob: () => [...jobs.values()].find(job => job.addon === addon.id && !isFinished(job)),
+    /** The newest own job that is not finished, or the newest of one kind. @param {string} [kind] */
+    runningJob: kind => [...jobs.values()].find(job => job.addon === addon.id && !isFinished(job) && (!kind || job.kind === kind)),
     /** Say what the buttons of a gamepad do while the focus is inside an element. @param {HTMLElement} element @param {[string[], string][]} set */
     showPrompts: (element, set) => { const id = `${addon.id}-${prompts += 1}`; definePrompts(id, set); element.dataset.prompts = id; },
     ...hostKit,

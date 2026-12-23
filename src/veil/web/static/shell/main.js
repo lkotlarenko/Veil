@@ -30,6 +30,8 @@ const main = h('main', { id: 'main', tabIndex: -1, data: { region: 'main' } });
 let list = { version: '', categories: {}, addons: [], all: [], bar: { mode: 'fixed', order: [], hidden: [], pinned: [] } };
 /** Files on their way to the page of an addon. @type {Map<string, import('../components/send-to.js').InputFile[]>} */
 const incoming = new Map();
+/** Addresses for addons. @type {Map<string, string>} */
+const links = new Map();
 /** Pages stay in memory, so that switching is instant. @type {Map<string, { root: HTMLElement, page: import('./host.js').Page, end: () => void, scroll: number }>} */
 const pages = new Map();
 /** The files of addons that are being loaded. @type {Map<string, Promise<{ default: import('./host.js').StartPage }>>} */
@@ -163,6 +165,8 @@ const shell = {
   addons: () => list.addons,
   /** @param {string} id @param {import('../components/send-to.js').InputFile[]} files */
   open: (id, files) => { incoming.set(id, files); if (current === id) void show(); else location.hash = `#/${id}`; },
+  /** @param {string} id @param {string} url */
+  openLink: (id, url) => { links.set(id, url); if (current === id) void show(); else location.hash = `#/${id}`; },
 };
 
 /** @param {AddonInfo} addon @param {string} path @param {number} mine */
@@ -187,6 +191,9 @@ async function showAddon(addon, path, mine) {
   const files = incoming.get(addon.id);
   incoming.delete(addon.id);
   if (files) entry.page.receive?.(files);
+  const link = links.get(addon.id);
+  links.delete(addon.id);
+  if (link) entry.page.receiveLink?.(link);
 }
 
 /** Load the files of an addon once, however often somebody asks. @param {AddonInfo} addon */

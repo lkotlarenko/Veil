@@ -477,6 +477,7 @@ def test_the_description_says_which_files_fit(desk: Desk) -> None:
     (about,) = [item for item in desk.browser.get("/api/addons").json["addons"] if item["id"] == "pdf"]
     assert json.loads(json.dumps(about["accepts"])) == {
         "action": "Open in PDF",
+        "actions": {},
         "kinds": ["book", "image"],
         "endings": [".pdf"],
     }

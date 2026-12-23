@@ -156,6 +156,11 @@ def test_gallery_files_are_offered_by_reference(browser: Browser, gallery: Galle
             "name": "Drop",
             "kinds": ["image", "video", "audio", "text", "deck", "book", "backup", "extension", "subtitle"],
         },
+        {
+            "id": "fetch",
+            "name": "Fetch",
+            "kinds": ["image", "video", "audio", "text", "deck", "book", "backup", "extension", "subtitle"],
+        },
         {"id": "notes", "name": "Notes", "kinds": ["text", "image"]},
         {"id": "scan", "name": "Scan", "kinds": ["image"]},
         {"id": "folio", "name": "Folio", "kinds": ["book"]},
@@ -232,8 +237,23 @@ def test_the_page_learns_categories_and_folders(browser: Browser, gallery: Galle
     assert {addon["category"] for addon in reply["addons"]} <= set(reply["categories"])
     shared = browser.get("/api/shared-folders").json
     assert [folder["name"] for folder in shared["folders"]] == ["media"]
-    assert shared["owners"] == [{"id": "gallery", "name": "Gallery"}]
+    assert shared["owners"] == [{"id": "gallery", "name": "Gallery"}, {"id": "fetch", "name": "Fetch"}]
     assert str(gallery.context.folders("folders")[0]) not in str(shared)
+    assert shared["folders"][0]["shown_in"] == {"id": "gallery", "name": "Gallery"}
+
+
+def test_a_folder_says_where_its_new_files_can_be_seen(
+    veil: Application, browser: Browser, gallery: GalleryAddon, tmp_path: Path
+) -> None:
+    """Fetch shares its folders, too, but it does not show what others put there."""
+    (tmp_path / "loads").mkdir()
+    settings = veil.addons.addons["fetch"].context.settings
+    settings.set("folders", [str(tmp_path / "loads"), str(tmp_path / "media")])
+    folders = browser.get("/api/shared-folders").json["folders"]
+    assert [(folder["name"], folder["shown_in"]) for folder in folders] == [
+        ("media", {"id": "gallery", "name": "Gallery"}),
+        ("loads", None),
+    ]
 
 
 def test_files_are_not_found_outside_the_folder(gallery: GalleryAddon, tmp_path: Path) -> None:

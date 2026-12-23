@@ -87,10 +87,10 @@ export default function start(host) {
   /** @param {Job} job */
   function drawSaved(job) {
     const { files: [file], folder: name, inside } = job.result;
-    const owner = folder.owner();
+    const place = folder.owner();
     return [h('h2', { class: 'row' }, icon('circle-check'), 'Saved'), h('p', {}, h('strong', {}, file.name), `, ${sizeText(file.after)}`), name && h('p', { class: 'soft' }, `In “${name} / ${inside}”.`),
       h('div', { class: 'row' }, job.file && button({ label: 'Download', icon: 'download', kind: 'primary', onClick: () => downloadJob(job) }),
-        name && button({ label: `Open the ${owner.name}`, icon: 'images', onClick: () => { location.hash = `#/${owner.id}`; } }),
+        name && place && button({ label: `Open the ${place.name}`, icon: 'images', onClick: () => { location.hash = `#/${place.id}`; } }),
         button({ label: 'Another video', onClick: () => { address = ''; drawForm(); } }))];
   }
 
@@ -105,6 +105,11 @@ export default function start(host) {
 
   fill(host.root, h('div', { class: 'tool' }, h('div', { class: 'stack stack-tight' }, h('h1', { tabIndex: -1 }, host.addon.name), h('p', { class: 'soft' }, host.addon.description)), area));
   return {
+    receiveLink: url => {
+      if (following || !host.addon.values.enabled) { toast('The Video Downloader is still busy. Try again in a moment.'); return; }
+      address = url;
+      drawForm();
+    },
     show: async () => {
       await folder.load();
       // Keep what is on the page, unless the switch was changed meanwhile.

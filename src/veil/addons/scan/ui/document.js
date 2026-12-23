@@ -76,7 +76,7 @@ export function createDocument(host) {
     } })];
   /** @type {ReturnType<typeof host.createOrder<Page>>} */
   const order = host.createOrder({ label: 'Pages', name: page => `page ${(live.value()?.pages.findIndex(item => item.id === page.id) ?? 0) + 1}`, row, changed: async pages => {
-    await host.attempt(async () => live.set(await host.api('order', { id: open, pages: pages.map(page => page.id) })));
+    await host.attempt(async () => { await host.api('order', { id: open, pages: pages.map(page => page.id) }); await live.reload(); });
   } });
   order.element.classList.add('scan-pages');
   const element = h('div', { class: 'stack fill' },

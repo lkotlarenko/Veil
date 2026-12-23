@@ -33,6 +33,7 @@ class _Offer:
     owner: dict[str, str]
     folders: Callable[[], list[Path]]
     added: Callable[[Path, Sequence[Path]], None]
+    shows: bool = True  # Whether new files can be seen in the addon, as in the Gallery.
 
 
 class SharedFolders:
@@ -45,9 +46,10 @@ class SharedFolders:
         owner: dict[str, str],
         folders: Callable[[], list[Path]],
         added: Callable[[Path, Sequence[Path]], None],
+        shows: bool = True,
     ) -> None:
-        """Share folders. ``added`` is told about every new file."""
-        self._offers.append(_Offer(owner, folders, added))
+        """Share folders. ``added`` is told about every new file. ``shows`` says whether they can be seen there."""
+        self._offers.append(_Offer(owner, folders, added, shows))
 
     def arrange(self, addon_ids: Sequence[str]) -> None:
         """Keep only the folders of these addons, in this order."""
@@ -61,6 +63,12 @@ class SharedFolders:
     def all(self) -> list[SharedFolder]:
         paths = dict.fromkeys(path for offer in self._offers for path in offer.folders())
         return [SharedFolder(**self._picker.describe(path), path=path) for path in paths]
+
+    def shown_in(self, folder: SharedFolder) -> dict[str, str] | None:
+        """The addon in which new files of this folder can be seen."""
+        return next(
+            (offer.owner for offer in self._offers if offer.shows and folder.path in offer.folders()), None
+        )
 
     def find(self, folder_id: str) -> SharedFolder:
         for folder in self.all():

@@ -1,0 +1,83 @@
+{
+  "sdk_version": 1,
+  "id": "fetch",
+  "name": "Fetch",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Download many files from links, quickly and in the background.",
+  "category": "devices",
+  "icon": "folder-down",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "network": [
+      "*"
+    ],
+    "folders": [
+      "folders"
+    ],
+    "shared_folders": true,
+    "input_files": true,
+    "storage": true
+  },
+  "accepts": {
+    "action": "Download the links in it",
+    "kinds": [
+      "text"
+    ],
+    "endings": [
+      ".txt",
+      ".md"
+    ]
+  },
+  "provides": {
+    "files": [
+      "image",
+      "video",
+      "audio",
+      "text",
+      "deck",
+      "book",
+      "backup",
+      "extension",
+      "subtitle"
+    ]
+  },
+  "settings_schema": [
+    {
+      "name": "folders",
+      "kind": "folders",
+      "label": "Folders for downloads",
+      "maximum": 16,
+      "help": "Without a folder, files stay in Fetch until you save them on your device. Other addons can save files here, too.",
+      "shared": true
+    },
+    {
+      "name": "files_at_once",
+      "kind": "number",
+      "label": "Files at the same time",
+      "minimum": 1,
+      "maximum": 6,
+      "default": 3
+    },
+    {
+      "name": "connections",
+      "kind": "number",
+      "label": "Connections for each file",
+      "minimum": 1,
+      "maximum": 8,
+      "default": 4,
+      "help": "More can be faster for large files. Some servers only allow one, then Fetch uses one."
+    },
+    {
+      "name": "speed",
+      "kind": "number",
+      "label": "Highest speed",
+      "minimum": 0,
+      "maximum": 1000000,
+      "unit": "KB a second",
+      "default": 0,
+      "help": "0 means as fast as possible. 1,000 KB are 1 MB."
+    }
+  ]
+}

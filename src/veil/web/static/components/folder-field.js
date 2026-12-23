@@ -24,7 +24,7 @@ export function folderField({ inside, download = true }) {
     } });
     fill(area,
       h('p', { class: 'row' }, icon(folder ? 'folder' : 'download'), folder ? h('span', {}, h('strong', {}, `${folder.name} / ${inside}`)) : download ? 'As a download for this device' : 'No folder chosen yet'),
-      h('p', { class: 'soft small' }, folder ? `The results appear in the ${owner.name} right away. Veil never replaces a file.` : folders.length ? `You can also save into a folder of the ${owner.name}.` : `Choose a folder in the ${owner.name} to save results there.`),
+      h('p', { class: 'soft small' }, folder ? `${folder.shown_in ? `The results appear in the ${folder.shown_in.name} right away.` : 'The results go there right away.'} Veil never replaces a file.` : folders.length ? 'You can also save into one of your folders.' : `Choose a folder in the ${owner.name} to save results there.`),
       h('div', { class: 'row' }, folders.length ? change : owner.id && button({ label: `Open the ${owner.name}`, icon: 'images', onClick: () => { location.hash = `#/${owner.id}`; } }),
         folder && download && button({ label: 'Download instead', kind: 'quiet', onClick: () => { folder = null; draw(); /** @type {HTMLElement | null} */ (area.querySelector('button'))?.focus(); } })));
   };
@@ -36,5 +36,5 @@ export function folderField({ inside, download = true }) {
     folder = folders.find(item => item.id === folder?.id) || (first ? usualFolder(folders) || folders[0] || null : null);
     draw();
   };
-  return { element: area, load, value: () => folder, owner: () => owner };
+  return { element: area, load, value: () => folder, /** The addon in which the results can be seen, if there is one. */ owner: () => folder?.shown_in || null };
 }

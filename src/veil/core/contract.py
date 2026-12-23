@@ -19,7 +19,15 @@ from veil.core.events import EventBus
 from veil.core.inputs import UPLOADS, FilePage, InputFiles, OfferedFile
 from veil.core.jobs import SUCCEEDED, Job, JobEngine, JobHandler
 from veil.core.learning import KeptCards, Learning, StudyCard
-from veil.core.manifest import ADDON_ID, CATEGORIES, Accepts, Capabilities, Manifest, own_manifest
+from veil.core.manifest import (
+    ADDON_ID,
+    CATEGORIES,
+    Accepts,
+    AcceptsLinks,
+    Capabilities,
+    Manifest,
+    own_manifest,
+)
 from veil.core.media_types import FILE_KINDS, KINDS
 from veil.core.packaged import part_command
 from veil.core.picker import FolderPicker
@@ -393,6 +401,7 @@ class Addon:
     author: ClassVar[str] = ""
     category: ClassVar[str] = "browse"
     accepts: ClassVar[Accepts | None] = None
+    accepts_links: ClassVar[AcceptsLinks | None] = None
     offers_files: ClassVar[bool] = False
     offered_kinds: ClassVar[tuple[str, ...]] = KINDS
     keeps_files: ClassVar[bool] = False
@@ -420,8 +429,9 @@ class Addon:
             manifest.icon,
         )
         cls.version, cls.author, cls.category = manifest.version, manifest.author, manifest.category
-        cls.accepts, cls.capabilities, cls.settings_schema = (
+        cls.accepts, cls.accepts_links, cls.capabilities, cls.settings_schema = (
             manifest.accepts,
+            manifest.accepts_links,
             manifest.capabilities,
             manifest.settings,
         )
