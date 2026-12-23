@@ -107,6 +107,21 @@ class Frame:
     has_style: bool = False
 
 
+@dataclass(frozen=True)
+class OwnFiles:
+    """Files in the storage of an addon that may go into a backup of Veil.
+
+    Without a ``folder``, they lie in the storage itself, and folders next to them are not meant. ``large`` ones are only
+    part of a backup if the owner wants that. Without the files, the rows of ``tables`` would make no sense.
+    """
+
+    name: str
+    label: str
+    folder: str = ""
+    large: bool = False
+    tables: tuple[str, ...] = ()
+
+
 class Receiver(Protocol):
     """Takes a file while it arrives."""
 
@@ -366,7 +381,8 @@ class Addon:
     hand over files, which reach ``receive`` of the page. With ``offers_files``,
     the addon answers ``find_files`` and ``locate_file`` for its ``offered_kinds``. With
     ``keeps_files``, it takes new files from other addons in ``keep_file``, and with ``keeps_cards``
-    cards for learning in ``keep_cards``.
+    cards for learning in ``keep_cards``. ``own_files`` may go into a backup. ``stays_here`` names tables that are never
+    part of one, because they are about things that only this computer has, and which rows stay after a restore.
     """
 
     id: ClassVar[str]
@@ -384,6 +400,8 @@ class Addon:
     settings_schema: ClassVar[tuple[Setting, ...]] = ()
     capabilities: ClassVar[Capabilities] = Capabilities()
     migrations: ClassVar[tuple[Migration, ...]] = ()
+    own_files: ClassVar[tuple[OwnFiles, ...]] = ()
+    stays_here: ClassVar[Mapping[str, str]] = {}
     frame: ClassVar[Frame | None] = None  # Only addons by other people have one.
 
     def __init_subclass__(cls, **options: Any) -> None:
@@ -450,6 +468,10 @@ class Addon:
 
     def close(self) -> None:
         """Stop everything. Called once when Veil ends."""
+
+    @classmethod
+    def restored(cls, database: Database, storage: Path) -> None:
+        """Forget what a restored backup mentions but did not bring, such as files. Called before the addon starts."""
 
     @classmethod
     def ui(cls) -> Path:

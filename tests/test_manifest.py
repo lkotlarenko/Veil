@@ -96,7 +96,8 @@ def test_people_read_what_an_addon_wants() -> None:
         manifest(permissions={"network": ["*"], "storage": True, "input_files": True, "study_cards": True})
     )
     assert describe(check_manifest(manifest())) == []
-    assert "api.example.org" in describe(small)[0]["text"] and not describe(small)[0]["strong"]
+    assert describe(small)[0]["text"].startswith("It can talk with api.example.org, ")
+    assert not describe(small)[0]["strong"]
     assert describe(large)[0]["strong"] and len(describe(large)) == 4
     assert [want["new"] for want in describe(large, small.capabilities)] == [True, True, True, False]
     # A smaller wish is nothing new, and without an old version nothing is marked.

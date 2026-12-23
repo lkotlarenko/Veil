@@ -43,6 +43,9 @@ from it. The owner password is only used by your own copy of Veil.
 - Before an update, Veil keeps one copy of its own data, for the case that the new version does not
   work. Your pictures, your videos, the files in Drop, the pictures and sounds
   of cards, and the chapters in Folio are not part of it.
+- A backup that you make under **Settings**, **Backup** waits in a private folder for an hour, so that you can download it. An encrypted one contains your
+  passwords and keys, and one without encryption contains none. But it does contain your notes, searches and lists, so anyone who has the file can read them.
+- After you restore a backup, the data from before stays on this computer for 14 days, so that you can go back.
 - **Uninstall Veil** asks whether to delete all of this. With **keep my data**, only
   Veil, its helper programs and the cache are removed.
 - If Veil runs in the background, its messages are in a log file without addresses of
@@ -92,6 +95,10 @@ whoever runs the service could read them. It does not learn their names: a file 
 database on your computer. The service also sees your IP address, when files come and go, and how large they are. A copy stays on
 your computer for an hour after a file was sent, and for a day after another tool needed it. When you delete a file in Drop, Veil deletes it at the service, too.
 Without a connection, this happens as soon as there is one. When you remove a service from Veil, what is stored there stays.
+
+If you switch on automatic backups, the service that you choose gets a backup each time. With encryption, whoever runs it sees only the name of the file, its size,
+the version of Veil and the time. Without encryption, they can read everything in it, such as your notes, but no passwords or keys. Nothing is sent as long
+as this is off.
 
 If you set up FFmpeg, yt-dlp or Deno, Veil downloads it from GitHub, PyPI or
 ffmpeg.martin-riedl.de. That server sees your IP address and which program you fetch.

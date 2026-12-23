@@ -131,3 +131,15 @@ class BookStore:
                     log.debug("A file of Folio could not be deleted yet: %s", type(exc).__name__)
                     continue
                 self._database.write("DELETE FROM folio_files WHERE id = ?", row["id"])
+            self._remove_unknown(old)
+
+    def _remove_unknown(self, old: float) -> None:
+        """Delete files without a row, which only happens after a backup from another time was restored."""
+        known = {row["id"] for row in self._database.read("SELECT id FROM folio_files")}
+        for entry in self._folder.iterdir():
+            name = entry.name.removesuffix(ENDING)
+            if _ID.fullmatch(name) and name not in known and entry.is_file() and entry.stat().st_mtime < old:
+                try:
+                    entry.unlink()
+                except OSError as exc:
+                    log.debug("A file of Folio could not be deleted yet: %s", type(exc).__name__)

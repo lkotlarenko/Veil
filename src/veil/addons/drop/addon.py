@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Mapping, Sequence
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 from veil.addons.drop import cloud
 from veil.addons.drop.arriving import Part
@@ -29,6 +29,7 @@ KEEP: dict[str, float | None] = {"Until I delete them": None, "24 hours": DAY, "
 
 class DropAddon(Addon):
     migrations = (MIGRATION, cloud.MIGRATION)
+    stays_here: ClassVar[Mapping[str, str]] = {"drop_files": "1"}  # They are only passing through.
 
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)

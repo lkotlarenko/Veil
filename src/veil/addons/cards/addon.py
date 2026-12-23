@@ -7,10 +7,12 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from veil.addons.cards.schema import MAX_FIELDS, MIGRATIONS, TIMEOUT
-from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
+from veil.core.contract import Addon, AddonContext, Call, FileReply, OwnFiles, Reply, Route
+from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.jobs import JobHandler
 from veil.core.learning import KeptCards, StudyCard
@@ -32,6 +34,14 @@ MAX_FILES = 20  # For one card at once.
 
 class CardsAddon(Addon):
     migrations = MIGRATIONS
+    own_files = (OwnFiles("media", "Pictures and sounds of cards"),)
+
+    @classmethod
+    def restored(cls, database: Database, storage: Path) -> None:
+        # Without its row, a missing picture can be added again.
+        for row in database.read("SELECT id FROM cards_media"):
+            if not (storage / row["id"]).is_file():
+                database.write("DELETE FROM cards_media WHERE id = ?", row["id"])
 
     def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:
         super().__init__(context)

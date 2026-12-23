@@ -8,7 +8,8 @@ import io
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
-from typing import TYPE_CHECKING, Any
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from veil.addons.folio.schema import MAX_NAME, MAX_NOTE, MAX_NOTES, MAX_SHELVES, MAX_WORK_CHAPTERS, MIGRATIONS
 from veil.core.contract import (
@@ -16,10 +17,12 @@ from veil.core.contract import (
     AddonContext,
     Call,
     FileReply,
+    OwnFiles,
     Reply,
     Route,
     StreamReply,
 )
+from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import Job, JobHandler
@@ -32,8 +35,24 @@ MAX_PAGE = 200
 GIGABYTE = 1000**3
 
 
+NOT_BROUGHT = "The backup did not include this file. Add it to Folio again."
+
+
 class FolioAddon(Addon):
     migrations = MIGRATIONS
+    own_files = (OwnFiles("books", "Books and downloaded chapters", large=True),)
+    # Nobody confirmed the programs of a backup, so extensions are never brought by one.
+    stays_here: ClassVar[Mapping[str, str]] = {"folio_extensions": "1"}
+
+    @classmethod
+    def restored(cls, database: Database, storage: Path) -> None:
+        for row in database.read("SELECT id FROM folio_files"):
+            if not (storage / row["id"]).is_file():
+                database.write("DELETE FROM folio_files WHERE id = ?", row["id"])
+        gone = "file <> '' AND file NOT IN (SELECT id FROM folio_files)"
+        # What came from the internet can be read there again. Of other files, only the place in them is left.
+        database.write(f"UPDATE folio_chapters SET file = '' WHERE kind = 'online' AND {gone}")  # noqa: S608 - fixed text
+        database.write(f"UPDATE folio_chapters SET problem = ? WHERE {gone}", NOT_BROUGHT)  # noqa: S608 - fixed text
 
     def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:
         super().__init__(context)

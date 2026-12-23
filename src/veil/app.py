@@ -31,10 +31,13 @@ from veil.addons.scan.addon import ScanAddon
 from veil.addons.text.addon import TextAddon
 from veil.core import jobs, navigation, settings, themes
 from veil.core.addresses import network_addresses
+from veil.core.backup import center as backup
+from veil.core.backup.contents import Contents
+from veil.core.backup.swap import TRYING, Swap
 from veil.core.binaries import Binaries
 from veil.core.community import library as community
 from veil.core.contract import Addon
-from veil.core.database import Database
+from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.events import EventBus
 from veil.core.folders import Folders
@@ -92,6 +95,7 @@ LOOPBACK, EVERYWHERE = "127.0.0.1", "0.0.0.0"  # noqa: S104 - used only after an
 SETUP_LINK_PAUSE = 5.0
 KEEP_OLD_PORT = 600.0  # Seconds in which the old address still leads to the new one.
 OTHER_PORTS = 20
+RESTORE_PATIENCE = 90.0  # Seconds in which Veil has to answer with the data of a backup.
 _NAME = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 
 
@@ -219,6 +223,9 @@ class Application:
         installed Veil.
         """
         self.folders = folders.create()
+        # A backup changes places with the present data before anything is opened.
+        self.swap = Swap(folders.data)
+        restoring = self.swap.apply() == TRYING
         self.options = StartOptions.read(folders.data)
         self.has_icon = False  # Whether a program with an icon next to the clock started Veil.
         # Whoever wants to know when the network, an update or the start at login changes.
@@ -228,7 +235,7 @@ class Application:
         self.removing = ""
         self.database = Database(folders.data / "veil.db")
         try:
-            self.database.migrate({
+            steps: dict[str, Sequence[Migration]] = {
                 "secrets": secrets.MIGRATIONS,
                 "settings": settings.MIGRATIONS,
                 "jobs": jobs.MIGRATIONS,
@@ -236,8 +243,13 @@ class Application:
                 "navigation": navigation.MIGRATIONS,
                 "services": services.MIGRATIONS,
                 "community": community.MIGRATIONS,
+                "backup": backup.MIGRATIONS,
                 **AddonRegistry.migrations(addons),
-            })  # fmt: skip
+            }  # fmt: skip
+            self.database.migrate(steps)
+            if restoring:
+                for addon in addons:
+                    addon.restored(self.database, folders.files / addon.id)
             self.secrets = SecretStore(self.database, keepers or secrets.system_keepers(folders.data))
             self.settings = Settings(self.database, self.secrets, "veil", SETTINGS)
             self.themes = Themes(self.database)
@@ -252,6 +264,10 @@ class Application:
             self.services = services.Services(
                 self.database, self.secrets, ServiceClient(outbound, self._is_veil)
             )
+            self.backups = backup.Backups(
+                self.database, self.secrets, self.jobs, self.services, self.events,
+                Contents(addons, folders.data, folders.files), steps, self.swap,
+            )  # fmt: skip
             self.updates = Updates(versions, outbound, self.jobs, self.changed, keys=keys)
             self.addons = AddonRegistry(
                 addons, self.database, self.secrets, self.jobs, outbound, self.picker, self.binaries,
@@ -381,12 +397,40 @@ class Application:
         for listener in self.listeners:
             listener()
 
+    @classmethod
+    def open(cls, folders: Folders, **options: Any) -> Application:
+        """Load everything. If that is impossible with the data of a backup, take the data from before."""
+        try:
+            return cls(folders, **options)
+        except Exception as exc:
+            if not Swap(folders.data).take_back():
+                raise
+            log.warning("Veil does not work with the restored backup: %s", type(exc).__name__)
+            return cls(folders, **options)
+
     def restart(self) -> None:
         """End Veil, so that the launcher starts the newest version."""
         if not self.updates.public()["installed"]:
             raise Problem("Veil can only restart by itself after an installation with an installer.")
+        self.start_again()
+
+    def start_again(self) -> None:
+        """End Veil and start it again, with a new version or other data if there is any."""
         self.restarting = True
         self.server.stop()
+
+    def check_restored(self, answers: Callable[[], bool]) -> None:
+        """Keep restored data if Veil works with it. Otherwise start again with the data from before."""
+        if self.swap.state != TRYING:
+            return
+        end = time.monotonic() + RESTORE_PATIENCE
+        while time.monotonic() < end:
+            if answers() and self.database.read("PRAGMA quick_check(1)")[0][0] == "ok":
+                self.swap.confirm()
+                self.events.publish("backup", {})
+                return
+            time.sleep(0.1)
+        self.start_again()  # This start did not confirm it, so the next one goes back.
 
     def remove(self, *, delete_data: bool) -> None:
         """End Veil, so that it can be removed from this computer."""
@@ -405,9 +449,11 @@ class Application:
         self.community.clean_up()
         self.updates.look_regularly(bool(self.settings.get("look_for_updates")))
         self.jobs.start()
+        self.backups.start()
 
     def close(self) -> None:
         self.events.close()
+        self.backups.close()
         self.updates.close()
         self.jobs.close()
         self.addons.close()

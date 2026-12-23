@@ -11,7 +11,7 @@ from array import array
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 from veil.addons.gallery.changes import Changes
 from veil.addons.gallery.desk import Desk
@@ -77,6 +77,11 @@ def _moment(value: object) -> int:
 class GalleryAddon(Addon):
     # FFmpeg only makes small pictures of videos and reads their size. The Gallery works without it.
     migrations = (SAVED, INDEX, LIBRARY)
+    # The recycle bin of this computer, as far as the numbers of the folders still mean the same.
+    stays_here: ClassVar[Mapping[str, str]] = {
+        "gallery_deleted": "folder IN (SELECT old.id FROM here.gallery_folders old JOIN main.gallery_folders new"
+        " ON new.id = old.id AND new.path = old.path)"
+    }
 
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)

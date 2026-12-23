@@ -34,9 +34,9 @@ async function answers() {
   try { return (await fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(2000) })).ok; } catch { return false; }
 }
 
-/** Restart Veil and come back to this page. */
-async function restart() {
-  await api('/api/restart', {});
+/** Restart Veil and come back to this page. @param {string} [path] of the request that lets Veil restart */
+export async function restart(path = '/api/restart') {
+  await api(path, {});
   farewell('loader-circle', 'Veil is restarting', 'This page comes back by itself. It usually takes a few seconds.');
   let gone = false;
   for (let count = 0; count < PATIENCE; count += 1) {
@@ -99,7 +99,7 @@ export function updatesSection() {
     const lookAgain = button({ label: 'Check for updates', icon: 'refresh-cw', onClick: () => { void attempt(() => look(lookAgain)); } });
     if (update.state === 'ready') {
       return [h('p', {}, h('strong', {}, `Veil ${update.newest} is ready.`), ' It starts with the next restart. If it does not work, Veil goes back to the version before by itself.'),
-        h('div', {}, button({ label: 'Restart now', icon: 'refresh-cw', kind: 'primary', onClick: () => { void attempt(restart); } }))];
+        h('div', {}, button({ label: 'Restart now', icon: 'refresh-cw', kind: 'primary', onClick: () => { void attempt(() => restart()); } }))];
     }
     if (update.state === 'available') {
       return [h('p', {}, h('strong', {}, `Veil ${update.newest} is available`), ` (${sizeText(update.size)}).`),

@@ -171,6 +171,22 @@ the address and the password. What Veil stored there stays.
 
 These two kinds are supported now. SFTP, Google Drive and Dropbox are not, but many of their competitors speak WebDAV.
 
+## Backup: keep a copy of everything
+
+Open **Settings**, then **Backup**. A backup is one file with your settings, notes, cards, lists, themes, and the files of the tools that you switch on.
+
+- **Encrypted** is the best choice. It also contains the passwords and keys of your services and sources. Choose a passphrase with at least 10
+  characters, and keep a copy of it somewhere safe. Nobody can open the backup without it, not even Veil.
+- **Not encrypted** leaves out every password and key. You enter them again after restoring.
+- Never part of a backup: the pictures and videos in your own folders, files in Drop, temporary files, addons by other people, and the password and
+  certificates of this computer. Copy your pictures and videos in another way.
+
+**Automatic backups** need a [service](#services-connect-a-cloud-or-a-network-drive). Choose how often, a time if you like, and how many to keep. **Back up to the
+cloud now** makes one at once. The page shows when the last one was made and when the next one is due. If one fails, Veil tries again later and deletes nothing.
+
+**Restore** takes a file or a backup at a service. Veil first checks the backup, then asks you to restart. If the restored data does not work, Veil goes back by
+itself. For 14 days you can also choose to go back. What you changed since the backup is not in it, so make a new one first if in doubt.
+
 ## Make Veil easier to see and use
 
 Under **Settings**, **Appearance**, **Easier to see and use** you choose for each device:

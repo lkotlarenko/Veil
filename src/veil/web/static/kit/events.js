@@ -68,7 +68,7 @@ function connect() {
   source.addEventListener('moved', event => tell('moved', JSON.parse(event.data).port));
   source.addEventListener('addons', () => tell('addons'));
   source.addEventListener('themes', () => tell('themes'));
-  source.addEventListener('services', () => tell('services'));
+  for (const kind of ['services', 'backup']) source.addEventListener(kind, () => tell(kind));
   source.addEventListener('job', event => noteJob(JSON.parse(event.data)));
   source.addEventListener('job-removed', event => { jobs.delete(JSON.parse(event.data).id); tell('jobs'); });
   source.addEventListener('addon', event => tell(`addon:${JSON.parse(event.data).addon}`));

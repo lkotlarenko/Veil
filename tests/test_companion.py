@@ -42,9 +42,9 @@ RUNNING: dict[str, Any] = {
     "version": "0.16.0", "update": "current", "newest": "", "installed": True, "other_port": 0,
 }  # fmt: skip
 # The real Veil on any free port. Pages it would open are written to a file instead.
-BOOT = f"""
+BOOT = """
 import socket, sys
-sys.path.insert(0, {str(SOURCE)!r})
+sys.path.insert(0, sys.argv.pop(1))
 import veil.__main__ as main
 def note(url):
     with open(sys.argv[-1] + "/opened.txt", "a") as file:
@@ -97,8 +97,9 @@ class FakeTray:
 class Desktop:
     """The tray program in a thread, with a fake icon."""
 
-    def __init__(self, data: Path) -> None:
+    def __init__(self, data: Path, source: Path) -> None:
         self.data = data
+        self._source = source
         self.told: list[tuple[str, str]] = []
         self.code: int | None = None
         self.tray: FakeTray | None = None
@@ -111,7 +112,7 @@ class Desktop:
             made.append(FakeTray(click))
             return made[0]
 
-        real = [sys.executable, "-c", BOOT, "--supervised", "--data-dir", str(self.data)]
+        real = [sys.executable, "-c", BOOT, str(self._source), "--supervised", "--data-dir", str(self.data)]
         data = Folders.for_user(str(self.data)).create().data
         companion = Companion(command or real, data, make, tell=lambda *text: self.told.append(text))
 
@@ -142,9 +143,17 @@ class Desktop:
             self.ended()
 
 
+@pytest.fixture(scope="module")
+def source(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A copy, because Veil takes over the old settings that lie next to its source."""
+    copy = tmp_path_factory.mktemp("source") / "src"
+    shutil.copytree(SOURCE, copy, ignore=shutil.ignore_patterns("__pycache__"))
+    return copy
+
+
 @pytest.fixture
-def desktop(tmp_path: Path) -> Iterator[Desktop]:
-    value = Desktop(tmp_path / "data")
+def desktop(tmp_path: Path, source: Path) -> Iterator[Desktop]:
+    value = Desktop(tmp_path / "data", source)
     yield value
     value.close()
 

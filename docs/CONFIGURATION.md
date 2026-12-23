@@ -23,7 +23,8 @@ off, its files also stay longer than 24 hours or 7 days.
 
 The data folder holds `veil.db` with sources, saved items, settings, jobs and encrypted secrets,
 `auth.json` with the hash of your password, `start.json` with the port and the icon, and `backups` with the five newest copies of
-the database from before an update. `backups/files` holds the files in Drop and the pictures and sounds of cards, under random names. `vault.key` only exists where the system has no key
+the database from before an update. `backups/files` holds the files in Drop and the pictures and sounds of cards, under random names. `backups/restore` holds
+the data from before a restored backup, for 14 days. `vault.key` only exists where the system has no key
 store. Without the key store or that file, saved API keys cannot be read from a copy of
 the database and must be entered again. `programs` holds the programs that you set up under
 **Helper programs**, such as FFmpeg. You can remove them there. `app` holds what updates need: which

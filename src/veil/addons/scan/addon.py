@@ -20,7 +20,8 @@ from typing import Any
 
 from veil.addons.scan.recipe import read_recipe
 from veil.addons.scan.store import MAX_PAGES, MIGRATION, Pictures, ScanStore
-from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
+from veil.core.contract import Addon, AddonContext, Call, FileReply, OwnFiles, Reply, Route
+from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import DISK_RESERVE
@@ -88,6 +89,14 @@ class Places:
 
 class ScanAddon(Addon):
     migrations = (MIGRATION,)
+    own_files = (OwnFiles("pages", "Scanned pages", "pages", tables=("scan_documents", "scan_pages")),)
+
+    @classmethod
+    def restored(cls, database: Database, storage: Path) -> None:
+        for row in database.read("SELECT id FROM scan_pages"):
+            if not (storage / "pages" / str(row["id"])).is_dir():
+                database.write("DELETE FROM scan_pages WHERE id = ?", row["id"])
+        database.write("DELETE FROM scan_documents WHERE id NOT IN (SELECT document FROM scan_pages)")
 
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)

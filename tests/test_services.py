@@ -90,7 +90,7 @@ def test_a_folder_of_somebody_else_stays_untouched(service: StorageService, stor
     assert storage.files == {"veil-drop/photo.jpg": b"mine"}
 
 
-@pytest.mark.parametrize("mark", [b'{"veil": "veil-backups"}', b"[]", b"no", b"", b"x" * 5000, b'{"veil": "veil-drop", "owner": "you"}'])  # fmt: skip
+@pytest.mark.parametrize("mark", [b'{"veil": "veil-backups", "owner": "me"}', b'{"veil": "veil-drop"}', b"[]", b"no", b"", b"x" * 5000, b'{"veil": "veil-drop", "owner": "you"}'])  # fmt: skip
 def test_a_wrong_mark_is_refused(service: StorageService, storage: Storage, mark: bytes) -> None:
     storage.folders.add("veil-drop")
     storage.files |= {f"veil-drop/{MARK}": mark, "veil-drop/a": b"1"}
@@ -179,6 +179,10 @@ def test_redirects_are_never_followed(
     with pytest.raises(ServiceProblem, match=words):
         service.test_connection()
     assert len(storage.log) == 1
+    # Whatever the service sends along with such an answer is not the file.
+    for start in (0, 5):
+        with pytest.raises(ServiceProblem):
+            service.download_stream("a", start)
 
 
 # --- The signature ---

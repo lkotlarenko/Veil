@@ -52,6 +52,18 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
         terminalreporter.write_line(f"SECOND START {line}")
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _nobody_loses_their_old_settings() -> Iterator[None]:
+    """A Veil that is started from this folder takes over an old sources.json in it, and removes the keys from it.
+
+    Whoever works on Veil may have such a file. So tests start Veil from a copy.
+    """
+    file = Path(__file__).resolve().parents[1] / "sources.json"
+    before = file.stat().st_mtime_ns if file.is_file() else 0
+    yield
+    assert before == (file.stat().st_mtime_ns if file.is_file() else 0), "A test changed sources.json."
+
+
 def _is_loopback(host: object) -> bool:
     if host in {None, "", "localhost"}:
         return True

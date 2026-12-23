@@ -225,6 +225,31 @@ says which installation it belongs to. `registry.py` refuses to remove a service
 
 `RemoteReply` passes a file from a service to the browser, with ranges, without keeping it.
 
+## Backup and restore
+
+| Part in `core/backup/` | Task |
+|---|---|
+| `contents.py` | What goes in, what never does, and how large it is |
+| `rebuild.py`, `copy_worker.py` | Make a clean database out of another one |
+| `archive.py` | The file: a ZIP with a list of sizes and checksums. `security/sealed.py` encrypts it in pieces of 64 KB |
+| `swap.py` | Puts restored data in place, and goes back |
+| `cloud.py`, `schedule.py` | Backups at a service, and when the next one is due |
+| `center.py` | `Backups`: the jobs, the settings and the state |
+
+**Making one.** SQLite copies the database while Veil runs. Tables that only make sense on this computer are emptied. Without encryption, every secret is removed and
+the file is rebuilt, so that no deleted bytes stay in it. An addon names its files in `own_files`, and tables that stay out in `stays_here`.
+
+**Restoring one.** The file is checked while it is unpacked into `backups/restore`. The database in it is never opened by Veil itself. `copy_worker.py` runs as another
+process and copies plain rows of known tables into a new database with the schema of this Veil, after the usual updates for older backups. Then the owner restarts
+Veil. `swap.py` writes each step to the disk before doing it, so it can continue or go back after a power cut at any point. Veil asks itself for an answer after the
+restart. If none comes within 90 seconds, or the database does not open, the old data returns. It is kept for 14 days.
+
+**At a service.** Backups lie in the folder `veil-backups`, which several computers may share. The name of a file says when, by which version and by which
+installation it was made. After sending, Veil reads the first and the last megabyte again and compares them. Only then are old ones of the same installation deleted.
+
+**When.** If automatic backups are off, there is no timer. If they are on, one timer sleeps until the next time, but for 6 hours at most, because timers do not count
+the time that a computer sleeps. A start and a look at the page also notice a missed backup. After a failure Veil waits 15 minutes, then 1, 4 and 12 hours.
+
 ## Gallery
 
 | Part | Task |

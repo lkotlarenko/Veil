@@ -20,6 +20,12 @@
   in plain words what is wrong. Passwords are stored encrypted, and no page ever shows them again.
 - **Drop in the cloud:** choose a service in the settings of Drop, and how much room it may take. A file arrives on your computer first and moves by
   itself. Without a connection it waits. Every device downloads it like before, and other tools can use it.
+- **Backup**, a new part of the settings: one file with everything that belongs to Veil. An encrypted backup needs a passphrase and contains your
+  passwords and keys too. One without encryption contains none of them. Veil shows what goes in and how large it gets before you start.
+- **Automatic backups** to one of your services, every day, every 3 days, every week or every month. They are off until you want them. Veil keeps as many as
+  you say, and deletes an old one only after a new one has arrived safely. If the computer was off, the backup is made when it is back.
+- **Restore** a backup from a file or a service. Veil checks it first, restarts, and goes back by itself if something does not work. You can also
+  go back yourself for 14 days.
 - **Controls that belong together:** scrollbars, boxes to tick, sliders, lists, switches and progress bars now have the colours of your theme, also
   a theme of your own. Numbers have large buttons for less and more. On a gamepad, left and right change a list or a number.
 

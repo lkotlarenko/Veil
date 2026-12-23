@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from veil import __version__
+from veil.core.backup.swap import TRYING
 from veil.core.browser import open_page
 from veil.core.database import DatabaseError
 from veil.core.errors import Problem
@@ -166,11 +167,14 @@ def main() -> None:
     configure_logging(args.debug)
     wanted = args.tray if args.tray is not None else bool(launcher_command())
     if control is None and wanted and not args.headless and (make := tray_for_this_system()):
-        companion = Companion(
-            server_command(passed_on(args)), folders.create().data, make, open_at_start=args.open
-        )
-        if (code := companion.run()) == RESTART:
-            start_again(args)
+        code = RESTART
+        while code == RESTART:
+            companion = Companion(
+                server_command(passed_on(args)), folders.create().data, make, open_at_start=args.open
+            )
+            if (code := companion.run()) == RESTART and launcher_command():
+                start_again(args)
+            args.open = False
         raise SystemExit(code)
     try:
         serve(args, folders, control)
@@ -197,7 +201,9 @@ def serve(args: argparse.Namespace, folders: Folders, control: Control | None) -
             open_page(f"http://127.0.0.1:{port}/")
         return
     try:
-        again = run(host, port, args, None, instance)
+        # Without an installer, there is no launcher, and Veil starts again in here.
+        while (again := run(host, port, args, None, instance)) and not launcher_command():
+            args.open = False
     finally:
         instance.release()
     if again:
@@ -237,7 +243,7 @@ def run(
     versions = Versions.of_this_process()
     shows_pages = bool(args.open or args.background or control) and not args.headless
     try:
-        app = Application(
+        app = Application.open(
             folders,
             old=None if is_packaged() else root,
             announce=show_setup_code,
@@ -280,6 +286,9 @@ def run(
             control.serve(app, open_page)
         if instance:
             instance.listen(lambda word: heard(app, word))
+        if app.swap.state == TRYING:
+            here = server.port
+            threading.Thread(target=app.check_restored, args=(lambda: is_veil(here),), daemon=True).start()
         if ready := os.environ.get(READY):
             announce(Path(ready), server.port)
         # A stop request from the system cleans up like Ctrl+C.

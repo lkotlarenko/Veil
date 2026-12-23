@@ -47,6 +47,10 @@ Until a device trusts that certificate, its browser shows a warning.
 | Passwords and keys of services | They are encrypted like all secrets, never sent to a page and never part of a message. If somebody changes the address of a service, the password has to be entered again, so that it cannot be sent to another server |
 | Losing or mixing up files at a service | Each part of Veil only works in a folder of its own, such as `veil-drop`. A small file in it says to which Veil it belongs. Veil refuses a folder that is not empty and has no such file, or that belongs to another Veil. Names are checked, so none can lead out of the folder |
 | Harmful files in Drop at a service | They still pass through Veil and leave it as a download of unknown type. A file whose size has changed is refused |
+| A stolen backup | An encrypted one uses AES-256-GCM with a key made from your passphrase by scrypt. A wrong passphrase, or a changed, cut or reordered file, is refused. One without encryption is rebuilt without the passwords, keys and login data of your sources, services and addons |
+| A backup made to do harm | Nothing from it is used directly. Another process copies only plain rows of tables that Veil knows into a new database. Paths, links, double names, wrong checksums and too much data are refused. The owner password, certificates, access from the network and addons by others never come from a backup |
+| A restore that goes wrong | The data from before is kept. If Veil does not start or does not work with the restored data, it goes back by itself |
+| Losing old backups at a service | Veil deletes only files with the exact name of its own backups from this computer, and only after a new one has arrived and was checked. If a backup fails, nothing is deleted |
 | Oversized or endless answers | Limits on size after unpacking, on time, on connections and on disk use |
 | Harmful files from sources | Only known image and video types pass. SVG is refused. Pages run no inline scripts |
 | Uploads to Drop that fill your disk | The whole size is reserved before a file arrives, in one step, so devices that send at the same moment cannot pass the limit together. Veil then counts the real bytes, whatever was announced, and looks at the disk before each write. One byte too much, or less than 1 GB free, ends the upload and deletes it. At most 500 files |
@@ -87,7 +91,7 @@ Until a device trusts that certificate, its browser shows a warning.
 | Harmful packages of extensions | Paths that leave the folder, links, double names, other kinds of compression and more data than allowed are refused. A program that asks for unknown functions, or does not start, is not installed. A repository cannot replace an extension with a different one, and never with an older one |
 | Extensions that spy on each other | Each one has its own cookies, settings and login. They are encrypted on the disk, and a login never goes into a backup |
 | Addons by other people that want to be more than they are | They are off until you allow them. Before each one is installed, Veil shows who made it, where it comes from and everything that it may do. It cannot use the id or the name of a part of Veil, also not with letters that only look alike. The package must be exactly the one that was shown: same SHA-256, same size, same description. What it saved is only given to an addon from the same address |
-| Pages of such addons | They live in a frame with an origin of its own, without cookies, storage, requests, forms or new windows, and with a policy that only allows their own files. Its only way out is a channel with a short list of questions, which Veil checks on the server. Choosing files, settings and opening a website happen in dialogs of Veil around the frame. The bar above always says that it is not a part of Veil |
+| Pages of such addons | They live in a frame with an origin of its own, without cookies, storage, requests, forms or new windows, and with a policy that only allows their own files. Its only way out is a channel with a short list of questions, which Veil checks on the server. Choosing files, handing a file to another addon, settings and opening a website happen in dialogs of Veil around the frame. The bar above always says that it is not a part of Veil |
 | Programs of such addons | Each question starts a process without any permission: no files, connections, environment or other programs. It can only ask Veil for what you confirmed. Its time, memory, answers and files have limits |
 | Requests of such addons | Only to the servers that you confirmed, checked again after each redirect, and never to your own network. Cookies and a false name of the server are left out |
 | Packages of such addons | Paths that leave the folder, links, names that only differ in large and small letters, and more data than allowed are refused. Files are written into a new folder, checked, and only then take the place of the old ones. Veil compares each file with its SHA-256 whenever it is used |
@@ -114,6 +118,10 @@ Until a device trusts that certificate, its browser shows a warning.
 - Where no system key store exists, the key lies in `vault.key` next to the database,
   readable only by you. Whoever copies the whole folder can then read the secrets.
 - Names of sources, folders and settings are not encrypted.
+- A weak or lost passphrase of a backup. Someone who has the file can try passphrases for as long as they like, and nobody can bring back a lost one.
+- Restoring a backup that somebody else made. Veil checks that it cannot do harm by itself, but it may contain settings of that person, such as a cloud
+  service to which Drop would then send your files. Only restore your own.
+- Reading a backup without encryption. It contains no passwords, but your notes, searches and lists.
 - Another person who uses the same Veil: there is one owner and one password.
 - Faults in the browser's own image and video decoders. The processes that make previews run
   with your user account, so a fault in an image library could still read your files.

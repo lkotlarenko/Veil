@@ -240,15 +240,21 @@ class SecretStore:
         if not value:
             self._database.write("DELETE FROM secrets WHERE name = ?", name)
             return
-        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-
-        nonce = secrets.token_bytes(NONCE_BYTES)
-        sealed = nonce + AESGCM(self._load_key()).encrypt(nonce, value.encode("utf-8"), name.encode())
         self._database.write(
             "INSERT INTO secrets VALUES (?, ?) ON CONFLICT DO UPDATE SET sealed = excluded.sealed",
             name,
-            sealed,
+            self.seal(name, value),
         )
+
+    def seal(self, name: str, value: str) -> bytes:
+        """Return a secret as it is stored. Only this name can open it again."""
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+        nonce = secrets.token_bytes(NONCE_BYTES)
+        return nonce + AESGCM(self._load_key()).encrypt(nonce, value.encode("utf-8"), name.encode())
+
+    def names(self) -> list[str]:
+        return [str(row["name"]) for row in self._database.read("SELECT name FROM secrets ORDER BY name")]
 
     def forget(self, start: str) -> None:
         """Delete all secrets whose names begin like this."""

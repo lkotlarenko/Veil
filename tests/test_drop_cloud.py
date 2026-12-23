@@ -260,7 +260,7 @@ def test_a_start_after_a_crash_brings_everything_together(cloud: str, veil: Appl
     browser.post("/api/addons/switch", {"addon": "drop", "enabled": True})
     wait_for(lambda: waiting in there(storage))
     assert set(there(storage)) == {away, waiting, unknown, other}, "only leftovers of Drop are deleted"
-    assert {file["name"] for file in files(browser)} == {"away.txt", "waiting.txt", "Recovered file"}
+    assert sorted(file["name"] for file in files(browser)) == ["Recovered file", "away.txt", "waiting.txt"]
     assert not (drop_of(veil).store._folder / f"{away}.fetch").exists()
     assert browser.get(f"{API}/download/{unknown}").body == b"unknown"
 

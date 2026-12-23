@@ -128,15 +128,19 @@ class Database:
         folder = private_folder(self._backup_folder)
         path = folder / f"veil-{datetime.now(UTC):%Y%m%d-%H%M%S-%f}-{reason}.db"
         os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+        self.copy_to(path)
+        for old in sorted(folder.glob("veil-*.db"))[:-MAX_BACKUPS]:
+            old.unlink(missing_ok=True)
+        return path
+
+    def copy_to(self, path: Path) -> None:
+        """Copy everything as it is at this moment into the empty file ``path``."""
         with self._lock:
             target = sqlite3.connect(path)
             try:
                 self._connection.backup(target)
             finally:
                 target.close()
-        for old in sorted(folder.glob("veil-*.db"))[:-MAX_BACKUPS]:
-            old.unlink(missing_ok=True)
-        return path
 
     def close(self) -> None:
         with self._lock:
