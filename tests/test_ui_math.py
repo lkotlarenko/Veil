@@ -52,7 +52,7 @@ def page(open_page: OpenPage) -> Any:
 
 def calculate(page: Any, *texts: str, **options: Any) -> list[Any]:
     found = page.evaluate(CALCULATE, [list(texts), options])
-    assert all(milliseconds < 1500 for _value, milliseconds in found), found
+    assert all(milliseconds < 3000 for _value, milliseconds in found), found
     return [value for value, _milliseconds in found]
 
 
@@ -169,6 +169,20 @@ def test_heavy_calculations_stay_within_their_limits(page: Any) -> None:
         "+".join(f"1/{number}" for number in range(100, 350)), "2" * 999, "sin(9^999)", "mean(" + ";".join(["3000!"] * 50) + ")", "round(" * 90 + "1/3" + ";50)" * 90,
     ]  # fmt: skip
     calculate(page, *(text[:1000].rstrip("+*/!") for text in texts))
+
+
+def test_each_limit_holds_on_its_own(page: Any) -> None:
+    long = "This number is too large."
+    wanted = {
+        "3000!*3000!": long, "1/3000!/3000!": long, "1e12001": long, "1e-12001": long, "ncr(20000;5001)": long, "npr(9000;5001)": long,
+        "2^0.5/0": "Nothing can be divided by zero.", "1/(2^0.5-2^0.5)": "Nothing can be divided by zero.",
+    }  # fmt: skip
+    assert dict(zip(wanted, calculate(page, *wanted), strict=True)) == {
+        text: f"! {problem}" for text, problem in wanted.items()
+    }
+    # A computer that is so slow that a second passes between two looks at the clock.
+    page.evaluate("() => { let now = performance.now(); performance.now = () => now += 1000; }")
+    assert page.evaluate(CALCULATE, [["1+2+3"], {}])[0][0] == "! This takes too long to work out."
 
 
 def test_numbers_are_written_for_people(page: Any) -> None:

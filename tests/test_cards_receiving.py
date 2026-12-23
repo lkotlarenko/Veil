@@ -111,7 +111,7 @@ def test_two_addons_can_use_the_same_key(veil: Application, cards: CardsAddon) -
      replace(A, back="x" * 6000), replace(A, tags=("x",) * 11), replace(A, picture=b"x" * 70_000)],
 )  # fmt: skip
 def test_incomplete_cards_are_refused(veil: Application, cards: CardsAddon, card: StudyCard) -> None:
-    with pytest.raises(Problem):
+    with pytest.raises(Problem, match="not complete"):
         keep(veil, I, card)
     assert rows(veil, "notes") == [] and decks(cards) == {}
 
@@ -152,3 +152,12 @@ def test_an_addon_must_declare_that_it_makes_cards(veil: Application) -> None:
         context.card_keepers()
     with pytest.raises(ContractError):
         context.keep_cards("cards", "Deck", [A])
+
+
+def test_other_addons_cannot_go_beyond_the_room_for_notes(
+    veil: Application, cards: CardsAddon, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("veil.addons.cards.notes.MAX_NOTES", 1)
+    with pytest.raises(Problem, match="up to 1 notes"):
+        keep(veil, A, I)
+    assert rows(veil, "notes") == [] and decks(cards) == {}
