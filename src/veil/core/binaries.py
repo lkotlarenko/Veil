@@ -430,7 +430,7 @@ class Binaries:
                             _write(job, content, folder / name)
                         del missing[member]
             else:
-                with tarfile.open(archive, "r|xz") as tar:
+                with tarfile.open(archive, "r|*") as tar:
                     for item in tar:
                         if item.isreg() and item.name in missing and (packed := tar.extractfile(item)):
                             _write(job, packed, folder / missing.pop(item.name))

@@ -60,6 +60,22 @@ if sys.platform == "win32":
     _kernel32.LocalFree.argtypes = (ctypes.c_void_p,)
     _ntdll.NtResumeProcess.argtypes = (wintypes.HANDLE,)
 
+    class _Memory(ctypes.Structure):
+        _fields_ = (
+            ("Length", wintypes.DWORD),
+            ("Load", wintypes.DWORD),
+            ("Physical", ctypes.c_uint64),
+            ("FreePhysical", ctypes.c_uint64),
+            ("Others", ctypes.c_uint64 * 5),
+        )
+
+    _kernel32.GlobalMemoryStatusEx.argtypes = (ctypes.POINTER(_Memory),)
+
+    def free_memory() -> int | None:
+        """Return how many bytes of memory nobody uses."""
+        state = _Memory(Length=ctypes.sizeof(_Memory))
+        return int(state.FreePhysical) if _kernel32.GlobalMemoryStatusEx(ctypes.byref(state)) else None
+
     class ProcessGroup:
         """A job object. Closing it ends every program inside, even if Veil crashes."""
 

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The real FFmpeg, yt-dlp, Deno and Tesseract for tests, see fetch_tools.py."""
+"""The real FFmpeg, yt-dlp, Deno, Tesseract and whisper.cpp for tests, see fetch_tools.py."""
 
 from __future__ import annotations
 
@@ -22,6 +22,13 @@ needs_tools = pytest.mark.skipif(not FOLDER, reason="VEIL_TEST_TOOLS does not na
 needs_tesseract = pytest.mark.skipif(
     not (Path(FOLDER) / "tesseract" / "veil.json").is_file(), reason="VEIL_TEST_TOOLS has no Tesseract"
 )
+
+needs_whisper = pytest.mark.skipif(
+    not (Path(FOLDER) / "whisper-tiny" / "veil.json").is_file(), reason="VEIL_TEST_TOOLS has no whisper.cpp"
+)
+SPOKEN = Path(
+    "/usr/share/sounds/alsa"
+)  # A voice that says where a loudspeaker stands. Part of many Linux systems.
 
 
 def use_tools(app: Application) -> None:
@@ -46,6 +53,23 @@ def film(path: Path, *options: str, seconds: float = 2, size: str = "320x240", s
     if sound:
         command += ["-f", "lavfi", "-i", f"sine=frequency=440:duration={seconds}"]
     subprocess.run([*command, *options, str(path)], check=True, timeout=60)
+    return path
+
+
+def spoken(path: Path, *names: str, pause: float = 0.5) -> Path:
+    """Make a recording in which somebody says such as “front left”, or skip the test without that voice."""
+    files = [SPOKEN / f"{name}.wav" for name in names]
+    if not all(file.is_file() for file in files):
+        pytest.skip("This computer has no recording of a voice.")
+    command = [program("ffmpeg"), "-v", "error", "-y"]
+    for file in files:
+        command += ["-i", str(file)]
+    # The silence between them is not complete, as with every microphone.
+    steps = [f"[{at}:a]aresample=16000,apad=pad_dur={pause}[p{at}]" for at in range(len(files))]
+    steps.append("".join(f"[p{at}]" for at in range(len(files))) + f"concat=n={len(files)}:v=0:a=1[all]")
+    subprocess.run(
+        [*command, "-filter_complex", ";".join(steps), "-map", "[all]", str(path)], check=True, timeout=60
+    )
     return path
 
 

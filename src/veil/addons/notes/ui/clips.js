@@ -1,11 +1,12 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
-// Texts, links, code and pictures that every device sees at once.
+// Texts, links, code, pictures and sounds that every device sees at once.
 
 import { createPictures, written } from './pictures.js';
+import { createSounds, heardAs } from './sounds.js';
 
 /**
- * @typedef {{ id: number, text: string, image: import('./pictures.js').Picture | null, pinned: boolean, created: number, expires: number | null }} Clip
+ * @typedef {{ id: number, text: string, image: import('./pictures.js').Picture | null, sound?: import('./sounds.js').Sound | null, pinned: boolean, created: number, expires: number | null }} Clip
  * @typedef {{ clips: Clip[], keep: string }} State
  */
 
@@ -33,6 +34,7 @@ function span(seconds) {
 export function createClips(host) {
   const { h, fill, button } = host;
   const pictures = createPictures(host);
+  const sounds = createSounds(host);
   let everything = false;
   /** Texts that are shown whole. @type {Set<number>} */
   const whole = new Set();
@@ -41,6 +43,8 @@ export function createClips(host) {
   } });
   /** @param {File[]} files */
   const shareFiles = async files => { await pictures.send(files, { share: true }); await live.reload(); };
+  /** @param {File[]} files */
+  const shareSounds = async files => { await sounds.send(files, { share: true, sent: () => live.reload() }); };
   /** @param {string} text */
   const share = async text => {
     if (!text.trim()) { host.toast('There is no text yet.'); host.focusElement(area.input); return; }
@@ -79,19 +83,19 @@ export function createClips(host) {
     const long = clip.text.length > LONG || clip.text.split('\n').length > 8;
     const open = whole.has(clip.id);
     const link = host.webAddress(clip.text) && !/\s/.test(clip.text.trim());
-    const { image } = clip;
-    const about = image ? image.name : clip.text.trim().replace(/\s+/g, ' ').slice(0, 40);
-    const about2 = [image ? `${image.moving ? 'Moving picture' : 'Picture'}, ${image.width} × ${image.height}` : link ? 'Link' : looksLikeCode(clip.text) ? 'Code' : 'Text', new Date(clip.created * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
+    const { image, sound } = clip;
+    const about = image ? image.name : sound ? sound.name : clip.text.trim().replace(/\s+/g, ' ').slice(0, 40);
+    const about2 = [image ? `${image.moving ? 'Moving picture' : 'Picture'}, ${image.width} × ${image.height}` : sound ? 'Sound' : link ? 'Link' : looksLikeCode(clip.text) ? 'Code' : 'Text', new Date(clip.created * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
       clip.expires && `deleted in ${span(clip.expires - Date.now() / 1000) || 'less than a minute'}`].filter(Boolean).join(' · ');
     return h('li', { data: { clip: clip.id, item: `clip/${clip.id}` }, class: 'notes-clip' },
       image ? pictures.preview(image.id, image.name, () => (live.value()?.clips || []).flatMap(item => item.image?.id || []))
-        : h('p', { class: `notes-text ${looksLikeCode(clip.text) && !link ? 'code' : ''} ${long && !open ? 'folded' : ''}` }, host.linked(clip.text)),
+        : sound ? sounds.view(sound.id, sound.name) : h('p', { class: `notes-text ${looksLikeCode(clip.text) && !link ? 'code' : ''} ${long && !open ? 'folded' : ''}` }, host.linked(clip.text)),
       long && button({ label: open ? 'Show less' : 'Show all', about, kind: 'quiet', onClick: () => { if (!whole.delete(clip.id)) whole.add(clip.id); const state = live.value(); if (state) draw(state); } }),
       h('div', { class: 'row row-apart' }, h('p', { class: 'soft small' }, about2), h('div', { class: 'row' },
-        button({ label: 'Copy', about, icon: 'copy', onClick: () => { void (image ? pictures.copy(image) : host.copyText(clip.text)); } }),
-        image && h('a', { class: 'button quiet icon-only', href: image.download, download: '', 'aria-label': `Download: ${about}`, title: 'Download' }, host.icon('download')),
-        image && button({ label: 'Use in another tool', about, icon: 'wrench', iconOnly: true, kind: 'quiet', onClick: () => pictures.pass(image) }),
-        button({ label: 'Keep as a note', about, icon: 'notebook-pen', iconOnly: true, kind: 'quiet', onClick: () => host.attempt(async () => { await host.api('save', { body: image ? written(image) : clip.text }); host.toast('Kept as a note.'); }) }),
+        !sound && button({ label: 'Copy', about, icon: 'copy', onClick: () => { void (image ? pictures.copy(image) : host.copyText(clip.text)); } }),
+        (image || sound) && h('a', { class: 'button quiet icon-only', href: (image || sound)?.download, download: '', 'aria-label': `Download: ${about}`, title: 'Download' }, host.icon('download')),
+        (image || sound) && button({ label: 'Use in another tool', about, icon: 'wrench', iconOnly: true, kind: 'quiet', onClick: () => (sound ? sounds.pass(sound) : image && pictures.pass(image)) }),
+        button({ label: 'Keep as a note', about, icon: 'notebook-pen', iconOnly: true, kind: 'quiet', onClick: () => host.attempt(async () => { await host.api('save', { body: image ? written(image) : sound ? heardAs(sound) : clip.text }); host.toast('Kept as a note.'); }) }),
         button({ label: clip.pinned ? 'Unpin' : 'Pin', about, icon: 'pin', iconOnly: true, kind: 'quiet', pressed: clip.pinned, onClick: () => change('pin', { id: clip.id, pinned: !clip.pinned }) }),
         button({ label: 'Delete', about, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => change('unshare', { id: clip.id }) }))));
   };
@@ -99,6 +103,8 @@ export function createClips(host) {
   /** @param {State} state */
   const draw = ({ clips, keep: now }) => {
     pictures.learn(clips.flatMap(clip => clip.image || []));
+    sounds.learn(clips.flatMap(clip => clip.sound || []));
+    sounds.only(clips.flatMap(clip => clip.sound?.id || []));
     // The list is made again, so remember which button of which text had the focus.
     const active = document.activeElement instanceof HTMLElement && list.contains(document.activeElement) ? document.activeElement : null;
     const old = active?.closest('li');
@@ -111,7 +117,7 @@ export function createClips(host) {
       const next = same || list.children[Math.min(at, list.children.length - 1)];
       host.focusElement(/** @type {HTMLElement} */ ((same && same.querySelectorAll('button, a')[which]) || next?.querySelector('button') || area.input));
     }
-    fill(status, clips.length ? '' : 'Share a text or a picture here. It appears at once on every device that is logged in.');
+    fill(status, clips.length ? '' : 'Share a text, a picture or a sound here. It appears at once on every device that is logged in.');
     rest.hidden = clips.length <= FEW || (!everything && shown.length === clips.length);
     fill(rest, everything ? 'Show fewer' : `Show all ${clips.length}`);
     clear.hidden = !clips.some(clip => !clip.pinned);
@@ -119,10 +125,10 @@ export function createClips(host) {
   };
   const live = host.live(() => host.api('clips'), draw);
   const element = h('section', { class: 'card stack fill' }, h('h2', {}, 'On all your devices'), area.element,
-      h('div', { class: 'row' }, button({ label: 'Share', icon: 'send', kind: 'primary', onClick: () => share(area.input.value) }), button({ label: 'Paste and share', icon: 'clipboard-paste', onClick: paste }), pictures.picker('Picture', files => { void shareFiles(files); })),
-      status, list, h('div', { class: 'row' }, rest, clear), h('details', {}, h('summary', {}, 'Delete by itself'), keep));
-  pictures.take(element, files => { void shareFiles(files); });
+      h('div', { class: 'row' }, button({ label: 'Share', icon: 'send', kind: 'primary', onClick: () => share(area.input.value) }), button({ label: 'Paste and share', icon: 'clipboard-paste', onClick: paste }), pictures.picker('Picture', files => { void shareFiles(files); }), sounds.picker(files => { void shareSounds(files); })),
+      sounds.progress, status, list, h('div', { class: 'row' }, rest, clear), h('details', {}, h('summary', {}, 'Delete by itself'), keep));
+  pictures.take(element, files => { void shareFiles(files); }, files => { void shareSounds(files); });
   /** @param {boolean} [all] show old ones as well */
   const load = (all = false) => { everything ||= all; return live.reload(); };
-  return { load, element };
+  return { load, element, sounds };
 }

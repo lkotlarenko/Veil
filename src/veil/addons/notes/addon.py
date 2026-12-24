@@ -1,25 +1,29 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Notes: texts and pictures that go from one device to another at once, and notes that stay."""
+"""Notes: texts, pictures and sounds that go from one device to another at once, and notes that stay."""
 
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from veil.addons.notes.clips import MAX_CLIP, ClipStore
 from veil.addons.notes.images import MIGRATION as IMAGES
-from veil.addons.notes.images import MOVING, Image, ImageStore, shown_in
+from veil.addons.notes.images import MOVING, Image, ImageStore
+from veil.addons.notes.sound_desk import SOUND, SoundDesk
+from veil.addons.notes.sounds import MIGRATION as SOUNDS
+from veil.addons.notes.sounds import SoundStore
 from veil.addons.notes.store import MAX_BODY, MIGRATION, NoteStore
-from veil.addons.notes.texts import decode, line, without_pictures
+from veil.addons.notes.texts import decode, line, without_files
 from veil.core.contract import Addon, AddonContext, Call, FileReply, OwnFiles, Receiver, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.inputs import FilePage, OfferedFile
+from veil.core.jobs import JobHandler
 from veil.core.media.animated import AnimatedPictures
 from veil.core.media.arriving import Arrivals
 from veil.core.media.pictures import picture_workers
@@ -39,19 +43,24 @@ _UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 
 
 class NotesAddon(Addon):
-    migrations = (MIGRATION, IMAGES, MOVING)
-    own_files = (OwnFiles("images", "Pictures in Notes", "images", tables=("notes_images",)),)
+    migrations = (MIGRATION, IMAGES, MOVING, SOUNDS)
+    own_files = (
+        OwnFiles("images", "Pictures in Notes", "images", tables=("notes_images",)),
+        OwnFiles("sounds", "Sounds in Notes", "sounds", tables=("notes_sounds",)),
+    )
 
     @classmethod
     def restored(cls, database: Database, storage: Path) -> None:
         """A shared picture without its file would show nothing. A note says that its picture is missing."""
-        for row in database.read("SELECT id FROM notes_images"):
-            if not (storage / "images" / str(row["id"])).is_dir():
-                database.write("DELETE FROM notes_images WHERE id = ?", row["id"])
-        for table in ("notes_clips", "notes_shown"):
-            database.write(
-                f"DELETE FROM {table} WHERE image != '' AND image NOT IN (SELECT id FROM notes_images)"  # noqa: S608 - fixed names
-            )
+        for store, folder in ((ImageStore, "images"), (SoundStore, "sounds")):
+            word, files = store.word, store.table
+            for row in database.read(f"SELECT id FROM {files}"):  # noqa: S608 - fixed name
+                if not (storage / folder / str(row["id"])).is_dir():
+                    database.write(f"DELETE FROM {files} WHERE id = ?", row["id"])  # noqa: S608 - fixed name
+            for table in ("notes_clips", store.links):
+                database.write(
+                    f"DELETE FROM {table} WHERE {word} != '' AND {word} NOT IN (SELECT id FROM {files})"  # noqa: S608 - fixed names
+                )
 
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
@@ -59,16 +68,28 @@ class NotesAddon(Addon):
         self.arrivals = Arrivals(context.cache / "incoming")
         self.animated = AnimatedPictures()
         self.images = ImageStore(context.database, context.storage / "images", self.workers, self.animated)
-        self.notes = NoteStore(context.database, context.tell_pages, self.images)
+        self.sounds = SoundStore(context.database, context.storage / "sounds")
+        self.notes = NoteStore(context.database, context.tell_pages, (self.images, self.sounds))
         self.clips = ClipStore(
             context.database,
             lambda: KEEP[context.settings.get("keep")],
             context.tell_pages,
-            self.images.released,
+            self._released,
         )
+        self.sound_desk = SoundDesk(context, self.sounds, self.clips.add_sound, context.tell_pages)
         context.settings.on_change.append(lambda name: self.clips.keep_changed())
         for old in self._offered.iterdir():  # Copies for other addons, from the last time.
             old.unlink(missing_ok=True)
+
+    def _released(self, files: Iterable[str]) -> None:
+        """Entries with these pictures and sounds were deleted."""
+        files = list(files)
+        self.images.released(files)
+        self.sounds.released(files)
+
+    @property
+    def job_handlers(self) -> Mapping[str, JobHandler]:
+        return self.sound_desk.job_handlers
 
     @property
     def _offered(self) -> Path:
@@ -89,6 +110,7 @@ class NotesAddon(Addon):
             Route("POST", "picture", upload=self.receive),
             Route("POST", "bring-pictures", self.bring_pictures),
             Route("GET", "picture/{id}", self.picture),
+            *self.sound_desk.routes,
         )
 
     def close(self) -> None:
@@ -132,9 +154,14 @@ class NotesAddon(Addon):
         return self._opened(self.notes.save(call.data))
 
     def _opened(self, note: dict[str, Any]) -> Reply:
-        """A note and what its pictures are called. A picture that is missing is not on the list."""
-        found = [self.images.find(image) for image in sorted(shown_in(note["body"]))[:MAX_SHOWN]]
-        return {"note": {**note, "pictures": [self._shown(image) for image in found if image]}}
+        """A note and what its pictures and sounds are called. One that is missing is not on the list."""
+        images = [self.images.find(image) for image in sorted(self.images.shown_in(note["body"]))[:MAX_SHOWN]]
+        sounds = [self.sounds.find(sound) for sound in sorted(self.sounds.shown_in(note["body"]))[:MAX_SHOWN]]
+        about = {
+            "pictures": [self._shown(image) for image in images if image],
+            "sounds": [self.sound_desk.shown(sound) for sound in sounds if sound],
+        }
+        return {"note": {**note, **about}}
 
     def remove(self, call: Call) -> Reply:
         ids = call.data.get("ids")
@@ -162,9 +189,11 @@ class NotesAddon(Addon):
         clips = []
         for clip in self.clips.public():
             image = self.images.find(clip["image"]) if clip["image"] else None
-            if clip["image"] and image is None:
+            sound = self.sounds.find(clip["sound"]) if clip["sound"] else None
+            if (clip["image"] and image is None) or (clip["sound"] and sound is None):
                 continue
-            clips.append({**clip, "image": image and self._shown(image)})
+            about = {"image": image and self._shown(image), "sound": sound and self.sound_desk.shown(sound)}
+            clips.append({**clip, **about})
         return {"clips": clips, "keep": self.context.settings.get("keep")}
 
     def share(self, call: Call) -> Reply:
@@ -224,7 +253,7 @@ class NotesAddon(Addon):
     # --- Other addons ---
 
     def find_files(self, search: str, kinds: Sequence[str], start: int, limit: int) -> FilePage:
-        """Notes first, then the pictures."""
+        """Notes first, then the pictures and the sounds."""
         items: list[dict[str, Any]] = []
         total = 0
         if "text" in kinds:
@@ -241,6 +270,13 @@ class NotesAddon(Addon):
                 for image in images
             ]  # fmt: skip
             total += count
+        if "audio" in kinds:
+            sounds, count = self.sounds.search(search, max(0, start - total), limit - len(items))
+            items += [
+                {"id": f"{SOUND}{sound.id}", "name": sound.file_name, "kind": "audio", "size": sound.size, "thumb": ""}
+                for sound in sounds
+            ]  # fmt: skip
+            total += count
         return FilePage(items, total)
 
     def locate_file(self, item_id: str) -> OfferedFile | None:
@@ -248,6 +284,9 @@ class NotesAddon(Addon):
         if item_id.startswith(_PICTURE):
             image = self.images.find(item_id.removeprefix(_PICTURE))
             return OfferedFile(self.images.file(image), image.file_name) if image else None
+        if item_id.startswith(SOUND):
+            sound = self.sounds.find(item_id.removeprefix(SOUND))
+            return OfferedFile(self.sounds.file(sound), sound.file_name) if sound else None
         if not item_id.isascii() or not item_id.isdigit() or len(item_id) > 15:
             return None
         try:
@@ -258,7 +297,7 @@ class NotesAddon(Addon):
         if not path.is_file():
             for old in self._offered.glob(f"{note['id']}-*.md"):
                 old.unlink(missing_ok=True)
-            write_private(path, without_pictures(note["body"]).encode())
+            write_private(path, without_files(note["body"]).encode())
         return OfferedFile(path, _file_name(note["title"] or line(note["body"][:200], 60)))
 
 

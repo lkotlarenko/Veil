@@ -71,7 +71,7 @@ export function dismissTop() {
 
 /** Close all dialogs, for example because the page changes. */
 export function closeAll() {
-  for (const element of [...open].reverse()) if (!element.dataset.locked) element.close();
+  for (const element of [...open].reverse()) if (!('locked' in element.dataset)) element.close();
 }
 
 /**

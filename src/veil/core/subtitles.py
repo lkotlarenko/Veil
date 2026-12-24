@@ -12,7 +12,7 @@ import html
 import os
 import re
 import unicodedata
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from itertools import islice
 from pathlib import Path, PurePath
@@ -20,6 +20,7 @@ from typing import Any
 
 from veil.core.errors import Problem
 from veil.core.inputs import InputFiles
+from veil.core.letters import is_dense
 from veil.core.media_types import SUBTITLES
 from veil.security.paths import open_regular, resolve_inside
 
@@ -31,6 +32,7 @@ MAX_TIME = 100 * 3600 * 1000
 MAX_TRACKS = 50
 MAX_NEIGHBOURS = 200_000  # Files in one folder that are looked at.
 MAX_LABEL = 60
+LINE = 42  # Letters that can be read in a line at once, and half as many signs of Japanese or Chinese.
 
 _TIME = r"(?:(\d{1,3}):)?(\d{1,2}):(\d{1,2})[.,:](\d{1,3})"
 _TIMES = re.compile(rf"^[ \t]*{_TIME}[ \t]*-->[ \t]*{_TIME}(?![\d:])(.{{0,200}})")
@@ -146,6 +148,68 @@ def parse(data: bytes, ending: str) -> list[Cue]:
     if not cues:
         raise Problem("Veil found no subtitles in this file.")
     return sorted(cues, key=lambda cue: cue.start)
+
+
+# --- Writing ---
+
+
+def split_text(cue: Cue) -> list[Cue]:
+    """Return a long text as several ones, each with up to two lines. Each gets time for its share of the letters."""
+    dense = sum(map(is_dense, cue.text)) * 2 > len(cue.text)
+    line = LINE // 2 if dense else LINE
+    pieces, rest = [], " ".join(cue.text.split())
+    while rest:
+        piece = rest if len(rest) <= 2 * line else rest[: _break(rest, line, 2 * line, dense)]
+        pieces.append(piece.strip())
+        rest = rest[len(piece) :].strip()
+    whole, before, found = sum(map(len, pieces)) or 1, 0, []
+    for piece in pieces:
+        start = cue.start + (cue.end - cue.start) * before // whole
+        before += len(piece)
+        end = cue.start + (cue.end - cue.start) * before // whole
+        if len(piece) > line:
+            middle = _break(piece, max(1, len(piece) - line), min(line, len(piece) * 2 // 3), dense)
+            piece = f"{piece[:middle].strip()}\n{piece[middle:].strip()}"
+        if end > start:
+            found.append(Cue(start, end, piece, cue.top))
+    return found
+
+
+def _break(text: str, first: int, last: int, dense: bool) -> int:
+    """Return where a line can end, between two places: best after a sentence, otherwise between two words."""
+    for signs in (".!?。！？", ",;:、，"):
+        for at in range(last, first - 1, -1):
+            if text[at - 1] in signs and (dense or text[at : at + 1] in ("", " ")):
+                return at
+    return next((at for at in range(last, 0, -1) if text[at : at + 1] == " "), last)
+
+
+def _stamp(time: int, sign: str) -> str:
+    return f"{time // 3600000:02}:{time // 60000 % 60:02}:{time // 1000 % 60:02}{sign}{time % 1000:03}"
+
+
+def _without_codes(text: str, web: bool) -> str:
+    """Take away what a player could understand as a code. SubRip has no other way to write such signs."""
+    while (less := _SRT_CODES.sub("", text) if web else html.unescape(_TAG.sub("", _SRT_CODES.sub("", text)))) != text:  # fmt: skip
+        text = less
+    return text
+
+
+def write(cues: Iterable[Cue], ending: str) -> str:
+    """Return subtitles as WebVTT or SubRip. ``parse`` finds the same times and texts in it."""
+    web = ending == ".vtt"
+    if not web and ending != ".srt":
+        raise ValueError("Veil writes WebVTT and SubRip.")
+    blocks: list[str] = []
+    for cue in cues:
+        text = _plain(_without_codes(_plain(cue.text), web).replace("-->", "→"))
+        text = html.escape(text, quote=False) if web else text
+        if text and 0 <= cue.start < cue.end <= MAX_TIME:
+            times = " --> ".join(_stamp(time, "." if web else ",") for time in (cue.start, cue.end))
+            blocks.append(f"{len(blocks) + 1}\n{times}{' line:0' if web and cue.top else ''}\n{text}\n")
+        if len(blocks) > MAX_CUES:
+            raise Problem("There are too many subtitles.")
+    return ("WEBVTT\n\n" if web else "") + "\n".join(blocks)
 
 
 def neighbours(video: Path, root: Path) -> dict[str, tuple[Path, str]]:

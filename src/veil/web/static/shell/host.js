@@ -8,7 +8,7 @@ import { fileField, pickOne } from '../components/file-picker.js';
 import { fileTool } from '../components/file-tool.js';
 import { folderField } from '../components/folder-field.js';
 import { hostKit } from '../components/host-kit.js';
-import { downloadJob } from '../components/job-card.js';
+import { downloadJob, stopJob } from '../components/job-card.js';
 import { keepJob } from '../components/keep-job.js';
 import { manyField } from '../components/many-field.js';
 import { setupCard } from '../components/programs.js';
@@ -16,6 +16,7 @@ import { resultCard } from '../components/result-card.js';
 import { chooseReceiver, placesFor, receivers } from '../components/send-to.js';
 import { shareFile } from '../components/share-file.js';
 import { chooseSharedFolder } from '../components/shared-folder.js';
+import { askSpeech } from '../components/speech-dialog.js';
 import { createSubtitles } from '../components/subtitles.js';
 import { definePrompts } from '../input/prompts.js';
 import { api, apiBytes, apiPicture, upload } from '../kit/api.js';
@@ -165,7 +166,7 @@ export function createHost(addon, root, shell) {
     /** Say what the buttons of a gamepad do while the focus is inside an element. @param {HTMLElement} element @param {[string[], string][]} set */
     showPrompts: (element, set) => { const id = `${addon.id}-${prompts += 1}`; definePrompts(id, set); element.dataset.prompts = id; },
     ...hostKit,
-    settingsForm, downloadJob, folderField, fileField, manyField, createSubtitles, movingPreview,
+    settingsForm, downloadJob, stopJob, folderField, fileField, manyField, createSubtitles, movingPreview, askSpeech,
     /** Follow a task that makes files. A finished file can be opened in another addon. @type {typeof resultCard} */
     resultCard: (job, options) => resultCard(job, { use: next, ...options }),
     /** The whole page of a tool that makes new files from chosen ones. @param {import('../components/file-tool.js').FileTool} tool @returns {Page} */

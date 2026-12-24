@@ -539,6 +539,17 @@ def test_the_page_of_veil_may_only_show_its_own_frames(server: Browser) -> None:
     assert server.get("/").headers["X-Frame-Options"] == "DENY"
 
 
+def test_only_the_page_of_veil_may_ask_for_the_microphone(shop: Repository, veil: Application, server: Browser) -> None:  # fmt: skip
+    """A frame has an origin of its own, so “self” does not mean it. Its own answers say no as well."""
+    install(veil)
+    frame = veil.addons.addons["x-hello"].frame
+    assert frame is not None
+    own = server.get("/").headers["Permissions-Policy"]
+    assert "microphone=(self)" in own and "camera=()" in own and "geolocation=()" in own
+    for path in (f"/guests/{frame.token}/", f"/guests/{frame.token}/addon/index.js", "/kit/dom.js", "/guest/frame.html", "/addons/notes/index.js", "/api/health", "/nothing"):  # fmt: skip
+        assert "microphone=()" in server.get(path).headers["Permissions-Policy"], path
+
+
 # --- Services ---
 
 

@@ -10,8 +10,8 @@ import time
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from veil.addons.notes.images import ImageStore
-from veil.addons.notes.texts import excerpt, line, searchable, tidy, without_pictures
+from veil.addons.notes.attached import AttachedStore
+from veil.addons.notes.texts import excerpt, line, searchable, tidy, without_files
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 
@@ -34,9 +34,9 @@ PAGE = 60
 class NoteStore:
     """All methods may be called by any thread."""
 
-    def __init__(self, database: Database, changed: Callable[[], None], images: ImageStore) -> None:
+    def __init__(self, database: Database, changed: Callable[[], None], attached: Sequence[AttachedStore]) -> None:  # fmt: skip
         self._database = database
-        self._images = images
+        self._attached = attached  # Pictures and sounds.
         self._changed = changed
         self._lock = threading.RLock()
 
@@ -112,7 +112,7 @@ class NoteStore:
             values = (
                 new["title"], new["body"], new["folder"], json.dumps(new["tags"], ensure_ascii=False), new["pinned"], old["created"],
                 now if written else old["changed"], old["version"] + 1,
-                searchable(new["title"], without_pictures(new["body"]), new["folder"], *new["tags"]),
+                searchable(new["title"], without_files(new["body"]), new["folder"], *new["tags"]),
             )  # fmt: skip
             if note_id is None:
                 rows = self._database.read(
@@ -127,7 +127,8 @@ class NoteStore:
                     " version = ?, words = ? WHERE id = ?",
                     *values, note_id,
                 )  # fmt: skip
-            self._images.note_saved(note_id, new["body"])
+            for store in self._attached:
+                store.note_saved(note_id, new["body"])
         self._changed()
         return self.get(note_id)
 
@@ -143,10 +144,10 @@ class NoteStore:
         with self._database.transaction():
             for note_id in ids:
                 if isinstance(note_id, int) and not isinstance(note_id, bool):
-                    rows = self._database.read("SELECT image FROM notes_shown WHERE note = ?", note_id)
-                    gone += [row["image"] for row in rows]
+                    gone += [name for store in self._attached for name in store.of_note(note_id)]
                     self._database.write("DELETE FROM notes_notes WHERE id = ?", note_id)
-        self._images.released(gone)
+        for store in self._attached:
+            store.released(gone)
         self._changed()
 
 

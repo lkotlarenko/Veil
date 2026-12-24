@@ -36,7 +36,7 @@ from veil.web.exchange import (
     remote_response,
     stream_response,
 )
-from veil.web.pages import frame_response, page_response
+from veil.web.pages import NOTHING_ALLOWED, frame_response, page_response
 
 if TYPE_CHECKING:
     from veil.app import Application
@@ -56,7 +56,7 @@ PROTECTION = {
     "referrer-policy": "no-referrer",
     "cross-origin-opener-policy": "same-origin",
     "cross-origin-resource-policy": "same-origin",
-    "permissions-policy": "camera=(), microphone=(), geolocation=(), usb=(), fullscreen=(self)",
+    "permissions-policy": NOTHING_ALLOWED,
 }
 
 

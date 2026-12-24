@@ -31,6 +31,10 @@ PAGE_POLICY = (
     "media-src 'self' blob:; connect-src 'self' blob:; manifest-src 'self'; base-uri 'none'; "
     "form-action 'self'; frame-ancestors 'none'; frame-src 'self'; object-src 'none'"
 )
+NOTHING_ALLOWED = "camera=(), microphone=(), geolocation=(), usb=(), fullscreen=(self)"
+# Only Veil's own page may ask for the microphone, for recordings in Notes. Pages of addons by others are frames without
+# this right: they come from an origin of their own, nobody passes it on to them, and their own answer forbids it.
+PAGE_ALLOWED = NOTHING_ALLOWED.replace("microphone=()", "microphone=(self)")
 # What the page of an addon may use of Veil's own files.
 SHARED_FOLDERS = ("components", "guest", "input", "kit")
 SHARED_FILES = ("base.css", "tokens.css")
@@ -97,4 +101,6 @@ def page_response(path: str, query: str, addons: Mapping[str, Path]) -> Response
     headers = {"cache-control": "public, max-age=31536000, immutable" if versioned else "no-cache"}
     if is_page:
         headers["content-security-policy"] = PAGE_POLICY
+    if folder is STATIC and relative == "index.html":
+        headers["permissions-policy"] = PAGE_ALLOWED
     return Response(body, headers=headers, media_type=content_type)

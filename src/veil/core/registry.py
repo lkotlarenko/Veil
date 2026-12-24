@@ -26,6 +26,7 @@ from veil.core.picker import FolderPicker
 from veil.core.services.registry import Services
 from veil.core.settings import Setting, Settings
 from veil.core.shared import SharedFolders
+from veil.core.transcription import Transcriber
 from veil.security.outbound import OutboundClient
 from veil.security.secrets import SecretStore
 
@@ -48,6 +49,7 @@ class AddonRegistry:
         self.inputs = InputFiles(jobs.folder.parent / "uploads")
         self.inputs.find_result = self._find_result
         self.learning = Learning()
+        self.transcriber = Transcriber(binaries)
         # Called after an addon appeared or disappeared, and before the old one ends.
         self.on_change: Callable[[], None] = lambda: None
         self._jobs = jobs
@@ -60,7 +62,7 @@ class AddonRegistry:
             database, secrets, SWITCHES, [Setting(addon.id, "switch", addon.name, default=True) for addon in addons]
         )  # fmt: skip
         self._make: Callable[[type[Addon]], AddonContext] = lambda addon: AddonContext(
-            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications
+            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications, self.transcriber
         )  # fmt: skip
         for addon in addons:
             if self._switches.get(addon.id):

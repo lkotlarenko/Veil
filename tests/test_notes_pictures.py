@@ -16,7 +16,7 @@ from PIL import ExifTags, Image
 
 from tests.animations import DELAYS, difference, drawn, gif, gif_frame, moving, pictures_in
 from tests.helpers import Browser
-from veil.addons.notes import images
+from veil.addons.notes import attached, images
 from veil.addons.notes.addon import NotesAddon
 from veil.app import Application
 from veil.core.contract import Addon
@@ -310,19 +310,19 @@ def test_a_picture_that_was_taken_out_waits_a_day(desk: Desk) -> None:
     image = desk.add()
     note = desk.note(f"Look: {shown(image)}")
     note = desk.note("Look:", id=note["id"], version=note["version"])
-    desk.later(images.GRACE - 60)
+    desk.later(attached.GRACE - 60)
     assert desk.there() == {image["id"]}
     note = desk.note(shown(image), id=note["id"], version=note["version"])
-    desk.later(images.GRACE + 60)
+    desk.later(attached.GRACE + 60)
     assert desk.there() == {image["id"]}, "it is shown again"
     desk.note("", id=note["id"], version=note["version"])
-    desk.later(images.GRACE + 60)
+    desk.later(attached.GRACE + 60)
     assert desk.there() == set()
 
 
 def test_a_picture_that_never_got_a_note_is_deleted(desk: Desk) -> None:
     desk.add()
-    desk.later(images.GRACE - 60)
+    desk.later(attached.GRACE - 60)
     assert len(desk.there()) == 1
     desk.later(120)
     assert desk.there() == set()

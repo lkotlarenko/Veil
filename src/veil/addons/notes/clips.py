@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Short texts and pictures that every device sees at once. They disappear by themselves, unless somebody pins them."""
+"""Short texts, pictures and sounds that every device sees at once. They disappear by themselves, unless somebody pins them."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ class ClipStore:
         changed: Callable[[], None],
         released: Callable[[Iterable[str]], None],
     ) -> None:
-        """``released`` learns which pictures belonged to deleted entries."""
+        """``released`` learns which pictures and sounds belonged to deleted entries."""
         self._database = database
         self._keep = keep
         self._changed = changed
@@ -48,7 +48,7 @@ class ClipStore:
         with self._lock:
             self._forget_old()
             rows = self._database.read(
-                "SELECT id, text, image, pinned, created, expires FROM notes_clips ORDER BY pinned DESC, created DESC"
+                "SELECT id, text, image, sound, pinned, created, expires FROM notes_clips ORDER BY pinned DESC, created DESC"
             )
             return [{**dict(row), "pinned": bool(row["pinned"])} for row in rows]
 
@@ -69,18 +69,21 @@ class ClipStore:
         text = tidy(text, MAX_CLIP).strip("\n")
         if not text.strip():
             raise Problem("There is no text yet.")
-        self._add(text, "")
+        self._add(text)
 
     def add_image(self, image: str) -> None:
-        self._add("", image)
+        self._add(image=image)
 
-    def _add(self, text: str, image: str) -> None:
+    def add_sound(self, sound: str) -> None:
+        self._add(sound=sound)
+
+    def _add(self, text: str = "", image: str = "", sound: str = "") -> None:
         gone: list[str] = []
         with self._lock, self._database.transaction():
             (created,) = self._database.next_times("notes_clips")
             if not self._database.write(
-                "UPDATE notes_clips SET created = ?, expires = CASE WHEN pinned THEN NULL ELSE ? END WHERE text = ? AND image = ?",
-                created, self._expiry(), text, image,
+                "UPDATE notes_clips SET created = ?, expires = CASE WHEN pinned THEN NULL ELSE ? END WHERE text = ? AND image = ? AND sound = ?",
+                created, self._expiry(), text, image, sound,
             ):  # fmt: skip
                 full = self._database.read("SELECT COUNT(*) AS n FROM notes_clips")[0]["n"] >= MAX_CLIPS
                 if full and not (
@@ -92,17 +95,17 @@ class ClipStore:
                         f"All {MAX_CLIPS} places are pinned. Delete or unpin some of them first.", status=507
                     )
                 self._database.write(
-                    "INSERT INTO notes_clips (text, image, pinned, created, expires) VALUES (?, ?, 0, ?, ?)",
-                    text, image, created, self._expiry(),
+                    "INSERT INTO notes_clips (text, image, sound, pinned, created, expires) VALUES (?, ?, ?, 0, ?, ?)",
+                    text, image, sound, created, self._expiry(),
                 )  # fmt: skip
         self._released(gone)
         self._schedule()
         self._changed()
 
     def _delete(self, which: str, *values: object) -> list[str]:
-        """Delete entries, and return the picture of each, or an empty text."""
-        rows = self._database.read(f"DELETE FROM notes_clips WHERE {which} RETURNING image", *values)  # noqa: S608 - fixed texts
-        return [row["image"] for row in rows]
+        """Delete entries, and return their pictures and sounds."""
+        rows = self._database.read(f"DELETE FROM notes_clips WHERE {which} RETURNING image, sound", *values)  # noqa: S608 - fixed texts
+        return [name for row in rows for name in (row["image"], row["sound"])]
 
     def pin(self, clip_id: int, pinned: bool) -> None:
         with self._lock:

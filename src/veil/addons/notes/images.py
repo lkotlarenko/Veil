@@ -3,9 +3,7 @@
 """Pictures in notes and in shared texts.
 
 Nothing that a browser sends is kept as it is. A separate process reads every picture and writes it again, so that only
-the picture itself is left. A note names a picture by its id: ``![Name](image:0123…)``. A picture that nothing shows any
-more is deleted: at once if its last note or shared text was deleted, and after a day if somebody took it out of a note,
-because they may put it back.
+the picture itself is left. How long a picture stays is in ``attached.py``.
 
 Pictures that move keep moving. They have a helper of their own, so that nobody waits for them with an ordinary picture.
 """
@@ -13,18 +11,15 @@ Pictures that move keep moving. They have a helper of their own, so that nobody 
 from __future__ import annotations
 
 import json
-import re
 import secrets
 import shutil
 import sqlite3
-import threading
 import time
-from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from veil.addons.notes.texts import line
+from veil.addons.notes.attached import AttachedStore, clean_name
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.filing import has_room
@@ -55,13 +50,9 @@ MOVING_POINTS = 60_000_000
 MOVING_SOURCE = 600_000_000  # And the frames that have to be read for it.
 MOVING_TIME = 45.0  # Seconds for one attempt.
 _FORMS = {"gif": "gif", "webp": "webp", "png": "apng", "avif": "webp"}
-GRACE = 86400.0
-_ID = re.compile(r"[0-9a-f]{32}")
-_SHOWN = re.compile(r"\]\(image:([0-9a-f]{32})\)")
 _PROBLEMS = {b"?moving": "This moving picture could not be read. It may be damaged."}
 _TOO_MUCH = "This moving picture is too large for Notes. Make it smaller first, or pass it on with Drop."
 _COLUMNS = "id, name, ending, size, width, height, moving"
-_USED = "(EXISTS (SELECT 1 FROM notes_shown WHERE image = notes_images.id) OR EXISTS (SELECT 1 FROM notes_clips WHERE image = notes_images.id))"
 
 
 @dataclass(frozen=True)
@@ -83,26 +74,18 @@ def _image(row: sqlite3.Row) -> Image:
     return Image(**{**dict(row), "moving": bool(row["moving"])})
 
 
-def shown_in(body: str) -> set[str]:
-    """The ids of all pictures that a note shows."""
-    return set(_SHOWN.findall(body))
+class ImageStore(AttachedStore):
+    """Each picture has two files: in full size and small."""
 
-
-class ImageStore:
-    """All methods may be called by any thread. Each picture has a folder of its own with two files."""
+    word = "image"
+    table = "notes_images"
+    links = "notes_shown"
+    missing = "This picture no longer exists."
 
     def __init__(self, database: Database, folder: Path, workers: WorkerPool, animated: AnimatedPictures) -> None:  # fmt: skip
-        self._database = database
-        self._folder = private_folder(folder)
+        super().__init__(database, folder)
         self._workers = workers
         self._animated = animated
-        self._lock = threading.RLock()
-        self.tidy()
-        known = {row["id"] for row in database.read("SELECT id FROM notes_images")}
-        for entry in self._folder.iterdir():  # What an interrupted change left behind.
-            ours = _ID.fullmatch(entry.name) or entry.name.startswith("new-")
-            if entry.name not in known and ours and not entry.is_symlink():
-                shutil.rmtree(entry, ignore_errors=True)
 
     # --- Reading ---
 
@@ -116,20 +99,17 @@ class ImageStore:
     def get(self, image_id: str) -> Image:
         image = self.find(image_id)
         if image is None:
-            raise Problem("This picture no longer exists.", status=404, code="gone")
+            raise Problem(self.missing, status=404, code="gone")
         return image
 
     def file(self, image: Image, small: bool = False) -> Path:
-        path = self._folder / image.id / ("small.webp" if small else f"full{image.ending}")
-        if not path.is_file():
-            raise Problem("This picture no longer exists.", status=404, code="gone")
-        return path
+        return self._path(image.id, "small.webp" if small else f"full{image.ending}")
 
     def search(self, search: str, start: int, limit: int) -> tuple[list[Image], int]:
         """The newest first. Only pictures that a note or a shared text shows."""
         words = search.casefold().split()[:10]
         rows = self._database.read(
-            f"SELECT {_COLUMNS} FROM notes_images WHERE {_USED} ORDER BY created DESC, id"  # noqa: S608 - fixed text
+            f"SELECT {_COLUMNS} FROM notes_images WHERE {self._used} ORDER BY created DESC, id"  # noqa: S608 - fixed text
         )
         found = [_image(row) for row in rows if all(word in row["name"].casefold() for word in words)]
         return found[start : start + limit], len(found)
@@ -140,10 +120,8 @@ class ImageStore:
         """Keep a new version of a picture. Until something shows it, it is loose."""
         with self._lock:
             self.tidy()
-            used = self._database.read(
-                "SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS size FROM notes_images"
-            )[0]
-            if used["n"] >= MAX_IMAGES or used["size"] >= MAX_ALL:
+            count, size = self._used_room()
+            if count >= MAX_IMAGES or size >= MAX_ALL:
                 raise Problem(
                     "There is no more room for pictures in Notes. Delete some of them first.", status=507
                 )
@@ -163,7 +141,15 @@ class ImageStore:
             )
             width, height = int(found["width"]), int(found["height"])
             now = time.time()
-            image = Image(image_id, _name(name), f".{form}", size, width, height, moving is not None)
+            image = Image(
+                image_id,
+                clean_name(name, EXTENSIONS, "Picture"),
+                f".{form}",
+                size,
+                width,
+                height,
+                moving is not None,
+            )
             self._database.write(
                 "INSERT INTO notes_images (id, name, ending, size, width, height, created, loose, moving) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 image.id, image.name, image.ending, size, width, height, now, now, image.moving,
@@ -214,51 +200,3 @@ class ImageStore:
             "details": False,
         }
         return ask_for_picture(self._workers, task, problems=_PROBLEMS)
-
-    # --- What is shown ---
-
-    def note_saved(self, note: int, body: str) -> None:
-        """Remember what a note shows. Call this inside of the transaction that saves it."""
-        now = shown_in(body)
-        before = {
-            row["image"] for row in self._database.read("SELECT image FROM notes_shown WHERE note = ?", note)
-        }
-        for image in now - before:
-            if self.find(image):
-                self._database.write("INSERT INTO notes_shown (note, image) VALUES (?, ?)", note, image)
-        for image in before - now:
-            self._database.write("DELETE FROM notes_shown WHERE note = ? AND image = ?", note, image)
-        if now != before:
-            self._mark_loose()
-
-    def _mark_loose(self) -> None:
-        self._database.write(f"UPDATE notes_images SET loose = NULL WHERE loose IS NOT NULL AND {_USED}")  # noqa: S608 - fixed text
-        self._database.write(
-            f"UPDATE notes_images SET loose = ? WHERE loose IS NULL AND NOT {_USED}",  # noqa: S608 - fixed text
-            time.time(),
-        )
-
-    def released(self, images: Iterable[str]) -> None:
-        """Something that showed these pictures was deleted. Delete those that nothing else shows."""
-        for image in set(images) - {""}:
-            self._delete(image)
-
-    def tidy(self) -> None:
-        """Delete what nothing has shown for a day."""
-        self._mark_loose()
-        for row in self._database.read("SELECT id FROM notes_images WHERE loose < ?", time.time() - GRACE):
-            self._delete(row["id"])
-
-    def _delete(self, image: str) -> None:
-        with self._lock:
-            if self._database.write(f"DELETE FROM notes_images WHERE id = ? AND NOT {_USED}", image):  # noqa: S608 - fixed text
-                shutil.rmtree(self._folder / image, ignore_errors=True)
-
-
-def _name(name: str) -> str:
-    """A name without an ending and without signs that mean something in a note or in a folder."""
-    name = re.sub(r'[\\/:*?"<>|\x00-\x1f\[\]()`!]', " ", name)
-    stem, dot, ending = name.rpartition(".")
-    if dot and f".{ending.lower()}" in EXTENSIONS:
-        name = stem
-    return line(name, 80).strip(" .") or "Picture"

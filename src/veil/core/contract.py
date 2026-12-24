@@ -42,6 +42,8 @@ from veil.core.services.folder import ScopedFolder
 from veil.core.services.registry import Services
 from veil.core.settings import Setting, Settings
 from veil.core.shared import SharedFolders
+from veil.core.transcription import LIBRARY as SPEECH
+from veil.core.transcription import Transcriber
 from veil.security.files import private_folder
 from veil.security.outbound import OutboundClient
 from veil.security.secrets import SecretStore
@@ -199,8 +201,9 @@ class AddonContext:
     def __init__(self, addon: type[Addon], database: Database, secrets: SecretStore, jobs: JobEngine,
                  outbound: OutboundClient, picker: FolderPicker, shared: SharedFolders,
                  inputs: InputFiles, learning: Learning, binaries: Binaries, events: EventBus, storage: Path,
-                 services: Services, notifications: Notifications) -> None:  # fmt: skip
+                 services: Services, notifications: Notifications, transcriber: Transcriber) -> None:  # fmt: skip
         self._addon = addon
+        self._transcriber = transcriber
         self._sender = Sender(notifications, addon.id)
         self._events = events
         self._storage = storage / addon.id
@@ -330,6 +333,13 @@ class AddonContext:
         if LIBRARY not in self._addon.capabilities.required_binaries:
             raise ContractError(f"{self._addon.id} did not declare the program {LIBRARY}.")
         return TextReader(self._binaries)
+
+    @property
+    def transcriber(self) -> Transcriber:
+        """What writes down speech. ``Listening.write_down`` in core/media uses it for a file."""
+        if SPEECH not in self._addon.capabilities.required_binaries:
+            raise ContractError(f"{self._addon.id} did not declare the program {SPEECH}.")
+        return self._transcriber
 
     def run(self, job: Job | None, binary: Path, options: Sequence[str], values: Sequence[str] = (), *,
             timeout: float, watch: Callable[[bytes], None] | None = None,

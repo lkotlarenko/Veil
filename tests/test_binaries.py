@@ -20,7 +20,7 @@ from collections import namedtuple
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 
@@ -40,9 +40,9 @@ def script(version: str = "3.1", more: str = "") -> bytes:
     return f"#!/bin/sh\necho 'demo version {version} {more}'\n".encode()
 
 
-def tar_of(files: dict[str, bytes], link: str = "") -> bytes:
+def tar_of(files: dict[str, bytes], link: str = "", mode: Literal["w:xz", "w:gz"] = "w:xz") -> bytes:
     data = io.BytesIO()
-    with tarfile.open(fileobj=data, mode="w:xz") as tar:
+    with tarfile.open(fileobj=data, mode=mode) as tar:
         for name, content in files.items():
             info = tarfile.TarInfo(name)
             info.size, info.mode = len(content), 0o777
@@ -110,6 +110,12 @@ def test_a_program_is_fetched_checked_and_removed(
     assert str(tmp_path) not in str(shown)
     binaries.remove("demo")
     assert binaries.find("demo") is None and left(tmp_path) == []
+
+
+@posix_only
+def test_the_other_kind_of_archive_works_too(veil: Application, make: Make, tmp_path: Path) -> None:
+    assert install(veil, make(tar_of({"demo/bin/demo": script()}, mode="w:gz"))).state == SUCCEEDED
+    assert (tmp_path / "programs" / "demo" / "demo").read_bytes() == script()
 
 
 def flipped(data: bytes) -> bytes:

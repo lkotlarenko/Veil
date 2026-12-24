@@ -14,6 +14,7 @@ PARTS = (
     "veil.core.backup.copy_worker",
     "veil.core.community.sql_worker",
     "veil.core.media.picture_worker",
+    "veil.core.media.speech_worker",
     "veil.core.media.text_worker",
     "veil.core.media.animated_worker",
     "veil.addons.editor.edit_worker",

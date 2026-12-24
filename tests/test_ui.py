@@ -263,6 +263,20 @@ def test_a_new_login_continues_where_the_user_was(open_page: OpenPage, filled: A
     expect(page.locator(".tile")).to_have_count(1)
 
 
+def test_the_back_button_does_not_take_the_login_away(open_page: OpenPage, filled: Application) -> None:
+    page = open_page("#/gallery", expect="responded with a status of 4")
+    page.evaluate("location.hash = '#/booru'")
+    expect(page.get_by_role("heading", name="Booru Explorer", level=1)).to_be_visible()
+    filled.end_session(None)
+    page.evaluate("fetch('/api/addons').then(() => {})")
+    page.evaluate("location.hash = '#/gallery'")
+    login = page.get_by_role("dialog", name="Log in")
+    expect(login).to_be_visible()
+    page.evaluate("history.back()")
+    page.wait_for_timeout(300)
+    expect(login).to_be_visible()
+
+
 def test_the_menu_fits_into_a_low_window(open_page: OpenPage) -> None:
     page = open_page(viewport={"width": 1280, "height": 480})
     menu = page.get_by_role("navigation", name="Main")

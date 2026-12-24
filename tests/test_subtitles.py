@@ -4,8 +4,10 @@
 
 from __future__ import annotations
 
+import itertools
 import os
 import random
+import re
 import sys
 import time
 from pathlib import Path
@@ -17,7 +19,7 @@ from tests.helpers import Browser, wait_for
 from veil.app import Application
 from veil.core import subtitles
 from veil.core.errors import Problem
-from veil.core.subtitles import Cue, parse
+from veil.core.subtitles import Cue, parse, split_text, write
 
 SRT = "1\r\n00:00:01,000 --> 00:00:02,500\r\n<i>Hello</i> you\r\nand you\r\n\r\n2\r\n00:01:00,5 --> 00:01:01,000\r\n{\\an8}Up\r\n"
 VTT = """WEBVTT - title
@@ -95,6 +97,61 @@ def test_attacks_stay_text(attack: str, ending: str) -> None:
     assert time.perf_counter() - started < 1
     assert len(cues) == 1 and cues[0].text.startswith("ok") and len(cues[0].text) <= subtitles.MAX_TEXT
     assert all(letter == "\n" or letter.isprintable() or letter == "\u3000" for letter in cues[0].text)
+
+
+@pytest.mark.parametrize("ending", [".srt", ".vtt"])
+@pytest.mark.parametrize(
+    "attack",
+    [
+        *ATTACKS,
+        "a --> b",
+        "1\n\n2\n00:00:03,000 --> 00:00:09,000\nextra",
+        "WEBVTT",
+        "NOTE x",
+        "7",
+        "{\\an8}up",
+    ],
+)
+def test_what_is_written_has_no_other_meaning(attack: str, ending: str) -> None:
+    cues = [Cue(0, 900, f"ok {attack}"), Cue(3_723_004, 3_724_000, "last")]
+    text = write(cues, ending)
+    body = text.removeprefix("WEBVTT\n\n")
+    assert "\0" not in text and text.count(" --> ") == 2
+    if ending == ".vtt":
+        assert text.startswith("WEBVTT\n\n") and "<" not in body
+    else:
+        assert not re.search(r"</?[A-Za-z][^<>]{0,300}>|\{\\[^{}]{0,300}\}", body)
+    first, last = parse(text.encode(), ending)
+    assert (first.start, first.end) == (0, 900) and first.text.startswith("ok") and not first.top
+    assert last == Cue(3_723_004, 3_724_000, "last")
+
+
+def test_plain_text_survives_both_kinds() -> None:
+    cues = [
+        Cue(1000, 2500, "3 < 4 & I <3 you,\nJürgen"),
+        Cue(2500, 4000, "日本語です。"),
+        Cue(5000, 5001, "42"),
+    ]
+    assert parse(write(cues, ".vtt").encode(), ".vtt") == cues
+    assert parse(write(cues, ".srt").encode(), ".srt") == cues
+    assert write(cues[2:], ".srt") == "1\n00:00:05,000 --> 00:00:05,001\n42\n"
+    assert write([Cue(5, 5, "never"), Cue(-1, 5, "never"), Cue(1, 2, " \0 ")], ".srt") == ""
+
+
+def test_long_texts_become_several_short_ones() -> None:
+    text = "This is the first sentence, which is rather long for one line. " * 4
+    made = split_text(Cue(10_000, 30_000, text.strip()))
+    assert " ".join(cue.text for cue in made).replace("\n", " ") == text.strip()
+    assert len(made) > 2 and all(len(line) <= subtitles.LINE for cue in made for line in cue.text.split("\n"))
+    assert (made[0].start, made[-1].end) == (10_000, 30_000)
+    assert all(one.end == two.start for one, two in itertools.pairwise(made))
+    japanese = "今日は天気がいいですから、公園まで歩いて行きました。" * 6
+    parts = split_text(Cue(0, 9000, japanese))
+    assert "".join(cue.text for cue in parts).replace("\n", "") == japanese
+    assert all(len(line) <= subtitles.LINE // 2 for cue in parts for line in cue.text.split("\n"))
+    assert parts[0].text.endswith("。")
+    assert split_text(Cue(0, 1000, "Short.")) == [Cue(0, 1000, "Short.")]
+    assert "".join(cue.text for cue in split_text(Cue(0, 9000, "x" * 500))).replace("\n", "") == "x" * 500
 
 
 def test_noise_never_breaks_the_reader() -> None:
