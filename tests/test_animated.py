@@ -17,7 +17,8 @@ import time
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 from PIL import Image
@@ -40,6 +41,7 @@ from tests.animations import (
 from tests.files import picture
 from tests.helpers import wait_for
 from veil.core.errors import Problem
+from veil.core.jobs import Job, JobEngine, JobHandler
 from veil.core.media import animated, animated_files, frame_plan
 from veil.core.media.animated import MEMORY, SCRIPT, AnimatedPictures, Options
 from veil.core.media.animated_files import Unusable, scan
@@ -77,6 +79,11 @@ def write(engine: AnimatedPictures, source: Path | list[Path], plan: FramePlan, 
     return engine.write(
         None, source if isinstance(source, list) else [source], plan, Options(**options), folder
     )
+
+
+def a_job(folder: Path) -> Job:
+    engine = cast(JobEngine, SimpleNamespace(announce=lambda job: None))
+    return Job("a" * 32, "editor", "export", "Test", folder, JobHandler(run=lambda job, params: {}), engine)
 
 
 def only(*numbers: int) -> FramePlan:
@@ -466,6 +473,25 @@ def test_everything_together_is_limited_before_the_work() -> None:
     animated_files.check_size(1920, 1080, 700)
     with pytest.raises(Unusable, match="much"):
         animated_files.check_size(1920, 1080, 800)
+
+
+def test_veil_writes_the_gif_itself_if_the_program_left_out_a_frame(tmp_path: Path, work: Path) -> None:
+    class Forgetful:
+        ready = True
+
+        def draw(self, _job: Any, _reel: Path, target: Path, *_rest: Any, **_more: Any) -> None:
+            target.write_bytes(moving("GIF", drawn(9), list(DELAYS[:-1])))
+
+    path = put(tmp_path, moving("WEBP"))
+    engine = AnimatedPictures(cast(Any, Forgetful()))
+    try:
+        found = engine.look(path)
+        assert found
+        made = engine.write(a_job(work), [path], found.plan(), Options("gif"), work)
+        again = engine.look(made)
+        assert again and again.delays == found.delays and len(again.delays) == 10
+    finally:
+        engine.close()
 
 
 def test_a_result_without_all_frames_is_never_kept() -> None:

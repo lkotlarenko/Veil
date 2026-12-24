@@ -22,6 +22,7 @@ DESKTOP = {"viewport": {"width": 1280, "height": 800}}
 SMALL_PHONE = {"viewport": {"width": 320, "height": 640}, "has_touch": True, "is_mobile": True}
 COLOURS = ((230, 0, 0), (0, 160, 0), (0, 0, 230), (230, 200, 0), (180, 0, 180))
 # A browser that cannot take pictures apart, like Safari, or one with an address that is not safe.
+SHOTS = os.environ.get("SHOTS")  # A folder for pictures of the screens.
 NO_DECODER = "delete globalThis.ImageDecoder;"
 # Counts what a page waits for, so that nothing can hide.
 COUNT_TIMERS = """(() => {
@@ -340,6 +341,8 @@ def test_the_player_with_every_help_for_the_eyes(
     for item in page.locator(".player-row > *").all():
         box = item.bounding_box()
         assert box["x"] >= 0 and box["x"] + box["width"] <= 320, item.text_content()
+    if SHOTS:
+        page.screenshot(path=f"{SHOTS}/eyes-{'-'.join(map(str, prefs.values()))}.png")
 
 
 def test_still_pictures_can_become_webp(open_page: OpenPage) -> None:
@@ -352,9 +355,6 @@ def test_still_pictures_can_become_webp(open_page: OpenPage) -> None:
     expect(page.get_by_role("group", name="Longer side")).to_have_count(0)
     page.get_by_role("button", name="Convert", exact=True).click()
     expect(page.get_by_role("heading", name="Finished")).to_be_visible(timeout=20_000)
-
-
-SHOTS = os.environ.get("SHOTS")
 
 
 @pytest.mark.skipif(not SHOTS, reason="Only for looking at the screens")
