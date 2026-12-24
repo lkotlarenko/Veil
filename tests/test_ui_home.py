@@ -17,7 +17,7 @@ from tests.browser import (  # type: ignore[attr-defined]
     SlowAnswer,
     playwright,
 )
-from tests.helpers import Browser
+from tests.helpers import Browser, wait_for
 from tests.test_ui_screens import CHECK_STRUCTURE
 from veil.app import Application
 
@@ -131,7 +131,7 @@ def test_settings_change_every_device(open_page: OpenPage, filled: Application) 
     before = other.evaluate(corner)
     page.get_by_role("button", name="Very round").click()
     expect(page.get_by_role("button", name="Very round")).to_have_attribute("aria-pressed", "true")
-    other.wait_for_function(f"{corner} === '2rem'")
+    wait_for(lambda: other.evaluate(corner) == "2rem")
     page.get_by_role("group", name="Navigation at the side").get_by_role("button", name="Only icons").click()
     expect(other.locator(".rail")).to_have_css("width", "72px")
     expect(other.get_by_role("link", name="Gallery").first).to_have_attribute("title", "Gallery")
@@ -141,7 +141,7 @@ def test_settings_change_every_device(open_page: OpenPage, filled: Application) 
     page.get_by_role("button", name="Reset the homepage").click()
     page.get_by_role("button", name="Reset", exact=True).click()
     expect(other.get_by_role("heading", level=1)).to_have_text("What would you like to do?")
-    other.wait_for_function(f"{corner} === '{before}'")
+    wait_for(lambda: other.evaluate(corner) == before)
 
 
 def test_the_greeting_knows_the_time(open_page: OpenPage, filled: Application) -> None:

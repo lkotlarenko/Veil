@@ -144,7 +144,7 @@
     main { padding: calc(var(--space-4) + var(--safe-top)) min(var(--space-4), 4.5vw) calc(var(--bar) + var(--space-6) + var(--safe-bottom)); }
     main:has(> .guest) { padding: 0; }
     .guest { height: calc(100dvh - var(--bar) - var(--safe-bottom)); }
-    .rail, :root[data-rail="wide"] .rail { container-type: inline-size; overflow-x: auto; scrollbar-width: none; inset: auto 0 0; flex-direction: row; gap: 0; width: 100%; padding: var(--space-1) var(--space-2) calc(var(--space-1) + var(--safe-bottom)); border-inline-end: 0; border-top: var(--hairline) solid var(--line); }
+    .rail, :root:is([data-rail="wide"], [data-rail="icons"]) .rail { container-type: inline-size; overflow-x: auto; scrollbar-width: none; inset: auto 0 0; flex-direction: row; gap: 0; width: 100%; padding: var(--space-1) var(--space-2) calc(var(--space-1) + var(--safe-bottom)); border-inline-end: 0; border-top: var(--hairline) solid var(--line); }
     .rail-tools, .rail-end { display: contents; }
     .rail .desktop, .rail .nav-item[hidden] { display: none; }
     .rail .phone { display: flex; }
@@ -161,6 +161,6 @@
   }
 
   @media (max-width: 21rem) {
-    .rail, :root[data-rail="wide"] .rail { padding-inline: var(--space-1); }
+    .rail, :root:is([data-rail="wide"], [data-rail="icons"]) .rail { padding-inline: var(--space-1); }
   }
 }

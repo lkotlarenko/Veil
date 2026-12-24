@@ -72,6 +72,19 @@ def test_the_bar_of_a_phone_shows_what_fits(
     expect(bar.get_by_role("button", name="More")).to_have_attribute("aria-current", "true")
 
 
+@pytest.mark.parametrize("sidebar", ["names", "wide", "icons", "auto"])
+def test_a_phone_has_the_whole_bar_with_every_choice(
+    open_page: OpenPage, filled: Application, sidebar: str
+) -> None:
+    """The choice is about the side of large windows. It holds for all devices, so phones get it too."""
+    filled.home.change({"sidebar": sidebar})
+    page = open_page(viewport={"width": 390, "height": 740}, **TOUCH)
+    expect(page.get_by_role("button", name="More")).to_be_visible()
+    wait_for(lambda: page.evaluate(FITS) == [])
+    assert page.evaluate("document.querySelector('.rail').getBoundingClientRect().width") == 390
+    assert len(shown(page)) >= 2
+
+
 def test_the_bar_follows_the_window(open_page: OpenPage) -> None:
     page = open_page(viewport={"width": 740, "height": 360}, **TOUCH)
     expect(page.locator(".rail")).to_be_visible()

@@ -210,9 +210,9 @@ class Browser:
             }
         sent |= headers or {}
         connection = (
-            http.client.HTTPSConnection(self.host, self.port, timeout=10, context=self.tls)
+            http.client.HTTPSConnection(self.host, self.port, timeout=30, context=self.tls)
             if self.tls
-            else http.client.HTTPConnection(self.host, self.port, timeout=10)
+            else http.client.HTTPConnection(self.host, self.port, timeout=30)
         )
         with closing(connection):  # Also when Veil ends in the middle of a request.
             connection.request(
