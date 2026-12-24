@@ -68,6 +68,12 @@ def test_the_addons_of_veil_use_the_same_description(addon: Any) -> None:
         ({"settings_schema": [{"name": "c", "kind": "choice", "label": "C"}]}, "choices"),
         ({"settings_schema": [{"name": "k", "kind": "secret", "label": "K", "default": "x"}]}, "secret"),
         ({"settings_schema": [{"name": "t", "kind": "text", "label": "T"}] * 2}, "same name"),
+        ({"shortcuts": {}}, "list with up to"), ({"shortcuts": [{"title": "A", "path": f"a{n}"} for n in range(41)]}, "up to 40"),
+        ({"shortcuts": [{"title": "A", "path": "a"}] * 2}, "same place"), ({"shortcuts": [{"title": "A", "path": "a", "href": "b"}]}, "does not exist"),
+        ({"shortcuts": [{"title": "A", "path": "../notes"}]}, "a path consists"), ({"shortcuts": [{"title": "A", "path": "/settings"}]}, "a path consists"),
+        ({"shortcuts": [{"title": "A", "path": "a?b"}]}, "a path consists"), ({"shortcuts": [{"title": "A", "path": "javascript:alert(1)"}]}, "a path consists"),
+        ({"shortcuts": [{"title": "A", "path": "a", "icon": "<svg>"}]}, "name of an icon"), ({"shortcuts": [{"title": "x" * 41, "path": "a"}]}, "up to 40"),
+        ({"short_name": "x" * 15}, "up to 14"),
     ],
 )  # fmt: skip
 def test_mistakes_are_explained(changes: dict[str, Any], words: str) -> None:
