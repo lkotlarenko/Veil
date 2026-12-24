@@ -209,6 +209,7 @@ The bar above your page belongs to Veil. It names you and says that the addon is
 | `linked(text)` | A text for `fill` or `h` in which addresses can be opened |
 | `webAddress(text)` | The address if the text is one that begins with `http://` or `https://`, otherwise an empty text |
 | `copyText(text, message)` | Copies a text and says so. This only works while somebody presses a button |
+| `picturesIn(data)` | The pictures as a list of files, when somebody pastes or drops something. Give it `event.clipboardData` or `event.dataTransfer` |
 | `saveFile(name, content)` | Saves a text or a `Blob` as a file of this device, after Veil asked the user |
 | `shareFile({ name, kind, content })` | Lets the user save a file that your page made, put it into another addon, or open it there. `kind` has to fit the ending of `name`. Resolves to `true` if something was done with it |
 
@@ -532,4 +533,4 @@ if (host.has('shareFile')) actions.append(button({ label: 'Share', onClick: shar
 |---|---|---|
 | 1.0 | Veil 0.23.0 | The first version |
 | 1.1 | Veil 1.1.0 | `shareFile`, `store.all`, `has`, `sdk`, `live`, `createOrder`, `moveItem`, `markdown`, `setCheck`, `plainText`, `linked`, `webAddress`, `copyText`, `saveFile`, `endings` of files |
-| 1.2 | Veil 1.2.0 | `actions` of files, `top` of `markdown`, the icons `fingerprint-pattern`, `hash`, `layout-grid`, `list-ordered`, `regex` and `table` |
+| 1.2 | Veil 1.2.0 | `actions` of files, `top` of `markdown`, `picturesIn`, the icons `fingerprint-pattern`, `hash`, `layout-grid`, `list-ordered`, `regex` and `table` |

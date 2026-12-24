@@ -27,7 +27,7 @@ function question(service, given = {}) {
 
 const veil = Object.freeze({
   /** The version of the SDK. It grows with what Veil offers. The same as ``SDK`` in core/manifest.py. */
-  sdk: '1.1',
+  sdk: '1.2',
   /** Whether this Veil offers something, such as ``store.all``. @param {string} name */
   has: name => Boolean(String(name).split('.').reduce((/** @type {any} */ at, key) => (at && Object.hasOwn(at, key) ? at[key] : null), veil)),
   /** The values of the settings, also of secret ones. */

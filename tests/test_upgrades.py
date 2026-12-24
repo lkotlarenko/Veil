@@ -28,6 +28,9 @@ VERSIONS: dict[str, dict[str, int]] = {
                "tool/drop": 1, "tool/editor": 1, "tool/folio": 1, "tool/gallery": 3, "tool/kana": 1, "tool/math": 1},
     "1.0.0": {"community": 1, "jobs": 2, "secrets": 1, "settings": 1, "themes": 1, "tool/booru": 2, "tool/cards": 2,
                "tool/drop": 1, "tool/editor": 1, "tool/folio": 1, "tool/gallery": 3, "tool/kana": 1, "tool/math": 1},
+    "1.1.0": {"backup": 1, "community": 1, "jobs": 2, "navigation": 1, "secrets": 1, "services": 1, "settings": 1, "themes": 1,
+              "tool/booru": 2, "tool/cards": 2, "tool/drop": 2, "tool/editor": 1, "tool/folio": 1, "tool/gallery": 3, "tool/kana": 1,
+              "tool/math": 1, "tool/notes": 1, "tool/scan": 1},
 }  # fmt: skip
 # A step that was published once is never edited. A new step gets a new line here.
 PUBLISHED: dict[str, tuple[str, ...]] = {
@@ -37,10 +40,10 @@ PUBLISHED: dict[str, tuple[str, ...]] = {
     "tool/booru": ("f059dd35808af27d", "767c0ea9ec55ab21"), "tool/drop": ("1791c54fe10356ae", "eb34e7f5e64ba5f7"),
     "tool/folio": ("de4ca921d6371a38",), "tool/cards": ("63f60baa81757312", "ca1b3fdc5f0d9adb"),
     "tool/kana": ("47007ad28b79ce14",), "tool/math": ("ba7c52bf9be96602",), "tool/editor": ("e184e70a109352c7",),
-    # New in 1.1.0, like the second step of Drop. These may change until it is published.
     "services": ("489249855fe7df2c",), "backup": ("3089f9e230552bef",),
     "navigation": ("fd6be7cde3359142",), "tool/notes": ("82a390811acdb8a6", "57b511548fc863eb"), "tool/scan": ("8ce8c763776424b2",),
-    "tool/fetch": ("bd3408e349cb4c8e",),
+    # New in 1.2.0, like the second step of Notes. These may change until it is published.
+    "tool/fetch": ("bd3408e349cb4c8e",), "tool/text": ("5c5ed0585e5f155f",),
 }  # fmt: skip
 
 Steps = dict[str, Sequence[Migration]]

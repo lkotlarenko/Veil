@@ -22,6 +22,9 @@ import { taskPage } from './task-page.js';
  * @typedef {{ show: (path: string) => void | Promise<unknown>, receive?: (files: GivenFile[]) => void }} GuestPage
  */
 
+// A browser never lets a page in a locked frame copy a picture, so nothing here promises it.
+const { copyPicture: _unavailable, ...kit } = hostKit;
+
 /** @param {string} text */
 export const toBytes = text => Uint8Array.from(atob(text), letter => letter.charCodeAt(0));
 /** @param {Uint8Array} data */
@@ -37,10 +40,10 @@ export function createGuestHost(addon, root, ask) {
   /** @param {string} name @param {Record<string, unknown>} [given] */
   const service = async (name, given = {}) => (await ask('service', { service: name, given })).answer;
   const host = {
-    ...hostKit,
+    ...kit,
     addon, root,
     /** The version of the SDK. It grows with what Veil offers. The same as ``SDK`` in core/manifest.py. */
-    sdk: '1.1',
+    sdk: '1.2',
     /** Whether this Veil offers something, such as ``shareFile`` or ``store.all``. @param {string} name @returns {boolean} */
     has: name => Boolean(String(name).split('.').reduce((/** @type {any} */ at, key) => (at && Object.hasOwn(at, key) ? at[key] : null), host)),
 
