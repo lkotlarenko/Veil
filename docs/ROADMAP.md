@@ -23,7 +23,7 @@ the [changelog](../CHANGELOG.md).
 | M6.12 Polish and demo | 0.24.0 | A pass over every screen, controls for accessibility, and Veil's own pages as a demo on GitHub Pages | Done |
 | M7 Launch | 1.0.0 | Attack tests of every surface, performance, the whole chain of updates, cleaned-up code | Done |
 | 1.1 Paper, notes and safety | 1.1.0 | PDF, Notes, Scan, an own order for the bar, Services, Drop in the cloud, backups, an easier way to write addons | Done |
-| 1.2 Pictures, downloads and sound | 1.2.0 | Pictures in Notes, Fetch for downloads, sound in the Editor and a calmer Editor, many more tools in Text | In work |
+| 1.2 Pictures, downloads and sound | 1.2.0 | Pictures in Notes, Fetch for downloads, sound in the Editor and a calmer Editor, many more tools in Text | Done |
 | 1.3 Your own Veil | 1.3.0 | Addons by others that can do what built-in ones can, a studio for writing them, layouts for the homepage, a pointer for gamepads | Planned |
 
 ## What the principles mean for each milestone
@@ -143,12 +143,12 @@ program Deno rarely ends right after its start. Veil starts it again and notes h
 6. *Addons by others.* What the three tools needed becomes part of the guide for addons, and one command tests an addon.
 7. *Attacks, speed and documents*, as for 1.0.0.
 
-**1.2.0.** Starts when 1.1.0 is tagged:
+**1.2.0.** In this order:
 
 1. *Pictures in Notes.* Paste, drop or photograph them, in shared texts and in notes. They are read and written again before they are kept,
    go to other tools through the core, and disappear with their note.
 2. *Fetch.* Collects links from a text, looks up names and sizes, and downloads in a queue that survives a restart: several connections for one
-   file, a limit for the speed, checksums, and unpacking with the limits of `security/unpack.py`. Every request goes through `security/outbound.py`.
+   file, a limit for the speed, checksums, and unpacking with the limits of `core/unpacking.py`. Every request goes through `security/outbound.py`.
 3. *Editor.* Sound with a waveform, cutting, joining, cleaning, loudness and tags. Pictures, videos and sound share one calm layout: the work in
    the middle, and only the controls of the chosen task.
 4. *Text.* A tester for patterns, converters for data, checksums, passwords, tools for lines and saved chains of steps, with a search and favourites.

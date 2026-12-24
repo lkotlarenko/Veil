@@ -45,6 +45,8 @@ before stay where they are.
 
 - **On all your devices:** put in a text, a link or some code and press **Share**, or press **Paste and share**. It appears at once wherever Notes
   is open. **Copy** takes it over. **Pin** keeps it on top. Under **Delete by itself** you choose whether shared texts go after 1 hour or 24 hours.
+- **Pictures:** paste a screenshot with Ctrl+V, drop pictures, or press the button for a picture, in a note or in what you share. On a phone, it also takes a
+  photo. Press on a picture to see it large. There you can also copy it, save it, or use it in another tool.
 - **Your notes:** press **New note**. A note saves itself while you write. The buttons above the text make headings, bold words, lists and lists to tick off.
 - While you read, tick off what is done. The other devices see it at once.
 - Folders, tags and the search find a note again. **Save as a file** gives you a copy for other programs, and **Use in another tool** opens the note in Text,
@@ -63,12 +65,31 @@ before stay where they are.
 
 Black and white makes the smallest files. The photo stays in Veil with its page, so you can change everything later. Deleting the page deletes both.
 
+## Fetch: download many files
+
+1. Open **Fetch** and paste links, or any text with links in it. Press **Look up links**. Veil asks the servers for names and sizes.
+2. Choose the files and where they should go: a folder, Drop, or Fetch itself, from where you save them on any device.
+3. Press **Download**. You can close the page. The downloads go on, also after a restart of Veil.
+
+- **Pause**, **Go on** and **Speed** are above the list. **More** next to a file changes its order, its name and its own speed.
+- If the website shows a checksum (SHA-256 or MD5), paste it in the same line behind the link, or add it under **More**. Veil then tells whether the file is
+  exactly the right one.
+- **Unpack archives** also puts the files of a ZIP or TAR file into a folder next to it.
+- Fetch has no logins. It cannot load what a website only gives to its members, and it does not get around any protection.
+
 ## Text: clean a text
 
 Open **Text** and paste. Veil counts everything that cannot be seen and names each character with its
 code. **Show them in the text** marks the places, and **Clean the text** removes them. Emoji, accents and
-line breaks stay. The other tools there tidy up lines, change capital letters, find and replace, compare two
-texts, and read or write Base64, web addresses, HTML and JSON.
+line breaks stay.
+
+There are 16 more tools behind **All tools**, with a search. Pin the ones you use, and they stay above the text on all your devices. They tidy up and
+number lines, find and replace, compare, take links apart, count words, turn JSON, YAML, TOML and tables into each other, show Markdown and HTML, explain
+schedules, and make checksums, IDs and passwords.
+
+- **Recipes** do several steps with one press. Try one of the ready ones, or press **New recipe** and choose the steps.
+- **Patterns** are for people who know regular expressions. You see at once what one finds and what would take its place.
+- **Passwords** are made on your device and shown only there. Longer is better than more complicated, and a passphrase of six words is strong and easy to type.
 
 ## Cards: learn anything
 
@@ -125,7 +146,10 @@ own files never change. Results wait in the list, and in the Gallery if you chos
 - **Compressor:** choose how small, or type a size such as 10 MB. Veil says first about how large the result gets.
 - **Converter:** choose the format, for example JPG for HEIC photos of a phone, or MP3 for the sound of a video.
 - **Editor:** pictures can be cropped, straightened, coloured and marked, up to 100 at once. Videos can be cut, joined, reshaped, turned
-  and made faster or slower.
+  and made faster or slower. Sounds can be cut and joined, cleaned of noise and long silences, and made evenly loud.
+  - Press on the picture of the sound to choose a place, or drag to choose a part. Then split it, or delete the part.
+  - Under **Clean up**, choose what should go. **Listen with all changes** plays a few seconds as they will be.
+  - **Title and artist** are under **Export**, where you also choose the format.
 
 The tools for videos need the free program FFmpeg. Veil offers to set it up with one click.
 

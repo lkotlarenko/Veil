@@ -111,8 +111,10 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Files in one ZIP | 1000 files, 2 GiB each, 8 GiB together |
 | Saving to a Gallery folder | 1000 posts at once, 2 GiB each, 8 GiB together, 2 hours |
 | Compressor and Converter | 100 files and 12 hours for each task. A certain size can be 1 to 4,000 MB. Downloads are kept for 6 hours |
-| Editor | 100 pictures, or 100 parts of videos, at once. 12 hours for each export. Videos have up to 60 pictures per second |
-| Text | 2,000,000 characters or 8 MB. Patterns are stopped after 2 seconds, everything else after 8 |
+| Editor | 100 pictures, 100 parts of videos or 500 parts of sounds at once. 12 hours for each export. Videos have up to 60 pictures per second. A sound can be a day long |
+| Fetch | 2,000 files in the list, 500 links at once, 4 TB each. 1 to 6 files at the same time with 1 to 8 connections each. An archive can have 20,000 files and unpack to 200 GB |
+| Notes | 10,000 notes with 400,000 characters each, 100 shared texts. 5,000 pictures, 4 GB together, 60 MB each |
+| Text | 2,000,000 characters or 8 MB, and 400,000 for HTML. Patterns are stopped after 2 seconds, everything else after 8. 50 recipes with 20 steps each |
 | Video Downloader | 2 at a time, 8 GB and 6 hours each |
 | Uploads to Veil | 4 GiB each, 200 files and 8 GiB together. They are removed after a day |
 | Cards | 500,000 notes, 5,000 decks, 65,536 characters in a field. Pictures and sounds: 100 MB each, 2 GB together, or what you choose. A package can have 500,000 notes and 100,000 files, and unpack to 12 GB. An import ends after an hour |

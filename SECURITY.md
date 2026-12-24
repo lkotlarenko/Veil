@@ -74,6 +74,13 @@ Until a device trusts that certificate, its browser shows a warning.
 | A PDF that attacks the program that opens it | PDFs are only opened in a separate process with limited memory, time and size of files. Scripts in them never run |
 | A PDF that tells more than its pages | Everything that PDF makes is new and searched for hidden details. If one is left, there is no result |
 | A note or a shared text with hidden commands | It is only ever shown as text. Links lead to `http` and `https`, open in a new tab, and learn nothing about Veil |
+| A picture in Notes that is something else | A separate process without rights opens it, writes a new one, and only that is kept: a JPG, PNG or WebP with a random name. SVG, pages and files that are two things at once are refused or lose everything but the picture. A note names a picture by its number and can never load one from the web |
+| Links in Fetch that lead into your network | Every connection, also each part of a file and each redirect, goes to a public address only, on the usual ports 443 and 80. Your own network, this computer and the addresses of cloud services are refused each time. An encrypted address never leads to one without encryption |
+| Servers that lie to Fetch | Each part must be exactly the one that was asked for, of the same version and size. Otherwise the file starts again, or ends with a message. Names lose everything that could be a path or hide an ending. A file only gets its name when it is complete and its checksum fits, and it never replaces another one. The size, the disk and the number of attempts have limits |
+| Harmful archives in Fetch | Unpacking counts every byte while it is written. Paths that leave the folder, links, devices, double names, passwords, too many files and archives that grow without end are refused, and nothing of them stays. The right to be started as a program is not taken over |
+| Harmful edits of sounds | Like those of videos: only checked numbers and choices reach FFmpeg. The only words are title, artist and album, each as one line of plain text |
+| HTML and data that you paste into Text | HTML is read in a document in which nothing runs or loads. What comes out is written new from a short list of elements, with links to `http`, `https` and `mailto` only. The readers for JSON, YAML, TOML and tables have limits for size and depth, know no commands, and refuse what they do not support |
+| Passwords that somebody could guess | Text takes chance from the browser's source for secrets, never from the simple one, and every sign and word is equally likely. The strength is calculated from how the password was made |
 | A photo that attacks the program that opens it | A separate process without rights opens it and writes a new picture. The answer of the browser is treated the same way |
 | Sharing a place by accident | The Editor leaves out location, camera and date of pictures unless you switch that off, and always those of videos |
 | Harmful edits of videos | A page only sends numbers and choices from fixed lists, never words for FFmpeg. Veil checks each one and writes the filters itself. A video is named by a reference that Veil looks up again. At most 100 parts, and 12 hours for each export. Damaged or empty videos end with a message, and a stopped or failed export leaves nothing behind |
@@ -142,6 +149,8 @@ Until a device trusts that certificate, its browser shows a warning.
 - Other programs that run as you can change an installed Veil, like every program that is installed
   without an administrator.
 - Pictures and sounds of cards are not encrypted on the disk, like your other pictures.
+- Files that Fetch loads are not checked for viruses, and unpacking them does not make them safe. A checksum only tells that a file is the one that the
+  website means. An address without encryption can be changed on its way, so Fetch marks it.
 - Files in Drop are not checked for viruses and not encrypted, neither on the disk nor at a service. Only open what you expect.
 - Someone in your network, if you allow a service at home without encryption. They can read the files and the password on their way.
 - Sources see your IP address and what you search for. Veil is not a VPN.

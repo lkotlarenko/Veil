@@ -189,6 +189,10 @@ def test_data_that_never_ends_is_refused_quickly(call: Any) -> None:
 
 
 def test_results_and_tables_have_limits(call: Any) -> None:
+    for text in ("a." * 150 + "b = 1", "[" + "a." * 150 + "b]"):
+        assert "too many dots" in call(
+            "data", "m.convertData(a[0], a[1]).text.length", text, {"from": "toml", "to": "json"}
+        )
     for text in ("a," * 2000, '"a",' * 2000):
         assert "columns" in call("tables", "m.readRows(a[0], ',').length", text)
     for deep in (150, 300):

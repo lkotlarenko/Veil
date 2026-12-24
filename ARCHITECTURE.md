@@ -329,8 +329,9 @@ it copies the data before an update, and deletes it together with all data. An u
 
 ## Editor
 
-Pictures and videos have a page each, `ui/pictures.js` and `ui/film.js`. `ui/index.js` lets the user choose files and
-opens the right one. Only the open page is part of the document.
+Pictures, videos and sounds have a page each, `ui/pictures.js`, `ui/film.js` and `ui/sound.js`. `ui/index.js` lets the user choose files and
+opens the right one. Only the open page is part of the document. All three put their parts into the same frame, `ui/bench.js`: the way out and the file on
+the left, undo, redo, before and export on the right, the preview, and up to four sections of controls. `ui/sections.js` hides what is rarely needed.
 
 ### Pictures
 
@@ -382,6 +383,52 @@ makes two parts of one, and deleting a part cuts it out.
 The browser plays the original for the preview, and CSS shows the crop, turn and speed. If it cannot play the
 format, FFmpeg makes single pictures instead.
 
+### Sound
+
+| Part | Task |
+|---|---|
+| `sound_recipe.py` | What a page may ask for. Checks every number, and makes one line of plain text of each tag |
+| `sounds.py` | Plans the work and writes the filters: copy, or cut, join, clean, even out and compress |
+| `sound_desk.py` | The routes, and the jobs for exporting, for the picture of a sound, and for a few seconds to listen to |
+| `core/media/listening.py` | Measures loudness, quiet places and samples with FFmpeg |
+| `ui/wave.js`, `ui/sound-player.js`, `ui/sound-look.js` | The picture of the sound, playing the parts with most changes at once, and what each change means |
+
+A sound is a list of parts, as with videos, and one look for all of them. If nothing but a single cut was made and the format stays, the sound is copied. Otherwise
+each part is written without compression, all are joined, and filters, loudness and fades follow. It is only compressed at the very end. Each step
+deletes what the one before needed. Very short fades at the cuts prevent clicks.
+
+The picture has one byte for each 20 milliseconds, or fewer for sounds over four hours. FFmpeg sends the samples through a pipe, so nothing large is
+in the memory. The last 12 pictures are kept in the memory and never on the disk.
+
+## Fetch
+
+| Part | Task |
+|---|---|
+| `links.py` | Links and checksums in a text, names, and what the answers of servers mean |
+| `store.py` | The list in the database: groups, files, and which parts of each file are there |
+| `loader.py` | One file over several connections, with pauses, new attempts and limits for the speed |
+| `runner.py` | The one job that works through the list, then checks, moves and unpacks |
+| `addon.py` | The routes |
+| `core/unpacking.py` | Takes plain files out of ZIP and TAR archives |
+
+The first connection asks for the whole file as a range. If the server answers with one, others take the second half of the largest part that is left, down to
+2 MB. Every answer must name exactly the wanted bytes, the same size, and the same version by `ETag` or `Last-Modified`. If not, the file starts again. A
+server that refuses more connections keeps one. What arrived is written to an unfinished file with a hidden name in the folder where it will stay, and the database
+only learns about bytes that are safely on the disk. At the end the checksum is compared, and the file gets a name that is still free.
+
+The job exists only while something is left to do, so an empty or paused list costs nothing. After a restart of Veil, it goes on.
+
+`core/unpacking.py` never uses the functions of Python that write whole archives. It opens every entry itself, checks its name, counts what is really
+written, and puts everything into a new folder that gets its name at the end.
+
+| Limit | Value |
+|---|---|
+| The list | 2,000 files, 500 links from one text of up to 2,000,000 characters |
+| At the same time | 1 to 6 files with 1 to 8 connections each. Usually 3 and 4 |
+| Waiting | 45 seconds without data. Then 7 attempts with breaks from 2 seconds to 2 minutes, or up to 5 minutes if the server asks for it |
+| An archive | 20,000 files, 200 GB, 24 folders deep. Above 200 MB, not more than 200 times its own size |
+| Free disk space | At least 1 GB is always left. This is looked at before the start and every 16 MB |
+
 ## PDF
 
 PDFs come from strangers, so nothing of them is opened in Veil itself. `addon.py` checks requests, `paper.py` asks for work, and
@@ -407,16 +454,21 @@ searched once more. If something is still hidden in it, there is no result.
 `store.py` keeps the notes and `clips.py` the shared texts, both in the database. The events of Veil only say that something changed. Every open page then
 loads its state again, so a text is on all devices within a moment.
 
+`images.py` keeps pictures for both. A separate process opens each one and writes it again. A note shows a picture with `image:` and its random
+number in place of an address, and a table says which notes show which pictures. A picture that nothing shows any more waits for a day, so that taking back a change still
+finds it. Then it is deleted, at the next change or start. Nothing wakes up for that.
+
 A change of a note names the version it is based on. If another device was faster, the answer is "changed", and the page asks which text to keep.
 The search looks for every word in one column with all texts of a note in small letters. This also finds parts of words and scripts without spaces.
 
-Markdown is shown by [`kit/markdown.js`](src/veil/web/static/kit/markdown.js), which only creates elements of a fixed list. It never uses a text as HTML. Pictures become links,
+Markdown is shown by [`kit/markdown.js`](src/veil/web/static/kit/markdown.js), which only creates elements of a fixed list. It never uses a text as HTML. Pictures from the web become links,
 because loading them would tell a server who reads the note.
 
 | Limit | Value |
 |---|---|
 | Notes | 10,000 with together 200 million characters |
 | One note | 400,000 characters, 20 tags |
+| Pictures | 5,000 with together 4 GB. Up to 60 MB each, kept with up to 5,000 pixels on the longer side and 30 MB. 500 in one note |
 | Shared texts | 100, each up to 100,000 characters. The oldest go first, pinned ones never |
 | Timer for shared texts | One, and only while a text waits to be deleted |
 
@@ -441,8 +493,15 @@ Pictures are never kept as they were sent: a separate process reads them and wri
 
 ## Text
 
-The server only opens and saves files. Everything else is JavaScript in `ui`, in modules without any page:
-`hidden.js`, `tidy.js`, `convert.js`, `find.js`, `diff.js` and `count.js`.
+The server only opens and saves files, and `memory.py` keeps the pinned tools and the recipes. Everything else is JavaScript in `ui`, in modules without any
+page, such as `hidden.js`, `lines.js`, `patterns.js`, `yaml.js`, `hash.js` or `words.js`. `catalog.js` lists all tools. The page of a tool, `…-tool.js`, is
+only loaded when somebody opens it.
+
+`ops.js` names every step that a recipe can have, with its choices. A page never sends a function, only such a name and plain values, and a step that this
+version does not know stops the recipe. The readers for YAML and TOML are written for Veil. They are compared with those of Python in the tests. YAML
+is a large language, so Veil refuses its types, anchors, merging and several documents instead of guessing.
+
+`markup.js` needs the browser's own reader for HTML, so it runs in the page and has smaller limits: 400,000 characters and 200 elements inside each other.
 
 `run.js` starts `worker.js` when there is something to do, and ends it after 30 seconds of rest or when the page is left.
 A task that takes too long is ended together with its worker. JavaScript cannot stop a regular expression in any other way.
@@ -694,7 +753,7 @@ the browser. The list of addons names a `demo` there, so the shell shows addons 
 downloads. All addresses in the pages are relative, because the demo lives in a folder.
 
 The demo has its own small version of what the server does for Cards, Kana, Math and themes. A test compares its learning plan with
-`fsrs.py`. `notes.js` does the same for Notes. `scan.js` only keeps photos in the memory of the page. The other addons work with files, videos or other servers. The Editor is one of them, because Pillow on the server makes its pictures.
+`fsrs.py`. `notes.js` does the same for Notes, and `text.js` for the pins and recipes of Text. `scan.js` only keeps photos in the memory of the page. The other addons work with files, videos or other servers. The Editor is one of them, because Pillow on the server makes its pictures.
 
 `.github/workflows/pages.yml` always builds the newest published release, so the website shows what people can download. The addresses and sizes of the
 files are written into the page then. The browser of a visitor asks no other site.

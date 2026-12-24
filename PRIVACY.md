@@ -17,6 +17,10 @@ from it. The owner password is only used by your own copy of Veil.
 - Your own themes and the order of the navigation bar are kept in the database. Only if you let the most used tools come first, Veil
   also keeps one number and one time for each tool there. They are deleted when you choose your own order again.
 - Notes and shared texts are kept in the database. What you delete, or what deletes itself, is overwritten there.
+- Pictures in Notes lie in a private folder with random names. The place, the time and the camera are removed. When no note and no shared text shows a
+  picture any more, it waits for a day, so that you can take a change back. Then Veil deletes it when Notes changes or when it starts.
+- **Fetch** keeps your links, the names of files and how far they are, until you remove them from its list. They are never part of a backup.
+- **Text** keeps your recipes and which tools you pinned. A recipe contains what you typed into its steps, such as words to replace, but never your text.
 - Scan keeps your photos and pages in its own folder. The place, the time and the camera are removed from them.
 - Presets of the Editor are kept in the database, with the text of their watermark.
 - ZIP files you request are kept in a private folder for up to 6 hours.
@@ -58,7 +62,8 @@ last. Clear the site's data to remove them. The Editor remembers your open pictu
 until you close the tab, so that loading the page again loses nothing.
 
 What you write, paste or open in **Text** is only in the memory of the open page. It is never sent anywhere, stored or
-remembered: closing or loading the page again deletes it, so the browser asks first. Only **Save** writes it to a file.
+remembered: closing or loading the page again deletes it, so the browser asks first. Only **Save** writes it to a file. Passwords that Text makes are
+only on that page, too.
 
 Lists that older versions kept in the browser
 are moved to your computer once.
@@ -77,6 +82,9 @@ The Video Downloader is off until you switch it on. Then it contacts the page wh
 you paste, and the servers from which that page gets its video. They see your IP address. Veil
 sends no cookies and uses none of your accounts. The addresses and titles are kept in the list
 of tasks on your computer, which holds the newest 64.
+
+Fetch contacts the servers of the links that you look up or download, and those to which they redirect. They see your IP address, the name “Veil”
+and which file you want. Veil sends no cookies, no logins and not the page on which you found the link.
 
 Folio contacts a catalogue, a repository or a site only when you add it, open it, read from it, download from it or choose
 **Check for new chapters**. They see your IP address and what you ask for. An extension decides which addresses it

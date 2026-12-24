@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.2.0 — Pictures, downloads and sound
+
+### Added
+- **Pictures in Notes:** paste a screenshot, drop a picture or take a photo, in a note or in what you share with all devices. It appears on the others
+  at once. Look at it large, copy it, save it, put it on a card, or open it in the Editor and other tools. Those can hand their result back to Notes.
+  Veil writes every picture again, so the place, the camera and everything hidden are gone. A backup contains the pictures if you want that.
+- **Fetch**, a new tool for downloads: paste any text, and it finds the links, shows names and sizes, and downloads what you choose. Large files come over
+  several connections. Downloads can be paused, put in order and limited in speed, and they go on after a restart. Fetch compares checksums, unpacks ZIP
+  and TAR files, and never replaces a file. A page with a video can be handed to the Video Downloader.
+- **Sound in the Editor:** cut on a picture of the sound, move and join parts from several files, and take out noise, hum, rumble and long
+  silences. Make loudness even, change tone, volume and speed, fade in and out, and write title, artist and album. Listen to a few seconds with all changes
+  before you export. If you only cut an MP3, M4A or Opus file, nothing is compressed again.
+- **Eleven more tools in Text:** patterns with groups and a preview, JSON, YAML, TOML and tables turned into each other, Markdown and HTML, parts of a web
+  address, lines and lists, statistics, checksums, schedules, UUIDs, and passwords or passphrases with their strength. **Recipes** do several steps with one press.
+  A search finds each tool, and you pin the ones you use. All of it works without the internet, and in the [demo](https://lkotlarenko.github.io/Veil/) too.
+
+### Better
+- **A calmer Editor:** pictures, videos and sound share one layout. Four tools at a time, the rest behind a line that opens, and undo, redo, before and
+  export always in the same place.
+- A finished file can be opened in the next tool right away.
+- Files from outside lose hidden signs in their names that can make a program look like a picture. Until now, only Drop did that.
+- Making a backup takes less time on a slow disk.
+
+### For people who write addons
+- `accepts` can have a text of its own for each kind of file, and `markdown` can begin with a larger heading. There are six new icons.
+
+### Good to know
+- Fetch also loads from public addresses without encryption, because some old servers have no other. It marks them. Compare the checksum of
+  such a file if the website shows one.
+- If a server says nothing about the version of a file, Fetch can only compare its size before it goes on with an old download.
+
 ## 1.1.0 — Paper, notes and a safe place for everything
 
 ### Added

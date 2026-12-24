@@ -513,6 +513,7 @@ with Veil, so they run inside of it, are written in Python and can do more. Thei
 | `permissions.programs` | Other programs that it starts, such as `ffmpeg` |
 | `provides.files` | Kinds of files that it offers to other addons |
 | `provides.keeps_files`, `provides.keeps_cards` | It takes files or cards from others |
+| `accepts_links` | It takes the address of a web page from others: `action` is what the button says, and `needs` a switch in its settings that must be on |
 
 An addon by somebody else cannot use these fields. How such an addon is built is described in
 [ARCHITECTURE.md](../ARCHITECTURE.md#how-to-add-an-addon). If you miss something in the SDK, open an issue. New services are better than exceptions.
@@ -531,3 +532,4 @@ if (host.has('shareFile')) actions.append(button({ label: 'Share', onClick: shar
 |---|---|---|
 | 1.0 | Veil 0.23.0 | The first version |
 | 1.1 | Veil 1.1.0 | `shareFile`, `store.all`, `has`, `sdk`, `live`, `createOrder`, `moveItem`, `markdown`, `setCheck`, `plainText`, `linked`, `webAddress`, `copyText`, `saveFile`, `endings` of files |
+| 1.2 | Veil 1.2.0 | `actions` of files, `top` of `markdown`, the icons `fingerprint-pattern`, `hash`, `layout-grid`, `list-ordered`, `regex` and `table` |
