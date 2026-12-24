@@ -284,6 +284,19 @@ class MediaIndex:
             random.shuffle(found)
         return found
 
+    def named(self, words: Sequence[str], limit: int) -> list[Any]:
+        """Return the newest files with all of these words in their name, with the folder that they are in."""
+        folders = self.folders()
+        # Without the signs of a name at the end, what stays is the way to it.
+        name = "substr(m.search, length(rtrim(m.search, replace(m.search, '/', ''))) + 1)"
+        fits = "".join(f" AND instr(m.search, ?) > 0 AND instr({name}, ?) > 0" for _ in words)
+        return self._database.read(
+            f"SELECT m.id, m.relative, m.directory, m.folder, m.mime, p.id AS place {_FROM}"
+            " JOIN gallery_places p ON p.folder = m.folder AND p.directory = m.directory"
+            f" WHERE m.folder IN ({','.join('?' * len(folders))}){fits} ORDER BY {SORTS['newest']} LIMIT ?",
+            *folders, *(word for word in words for _ in range(2)), limit,
+        )  # fmt: skip
+
     def describe(self, ids: Sequence[int]) -> list[dict[str, Any] | None]:
         """Return what the page needs about files, in the same order. None is a file that has gone."""
         if not ids:

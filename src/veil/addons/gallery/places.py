@@ -7,7 +7,7 @@ Pages only know the number of a folder. Its place on the disk stays here.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -120,6 +120,16 @@ class Places:
         if not rows:
             raise Problem(GONE, status=404, code="folder_gone")
         return rows[0]["folder"], rows[0]["directory"]
+
+    def named(self, folders: Collection[int], fits: Callable[[str], bool]) -> list[tuple[int, str]]:
+        """Return the numbers and places of folders with a name that fits, the outermost first."""
+        rows = self._database.read("SELECT id, folder, directory FROM gallery_places WHERE directory <> ''")
+        found = [
+            (row["id"], row["directory"])
+            for row in rows
+            if row["folder"] in folders and fits(row["directory"].rpartition("/")[2])
+        ]
+        return sorted(found, key=lambda item: (item[1].count("/"), natural(item[1])))
 
     def inside(self, folder: int, directory: str) -> list[int]:
         """Return the folders directly inside of one, in the order that people expect."""

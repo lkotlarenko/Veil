@@ -29,7 +29,7 @@ export default function start(host) {
   let byFolder = false;
   /** Where somebody was before the saved files or an album. */
   let lastPath = '';
-  /** @type {{ chosen: boolean, available: boolean, total: number, version: number, deep: boolean, at: number }} */
+  /** @type {{ chosen: boolean, available: boolean, total: number, version: number, deep: boolean, at: number, file?: number }} */
   let state = { chosen: true, available: true, total: 0, version: 0, deep: true, at: -1 };
   let scanning = false;
   let measuring = false;
@@ -152,6 +152,9 @@ export default function start(host) {
   /** The button that was pressed has gone. */
   const focusSoon = () => host.focusElement(/** @type {HTMLElement} */ (form.querySelector('button:not([hidden])')));
 
+  /** A file that an address asks for. It opens as soon as its folder is there. */
+  let wanted = 0;
+
   /** Ask for a new list. ``stay`` keeps the place on the page, ``anyway`` does not wait until a picture is closed, and ``from`` is a folder to find in it. @param {boolean} [stay] @param {boolean} [anyway] @param {number} [from] */
   const find = async (stay = false, anyway = false, from = 0) => {
     if (view === 'albums') { describe(); return; }
@@ -160,7 +163,7 @@ export default function start(host) {
     run += 1;
     const mine = run;
     try {
-      const reply = await host.api('browse', { search: search.value, ...filters.query(), saved: view === 'saved', album, from, ...(view ? {} : { place, view: byFolder ? 'folders' : '' }) });
+      const reply = await host.api('browse', { search: search.value, ...filters.query(), saved: view === 'saved', album, from, file: wanted, ...(view ? {} : { place, view: byFolder ? 'folders' : '' }) });
       if (mine !== run) return;
       if (viewing && !anyway) { late = true; return; }
       problem = '';
@@ -262,6 +265,18 @@ export default function start(host) {
     host.go(pathOf(around, true));
     return true;
   });
+  /** Open the file from the address. Going back leads to its folder. */
+  const openWanted = async () => {
+    const at = state.file ?? -1;
+    wanted = 0;
+    // The address of a file only means that it opens once.
+    history.replaceState(history.state, '', `#/${host.addon.id}/${pathOf(place, byFolder)}`);
+    if (at < 0) { toast('This file is not there any more.'); return; }
+    await files.ready(at);
+    grid.focus(at);
+    await open(at);
+  };
+
   /** Another folder is open: begin at its top, or at the folder that somebody comes from. */
   const arrive = () => requestAnimationFrame(() => {
     if (state.at >= 0) places.cards.focus(state.at);
@@ -360,12 +375,22 @@ export default function start(host) {
   host.onChange(() => { if (started && isFree()) void refresh(); });
 
   const first = moveOldList().catch(() => {});
-  return {
+  const page = {
+    /** @param {string} path @returns {Promise<void>} */
     show: async path => {
-      const [name, id] = path.split('/');
+      const [name, id, file] = path.split('/');
+      if (name === 'tag') { // The address of a tag only sets the filter once.
+        history.replaceState(history.state, '', `#/${host.addon.id}`);
+        await page.show('');
+        search.value = '';
+        filters.forget();
+        filters.set({ tags: [path.slice(4)] });
+        return undefined;
+      }
+      wanted = name === 'file' ? Number(file) || 0 : 0;
       const next = name === 'saved' || name === 'albums' ? name : name === 'album' && Number(id) ? 'album' : '';
       const nextAlbum = next === 'album' ? Number(id) : 0;
-      const to = (!next && readPath(path)) || { place: TOP, byFolder: false };
+      const to = (!next && readPath(wanted ? `folder/${id}` : path)) || { place: TOP, byFolder: false };
       const moved = !next && (to.place !== place || to.byFolder !== byFolder);
       const changed = next !== view || nextAlbum !== album || !started;
       const fresh = !started;
@@ -383,7 +408,7 @@ export default function start(host) {
       albums.element.hidden = view !== 'albums';
       albumHead.hidden = view !== 'album';
       places.use(!view);
-      if (!changed && !moved) return refresh();
+      if (!changed && !moved && !wanted) return refresh();
       selection.set(false);
       if (view) search.value = '';
       if (changed) {
@@ -392,10 +417,11 @@ export default function start(host) {
         await first;
         await loadLibrary().catch(() => {});
       } else if (to.place) search.value = '';
-      if (moved && (place !== TOP || byFolder)) filters.leaveFolder();
+      if (wanted) { search.value = ''; filters.forget(); } else if (moved && (place !== TOP || byFolder)) filters.leaveFolder();
       // Going outwards, the folder that somebody comes from is found again.
       const at = place === TOP ? 0 : before.indexOf(place);
       await find(false, false, (at >= 0 && byFolder && before[at + 1]) || 0);
+      if (wanted) { void openWanted(); return undefined; }
       if (fresh || !moved) return undefined;
       if (state.at < 0) scrollTo(0, 0);
       // What was pressed in the list has gone. The tree and other buttons keep the focus.
@@ -404,4 +430,5 @@ export default function start(host) {
       return undefined;
     },
   };
+  return page;
 }

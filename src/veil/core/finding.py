@@ -18,7 +18,7 @@ from veil.core.glances import MAX_TEXT, one_line, shorten
 log = logging.getLogger("veil")
 
 MAX_QUERY, MAX_WORDS, MAX_WORD = 100, 8, 60
-MAX_TITLE, MAX_PATH = 120, 200
+MAX_TITLE, MAX_PATH = 120, 1000
 PER_ADDON = 6
 PATIENCE = 2.0  # Seconds. After that, the addons that were not asked yet are left out.
 _ICON = re.compile(r"[a-z0-9-]{1,40}")

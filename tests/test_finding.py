@@ -12,7 +12,8 @@ from urllib.parse import urlencode
 import pytest
 
 from tests.comics import cbz, choose, folio_of, works
-from tests.helpers import Browser
+from tests.files import picture
+from tests.helpers import Browser, finish
 from veil.app import Application
 from veil.core.contract import Addon
 from veil.core.errors import Problem
@@ -139,7 +140,7 @@ def test_answers_are_short_and_only_lead_into_the_addon() -> None:
         "a b",
         "javascript:alert(1)",
         "a/%2e%2e\n",
-        "x" * 201,
+        "x" * 1001,
     ]
     shelf = Shelf(*(Found("Bad", path) for path in bad))
     shelf.found = shelf.found[:PER_ADDON]
@@ -183,3 +184,23 @@ def test_the_tools_of_every_addon_are_named(browser: Browser) -> None:
     assert all(
         shortcut["title"] and shortcut["path"] for addon in addons.values() for shortcut in addon["shortcuts"]
     )
+
+
+def test_names_in_the_gallery(veil: Application, browser: Browser, tmp_path: Path) -> None:
+    root = tmp_path / "Photos"
+    for name in ("Zebra/one.png", "Zebra/two.png", "Zoo/Africa/zebra 7.png", "Zoo/lion.png"):
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_bytes(picture(1, 20, 20))
+    outside = tmp_path / "zebra secrets.png"
+    outside.write_bytes(picture(1, 20, 20))
+    gallery = veil.addons.addons["gallery"]
+    gallery.context.settings.set("folders", [str(root)])
+    finish(veil.jobs, browser.post("/api/addons/gallery/scan", {}).json["job"]["id"])
+    found = search(browser, "zebra")["gallery"]
+    assert [(item["title"], item["text"], item["path"].split("/")[0]) for item in found] == [
+        ("Zebra", "Folder · Zebra", "folder"), ("zebra 7.png", "Zoo/Africa", "file"),
+    ]  # fmt: skip
+    assert str(tmp_path) not in str(found), "no place on this computer is told"
+    assert [item["title"] for item in search(browser, "photos")["gallery"]] == ["Photos"]
+    gallery.context.settings.set("folders", [])
+    assert "gallery" not in search(browser, "zebra")

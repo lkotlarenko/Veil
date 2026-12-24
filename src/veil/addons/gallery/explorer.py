@@ -13,11 +13,13 @@ from veil.addons.gallery.tables import WEB
 from veil.core.contract import AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
 from veil.core.filing import has_room
+from veil.core.finding import Found, Query
 from veil.core.media_types import KINDS
 from veil.security.paths import MAX_FOLDER_NAME, exact_folder, make_folder, portable_name
 
 TOP = 0  # Above all chosen folders.
 MAX_PAGE = 200
+_ICONS = {"video": "film", "audio": "file-music"}
 REFUSED = "Veil cannot change anything in this folder."
 BAD_NAME = (
     f"This name cannot be used. Use up to {MAX_FOLDER_NAME} letters, no dot at the beginning or end,"
@@ -42,6 +44,29 @@ class Explorer:
         )
 
     # --- Looking ---
+
+    def named(self, query: Query) -> list[Found]:
+        """Return folders with a fitting name, for the search over everything."""
+        roots = self._index.folders()
+        chosen = [
+            Found(root.name, f"folder/{self._places.add(folder, '')}", "Folder", "folder")
+            for folder, root in roots.items()
+            if query.fits(root.name)
+        ]
+        inner = [
+            Found(directory.rpartition("/")[2], f"folder/{place}", f"Folder · {directory}", "folder")
+            for place, directory in self._places.named(roots, query.fits)
+        ]
+        return [*chosen, *inner]
+
+    def files_named(self, query: Query) -> list[Found]:
+        """Return files with a fitting name. Their address opens them in their folder."""
+        roots = self._index.folders()
+        return [
+            Found(row["relative"].rpartition("/")[2], f"file/{row['place']}/{row['id']}",
+                  row["directory"] or roots[row["folder"]].name, _ICONS.get(row["mime"].partition("/")[0], "image"))
+            for row in self._index.named(query.words, query.limit)
+        ]  # fmt: skip
 
     def _top(self) -> list[int]:
         roots = [self._places.add(folder, "") for folder in self._index.folders()]

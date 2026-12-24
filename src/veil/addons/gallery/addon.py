@@ -13,6 +13,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, ClassVar
+from urllib.parse import quote
 
 from veil.addons.gallery.changes import Changes
 from veil.addons.gallery.desk import Desk
@@ -33,6 +34,7 @@ from veil.core.contract import (
     Route,
 )
 from veil.core.errors import Problem
+from veil.core.finding import Found, Query, best_first
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import UNFINISHED, Job, JobHandler
 from veil.core.media.ffmpeg import FFmpeg
@@ -223,6 +225,15 @@ class GalleryAddon(Addon):
 
     # --- Browsing ---
 
+    def find_items(self, query: Query) -> Sequence[Found]:
+        """Folders, albums and tags lead to many files, so they come first. But they always leave room for files."""
+        albums = [Found(album["name"], f"album/{album['id']}", "Album", "images") for album in self.marks.albums()]  # fmt: skip
+        tags = [Found(tag["tag"], f"tag/{quote(tag['tag'], safe='')}", "Tag", "tag") for tag in self.marks.tags()]  # fmt: skip
+        many = [*(item for item in [*albums, *tags] if query.fits(item.title)), *self.explorer.named(query)]
+        files = self.explorer.files_named(query)
+        room = max(query.limit // 2, query.limit - len(files))
+        return [*best_first(many, query)[:room], *best_first(files, query)]
+
     def browse(self, call: Call) -> Reply:
         """Make a list. The page then asks for the parts that are visible."""
         version = self._version  # Before the list is made, so that no change is missed.
@@ -248,10 +259,10 @@ class GalleryAddon(Addon):
         nothing = shallow and place == TOP
         ids = array("q") if nothing else self.index.find(replace(choice, deep=not shallow))
         folders = self.explorer.inside(place) if shallow else []
-        came_from = call.number("from", TOP)
+        came_from, wanted = call.number("from", TOP), call.number("file", 0)
         return {
             "place": {"id": place, "trail": self.explorer.trail(place)}, "deep": not shallow, "folders": len(folders),
-            "at": folders.index(came_from) if came_from in folders else -1, "list": call.state.add(ids), "count": len(ids), "scan": scan, "chosen": chosen,
+            "at": folders.index(came_from) if came_from in folders else -1, "file": ids.index(wanted) if wanted in ids else -1, "list": call.state.add(ids), "count": len(ids), "scan": scan, "chosen": chosen,
             "available": bool(self.index.folders()), "total": self.index.count(),
             "version": version, "unread": len(self.library.unread()) if choice.needs_sizes else 0,
         }  # fmt: skip

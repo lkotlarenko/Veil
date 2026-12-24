@@ -211,3 +211,33 @@ def test_an_entry_of_a_list_is_shown_and_selected(open_page: OpenPage, browser: 
     entry = page.locator(f'[data-item="{target.removeprefix("#/notes/")}"]')
     expect(entry).to_be_in_viewport()
     wait_for(lambda: entry.evaluate("element => element.contains(document.activeElement)"))
+
+
+def test_files_folders_and_tags_of_the_gallery_open(open_page: OpenPage, browser: Browser) -> None:
+    def look() -> list[dict[str, Any]]:
+        listed = browser.post("/api/addons/gallery/browse", {"search": "beach.webm"}).json["list"]
+        found = browser.get(f"/api/addons/gallery/items?list={listed}&from=0&limit=9").json["items"]
+        return [item for item in found if item["name"] == "beach.webm"]
+
+    wait_for(look)
+    beach = look()[0]
+    browser.post("/api/addons/gallery/mark", {"ids": [beach["id"]], "add": ["by the sea/lake"], "remove": []})
+    page = open_page("#/notes")
+    expect(page.get_by_role("heading", name="Your notes")).to_be_visible()
+
+    def go(text: str, name: str) -> None:
+        page.keyboard.press("Control+k")
+        page.keyboard.type(text)
+        page.get_by_role("region", name="Gallery").get_by_role("link", name=name).first.click()
+
+    go("beach", "beach.webm")
+    expect(page.get_by_role("dialog", name="Viewer")).to_contain_text("beach.webm")
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("button", name="beach.webm")).to_be_focused()
+    assert "folder/" in address(page)
+    go("lake", "by the sea/lake")
+    expect(page.locator(".gallery-content .tile[data-index]:visible")).to_have_count(1)
+    expect(page.get_by_role("button", name="Remove: Tag “by the sea/lake”")).to_be_visible()
+    go(beach["place"].split("/")[-1], beach["place"].split("/")[-1])
+    wait_for(lambda: "#/gallery/folder/" in address(page))
+    expect(page.locator("[aria-current=page]").filter(has_text=beach["place"].split("/")[-1])).to_be_visible()
