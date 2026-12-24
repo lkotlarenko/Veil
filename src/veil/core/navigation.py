@@ -28,7 +28,6 @@ HALF_LIFE = 14 * 86400.0
 PAUSE = 60.0  # Going back and forth between two addons counts once a minute.
 MAX_KNOWN = 500
 LISTS = ("order", "hidden", "pinned")
-USUAL: dict[str, Any] = {"mode": FIXED, "order": [], "hidden": [], "pinned": []}
 
 
 class Navigation:
@@ -44,7 +43,16 @@ class Navigation:
 
     def _choices(self) -> dict[str, Any]:
         rows = self._database.read("SELECT choices FROM navigation")
-        return {**USUAL, **(json.loads(rows[0]["choices"]) if rows else {})}
+        try:
+            saved = json.loads(rows[0]["choices"]) if rows else {}
+        except (ValueError, RecursionError):
+            saved = {}
+        # They may come from a backup that somebody else made, so they are not trusted either.
+        kept = saved if isinstance(saved, dict) else {}
+        return {
+            "mode": SMART if kept.get("mode") == SMART else FIXED,
+            **{name: kept[name] if _is_list(kept.get(name)) else [] for name in LISTS},
+        }
 
     def public(self) -> dict[str, Any]:
         """Return the choices with every addon in ``order``, as the bar shows them."""
@@ -72,9 +80,9 @@ class Navigation:
         for name in LISTS:
             if name in wanted:
                 value = wanted[name]
-                if not isinstance(value, list) or len(value) > MAX_KNOWN or not all(isinstance(item, str) for item in value):  # fmt: skip
+                if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
                     raise Problem("Veil could not read this request.")
-                if len(set(value)) != len(value) or not known.issuperset(value):
+                if not _is_list(value) or not known.issuperset(value):
                     raise Problem("The addons have changed. Please try again.", status=409)
                 changes[name] = value
         if not changes:
@@ -93,7 +101,7 @@ class Navigation:
     def _scores(self) -> dict[str, float]:
         now = self._clock()
         return {
-            row["addon"]: _faded(row["score"], now - row["at"])
+            row["addon"]: _faded(row["score"], now, row["at"])
             for row in self._database.read("SELECT addon, score, at FROM navigation_use")
         }
 
@@ -106,9 +114,10 @@ class Navigation:
                 return
             now = self._clock()
             rows = self._database.read("SELECT score, at FROM navigation_use WHERE addon = ?", addon)
-            if rows and 0 <= now - rows[0]["at"] < PAUSE:
+            last = rows[0]["at"] if rows else None
+            if isinstance(last, float | int) and 0 <= now - last < PAUSE:
                 return
-            score = 1 + (_faded(rows[0]["score"], now - rows[0]["at"]) if rows else 0)
+            score = 1 + (_faded(rows[0]["score"], now, last) if rows else 0)
             self._database.write(
                 "INSERT INTO navigation_use (addon, score, at) VALUES (?, ?, ?)"
                 " ON CONFLICT (addon) DO UPDATE SET score = excluded.score, at = excluded.at",
@@ -119,9 +128,18 @@ class Navigation:
         self._database.write("DELETE FROM navigation_use")
 
 
-def _faded(score: float, age: float) -> float:
-    """A clock that was set back must not make a count larger."""
-    return float(score * 0.5 ** (max(0.0, age) / HALF_LIFE))
+def _is_list(value: object) -> bool:
+    return (
+        isinstance(value, list) and len(value) <= MAX_KNOWN and all(isinstance(item, str) for item in value)
+        and len(set(value)) == len(value)
+    )  # fmt: skip
+
+
+def _faded(score: object, now: float, at: object) -> float:
+    """A clock that was set back must not make a count larger. Neither may a strange backup."""
+    if not isinstance(score, float | int) or not isinstance(at, float | int) or not 0 <= score < 1e9:
+        return 0.0
+    return float(score * 0.5 ** (max(0.0, now - at) / HALF_LIFE))
 
 
 def place_new(order: Sequence[str], known: Sequence[str]) -> list[str]:

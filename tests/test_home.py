@@ -192,3 +192,21 @@ def test_a_greeting_is_one_harmless_line(veil: Application, text: str, kept: str
 def test_texts_stay_short() -> None:
     assert shorten("a  b\n c", 20) == "a b c" and shorten("abcdef", 4) == "abc…"
     assert len(json.dumps(Glance("x" * 9999, "y" * 9999, part=7).public())) < 400
+
+
+STRANGE = [
+    "nonsense", "[]", "7", '{"layout": "<b>"}', '{"layout": ["grid"]}', '{"title": 7}', '{"greeting": "own", "title": "' + "x" * 5000 + '"}', '{"order": 7}',
+    '{"order": [[]]}', '{"pinned": {"a": 1}}', '{"pinned": [["notes"]]}', '{"start": ["notes"]}', '{"widgets": [{}]}', '{"widgets": "veil/tasks"}', '{"grouped": "no"}',
+    '{"more": 1}', "[" * 100_000,
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("kept", STRANGE, ids=range(len(STRANGE)))
+def test_strange_choices_in_the_database_do_no_harm(kept: str, veil: Application, browser: Browser) -> None:
+    """They can come from a backup that somebody else made."""
+    veil.database.write("INSERT INTO home (only, choices) VALUES (1, ?)", kept)
+    home = browser.get("/api/addons").json["home"]
+    assert home == {**USUAL, "order": home["order"], "greeting": home["greeting"]}
+    assert home["order"] == [addon.id for addon in ADDONS] and home["greeting"] in CHOICES["greeting"]
+    assert shown(browser) == {}
+    assert browser.post("/api/home", {"layout": "list"}).json["home"]["layout"] == "list"

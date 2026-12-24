@@ -24,7 +24,7 @@ the [changelog](../CHANGELOG.md).
 | M7 Launch | 1.0.0 | Attack tests of every surface, performance, the whole chain of updates, cleaned-up code | Done |
 | 1.1 Paper, notes and safety | 1.1.0 | PDF, Notes, Scan, an own order for the bar, Services, Drop in the cloud, backups, an easier way to write addons | Done |
 | 1.2 Pictures, downloads and sound | 1.2.0 | Pictures in Notes, Fetch for downloads, sound in the Editor and a calmer Editor, many more tools in Text | Done |
-| 1.3 Your own Veil | 1.3.0 | Addons by others that can do what built-in ones can, a studio for writing them, layouts for the homepage, a pointer for gamepads | In work |
+| 1.3 Your own Veil | 1.3.0 | Addons by others that can do what built-in ones can, a studio for writing them, layouts for the homepage, a pointer for gamepads | Done |
 
 ## What the principles mean for each milestone
 

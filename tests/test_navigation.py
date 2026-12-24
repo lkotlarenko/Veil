@@ -143,3 +143,27 @@ def test_every_device_gets_the_same_bar(veil: Application, browser: Browser) -> 
     assert browser.post("/api/navigation/forget", {}).json["bar"]["order"] == turned
     veil.addons.switch("math", False)
     assert "math" in browser.get("/api/addons").json["bar"]["order"], "an addon that is off keeps its place"
+
+
+@pytest.mark.parametrize("kept", [
+    "nonsense", "[]", "7", '{"mode": 7}', '{"mode": ["smart"]}', '{"order": 7}', '{"order": [[]]}', '{"pinned": {"a": 1}}', '{"hidden": [7]}', '{"order": ["a", "a"]}',
+    '{"more": 1}', "[" * 100_000,
+], ids=range(12))  # fmt: skip
+def test_strange_choices_in_the_database_do_no_harm(bar: Navigation, kept: str) -> None:
+    """They can come from a backup that somebody else made."""
+    bar._database.write("INSERT INTO navigation (only, choices) VALUES (1, ?)", kept)
+    assert bar.public() == {"mode": "fixed", "order": USUAL, "hidden": [], "pinned": []}
+    bar.change({"hidden": ["b"]})
+    assert bar.public()["hidden"] == ["b"]
+
+
+def test_strange_counts_in_the_database_do_no_harm(bar: Navigation) -> None:
+    bar.change({"mode": "smart"})
+    for addon, score in (("b", "many"), ("c", 1e999), ("a", -5)):
+        bar._database.write(
+            "INSERT INTO navigation_use (addon, score, at) VALUES (?, ?, 'then')", addon, score
+        )
+    assert bar.public()["order"] == USUAL
+    bar.opened("d")
+    bar.opened("b")
+    assert bar.public()["order"] == ["b", "d", "a", "c"]

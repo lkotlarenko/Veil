@@ -44,8 +44,8 @@ flowchart LR
     vault["Secrets<br>encrypted"]
     folders[("Folders<br>that you chose")]
     subgraph locked["Locked in, each in a process or frame of its own"]
-      guests["Addons by other people"]
-      ext["Extensions of Folio"]
+      guests["Addons by other people<br>page in a frame, program in Deno"]
+      ext["Extensions of Folio<br>WebAssembly in Deno"]
       readers["Readers of pictures,<br>PDFs and archives"]
       dl["Video Downloader"]
     end

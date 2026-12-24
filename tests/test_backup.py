@@ -59,6 +59,7 @@ def add_media(app: Application, tmp_path: Path, name: str, data: bytes = b"") ->
 def full(veil: Application, tmp_path: Path) -> Application:
     """A Veil with something of everything."""
     veil.owner.set(PASSWORD)
+    veil.home.change({"greeting": "own", "title": "Hello, sofa", "pinned": ["notes"]})
     veil.themes.save({"name": "Sea", "accent": "#0088aa", "surface": "#ffffff", "raised": "#eeeeee", "text": "#111111",
                       "roundness": 100, "density": "comfortable", "contrast": "normal"})  # fmt: skip
     veil.addons.addons["notes"].context.database.write(
@@ -129,6 +130,7 @@ def test_everything_comes_back(
     sun = (full.folders.files / "cards" / media).read_bytes()
     full.database.write("UPDATE notes_notes SET title = 'Changed'")
     full.themes.remove(full.themes.all()[0]["id"])
+    full.home.reset()
     later = add_media(full, tmp_path, "moon.png", picture(9))
     (full.folders.files / "cards" / media).unlink()
 
@@ -142,6 +144,7 @@ def test_everything_comes_back(
     new = again(full)
     assert new.swap.state == TRYING and titles(new) == ["Shopping"]
     assert [entry["theme"]["name"] for entry in new.themes.all()] == ["Sea"]
+    assert (new.home.public()["title"], new.home.public()["pinned"]) == ("Hello, sofa", ["notes"])
     assert (new.folders.files / "cards" / media).read_bytes() == sun
     assert not (new.folders.files / "cards" / later).exists()
     assert new.owner.verify(PASSWORD)  # The password of this computer stays.

@@ -24,6 +24,7 @@
 - A list that changed exactly between pressing and releasing a button swallowed the click.
 - Leaving a page while an addon was still opening showed a message that blamed the addon.
 - A task of an addon that ran out of time counted as a crash.
+- A backup that somebody changed on purpose could contain an order of the bar that Veil could not read, and then no page opened. Veil now ignores what makes no sense.
 - What an addon saved, and what came back from a backup, now only returns to an addon from the same address.
 
 ### For people who write addons

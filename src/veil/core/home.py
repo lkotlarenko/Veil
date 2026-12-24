@@ -67,8 +67,13 @@ class Home:
 
     def _choices(self) -> dict[str, Any]:
         rows = self._database.read("SELECT choices FROM home")
-        saved = json.loads(rows[0]["choices"]) if rows else {}
-        return {**USUAL, **(saved if isinstance(saved, dict) else {})}
+        try:
+            saved = json.loads(rows[0]["choices"]) if rows else {}
+        except (ValueError, RecursionError):
+            saved = {}
+        # They may come from a backup that somebody else made, so they are not trusted either.
+        kept = saved.items() if isinstance(saved, dict) else ()
+        return {**USUAL, **{name: value for name, value in kept if _problem(name, value) is None}}
 
     def public(self) -> dict[str, Any]:
         """Return the choices as the pages use them, without anything that does not exist any more."""
@@ -101,23 +106,17 @@ class Home:
         changes: dict[str, Any] = {}
         known = set(self._tools.known())
         for name, value in wanted.items():
-            if name in CHOICES:
-                if value not in CHOICES[name]:
-                    raise Problem("Choose one of the possibilities.")
-            elif name in TEXTS:
-                value = one_line(value) if isinstance(value, str) else None
-                if value is None or len(value) > TEXTS[name]:
-                    raise Problem(f"This text can have up to {TEXTS[name]} characters.")
-            elif name == "grouped":
-                if not isinstance(value, bool):
-                    raise Problem("Choose on or off.")
-            elif name == "start":
-                if not isinstance(value, str) or (value and value not in known):
-                    raise Problem("The addons have changed. Please try again.", status=409)
-            elif name in LISTS or name == "widgets":
-                value = _names(value, known if name in LISTS else {widget["id"] for widget in self.widgets()})
+            if name in TEXTS and isinstance(value, str):
+                value = one_line(value)
+            if problem := _problem(name, value):
+                raise Problem(problem)
+            if name in LISTS or name == "widgets":
+                there = known if name in LISTS else {widget["id"] for widget in self.widgets()}
+                gone = len(set(value)) != len(value) or not there.issuperset(value)
             else:
-                raise Problem("Veil could not read this request.")
+                gone = name == "start" and bool(value) and value not in known
+            if gone:
+                raise Problem("The addons have changed. Please try again.", status=409)
             changes[name] = value
         if not changes:
             raise Problem("There is nothing to change.")
@@ -162,13 +161,20 @@ class Home:
         return Glance(str(count) if count else "Nothing", "task is running" if count == 1 else "tasks are running" if count else "is running")  # fmt: skip
 
 
-def _names(value: object, known: set[str]) -> list[str]:
-    if (
-        not isinstance(value, list)
-        or len(value) > MAX_KNOWN
-        or not all(isinstance(item, str) for item in value)
-    ):
-        raise Problem("Veil could not read this request.")
-    if len(set(value)) != len(value) or not known.issuperset(value):
-        raise Problem("The addons have changed. Please try again.", status=409)
-    return value
+def _problem(name: str, value: object) -> str | None:
+    """Say what is wrong with the form of a choice. Whether an addon is still there is another question."""
+    if name in CHOICES:
+        return None if value in CHOICES[name] else "Choose one of the possibilities."
+    if name in TEXTS:
+        fits = isinstance(value, str) and len(value) <= TEXTS[name] and value == one_line(value)
+        return None if fits else f"This text can have up to {TEXTS[name]} characters."
+    if name == "grouped":
+        return None if isinstance(value, bool) else "Choose on or off."
+    if name == "start":
+        fits = isinstance(value, str)
+    else:
+        fits = (
+            (name in LISTS or name == "widgets") and isinstance(value, list) and len(value) <= MAX_KNOWN
+            and all(isinstance(item, str) for item in value)
+        )  # fmt: skip
+    return None if fits else "Veil could not read this request."
