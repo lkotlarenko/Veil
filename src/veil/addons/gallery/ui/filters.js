@@ -41,9 +41,10 @@ export function readDate(text) {
 
 /**
  * @param {import('./parts.js').Host} host
- * @param {{ library: () => import('./parts.js').Library, changed: () => void, tools: () => { label: string, icon: string, run: () => void }[] }} options
+ * @param {{ library: () => import('./parts.js').Library, changed: () => void, byFolder: () => boolean, tools: () => { label: string, icon: string, run: () => void }[] }} options
+ *   ``byFolder`` tells whether a folder is open already
  */
-export function createFilters(host, { library, changed, tools }) {
+export function createFilters(host, { library, changed, byFolder, tools }) {
   const { h, button, choiceField } = host;
   /** @type {Choice} */
   const choice = { ...NOTHING };
@@ -128,8 +129,12 @@ export function createFilters(host, { library, changed, tools }) {
       Object.assign(choice, next || !kept ? NOTHING : kept);
       place = next;
     },
+    /** Somebody opens a folder, so none has to be chosen here. */
+    leaveFolder: () => { choice.folder = ''; },
     /** Show everything again. The order stays. */
     clear: () => { const { sort } = choice; Object.assign(choice, NOTHING, { sort }); set({}); },
+    /** The same, for a page that asks for a new list anyway. */
+    forget: () => { const { sort } = choice; Object.assign(choice, NOTHING, { sort }); },
     open: () => {
       const { folders, links } = library();
       /** @type {[string, string][]} */
@@ -137,7 +142,7 @@ export function createFilters(host, { library, changed, tools }) {
       const dialog = host.openDialog({ title: 'Sort and filter', content: [
         choiceField({ label: 'Order', options: SORTS, value: choice.sort, onChange: sort => set({ sort }) }),
         choiceField({ label: 'Show', options: KINDS, value: choice.kind, onChange: kind => set({ kind }) }),
-        places.length > 2 && choiceField({ label: 'Folder', options: places, value: choice.folder, onChange: folder => set({ folder }) }),
+        places.length > 2 && !byFolder() && choiceField({ label: 'Folder', options: places, value: choice.folder, onChange: folder => set({ folder }) }),
         tagButtons(),
         choiceField({ label: 'Stars', options: STARS, value: choice.stars, onChange: stars => set({ stars }) }),
         dates(),

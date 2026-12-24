@@ -5,14 +5,13 @@
 import { createChanges } from './changes.js';
 import { describeItem } from './details.js';
 import { createFilters } from './filters.js';
-import { EMPTY, MAX_CHANGED, filesText, finished, newAlbum } from './parts.js';
+import { EMPTY, TOP, filesText, finished, foldersText, newAlbum } from './parts.js';
+import { createPlaces, pathOf, readPath } from './places.js';
+import { MAX_SENT, createSelection } from './selection.js';
 
 /** @typedef {import('./parts.js').GalleryItem} GalleryItem */
 
 const REFRESH = 1500;
-/** As many files as a tool takes at once. */
-const MAX_SENT = 100;
-const PAGE = 100;
 
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
 export default function start(host) {
@@ -25,10 +24,13 @@ export default function start(host) {
   let list = '';
   let typing = 0;
   let run = 0;
-  /** The folder of this file is shown. @type {{ id: number, place: string } | null} */
-  let near = null;
-  /** @type {{ chosen: boolean, available: boolean, total: number, version: number }} */
-  let state = { chosen: true, available: true, total: 0, version: 0 };
+  /** The open folder, and whether its folders are shown instead of everything in it at once. */
+  let place = TOP;
+  let byFolder = false;
+  /** Where somebody was before the saved files or an album. */
+  let lastPath = '';
+  /** @type {{ chosen: boolean, available: boolean, total: number, version: number, deep: boolean, at: number }} */
+  let state = { chosen: true, available: true, total: 0, version: 0, deep: true, at: -1 };
   let scanning = false;
   let measuring = false;
   let found = 0;
@@ -37,30 +39,30 @@ export default function start(host) {
   /** A new list has to wait until the picture is closed. */
   let late = false;
   let problem = '';
-  /** The selected files, or null while files are opened as usual. @type {Map<number, GalleryItem> | null} */
-  let selected = null;
 
   const search = h('input', { class: 'input', type: 'search', placeholder: 'Search names, folders and tags', 'aria-label': 'Search names, folders and tags', autocomplete: 'off', spellcheck: false, data: { search: '' } });
   const note = h('p', { class: 'soft small', role: 'status' });
   const message = h('div', {});
   const chips = h('div', { class: 'chips' });
-  /** @param {string} label @param {string} path */
-  const tab = (label, path) => h('button', { type: 'button', on: { click: () => host.go(path) } }, label);
-  const tabs = h('nav', { class: 'choice', 'aria-label': 'Gallery' }, tab('All files', ''), tab('Saved', 'saved'), tab('Albums', 'albums'));
+  /** @param {string} label @param {() => string} path */
+  const tab = (label, path) => h('button', { type: 'button', on: { click: () => host.go(path()) } }, label);
+  const tabs = h('nav', { class: 'choice', 'aria-label': 'Gallery' }, tab('All files', () => (view ? lastPath : pathOf(TOP, byFolder))), tab('Saved', () => 'saved'), tab('Albums', () => 'albums'));
   const zipButton = button({ label: 'Download all', icon: 'download', onClick: () => { void downloadSaved(); } });
   const sendButton = button({ label: 'Use all in another tool', icon: 'wrench', onClick: () => { void sendSaved(); } });
-  const selectButton = button({ label: 'Select', icon: 'circle-check', pressed: false, onClick: () => setSelecting(!selected) });
-  const selectedText = h('p', { class: 'grow', role: 'status' });
-  const useButton = button({ label: 'Use in another tool', icon: 'wrench', kind: 'primary', onClick: () => { if (selected) void host.sendTo([...selected.values()]); } });
-  /** The same is under “More”, where small screens have it. */
-  const quickButtons = [
-    button({ label: 'Tags', icon: 'tag', onClick: () => { void change(items => changes.tag(items)); } }),
-    button({ label: 'Add to an album', icon: 'images', onClick: () => { void change(items => changes.putIntoAlbum(items)); } })];
-  const moreButton = button({ label: 'More', icon: 'ellipsis', onClick: () => { void openMore(); } });
-  const selection = h('div', { class: 'addon-selection', role: 'group', 'aria-label': 'Selected files', hidden: true }, button({ label: 'Stop selecting', icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => setSelecting(false) }), selectedText, useButton, h('div', { class: 'row gallery-wide' }, quickButtons), moreButton);
+  /** @type {import('../../../web/static/kit/window.js').Window<GalleryItem>} */
+  const files = host.createWindow({
+    load: async (from, limit) => (await host.api(`items?${new URLSearchParams({ list, from: String(from), limit: String(limit) })}`)).items,
+    changed: (from, to) => grid.refreshRange(from, to),
+    failed: error => {
+      // Veil only remembers the newest lists. Another tab may have made some.
+      if (/** @type {any} */ (error)?.code === 'list_gone') void find(true, true);
+      else toast(explain(error), { problem: true });
+    },
+  });
+  const selection = createSelection(host, { files, grid: () => grid, list: () => list, album: () => (view === 'album' ? album : 0), library: () => library, changes: () => changes, done: () => { void find(true); } });
   const form = h('form', { class: 'addon-tools', role: 'search', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); clearTimeout(typing); void find(); } } },
     h('label', { class: 'search' }, host.icon('search'), search),
-    selectButton,
+    selection.button,
     button({ label: 'Sort and filter', icon: 'funnel', onClick: () => { void latest().then(() => filters.open()); } }),
     button({ label: 'Add', icon: 'plus', onClick: () => { void openAdd(); } }),
     button({ label: 'Random', icon: 'shuffle', iconOnly: true, onClick: () => { if (files.count()) void open(Math.floor(Math.random() * files.count())); } }));
@@ -80,32 +82,22 @@ export default function start(host) {
   const loadLibrary = async () => learn(await host.api('library'));
   /** Dialogs offer folders, tags and albums, so these must be known. A quick click may come before. */
   const latest = () => loadLibrary().catch(() => {});
-  const changes = createChanges(host, { library: () => library, learned: learn, moved: () => { void loadLibrary().catch(() => {}); void find(true); } });
-  const filters = createFilters(host, { library: () => library, changed: () => { void find(); }, tools: () => [
+  const changes = createChanges(host, { library: () => library, learned: learn, moved: () => { void loadLibrary().catch(() => {}); places.outdated(); void find(true); }, here: () => places.trail().map(({ id }) => id).filter(id => id > TOP) });
+  const places = createPlaces(host, { kind: () => filters.query().kind, made: id => { places.outdated(); void find(true, false, id).then(arrive); }, removed: () => { places.outdated(); void find(true); } });
+  const filters = createFilters(host, { library: () => library, changed: () => { void find(); }, byFolder: () => !view && (byFolder || place !== TOP), tools: () => [
     { label: 'Look for new files', icon: 'refresh-cw', run: () => { void lookAgain(); } },
     { label: 'Change folders', icon: 'folder', run: () => { void changeFolders(); } },
     { label: 'Prepare all previews', icon: 'images', run: () => { void prepare(); } },
     { label: 'Recently deleted', icon: 'trash', run: () => { void changes.openDeleted(); } },
   ] });
 
-  /** @type {import('../../../web/static/kit/window.js').Window<GalleryItem>} */
-  const files = host.createWindow({
-    load: async (from, limit) => (await host.api(`items?${new URLSearchParams({ list, from: String(from), limit: String(limit) })}`)).items,
-    changed: (from, to) => grid.refreshRange(from, to),
-    failed: error => {
-      // Veil only remembers the newest lists. Another tab may have made some.
-      if (/** @type {any} */ (error)?.code === 'list_gone') void find(true, true);
-      else toast(explain(error), { problem: true });
-    },
-  });
-
   const grid = host.createGrid({
     label: 'Files',
     tile: index => {
       const item = files.item(index);
-      return item ? { name: item.name, thumb: item.thumb, kind: item.kind, saved: item.saved, selected: selected?.has(item.id), note: !selected && item.stars ? `${item.stars} ★` : '', noteLabel: item.stars ? `${item.stars} ${item.stars === 1 ? 'star' : 'stars'}` : '' } : { name: item === null ? 'This file no longer exists' : 'Loading', kind: 'image' };
+      return item ? { name: item.name, thumb: item.thumb, kind: item.kind, saved: item.saved, selected: selection.has(item.id), note: !selection.isOn() && item.stars ? `${item.stars} ★` : '', noteLabel: item.stars ? `${item.stars} ${item.stars === 1 ? 'star' : 'stars'}` : '' } : { name: item === null ? 'This file no longer exists' : 'Loading', kind: 'image' };
     },
-    open: index => { if (selected) void toggleSelected(index); else void open(index); },
+    open: index => { if (selection.isOn()) void selection.toggle(index); else void open(index); },
     extra: index => { void toggleSaved(index).then(saved => toast(saved ? 'Saved.' : 'Removed from saved.'), error => toast(explain(error), { problem: true })); },
     need: (last, first) => files.need(first, last),
   });
@@ -119,7 +111,8 @@ export default function start(host) {
     open: index => host.go(`album/${library.albums[index].id}`),
   });
 
-  fill(host.root, h('header', { class: 'addon-head' }, h('div', { class: 'row row-apart' }, h('h1', { tabIndex: -1 }, host.addon.name), h('div', { class: 'row' }, tabs, sendButton, zipButton)), albumHead, form, chips, note), selection, message, grid.element, albums.element);
+  const content = h('div', { class: 'gallery-content' }, message, places.cards.element, grid.element, albums.element);
+  fill(host.root, h('header', { class: 'addon-head' }, h('div', { class: 'row row-apart' }, h('h1', { tabIndex: -1 }, host.addon.name), h('div', { class: 'row' }, tabs, sendButton, zipButton)), albumHead, places.element, form, chips, note), selection.element, h('div', { class: 'gallery-body' }, places.side, content));
 
   const describe = () => {
     if (view === 'albums') {
@@ -132,39 +125,42 @@ export default function start(host) {
       return;
     }
     const count = files.count();
+    const inside = places.count();
     const limits = filters.limits();
-    note.textContent = [count ? filesText(count) : '', scanning ? `Looking for files… ${found ? `${found.toLocaleString()} found` : ''}` : '', measuring ? 'Reading the size of your pictures. Until then some are missing here.' : ''].filter(Boolean).join(' · ');
-    fill(chips, near && button({ label: `Only “${near.place}”`, icon: 'x', onClick: () => { near = null; void find(); } }),
-      limits.map(([label, change]) => h('button', { type: 'button', class: 'chip', 'aria-label': `Remove: ${label}`, on: { click: () => { filters.set(change); focusSoon(); } } }, label, host.icon('x'))),
+    const open = place > TOP && !view ? places.trail().at(-1)?.name : '';
+    const everything = state.deep && open ? ` in “${open}” and the folders inside it` : '';
+    note.textContent = [inside ? foldersText(inside) : '', count ? `${filesText(count)}${everything}` : '', scanning ? `Looking for files… ${found ? `${found.toLocaleString()} found` : ''}` : '', measuring ? 'Reading the size of your pictures. Until then some are missing here.' : ''].filter(Boolean).join(' · ');
+    fill(chips, limits.map(([label, change]) => h('button', { type: 'button', class: 'chip', 'aria-label': `Remove: ${label}`, on: { click: () => { filters.set(change); focusSoon(); } } }, label, host.icon('x'))),
       limits.length > 1 && button({ label: 'Remove all filters', kind: 'quiet', onClick: () => { filters.clear(); focusSoon(); } }));
-    chips.hidden = !near && !limits.length;
-    selectButton.hidden = !count && !selected;
+    chips.hidden = !limits.length;
+    selection.button.hidden = !count && !selection.isOn();
     zipButton.hidden = view !== 'saved' || !count;
     sendButton.hidden = zipButton.hidden || !(host.canSend(['image']) || host.canSend(['video']));
-    const filtered = !!(search.value || near || limits.length);
-    if (count) fill(message);
+    const filtered = !!(search.value || limits.length);
+    if (count || inside) fill(message);
     else if (problem) fill(message, host.emptyState({ icon: 'triangle-exclamation-point', title: 'That did not work', text: problem, action: { label: 'Try again', icon: 'refresh-cw', run: () => { void find(); } } }));
     else if (measuring) host.showLoading(message);
-    else if (filtered && (state.total || view)) fill(message, host.emptyState({ icon: 'search', title: 'No file matches', text: 'Try another word or another filter.', action: { label: 'Show all files', run: () => { search.value = ''; near = null; filters.clear(); } } }));
+    else if (filtered && (state.total || view)) fill(message, host.emptyState({ icon: 'search', title: 'No file matches', text: everything ? `There is nothing like this${everything}.` : 'Try another word or another filter.', action: { label: 'Show all files', run: () => { search.value = ''; filters.clear(); } } }));
     else if (view === 'album') fill(message, host.emptyState({ icon: 'images', title: 'This album is empty', text: 'Go to all files, choose “Select”, and add some to this album.', action: { label: 'Show all files', icon: 'images', run: () => host.go('') } }));
     else if (view === 'saved') fill(message, host.emptyState({ icon: 'star', title: 'Nothing saved yet', text: 'Open a picture or video and choose the star to find it here.' }));
     else if (!state.chosen) fill(message, host.emptyState({ icon: 'folder-open', title: 'Where are your pictures?', text: 'Choose a folder that the Gallery should show. Veil only changes your files when you ask it to.', action: { label: 'Choose folder', icon: 'folder', run: () => { void addFolder(); } } }));
     else if (!state.available) fill(message, host.emptyState({ icon: 'hard-drive', title: 'Your folders cannot be opened', text: 'Is the drive connected? Its files appear again as soon as it is there.', action: { label: 'Try again', icon: 'refresh-cw', run: () => { void find(); } } }));
     else if (scanning && !state.total) host.showLoading(message);
+    else if (open) fill(message, host.emptyState({ icon: 'folder-open', title: 'This folder is empty', text: 'To move files here, choose “Select” where they are, and then “More”.', action: byFolder ? { label: 'New folder', icon: 'folder-plus', run: () => { void places.makeFolder(); } } : undefined }));
     else fill(message, host.emptyState({ icon: 'images', title: 'No files', text: 'There are no supported pictures or videos in your folders.', action: { label: 'Change folders', icon: 'folder', run: () => { void changeFolders(); } } }));
   };
   /** The button that was pressed has gone. */
   const focusSoon = () => host.focusElement(/** @type {HTMLElement} */ (form.querySelector('button:not([hidden])')));
 
-  /** Ask for a new list. ``stay`` keeps the place on the page, and ``anyway`` does not wait until a picture is closed. @param {boolean} [stay] @param {boolean} [anyway] */
-  const find = async (stay = false, anyway = false) => {
+  /** Ask for a new list. ``stay`` keeps the place on the page, ``anyway`` does not wait until a picture is closed, and ``from`` is a folder to find in it. @param {boolean} [stay] @param {boolean} [anyway] @param {number} [from] */
+  const find = async (stay = false, anyway = false, from = 0) => {
     if (view === 'albums') { describe(); return; }
     // Behind an open picture, the list stays as it is. Otherwise its details would belong to another entry.
     if (viewing && !anyway) { late = true; return; }
     run += 1;
     const mine = run;
     try {
-      const reply = await host.api('browse', { search: search.value, ...filters.query(), near: near?.id || 0, saved: view === 'saved', album });
+      const reply = await host.api('browse', { search: search.value, ...filters.query(), saved: view === 'saved', album, from, ...(view ? {} : { place, view: byFolder ? 'folders' : '' }) });
       if (mine !== run) return;
       if (viewing && !anyway) { late = true; return; }
       problem = '';
@@ -172,12 +168,15 @@ export default function start(host) {
       state = reply;
       refreshed = Date.now();
       files.reset(reply.count);
+      if (!view) places.show(reply, byFolder, stay);
+      places.element.hidden = !!view || !(reply.chosen || reply.total);
       grid.setCount(reply.count, true, stay);
       if (reply.scan) follow(reply.scan);
       if (reply.unread) void measure();
     } catch (error) {
       if (mine !== run) return;
       if (viewing && !anyway) { late = true; return; }
+      if (/** @type {any} */ (error)?.code === 'folder_gone') { toast(explain(error)); location.replace(`#/${host.addon.id}/${pathOf(TOP, byFolder)}`); return; }
       problem = explain(error);
       files.reset(0);
       grid.setCount(0, true);
@@ -197,7 +196,7 @@ export default function start(host) {
   };
 
   /** New files may move everything, so never do this while somebody looks at them. */
-  const isFree = () => !viewing && !selected && scrollY < 50 && !grid.element.contains(document.activeElement) && !document.querySelector('dialog[open]');
+  const isFree = () => !viewing && !selection.isOn() && scrollY < 50 && !content.contains(document.activeElement) && !document.querySelector('dialog[open]');
 
   /** Show what a search for new files finds. @param {import('../../../web/static/kit/events.js').Job} job */
   const follow = job => {
@@ -214,8 +213,9 @@ export default function start(host) {
       if (!scanning) return;
       scanning = false;
       queueMicrotask(() => stop());
-      if (!now.result.changed) { state.total ||= now.done; describe(); return; }
-      if (!files.count() || isFree()) { void find(); return; }
+      if (now.result.folders) places.outdated();
+      if (!now.result.changed && !now.result.folders) { state.total ||= now.done; describe(); return; }
+      if (!(files.count() || places.count()) || isFree()) { void find(); return; }
       describe();
       toast('The files in your folders have changed.', { action: { label: 'Show', run: () => { void find(); } } });
     });
@@ -229,8 +229,8 @@ export default function start(host) {
   const prepare = async () => {
     try { host.watchJob((await host.api('prepare', {})).job); toast('Previews are being prepared. You can go on in the meantime.'); } catch (error) { toast(explain(error), { problem: true }); }
   };
-  const addFolder = async () => { if (await host.addFolder('folders')) { void loadLibrary(); void find(); } };
-  const changeFolders = async () => { if (await host.openSettings()) { near = null; void loadLibrary(); void find(); } };
+  const addFolder = async () => { if (await host.addFolder('folders')) { void loadLibrary(); places.outdated(); void find(); } };
+  const changeFolders = async () => { if (await host.openSettings()) { void loadLibrary(); places.outdated(); void find(); } };
   const makeAlbum = async () => {
     const made = await newAlbum(host);
     if (made) { await loadLibrary(); host.go(`album/${made.id}`); }
@@ -254,92 +254,20 @@ export default function start(host) {
   };
   search.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(find, 300); });
 
-  // --- Selecting ---
-
-  const describeSelection = () => {
-    selection.hidden = !selected;
-    selectButton.setAttribute('aria-pressed', String(!!selected));
-    if (!selected) return;
-    selectedText.textContent = selected.size ? `${selected.size} selected` : 'Choose the files that you want to use.';
-    const items = [...selected.values()];
-    const kinds = [...new Set(items.map(item => item.kind))];
-    useButton.hidden = !['image', 'video', 'audio'].some(kind => host.canSend([kind]));
-    useButton.disabled = !items.length || items.length > MAX_SENT || items.some(item => item.web) || !host.canSend(kinds);
-    quickButtons.forEach(item => { item.disabled = !items.length; });
-  };
-  /** @param {boolean} on */
-  const setSelecting = on => {
-    if (on === !!selected) return;
-    const inside = selection.contains(document.activeElement);
-    selected = on ? new Map() : null;
-    describeSelection();
-    grid.refreshAll();
-    if (on && files.count()) grid.focus(0); else if (inside) host.focusElement(selectButton);
-  };
-  /** @param {number} index */
-  const toggleSelected = async index => {
-    const asked = list;
-    if (files.item(index) === undefined) await files.ready(index); // A press counts, also while the list still loads.
-    if (asked !== list) return;
-    const item = files.item(index);
-    if (!item || !selected) return;
-    if (!selected.delete(item.id)) {
-      if (selected.size >= MAX_CHANGED) { toast(`You can select up to ${MAX_CHANGED.toLocaleString()} files.`); return; }
-      selected.set(item.id, item);
-    }
-    describeSelection();
-    grid.refresh(index);
-  };
-  /** Do something with the selected files. Afterwards nothing is selected. @param {(items: GalleryItem[]) => Promise<boolean>} work */
-  const change = async work => {
-    if (!selected?.size || !await work([...selected.values()])) return;
-    setSelecting(false);
-    void find(true);
-  };
-  const selectAll = async () => {
-    try {
-      const all = new Map();
-      for (let from = 0; from < Math.min(files.count(), MAX_CHANGED); from += PAGE) {
-        const reply = await host.api(`items?${new URLSearchParams({ list, from: String(from), limit: String(PAGE) })}`);
-        for (const item of reply.items) if (item) all.set(item.id, item);
-      }
-      if (!selected) return;
-      selected = all;
-      describeSelection();
-      grid.refreshAll();
-      if (files.count() > MAX_CHANGED) toast(`These are the first ${MAX_CHANGED.toLocaleString()} files.`);
-    } catch (error) { toast(explain(error), { problem: true }); }
-  };
-  const openMore = async () => {
-    const items = [...selected?.values() || []];
-    const own = items.some(item => !item.web);
-    const chosen = await host.choose(items.length ? filesText(items.length) : 'Select', [
-      { value: 'all', label: 'Select everything', icon: 'list-checks' },
-      ...(items.length ? [
-        { value: 'tags', label: 'Tags', icon: 'tag' },
-        { value: 'album', label: 'Add to an album', icon: 'images' },
-        { value: 'stars', label: 'Give stars', icon: 'star' },
-        items.every(item => item.saved) ? { value: 'unsave', label: 'Remove from saved', icon: 'bookmark' } : { value: 'save', label: 'Add to saved', icon: 'bookmark' },
-        ...(view === 'album' ? [{ value: 'out', label: 'Remove from this album', icon: 'x' }] : []),
-        ...(own ? [{ value: 'move', label: 'Move to a folder', icon: 'folder' }, { value: 'copy', label: 'Copy to a folder', icon: 'copy' }] : []),
-        ...(items.some(item => item.web) && library.folders.length ? [{ value: 'download', label: 'Save links to a folder', icon: 'folder-down' }] : []),
-        { value: 'delete', label: 'Delete', icon: 'trash', danger: true },
-      ] : []),
-    ]);
-    if (chosen === 'all') await selectAll();
-    else if (chosen === 'tags') await change(changes.tag);
-    else if (chosen === 'album') await change(changes.putIntoAlbum);
-    else if (chosen === 'stars') await change(changes.rate);
-    else if (chosen === 'save' || chosen === 'unsave') await change(files => changes.save(files, chosen === 'save'));
-    else if (chosen === 'out') await change(files => host.attempt(() => changes.mark(files, { album, inside: false })));
-    else if (chosen === 'move' || chosen === 'copy') await change(files => changes.move(files, chosen === 'copy'));
-    else if (chosen === 'download') await change(changes.download);
-    else if (chosen === 'delete') await change(changes.remove);
-  };
   host.onAction(host.root, ({ action }) => {
-    if (action !== 'back' || !selected) return false;
-    setSelecting(false);
+    if (action !== 'back') return false;
+    if (selection.isOn()) { selection.set(false); return true; }
+    const around = view || !byFolder ? null : places.parent();
+    if (around === null) return false;
+    host.go(pathOf(around, true));
     return true;
+  });
+  /** Another folder is open: begin at its top, or at the folder that somebody comes from. */
+  const arrive = () => requestAnimationFrame(() => {
+    if (state.at >= 0) places.cards.focus(state.at);
+    else if (places.count()) places.cards.focus(0);
+    else if (files.count()) grid.focus(0);
+    else focusSoon();
   });
 
   // --- Files ---
@@ -358,6 +286,7 @@ export default function start(host) {
   const open = async index => {
     viewing = true;
     let gone = false;
+    let left = false;
     const last = await host.openViewer({
       count: files.count,
       ready: files.ready,
@@ -381,13 +310,13 @@ export default function start(host) {
           changes, library: () => library, redraw,
           changed: () => grid.refresh(position),
           close: () => { gone = true; close(); },
-          showFolder: () => { near = { id: item.id, place: item.place }; search.value = ''; filters.enter(''); filters.clear(); if (view) host.go(''); },
+          showFolder: () => { left = true; search.value = ''; filters.enter(''); filters.forget(); host.go(pathOf(item.folder || TOP, true)); },
         }) : [];
       },
     }, index);
     viewing = false;
+    if (left) { if (late) void find(); late = false; return; }
     if (view === 'saved' || gone || late) { late = false; await find(true); }
-    if (near && last >= files.count()) return;
     grid.focus(Math.min(last, files.count() - 1));
   };
 
@@ -424,7 +353,7 @@ export default function start(host) {
     try {
       await loadLibrary();
       if (view === 'albums') describe();
-      else if ((await host.api('version')).version !== state.version) await find(true);
+      else if ((await host.api('version')).version !== state.version) { places.outdated(); await find(true); }
     } catch { /* What is there can still be used. */ }
   };
 
@@ -432,26 +361,47 @@ export default function start(host) {
 
   const first = moveOldList().catch(() => {});
   return {
-    show: path => {
+    show: async path => {
       const [name, id] = path.split('/');
       const next = name === 'saved' || name === 'albums' ? name : name === 'album' && Number(id) ? 'album' : '';
       const nextAlbum = next === 'album' ? Number(id) : 0;
+      const to = (!next && readPath(path)) || { place: TOP, byFolder: false };
+      const moved = !next && (to.place !== place || to.byFolder !== byFolder);
       const changed = next !== view || nextAlbum !== album || !started;
+      const fresh = !started;
+      const before = places.trail().map(crumb => crumb.id);
+      const inside = content.contains(document.activeElement);
+      if (!view) lastPath = pathOf(place, byFolder);
       started = true;
       view = next;
       album = nextAlbum;
+      if (!next) { ({ place, byFolder } = to); places.goTo(place, byFolder); }
       const current = ['', 'saved', 'albums'].indexOf(view === 'album' ? 'albums' : view);
       [...tabs.children].forEach((tab, index) => tab.toggleAttribute('aria-current', false) || (index === current && tab.setAttribute('aria-current', 'page')));
       form.hidden = view === 'albums';
       grid.element.hidden = view === 'albums';
       albums.element.hidden = view !== 'albums';
       albumHead.hidden = view !== 'album';
-      if (!changed) return refresh();
-      setSelecting(false);
-      if (view) { near = null; search.value = ''; }
-      filters.enter(path);
-      host.showLoading(message);
-      return first.then(() => loadLibrary().catch(() => {})).then(() => find());
+      places.use(!view);
+      if (!changed && !moved) return refresh();
+      selection.set(false);
+      if (view) search.value = '';
+      if (changed) {
+        filters.enter(path && view ? path : '');
+        host.showLoading(message);
+        await first;
+        await loadLibrary().catch(() => {});
+      } else if (to.place) search.value = '';
+      if (moved && (place !== TOP || byFolder)) filters.leaveFolder();
+      // Going outwards, the folder that somebody comes from is found again.
+      const at = place === TOP ? 0 : before.indexOf(place);
+      await find(false, false, (at >= 0 && byFolder && before[at + 1]) || 0);
+      if (fresh || !moved) return undefined;
+      if (state.at < 0) scrollTo(0, 0);
+      // What was pressed in the list has gone. The tree and other buttons keep the focus.
+      const byButtons = ['gamepad', 'keyboard'].includes(document.documentElement.dataset.input || '');
+      if (state.at >= 0 || (byButtons && (inside || document.activeElement === document.body))) arrive();
+      return undefined;
     },
   };
 }

@@ -4,17 +4,24 @@
 
 /** @typedef {import('../../../web/static/shell/host.js').Host} Host */
 /** @typedef {import('../../../web/static/kit/events.js').Job} Job */
-/** @typedef {{ id: number, name: string, place: string, kind: 'image' | 'video' | 'audio', size: number, modified: number, saved: boolean, stars: number, web: boolean, thumb: string, url: string, download_url: string }} GalleryItem */
+/** @typedef {{ id: number, name: string, place: string, kind: 'image' | 'video' | 'audio', size: number, modified: number, saved: boolean, stars: number, web: boolean, folder: number, thumb: string, url: string, download_url: string }} GalleryItem */
 /** @typedef {{ id: number, name: string, count: number, cover: string }} Album */
-/** @typedef {{ folders: { id: number, name: string }[], albums: Album[], tags: { tag: string, count: number }[], films: boolean, links: boolean, deleted: number }} Library */
+/** @typedef {{ id: number, name: string, inside: boolean, count?: number, covers?: string[] }} Folder ``inside`` tells whether there are folders in it. */
+/** @typedef {{ folders: { id: number, name: string, place: number }[], albums: Album[], tags: { tag: string, count: number }[], films: boolean, links: boolean, deleted: number }} Library */
 
 /** As many files as can be changed at once. */
 export const MAX_CHANGED = 1000;
 export const WEB = 0;
+/** Two numbers that no folder has: above all chosen folders, and what is only a link. */
+export const TOP = 0;
+export const FROM_WEB = -1;
 export const EMPTY = /** @type {Library} */ ({ folders: [], albums: [], tags: [], films: false, links: false, deleted: 0 });
 
 /** @param {number} count */
 export const filesText = count => `${count.toLocaleString()} ${count === 1 ? 'file' : 'files'}`;
+
+/** @param {number} count */
+export const foldersText = count => `${count.toLocaleString()} ${count === 1 ? 'folder' : 'folders'}`;
 
 /** Wait until a job is done. @param {Host} host @param {Job} job @returns {Promise<Job>} */
 export function finished(host, job) {
@@ -25,23 +32,6 @@ export function finished(host, job) {
       resolve(now);
     });
   });
-}
-
-/**
- * Choose one of the own folders, and a folder in it. Both can be used with a gamepad.
- * @param {Host} host @param {Library} library
- */
-export function placeFields(host, library) {
-  let folder = String(library.folders[0]?.id ?? '');
-  const inside = host.textField({ label: 'Folder inside', help: 'Leave this empty to use the folder itself. Veil makes a new one if there is none with this name.', maxLength: 80, autocapitalize: 'sentences' });
-  const { h } = host;
-  return {
-    element: h('div', { class: 'stack fill' },
-      library.folders.length > 1 ? host.choiceField({ label: 'Folder', options: library.folders.map(({ id, name }) => /** @type {[string, string]} */ ([String(id), name])), value: folder, onChange: next => { folder = next; } })
-        : h('p', {}, 'Folder: ', h('strong', {}, library.folders[0]?.name || '')),
-      inside.element),
-    read: () => ({ folder: Number(folder), inside: inside.input.value }),
-  };
 }
 
 /** Choose an album, or make a new one. @param {Host} host @param {Library} library @returns {Promise<{ id: number, name: string } | null>} */

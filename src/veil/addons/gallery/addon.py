@@ -10,17 +10,19 @@ import time
 from array import array
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, ClassVar
 
 from veil.addons.gallery.changes import Changes
 from veil.addons.gallery.desk import Desk
+from veil.addons.gallery.explorer import TOP, Explorer
 from veil.addons.gallery.index import SHOWN, Choice, MediaIndex
 from veil.addons.gallery.library import Library
 from veil.addons.gallery.links import Links
 from veil.addons.gallery.marks import Marks, check_ids, check_tags
 from veil.addons.gallery.previews import TILE, Previews
-from veil.addons.gallery.tables import INDEX, LIBRARY, SAVED, WEB
+from veil.addons.gallery.tables import INDEX, LIBRARY, PLACES, SAVED, WEB
 from veil.core.contract import (
     MAX_LIST_BODY,
     Addon,
@@ -76,7 +78,7 @@ def _moment(value: object) -> int:
 
 class GalleryAddon(Addon):
     # FFmpeg only makes small pictures of videos and reads their size. The Gallery works without it.
-    migrations = (SAVED, INDEX, LIBRARY)
+    migrations = (SAVED, INDEX, LIBRARY, PLACES)
     # The recycle bin of this computer, as far as the numbers of the folders still mean the same.
     stays_here: ClassVar[Mapping[str, str]] = {
         "gallery_deleted": "folder IN (SELECT old.id FROM here.gallery_folders old JOIN main.gallery_folders new"
@@ -99,6 +101,9 @@ class GalleryAddon(Addon):
             context, self.index, self.marks, self.previews, self.films, self.links,
             lambda: len(self.changes.deleted()), self._list_changed,
         )  # fmt: skip
+        self.explorer = Explorer(
+            context, self.index, lambda: self.films.ready, self._list_changed, self._forget_scan
+        )
         self.desk = Desk(context, self.index, self.marks, self.changes, self.links, self._list_changed)
         self._scan_lock = threading.Lock()
         self._scan = ""  # The id of the last search for files.
@@ -121,6 +126,7 @@ class GalleryAddon(Addon):
             Route("GET", "view/{id}", lambda call: self.preview(call, tile=False)),
             Route("POST", "export", self.export, MAX_LIST_BODY),
             *self.library.routes,
+            *self.explorer.routes,
             *self.desk.routes,
         )
 
@@ -168,8 +174,12 @@ class GalleryAddon(Addon):
         with self._version_lock:
             self._version += 1
 
-    def _folders_changed(self, name: str) -> None:
+    def _forget_scan(self) -> None:
+        """The next page that opens looks for new files at once."""
         self._scanned = -RESCAN_AFTER
+
+    def _folders_changed(self, name: str) -> None:
+        self._forget_scan()
         self.index.forget_except(self.context.settings.get("folders"))
         self._list_changed()
 
@@ -207,7 +217,7 @@ class GalleryAddon(Addon):
             self._scanned = time.monotonic()
         else:  # The user chose other folders in the meantime.
             self.index.forget_except(self.context.settings.get("folders"))
-        if result["changed"]:
+        if result["changed"] or result["folders"]:
             self._list_changed()
         return result
 
@@ -219,18 +229,29 @@ class GalleryAddon(Addon):
         chosen = bool(self.context.settings.get("folders"))
         scan = self._scan_if_old()
         kind, saved = call.text("kind", 10), call.data.get("saved") is True
-        folder = call.data.get("folder")
+        folder, by_folder = call.data.get("folder"), call.text("view", 10) == "folders"
+        place = call.number("place", TOP)
+        place = self.explorer.resolve(place) if by_folder else place
+        inside = ""
+        if place != TOP:
+            folder, inside = self.explorer.where(place)
         choice = Choice(
             search=call.text("search"), kinds=[kind] if kind in KINDS else KINDS if saved else SHOWN,
-            sort=call.text("sort", 10), near=max(0, call.number("near", 0)), saved=saved,
-            folder=folder if type(folder) is int else None, album=max(0, call.number("album", 0)),
+            sort=call.text("sort", 10), saved=saved,
+            folder=folder if type(folder) is int else None, inside=inside, album=max(0, call.number("album", 0)),
             tags=check_tags(call.data.get("tags", [])), stars=max(0, call.number("stars", 0)),
             since=_moment(call.data.get("since")), until=_moment(call.data.get("until")),
             shape=call.text("shape", 10), edge=max(0, call.number("edge", 0)),
         )  # fmt: skip
-        ids = self.index.find(choice)
+        # A search in a folder goes through everything inside of it. Otherwise only its own files are shown.
+        shallow = by_folder and not choice.is_search
+        nothing = shallow and place == TOP
+        ids = array("q") if nothing else self.index.find(replace(choice, deep=not shallow))
+        folders = self.explorer.inside(place) if shallow else []
+        came_from = call.number("from", TOP)
         return {
-            "list": call.state.add(ids), "count": len(ids), "scan": scan, "chosen": chosen,
+            "place": {"id": place, "trail": self.explorer.trail(place)}, "deep": not shallow, "folders": len(folders),
+            "at": folders.index(came_from) if came_from in folders else -1, "list": call.state.add(ids), "count": len(ids), "scan": scan, "chosen": chosen,
             "available": bool(self.index.folders()), "total": self.index.count(),
             "version": version, "unread": len(self.library.unread()) if choice.needs_sizes else 0,
         }  # fmt: skip

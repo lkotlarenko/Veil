@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import re
 import stat
+import unicodedata
 from collections.abc import Iterable
 from io import FileIO
 from pathlib import Path
@@ -14,6 +15,14 @@ from typing import BinaryIO
 
 _DRIVE = re.compile(r"^[A-Za-z]:")
 MAX_PATH_LENGTH = 4096
+MAX_FOLDER_NAME = 100
+# Signs that some system does not allow in a name, halves of a character, and signs that turn a text around.
+_NOT_IN_NAMES = re.compile(
+    '[<>:"/\\\\|?*\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069\ud800-\udfff]'
+)
+_DEVICES = re.compile(
+    r"(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[0-9\u00b9\u00b2\u00b3])\s*(\..*)?", re.IGNORECASE
+)
 
 
 def is_safe_relative(value: object) -> bool:
@@ -128,6 +137,68 @@ def folder_inside(root: Path, name: str) -> Path | None:
     path = real_root / name
     path.mkdir(exist_ok=True)
     return path if path.resolve(strict=True) == path and path.is_dir() else None
+
+
+def portable_name(name: object) -> bool:
+    """Check the name of a new folder strictly: every system can have it, and it means the same everywhere."""
+    return (
+        usable_name(name)
+        and isinstance(name, str)
+        and len(name) <= MAX_FOLDER_NAME
+        and not _NOT_IN_NAMES.search(name)
+        and not _DEVICES.fullmatch(name)
+        and name == name.strip()
+        and not name.endswith(".")
+    )
+
+
+def folded(name: str) -> str:
+    """Return the same text for names that some system takes for the same one, such as "Trip" and "trip"."""
+    return unicodedata.normalize("NFC", unicodedata.normalize("NFC", name).casefold())
+
+
+def exact_folder(root: Path, relative: str) -> Path | None:
+    """Return the folder at ``relative`` in ``root``, if no part of the way below ``root`` is a link. For changes."""
+    try:
+        real_root = root.resolve(strict=True)
+        if not relative:
+            return real_root if real_root.is_dir() else None
+    except (OSError, RuntimeError):
+        return None
+    found = resolve_inside(real_root, relative, folder=True)
+    return found if found is not None and found == real_root / relative else None
+
+
+def names_like(folder: Path, name: str) -> list[str]:
+    """Return the names in ``folder`` that some system takes for ``name``."""
+    wanted = folded(name)
+    with os.scandir(folder) as entries:
+        return [entry.name for entry in entries if folded(entry.name) == wanted]
+
+
+def make_folder(root: Path, relative: str, name: str) -> Path | None:
+    """Make a new folder inside of the folder at ``relative``, or return None if the name is taken.
+
+    Another program can put a link in the way at any time. So the way is checked before and after. What came to be in
+    another place is empty, and goes again.
+    """
+    parent = exact_folder(root, relative)
+    if parent is None or not portable_name(name):
+        raise OSError("not a folder for this")
+    if names_like(parent, name):
+        return None
+    path = parent / name
+    try:
+        path.mkdir()
+    except FileExistsError:
+        return None
+    if exact_folder(root, relative) != parent or exact_folder(parent, name) != path:
+        path.rmdir()
+        raise OSError("the folder changed in the meantime")
+    if len(names_like(parent, name)) > 1:  # Somebody else made "trip" while Veil made "Trip".
+        path.rmdir()
+        return None
+    return path
 
 
 def new_file_flags() -> int:

@@ -63,16 +63,16 @@ def test_only_changes_are_written(gallery: GalleryAddon, media: Path) -> None:
     add(media, "sub/deep/b.mp4")
     add(media, "notes.txt")
     add(media, ".hidden/c.jpg")
-    assert scan(gallery) == {"files": 2, "changed": 2}
+    assert scan(gallery) == {"files": 2, "changed": 2, "folders": 2}
     ids = set(gallery.index.find())
-    assert scan(gallery) == {"files": 2, "changed": 0}
+    assert scan(gallery) == {"files": 2, "changed": 0, "folders": 0}
     add(media, "a.jpg", b"longer")
     add(media, "sub/c.png")
-    assert scan(gallery) == {"files": 3, "changed": 2}
+    assert scan(gallery) == {"files": 3, "changed": 2, "folders": 0}
     assert ids < set(gallery.index.find()), "a file keeps its number"
     (media / "sub/deep/b.mp4").unlink()
     (media / "sub/deep").rmdir()
-    assert scan(gallery) == {"files": 2, "changed": 1}
+    assert scan(gallery) == {"files": 2, "changed": 1, "folders": 1}
     assert sorted(names(gallery)) == ["a.jpg", "c.png"]
 
 
@@ -117,8 +117,16 @@ def test_files_can_be_sorted_searched_and_filtered(gallery: GalleryAddon, media:
     assert names(gallery, search="PICTURE trip", sort="name") == ["picture 9.jpg", "picture 10.jpg"]
     assert names(gallery, search="100%") == ["film 100%.mp4"]
     assert names(gallery, search="' OR 1=1 --") == []
-    near = gallery.index.find(Choice(search="picture 9"))[0]
-    assert sorted(names(gallery, near=near)) == ["picture 10.jpg", "picture 9.jpg", "x.jpg"]
+    folder = next(iter(gallery.index.folders()))
+    assert sorted(names(gallery, folder=folder, inside="Trip")) == [
+        "picture 10.jpg",
+        "picture 9.jpg",
+        "x.jpg",
+    ]
+    assert sorted(names(gallery, folder=folder, inside="Trip", deep=False)) == [
+        "picture 10.jpg",
+        "picture 9.jpg",
+    ]
 
 
 def test_several_folders_and_a_missing_drive(gallery: GalleryAddon, media: Path, tmp_path: Path) -> None:

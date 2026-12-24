@@ -67,6 +67,9 @@ def full(veil: Application, tmp_path: Path) -> Application:
         " VALUES ('Shopping', 'bread', '', '[]', 0, 1, 1, 1, '')"
     )
     add_media(veil, tmp_path, "sun.png")
+    veil.database.write(
+        "INSERT INTO gallery_places (id, folder, directory, parent) VALUES (77, 5, 'Trips', '')"
+    )
     return veil
 
 
@@ -133,6 +136,7 @@ def test_everything_comes_back(
     full.home.reset()
     later = add_media(full, tmp_path, "moon.png", picture(9))
     (full.folders.files / "cards" / media).unlink()
+    full.database.write("DELETE FROM gallery_places")
 
     job = prepare(browser, full, path, phrase)
     assert job.state == "succeeded", job.error
@@ -148,6 +152,8 @@ def test_everything_comes_back(
     assert (new.folders.files / "cards" / media).read_bytes() == sun
     assert not (new.folders.files / "cards" / later).exists()
     assert new.owner.verify(PASSWORD)  # The password of this computer stays.
+    # The folders of the Gallery keep their numbers, so addresses still lead to the same place.
+    assert [row["id"] for row in new.database.read("SELECT id FROM gallery_places")] == [77]
     booru = new.addons.addons["booru"].context
     assert bool(booru.get_secret("keyed/api_key")) == bool(phrase)
     new.check_restored(lambda: True)

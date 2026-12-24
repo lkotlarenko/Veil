@@ -69,7 +69,7 @@ def test_a_post_appears_in_the_gallery_at_once(
     (item,) = gallery.index.describe(gallery.index.find())
     assert item and item["name"] == "1 abc.png"
     # The next search for files finds nothing new.
-    assert gallery.index.scan(lambda: None, lambda seen: None) == {"files": 1, "changed": 0}
+    assert gallery.index.scan(lambda: None, lambda seen: None) == {"files": 1, "changed": 0, "folders": 0}
 
 
 def test_files_that_exist_are_never_replaced(
