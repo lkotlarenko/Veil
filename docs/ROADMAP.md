@@ -26,7 +26,9 @@ the [changelog](../CHANGELOG.md).
 | 1.2 Pictures, downloads and sound | 1.2.0 | Pictures in Notes, Fetch for downloads, sound in the Editor and a calmer Editor, many more tools in Text | Done |
 | 1.3 Your own Veil | 1.3.0 | Addons by others that can do what built-in ones can, a studio for writing them, layouts for the homepage, a pointer for gamepads | Done |
 | 1.4 Find, hear and read | 1.4.0 | A search over everything, straight rows and ordered settings, notifications, moving pictures everywhere, a stronger Editor, folders in the Gallery, text recognition in Scan, speech to text | Done |
-| 1.5 Day by day | 1.5.0 | A logbook for medicine, a calendar, a guide inside Veil, graphs for addons and the computer, tools that rest while nobody needs them, and room for games | Planned |
+| 1.5 Day by day | 1.5.0 | A logbook for medicine, a calendar that can also show what other addons plan, and a guide inside Veil | Planned |
+| 1.6 A Veil for the household | 1.6.0 | Own profiles with own passwords and completely separate data, an owner and members | Planned |
+| 1.7 Quiet and quick | 1.7.0 | Graphs for addons and the computer, tools that rest while nobody needs them, room for games, new pages on the website | Planned |
 
 ## What the principles mean for each milestone
 
@@ -182,16 +184,49 @@ program Deno rarely ends right after its start. Veil starts it again and notes h
 8. *Speech to text* as a part of the core, for voice memos in Notes and subtitles in the Editor. Nothing that is spoken leaves the computer.
 9. *Attacks, speed and documents*, as for 1.0.0.
 
-**1.5.0.** Starts when the owner says so:
+**1.5.0.** Starts when 1.4.0 is tagged. Everything new keeps its data, times and caches through the parts of the core that an addon is given.
+Nothing assumes that there is only one person, so that 1.6.0 can put profiles underneath.
 
-1. *Meds.* A logbook for medicine with reminders at exact times. It keeps what somebody writes down, and never gives medical advice.
-2. *Calendar.* Own dates with reminders, and files of other calendars in and out.
-3. *Guide.* The user guide inside of Veil, which can be searched and leads to the places that it explains.
-4. *Statistics and Server health.* Graphs about the addons and this computer. They measure only while somebody looks at them.
-5. *Rest.* Addons that nobody uses let go of their memory and come back when they are needed. While a game or another heavy program
-   runs, Veil steps back: less work at once, and no messages on the screen.
-6. *Website.* The demo and the documents follow the new parts.
-7. *Attacks, speed and documents*, as for 1.0.0.
+1. *Meds.* A logbook for medicine and supplements: dose, form, colour, instructions and a photo. Schedules with fixed times, every few hours, some
+   weekdays, cycles, or only when needed. A list for today with *Taken*, *Taken later* and *Skipped*, a history, streaks, and a supply that
+   counts down and reminds in time. A summary to print, and CSV and JSON for an appointment. It keeps what somebody writes down, and never gives medical advice.
+2. *Calendar.* Month, week, day and agenda. Own calendars with colours, dates that repeat, reminders, and `.ics` files in and out. Those who want it
+   connect a CalDAV account or follow an address with a calendar. Both are off until then, and without a schedule nothing wakes up.
+3. *What other addons plan.* The core gets a contract for dates, `core/calendar_feeds.py`. An addon offers dates for a span of time, and the calendar
+   shows them without knowing the addon: doses and refills, notes with a date, cards that are due, planned backups. A click opens the addon that they belong to.
+4. *Guide.* A tour and a handbook: what every installed tool does, first steps, pairing a phone, the gamepad with the buttons as they are set, ways
+   through several tools, keys, and what Veil does for privacy.
+5. *Attacks, speed and documents*, as for 1.0.0. Hostile calendars are a part of the attacks: XML that grows without end or reads files, redirects
+   to the home network, huge files, dates that repeat for ever, and code in titles.
+
+**1.6.0. Household profiles.** Starts when the owner says so. The separation comes from how the data lies on the disk, not from care in every query.
+
+1. *Own database, own folder.* A small `server.db` holds what belongs to the computer: profiles, roles, hashes of passwords, sessions that are tied to a
+   profile and a role, port, certificates, tray, start with the computer, updates, installed programs and addons, and which folders the owner gave to whom.
+   Each profile has `profiles/<profile_id>/veil.db` and `profiles/<profile_id>/data/`. So a forgotten condition in a query can never show the
+   notes, medicine, cards, books, files in Drop, dates, saved pictures, settings, themes or search results of somebody else.
+   Who uses Veil alone notices nothing: the update makes the present data the profile of the owner, and nobody has to choose a profile until there is a second one.
+2. *Two roles.* The **owner** looks after the computer: creates, renames and switches off members, gives them a new password, deletes them, and decides about
+   the network, the certificates, updates, programs, addons by others and services. The owner also opens folders of the Gallery for a member, each one only to read or
+   also to write. A new member sees no folder at all. A **member** has an own password, own sessions and paired devices, own look, homepage, bar, gamepad and
+   notifications, own data in every addon, and an own backup. Every address for the owner answers a member with `403`.
+   Drop stays private. The owner can switch on a shared Drop for the household, with its own folder and its own limit.
+3. *Nothing leaks while Veil runs.* The profile comes only from the session on the server, never from an address, a header or a message. Live events, tasks,
+   uploads, handed-over files, previews and caches, the search, planned notifications, and the storage of addons by others are separated by profile. Who asks
+   for something of another profile gets the same `404` as for something that does not exist.
+4. *Backups.* The owner can save and restore everything, encrypted or without secrets as today. A member can only save and restore the own profile.
+5. *Tests with several people.* An owner, two members and somebody without a login try every address, method, download, task, event stream, handed-over file,
+   search and action of the owner with the wrong account. Every protection is taken out once to see that a test notices.
+6. *Attacks, speed and documents*, as for 1.0.0, with an update from 1.5.0 that loses nothing and can be taken back.
+
+**1.7.0.** Starts when 1.6.0 is tagged:
+
+1. *Statistics and Server health.* Graphs about the addons and this computer. They measure only while somebody looks at them.
+2. *Rest.* Addons that nobody uses let go of their memory and come back when they are needed, and so do the databases of profiles that nobody uses.
+   While a game or another heavy program runs, Veil steps back: less work at once, and no messages on the screen.
+3. *Better together.* The ways between the addons get shorter where people really go them.
+4. *Website.* Its pages, the demo and the documents follow the new parts.
+5. *Attacks, speed and documents*, as for 1.0.0.
 
 ## Shared parts of the milestones before 1.0.0
 
