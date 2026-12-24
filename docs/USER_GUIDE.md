@@ -248,7 +248,7 @@ Open **Settings**, then **Backup**. A backup is one file with your settings, not
 cloud now** makes one at once. The page shows when the last one was made and when the next one is due. If one fails, Veil tries again later and deletes nothing.
 
 ```mermaid
-flowchart LR
+flowchart TB
   now["Your Veil"] --> file["Backup"]
   file --> check["Veil checks it"]
   check --> restart["You restart"]

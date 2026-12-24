@@ -15,8 +15,8 @@ const DEFAULTS = {
   theme: 'system',
   /** The values of an own theme, so that the page has them before anybody logs in. @type {Theme | null} */
   look: null,
-  /** What the homepage says about all devices, so that a page has it before Veil answers. @type {{ density: string, corners: string } | null} */
-  shape: null,
+  /** What the homepage says about all devices, so that a page has it before Veil answers. @type {{ density: string, corners: string }} */
+  shape: { density: 'theme', corners: 'theme' },
   /** In percent. Every size of Veil follows the size of the text. */
   textSize: 100,
   contrast: /** @type {'system' | 'high' | 'normal'} */ ('system'),

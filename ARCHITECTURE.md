@@ -28,10 +28,10 @@ addon, addons never import each other, and there are no import cycles.
 `tests/test_layers.py` checks this.
 
 ```mermaid
-flowchart LR
+flowchart TB
   page["Page in the browser<br>web/static and the ui folder of each addon"]
   subgraph veil["Veil"]
-    direction LR
+    direction TB
     web["web<br>HTTPS, checks, routes"]
     addons["addons<br>one folder for each"]
     inner["core and security<br>jobs, database, settings, files,<br>login, secrets, ways to the internet"]

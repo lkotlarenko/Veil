@@ -644,7 +644,7 @@ Folders whose name begins with a dot stay out of the package.
 ## Publish it
 
 ```mermaid
-flowchart LR
+flowchart TB
   plan["Plan it<br>studio or addon.py new"] --> try["Try it<br>addon.py try"]
   try --> check["Check and test it<br>addon.py check, test"]
   check -->|something is wrong| try

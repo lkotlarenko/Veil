@@ -33,7 +33,7 @@ Until a device trusts that certificate, its browser shows a warning.
 ## Where the walls are
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph home["Your home network"]
     phone["Your phone or tablet"]
     other["Any other device"]
@@ -84,7 +84,7 @@ sequenceDiagram
 **An update** passes two gates. The first is a person, the second is your own Veil:
 
 ```mermaid
-flowchart LR
+flowchart TB
   tag["Tested version"] --> build["GitHub builds the installers<br>and writes down their origin"]
   build --> list["List with size and<br>SHA-256 of each file"]
   list --> human{"The owner of Veil<br>approves by hand"}
