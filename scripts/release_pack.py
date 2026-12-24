@@ -42,10 +42,11 @@ ALLOWED_FILES = (
 ALLOWED_TREES = {
     ".github": {".md", ".yml"},
     # With the example addon.
-    "docs": {".css", ".html", ".js", ".json", ".md", ".png", ".txt", ".webp"},
+    "docs": {".css", ".html", ".js", ".json", ".md", ".png", ".sql", ".svg", ".txt", ".webp"},
     "packaging": {"", ".desktop", ".iss", ".manifest", ".plist", ".xml"},
     "scripts": {".py"},
-    "src": {".css", ".html", ".js", ".json", ".py", ".svg", ".webmanifest"},
+    # With the starter addon of the studio.
+    "src": {".css", ".html", ".js", ".json", ".py", ".svg", ".txt", ".webmanifest"},
     # With the example extensions, their source code, and the program that they were made into.
     "tests": {".c", ".h", ".js", ".json", ".py", ".ts", ".wasm"},
 }

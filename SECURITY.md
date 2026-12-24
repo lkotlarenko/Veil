@@ -78,7 +78,7 @@ sequenceDiagram
   D->>V: The code, over HTTPS
   V->>V: Right, in time, not used before?
   V-->>D: Logged in, and the code is worthless now
-  Note over V,D: Five wrong guesses end the code
+  Note over V,D: After five wrong guesses, the code is worthless too
 ```
 
 **An update** passes two gates. The first is a person, the second is your own Veil:
