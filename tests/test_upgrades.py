@@ -44,6 +44,8 @@ PUBLISHED: dict[str, tuple[str, ...]] = {
     "navigation": ("fd6be7cde3359142",), "tool/notes": ("82a390811acdb8a6", "57b511548fc863eb"), "tool/scan": ("8ce8c763776424b2",),
     # New in 1.2.0, like the second step of Notes. These may change until it is published.
     "tool/fetch": ("bd3408e349cb4c8e",), "tool/text": ("5c5ed0585e5f155f",),
+    # New in 1.3.0.
+    "home": ("79638f0cac887367",),
 }  # fmt: skip
 
 Steps = dict[str, Sequence[Migration]]

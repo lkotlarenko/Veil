@@ -78,6 +78,7 @@
     --icon-large: 1.75rem;
     --rail: 6.75rem; /* Room for the longest name in a wide font, next to a scrollbar. */
     --rail-wide: 14rem;
+    --rail-icons: 4.5rem;
     --bar: 4rem;
     --page: 72rem;
     --reading: 38rem;
@@ -124,6 +125,7 @@
       --tile: 6.5rem;
       --rail: 0rem;
       --rail-wide: 0rem;
+      --rail-icons: 0rem;
     }
   }
 

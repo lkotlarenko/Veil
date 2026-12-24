@@ -116,6 +116,9 @@ const FIXED = {
 };
 const RADII = { 'radius-1': 0.5, 'radius-2': 0.875, 'radius-3': 1.25 };
 const SPACES = { 'space-2': 0.375, 'space-3': 0.5, 'space-4': 0.75, 'space-5': 1, 'space-6': 1.375, 'space-7': 2.25 };
+const USUAL_SPACES = { 'space-2': 0.5, 'space-3': 0.75, 'space-4': 1, 'space-5': 1.5, 'space-6': 2, 'space-7': 3 };
+const COZY = { 'space-2': 0.5, 'space-3': 0.875, 'space-4': 1.25, 'space-5': 1.875, 'space-6': 2.5, 'space-7': 3.75 };
+const CORNERS = { sharp: { 'radius-1': 0.125, 'radius-2': 0.1875, 'radius-3': 0.25 }, rounded: RADII, pill: { 'radius-1': 1.375, 'radius-2': 1.5, 'radius-3': 2 } };
 
 /**
  * Work out every colour. ``used`` are the chosen colours after they were made readable.
@@ -189,6 +192,28 @@ export function propertiesOf(theme) {
   for (const [name, size] of Object.entries(RADII)) values[`--${name}`] = `${size * theme.roundness / 100}rem`;
   if (theme.density === 'compact') for (const [name, size] of Object.entries(SPACES)) values[`--${name}`] = `${size}rem`;
   return { dark, values };
+}
+
+/**
+ * The shape that somebody chose for all of Veil, whatever the theme says about it.
+ * @param {{ density?: string, corners?: string } | null} shape @returns {Record<string, string>}
+ */
+export function shapeOf(shape) {
+  const spaces = { cozy: COZY, balanced: USUAL_SPACES, compact: SPACES }[shape?.density || ''];
+  const corners = CORNERS[/** @type {keyof typeof CORNERS} */ (shape?.corners)];
+  return Object.fromEntries(Object.entries({ ...spaces, ...corners }).map(([name, size]) => [`--${name}`, `${size}rem`]));
+}
+
+/**
+ * The strongest quiet colour for a homepage on which everything can still be read.
+ * @param {string} surface @param {string} accent @param {string[]} texts @param {number} needed the contrast
+ */
+export function tintOf(surface, accent, texts, needed) {
+  for (const part of [0.14, 0.11, 0.08, 0.05, 0.03]) {
+    const tint = mix(surface, accent, part);
+    if (texts.every(text => contrast(text, tint) >= needed)) return tint;
+  }
+  return surface;
 }
 
 /** @param {string} name @param {string} surface @param {string} raised @param {string} text @param {string} accent @param {Partial<Theme>} [more] @returns {Theme} */

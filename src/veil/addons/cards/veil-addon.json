@@ -45,5 +45,11 @@
       "unit": "GB",
       "default": 2
     }
+  ],
+  "widgets": [
+    {
+      "id": "due",
+      "name": "Cards that are due"
+    }
   ]
 }

@@ -30,7 +30,7 @@ from veil.addons.notes.addon import NotesAddon
 from veil.addons.pdf.addon import PdfAddon
 from veil.addons.scan.addon import ScanAddon
 from veil.addons.text.addon import TextAddon
-from veil.core import jobs, navigation, settings, themes
+from veil.core import home, jobs, navigation, settings, themes
 from veil.core.addresses import network_addresses
 from veil.core.backup import center as backup
 from veil.core.backup.contents import Contents
@@ -42,6 +42,7 @@ from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.events import EventBus
 from veil.core.folders import Folders
+from veil.core.home import Home
 from veil.core.jobs import JobEngine
 from veil.core.navigation import Navigation
 from veil.core.picker import FolderPicker
@@ -243,6 +244,7 @@ class Application:
                 "jobs": jobs.MIGRATIONS,
                 "themes": themes.MIGRATIONS,
                 "navigation": navigation.MIGRATIONS,
+                "home": home.MIGRATIONS,
                 "services": services.MIGRATIONS,
                 "community": community.MIGRATIONS,
                 "backup": backup.MIGRATIONS,
@@ -276,6 +278,7 @@ class Application:
                 self.events, folders.files, self.services,
             )  # fmt: skip
             self.navigation = Navigation(self.database, self.addons.known)
+            self.home = Home(self.database, self.addons, folders.data, self.jobs.active)
             self.community = community.Community(
                 self.database, self.secrets, self.jobs, outbound, self.addons, folders.addons, addons
             )

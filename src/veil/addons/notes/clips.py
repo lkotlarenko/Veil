@@ -52,6 +52,13 @@ class ClipStore:
             )
             return [{**dict(row), "pinned": bool(row["pinned"])} for row in rows]
 
+    def newest_pinned(self) -> tuple[str, float] | None:
+        """The newest pinned text, and when it was shared."""
+        rows = self._database.read(
+            "SELECT substr(text, 1, 400) AS text, created FROM notes_clips WHERE pinned = 1 AND text != '' ORDER BY created DESC LIMIT 1"
+        )
+        return (rows[0]["text"], rows[0]["created"]) if rows else None
+
     def add(self, text: str) -> None:
         """Share a text. A text that is there already comes to the front instead of appearing twice."""
         if len(text) > MAX_CLIP:

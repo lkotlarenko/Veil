@@ -14,7 +14,7 @@ import { attempt, section } from './settings-parts.js';
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
 /** @typedef {{ id: string, name: string, description: string, icon: string, category: string, enabled: boolean, by_others: boolean }} AddonOverview */
 /**
- * @typedef {{ version: string, categories: Record<string, string>, addons: AddonInfo[], all: AddonOverview[], demo?: { href: string }, bar: import('./bar.js').BarChoices }} AddonList
+ * @typedef {{ version: string, categories: Record<string, string>, addons: AddonInfo[], all: AddonOverview[], demo?: { href: string }, bar: import('./bar.js').BarChoices, home: import('./home-choices.js').HomeChoices }} AddonList
  * ``demo`` is only there on the website. Then ``all`` also has the addons that need the program, switched off, and ``href`` leads to the downloads.
  */
 

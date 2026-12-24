@@ -349,3 +349,23 @@ def test_a_scan_works_in_the_demo(visit: Open) -> None:
     with page.expect_download() as waiting:
         page.get_by_role("dialog").get_by_role("button", name="Save on this device").click()
     assert Path(waiting.value.path()).read_bytes().startswith(b"%PDF-")
+
+
+def test_the_homepage_of_the_demo_is_arranged_too(visit: Open) -> None:
+    page = visit("#/settings/home")
+    page.get_by_role("switch", name="Cards that are due").click()
+    page.get_by_role("group", name="Greeting").get_by_role("button", name="Time of day").click()
+    page.get_by_role("group", name="Tools").get_by_role("button", name="Small cards").click()
+    page.get_by_role("group", name="Background").get_by_role("button", name="Dots").click()
+    page.get_by_role("link", name="Home").first.click()
+    expect(page.get_by_role("heading", level=1)).to_have_text(
+        re.compile("^Good (morning|afternoon|evening|night)$")
+    )
+    expect(page.locator(".glance")).to_contain_text("Cards that are due")
+    page.get_by_role("button", name="Arrange", exact=True).click()
+    page.get_by_role("button", name="Pin: Math").click()
+    expect(page.locator(".addon-card .name").first).to_have_text("Math")
+    page.reload()
+    expect(page.locator(".addon-card .name").first).to_have_text("Math")
+    expect(page.locator(".home")).to_have_attribute("data-layout", "compact")
+    assert page.evaluate(CHECK_DESIGN) == []

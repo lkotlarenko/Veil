@@ -287,6 +287,10 @@ class JobEngine:
             jobs = self._jobs("id = ?", job_id)
             return jobs[0] if jobs else None
 
+    def active(self) -> int:
+        """How many jobs wait or run."""
+        return sum(job.state in {QUEUED, RUNNING} for job in self.all())
+
     def all(self) -> list[Job]:
         """Return all jobs, newest first."""
         with self._lock:

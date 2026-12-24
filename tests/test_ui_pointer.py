@@ -60,6 +60,22 @@ def test_it_comes_moves_clicks_and_goes(open_page: OpenPage) -> None:
     assert page.evaluate("window.stayed"), "the page was never loaded again"
 
 
+def test_it_leaves_buttons_alone_that_are_switched_off(open_page: OpenPage) -> None:
+    page, pad = with_pad(open_page)
+    page.get_by_role("button", name="Arrange", exact=True).click()
+    off = page.get_by_role("button", name="Up: Gallery")
+    expect(off).to_be_disabled()
+    off.evaluate("button => button.addEventListener('click', () => { window.reached = true; })")
+    pad.press("SELECT")
+    pad.point_at(off)
+    pad.press("A")
+    page.wait_for_timeout(200)
+    assert page.evaluate("window.reached") is None
+    pad.point_at(page.get_by_role("button", name="Down: Gallery"))
+    pad.press("A")
+    expect(page.locator(".arranging li").nth(1)).to_contain_text("Gallery")
+
+
 @pytest.mark.parametrize("way", ["direction", "mouse", "key", "touch"])
 def test_everything_else_takes_over(open_page: OpenPage, way: str) -> None:
     page, pad = with_pad(open_page, has_touch=way == "touch")
@@ -91,8 +107,8 @@ def test_it_stays_inside_the_window_and_is_faster_with_a_larger_push(open_page: 
         far[push] = page.evaluate(at)[0] - before
     assert far[0.2] == 0, "a stick that rests"
     assert 0 < far[0.5] < far[1.0] / 3
-    for push, corner in (((-1, -1), "low"), ((1, 1), "high")):
-        pad.stick(right=push)
+    for way, corner in (((-1, -1), "low"), ((1, 1), "high")):
+        pad.stick(right=way)
         page.wait_for_timeout(1500)
         pad.stick()
         x, y = page.evaluate(at)

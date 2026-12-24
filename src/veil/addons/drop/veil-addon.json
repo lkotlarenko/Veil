@@ -80,5 +80,11 @@
       "help": "After a change, files that are there already get the whole new time.",
       "default": "Until I delete them"
     }
+  ],
+  "widgets": [
+    {
+      "id": "meter",
+      "name": "Files in Drop"
+    }
   ]
 }

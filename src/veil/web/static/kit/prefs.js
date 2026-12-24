@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Preferences of this device only. They stay in this browser.
 
-import { PRESETS, isTheme, propertiesOf } from './theme.js';
+import { PRESETS, isTheme, propertiesOf, shapeOf, tintOf } from './theme.js';
 
 /** @typedef {import('./theme.js').Theme} Theme */
 
@@ -15,6 +15,8 @@ const DEFAULTS = {
   theme: 'system',
   /** The values of an own theme, so that the page has them before anybody logs in. @type {Theme | null} */
   look: null,
+  /** What the homepage says about all devices, so that a page has it before Veil answers. @type {{ density: string, corners: string } | null} */
+  shape: null,
   /** In percent. Every size of Veil follows the size of the text. */
   textSize: 100,
   contrast: /** @type {'system' | 'high' | 'normal'} */ ('system'),
@@ -24,6 +26,8 @@ const DEFAULTS = {
   /** What somebody chose about their gamepad. ``input/pad.js`` knows the rest. @type {Partial<import('../input/pad.js').PadSettings> | null} */
   pad: null,
   wideRail: false,
+  /** What the homepage says about the navigation, like ``shape``. */
+  sidebar: 'device',
   blur: false,
   blurLevel: 24,
   volume: 0.8,
@@ -82,6 +86,14 @@ function chosenTheme() {
   return theme.startsWith(OWN) ? (isTheme(look) ? look : null) : Object.hasOwn(PRESETS, theme) ? PRESETS[theme] : null;
 }
 
+const roomy = matchMedia('(min-width: 75rem)');
+/** How the navigation at the side looks. ``sidebar`` holds for all devices, unless it leaves the choice to each. */
+function railOf() {
+  if (prefs.sidebar === 'auto') return roomy.matches ? 'wide' : 'icons';
+  if (prefs.sidebar === 'wide' || prefs.sidebar === 'icons') return prefs.sidebar;
+  return prefs.sidebar === 'device' && prefs.wideRail ? 'wide' : 'slim';
+}
+
 export function applyPrefs() {
   const root = document.documentElement;
   const plain = prefs.theme === 'light' || prefs.theme === 'dark' ? prefs.theme : dark.matches ? 'dark' : 'light';
@@ -94,14 +106,19 @@ export function applyPrefs() {
   root.dataset.focus = prefs.strongFocus || high ? 'strong' : 'normal';
   root.style.fontSize = TEXT_SIZES.includes(prefs.textSize) && prefs.textSize !== 100 ? `${prefs.textSize}%` : '';
   root.dataset.blur = prefs.blur ? 'on' : 'off';
-  root.dataset.rail = prefs.wideRail ? 'wide' : 'slim';
+  root.dataset.rail = railOf();
   shown.forEach(name => root.style.removeProperty(name));
-  shown = made ? Object.keys(made.values) : [];
-  if (made) for (const [name, value] of Object.entries(made.values)) root.style.setProperty(name, value);
+  // Somebody who works on a theme sees that theme.
+  const values = { ...made?.values, ...(draft ? {} : shapeOf(prefs.shape)) };
+  shown = Object.keys(values);
+  for (const [name, value] of Object.entries(values)) root.style.setProperty(name, value);
   root.style.setProperty('--blur', `${prefs.blurLevel}px`);
-  const colour = getComputedStyle(root).getPropertyValue('--surface').trim();
+  const style = getComputedStyle(root);
+  const read = (/** @type {string} */ name) => style.getPropertyValue(name).trim();
+  const colour = read('--surface');
+  root.style.setProperty('--tint', tintOf(colour, read('--accent'), [read('--text'), read('--text-soft'), read('--accent'), read('--danger')], high || theme?.contrast === 'high' ? 7 : 4.5));
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colour);
   document.dispatchEvent(new CustomEvent('veil:prefs'));
 }
 
-for (const wish of [dark, moreContrast, lessMotion]) wish.addEventListener('change', applyPrefs);
+for (const wish of [dark, moreContrast, lessMotion, roomy]) wish.addEventListener('change', applyPrefs);

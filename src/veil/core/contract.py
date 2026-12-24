@@ -16,6 +16,7 @@ from veil.core.binaries import OWNER, Binaries
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.events import EventBus
+from veil.core.glances import Glance, Widget
 from veil.core.inputs import UPLOADS, FilePage, InputFiles, OfferedFile
 from veil.core.jobs import SUCCEEDED, Job, JobEngine, JobHandler
 from veil.core.learning import KeptCards, Learning, StudyCard
@@ -407,6 +408,7 @@ class Addon:
     keeps_files: ClassVar[bool] = False
     keeps_cards: ClassVar[bool] = False
     settings_schema: ClassVar[tuple[Setting, ...]] = ()
+    widgets: ClassVar[tuple[Widget, ...]] = ()
     capabilities: ClassVar[Capabilities] = Capabilities()
     migrations: ClassVar[tuple[Migration, ...]] = ()
     own_files: ClassVar[tuple[OwnFiles, ...]] = ()
@@ -437,6 +439,7 @@ class Addon:
         )
         cls.offers_files, cls.offered_kinds = bool(manifest.offered_kinds), manifest.offered_kinds or KINDS
         cls.keeps_files, cls.keeps_cards = manifest.keeps_files, manifest.keeps_cards
+        cls.widgets = manifest.widgets
 
     def __init__(self, context: AddonContext) -> None:
         self.context = context
@@ -471,6 +474,10 @@ class Addon:
     def keep_cards(self, source: str, deck: str, cards: Sequence[StudyCard]) -> KeptCards:
         """Take cards from another addon, and update those with the same key."""
         raise NotImplementedError
+
+    def glance(self, name: str) -> Glance | None:
+        """Return what a widget shows on the homepage, or nothing if there is nothing to say. It has to be quick."""
+        return None
 
     def services_in_use(self) -> Collection[str]:
         """The ids of services that still have something of this addon, besides those chosen in its settings."""

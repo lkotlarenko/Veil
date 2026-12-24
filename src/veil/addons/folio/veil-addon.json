@@ -65,5 +65,11 @@
       "help": "Lets you add small programs by other people that read from sites. They run locked in, without your files or your network.",
       "default": false
     }
+  ],
+  "widgets": [
+    {
+      "id": "reading",
+      "name": "Continue reading"
+    }
   ]
 }

@@ -665,7 +665,7 @@ def test_a_backup_of_an_older_version(
     old = Database(tmp_path / "old" / "veil.db")
     old.migrate({
         name: found[:1] for name, found in steps.items()
-        if name not in {"backup", "services", "navigation", "tool/notes", "tool/scan"}
+        if name not in {"backup", "services", "navigation", "home", "tool/notes", "tool/scan"}
     })  # fmt: skip
     old.write("INSERT INTO math_names VALUES ('tax', '19')")
     old.write("PRAGMA journal_mode = DELETE")

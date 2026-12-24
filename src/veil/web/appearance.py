@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The owner's own themes and the navigation bar, which are the same on every logged-in device."""
+"""The owner's own themes, the navigation bar and the homepage, which are the same on every logged-in device."""
 
 from __future__ import annotations
 
@@ -58,6 +58,27 @@ def post_forget_use(exchange: Exchange) -> dict[str, Any]:
     return _bar(exchange)
 
 
+# --- The homepage ---
+
+
+def post_home(exchange: Exchange) -> dict[str, Any]:
+    exchange.app.home.change(exchange.data)
+    exchange.app.events.publish("addons", {})
+    return {"home": exchange.app.home.public()}
+
+
+def post_reset_home(exchange: Exchange) -> dict[str, Any]:
+    exchange.app.home.reset()
+    exchange.app.events.publish("addons", {})
+    return {"home": exchange.app.home.public()}
+
+
+def get_glances(exchange: Exchange) -> dict[str, Any]:
+    """What the widgets of the homepage show now, and which ones there are."""
+    home = exchange.app.home
+    return {"glances": home.glances(exchange.app.network.public()["enabled"]), "all": home.widgets()}
+
+
 ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/themes", get_themes),
     Endpoint("POST", "/api/themes", post_theme),
@@ -66,4 +87,7 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("POST", "/api/navigation", post_navigation),
     Endpoint("POST", "/api/navigation/opened", post_opened),
     Endpoint("POST", "/api/navigation/forget", post_forget_use),
+    Endpoint("POST", "/api/home", post_home),
+    Endpoint("POST", "/api/home/reset", post_reset_home),
+    Endpoint("GET", "/api/home/glances", get_glances),
 )

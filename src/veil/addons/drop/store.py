@@ -124,6 +124,14 @@ class DropStore:
                 "problem": next((text for service in names if (text := self.cloud.problem(service))), ""),
             }  # fmt: skip
 
+    def meter(self) -> tuple[int, int, int]:
+        """How many files there are, and how much room they use of what is allowed."""
+        with self._lock:
+            self.tidy()
+            place = self._place()
+            sizes = [row["size"] for row in self._rows("state = ? AND service = ?", READY, place)]
+            return len(sizes), sum(sizes), self._capacity(place)
+
     def _where(self, row: Any) -> str:
         """Say how far a file is on its way to its service."""
         if not row["service"]:

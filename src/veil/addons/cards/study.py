@@ -141,6 +141,17 @@ class Study:
         )[0]
         return {"decks": found, "today": {"answers": today["n"], "seconds": today["took"] // 1000}}
 
+    def due(self) -> Counts:
+        """Count what is still allowed today in all decks."""
+        total = Counts()
+        for branch in self._tree(self._clock()).values():
+            if BETWEEN not in branch.deck.name:
+                found = branch.counts()
+                total.new += found.new
+                total.learning += found.learning
+                total.review += found.review
+        return total
+
     # --- The next card ---
 
     def next(self, deck_id: int, prefer: int = 0) -> dict[str, Any]:

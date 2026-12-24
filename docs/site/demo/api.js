@@ -22,6 +22,9 @@ const themes = keep('themes', () => /** @type {{ id: string, theme: any }[]} */ 
 
 const bar = keep('bar', () => ({ mode: 'fixed', order: /** @type {string[]} */ ([]), hidden: /** @type {string[]} */ ([]), pinned: /** @type {string[]} */ ([]), used: /** @type {Record<string, number>} */ ({}) }));
 
+/** What somebody changed about the homepage. */
+const home = keep('home', () => /** @type {Record<string, any>} */ ({}));
+
 const described = () => (list ??= fetch('demo/addons.json').then(reply => reply.json()));
 
 /** The navigation bar. The program also lets old use fade. */
@@ -31,6 +34,32 @@ async function barNow() {
   const all = [...order.filter(id => usual.includes(id)), ...usual.filter((/** @type {string} */ id) => !order.includes(id))];
   const rest = all.filter(id => !pinned.includes(id));
   return { bar: { mode, hidden, pinned, order: mode === 'smart' ? [...pinned, ...rest.sort((a, b) => (used[b] || 0) - (used[a] || 0))] : all } };
+}
+
+/** The homepage. */
+async function homeNow() {
+  const usual = (await described()).home;
+  const now = { ...usual, ...home.read() };
+  return { home: { ...now, order: [...now.order.filter((/** @type {string} */ id) => usual.order.includes(id)), ...usual.order.filter((/** @type {string} */ id) => !now.order.includes(id))] } };
+}
+
+const WIDGETS = [{ id: 'cards/due', name: 'Cards that are due', icon: 'layers', from: 'Cards' }, { id: 'notes/pinned', name: 'Pinned text or note', icon: 'notebook-pen', from: 'Notes' }];
+
+/** What the summaries say. The program asks its addons. */
+async function glances() {
+  const found = [];
+  for (const id of home.read().widgets || []) {
+    const widget = WIDGETS.find(item => item.id === id);
+    if (id === 'cards/due') {
+      const { decks } = await cards('overview', new URLSearchParams(), undefined);
+      const count = decks.reduce((/** @type {number} */ sum, /** @type {any} */ deck) => sum + (deck.depth ? 0 : deck.new + deck.learning + deck.review), 0);
+      found.push({ ...widget, addon: 'cards', path: '', part: null, value: count ? `${count} card${count === 1 ? '' : 's'}` : 'All done', text: count ? 'Ready to learn' : 'Nothing to learn right now' });
+    } else {
+      const clip = (await notes('clips', new URLSearchParams(), undefined)).clips.find((/** @type {any} */ item) => item.pinned && item.text);
+      if (clip) found.push({ ...widget, addon: 'notes', path: '', part: null, value: clip.text.slice(0, 80), text: 'Pinned for all your devices' });
+    }
+  }
+  return { glances: found, all: WIDGETS };
 }
 
 const ownThemes = () => ({ themes: themes.read(), format: 'veil-theme', format_version: 1 });
@@ -51,7 +80,10 @@ function saveTheme(theme, id) {
 const SHELL = {
   session: () => ({ authenticated: true, csrf: '' }),
   handover: () => ({ items: {} }),
-  addons: async () => ({ ...await described(), ...await barNow() }),
+  addons: async () => ({ ...await described(), ...await barNow(), ...await homeNow() }),
+  home: data => { home.write({ ...home.read(), ...data }); return homeNow(); },
+  'home/reset': () => { home.write({}); return homeNow(); },
+  'home/glances': glances,
   navigation: data => { bar.write({ ...bar.read(), ...data, ...(data.mode === 'fixed' && { used: {} }) }); return barNow(); },
   'navigation/opened': ({ addon }) => { const now = bar.read(); bar.write({ ...now, used: { ...now.used, [addon]: (now.used[addon] || 0) + 1 } }); return barNow(); },
   'navigation/forget': () => { bar.write({ ...bar.read(), used: {} }); return barNow(); },

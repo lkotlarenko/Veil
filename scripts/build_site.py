@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from veil import __version__  # noqa: E402 - needs the path above
 from veil.addons.kana.content import public as kana_content  # noqa: E402
 from veil.app import ADDONS  # noqa: E402
+from veil.core.home import USUAL  # noqa: E402
 from veil.core.manifest import CATEGORIES  # noqa: E402
 
 REPOSITORY = "https://github.com/lkotlarenko/Veil"
@@ -92,7 +93,8 @@ def demo_addons() -> dict[str, Any]:
         for addon in ADDONS if addon.id in LIVE
     ]  # fmt: skip
     return {"version": __version__, "categories": CATEGORIES, "addons": live, "all": described, "demo": {"href": "download/"},
-            "bar": {"mode": "fixed", "order": [item["id"] for item in described], "hidden": [], "pinned": []}}  # fmt: skip
+            "bar": {"mode": "fixed", "order": [item["id"] for item in described], "hidden": [], "pinned": []},
+            "home": {**USUAL, "order": [item["id"] for item in described]}}  # fmt: skip
 
 
 def write_json(path: Path, data: Any) -> None:

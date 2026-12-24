@@ -17,6 +17,7 @@ from typing import Any, NoReturn
 from urllib.parse import urlsplit
 
 from veil.core.errors import Problem
+from veil.core.glances import Widget
 from veil.core.media_types import FILE_KINDS, kind_of
 from veil.core.settings import Setting
 
@@ -26,6 +27,7 @@ FILE = "veil-addon.json"
 MAX_MANIFEST = 64 * 1024
 MAX_SETTINGS = 30
 MAX_HOSTS = 20
+MAX_WIDGETS = 5
 MAX_LONG = 300
 EVERYWHERE = "*"
 
@@ -46,7 +48,7 @@ _PART = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,99}")
 
 _FIELDS = {
     "sdk_version", "id", "name", "version", "author", "license", "homepage", "description", "category", "icon",
-    "entry_frontend", "entry_backend", "permissions", "accepts", "settings_schema",
+    "entry_frontend", "entry_backend", "permissions", "accepts", "settings_schema", "widgets",
 }  # fmt: skip
 _PERMISSIONS = {"network", "storage", "input_files", "study_cards"}
 # Only addons that are a part of Veil can have these. They run inside of it.
@@ -126,6 +128,7 @@ class Manifest:
     accepts: Accepts | None = None
     accepts_links: AcceptsLinks | None = None
     settings: tuple[Setting, ...] = ()
+    widgets: tuple[Widget, ...] = ()
     offered_kinds: tuple[str, ...] = ()
     keeps_files: bool = False
     keeps_cards: bool = False
@@ -246,6 +249,20 @@ def _endings(data: object, kinds: tuple[str, ...]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(data))
 
 
+def _widgets(data: object) -> tuple[Widget, ...]:
+    if not isinstance(data, list) or len(data) > MAX_WIDGETS:
+        _wrong("widgets", f"use a list with up to {MAX_WIDGETS} widgets.")
+    found = []
+    for entry in data:
+        item = _only(entry, {"id", "name"}, "widgets")
+        if not isinstance(item.get("id"), str) or not _NAME.fullmatch(item["id"]):
+            _wrong("widgets", "an id consists of small letters, digits and _.")
+        found.append(Widget(item["id"], _text(item, "name", 40)))
+    if len({widget.id for widget in found}) != len(found):
+        _wrong("widgets", "two widgets have the same id.")
+    return tuple(found)
+
+
 def _capabilities(data: object, own: bool) -> Capabilities:
     item = _only(data, _PERMISSIONS | (_OWN_PERMISSIONS if own else set()), "permissions")
     hosts = item.get("network", [])
@@ -323,6 +340,7 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
         license=_text(item, "license", 60), description=_text(item, "description", 200), icon=icon,
         homepage=homepage, category=category, entry_frontend=frontend, entry_backend=backend,
         capabilities=capabilities, accepts=accepts, accepts_links=links, settings=settings,
+        widgets=_widgets(item.get("widgets", [])),
         offered_kinds=_names(provides["files"], "files", FILE_KINDS) if "files" in provides else (),
         keeps_files=_switch(provides, "keeps_files"), keeps_cards=_switch(provides, "keeps_cards"), data=item,
     )  # fmt: skip

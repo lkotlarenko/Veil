@@ -31,7 +31,7 @@ export function glyph(place, family) {
   const name = NAMES[/** @type {keyof typeof NAMES} */ (family)][place];
   if (name) return h('span', { class: 'glyph' }, name);
   if (!SPOTS[place]) return h('span', { class: 'glyph' }, place);
-  const picture = svg('svg', { viewBox: '0 0 24 24', class: 'glyph-place' });
+  const picture = svg('svg', { viewBox: '0 0 24 24', class: 'glyph-place', 'aria-hidden': 'true' });
   for (const [key, [cx, cy]] of Object.entries(SPOTS)) picture.append(svg('circle', { cx: `${cx}`, cy: `${cy}`, r: '4', class: key === place ? 'on' : '' }));
   return picture;
 }

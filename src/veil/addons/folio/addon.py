@@ -24,6 +24,7 @@ from veil.core.contract import (
 )
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.glances import Glance
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import Job, JobHandler
 
@@ -79,6 +80,19 @@ class FolioAddon(Addon):
     def _setting_changed(self, name: str) -> None:
         if name == "folders":
             self.desk.folders_changed()
+
+    def glance(self, name: str) -> Glance | None:
+        """The place to go on reading."""
+        for work in self.desk.library.unfinished(1):
+            chapter = work["chapter"]
+            pages, page = chapter["pages"], chapter["page"]
+            return Glance(
+                work["title"],
+                chapter["title"] if chapter["title"] not in {"", work["title"]}
+                else f"Chapter {chapter['number']:g}" if chapter["number"] is not None else "",
+                f"read/{chapter['id']}", page / pages if pages and page else None,
+            )  # fmt: skip
+        return None
 
     @property
     def routes(self) -> Sequence[Route]:

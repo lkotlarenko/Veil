@@ -41,7 +41,7 @@ def get_addons(exchange: Exchange) -> dict[str, Any]:
     exchange.app.backups.look()  # Every page starts with this question.
     return {
         "version": __version__, "categories": CATEGORIES, "addons": addons.public(), "all": addons.overview(),
-        "bar": exchange.app.navigation.public(),
+        "bar": exchange.app.navigation.public(), "home": exchange.app.home.public(),
     }  # fmt: skip
 
 

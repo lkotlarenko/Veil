@@ -27,9 +27,12 @@ CHECK_STRUCTURE = """() => {
   const all = kind => [...document.querySelectorAll(kind)].filter(visible);
   const name = e => (e.getAttribute('aria-label') || (e.getAttribute('aria-labelledby') || '').split(' ').map(id => document.getElementById(id)?.textContent || '').join('')
     || e.labels?.[0]?.textContent || e.textContent || e.title || e.alt || '').trim();
-  if (all('h1').length !== 1) problems.push(`${all('h1').length} main headings`);
+  // A heading may be only for people who listen.
+  const headings = [...document.querySelectorAll('h1, h2, h3, h4')].filter(e => visible(e) || (e.checkVisibility() && e.classList.contains('hidden-label')));
+  const main = headings.filter(e => e.tagName === 'H1');
+  if (main.length !== 1) problems.push(`${main.length} main headings`);
   let before = 0;
-  for (const heading of all('h1, h2, h3, h4')) { const level = Number(heading.tagName[1]); if (level > before + 1) problems.push(`heading ${level} after ${before}: ${heading.textContent}`); before = level; }
+  for (const heading of headings) { const level = Number(heading.tagName[1]); if (level > before + 1) problems.push(`heading ${level} after ${before}: ${heading.textContent}`); before = level; }
   for (const item of all('button, a[href], input, textarea, select, summary, [role=button], [role=slider], [role=switch], [tabindex="0"], iframe, progress, [role=progressbar], [role=group], [role=region], nav')) if (!name(item)) problems.push(`no name: ${item.outerHTML.slice(0, 120)}`);
   for (const image of all('img')) if (!image.hasAttribute('alt')) problems.push(`picture without a text: ${image.outerHTML.slice(0, 120)}`);
   for (const drawing of all('svg')) if (!drawing.closest('[aria-hidden=true]') && !drawing.getAttribute('aria-label') && drawing.getAttribute('role') !== 'img') problems.push(`drawing without a text: ${drawing.outerHTML.slice(0, 120)}`);

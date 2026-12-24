@@ -8,6 +8,7 @@ import { addonsPart } from './settings-addons.js';
 import { appearancePart } from './settings-appearance.js';
 import { backupPart } from './settings-backup.js';
 import { gamepadPart } from './settings-gamepad.js';
+import { homePart } from './settings-home.js';
 import { programPart } from './settings-program.js';
 import { securityPart } from './settings-security.js';
 import { servicesPart } from './settings-services.js';
@@ -15,7 +16,7 @@ import { servicesPart } from './settings-services.js';
 /** @typedef {import('./settings-addons.js').AddonList} AddonList */
 /** @typedef {{ element: HTMLElement, open?: (place: string) => void, stop?: () => void, show?: (list: AddonList) => void }} Part */
 
-const PARTS = [['program', 'Program'], ['addons', 'Addons'], ['appearance', 'Appearance'], ['gamepad', 'Gamepad & Input'], ['services', 'Services'], ['backup', 'Backup'], ['security', 'Security']];
+const PARTS = [['program', 'Program'], ['addons', 'Addons'], ['appearance', 'Appearance'], ['home', 'Home'], ['gamepad', 'Gamepad & Input'], ['services', 'Services'], ['backup', 'Backup'], ['security', 'Security']];
 /** Places that something links to, such as the icon next to the clock. @type {Record<string, string>} */
 const PLACES = { updates: 'program', uninstall: 'program', connect: 'security', bar: 'appearance' };
 
@@ -31,7 +32,7 @@ export function settingsPage(list, shell) {
   /** @type {Record<string, () => Part>} */
   const make = {
     program: () => programPart(list().version), addons: () => addonsPart(list(), shell),
-    appearance: () => appearancePart(list, shell.use), security: securityPart, services: servicesPart, backup: backupPart, gamepad: gamepadPart,
+    appearance: () => appearancePart(list, shell.use), security: securityPart, services: servicesPart, backup: backupPart, gamepad: gamepadPart, home: () => homePart({ list, use: shell.use }),
   };
   let current = '';
   /** @type {Part | null} */
@@ -46,7 +47,7 @@ export function settingsPage(list, shell) {
     if (name !== current) {
       part?.stop?.();
       current = name;
-      part = list().demo && !['appearance', 'gamepad'].includes(name) ? { element: awayPart(list()) } : make[name]();
+      part = list().demo && !['appearance', 'home', 'gamepad'].includes(name) ? { element: awayPart(list()) } : make[name]();
       fill(place, part.element);
       [...tabs.children].forEach((tab, index) => { if (PARTS[index][0] === name) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current'); });
     }

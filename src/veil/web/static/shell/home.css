@@ -1,0 +1,57 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+/* What people choose about the homepage: layouts, summaries, background, and the navigation with only icons. */
+
+@layer components {
+  .home-title { display: grid; gap: var(--space-1); }
+  .home-subtitle { font-size: var(--text-large); overflow-wrap: anywhere; }
+  .home-title h1 { overflow-wrap: anywhere; }
+  .home-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+  .home-arrange:empty { display: none; }
+  .arranging { display: grid; gap: var(--space-4); max-width: 46rem; }
+
+  .home[data-layout="compact"] .home-tools, .home[data-layout="list"] .home-tools { gap: var(--space-5); }
+  .home[data-layout="compact"] .cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: var(--space-3); }
+  .home[data-layout="compact"] .addon-card { gap: var(--space-3); min-height: 0; padding: var(--space-3); border-radius: var(--radius-2); }
+  .home[data-layout="compact"] .addon-card .mark, .home[data-layout="list"] .addon-card .mark { width: var(--tap); border-radius: var(--radius-1); }
+  .home[data-layout="compact"] .addon-card .icon, .home[data-layout="list"] .addon-card .icon { width: 1.5rem; height: 1.5rem; }
+  .home[data-layout="compact"] .addon-card .name, .home[data-layout="list"] .addon-card .name { font-size: var(--text-body); }
+
+  .home[data-layout="list"] .cards { grid-template-columns: minmax(0, 1fr); gap: 0; overflow: hidden; border: var(--hairline) solid var(--line); border-radius: var(--radius-2); background: var(--surface-raised); }
+  .home[data-layout="list"] .addon-card { gap: var(--space-3); min-height: 0; padding: var(--space-2) var(--space-4); border: 0; border-radius: 0; box-shadow: none; }
+  .home[data-layout="list"] .addon-card + .addon-card { border-top: var(--hairline) solid var(--line); }
+  .home[data-layout="list"] .addon-card:hover { background: var(--surface-hover); transform: none; }
+  .home[data-layout="list"] .addon-card:focus-visible { outline-offset: calc(var(--focus-width) * -1); }
+
+  .home[data-layout="minimal"] .cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr)); gap: var(--space-3); }
+  .home[data-layout="minimal"] .addon-card { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: var(--space-2); min-height: 0; padding: var(--space-3) var(--space-1); border-color: transparent; background: transparent; box-shadow: none; text-align: center; }
+  .home[data-layout="minimal"] .addon-card:hover { background: var(--surface-hover); }
+  .home[data-layout="minimal"] .addon-text { max-width: 100%; }
+  .home[data-layout="minimal"] .addon-card .name { font-size: var(--text-body); font-weight: var(--weight-medium); }
+
+  .glances { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: var(--space-3); list-style: none; }
+  .glances > li { display: grid; min-width: 0; }
+  .glance { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-2) var(--space-3); width: 100%; min-height: var(--tap); padding: var(--space-3) var(--space-4); border: var(--hairline) solid var(--line); border-radius: var(--radius-2); background: var(--surface-raised); color: var(--text); text-align: start; text-decoration: none; }
+  .glance:hover { border-color: var(--accent); }
+  .glance > .icon { color: var(--accent); }
+  .glance-text { display: grid; min-width: 0; }
+  .glance-bar { grid-column: 1 / -1; height: var(--space-1); overflow: hidden; border-radius: var(--radius-round); background: var(--surface-hover); }
+  .glance-bar > span { display: block; height: 100%; width: calc(var(--part) * 100%); background: var(--accent); }
+
+  /* The background is as strong as texts on it allow. The script works that out for each theme. */
+  :root:not([data-pattern="none"]) .shell:has(main[data-home]) { background-color: var(--surface); background-size: var(--space-5) var(--space-5); }
+  :root[data-pattern="tint"] .shell:has(main[data-home]) { background-color: var(--tint); }
+  :root[data-pattern="dots"] .shell:has(main[data-home]) { background-image: radial-gradient(circle, var(--tint) calc(var(--hairline) * 3), transparent calc(var(--hairline) * 4)); }
+  :root[data-pattern="lines"] .shell:has(main[data-home]) { background-image: linear-gradient(var(--tint) calc(var(--hairline) * 2), transparent calc(var(--hairline) * 2)); }
+  :root[data-pattern="squares"] .shell:has(main[data-home]) { background-image: linear-gradient(var(--tint) calc(var(--hairline) * 2), transparent calc(var(--hairline) * 2)), linear-gradient(90deg, var(--tint) calc(var(--hairline) * 2), transparent calc(var(--hairline) * 2)); }
+
+  /* Nothing runs through a text. */
+  :root:is([data-pattern="dots"], [data-pattern="lines"], [data-pattern="squares"]) :is(.home-title > *, .home-tools h2) { justify-self: start; border-radius: var(--radius-1); background: var(--surface); box-shadow: 0 0 0 var(--space-1) var(--surface); }
+
+  @media (min-width: 48rem) {
+    /* Names stay for screen readers, and appear next to the pointer as usual. */
+    :root[data-rail="icons"] .nav-item { min-height: var(--tap); padding-block: 0; }
+    :root[data-rail="icons"] .nav-item > span { position: absolute; width: var(--hairline); height: var(--hairline); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    :root[data-rail="icons"] .rail-row { flex-direction: column; align-items: center; }
+  }
+}

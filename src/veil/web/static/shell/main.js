@@ -14,7 +14,8 @@ import { applyPrefs, reloadPrefs } from '../kit/prefs.js';
 import { onNews, startEvents } from '../kit/events.js';
 import { createBar, inBar } from './bar.js';
 import { guestPage } from './guest.js';
-import { demoHome, homePage } from './home.js';
+import { homePage } from './home.js';
+import { useShape } from './home-choices.js';
 import { createHost } from './host.js';
 import { ensureSession } from './login.js';
 import { followMoves, takeAlong } from './moving.js';
@@ -27,7 +28,8 @@ import { updateNotice } from './upkeep.js';
 
 const main = h('main', { id: 'main', tabIndex: -1, data: { region: 'main' } });
 /** @type {AddonList} */
-let list = { version: '', categories: {}, addons: [], all: [], bar: { mode: 'fixed', order: [], hidden: [], pinned: [] } };
+let list = { version: '', categories: {}, addons: [], all: [], bar: { mode: 'fixed', order: [], hidden: [], pinned: [] },
+  home: { layout: 'grid', greeting: 'question', title: '', subtitle: '', grouped: true, order: [], pinned: [], start: '', widgets: [], density: 'theme', corners: 'theme', pattern: 'none', sidebar: 'device' } };
 /** Files on their way to the page of an addon. @type {Map<string, import('../components/send-to.js').InputFile[]>} */
 const incoming = new Map();
 /** Addresses for addons. @type {Map<string, string>} */
@@ -46,6 +48,9 @@ let leave = () => {};
 /** @type {ReturnType<typeof settingsPage> | null} */
 let settings = null;
 
+/** @type {ReturnType<typeof homePage> | null} */
+let home = null;
+
 /** @type {ReturnType<typeof createBar>} */
 let bar;
 /** The newest order of a bar that follows the use. It is shown on the homepage, not under somebody's finger. @type {AddonList['bar'] | null} */
@@ -55,6 +60,12 @@ function drawShell() {
   bar = createBar({ list: () => list, current: () => current });
   document.body.prepend(h('a', { class: 'button primary skip', href: '#main', on: { click: (/** @type {Event} */ event) => { event.preventDefault(); main.focus(); } } }, 'Skip to the page'),
     h('div', { class: 'shell' }, bar.element, main));
+}
+
+/** The choices about the homepage that hold everywhere. */
+function dress() {
+  useShape(list.home);
+  document.documentElement.dataset.pattern = list.home.pattern;
 }
 
 /** @param {string} id */
@@ -87,6 +98,7 @@ async function show() {
   const addon = list.addons.find(item => item.id === id && item.has_page);
   document.title = addon ? `${addon.name} – Veil` : id === 'settings' ? 'Settings – Veil' : 'Veil';
   main.toggleAttribute('data-wide', !!addon);
+  main.toggleAttribute('data-home', !id);
   if (addon && isNew) void countUse(addon.id);
   try {
     if (addon) await showAddon(addon, path, mine);
@@ -121,7 +133,11 @@ async function show() {
 async function showHome() {
   const [network, update] = await Promise.all([api('/api/network'), api('/api/update')]);
   if (current) return;
-  fill(main, updateNotice(update), list.demo ? demoHome(list) : homePage(list.addons.filter(addon => addon.has_page), list.categories, network, () => { void showHome(); }));
+  leave();
+  const page = homePage({ list: () => list, use: useAddons }, network, () => { void showHome(); });
+  home = page;
+  leave = () => { page.stop(); home = null; };
+  fill(main, updateNotice(update), page.element);
 }
 
 /** @param {string} id */
@@ -142,15 +158,19 @@ function settingsChanged(addon) {
 function useAddons(next) {
   const before = list.addons.map(addon => addon.id).join();
   const arranged = JSON.stringify(list.bar) !== JSON.stringify(next.bar);
+  const dressed = JSON.stringify(list.home) !== JSON.stringify(next.home);
   const renewed = next.addons.filter(addon => pages.has(addon.id) && addon.frame?.token !== list.addons.find(item => item.id === addon.id)?.frame?.token).map(addon => addon.id);
   // Pages that are open keep their addon, with the settings that they know.
   next.addons = next.addons.map(addon => { const known = list.addons.find(item => item.id === addon.id); return known ? Object.assign(known, addon) : addon; });
   list = next;
+  if (dressed) dress();
   // An addon by others got a new version.
   for (const id of renewed) closePage(id);
   if (renewed.includes(current)) void show();
   if (before === next.addons.map(addon => addon.id).join()) {
-    if (arranged) { nextBar = null; bar.update(); settings?.refresh(); }
+    if (arranged) { nextBar = null; bar.update(); }
+    if (arranged || dressed) settings?.refresh();
+    if (dressed) home?.draw();
     return;
   }
   for (const id of [...pages.keys()]) if (!next.addons.some(addon => addon.id === id)) closePage(id);
@@ -248,6 +268,9 @@ async function start() {
       button({ label: 'Try again', kind: 'primary', first: true, onClick: () => location.reload() })));
     return;
   }
+  dress();
+  // Only somebody who opens Veil without an address begins with a favourite. "Home" always leads to the homepage.
+  if (list.home.start && !location.hash) history.replaceState(null, '', `#/${list.home.start}`);
   drawShell();
   startEvents();
   followMoves();

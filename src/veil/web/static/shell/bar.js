@@ -33,9 +33,10 @@ export function createBar({ list, current }) {
   const settings = link('settings', 'Settings', 'settings', 'desktop');
   const small = (/** @type {string} */ label, /** @type {string} */ sign, /** @type {() => void} */ run) => h('button', { type: 'button', class: 'button quiet icon-only', 'aria-label': label, title: label, on: { click: run } }, icon(sign));
   const { demo } = list();
+  const names = small('Show or hide names', 'panel-left', () => setPrefs({ wideRail: !prefs.wideRail }));
   const element = h('nav', { class: 'rail', 'aria-label': 'Main', data: { region: 'nav' } }, home, tools,
     h('div', { class: 'rail-end' }, demo && h('a', { class: 'nav-item desktop', href: demo.href }, icon('download'), h('span', {}, 'Download')), jobs, more, settings,
-      h('div', { class: 'rail-row desktop' }, small('Show or hide names', 'panel-left', () => setPrefs({ wideRail: !prefs.wideRail })), small('Arrange the bar', 'sliders-horizontal', () => { location.hash = ARRANGE; }))));
+      h('div', { class: 'rail-row desktop' }, names, small('Arrange the bar', 'sliders-horizontal', () => { location.hash = ARRANGE; }))));
 
   const mark = () => {
     let found = false;
@@ -60,6 +61,9 @@ export function createBar({ list, current }) {
       let full = false;
       links.forEach((item, at) => { left -= widths[at]; full ||= left < 0; item.hidden = full; });
     }
+    // Without names next to the icons, the pointer shows them.
+    const quiet = document.documentElement.dataset.rail === 'icons';
+    for (const item of /** @type {NodeListOf<HTMLElement>} */ (element.querySelectorAll('.nav-item'))) item.title = quiet ? item.textContent || '' : '';
     mark();
   };
   let frame = 0;
@@ -67,7 +71,8 @@ export function createBar({ list, current }) {
   const watcher = new ResizeObserver(later);
   watcher.observe(element);
   watcher.observe(jobs);
-  document.addEventListener('veil:prefs', later);
+  document.addEventListener('veil:prefs', () => { names.hidden = prefs.sidebar !== 'device'; later(); });
+  names.hidden = prefs.sidebar !== 'device';
 
   const openMore = () => {
     const state = list();

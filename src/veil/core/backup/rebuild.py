@@ -169,6 +169,7 @@ def _remove_unreadable(database: sqlite3.Connection) -> None:
         ("themes", "theme"),
         ("services", "config"),
         ("navigation", "choices"),
+        ("home", "choices"),
     ):
         database.execute(f"DELETE FROM main.{table} WHERE NOT json_valid({column})")  # noqa: S608 - fixed names
     for number, theme in database.execute("SELECT id, theme FROM main.themes").fetchall():

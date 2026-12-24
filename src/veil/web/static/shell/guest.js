@@ -43,7 +43,7 @@ const opening = {
   clear: () => { try { localStorage.removeItem(OPENING); } catch { /* A private window may refuse. */ } },
 };
 
-const chosenPrefs = () => ({ theme: prefs.theme, look: prefs.look, textSize: prefs.textSize, contrast: prefs.contrast, motion: prefs.motion, strongFocus: prefs.strongFocus, keyboard: prefs.keyboard, blur: prefs.blur, blurLevel: prefs.blurLevel, pad: prefs.pad });
+const chosenPrefs = () => ({ theme: prefs.theme, look: prefs.look, shape: prefs.shape, textSize: prefs.textSize, contrast: prefs.contrast, motion: prefs.motion, strongFocus: prefs.strongFocus, keyboard: prefs.keyboard, blur: prefs.blur, blurLevel: prefs.blurLevel, pad: prefs.pad });
 const inputKind = () => ({ kind: document.documentElement.dataset.input, pad: document.documentElement.dataset.pad || 'generic', pointer: document.documentElement.dataset.pointer === 'on' });
 
 /**

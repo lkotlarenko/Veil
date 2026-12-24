@@ -14,6 +14,7 @@ from veil.addons.cards.schema import MAX_FIELDS, MIGRATIONS, TIMEOUT
 from veil.core.contract import Addon, AddonContext, Call, FileReply, OwnFiles, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.glances import Glance
 from veil.core.jobs import JobHandler
 from veil.core.learning import KeptCards, StudyCard
 
@@ -89,6 +90,14 @@ class CardsAddon(Addon):
     @property
     def exporter(self) -> Exporter:
         return self._parts().exporter
+
+    def glance(self, name: str) -> Glance | None:
+        """The cards that are waiting now."""
+        due = self.study.due()
+        count = due.new + due.learning + due.review
+        if not count:
+            return Glance("All done", "Nothing to learn right now")
+        return Glance(f"{count} card{'' if count == 1 else 's'}", "Ready to learn")
 
     @property
     def routes(self) -> Sequence[Route]:

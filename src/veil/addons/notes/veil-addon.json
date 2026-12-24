@@ -46,5 +46,11 @@
       "help": "Pinned texts and pictures always stay. After a change, those that are there already get the whole new time.",
       "default": "Until I delete them"
     }
+  ],
+  "widgets": [
+    {
+      "id": "pinned",
+      "name": "Pinned text or note"
+    }
   ]
 }

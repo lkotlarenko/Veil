@@ -17,6 +17,7 @@ from veil.addons.notes.texts import decode, line, without_pictures
 from veil.core.contract import Addon, AddonContext, Call, FileReply, OwnFiles, Receiver, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.glances import Glance
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.media.arriving import Arrivals
 from veil.core.media.pictures import picture_workers
@@ -90,6 +91,16 @@ class NotesAddon(Addon):
     def close(self) -> None:
         self.clips.close()
         self.workers.close()
+
+    def glance(self, name: str) -> Glance | None:
+        """The newest pinned text or note."""
+        clip = self.clips.newest_pinned()
+        notes = self.notes.find("", "", "", 0, 1)["notes"]
+        note = notes[0] if notes and notes[0]["pinned"] else None
+        if note and (clip is None or note["changed"] > clip[1]):
+            title = note["title"] or note["excerpt"] or "A note"
+            return Glance(title, note["excerpt"] if note["title"] else "", f"note/{note['id']}")
+        return Glance(clip[0], "Pinned for all your devices") if clip else None
 
     # --- Notes ---
 

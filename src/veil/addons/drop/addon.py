@@ -14,6 +14,7 @@ from veil.addons.drop.arriving import Part
 from veil.addons.drop.store import MIGRATION, DropStore
 from veil.core.contract import Addon, AddonContext, Call, FileReply, RemoteReply, Reply, Route
 from veil.core.errors import Problem
+from veil.core.glances import Glance, size_text
 from veil.core.inputs import FilePage, InputFile, OfferedFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.media.work import FileTool, Made
@@ -75,6 +76,13 @@ class DropAddon(Addon):
             self.tool.kind: self.tool.handler(),
             FETCH: JobHandler(self._run_fetch, timeout=12 * 3600.0, max_bytes=2**50, keep=900.0),
         }
+
+    def glance(self, name: str) -> Glance | None:
+        count, used, capacity = self.store.meter()
+        return Glance(
+            f"{count} file{'' if count == 1 else 's'}" if count else "Empty",
+            f"{size_text(used)} of {size_text(capacity)}", part=used / capacity,
+        )  # fmt: skip
 
     def services_in_use(self) -> Collection[str]:
         return self.store.services()

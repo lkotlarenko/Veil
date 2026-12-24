@@ -5,6 +5,7 @@
 @layer components {
   .shell { min-height: 100dvh; padding-inline-start: var(--rail); }
   :root[data-rail="wide"] .shell { padding-inline-start: var(--rail-wide); }
+  :root[data-rail="icons"] .shell { padding-inline-start: var(--rail-icons); }
   .skip { position: fixed; inset: var(--space-2) auto auto var(--space-2); z-index: 3; transform: translateY(-200%); }
   .skip:focus { transform: none; }
 
@@ -13,6 +14,7 @@
     width: var(--rail); padding: var(--space-3) var(--space-1); border-inline-end: var(--hairline) solid var(--line); background: var(--surface-raised);
   }
   :root[data-rail="wide"] .rail { width: var(--rail-wide); }
+  :root[data-rail="icons"] .rail { width: var(--rail-icons); }
   /* In a low window only the tools scroll. The settings stay where they are. */
   .rail-tools { flex: 1 1 0; display: grid; align-content: start; gap: var(--space-1); min-height: 0; margin: calc(var(--space-1) * -1); padding: var(--space-1); overflow-y: auto; overscroll-behavior: contain;  }
   .rail-tools::-webkit-scrollbar { width: var(--space-2); }
@@ -143,6 +145,7 @@
     .addon-card { min-height: 0; padding: var(--space-4); }
     .addon-card .mark { width: var(--space-7); }
     .addon-card .name { font-size: var(--text-large); }
+    :root:not([data-pattern="none"]) main[data-home] { min-height: 100dvh; }
     .dialog { width: 100vw; max-width: 100vw; margin-bottom: 0; border-radius: var(--radius-3) var(--radius-3) 0 0; padding-bottom: var(--safe-bottom); }
   }
 
