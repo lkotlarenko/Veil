@@ -14,7 +14,7 @@ _SIGNS = re.compile(
     r"^[ \t]*(?:#{1,6}[ \t]+|>[ \t]?|[-*+][ \t]+(?:\[[ xX]\][ \t]+)?|`{3,}.*$|~{3,}.*$)", re.MULTILINE
 )
 
-_PICTURES = re.compile(r"!\[([^\[\]\n]{0,200})\]\(image:[0-9a-f]{32}\)")
+_FILES = re.compile(r"!\[([^\[\]\n]{0,200})\]\((?:image|sound):[0-9a-f]{32}\)")
 _MARKS = re.compile(r"\*\*|~~|`|\|[|:\-\s]*")
 
 
@@ -40,13 +40,13 @@ def searchable(*texts: str) -> str:
 
 def excerpt(body: str) -> str:
     """The beginning of a note without the signs at the start of its lines."""
-    body = without_pictures(body[: 4 * EXCERPT])
+    body = without_files(body[: 4 * EXCERPT])
     return _SPACES.sub(" ", _MARKS.sub(" ", _SIGNS.sub("", body))).strip()[:EXCERPT]
 
 
-def without_pictures(body: str) -> str:
-    """Only the names of the pictures. Their ids mean nothing outside of Notes, and nobody searches for them."""
-    return _PICTURES.sub(r"\1", body)
+def without_files(body: str) -> str:
+    """Only the names of the pictures and sounds. Their ids mean nothing outside of Notes, and nobody searches for them."""
+    return _FILES.sub(r"\1", body)
 
 
 def decode(data: bytes) -> str:

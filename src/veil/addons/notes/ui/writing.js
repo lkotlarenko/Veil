@@ -17,6 +17,36 @@ export function insert(area, text) {
   put(area, from, to, `${from && value[from - 1] !== '\n' ? '\n' : ''}${text}\n`);
 }
 
+/**
+ * Put a text below the line with a mark, and leave the cursor of whoever writes where it is.
+ * @param {HTMLTextAreaElement} area @param {string} mark @param {string} text @returns {string} what was put in
+ */
+export function insertBelow(area, mark, text) {
+  const { value } = area;
+  const line = value.indexOf('\n', Math.max(0, value.indexOf(mark)));
+  const at = line < 0 ? value.length : line;
+  const piece = `\n\n${text}${/^\n*$/.test(value.slice(at)) ? '' : value.startsWith('\n\n', at) ? '' : '\n'}`;
+  change(area, at, at, piece);
+  return piece;
+}
+
+/** Take away what ``insertBelow`` put in. @param {HTMLTextAreaElement} area @param {string} piece @returns {boolean} whether it was still there */
+export function takeAway(area, piece) {
+  const at = area.value.indexOf(piece);
+  if (at < 0) return false;
+  change(area, at, at + piece.length, '');
+  return true;
+}
+
+/** Like ``put``, but only whoever is writing gets a step for Ctrl+Z, because the browser takes the focus for that. @param {HTMLTextAreaElement} area @param {number} from @param {number} to @param {string} text */
+function change(area, from, to, text) {
+  const { selectionStart, selectionEnd } = area;
+  /** @param {number} at */
+  const moved = at => (at <= from ? at : Math.max(from, at - (to - from)) + text.length);
+  if (document.activeElement === area) put(area, from, to, text); else area.setRangeText(text, from, to);
+  area.setSelectionRange(moved(selectionStart), moved(selectionEnd));
+}
+
 /** Put a sign before and behind the marked text, or take it away. @param {HTMLTextAreaElement} area @param {string} sign */
 export function wrap(area, sign) {
   const { selectionStart: from, selectionEnd: to, value } = area;

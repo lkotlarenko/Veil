@@ -2,10 +2,13 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Pictures in Notes: sending them, looking at them in full size, copying them and handing them to other tools.
 
+import { soundsIn } from './sounds.js';
+
 /** @typedef {{ id: string, name: string, file: string, size: number, width: number, height: number, full: string, small: string, download: string }} Picture */
 
 const MOST = 20;
 const IN_TEXT = /!\[[^[\]\n]{0,200}\]\(image:([0-9a-f]{32})\)/g;
+const FILES = /!\[[^[\]\n]{0,200}\]\((?:image|sound):[0-9a-f]{32}\)/g;
 
 /** How a note names a picture. @param {{ id: string, name: string }} picture */
 export const written = ({ id, name }) => `![${name}](image:${id})`;
@@ -13,8 +16,8 @@ export const written = ({ id, name }) => `![${name}](image:${id})`;
 /** The ids of the pictures of a note, in their order. @param {string} body */
 export const picturesOf = body => [...new Set([...body.matchAll(IN_TEXT)].map(([, id]) => id))];
 
-/** The text of a note with only the names of its pictures. @param {string} body */
-export const withoutPictures = body => body.replace(IN_TEXT, text => text.slice(2, text.lastIndexOf('](')));
+/** The text of a note with only the names of its pictures and sounds. @param {string} body */
+export const withoutFiles = body => body.replace(FILES, text => text.slice(2, text.lastIndexOf('](')));
 
 /** @param {import('../../../web/static/shell/host.js').Host} host */
 export function createPictures(host) {
@@ -43,19 +46,24 @@ export function createPictures(host) {
     return h('span', {}, button({ label, icon: 'image-plus', onClick: () => input.click() }), input);
   };
 
-  /** Take pictures that are pasted or dropped there. @param {HTMLElement} element @param {(files: File[]) => void} chosen */
-  const take = (element, chosen) => {
+  /** Take pictures and sounds that are pasted or dropped there. @param {HTMLElement} element @param {(files: File[]) => void} chosen @param {(files: File[]) => void} heard */
+  const take = (element, chosen, heard) => {
     element.addEventListener('paste', event => {
       const files = host.picturesIn(event.clipboardData);
       // Programs for texts and tables put a picture of the text next to it. Then the text is meant.
       if (files.length && !event.clipboardData?.types.includes('text/plain')) { event.preventDefault(); chosen(files); }
+      const sounds = soundsIn(event.clipboardData);
+      if (sounds.length && !files.length) { event.preventDefault(); heard(sounds); }
     });
     element.addEventListener('dragover', event => { if (event.dataTransfer?.types.includes('Files')) event.preventDefault(); });
     element.addEventListener('drop', event => {
       if (!event.dataTransfer?.types.includes('Files')) return;
       event.preventDefault();
       const files = host.picturesIn(event.dataTransfer);
-      if (files.length) chosen(files); else host.toast('Notes takes pictures. Use Drop for other files.');
+      const sounds = soundsIn(event.dataTransfer);
+      if (files.length) chosen(files);
+      if (sounds.length) heard(sounds);
+      if (!files.length && !sounds.length) host.toast('Notes takes pictures and sounds. Use Drop for other files.');
     });
   };
 

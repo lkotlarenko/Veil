@@ -5,22 +5,29 @@
   "version": "1.0.0",
   "author": "Elly (lkotlarenko)",
   "license": "AGPL-3.0-or-later",
-  "description": "Pass texts, links and pictures between your devices, and keep notes and lists.",
+  "description": "Pass texts, links, pictures and voice memos between your devices, and keep notes and lists.",
   "category": "devices",
   "icon": "notebook-pen",
   "entry_frontend": "ui/index.js",
   "permissions": {
     "input_files": true,
-    "storage": true
+    "storage": true,
+    "programs": [
+      "ffmpeg",
+      "ffprobe",
+      "whisper"
+    ]
   },
   "accepts": {
     "action": "Keep as a note",
     "actions": {
-      "image": "Send to Notes"
+      "image": "Send to Notes",
+      "audio": "Send to Notes"
     },
     "kinds": [
       "text",
-      "image"
+      "image",
+      "audio"
     ],
     "endings": [
       ".txt",
@@ -30,7 +37,8 @@
   "provides": {
     "files": [
       "text",
-      "image"
+      "image",
+      "audio"
     ]
   },
   "settings_schema": [
@@ -43,7 +51,7 @@
         "1 hour",
         "24 hours"
       ],
-      "help": "Pinned texts and pictures always stay. After a change, those that are there already get the whole new time.",
+      "help": "What is pinned always stays. After a change, those that are there already get the whole new time.",
       "default": "Until I delete them"
     }
   ],

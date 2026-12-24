@@ -5,6 +5,7 @@
 import { createClips } from './clips.js';
 import { createNote } from './note.js';
 import { written } from './pictures.js';
+import { heardAs } from './sounds.js';
 
 /**
  * @typedef {{ id: number, title: string, excerpt: string, size: number, folder: string, tags: string[], pinned: boolean, changed: number, version: number }} Row
@@ -76,10 +77,10 @@ export default function start(host) {
       await note.leave();
       all.hidden = !!id;
       single.hidden = !id;
-      if (id) { await note.open(id === 'new' ? null : Number(id)); if (!live.value()) void live.reload(); return; }
+      if (id) { clips.sounds.quiet(); await note.open(id === 'new' ? null : Number(id)); if (!live.value()) void live.reload(); return; }
       await Promise.all([live.reload(), clips.load(path.startsWith('clip/'))]);
     },
-    hide: () => { void note.leave(); },
+    hide: () => { clips.sounds.quiet(); void note.leave(); },
     settingsChanged: () => { void clips.load(); },
     receive: async files => {
       const images = files.filter(file => file.kind === 'image').map(file => file.ref);
@@ -91,6 +92,19 @@ export default function start(host) {
           const { pictures } = await host.api('bring-pictures', { files: images, share: where === 'share' });
           if (where === 'share') { host.toast('Shared with all your devices.'); await clips.load(); return; }
           host.go(`note/${(await host.api('save', { body: pictures.map(written).join('\n') })).note.id}`);
+        });
+        return;
+      }
+      const sounds = files.filter(file => file.kind === 'audio').map(file => file.ref);
+      if (sounds.length) {
+        const where = await host.choose(sounds.length === 1 ? 'Where should the sound go?' : `Where should the ${sounds.length} sounds go?`, [
+          { value: 'share', label: 'On all your devices', note: 'They hear it at once' }, { value: 'note', label: 'In a new note' }]);
+        if (!where) return;
+        await host.attempt(async () => {
+          const found = await clips.sounds.bring(sounds, where === 'share');
+          if (!found.length) return;
+          if (where === 'share') { host.toast('Shared with all your devices.'); await clips.load(); return; }
+          host.go(`note/${(await host.api('save', { body: found.map(heardAs).join('\n') })).note.id}`);
         });
         return;
       }

@@ -15,4 +15,18 @@
   .notes-missing { display: inline-flex; gap: var(--space-2); align-items: center; color: var(--text-soft); }
   .notes-area { min-height: 40vh; }
   .notes-folder { align-items: end; max-width: var(--reading); }
+  .notes-sound { display: grid; gap: var(--space-2); width: 100%; max-width: var(--reading); }
+  .notes-page .notes-sound { margin-block: var(--space-2); padding: var(--space-3); border: var(--hairline) solid var(--line); border-radius: var(--radius-1); }
+  .notes-player { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: center; }
+  .notes-track { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-3); align-items: baseline; }
+  .notes-track > .range { grid-column: 1 / -1; }
+  .notes-time { font-variant-numeric: tabular-nums; }
+  .notes-heard { max-height: 40vh; overflow-y: auto; }
+  .notes-news[hidden] { display: none; }
+  .notes-recorder { display: grid; justify-items: center; gap: var(--space-3); padding-block: var(--space-3); }
+  .notes-clock { font-size: var(--text-title); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
+  .notes-levels { display: flex; align-items: center; gap: var(--hairline); width: 100%; height: var(--space-7); overflow: hidden; }
+  .notes-levels > span { flex: 1; min-height: var(--space-1); height: calc(var(--level, 0) * 100%); border-radius: var(--radius-round); background: var(--accent); }
+  .notes-dot { width: var(--space-3); height: var(--space-3); border-radius: var(--radius-round); background: var(--danger); }
+  .notes-dot.paused { background: var(--text-soft); }
 }

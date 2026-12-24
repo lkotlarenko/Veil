@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Pictures that a browser sends to an addon. Each lies in a private folder until the addon has read it."""
+"""Pictures and sounds that a browser sends to an addon. Each lies in a private folder until the addon has read it."""
 
 from __future__ import annotations
 
@@ -22,9 +22,13 @@ MAX_ARRIVING = 4
 
 
 class Arrivals:
-    """How many pictures may arrive at the same time, and where. What an earlier start left behind is removed."""
+    """How many files may arrive at the same time, and where. What an earlier start left behind is removed.
 
-    def __init__(self, folder: Path, count: int = MAX_ARRIVING) -> None:
+    ``what`` is the word for one of them in a message, and ``most`` how large it can be instead of ``MAX_PHOTO``.
+    """
+
+    def __init__(self, folder: Path, count: int = MAX_ARRIVING, *, what: str = "picture", most: int = 0) -> None:  # fmt: skip
+        self.what, self.most = what, most
         self.folder = private_folder(folder)
         self._free = threading.BoundedSemaphore(count)
         for old in self.folder.iterdir():
@@ -36,22 +40,23 @@ class Arrivals:
 
     def take_place(self) -> None:
         if not self._free.acquire(blocking=False):
-            raise Problem("Veil is busy with other pictures. Please try again.", status=503)
+            raise Problem(f"Veil is busy with other {self.what}s. Please try again.", status=503)
 
     def leave_place(self) -> None:
         self._free.release()
 
     def receive(self, length: int, done: Callable[[Path], dict[str, Any]]) -> Arrival:
-        """``done`` gets the complete file. It is deleted afterwards."""
+        """``done`` gets the complete file. It is deleted afterwards, unless ``done`` moved it."""
         return Arrival(self, length, done)
 
 
 class Arrival:
-    """A picture that is being sent."""
+    """A file that is being sent."""
 
     def __init__(self, arrivals: Arrivals, length: int, done: Callable[[Path], dict[str, Any]]) -> None:
-        if not 0 < length <= MAX_PHOTO:
-            raise Problem(f"This picture is larger than {MAX_PHOTO // 1000**2} MB.", status=413)
+        most = arrivals.most or MAX_PHOTO
+        if not 0 < length <= most:
+            raise Problem(f"This {arrivals.what} is larger than {most // 1000**2} MB.", status=413)
         arrivals.take_place()
         self._arrivals, self._done, self._left = arrivals, done, length
         self._path = arrivals.folder / secrets.token_hex(16)
@@ -71,7 +76,7 @@ class Arrival:
     def finish(self) -> dict[str, Any]:
         self._file.close()
         if self._left:
-            raise Problem("The picture did not arrive completely. Please try again.")
+            raise Problem(f"The {self._arrivals.what} did not arrive completely. Please try again.")
         return self._done(self._path)
 
     def close(self) -> None:

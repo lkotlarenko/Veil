@@ -2,13 +2,15 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // One note: reading, ticking off, and writing. What is written is saved by itself.
 
-import { createPictures, picturesOf, withoutPictures, written } from './pictures.js';
-import { continueList, insert, prefix, wrap } from './writing.js';
+import { createPictures, picturesOf, withoutFiles, written } from './pictures.js';
+import { createSounds, heardAs, soundsOf } from './sounds.js';
+import { continueList, insert, insertBelow, prefix, takeAway, wrap } from './writing.js';
 
-/** @typedef {{ id: number, title: string, body: string, folder: string, tags: string[], pinned: boolean, created: number, changed: number, version: number, pictures?: import('./pictures.js').Picture[] }} Note */
+/** @typedef {{ id: number, title: string, body: string, folder: string, tags: string[], pinned: boolean, created: number, changed: number, version: number, pictures?: import('./pictures.js').Picture[], sounds?: import('./sounds.js').Sound[] }} Note */
 
 const PAUSE = 700;
 const AGAIN = 5000;
+const LONGEST = 400_000; // Characters of a note.
 const PARTS = /** @type {const} */ (['title', 'body', 'folder', 'tags']);
 /** @returns {Note} */
 const fresh = () => ({ id: 0, title: '', body: '', folder: '', tags: [], pinned: false, created: 0, changed: 0, version: 0 });
@@ -20,10 +22,12 @@ const fresh = () => ({ id: 0, title: '', body: '', folder: '', tags: [], pinned:
 export function createNote(host, place, folders) {
   const { h, fill, button } = host;
   const pictures = createPictures(host);
+  const sounds = createSounds(host, { put: (sound, words) => putText(sound, words) });
   let note = fresh(); // As Veil has it.
   let draft = fresh(); // As it is on the page.
   let active = false;
   let writing = false;
+  const visit = { current: 0 }; // Grows with every note that is opened.
   /** @type {Promise<boolean> | null} */
   let saving = null;
   /** @type {number | undefined} */
@@ -34,7 +38,7 @@ export function createNote(host, place, folders) {
   const heading = h('h1', { tabIndex: -1, class: 'any-name' });
   const text = h('div', { class: 'card fill notes-page' });
   const title = host.textField({ label: 'Title', maxLength: 200, autocapitalize: 'sentences', spellcheck: true, on: { input: () => { draft.title = title.input.value; changed(); } } });
-  const body = host.textField({ label: 'Text', multiline: true, rows: 14, maxLength: 400_000, autocapitalize: 'sentences', spellcheck: true, on: {
+  const body = host.textField({ label: 'Text', multiline: true, rows: 14, maxLength: LONGEST, autocapitalize: 'sentences', spellcheck: true, on: {
     input: () => { draft.body = body.input.value; changed(); },
     keydown: (/** @type {KeyboardEvent} */ event) => { if (event.key === 'Enter' && !event.isComposing && !event.shiftKey && continueList(area)) event.preventDefault(); },
   } });
@@ -52,13 +56,27 @@ export function createNote(host, place, folders) {
     await pictures.send(files, { sent: picture => insert(area, written(picture)) });
     host.focusElement(area);
   };
-  pictures.take(area, files => { void attach(files); });
+  /** Put sounds where the cursor is. If the note was closed meanwhile, they get one of their own. @param {File[]} files */
+  const attachSounds = async files => {
+    const { current } = visit;
+    await sounds.send(files, { sent: async sound => {
+      if (active && visit.current === current) { if (!writing) { writing = true; draw(); } insert(area, heardAs(sound)); return; }
+      if (await host.attempt(() => host.api('save', { body: heardAs(sound) }))) host.toast(`“${sound.name}” is in a new note.`);
+    } });
+    if (active && visit.current === current) host.focusElement(area);
+  };
+  pictures.take(area, files => { void attach(files); }, files => { void attachSounds(files); });
   /** @param {string} label @param {string} icon @param {() => void} run */
   const sign = (label, icon, run) => button({ label, icon, iconOnly: true, onClick: () => { run(); host.focusElement(area); } });
   const tools = h('div', { class: 'row', role: 'group', 'aria-label': 'Signs' },
     sign('Heading', 'heading-2', () => prefix(area, '## ')), button({ label: 'Bold', onClick: () => { wrap(area, '**'); host.focusElement(area); } }), sign('List', 'list', () => prefix(area, '- ')),
-    sign('List to tick off', 'list-checks', () => prefix(area, '- [ ] ')), sign('Code', 'code', () => wrap(area, '`')), pictures.picker('Picture', files => { void attach(files); }));
-  const form = h('div', { class: 'card stack fill' }, title.element, tools, body.element, h('div', { class: 'row notes-folder' }, h('div', { class: 'grow' }, folder.element), known), h('div', { class: 'field' }, h('span', { class: 'label' }, 'Tags'), tags.element));
+    sign('List to tick off', 'list-checks', () => prefix(area, '- [ ] ')), sign('Code', 'code', () => wrap(area, '`')), pictures.picker('Picture', files => { void attach(files); }), sounds.picker(files => { void attachSounds(files); }));
+  const heard = h('section', { class: 'stack fill', hidden: true });
+  const form = h('div', { class: 'card stack fill' }, title.element, tools, sounds.progress, body.element, heard, h('div', { class: 'row notes-folder' }, h('div', { class: 'grow' }, folder.element), known), h('div', { class: 'field' }, h('span', { class: 'label' }, 'Tags'), tags.element));
+
+  /** What was just written into the note, with a way back. */
+  const news = h('div', { class: 'card row row-apart notes-news', role: 'status', hidden: true });
+  const forget = () => { news.hidden = true; fill(news); };
 
   const name = () => draft.title.trim() || host.plainText(draft.body).trim().split('\n')[0].slice(0, 60) || 'New note';
   const edit = button({ label: 'Edit', icon: 'pencil', kind: 'primary', first: true, onClick: () => { writing = !writing; draw(); host.focusElement(writing ? area : edit); } });
@@ -72,8 +90,8 @@ export function createNote(host, place, folders) {
       const kind = await host.choose('Save as a file', [{ value: 'md', label: 'Markdown', note: 'With all signs, for other programs for notes' }, { value: 'txt', label: 'Plain text', note: 'Without signs' }]);
       const full = draft.title.trim() ? `# ${draft.title.trim()}\n\n${draft.body}` : draft.body;
       // The pictures lie in Veil, so another program could not find them.
-      if (kind) host.saveFile(`${name()}.${kind}`, kind === 'md' ? withoutPictures(full) : host.plainText(full));
-      if (kind && picturesOf(full).length) host.toast('The file has the text only. Open a picture to download it.');
+      if (kind) host.saveFile(`${name()}.${kind}`, kind === 'md' ? withoutFiles(full) : host.plainText(full));
+      if (kind && (picturesOf(full).length || soundsOf(full).length)) host.toast('The file has the text only. Pictures and sounds have a download of their own.');
     } }),
     host.canSend(['text']) && button({ label: 'Use in another tool', icon: 'wrench', iconOnly: true, onClick: async () => {
       if ((await save()) && note.id) await host.sendTo([{ id: note.id, name: `${name()}.md`, kind: 'text', size: new Blob([note.body]).size, thumb: '' }]);
@@ -86,24 +104,63 @@ export function createNote(host, place, folders) {
       active = false; // The news about it are not news here.
       if (await host.attempt(async () => { if (id) await host.api('remove', { ids: [id] }); })) host.go(''); else active = true;
     } }));
-  fill(place, h('div', {}, button({ label: 'All notes', icon: 'arrow-left', kind: 'quiet', onClick: () => host.go('') })), heading, actions, status, form, text);
+  fill(place, h('div', {}, button({ label: 'All notes', icon: 'arrow-left', kind: 'quiet', onClick: () => host.go('') })), heading, actions, status, news, form, text);
 
+  /** Put what was said below its sound. @param {import('./sounds.js').Sound} sound @param {string} words */
+  const putText = (sound, words) => {
+    if (!active || !soundsOf(draft.body).includes(sound.id)) return;
+    if (!words.trim()) { host.toast('Veil heard no speech in this sound.'); return; }
+    if (draft.body.length + words.length + 4 > LONGEST) { host.toast('This note would get too long. Use “More” next to the sound to copy the text or to save it.', { problem: true }); return; }
+    const piece = insertBelow(area, `](sound:${sound.id})`, words);
+    draft.body = area.value;
+    changed(0);
+    draw();
+    const undo = button({ label: 'Undo', icon: 'undo-2', onClick: () => {
+      if (!takeAway(area, piece)) { host.toast('The text was changed since then. You can delete it by hand.'); return; }
+      draft.body = area.value;
+      changed(0);
+      draw();
+      forget();
+      host.focusElement(writing ? area : edit);
+    } });
+    fill(news, h('span', { class: 'grow' }, `The text of “${sound.name}” is in your note.`), h('div', { class: 'row' }, undo,
+      button({ label: 'Clean up the text', icon: 'wand-sparkles', onClick: () => { void sounds.clean(sound); } }), button({ label: 'Close', icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { forget(); host.focusElement(edit); } })));
+    news.hidden = false;
+  };
+
+  /** The sounds of the note, while it is written. */
+  const drawSounds = () => {
+    const there = soundsOf(draft.body).flatMap(id => sounds.known(id) || []);
+    sounds.only(there.map(sound => sound.id));
+    heard.hidden = !writing || !there.length;
+    if (!writing) return;
+    const now = there.map(sound => sounds.view(sound.id, sound.name));
+    if (now.length === heard.childElementCount - 1 && now.every((element, at) => heard.children[at + 1] === element)) return;
+    fill(heard, there.length > 0 && h('h2', {}, there.length === 1 ? 'Sound in this note' : 'Sounds in this note'), now);
+  };
   const draw = () => {
     fill(heading, name());
     fill(edit, host.icon(writing ? 'check' : 'pencil'), writing ? 'Done' : 'Edit');
     pin.setAttribute('aria-pressed', String(note.pinned));
+    drawSounds();
     form.hidden = !writing;
     text.hidden = writing;
     if (!writing) {
+      // Sounds stay as they are, so what had the focus there gets it back.
+      const inside = document.activeElement instanceof HTMLElement && text.contains(document.activeElement) && document.activeElement.closest('.notes-sound') ? document.activeElement : null;
+      /** The page has one player for each sound, however often the note names it. @type {Set<string>} */
+      const shown = new Set();
       const line = document.activeElement instanceof HTMLElement && text.contains(document.activeElement) ? document.activeElement.dataset.line : undefined;
       const about = [draft.folder, ...draft.tags.map(tag => `#${tag}`)].filter(Boolean).join(' · ');
-      fill(text, about && h('p', { class: 'soft small' }, about), draft.body.trim() ? host.markdown(draft.body, { copy: code => { void host.copyText(code); }, picture: (id, title) => pictures.preview(id, title, () => picturesOf(draft.body)), check: (at, done) => { draft.body = host.setCheck(draft.body, at, done); changed(0); draw(); } }) : h('p', { class: 'soft' }, 'This note is empty.'));
+      fill(text, about && h('p', { class: 'soft small' }, about), draft.body.trim() ? host.markdown(draft.body, { copy: code => { void host.copyText(code); }, picture: (id, title) => pictures.preview(id, title, () => picturesOf(draft.body)), sound: (id, title) => (shown.has(id) ? title : shown.add(id) && sounds.view(id, title)), check: (at, done) => { draft.body = host.setCheck(draft.body, at, done); changed(0); draw(); } }) : h('p', { class: 'soft' }, 'This note is empty.'));
+      if (inside) inside.focus({ preventScroll: true });
       if (line) /** @type {HTMLElement | null} */ (text.querySelector(`[data-line="${line}"]`))?.focus();
     }
   };
   /** Show what Veil has. The cursor stays where it was. @param {Note} next */
   const take = next => {
     pictures.learn(next.pictures || []);
+    sounds.learn(next.sounds || []);
     note = next;
     draft = { ...next, tags: [...next.tags] };
     title.input.value = draft.title;
@@ -120,6 +177,7 @@ export function createNote(host, place, folders) {
   const changed = (pause = PAUSE) => {
     fill(heading, name());
     fill(status, dirty() ? 'Not saved yet' : '');
+    drawSounds();
     clearTimeout(timer);
     timer = setTimeout(() => { void save(); }, pause);
   };
@@ -181,6 +239,8 @@ export function createNote(host, place, folders) {
     open: async id => {
       if (active && id === note.id) return;
       fill(status);
+      forget();
+      visit.current += 1;
       try { take(id ? (await host.api(`note?id=${id}`)).note : fresh()); } catch (error) { host.toast(host.explain(error), { problem: true }); host.go(''); return; }
       active = true;
       writing = !id;
@@ -189,6 +249,7 @@ export function createNote(host, place, folders) {
     },
     leave: async () => {
       if (!active) return;
+      sounds.quiet();
       await save();
       active = false;
     },

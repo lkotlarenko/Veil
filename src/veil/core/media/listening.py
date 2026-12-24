@@ -73,14 +73,14 @@ class Listening(FFmpeg):
         return info.duration
 
     def write_down(self, job: Job, path: Path, model: str, language: str) -> Transcript:
-        """Return what is said in a sound or a video. The progress of the job goes from 0 to 100.
+        """Return what is said in a sound or a video. ``job.progress`` tells which part of it is done.
 
         The plain samples are in the folder of the job and never stay there.
         """
         transcriber = self._context.transcriber
         transcriber.check(model, language)
         with transcriber.turn(job):
-            job.progress(done=0, total=100, current="Preparing the sound")
+            job.progress(current="Preparing the sound")
             seconds = self.check_speech(path, path.name, job) or LONGEST
             sound, longest = job.folder / f"speech-{secrets.token_hex(8)}.pcm", (LONGEST + 1) * RATE * SAMPLE
             if not job.engine.has_space(min(longest, math.ceil(seconds + 1) * RATE * SAMPLE)):
@@ -89,11 +89,11 @@ class Listening(FFmpeg):
                 options = ["-map", "0:a:0", "-ac", "1", "-ar", str(RATE), "-c:a", "pcm_s16le", "-f", "s16le"]
                 try:
                     self._write(job, _open(path), sound, options, duration=seconds,
-                                tell=lambda part: job.progress(done=int(part * 5)), limit=longest)  # fmt: skip
+                                tell=lambda part: job.progress(part=part * 0.05), limit=longest)  # fmt: skip
                 except TooLarge:
                     check_length(LONGEST + 1)
-                job.progress(done=5, current="Writing down what is said")
-                found = transcriber.write_down(job, sound, model, language, lambda part: job.progress(done=5 + int(part * 95)))  # fmt: skip
+                job.progress(current="Writing down what is said", part=0.05)
+                found = transcriber.write_down(job, sound, model, language, lambda part: job.progress(part=0.05 + part * 0.95))  # fmt: skip
             finally:
                 if sound.exists():
                     job.forget_bytes(sound.stat().st_size)

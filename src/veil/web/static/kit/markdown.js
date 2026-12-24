@@ -2,15 +2,16 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Shows Markdown. It only creates elements of a fixed list and never reads a text as HTML, so nothing that
 // somebody writes can run, load anything or change the page. Pictures of websites become links, because loading them tells a server
-// who reads. Only the page itself can show its own pictures, which are written as ![Name](image:id).
+// who reads. Only the page itself can show its own pictures and sounds, which are written as ![Name](image:id) and
+// ![Name](sound:id).
 
 import { button, h } from './dom.js';
 
 /**
  * ``check`` gets the line of a box and whether it is ticked now. Without it, boxes cannot be changed.
  * ``copy`` adds a button to every piece of code.
- * ``picture`` returns what to show for the picture with an id.
- * @typedef {{ check?: (line: number, done: boolean) => void, copy?: (text: string) => void, picture?: (id: string, name: string) => Child, top?: number }} Options
+ * ``picture`` and ``sound`` return what to show for the picture or the sound with an id.
+ * @typedef {{ check?: (line: number, done: boolean) => void, copy?: (text: string) => void, picture?: (id: string, name: string) => Child, sound?: (id: string, name: string) => Child, top?: number }} Options
  *   ``top`` is the level of the largest heading. It is 3 usually, because the page and what is shown have titles above it.
  * @typedef {import('./dom.js').Child} Child
  */
@@ -26,7 +27,7 @@ const BOX = /^\[([ xX])\](?:[ \t]+(.*))?$/;
 const QUOTE = /^ {0,3}> ?(.*)$/;
 const ADDRESS = /^https?:\/\/[^\s<>"'`]{1,2000}/i;
 const WORD = /[\p{L}\p{N}]/u;
-const PICTURE = /^image:([0-9a-f]{32})$/;
+const OWN = /^(image|sound):([0-9a-f]{32})$/;
 
 /** Return an address only if it leads to a website. @param {string} text */
 export function webAddress(text) {
@@ -101,8 +102,9 @@ function inline(text, options = {}, depth = 0) {
       const close = middle > 0 ? end(')', middle) : -1;
       const address = close > 0 && middle - from < 1000 && close - middle < 2100 ? webAddress(text.slice(middle + 2, close).trim().split(/\s/)[0]) : '';
       const name = text.slice(from, middle);
-      const own = options.picture && sign === '!' && close > 0 && middle - from < 1000 ? PICTURE.exec(text.slice(middle + 2, close))?.[1] : '';
-      if (own && !name.includes('[')) { take(options.picture?.(own, name.trim()), close + 1); continue; }
+      const own = sign === '!' && close > 0 && middle - from < 1000 ? OWN.exec(text.slice(middle + 2, close)) : null;
+      const show = own && (own[1] === 'image' ? options.picture : options.sound);
+      if (show && !name.includes('[')) { take(show(own[2], name.trim()), close + 1); continue; }
       if (address && !name.includes('[')) { take(webLink(address, ...(name.trim() ? marks(name, options, depth + 1) : [address])), close + 1); continue; }
     }
     if (sign === 'h' || sign === 'H') {
@@ -255,5 +257,5 @@ export function setCheck(text, line, done) {
 export function plainText(text) {
   return text.replace(/\r\n?/g, '\n').split('\n').filter(line => !FENCE.test(line)).map(line => line
     .replace(HEADING, '$2').replace(QUOTE, '$1').replace(/^(\s*)[-*+][ \t]+\[[xX]\]/, '$1☑').replace(/^(\s*)[-*+][ \t]+\[ \]/, '$1☐').replace(/^(\s*)[-*+][ \t]+/, '$1• ')
-    .replace(/!\[([^[\]]{0,1000})\]\(image:[0-9a-f]{32}\)/g, '$1').replace(/!?\[([^[\]]{0,1000})\]\((\S{1,2000}?)\)/g, '$1 ($2)').replace(/(\*\*|__|~~)(?=\S)(.{1,2000}?)\1/g, '$2')).join('\n');
+    .replace(/!\[([^[\]]{0,1000})\]\((?:image|sound):[0-9a-f]{32}\)/g, '$1').replace(/!?\[([^[\]]{0,1000})\]\((\S{1,2000}?)\)/g, '$1 ($2)').replace(/(\*\*|__|~~)(?=\S)(.{1,2000}?)\1/g, '$2')).join('\n');
 }
