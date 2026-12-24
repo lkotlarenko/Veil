@@ -89,7 +89,7 @@ export function createMotion(host, { started, add, lost, named }) {
   // --- Playing ---
 
   const sheets = createSheets(host, { edge: 480, most: 4, count });
-  const thumbs = createSheets(host, { edge: 96, most: 40, count });
+  const thumbs = createSheets(host, { edge: 96, most: 120, count });
   const moving = h('canvas', { class: 'private ed-moving', width: 1, height: 1, role: 'img', 'aria-label': 'Moving picture' });
   let playing = false;
   let timer = 0;
@@ -109,8 +109,7 @@ export function createMotion(host, { started, add, lost, named }) {
     show();
     const next = (place + 1) % now.length;
     if (!next) round += 1;
-    const ahead = now[(place + 16) % now.length];
-    sheets.get(ahead[0], ahead[1], seen()).catch(() => {}); // So that it is there in time.
+    for (const [soon, which] of [now[next], now[(place + 16) % now.length]]) sheets.get(soon, which, seen()).catch(() => {}); // So that they are there in time.
     const { plays } = history.now();
     timer = window.setTimeout(() => {
       if (!next && plays && round >= plays) pause(); else void playFrom(next, mine);

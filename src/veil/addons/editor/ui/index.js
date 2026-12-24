@@ -52,7 +52,7 @@ export default function start(host) {
   const lost = (/** @type {string} */ ref) => field.set(field.files().filter(file => file.ref !== ref));
   const named = (/** @type {string} */ text) => { title.textContent = text; };
   const pictures = createPictures(host, { started: job => follow(job, 'image'), named });
-  const film = createFilm(host, { started: job => follow(job, 'video'), add: () => { void addFiles('video'); }, lost, named, made: file => { void openFrames([file]); } });
+  const film = createFilm(host, { started: job => follow(job, 'video'), add: () => { void addFiles('video'); }, lost, named, made: (file, here) => { void openFrames([file], here); } });
   const motion = createMotion(host, { started: job => follow(job, 'motion'), add: () => { void addFiles('motion'); }, lost, named });
   const sound = createSound(host, { started: job => follow(job, 'audio'), add: () => { void addFiles('audio'); }, lost, named });
 
@@ -70,12 +70,12 @@ export default function start(host) {
     video: button({ label: 'Edit', icon: 'film', kind: 'primary', onClick: kinds.video.open }),
     audio: button({ label: 'Edit', icon: 'file-music', kind: 'primary', onClick: kinds.audio.open }),
   };
-  /** Use pictures as frames, next to those that are there already. @param {InputFile[]} files */
-  const openFrames = async files => {
+  /** Use pictures as frames, next to those that are there already. Nobody is taken away from another page. @param {InputFile[]} files @param {boolean} [here] */
+  const openFrames = async (files, here = true) => {
     framed = new Set([...framed, ...files.map(file => file.ref)]);
     field.set([...new Map([...field.files(), ...files].map(file => [file.ref, file])).values()]);
     await taking;
-    host.go('moving');
+    if (here) host.go('moving'); else toast('The frames are ready in the Editor.');
   };
   const join = button({ label: 'Make them move', icon: 'image-play', onClick: () => { void openFrames(only(field.files(), 'image')); } });
   const none = button({ label: 'Edit', icon: 'sliders-horizontal', kind: 'primary', disabled: true });

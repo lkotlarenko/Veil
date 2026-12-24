@@ -124,7 +124,7 @@ export function soundSection(host, { restyle, source }) {
 
 /**
  * @param {Host} host
- * @param {{ now: () => Now, started: (job: Job) => void, changed: () => void, made: (file: import('../../../web/static/components/send-to.js').InputFile) => void }} actions ``made`` gets a file with the frames of a part
+ * @param {{ now: () => Now, started: (job: Job) => void, changed: () => void, made: (file: import('../../../web/static/components/send-to.js').InputFile, here: boolean) => void }} actions ``made`` gets a file with the frames of a part
  */
 export function filmExport(host, { now, started, changed, made }) {
   const { h, button } = host;

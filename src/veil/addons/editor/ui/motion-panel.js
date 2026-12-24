@@ -166,7 +166,7 @@ export function motionExport(host, { ask, size: edge, resize, started }) {
 /**
  * In the workspace for videos: take the chosen part as frames. ``made`` gets the file with them.
  * @param {Host} host
- * @param {{ part: () => { ref: string, from: number, to: number }, made: (file: import('../../../web/static/components/send-to.js').InputFile) => void }} options
+ * @param {{ part: () => { ref: string, from: number, to: number }, made: (file: import('../../../web/static/components/send-to.js').InputFile, here: boolean) => void }} options ``here`` tells whether somebody still looks at this
  */
 export function reelPart(host, { part, made }) {
   const { h, button } = host;
@@ -188,7 +188,7 @@ export function reelPart(host, { part, made }) {
         stop();
         go.disabled = false;
         host.fill(progress);
-        if (news.state === 'succeeded') made(host.fileOf(news)); else if (news.state === 'failed') host.toast(news.error || 'The frames could not be taken.', { problem: true });
+        if (news.state === 'succeeded') made(host.fileOf(news), go.isConnected); else if (news.state === 'failed') host.toast(news.error || 'The frames could not be taken.', { problem: true });
       });
     } catch (error) { go.disabled = false; host.toast(host.explain(error), { problem: true }); }
   } });

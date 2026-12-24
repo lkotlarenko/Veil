@@ -29,7 +29,7 @@ const SECTIONS = [['cut', 'Trim', 'scissors'], ['shape', 'Crop', 'crop'], ['soun
 /**
  * ``add`` asks for more videos. ``made`` gets a file with the frames of a part. ``named`` learns what is being edited.
  * @param {import('../../../web/static/shell/host.js').Host} host
- * @param {{ started: (job: import('../../../web/static/kit/events.js').Job) => void, add: () => void, lost: (ref: string) => void, named: (text: string) => void, made: (file: InputFile) => void }} options
+ * @param {{ started: (job: import('../../../web/static/kit/events.js').Job) => void, add: () => void, lost: (ref: string) => void, named: (text: string) => void, made: (file: InputFile, here: boolean) => void }} options
  */
 export function createFilm(host, { started, add, lost, named, made: framed }) {
   const { h, button, toast } = host;

@@ -248,6 +248,15 @@ def test_a_part_of_a_video_becomes_a_moving_picture(open_page: OpenPage, filled:
     press(page, "Take the frames")
     page.wait_for_url("**/#/editor/moving", timeout=30_000)
     expect(page.locator(".ed-time").first).to_have_text(re.compile("of (19|20|21)$"), timeout=20_000)
+    # Somebody who went somewhere else meanwhile stays there.
+    page.get_by_role("button", name="Files", exact=True).click()
+    press(page, "Edit video")
+    expect(page.locator(".ed-time").first).to_have_text(re.compile("of 0:02"), timeout=20_000)
+    page.get_by_role("button", name="Take the frames").evaluate(
+        "button => { button.click(); location.hash = '#/'; }"
+    )
+    expect(page.get_by_text("The frames are ready in the Editor.")).to_be_visible(timeout=30_000)
+    assert page.url.endswith("#/")
 
 
 @needs_tools
