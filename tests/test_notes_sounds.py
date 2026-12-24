@@ -152,14 +152,38 @@ def test_a_damaged_recording_is_kept_as_far_as_it_can_be_read_or_refused(desk: D
     desk.there()
 
 
+def test_a_file_that_ends_too_early_is_explained(desk: Desk, tmp_path: Path) -> None:
+    path = tmp_path / "whole.m4a"
+    path.write_bytes(tone("-c:a", "pcm_s16le", "-f", "wav", seconds=20))
+    whole = tmp_path / "start.m4a"
+    command = [program("ffmpeg"), "-v", "error", "-i", str(path), "-c:a", "aac", "-movflags", "+faststart", str(whole)]  # fmt: skip
+    subprocess.run(command, check=True, timeout=60)
+    data = whole.read_bytes()
+    assert (
+        desk.job(data[: len(data) // 2]).error == "Only a part of this file could be read. It may be damaged."
+    )
+    assert desk.there() == set()
+
+
+def test_names_of_chapters_are_left_out(desk: Desk, tmp_path: Path) -> None:
+    notes = tmp_path / "notes.txt"
+    notes.write_text(";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=900\ntitle=Secret chapter\n")
+    data = tone("-f", "ffmetadata", "-i", str(notes), "-map", "0:a", "-map_chapters", "1", "-c:a", "aac", "-f", "matroska")  # fmt: skip
+    assert b"Secret chapter" in data
+    assert b"Secret" not in desk.browser.get(desk.add(data)["full"]).body
+
+
 def test_limits(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
     with monkeypatch.context() as patch:
         patch.setattr(sounds, "LONGEST", 1)
         assert "longer than" in desk.job(memo(4)).error, "a recording does not say how long it is"
-        assert "longer than" in desk.job(tone("-c:a", "pcm_s16le", "-f", "wav", seconds=4)).error
+        with patch.context() as less:
+            less.setattr(Listening, "write", lambda *all, **more: pytest.fail("it is known before any work"))
+            assert "longer than" in desk.job(tone("-c:a", "pcm_s16le", "-f", "wav", seconds=4)).error
     with monkeypatch.context() as patch:
         patch.setattr(sounds, "MAX_SOUND", 5000)
         assert "larger than" in desk.job(tone("-c:a", "flac", "-f", "flac", source="anoisesrc=d=4")).error
+    assert desk.addon.sound_desk.arrivals.most == sounds.MAX_SOUND
     with monkeypatch.context() as patch:
         patch.setattr(desk.addon.sound_desk.arrivals, "most", 100)
         refused = desk.send(memo())
@@ -343,6 +367,10 @@ def test_sounds_come_from_other_addons(desk: Desk, monkeypatch: pytest.MonkeyPat
     assert job.result["sound"]["name"] == "First" and len(desk.clips()) == 2
     for wrong in ([], ["notes:1"], ["x"], "a", ["notes:sound-0"]):
         assert desk.browser.post(f"{API}bring-sounds", {"files": wrong}).status == 400
+    with monkeypatch.context() as patch:
+        patch.setattr("veil.addons.notes.sound_desk.MAX_BROUGHT", 0)
+        reply = desk.browser.post(f"{API}bring-sounds", {"files": [ref]})
+        assert reply.status == 400 and "at once" in reply.json["error"]
     monkeypatch.setattr("veil.addons.notes.sound_desk.MAX_SOUND", 10)
     assert desk.browser.post(f"{API}bring-sounds", {"files": [ref]}).status == 413
 

@@ -91,7 +91,7 @@ def test_a_video_gets_its_text_and_subtitles(speech: Desk) -> None:
 
 
 @needs_tools
-def test_a_line_is_corrected_or_left_out(speech: Desk) -> None:
+def test_a_line_is_corrected_or_left_out(speech: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
     film(speech.media / "talk.mp4", *H264, seconds=6)
     (ref,) = speech.refs("talk.mp4")
 
@@ -112,6 +112,8 @@ def test_a_line_is_corrected_or_left_out(speech: Desk) -> None:
     correct(0, "One & two", "<b>a</b> 00:00:01,000 --> 00:00:09,000 {\\an8}")
     (cue, _) = parse(text(speech, "srt", part(ref, 0, 6)).json["text"].encode(), ".srt")
     assert (cue.start, cue.end, cue.top) == (200, 1200, False) and "<" not in cue.text
+    monkeypatch.setattr(speech_desk, "MAX_TEXT", 60)
+    assert correct(1, "Drei –->", "x" * 60) == 400
 
 
 @needs_tools

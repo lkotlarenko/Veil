@@ -31,6 +31,7 @@ from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job, JobHandler
 from veil.core.manifest import Capabilities
 from veil.core.media import speech_worker
 from veil.core.media.listening import Listening
+from veil.core.process import RunningProcess
 from veil.core.subtitles import Cue
 from veil.core.transcription import NAMES, RATE, Transcriber, Transcript
 
@@ -352,8 +353,7 @@ def test_the_helper_is_alone_and_modest(pretend: Any, plain: Any, monkeypatch: p
     bench = pretend("tell({'segments': [[0, 9000, f'{sys.flags.isolated} {sys.flags.no_site} {start[\"threads\"]} {sys.argv[1]}']], 'language': 'en'})")  # fmt: skip
     monkeypatch.setattr("os.cpu_count", lambda: 6)
     limits: list[int] = []
-    real = transcription.RunningProcess
-    monkeypatch.setattr(transcription, "RunningProcess", lambda *all, **more: limits.append(more.get("memory", 0)) or real(*all, **more))  # type: ignore[func-returns-value]  # fmt: skip
+    monkeypatch.setattr("veil.core.transcription.RunningProcess", lambda *all, **more: limits.append(more.get("memory", 0)) or RunningProcess(*all, **more))  # type: ignore[func-returns-value]  # fmt: skip
     assert result(bench, plain()).text == f"1 1 3 {transcription.MEMORY}"
     assert limits == [transcription.MEMORY]  # Windows has no other way to limit it.
 
