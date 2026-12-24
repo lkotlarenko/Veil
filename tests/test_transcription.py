@@ -15,6 +15,7 @@ import time
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -230,6 +231,40 @@ def test_files_that_are_no_sound(pretend: Callable[[str], Bench], tmp_path: Path
     assert (job.state, job.error) == (FAILED, "This file could not be read. It may be damaged.")
 
 
+def test_the_helper_uses_no_graphics_card(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    model = tmp_path / "model.bin"
+    model.write_bytes(b"model")
+    options = speech_worker.ModelOptions(use_gpu=True)
+    used: list[bool] = []
+
+    def begin(place: int, size: int, wanted: Any) -> None:
+        used.append(wanted.use_gpu)
+
+    library = SimpleNamespace(
+        whisper_context_default_params_by_ref=lambda: SimpleNamespace(contents=options),
+        whisper_init_from_buffer_with_params=begin,
+    )
+    monkeypatch.setattr(speech_worker, "load", lambda path: library)
+    with pytest.raises(ValueError, match="could not be loaded"):
+        speech_worker.Listener("library", str(model), "auto", 1)
+    assert used == [False]
+
+
+@needs_whisper
+def test_the_helper_takes_ten_minutes_at_most(real: Bench) -> None:
+    start = {
+        "library": str(real.veil.binaries.find("whisper")),
+        "model": str(real.veil.binaries.files("whisper-tiny")[0]),
+        "language": "en",
+        "threads": 1,
+    }
+    question = json.dumps({"samples": speech_worker.MAX_SAMPLES + 1}).encode() + b"\n"
+    data = json.dumps(start).encode() + b"\n" + question + bytes(2 * speech_worker.MAX_SAMPLES + 2)
+    command = [sys.executable, "-I", "-S", str(transcription.SCRIPT), str(transcription.MEMORY)]
+    done = subprocess.run(command, input=data, capture_output=True, timeout=100)
+    assert done.stdout == b"\x00\x00\x00\x02{}", "only the answer to the start"
+
+
 # --- With helpers that misbehave ---
 
 HELPER = """import json, os, sys, time
@@ -311,6 +346,16 @@ def test_a_helper_that_dies_or_lies_costs_the_task(pretend: Any, plain: Any, act
     pretend(action)
     job = plain()
     assert (job.state, job.error) == (FAILED, FAILURE)
+
+
+def test_the_helper_is_alone_and_modest(pretend: Any, plain: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    bench = pretend("tell({'segments': [[0, 9000, f'{sys.flags.isolated} {sys.flags.no_site} {start[\"threads\"]} {sys.argv[1]}']], 'language': 'en'})")  # fmt: skip
+    monkeypatch.setattr("os.cpu_count", lambda: 6)
+    limits: list[int] = []
+    real = transcription.RunningProcess
+    monkeypatch.setattr(transcription, "RunningProcess", lambda *all, **more: limits.append(more.get("memory", 0)) or real(*all, **more))  # type: ignore[func-returns-value]  # fmt: skip
+    assert result(bench, plain()).text == f"1 1 3 {transcription.MEMORY}"
+    assert limits == [transcription.MEMORY]  # Windows has no other way to limit it.
 
 
 def test_a_helper_that_hangs_is_ended(pretend: Any, plain: Any, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -411,6 +456,16 @@ def test_a_long_file_is_refused_before_any_work(pretend: Any, tmp_path: Path, mo
     monkeypatch.setattr(transcription, "LONGEST", 5)
     with pytest.raises(Problem, match="longer than"):
         bench.listening.check_speech(path, path.name)
+
+
+@needs_tools
+def test_the_samples_never_fill_the_disk(pretend: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    bench = pretend("tell({'segments': [[0, 900, 'Hello.']], 'language': 'en'})")
+    limits: list[Any] = []
+    real = Listening._write
+    monkeypatch.setattr(Listening, "_write", lambda *all, **more: limits.append(more.get("limit")) or real(*all, **more))  # type: ignore[func-returns-value]  # fmt: skip
+    bench.end(bench.start(film(tmp_path / "film.mkv")))
+    assert limits == [(transcription.LONGEST + 1) * RATE * 2]
 
 
 @needs_tools
