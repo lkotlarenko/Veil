@@ -300,7 +300,8 @@ CHECK_COLOURS_AND_SIZES = """() => {
   }
   for (const element of scope.querySelectorAll('button, a[href], input, textarea, summary')) {
     if (!visible(element) || element.closest('p') || element.matches('.skip')) continue;
-    const box = (element.closest('.switch') || element).getBoundingClientRect();
+    // Pressing the words of a switch works, too.
+    const box = ((element.matches('[role=switch]') && element.closest('label')) || element.closest('.switch') || element).getBoundingClientRect();
     if (box.height < 43.5 || (box.width < 43.5 && !element.matches('.key'))) problems.push(`small target ${Math.round(box.width)}x${Math.round(box.height)}: ${element.getAttribute('aria-label') || element.textContent}`);
   }
   for (const element of scope.querySelectorAll('button, .nav-item, .addon-card')) if (visible(element) && element.scrollWidth > element.clientWidth + 1) problems.push(`text wider than its place: ${element.textContent}`);
