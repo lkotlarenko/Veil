@@ -64,6 +64,8 @@ SHOTS = (
     ("math", "Math explains every step"),
     ("kana", "Kana teaches the Japanese scripts"),
     ("cards", "Cards come back right before you forget them"),
+    ("own-home", "The homepage looks the way you like it"),
+    ("studio", "Veil helps you to build a tool of your own"),
 )
 
 

@@ -59,7 +59,8 @@ CHECK_STRUCTURE = """() => {
 }"""
 
 SCREENS = [
-    "", "settings/program", "settings/addons", "settings/appearance", "settings/gamepad", "settings/security",
+    "", "settings/program", "settings/addons", "settings/appearance", "settings/home", "settings/gamepad", "settings/services", "settings/backup", "settings/security",
+    "settings/studio", "settings/studio/build", "settings/studio/look",
     "gallery", "gallery/albums", "gallery/saved", "booru", "drop", "text",
     "folio", "folio/discover", "folio/history", "folio/marks", "cards", "cards/browse", "cards/stats", "cards/add", "cards/study/1",
     "kana", "kana/chart", "kana/words", "kana/learn/h-a", "kana/practise/read", "math", "math/calculator", "math/three", "math/percent", "math/statistics", "math/units",

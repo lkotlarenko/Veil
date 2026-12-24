@@ -174,7 +174,7 @@ protection. Only save what you are allowed to.
 
 ## Make the homepage yours
 
-Open **Settings**, then **Home**, or choose **Arrange** at the bottom of the homepage. Every change shows at once, on all your devices.
+Open **Settings**, then **Home**, or choose **Arrange** on the homepage. Every change shows at once, on all your devices.
 
 - **Tools:** cards, small cards, a list, or only icons. In groups, or all together.
 - **Greeting:** a question, the time of day, your own words, or none.

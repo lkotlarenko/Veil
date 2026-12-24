@@ -86,6 +86,7 @@ drawings are in [Security](SECURITY.md#where-the-walls-are), [Architecture](ARCH
 |---|---|
 | ![The Gallery with pictures in a grid](docs/images/gallery-light.png) | ![Math with the steps of a calculation](docs/images/math-light.png) |
 | ![Kana with the strokes of a character](docs/images/kana-dark.png) | ![Cards with a question and its answer](docs/images/cards-dark.png) |
+| ![A homepage with its own greeting, small cards and summaries](docs/images/own-home-light.png) | ![The map of an addon in the settings](docs/images/studio-light.png) |
 
 The [demo](https://lkotlarenko.github.io/Veil/) has the real pages of Text, Notes, Scan, Cards, Kana and Math, the themes, the homepage and a map of how addons work. Nothing you type there leaves
 your browser. All tools that work with files need the program.

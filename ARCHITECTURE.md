@@ -991,7 +991,7 @@ the code. `tests/test_ui.py` uses the page in a real browser, also with a simula
 gamepad alone. The other `test_ui_*.py` do the same for single addons, and run the rules of Text and of cutting videos. All tests use fake servers on this computer. The test setup blocks every
 other connection and never touches the real key store.
 
-`tests/test_ui_screens.py` opens 37 screens in 16 looks: five sizes from 320 to 1920 pixels, 200 % zoom, large text, and light, dark, own and
+`tests/test_ui_screens.py` opens 44 screens in 16 looks: five sizes from 320 to 1920 pixels, 200 % zoom, large text, and light, dark, own and
 high-contrast themes. It finds small or pale text, small buttons, broken words, pages that are too wide and missing names or headings.
 `tests/test_ui_site.py` does this for the website, which it serves from a folder without a program.
 

@@ -576,6 +576,22 @@ def test_a_page_moves_only_small_files_to_a_service(cloud: str, browser: Browser
     assert "veil-addon-hello/large" not in storage.files
 
 
+def test_only_files_that_somebody_gave_can_be_sent_away(
+    cloud: str, browser: Browser, storage: Storage
+) -> None:
+    """The file is there and Veil knows it, so that nothing but the missing gift stops the addon."""
+    ref = send_text(browser, b"private")
+    before = dict(storage.files)
+    assert (
+        service(browser, cloud, "service.send", ref=ref, name="a.txt")["error"]
+        == "Nobody gave this file to the addon."
+    )
+    assert storage.files == before
+    ask(browser, cloud, "give", refs=[ref])
+    assert service(browser, cloud, "service.send", ref=ref, name="a.txt")["answer"]["size"] == 7
+    assert storage.files["veil-addon-hello/a.txt"] == b"private"
+
+
 def test_an_addon_never_learns_the_keys_of_a_service(cloud: str, browser: Browser, veil: Application, storage: Storage) -> None:  # fmt: skip
     storage.trouble = lambda method, path: 403
     said = str([service(browser, cloud, f"service.{name}", name="a.txt") for name in ("about", "list", "read", "remove")])  # fmt: skip
