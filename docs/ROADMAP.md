@@ -25,6 +25,8 @@ the [changelog](../CHANGELOG.md).
 | 1.1 Paper, notes and safety | 1.1.0 | PDF, Notes, Scan, an own order for the bar, Services, Drop in the cloud, backups, an easier way to write addons | Done |
 | 1.2 Pictures, downloads and sound | 1.2.0 | Pictures in Notes, Fetch for downloads, sound in the Editor and a calmer Editor, many more tools in Text | Done |
 | 1.3 Your own Veil | 1.3.0 | Addons by others that can do what built-in ones can, a studio for writing them, layouts for the homepage, a pointer for gamepads | Done |
+| 1.4 Find, hear and read | 1.4.0 | A search over everything, straight rows and ordered settings, notifications, moving pictures everywhere, a stronger Editor, folders in the Gallery, text recognition in Scan, speech to text | In work |
+| 1.5 Day by day | 1.5.0 | A logbook for medicine, a calendar, a guide inside Veil, graphs for addons and the computer, tools that rest while nobody needs them, and room for games | Planned |
 
 ## What the principles mean for each milestone
 
@@ -163,6 +165,33 @@ program Deno rarely ends right after its start. Veil starts it again and notes h
 3. *Homepage and looks.* Layouts, an own greeting, a page to start with, and small cards with news that never wake Veil up.
 4. *Gamepad.* A pointer moved by the stick, own buttons for every action, and a page that shows what the gamepad sends.
 5. *Attacks, speed and documents*, as for 1.0.0.
+
+**1.4.0.** The first two parts change what all addons share, so they come first. The others do not depend on each other.
+
+1. *Order.* Every icon, word and button of a row stands in one line, and a test measures that on every screen. The bar gives every tool the same
+   place, and the settings get clear sections with a search.
+2. *Search.* One field finds tools, settings and what is inside of the addons. The core asks each addon and knows none of them. Addons that are
+   off are not asked, and an answer only leads to a place in its own addon.
+3. *Notifications.* Off until somebody wants them. The list is the same on all devices. While nothing is planned, there is no clock running.
+   Quiet hours and *Do not disturb* are there from the start.
+4. *Moving pictures.* GIF, WebP, APNG and AVIF keep moving in every tool that can keep them so, with limits against pictures that would fill the memory.
+5. *Editor.* Levels, curves, local repairs, text and shapes for pictures, and speed, sound and titles for videos. Still one recipe that never
+   touches the original.
+6. *Folders in the Gallery.* A way through folders inside of folders, still with opaque names and never outside of what the owner chose.
+7. *Text recognition* in Scan, on this computer, for the languages that somebody sets up with one click.
+8. *Speech to text* as a part of the core, for voice memos in Notes and subtitles in the Editor. Nothing that is spoken leaves the computer.
+9. *Attacks, speed and documents*, as for 1.0.0.
+
+**1.5.0.** Starts when the owner says so:
+
+1. *Meds.* A logbook for medicine with reminders at exact times. It keeps what somebody writes down, and never gives medical advice.
+2. *Calendar.* Own dates with reminders, and files of other calendars in and out.
+3. *Guide.* The user guide inside of Veil, which can be searched and leads to the places that it explains.
+4. *Statistics and Server health.* Graphs about the addons and this computer. They measure only while somebody looks at them.
+5. *Rest.* Addons that nobody uses let go of their memory and come back when they are needed. While a game or another heavy program
+   runs, Veil steps back: less work at once, and no messages on the screen.
+6. *Website.* The demo and the documents follow the new parts.
+7. *Attacks, speed and documents*, as for 1.0.0.
 
 ## Shared parts of the milestones before 1.0.0
 
