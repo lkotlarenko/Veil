@@ -3,8 +3,8 @@
 """Follows a recipe. The preview and the finished file both come from ``render``.
 
 All places and sizes are parts of the picture, so that a small copy gives the same
-result as the full picture. The order is: turn, straighten, crop, resize, colours,
-sharpen, watermark.
+result as the full picture. The order is: hide, turn, straighten, crop, resize, colours,
+clarity, vignette, sharpen, grain, watermark.
 """
 
 from __future__ import annotations
@@ -15,8 +15,11 @@ from typing import Any
 
 from PIL import Image, ImageDraw, ImageFilter
 
+from veil.addons.editor.effects import add_grain, add_light
 from veil.addons.editor.fonts import font_for
-from veil.addons.editor.recipe import SLIDERS
+from veil.addons.editor.hiding import hide
+from veil.addons.editor.hues import Hues, change_hues
+from veil.addons.editor.recipe import COLOURS
 from veil.addons.editor.shape import frame, result_size, upright_size
 
 STEPS = 33  # Points of the colour table in each direction.
@@ -24,7 +27,7 @@ SHARP_RADIUS = 0.0006  # Of the longer side.
 MARGIN = 0.03  # Between watermark and edge, as a part of the shorter side.
 MAX_MARK_HEIGHT = 0.5
 MAX_FONT = 2000
-COLOURS = {"light": ((255, 255, 255), (0, 0, 0)), "dark": ((0, 0, 0), (255, 255, 255))}
+INKS = {"light": ((255, 255, 255), (0, 0, 0)), "dark": ((0, 0, 0), (255, 255, 255))}
 _TURNS = {
     90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180, 270: Image.Transpose.ROTATE_90,
 }  # Pillow counts the other way round.  # fmt: skip
@@ -86,6 +89,10 @@ def colour(red: float, green: float, blue: float, change: dict[str, float]) -> t
     """Return the new colour for one old one."""
     warmth = change["warmth"]
     red, blue = min(1.0, red * (1 + 0.16 * warmth)), min(1.0, blue * (1 - 0.2 * warmth))
+    if tint := change["tint"]:  # From green to magenta.
+        red, green, blue = (
+            min(1.0, part * (1 + by * tint)) for part, by in ((red, 0.07), (green, -0.14), (blue, 0.07))
+        )
     red, green, blue = (
         tone(value, change["exposure"], change["contrast"], change["fade"]) for value in (red, green, blue)
     )
@@ -105,21 +112,28 @@ def colour(red: float, green: float, blue: float, change: dict[str, float]) -> t
     return light + (red - light) * factor, light + (green - light) * factor, light + (blue - light) * factor
 
 
+@lru_cache(maxsize=1)
+def _points(hues: Hues) -> tuple[tuple[float, float, float], ...]:
+    """The colours of the table before the common changes. One set is kept while another slider moves."""
+    steps = [step / (STEPS - 1) for step in range(STEPS)]
+    plain = ((red, green, blue) for blue in steps for green in steps for red in steps)
+    # First the ranges of colours, because they are about the colours that the photo has.
+    return tuple(change_hues(*point, hues) if hues else point for point in plain)
+
+
 @lru_cache(maxsize=8)
-def _table(values: tuple[int, ...]) -> ImageFilter.Color3DLUT:
-    change = {name: value / 100 for name, value in zip(SLIDERS, values, strict=True)}
-    points = [step / (STEPS - 1) for step in range(STEPS)]
+def _table(values: tuple[int, ...], hues: Hues) -> ImageFilter.Color3DLUT:
+    change = {name: value / 100 for name, value in zip(COLOURS, values, strict=True)}
     table: list[float] = []
-    for blue in points:
-        for green in points:
-            for red in points:
-                table.extend(min(1.0, max(0.0, part)) for part in colour(red, green, blue, change))
+    for point in _points(hues):
+        table.extend(min(1.0, max(0.0, part)) for part in colour(*point, change))
     return ImageFilter.Color3DLUT(STEPS, table)
 
 
 def recolour(picture: Image.Image, recipe: dict[str, Any]) -> Image.Image:
-    values = tuple(0 if name == "sharpen" else recipe[name] for name in SLIDERS)
-    return picture.filter(_table(values)) if any(values) else picture
+    values = tuple(recipe[name] for name in COLOURS)
+    hues = tuple((name, *parts) for name, parts in (recipe["hues"] or {}).items())
+    return picture.filter(_table(values, hues)) if any(values) or hues else picture
 
 
 def sharpen(picture: Image.Image, strength: int) -> Image.Image:
@@ -142,7 +156,7 @@ def _text_mark(mark: dict[str, Any], width: int, height: int) -> Image.Image:
     edge = 3 * scale
     box = font.getbbox(text, stroke_width=edge)
     size = max(1, math.ceil(box[2] - box[0])), max(1, math.ceil(box[3] - box[1]))
-    ink, outline = COLOURS[mark["colour"]]
+    ink, outline = INKS[mark["colour"]]
     letters, around = Image.new("L", size), Image.new("L", size)
     ImageDraw.Draw(around).text((-box[0], -box[1]), text, 110, font, stroke_width=edge)
     ImageDraw.Draw(letters).text((-box[0], -box[1]), text, 255, font)
@@ -189,5 +203,10 @@ def render(picture: Image.Image, full: tuple[int, int], recipe: dict[str, Any], 
     if edge and max(size) > edge:
         scale = edge / max(size)
         size = max(1, round(size[0] * scale)), max(1, round(size[1] * scale))
-    result = sharpen(recolour(cut(picture, full, recipe, size), recipe), recipe["sharpen"])
+    if recipe["hide"]:
+        picture = hide(picture, recipe["hide"])
+    result = recolour(cut(picture, full, recipe, size), recipe)
+    add_light(result, recipe)
+    result = sharpen(result, recipe["sharpen"])
+    add_grain(result, recipe["grain"])
     return add_mark(result, recipe["mark"], stamp) if recipe["mark"] else result
