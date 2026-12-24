@@ -7,6 +7,7 @@ from __future__ import annotations
 import time
 import tracemalloc
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -18,6 +19,7 @@ from veil.addons.drop import addon as addon_module
 from veil.addons.drop import cloud as cloud_module
 from veil.addons.drop.store import DropStore
 from veil.app import Application
+from veil.core.errors import Problem
 from veil.core.services.folder import MARK
 
 
@@ -245,6 +247,34 @@ def test_a_file_that_is_deleted_while_it_moves_leaves_nothing(cloud: str, browse
     browser.post(f"{API}/finish", {"id": file_id})
     wait_for(lambda: store._rows() == [] and not store.cloud._running)
     assert seen == [["sending"]] and there(storage) == {} and on_disk(store) == [] and storage.uploads == {}
+
+
+@pytest.mark.parametrize("gone", [False, True], ids=["service", "no service"])
+def test_a_deleted_file_that_is_still_open_goes_later(gone: bool, cloud: str, browser: Browser, store: DropStore, storage: Storage, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    """Windows cannot delete a file while something reads it, such as the upload itself."""
+    file_id = str(begin(browser, "a.bin", 2_000_000).json["id"])
+    part(browser, file_id, 0, bytes(2_000_000))
+    tell, unlink, still_open = store.cloud._tell, Path.unlink, [True]
+
+    def slowly(count: int) -> None:
+        browser.post(f"{API}/remove", {"ids": [file_id]})
+        if gone:
+            raise Problem("This service was removed.", code="no_service")
+        tell(count)
+
+    def like_windows(path: Path, missing_ok: bool = False) -> None:
+        if path.name == file_id and still_open[0]:
+            raise PermissionError("in use")
+        unlink(path, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", like_windows)
+    store.cloud._tell = slowly  # type: ignore[method-assign]
+    browser.post(f"{API}/finish", {"id": file_id})
+    wait_for(lambda: files(browser) == [] and there(storage) == {} and not store.cloud._running)
+    assert on_disk(store) == [file_id] and len(store._rows()) == 1, "Veil does not forget the file."
+    still_open[0] = False
+    store.tidy()
+    assert on_disk(store) == [] and store._rows() == []
 
 
 def test_a_start_after_a_crash_brings_everything_together(cloud: str, veil: Application, browser: Browser, store: DropStore, storage: Storage) -> None:  # fmt: skip

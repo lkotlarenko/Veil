@@ -17,7 +17,7 @@ import os
 import re
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, BinaryIO
@@ -152,8 +152,10 @@ class Cloud:
     def _failed(self, service: str, text: str, *, gone: bool = False) -> None:
         with self._lock:
             if gone:  # The service was removed. What only waited for it stays here.
-                self._database.write(
-                    "DELETE FROM drop_files WHERE service = ? AND state = ?", service, LEAVING
+                self._left(
+                    self._database.read(
+                        "SELECT id FROM drop_files WHERE service = ? AND state = ?", service, LEAVING
+                    )
                 )
                 self._database.write(
                     "UPDATE drop_files SET service = '', stored = 0 WHERE service = ? AND stored < ?", service, STORED
@@ -214,7 +216,18 @@ class Cloud:
 
     def _delete(self, row: Any) -> None:
         self._open(row["service"]).delete(row["id"])
-        self._database.write("DELETE FROM drop_files WHERE id = ?", row["id"])
+        with self._lock:
+            self._left([row])
+
+    def _left(self, rows: Iterable[Any]) -> None:
+        """The service has nothing of these files any more. Delete what is still on this computer."""
+        for row in rows:
+            try:
+                (self._folder / row["id"]).unlink(missing_ok=True)
+            except OSError:  # Windows cannot delete a file that something reads. Drop tries it again.
+                self._database.write("UPDATE drop_files SET service = '', stored = 0 WHERE id = ?", row["id"])
+            else:
+                self._database.write("DELETE FROM drop_files WHERE id = ?", row["id"])
 
     # --- Copies on this computer ---
 
