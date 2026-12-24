@@ -236,6 +236,14 @@ the archive, start the program once, and rename the folder into place. Until the
 an older copy stays usable. yt-dlp is kept as it was downloaded and compared before each use.
 It never comes from the system, because it only runs inside the protections of Veil.
 
+**Libraries and parts.** Not everything is a program. A library (`library`) is never started: a helper of Veil loads it, and does that once (`tried_by`) before it counts as set up. Optional
+parts (`part_of`), such as the languages of Tesseract, are packages of their own with size, SHA-256 and licence. A part brings its library along if that is missing, and leaves together with it. Its
+files are compared with their checksums before each use. `host.setupCard(reason, ready, programs)` asks for what is missing, names size and source, and lets people choose the parts.
+
+**Reading text.** `core/recognition.py` is for every addon that declares the program `tesseract`. Two processes share the work, so that none has to be trusted. The one for pictures opens
+the file and hands out grey pixels. `core/media/text_worker.py` loads the library with `ctypes`, locks itself, and reads the pixels. It exists only while a task runs. What it answers is checked like
+anything that comes from outside.
+
 ## Lists
 
 A list has an identity, and a page keeps a cursor into it. The server only sends what
@@ -609,6 +617,9 @@ Pictures are never kept as they were sent: a separate process reads them and wri
 | One photo | 60 MB, kept with up to 4,000 pixels on the longer side |
 | Photos that arrive at the same time | 4 |
 | Free disk space | At least 1 GB is always left |
+
+**Text.** `texts.py` keeps the text of each page with the places of its words, and with the version of the page that was read. If the page changes, the text stays, but counts as old. A second form
+without capitals and accents is there for the search. The PDF with invisible words is made in the browser by `ui/text-layer.js`. Every word lies where it stands on the page, also in columns from top to bottom.
 
 `host.shareFile` offers what can be done with a file that a page made. It uses the same upload as every other file.
 

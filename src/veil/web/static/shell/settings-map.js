@@ -48,7 +48,7 @@ export const SECTIONS = [
     { title: 'Password and certificate', options: ['Change password', 'Own certificate', 'Log out'], words: 'login tls https key' }] },
   { id: 'advanced', name: 'Advanced', icon: 'sliders-horizontal', text: 'Address, helper programs and removing Veil', cards: [
     { title: 'Address of Veil', options: ['Port'], words: 'number network' },
-    { title: 'Helper programs', words: 'ffmpeg yt-dlp deno set up download tools' },
+    { title: 'Helper programs', words: 'ffmpeg yt-dlp deno tesseract languages text recognition ocr set up download tools' },
     { title: 'Your own tool', options: ['Build an addon'], words: 'studio developer sdk javascript make' },
     { title: 'Remove Veil', words: 'uninstall delete' }] },
 ];

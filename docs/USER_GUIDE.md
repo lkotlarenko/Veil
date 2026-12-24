@@ -77,6 +77,16 @@ before stay where they are.
 4. The arrows next to each page change the order.
 5. **Make a PDF** saves the document on this device or in Drop, or opens it in PDF. **Use the pictures** hands the pages to another tool.
 
+**Turn pages into text:**
+
+1. Open a document and choose **Recognise text**. The first time, choose your languages. Veil downloads the free program Tesseract and these languages.
+2. Choose the languages that are on the pages, and which pages. Only choose languages that really occur. More of them take longer and make mistakes more likely.
+3. The text appears below the pages. **Copy** it, **Download .txt**, make a **Searchable PDF**, or choose **Use the text** to open it in Text or keep it as a note. **Make cards** turns lines such
+   as “casa = house” into cards for learning.
+
+The page has to be upright, so turn it first. If you change a page later, Veil says that its text is out of date. Printed text works best. Handwriting mostly does not work, and
+the words of a sheet with only a few short lines can end up in the wrong order. On a Mac, this needs macOS 15 or newer.
+
 Black and white makes the smallest files. The photo stays in Veil with its page, so you can change everything later. Deleting the page deletes both.
 
 ## Fetch: download many files

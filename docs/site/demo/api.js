@@ -98,6 +98,11 @@ function saveTheme(theme, id) {
   return { id, ...ownThemes() };
 }
 
+/** Programs that only a computer can run. @param {string} id @param {string} name @param {string} purpose @param {string} licence @param {string} homepage @param {string} unavailable */
+const elsewhere = (id, name, purpose, licence, homepage, unavailable) => ({ id, name, purpose, licence, homepage, unavailable, state: 'missing', version: '', newest: '', size: 0, offered: false, from: [],
+  from_system: false, outdated: false, can_look: false, previous: '', job: '', needed_by: [], part_of: '', parts_name: '', one_part: false, suits: [] });
+const PROGRAMS = [elsewhere('tesseract', 'Tesseract', 'Reads the text in pictures, on your computer.', 'Apache-2.0', 'https://github.com/tesseract-ocr/tesseract', 'This demo cannot read text. Veil on your computer can.')];
+
 /** @type {Record<string, (data: any, query: URLSearchParams) => any>} */
 const SHELL = {
   session: () => ({ authenticated: true, csrf: '' }),
@@ -111,6 +116,7 @@ const SHELL = {
   'navigation/forget': () => { bar.write({ ...bar.read(), used: {} }); return barNow(); },
   search: (_, query) => search(query.get('text') || ''),
   network: () => ({ enabled: false }),
+  programs: () => ({ programs: PROGRAMS }),
   update: () => ({ notice: {} }),
   files: () => ({ sources: [], keepers: [] }),
   jobs: () => ({ jobs: [] }),

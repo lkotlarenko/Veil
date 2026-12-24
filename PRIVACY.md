@@ -24,7 +24,8 @@ from it. The owner password is only used by your own copy of Veil.
   picture any more, it waits for a day, so that you can take a change back. Then Veil deletes it when Notes changes or when it starts.
 - **Fetch** keeps your links, the names of files and how far they are, until you remove them from its list. They are never part of a backup.
 - **Text** keeps your recipes and which tools you pinned. A recipe contains what you typed into its steps, such as words to replace, but never your text.
-- Scan keeps your photos and pages in its own folder. The place, the time and the camera are removed from them.
+- Scan keeps your photos and pages in its own folder. The place, the time and the camera are removed from them. Text is recognised on this computer, and no picture or text leaves it. The
+  text stays in the database until you delete its page, and is part of a backup that contains the pages.
 - Presets of the Editor are kept in the database, with the text of their watermark.
 - ZIP files you request are kept in a private folder for up to 6 hours.
 - Files you upload to a tool are kept in a private folder for up to a day.
@@ -114,8 +115,8 @@ If you switch on automatic backups, the service that you choose gets a backup ea
 the version of Veil and the time. Without encryption, they can read everything in it, such as your notes, but no passwords or keys. Nothing is sent as long
 as this is off.
 
-If you set up FFmpeg, yt-dlp or Deno, Veil downloads it from GitHub, PyPI or
-ffmpeg.martin-riedl.de. That server sees your IP address and which program you fetch.
+If you set up FFmpeg, yt-dlp, Deno or the languages for reading text, Veil downloads it from GitHub, PyPI or
+ffmpeg.martin-riedl.de. That server sees your IP address and which program or language you fetch.
 Veil never looks for updates of these programs by itself.
 
 If you look for updates of Veil or yt-dlp, Veil asks GitHub. GitHub sees your IP address, but

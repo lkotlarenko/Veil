@@ -345,6 +345,11 @@ def test_a_scan_works_in_the_demo(visit: Open) -> None:
     expect(page.locator(".scan-result canvas")).to_be_visible(timeout=20_000)
     page.get_by_role("button", name="Black and white").click()
     page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("button", name="Recognise text").click(timeout=20_000)
+    expect(page.get_by_role("dialog")).to_contain_text(
+        "This demo cannot read text. Veil on your computer can."
+    )
+    page.keyboard.press("Escape")
     page.get_by_role("button", name="Make a PDF").click(timeout=20_000)
     with page.expect_download() as waiting:
         page.get_by_role("dialog").get_by_role("button", name="Save on this device").click()
