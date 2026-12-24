@@ -386,12 +386,10 @@ def test_order_filter_and_folder(open_page: OpenPage, tmp_path: Path) -> None:
     page.locator(".tile").first.click()
     page.get_by_role("button", name="Details", exact=True).click()
     page.get_by_role("button", name="Show this folder").click()
-    expect(page.get_by_role("button", name="Only “media/holiday”")).to_be_visible()
-    page.get_by_role("button", name="Sort and filter").click()
-    page.get_by_role("button", name="Pictures and videos").click()
-    page.get_by_role("button", name="Close").click()
-    expect(page.locator(".tile")).to_have_count(2)
-    page.get_by_role("button", name="Only “media/holiday”").click()
+    expect(page.get_by_role("navigation", name="Where you are").get_by_text("holiday")).to_be_visible()
+    expect(page.locator(".tile")).to_have_count(2)  # Everything in the folder, not only the videos.
+    page.get_by_role("link", name="media", exact=True).click()
+    page.get_by_role("link", name="All items").click()
     expect(page.get_by_text("62 files")).to_be_visible()
     # New files appear, but never while somebody is looking at others.
     (tmp_path / "media" / "new.png").write_bytes(picture(99))

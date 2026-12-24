@@ -45,7 +45,8 @@ class Library:
     def library(self) -> dict[str, Any]:
         """Return everything that files can be sorted by."""
         folders = [
-            {"id": number, "name": path.name or str(path)} for number, path in self._index.folders().items()
+            {"id": number, "name": path.name or str(path), "place": self._index.places.add(number, "")}
+            for number, path in self._index.folders().items()
         ]
         albums = [
             {**album, "cover": f"/api/addons/gallery/tile/{album['cover']}" if album["cover"] else ""}

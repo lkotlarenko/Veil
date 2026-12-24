@@ -157,7 +157,7 @@ def test_files_are_moved_copied_and_deleted(open_page: OpenPage, media: Path, tm
     page = open_page("#/gallery", **DESKTOP)
     select(page, "trip one", "trip two")
     more(page, "Move to a folder")
-    dialog(page).get_by_role("button", name="other").click()
+    dialog(page).get_by_role("treeitem", name="other").click()
     dialog(page).get_by_label("Folder inside").fill("Trips")
     assert page.evaluate(CHECK_DESIGN) == []
     press(page, "Move 2 files")

@@ -1,0 +1,164 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Going through the folders one by one, and making new ones."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from typing import Any
+
+from veil.addons.gallery.index import FROM_WEB, SHOWN, MediaIndex
+from veil.addons.gallery.places import GONE, MAX_PLACES
+from veil.addons.gallery.tables import WEB
+from veil.core.contract import AddonContext, Call, Reply, Route
+from veil.core.errors import Problem
+from veil.core.filing import has_room
+from veil.core.media_types import KINDS
+from veil.security.paths import MAX_FOLDER_NAME, exact_folder, make_folder, portable_name
+
+TOP = 0  # Above all chosen folders.
+MAX_PAGE = 200
+REFUSED = "Veil cannot change anything in this folder."
+BAD_NAME = (
+    f"This name cannot be used. Use up to {MAX_FOLDER_NAME} letters, no dot at the beginning or end,"
+    ' and none of these signs: / \\ : * ? " < > |'
+)
+TAKEN = "There is something with this name already. Choose another name."
+
+
+class Explorer:
+    def __init__(self, context: AddonContext, index: MediaIndex, film_pictures: Callable[[], bool],
+                 changed: Callable[[], None], outdated: Callable[[], None]) -> None:  # fmt: skip
+        """``changed`` tells that lists are old now, and ``outdated`` that the disk has to be searched again."""
+        self._context, self._index, self._places = context, index, index.places
+        self._film_pictures, self._changed, self._outdated = film_pictures, changed, outdated
+
+    @property
+    def routes(self) -> Sequence[Route]:
+        return (
+            Route("GET", "folders", self.folders),
+            Route("POST", "folders/new", self.make),
+            Route("POST", "folders/remove", self.remove),
+        )
+
+    # --- Looking ---
+
+    def _top(self) -> list[int]:
+        roots = [self._places.add(folder, "") for folder in self._index.folders()]
+        return [*roots, *([FROM_WEB] if self._places.count(WEB, "", KINDS) else [])]
+
+    def inside(self, place: int) -> list[int]:
+        """Return the numbers of the folders that a page shows in this one."""
+        if place in {TOP, FROM_WEB}:
+            return self._top() if place == TOP else []
+        return self._places.inside(*self._places.find(place))
+
+    def resolve(self, place: int) -> int:
+        """Nobody has to open a list with a single folder first."""
+        return top[0] if place == TOP and len(top := self._top()) == 1 else place
+
+    def where(self, place: int) -> tuple[int, str]:
+        """Return the chosen folder and the place in it, if it is there now."""
+        if place == FROM_WEB:
+            return WEB, ""
+        folder, directory = self._places.find(place)
+        root = self._index.folders().get(folder)
+        if root is None:
+            raise Problem("This folder cannot be opened now. Is its drive connected?", status=404)
+        if exact_folder(root, directory) is None:
+            self._outdated()
+            raise Problem(GONE, status=404, code="folder_gone")
+        return folder, directory
+
+    def describe(self, place: int, kinds: Sequence[str], *, covers: bool = False) -> dict[str, Any]:
+        """Return what a page shows of a folder. It never learns where the folder is on the disk."""
+        if place == FROM_WEB:
+            folder, directory = WEB, ""
+            found = {"id": place, "name": "From the web", "inside": False, "count": self._places.count(WEB, "", kinds)}  # fmt: skip
+        else:
+            folder, directory = self._places.find(place)
+            found = self._places.describe(place, kinds)
+            if not directory:
+                root = self._index.folders().get(folder)
+                found["name"] = (root.name or str(root)) if root is not None else ""
+        if covers:
+            pictured = {"image"} | ({"video"} if folder != WEB and self._film_pictures() else set())
+            found["covers"] = [
+                f"/api/addons/gallery/tile/{media_id}?v={version}"
+                for media_id, version in self._places.covers(
+                    folder, directory, [kind for kind in kinds if kind in pictured]
+                )
+            ]
+        return found
+
+    def trail(self, place: int) -> list[dict[str, Any]]:
+        """Return the way to a folder, from the outside to the inside."""
+        top = self._top()
+        first = [{"id": TOP, "name": "All folders"}] if len(top) > 1 else []
+        if place in {TOP, FROM_WEB}:
+            return first if place == TOP else [*first, {"id": FROM_WEB, "name": "From the web"}]
+        folder, directory = self._places.find(place)
+        root = self._index.folders()[folder]
+        names = [root.name or str(root), *(directory.split("/") if directory else [])]
+        return [*first, *({"id": number, "name": name}
+                          for number, name in zip(self._places.trail(folder, directory), names, strict=True))]  # fmt: skip
+
+    def folders(self, call: Call) -> Reply:
+        """Return a part of the folders in one, for the cards and for the tree."""
+        kind, start = call.text("kind", 10), max(0, call.number("from", 0))
+        kinds = [kind] if kind in KINDS else SHOWN
+        inside = self.inside(call.number("place", TOP))
+        count = max(1, min(call.number("limit", 100), MAX_PAGE))
+        return {
+            "count": len(inside),
+            "folders": [
+                self.describe(place, kinds, covers=call.text("covers", 1) == "1")
+                for place in inside[start : start + count]
+            ],
+        }
+
+    # --- Changing ---
+
+    def make(self, call: Call) -> Reply:
+        """Make a new folder inside of another one."""
+        place, name = call.number("place", TOP), call.text("name", 1000).strip()
+        if place in {TOP, FROM_WEB}:
+            raise Problem("Open one of your folders first. The new one is made in it.")
+        if not name:
+            raise Problem("Type a name for the folder.")
+        if not portable_name(name):
+            raise Problem(BAD_NAME)
+        if self._places.full():
+            raise Problem(f"The Gallery can show up to {MAX_PLACES:,} folders.")
+        folder, directory = self.where(place)
+        root = self._index.folders()[folder]
+        try:
+            if not has_room(root):
+                raise Problem("There is not enough free space for this folder.")
+            made = make_folder(root, directory, name)
+        except OSError as exc:
+            raise Problem(REFUSED) from exc
+        if made is None:
+            raise Problem(TAKEN)
+        number = self._places.add(folder, f"{directory}/{name}" if directory else name)
+        self._tell()
+        return {"id": number, "name": name}
+
+    def remove(self, call: Call) -> Reply:
+        """Take a folder away again, but only an empty one. The system itself refuses every other."""
+        place = call.number("place", TOP)
+        folder, directory = self.where(place) if place > TOP else (WEB, "")
+        path = exact_folder(self._index.folders()[folder], directory) if directory else None
+        if path is None:
+            raise Problem("Only a folder inside of your folders can be removed.")
+        try:
+            path.rmdir()
+        except OSError as exc:
+            raise Problem("There is something in this folder, so Veil keeps it.") from exc
+        self._places.remove(place)
+        self._tell()
+        return {}
+
+    def _tell(self) -> None:
+        self._changed()
+        self._context.tell_pages()

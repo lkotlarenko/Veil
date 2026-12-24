@@ -2,7 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Everything that changes files or what is known about them.
 
-import { chooseAlbum, filesText, finished, placeFields } from './parts.js';
+import { chooseAlbum, filesText, finished } from './parts.js';
+import { placeFields } from './place-fields.js';
 
 /** @typedef {import('./parts.js').GalleryItem} GalleryItem */
 
@@ -11,10 +12,10 @@ const DAYS = 30;
 /**
  * Every function returns whether something was changed.
  * @param {import('./parts.js').Host} host
- * @param {{ library: () => import('./parts.js').Library, learned: (library: import('./parts.js').Library) => void, moved: () => void }} options
- *   ``learned`` gets new tags and albums, ``moved`` runs when files have another place
+ * @param {{ library: () => import('./parts.js').Library, learned: (library: import('./parts.js').Library) => void, moved: () => void, here: () => number[] }} options
+ *   ``learned`` gets new tags and albums, ``moved`` runs when files have another place, and ``here`` is the way to the open folder
  */
-export function createChanges(host, { library, learned, moved }) {
+export function createChanges(host, { library, learned, moved, here }) {
   const { h, button, toast, explain, fill } = host;
   const ids = (/** @type {GalleryItem[]} */ items) => items.map(item => item.id);
   const own = (/** @type {GalleryItem[]} */ items) => items.filter(item => !item.web);
@@ -33,26 +34,30 @@ export function createChanges(host, { library, learned, moved }) {
       try { await work(); done = true; dialog.close(); } catch (error) { fill(problem, explain(error)); submit.disabled = false; }
     } } }, content, problem, h('div', { class: 'dialog-actions' }, submit))] });
     dialog.body.classList.add('fill');
-    /** @type {HTMLElement | null} */ (dialog.body.querySelector('button, input, textarea'))?.focus();
+    /** @type {HTMLElement | null} */ (dialog.body.querySelector('[tabindex="0"], button, input, textarea'))?.focus();
     await dialog.closed;
     return done;
   };
+
+  /** Put moved files back. @param {string} job what moved them */
+  const takeBack = job => host.attempt(async () => { await follow((await host.api('move/undo', { job })).job, 'The files are back in their old folders.'); });
 
   /** Say how a job with several files went. @param {import('./parts.js').Job} started @param {string} good */
   const follow = async (started, good) => {
     const job = await finished(host, started);
     moved();
-    const { failed, failures } = job.result || {};
+    const { failed, failures, undo } = job.result || {};
+    const back = undo ? { action: { label: 'Undo', run: () => { void takeBack(undo); } } } : {};
     if (job.state !== 'succeeded') return; // The shell explains it.
-    if (failed) toast(`${filesText(failed)} could not be used. ${failures[0].error}`, { problem: true });
-    else toast(good);
+    if (failed) toast(`${filesText(failed)} could not be used. ${failures[0].error}`, { problem: true, ...back });
+    else toast(good, back);
   };
 
   /** @param {GalleryItem[]} items @param {boolean} copy */
   const move = async (items, copy) => {
     const files = own(items);
     if (!files.length) { toast('These are only links. Save them to a folder first.'); return false; }
-    const place = placeFields(host, library());
+    const place = placeFields(host, library(), here());
     return form(copy ? 'Copy to a folder' : 'Move to a folder', copy ? `Copy ${filesText(files.length)}` : `Move ${filesText(files.length)}`,
       [place.element, h('p', { class: 'soft small' }, 'Veil never replaces a file. If there is one with the same name, the new one gets a number.')], async () => {
         const { job } = await host.api('move', { ids: ids(files), copy, ...place.read() });
@@ -124,7 +129,7 @@ export function createChanges(host, { library, learned, moved }) {
     /** Save files that are only links. @param {GalleryItem[]} items */
     download: async items => {
       const links = items.filter(item => item.web);
-      const place = placeFields(host, library());
+      const place = placeFields(host, library(), here());
       return form('Save to a folder', `Save ${filesText(links.length)}`, [place.element], async () => {
         const { job } = await host.api('links/save', { ids: ids(links), ...place.read() });
         void follow(job, 'Saved to your folder.');
@@ -136,7 +141,7 @@ export function createChanges(host, { library, learned, moved }) {
       const folders = library().folders.length > 0;
       let keep = folders ? 'file' : 'link';
       const field = host.textField({ label: 'Addresses', multiline: true, rows: 4, first: true, inputMode: 'url', placeholder: 'https://…', help: 'One address in each line. It has to lead to the picture or video itself, not to a page around it.' });
-      const place = placeFields(host, library());
+      const place = placeFields(host, library(), here());
       const target = h('div', { class: 'fill', hidden: !folders }, place.element);
       const progress = h('p', { class: 'soft small', role: 'status' });
       const added = await form('Add from the web', 'Add', [

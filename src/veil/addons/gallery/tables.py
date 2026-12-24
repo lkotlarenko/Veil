@@ -51,3 +51,21 @@ LIBRARY: Migration = (
     "CREATE TABLE gallery_deleted (id TEXT PRIMARY KEY, folder INTEGER NOT NULL, relative TEXT NOT NULL,"
     " size INTEGER NOT NULL, created REAL NOT NULL) WITHOUT ROWID",
 )
+# Every folder inside of the chosen ones, also an empty one. ``directory`` is its place, '' for the chosen folder itself,
+# and ``parent`` the place around it. Pages only know the number. Links from the web have no folders.
+PLACES: Migration = (
+    "CREATE TABLE gallery_places (id INTEGER PRIMARY KEY AUTOINCREMENT, folder INTEGER NOT NULL, directory TEXT NOT NULL,"
+    " parent TEXT, UNIQUE (folder, directory))",
+    "CREATE INDEX gallery_by_parent ON gallery_places (folder, parent, directory)",
+    # From this alone, the files in a folder and everything below it are counted.
+    "CREATE INDEX gallery_by_place ON gallery_media (folder, directory, mime)",
+    "DROP INDEX gallery_by_directory",
+    "INSERT INTO gallery_places (folder, directory) SELECT id, '' FROM gallery_folders ORDER BY id",
+    # The folders of all known files, and the ones around them. rtrim() takes away the last name.
+    "WITH RECURSIVE up (folder, directory) AS ("
+    " SELECT DISTINCT folder, directory FROM gallery_media WHERE folder IN (SELECT id FROM gallery_folders)"
+    " UNION SELECT folder, rtrim(rtrim(directory, replace(directory, '/', '')), '/') FROM up WHERE directory <> '')"
+    " INSERT INTO gallery_places (folder, directory, parent)"
+    " SELECT folder, directory, rtrim(rtrim(directory, replace(directory, '/', '')), '/') FROM up"
+    " WHERE directory <> '' ORDER BY folder, directory",
+)

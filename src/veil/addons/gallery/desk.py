@@ -5,10 +5,11 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from dataclasses import astuple
 from pathlib import Path
 from typing import Any
 
-from veil.addons.gallery.changes import Changes
+from veil.addons.gallery.changes import Changes, Moved
 from veil.addons.gallery.index import MediaIndex
 from veil.addons.gallery.links import Links, check_addresses
 from veil.addons.gallery.marks import Marks, check_ids
@@ -29,6 +30,7 @@ class Desk:
         return (
             Route("POST", "rename", self.rename),
             Route("POST", "move", self.move, MAX_LIST_BODY),
+            Route("POST", "move/undo", self.move_back),
             Route("POST", "delete", self.delete, MAX_LIST_BODY),
             Route("GET", "deleted", lambda call: {"files": self._changes.deleted()}),
             Route("POST", "deleted/change", self.change_deleted, MAX_LIST_BODY),
@@ -49,27 +51,41 @@ class Desk:
         return {"name": name}
 
     def move(self, call: Call) -> Reply:
-        ids, folder, inside = (
-            check_ids(call.data.get("ids")),
-            call.number("folder", -1),
-            call.text("inside", 80),
-        )
-        self._changes.target(folder, "")  # Say now if it is gone.
+        ids, place, inside = check_ids(call.data.get("ids")), self._place(call), call.text("inside", 80)
+        self._changes.target(place)  # Say now if it is gone.
         items = [item for item in self._index.describe(ids) if item is not None and not item["web"]]
         if not items:
             raise Problem("These are only links. Save them to a folder first.")
         copy = call.data.get("copy") is True
         params = {
             "files": [[item["id"], item["name"]] for item in items],
-            "folder": folder,
+            "place": place,
             "inside": inside,
             "copy": copy,
         }
         title = "Copying files" if copy else "Moving files"
         return {"job": self._context.submit("move", params, title=title, total=len(items)).snapshot()}
 
+    def _place(self, call: Call) -> int:
+        """Return the folder that somebody chose: any one by its ``place``, or a chosen one by its number."""
+        if "place" in call.data:
+            return call.number("place", 0)
+        folder = call.number("folder", -1)
+        if folder not in self._index.folders():
+            raise Problem("This folder is not available any more. Please choose it again.")
+        return self._index.places.add(folder, "")
+
+    def move_back(self, call: Call) -> Reply:
+        """Take a finished move back."""
+        moved = self._changes.take_back(call.text("job", 64))
+        params = {"back": [astuple(record) for record in moved]}
+        title = "Moving files back"
+        return {"job": self._context.submit("move", params, title=title, total=len(moved)).snapshot()}
+
     def run_move(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         try:
+            if "back" in params:
+                return self._changes.run_back(job, [Moved(*record) for record in params["back"]])
             return self._changes.run(job, params)
         finally:
             self._files_changed()
@@ -109,9 +125,9 @@ class Desk:
             urls = [self._links.address(media_id) for media_id in check_ids(call.data["ids"])]
         else:
             urls = check_addresses(call.data.get("addresses"))
-        folder, inside, album = call.number("folder", -1), call.text("inside", 80), call.number("album", 0)
-        self._changes.target(folder, "")
-        params = {"urls": urls, "folder": folder, "inside": inside, "album": album}
+        place, inside, album = self._place(call), call.text("inside", 80), call.number("album", 0)
+        self._changes.target(place)
+        params = {"urls": urls, "place": place, "inside": inside, "album": album}
         return {
             "job": self._context.submit(
                 "links", params, title="Saving from the web", total=len(urls)
@@ -119,21 +135,19 @@ class Desk:
         }
 
     def run_links(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
-        _root, target = self._changes.target(params["folder"], params["inside"])
+        target = self._changes.target(params["place"], params["inside"])
 
         def saved(files: list[Path]) -> None:
             if not files:
                 return
-            chosen = self._index.folders()[params["folder"]]
-            self._index.add(
-                chosen, [chosen / file.relative_to(chosen.resolve(strict=True)) for file in files]
-            )
+            chosen = self._index.folders()[target.folder]
+            self._index.add(chosen, [chosen / file.relative_to(target.root) for file in files])
             if params["album"]:
                 self._marks.fill_album(
                     params["album"],
-                    self._index.numbers_of(params["folder"], chosen.resolve(strict=True), files),
+                    self._index.numbers_of(target.folder, target.root, files),
                     True,
                 )
             self._files_changed()
 
-        return self._links.run(job, params, target, saved)
+        return self._links.run(job, params, target.path, saved)

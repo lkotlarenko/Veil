@@ -7,4 +7,48 @@
   .gallery-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: var(--space-1) var(--space-4); margin: 0; }
   .gallery-facts > dd { margin: 0; }
   @media (max-width: 60rem) { .gallery-wide { display: none; } }
+
+  /* Where you are, a new folder, and which view. */
+  .gallery-place { display: flex; align-items: center; min-width: 0; gap: var(--space-2); }
+  .gallery-place > .button, .gallery-place > .choice { flex: none; }
+  .gallery-trail { display: flex; align-items: center; min-width: 0; overflow: hidden; padding: var(--space-1); margin: calc(var(--space-1) * -1); }
+  .gallery-trail > li { display: flex; align-items: center; flex: 0 0 auto; max-width: 16rem; }
+  .gallery-trail > li[hidden] { display: none; }
+  .gallery-trail > li:last-child { flex: 0 1 auto; min-width: 4rem; max-width: none; }
+  .gallery-trail > li > .icon { color: var(--text-soft); }
+  .gallery-trail > li > a { min-width: var(--tap); max-width: 100%; padding-inline: var(--space-2); }
+  .gallery-trail > li:first-child > :is(a, span) { padding-inline-start: var(--space-1); }
+  .gallery-trail > li > [aria-current] { padding-inline: var(--space-2); font-weight: var(--weight-strong); }
+
+  /* The folders in the open one. */
+  .gallery-body { display: flex; align-items: flex-start; gap: var(--space-5); }
+  .gallery-content { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1 1 0; min-width: 0; gap: var(--space-4); }
+  .gallery-content > div:first-child:empty { display: none; }
+  .gallery-folders .mosaic { position: absolute; inset: 0 0 var(--caption); display: grid; grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); gap: calc(2 * var(--hairline)); overflow: hidden; border-radius: var(--radius-1); background: var(--surface-raised); }
+  .gallery-folders .tile.titled .mosaic img { position: static; min-height: 0; height: 100%; border-radius: 0; }
+  .gallery-folders .mosaic > img:only-child { grid-area: 1 / 1 / 3 / 3; }
+  .gallery-folders .mosaic > img:first-child:nth-last-child(2), .gallery-folders .mosaic > img:first-child:nth-last-child(2) + img, .gallery-folders .mosaic > img:first-child:nth-last-child(3) { grid-row: span 2; }
+
+  /* The folders as a tree. */
+  .gallery-side { position: sticky; top: var(--space-4); flex: 0 0 17rem; }
+  .gallery-tree { position: relative; display: grid; align-content: start; padding: var(--space-1); overflow: hidden auto; overscroll-behavior: contain; }
+  .gallery-side > .gallery-tree { max-height: calc(100dvh - 2 * var(--space-4)); border-inline-end: var(--hairline) solid var(--line); }
+  .gallery-tree-boxed { max-height: min(20rem, 45dvh); min-height: calc(3 * var(--tap)); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-1); }
+  .gallery-tree-row { display: flex; align-items: center; gap: var(--space-2); min-width: 0; min-height: var(--tap); padding-inline: calc(var(--level) * var(--space-4)) var(--space-2); border-radius: var(--radius-1); cursor: pointer; }
+  .gallery-tree-row:hover { background: var(--surface-hover); }
+  .gallery-tree-row[aria-selected="true"] { background: var(--accent-soft); font-weight: var(--weight-medium); }
+  .gallery-tree-row > .icon { color: var(--text-soft); }
+  .gallery-tree-row[aria-selected="true"] > .icon { color: var(--accent); }
+  .gallery-tree-turn { display: grid; place-items: center; flex: none; width: var(--tap); height: var(--tap); margin-inline-end: calc(var(--space-2) * -1); color: var(--text-soft); }
+  .gallery-tree-turn > .icon { transition: transform var(--quick); }
+  [aria-expanded="true"] > .gallery-tree-turn > .icon { transform: rotate(90deg); }
+
+  @media (max-width: 64rem) { .gallery-side, .gallery-side-button { display: none; } }
+  @media (max-width: 48rem) {
+    .gallery-place { flex-wrap: wrap; }
+    .gallery-place > nav.grow { flex: 1 0 100%; }
+    .gallery-place > .choice { margin-inline-end: auto; }
+    .gallery-new { order: 1; padding: 0; width: var(--tap); }
+    .gallery-new > span { position: absolute; width: var(--hairline); height: var(--hairline); overflow: hidden; clip-path: inset(50%); }
+  }
 }

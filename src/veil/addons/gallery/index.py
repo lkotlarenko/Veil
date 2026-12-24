@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePath
 from typing import Any
 
+from veil.addons.gallery.places import Places, below, is_below
 from veil.addons.gallery.tables import WEB
 from veil.core.database import Database
 from veil.core.errors import Problem
@@ -21,6 +22,7 @@ from veil.core.naming import natural
 from veil.security.paths import resolve_inside
 
 MAX_FILES = 200_000
+FROM_WEB = -1  # Where pages find what is only a link. Real folders have a number of their own.
 SHOWN = ("image", "video")  # Without sound, unless somebody asks for it.
 MAX_WORDS = 10
 BATCH = 500
@@ -55,8 +57,9 @@ class Choice:
     search: str = ""
     kinds: Sequence[str] = SHOWN
     sort: str = "newest"
-    near: int = 0  # Only the folder of this file.
     folder: int | None = None  # One of the chosen folders, or WEB.
+    inside: str = ""  # A place in this folder. Only for a chosen folder.
+    deep: bool = True  # Also what is in the folders inside of it.
     album: int = 0
     tags: Sequence[str] = ()
     stars: int = 0
@@ -70,6 +73,14 @@ class Choice:
     @property
     def needs_sizes(self) -> bool:
         return self.shape in _SHAPES or self.edge > 0 or self.sort == "sharpest"
+
+    @property
+    def is_search(self) -> bool:
+        """Whether somebody looks for certain files. Then the folders inside belong to it as well."""
+        return bool(
+            self.search.strip() or self.tags or self.stars or self.saved or self.album or self.since or self.until
+            or self.edge or self.shape in _SHAPES
+        )  # fmt: skip
 
 
 EVERYTHING = Choice()
@@ -100,6 +111,7 @@ class MediaIndex:
         self._database = database
         self._folders = folders
         self._film_pictures = film_pictures
+        self.places = Places(database)
 
     # --- Folders ---
 
@@ -111,6 +123,7 @@ class MediaIndex:
             if not rows:
                 self._database.write("INSERT OR IGNORE INTO gallery_folders (path) VALUES (?)", str(path))
                 rows = self._database.read("SELECT id FROM gallery_folders WHERE path = ?", str(path))
+                self.places.add(rows[0]["id"], "")
             found[rows[0]["id"]] = path
         return found
 
@@ -120,14 +133,17 @@ class MediaIndex:
         for row in self._database.read("SELECT id, path FROM gallery_folders"):
             if row["path"] not in keep:
                 self._database.write("DELETE FROM gallery_media WHERE folder = ?", row["id"])
+                self.places.forget_folder(row["id"])
 
     # --- Reading the disk ---
 
     def scan(self, check: Callable[[], None], progress: Callable[[int], None]) -> dict[str, int]:
         """Compare all folders with the database. Files that did not change cost no writing."""
-        seen = changed = 0
+        seen = changed = moved = 0
         for folder_id, root in self.folders().items():
             visited, unreadable = set(), []
+            with_files: list[str] = []
+            newest = self.places.newest()
             for directory, entries in _walk(root):
                 check()
                 if entries is None:
@@ -137,10 +153,13 @@ class MediaIndex:
                 if seen + len(entries) > MAX_FILES:
                     raise Problem(f"The Gallery can show up to {MAX_FILES:,} files. Choose smaller folders.")
                 changed += self._update(folder_id, root, directory, entries)
+                if entries:
+                    with_files.append(directory)
                 seen += len(entries)
                 progress(seen)
-            changed += self._remove_gone(folder_id, visited, unreadable)
-        return {"files": seen, "changed": changed}
+            changed += self._remove_gone(folder_id, visited, unreadable, newest)
+            moved += self.places.compare(folder_id, visited, with_files, unreadable, newest)
+        return {"files": seen, "changed": changed, "folders": moved}
 
     def _update(self, folder: int, root: Path, directory: str, entries: dict[str, tuple[int, float]]) -> int:
         """Write the differences of one directory."""
@@ -185,17 +204,22 @@ class MediaIndex:
             except (OSError, ValueError):
                 continue  # The next search for files decides.
             self._database.write(INSERT, *row)
+            self.places.add(folder, row[2])
 
-    def _remove_gone(self, folder: int, visited: set[str], unreadable: Sequence[str]) -> int:
-        """Remove files of deleted directories. Unreadable ones may come back."""
+    def _remove_gone(self, folder: int, visited: set[str], unreadable: Sequence[str], newest: int) -> int:
+        """Remove files of deleted directories. Unreadable ones may come back.
+
+        A folder after ``newest`` was made while the search ran, so it may have missed it.
+        """
         removed = 0
-        rows = self._database.read("SELECT DISTINCT directory FROM gallery_media WHERE folder = ?", folder)
+        rows = self._database.read(
+            "SELECT DISTINCT m.directory FROM gallery_media m LEFT JOIN gallery_places p"
+            " ON p.folder = m.folder AND p.directory = m.directory WHERE m.folder = ? AND IFNULL(p.id, 0) <= ?",
+            folder, newest,
+        )  # fmt: skip
         for row in rows:
             directory = row["directory"]
-            hidden = any(
-                directory == item or directory.startswith(f"{item}/") or not item for item in unreadable
-            )
-            if directory not in visited and not hidden:
+            if directory not in visited and not is_below(directory, unreadable):
                 removed += self._database.write(
                     "DELETE FROM gallery_media WHERE folder = ? AND directory = ?", folder, directory
                 )
@@ -222,21 +246,14 @@ class MediaIndex:
         )
         if choice.folder is not None:
             only("m.folder = ?", choice.folder)
-        if choice.near:
-            place = self._database.read(
-                "SELECT folder, directory FROM gallery_media WHERE id = ?", choice.near
+        if choice.folder != WEB and not choice.deep:
+            only("m.directory = ?", choice.inside)
+        elif choice.folder != WEB and choice.inside:
+            only(
+                "(m.directory = ? OR (m.directory > ? AND m.directory < ?))",
+                choice.inside,
+                *below(choice.inside),
             )
-            if not place:
-                raise Problem("The file no longer exists.", status=404)
-            folder, directory = place[0]
-            only("m.folder = ?", folder)
-            if directory:
-                only(
-                    "(m.directory = ? OR substr(m.directory, 1, ?) = ?)",
-                    directory,
-                    len(directory) + 1,
-                    f"{directory}/",
-                )
         if choice.album:
             only(
                 "(m.folder, m.relative) IN (SELECT folder, relative FROM gallery_album_files WHERE album = ?)",
@@ -272,7 +289,11 @@ class MediaIndex:
         if not ids:
             return []
         marks = ",".join("?" * len(ids))
-        sql = f"SELECT m.*, f.path, s.created AS saved, r.stars {_FROM} LEFT JOIN gallery_folders f ON f.id = m.folder"
+        sql = (
+            f"SELECT m.*, f.path, s.created AS saved, r.stars, p.id AS around {_FROM}"
+            " LEFT JOIN gallery_folders f ON f.id = m.folder"
+            " LEFT JOIN gallery_places p ON p.folder = m.folder AND p.directory = m.directory"
+        )
         rows = self._database.read(f"{sql} WHERE m.id IN ({marks})", *ids)  # only question marks
         found = {row["id"]: row for row in rows}
         pictured = ("image/", "video/") if self._film_pictures() else ("image/",)
@@ -324,6 +345,7 @@ class MediaIndex:
             media_id,
         )
         row = _row(folder, root, relative, 0, 0.0)
+        self.places.add(folder, row[2])
         self._database.write(
             "UPDATE gallery_media SET folder = ?, relative = ?, directory = ?, sort_name = ?, search = ?, mime = ?"
             " WHERE id = ?", *row[:6], media_id,
@@ -388,6 +410,7 @@ def _public(row: Any, pictured: tuple[str, ...]) -> dict[str, Any]:
         "id": media_id,
         "name": _text(row["relative"].rpartition("/")[2]),
         "place": _text("/".join(part for part in place if part)),
+        "folder": FROM_WEB if web else row["around"] or 0,
         "kind": row["mime"].partition("/")[0],
         "size": row["size"],
         "modified": version,

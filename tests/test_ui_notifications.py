@@ -273,12 +273,10 @@ def test_everything_with_a_gamepad(open_page: OpenPage, filled: Application) -> 
     page.reload()
     expect(page.get_by_role("switch", name="Notifications", exact=True)).to_be_visible()
     pad = Pad(page)
-    pad.go_to("Notifications", ("RIGHT", "DOWN"))
-    pad.press("RIGHT")
     for _ in range(40):  # The link to this part has the same name.
         if page.evaluate("document.activeElement.matches('[role=switch]')"):
             break
-        pad.press("DOWN")
+        pad.press("RIGHT")
     pad.press("A")
     expect(card(page, "Quiet times")).to_be_visible()
     pad.walk_to("Quiet hours")

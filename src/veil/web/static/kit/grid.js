@@ -7,10 +7,11 @@ import { h, icon } from './dom.js';
 import { dragToMove } from './order.js';
 
 /** @type {Record<string, string>} */
-export const KIND_ICONS = { image: 'image', video: 'film', audio: 'file-music', book: 'book-open' };
+export const KIND_ICONS = { image: 'image', video: 'film', audio: 'file-music', book: 'book-open', folder: 'folder' };
 
-/** @typedef {{ name: string, thumb?: string, kind: string, saved?: boolean, selected?: boolean, note?: string, noteLabel?: string, turn?: number }} Tile ``selected`` is only given while files are being selected.
- * ``note`` is a short text on the picture, and ``noteLabel`` what a screen reader says instead. ``turn`` is how far the picture is turned, in degrees. */
+/** @typedef {{ name: string, thumb?: string, kind: string, saved?: boolean, selected?: boolean, note?: string, noteLabel?: string, turn?: number, thumbs?: string[] }} Tile ``selected`` is only given while files are being selected.
+ * ``note`` is a short text on the picture, and ``noteLabel`` what a screen reader says instead. ``turn`` is how far the picture is turned, in degrees.
+ * ``thumbs`` are up to four pictures side by side, for something that holds others. */
 
 const GAP = 6;
 /** Rows that are kept ready above and below. */
@@ -37,11 +38,11 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
   let frame = 0;
 
   const loadMore = () => {
-    for (const button of [...shown.entries()].sort((a, b) => a[0] - b[0]).map(entry => entry[1])) {
+    const images = [...shown.entries()].sort((a, b) => a[0] - b[0]).flatMap(([, button]) => [...button.querySelectorAll('img')].map(image => ({ button, image })));
+    for (const { button, image } of images) {
       if (loading.size >= PARALLEL) return;
-      const image = button.querySelector('img');
-      const { src } = image?.dataset || {};
-      if (!image || !src) continue;
+      const { src } = image.dataset;
+      if (!src) continue;
       delete image.dataset.src;
       loading.add(image);
       const done = (/** @type {boolean} */ good) => {
@@ -57,13 +58,15 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
 
   /** @param {number} index */
   const create = index => {
-    const { name, thumb, kind, saved, selected, note, noteLabel, turn } = tile(index);
+    const { name, thumb, kind, saved, selected, note, noteLabel, turn, thumbs = [] } = tile(index);
+    const picture = (/** @type {string} */ src) => h('img', { class: 'private', alt: '', decoding: 'async', draggable: false, data: { src } });
     const button = h('button', { type: 'button', class: `tile ${titled ? 'titled' : ''}`, tabIndex: index === active ? 0 : -1, 'aria-label': `${name}${saved ? ', saved' : ''}${noteLabel ? `, ${noteLabel}` : ''}`, 'aria-pressed': selected, data: { index }, on: {
       click: () => { setActive(index); open(index); },
       focus: () => setActive(index),
       contextmenu: (/** @type {Event} */ event) => { if (extra) { event.preventDefault(); extra(index); } },
     } }, h('span', { class: 'kind' }, icon(KIND_ICONS[kind] || 'image', 'icon-large')),
-    thumb && h('img', { class: 'private', alt: '', decoding: 'async', draggable: false, data: { src: thumb } }),
+    thumb && picture(thumb),
+    thumbs.length > 0 && h('span', { class: 'mosaic' }, thumbs.map(picture)),
     h('span', { class: `name ${titled ? '' : 'cut'}` }, name),
     note && h('span', { class: 'note' }, note),
     selected && h('span', { class: 'chosen' }, icon('circle-check')),
@@ -86,8 +89,7 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
   /** @param {number} index */
   const remove = index => {
     const button = shown.get(index);
-    const image = button?.querySelector('img');
-    if (image) { image.onload = image.onerror = null; image.removeAttribute('src'); loading.delete(image); }
+    for (const image of button?.querySelectorAll('img') || []) { image.onload = image.onerror = null; image.removeAttribute('src'); loading.delete(image); }
     button?.remove();
     shown.delete(index);
   };

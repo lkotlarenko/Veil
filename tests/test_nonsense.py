@@ -19,7 +19,7 @@ ROUNDS = 1500
 # These end the session or Veil, or change this computer outside of Veil's own folder.
 LEFT_OUT = re.compile(r"/api/(startup|uninstall|restart|quit|setup|password|icon|port|network|log|sessions|update|events)")  # fmt: skip
 NAMES = ("add", "album", "cards", "code", "data", "deck", "fields", "file", "files", "folder", "id", "ids", "items", "kind", "limit",
-         "list", "name", "order", "page", "ref", "remove", "search", "sha256", "since", "sort", "stars", "start", "tag", "tags",
+         "list", "name", "order", "page", "place", "inside", "view", "ref", "remove", "search", "sha256", "since", "sort", "stars", "start", "tag", "tags",
          "text", "theme", "url", "urls", "value", "values")  # fmt: skip
 VALUES: tuple[Any, ...] = (
     0, 1, 2, -1, 2**31, 2**63, -(2**63) - 1, 2**80, 1e308, 0.5, True, False, None, "", "a", "1", "-1", "x" * 5000, "\x00", "\ud800",
