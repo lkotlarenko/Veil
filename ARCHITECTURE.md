@@ -1078,15 +1078,17 @@ Switching it off deletes the file. Without a window, messages go to `veil.log` i
 
 Measured on the same Linux computer with Python 3.14, as the median of 24 alternating starts and 30 idle seconds:
 
-| | 1.1.0 | 1.2.0 | 1.3.0 | Icon, measured with 0.16.0 |
-|---|---|---|---|---|
-| Start until the first answer | 251 ms | 266 ms | as 1.2.0 | 36 ms more, one start |
-| Idle CPU time | 0 ms | 0 ms | 0 ms | 0 ms |
-| Idle wake-ups | 0 | 0 | 0 | 0 |
-| Idle memory (RSS) | 48.2 MB | 49.9 MB | 50.0 MB | 27 MB more, 16 MB without shared parts |
+| | 1.1.0 | 1.2.0 | 1.3.0 | 1.4.0 | Icon, measured with 0.16.0 |
+|---|---|---|---|---|---|
+| Start until the first answer | 251 ms | 266 ms | as 1.2.0 | a sixth more, see below | 36 ms more, one start |
+| Idle CPU time | 0 ms | 0 ms | 0 ms | 0 ms | 0 ms |
+| Idle wake-ups | 0 | 0 | 0 | 0 | 0 |
+| Idle memory (RSS) | 48.2 MB | 49.9 MB | 50.0 MB | 53.4 MB | 27 MB more, 16 MB without shared parts |
 
 The numbers of a Gallery with 50,000 files are in the part about the Gallery. They were measured again with 1.0.0, and nothing got slower.
 1.3.0 was started in turns with 1.2.0 on a busy computer: 391 and 395 ms, so there is no difference.
+1.4.0 was started in turns with 1.3.0 on a busier one: 593 and 509 ms. The difference is spread over 37 new parts of the program, and none takes more than 5 ms.
+It also rests with 0 ms and 0 wake-ups while notifications are on and no reminder is waiting.
 All numbers are without automatic backups. With them, a timer wakes Veil a few times a day, see the part about backups.
 
 The parts of Cards and Folio are only loaded when somebody opens them. With 30,000 notes and 90,000 answers, an import takes
