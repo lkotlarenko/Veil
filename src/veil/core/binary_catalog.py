@@ -5,8 +5,8 @@
 Every address belongs to one unchanging file, and its SHA-256 is written here. A new
 version therefore comes with a new version of Veil, or for yt-dlp with a signed manifest. FFmpeg builds must be free to
 pass on: with ``--enable-gpl``, and without ``--enable-nonfree`` and ``libfdk``.
-Each entry is described in THIRD_PARTY_NOTICES.md. Languages of Tesseract are packages of their own that belong to it,
-so that each one can be fetched and removed alone.
+Each entry is described in THIRD_PARTY_NOTICES.md. Languages of Tesseract and models of whisper.cpp are packages of
+their own that belong to it, so that each one can be fetched and removed alone.
 """
 
 from __future__ import annotations
@@ -70,6 +70,7 @@ class Package:
     parts_name: str = ""
     one_part: bool = False
     suits: tuple[str, ...] = ()  # The languages of a browser, such as "pt", for which this part is suggested.
+    memory: int = 0  # How much memory the work with it takes, for a check before the start.
 
 
 _BTBN = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/"
@@ -362,4 +363,108 @@ LANGUAGES = (
     _language("Hindi", "hi", ("hin", 1122751, "4c73ffc59d497c186b19d1e90f5d721d678ea6b2e277b719bee4e2af12271825")),
 )  # fmt: skip
 
-PACKAGES = (FFMPEG, YT_DLP, DENO, TESSERACT, *LANGUAGES)
+_WHISPER = "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/"
+# Each kind of processor has a part of its own. The library takes the one that fits.
+_PROCESSORS = {
+    "linux-x64": (
+        "alderlake", "cannonlake", "cascadelake", "cooperlake", "haswell", "icelake", "ivybridge", "piledriver",
+        "sandybridge", "sapphirerapids", "skylakex", "sse42", "x64", "zen4",
+    ),
+    "windows-x64": (
+        "alderlake", "cannonlake", "cascadelake", "haswell", "icelake", "sandybridge", "skylakex", "sse42", "x64",
+    ),
+}  # fmt: skip
+
+
+def _whisper_linux(kind: str, size: int, sha256: str, parts: tuple[str, ...]) -> tuple[Source, ...]:
+    folder = f"whisper-bin-ubuntu-{kind}"
+    # The parts look for each other by the short names, which are links in the archive.
+    members = {
+        f"{folder}/libwhisper.so.1.9.6": "whisper.so", f"{folder}/libggml.so.1.0.0": "libggml.so.1",
+        f"{folder}/libggml-base.so.1.0.0": "libggml-base.so.1", f"{folder}/LICENSE": "LICENSE.txt",
+    } | {f"{folder}/{name}": name for name in parts}  # fmt: skip
+    return (Source(f"{_WHISPER}{folder}.tar.gz", size, sha256, members),)
+
+
+def _whisper_windows(name: str, size: int, sha256: str, parts: tuple[str, ...]) -> tuple[Source, ...]:
+    files = ("whisper.dll", "ggml.dll", "ggml-base.dll", *parts)
+    return (Source(f"{_WHISPER}{name}.zip", size, sha256, {f"Release/{file}": file for file in files}),)
+
+
+# One file for both kinds of Mac.
+_WHISPER_MAC = (
+    Source(
+        f"{_WHISPER}whisper-b5907-xcframework.zip", 67242929,
+        "2482ad38f3c8f25a0521d284c9ad3e5838aaa812f57c936f32624b9b7b1bc36c",
+        {"build-apple/whisper.xcframework/macos-arm64_x86_64/whisper.framework/Versions/A/whisper": "whisper.dylib"},
+    ),
+)  # fmt: skip
+
+WHISPER = Package(
+    id="whisper",
+    name="whisper.cpp",
+    purpose="Writes down what is said in recordings and videos, on this computer.",
+    version="1.9.6",
+    licence="MIT",
+    homepage="https://github.com/ggml-org/whisper.cpp",
+    programs=("whisper",),
+    from_system=False,
+    library=True,
+    tried_by="media/speech_worker.py",
+    version_pattern=r"(\d+(?:\.\d+)+)",
+    systems={"macos": (13, 3), "linux": (2, 34)},
+    parts_name="Models",
+    one_part=True,
+    sources={
+        "linux-x64": _whisper_linux(
+            "x64", 10413708, "a6199027fe5b4239c84171d2bca4c0ff44ec86a515494d5a39b237b212d429bd",
+            tuple(f"libggml-cpu-{name}.so" for name in _PROCESSORS["linux-x64"]),
+        ),
+        "linux-arm64": _whisper_linux(
+            "arm64", 4623550, "da2e86ac058e1db0281167355428665b82c0d92e4506d186a3894bec55ceefef",
+            ("libggml-cpu.so",),
+        ),
+        "windows-x64": _whisper_windows(
+            "whisper-bin-x64", 9168428, "ecca07b277d943e9b9f4712856a144b857271a6b333104e511e1988e80db582b",
+            tuple(f"ggml-cpu-{name}.dll" for name in _PROCESSORS["windows-x64"]),
+        ),
+        "windows-arm64": _whisper_windows(
+            "whisper-bin-win-cpu-arm64", 4379517,
+            "4e522946827dcbc517d3cd7ee8d6cfe760e8143076924ac8513622694aa3ccfd",
+            ("ggml-cpu.dll", "libomp140.aarch64.dll"),
+        ),
+        "macos-x64": _WHISPER_MAC,
+        "macos-arm64": _WHISPER_MAC,
+    },
+)  # fmt: skip
+
+_MODELS = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/"
+
+
+def _model(size_name: str, name: str, purpose: str, size: int, sha256: str, memory: int) -> Package:
+    return Package(
+        id=f"whisper-{size_name}",
+        name=name,
+        purpose=purpose,
+        version="2024.10",
+        licence="MIT",
+        homepage="https://huggingface.co/ggerganov/whisper.cpp",
+        programs=(),
+        from_system=False,
+        part_of="whisper",
+        memory=memory * 1024**2,
+        sources={ANY: (Source(f"{_MODELS}ggml-{size_name}-q5_1.bin", size, sha256),)},
+    )
+
+
+# From fast to exact. Every one of them knows all languages.
+MODELS = (
+    _model("tiny", "Fast", "Good for clear speech in English and for old computers.", 32152673,
+           "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7", 500),
+    _model("base", "Balanced", "Better with names and other languages. Good for most recordings.", 59707625,
+           "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898", 700),
+    _model("small", "Exact", "Understands the most. Takes several times as long.", 190085487,
+           "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb", 1300),
+)  # fmt: skip
+
+PACKAGES = (FFMPEG, YT_DLP, DENO, TESSERACT, *LANGUAGES, WHISPER, *MODELS)

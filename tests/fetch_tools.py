@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Fetches the real FFmpeg, yt-dlp, Deno and Tesseract before the tests, in the same way as Veil does.
+"""Fetches the real FFmpeg, yt-dlp, Deno, Tesseract and whisper.cpp before the tests, in the same way as Veil does.
 
 ``python -m tests.fetch_tools FOLDER [ID...]`` with ``PYTHONPATH=src``. Tests that need them read the folder from
 VEIL_TEST_TOOLS and are skipped without it. The tests themselves never use the internet.
@@ -21,7 +21,7 @@ from veil.core.jobs import MIGRATIONS, SUCCEEDED, UNFINISHED, JobEngine
 from veil.security.outbound import OutboundClient
 
 # Of all languages and other parts, the tests only need these.
-PARTS = {"tesseract-eng", "tesseract-por", "tesseract-jpn"}
+PARTS = {"tesseract-eng", "tesseract-por", "tesseract-jpn", "whisper-tiny"}
 
 
 def main(folder: Path, only: list[str]) -> int:

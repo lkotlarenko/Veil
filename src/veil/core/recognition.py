@@ -12,7 +12,6 @@ from __future__ import annotations
 import json
 import secrets
 import shutil
-import unicodedata
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -22,6 +21,7 @@ from typing import Any
 from veil.core.binaries import Binaries
 from veil.core.errors import Problem
 from veil.core.jobs import Job
+from veil.core.letters import is_dense, visible
 from veil.core.media.pictures import ask_for_picture
 from veil.core.packaged import part_command
 from veil.core.process import RunningProcess, passed_environment
@@ -40,7 +40,6 @@ MAX_WORDS = 20_000  # Of one picture.
 MAX_WORD = 200
 MAX_TEXT = 400_000  # Characters of one picture.
 UNSURE = 40  # Signs without a letter or number that are less sure than this are mostly dirt.
-_JOINERS = "\u200c\u200d"
 
 
 class Unreadable(Problem):
@@ -178,7 +177,7 @@ def _checked(answer: Any, width: int, height: int) -> list[Any]:
         kept = []
         for left, top, right, bottom, confidence, text in found:
             box = [_inside(left, width), _inside(top, height), _inside(right, width), _inside(bottom, height)]
-            plain, sure = _plain(text), min(100, max(0, int(confidence)))
+            plain, sure = visible(text, MAX_WORD).replace(" ", ""), min(100, max(0, int(confidence)))
             dirt = sure < UNSURE and not any(sign.isalnum() for sign in plain)
             if not plain or dirt or box[0] >= box[2] or box[1] >= box[3]:
                 continue
@@ -198,19 +197,6 @@ def _inside(value: Any, limit: int) -> int:
     return min(limit, max(0, int(value)))
 
 
-def _plain(text: Any) -> str:
-    """Leave out what nobody sees, such as control characters and marks that turn a text around."""
-    if not isinstance(text, str):
-        raise TypeError
-    seen = (sign for sign in text[:MAX_WORD] if sign in _JOINERS or unicodedata.category(sign)[0] not in "CZ")
-    return unicodedata.normalize("NFC", "".join(seen))
-
-
-def _dense(sign: str) -> bool:
-    """Whether a sign belongs to a script that has no spaces between words."""
-    return unicodedata.east_asian_width(sign) in "WF" and not "\uac00" <= sign <= "\ud7a3"
-
-
 def text_of(lines: Sequence[Any]) -> str:
     """Write the lines below each other, with an empty line between paragraphs."""
     parts: list[str] = []
@@ -219,7 +205,7 @@ def text_of(lines: Sequence[Any]) -> str:
             parts.append("\n\n" if start else "\n")
         for number, word in enumerate(words):
             before = words[number - 1][5][-1] if number else ""
-            if before and not (_dense(before) and _dense(word[5][0])):
+            if before and not (is_dense(before) and is_dense(word[5][0])):
                 parts.append(" ")
             parts.append(word[5])
     return "".join(parts)
