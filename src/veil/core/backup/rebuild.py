@@ -39,9 +39,13 @@ def strip(path: Path, tables: Iterable[str]) -> None:
         database.execute("PRAGMA journal_mode = DELETE")
         database.execute("PRAGMA secure_delete = ON")
         database.execute("PRAGMA foreign_keys = OFF")
+        # The copy is thrown away if anything goes wrong, so nothing has to wait for the disk.
+        database.execute("PRAGMA synchronous = OFF")
         there = {row[0] for row in database.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        database.execute("BEGIN")
         for table in sorted(there & set(tables)):
             database.execute(f"DELETE FROM {_quoted(table)}")  # noqa: S608 - quoted names
+        database.execute("COMMIT")
         database.execute("VACUUM")
 
 

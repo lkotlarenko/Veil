@@ -117,6 +117,7 @@ def test_a_tar_file_with_links_or_devices_is_refused(tmp_path: Path, kind: bytes
     refused(
         tarred(tmp_path / "a.tar", ("fine", b"x"), ("link", b""), ("link/b", b"x"), change=change),
         tmp_path / "out",
+        match="links or devices",
     )
 
 

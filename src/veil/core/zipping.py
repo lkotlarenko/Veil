@@ -23,9 +23,13 @@ _UNSAFE = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f]+')
 _WINDOWS_DEVICES = re.compile(r"(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?", re.IGNORECASE)
 
 
+# Signs that turn a text around, so that “photo.exe” can look like a picture, and halves of a character.
+_TURNING = re.compile("[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\ud800-\udfff]")
+
+
 def safe_name(value: str, fallback: str) -> str:
     """Return a file name that works on every system."""
-    cleaned = " ".join(_UNSAFE.sub("_", value).split()).strip(" .")
+    cleaned = " ".join(_UNSAFE.sub("_", _TURNING.sub("", value)).split()).strip(" .")
     stem, dot, extension = cleaned.rpartition(".")
     cleaned = f"{stem[:150]}{dot}{extension[:20]}" if stem else cleaned[:150]
     return f"_{cleaned}" if _WINDOWS_DEVICES.fullmatch(cleaned) else cleaned or fallback

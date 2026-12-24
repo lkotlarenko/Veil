@@ -204,6 +204,14 @@ def test_a_list_of_links_comes_as_a_file(desk: Desk) -> None:
     assert [link["size"] for link in job.result["links"]] == [len(DATA)]
 
 
+def test_a_list_of_links_has_an_end(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("veil.addons.fetch.addon.MAX_TEXT", 20)
+    headers: dict[str, str | None] = {"Content-Type": "application/octet-stream", "X-Veil-Name": "links.txt"}
+    sent = desk.browser.send("POST", "/api/files/upload", b"https://files.example/big.iso", headers)
+    reply = desk.post("look", file=sent.json["file"]["ref"])
+    assert reply.status == 413 and "too large" in reply.json["error"]
+
+
 @pytest.mark.parametrize("link", [
     {"url": "file:///etc/passwd"}, {"url": "ftp://a.example/b"}, {"url": "https://a:b@a.example/b"}, {"url": "https://a.example:22/b"},
     {"url": "https://a.example/b\r\nX: 1"}, {"url": 7}, {}, {"url": "https://a.example/" + "b" * 5000}, {"url": "http://a.example:443/b"},
@@ -569,9 +577,33 @@ def test_nothing_runs_when_there_is_nothing_to_do(desk: Desk) -> None:
     desk.ended()
     wait_for(lambda: not [thread for thread in threading.enumerate() if thread.name.startswith("fetch")])
     wait_for(lambda: all(job.finished for job in desk.veil.jobs.all()))
+    assert {job.state for job in desk.veil.jobs.all()} == {"succeeded"}
     version = desk.addon.store.version
     time.sleep(1.2)
     assert desk.addon.store.version == version
+
+
+def test_an_unexpected_fault_is_told_calmly(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(*_: object, **__: object) -> bool:
+        raise RuntimeError(f"secret detail in {desk.media}")
+
+    monkeypatch.setattr(loader.Download, "run", broken)
+    desk.add(Site(desk.web).url)
+    (item,) = desk.ended()
+    assert (item["state"], item["note"]) == ("failed", "Something went wrong. Please try again.")
+
+
+def test_the_list_has_an_end(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("veil.addons.fetch.store.MAX_ITEMS", 3)
+    urls = [f"https://files.example/{number}" for number in range(4)]
+    links = [{"url": url, "name": "a", "checksum": ""} for url in urls]
+    assert desk.post("add", links=links, folder=desk.folder(), start=False).status == 409
+    assert desk.items() == []
+    desk.do("add", links=links[:3], folder=desk.folder(), start=False)
+    reply = desk.post("add", links=links[3:], folder=desk.folder(), start=False)
+    assert (
+        reply.status == 409 and "Remove finished ones first" in reply.json["error"] and len(desk.items()) == 3
+    )
 
 
 # --- Checksums and archives ---

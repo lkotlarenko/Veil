@@ -72,6 +72,14 @@ def test_code_and_boxes(open_page: OpenPage) -> None:
     ) == ["a\n- [x] b\n  1. [X] c", "- [x] a [ ]", "- [ ] b", "text [ ]", "a"]
 
 
+def test_pictures_are_only_shown_where_somebody_shows_them(open_page: OpenPage) -> None:
+    text = "a ![cat](image:0123456789abcdef0123456789abcdef) b"
+    page = open_page()
+    assert page.evaluate(DRAW, text) == f"<p>{text}</p>"
+    shown = "async text => (await import('/kit/markdown.js')).markdown(text, { picture: (id, name) => `${name} ${id.length}` }).innerHTML"
+    assert page.evaluate(shown, text) == "<p>a cat 32 b</p>"
+
+
 def test_plain_text_has_no_signs(open_page: OpenPage) -> None:
     text = "# Title\n\n- [x] done\n- [ ] open\n* dot\n> said\n```\ncode\n```\n**a** [b](https://c.example)"
     shown = open_page().evaluate("async text => (await import('/kit/markdown.js')).plainText(text)", text)

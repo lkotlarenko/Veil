@@ -399,6 +399,8 @@ def test_an_address_without_encryption_needs_permission_and_never_follows_an_enc
     ):  # fmt: skip
         with pytest.raises(OutboundError):
             load(url, plain)
+    with pytest.raises(OutboundError), client.open("http://old.example/file", headers={}, allow=lambda target: True, max_bytes=100):  # fmt: skip
+        pass  # Who does not ask for it never gets an unencrypted address.
     assert len(ports) == count
     for url in ("https://new.example/down", "http://new.example/up-and-down"):
         with pytest.raises(OutboundError):

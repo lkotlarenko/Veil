@@ -324,7 +324,7 @@ class Download:
             raise _Changed if answer.status == 416 else _Refused(text)
         elif answer.status == 206:
             place = content_range(answer.headers)
-            if place is None or place[0] != at or (known >= 0 and place[2] != known):
+            if place is None or place[0] != at:
                 raise _Changed
             size = place[2]
         else:

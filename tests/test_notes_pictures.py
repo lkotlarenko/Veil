@@ -320,7 +320,7 @@ def test_only_some_pictures_at_once_and_no_other_files(desk: Desk, monkeypatch: 
     monkeypatch.setattr("veil.addons.notes.addon.MAX_BROUGHT", 1)
     assert desk.browser.post(f"{API}bring-pictures", {"files": refs[:2]}).status == 400
     refused = desk.browser.post(f"{API}bring-pictures", {"files": refs[2:]})
-    assert refused.status == 400, refused.json
+    assert refused.status == 400 and "cannot be used here" in refused.json["error"]
     assert desk.there() == set()
     assert desk.browser.post(f"{API}bring-pictures", {"files": refs[:1]}).status == 200
 
