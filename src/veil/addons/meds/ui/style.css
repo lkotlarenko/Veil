@@ -1,0 +1,47 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+@layer addon {
+  .md-page { max-width: 48rem; }
+  .md-days { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+  .md-date { min-width: 0; text-align: center; }
+  .md-sign { display: grid; place-items: center; flex: none; width: var(--tap); height: var(--tap); border-radius: var(--radius-round); background: var(--surface-sunken); color: var(--tint); }
+  .md-sign.large { width: calc(var(--tap) * 2); height: calc(var(--tap) * 2); }
+  .md-sign.large > .icon { width: var(--tap); height: var(--tap); }
+  .list > .md-dose { flex-wrap: wrap; }
+  .md-dose > .grow { flex-basis: 9rem; }
+  .md-dose > .button, .md-act { margin-inline-start: auto; }
+  .md-act { flex-wrap: nowrap; }
+  .md-dose.done > .grow > strong { color: var(--text-soft); }
+  .md-state { display: flex; align-items: flex-start; gap: var(--space-1); }
+  .md-state > .icon { width: 1.25em; height: 1.25em; margin-top: 0.125em; }
+  .md-good { color: var(--good); }
+  .md-due { color: var(--warn); }
+  .md-missed { color: var(--danger); }
+  .md-list { padding-block: 0; }
+  .list > li:has(> .md-link) { padding: 0; }
+  .md-link { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-width: 0; padding: var(--space-3) 0; color: var(--text); text-decoration: none; }
+  .md-link:hover strong { text-decoration: underline; }
+  .md-about { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-start; }
+  .md-about > .grow { flex-basis: 12rem; }
+  .md-photo { width: 10rem; max-width: 100%; max-height: 14rem; border-radius: var(--radius-1); object-fit: contain; }
+  .md-lines { white-space: pre-line; }
+  .md-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--space-4); align-items: start; }
+  .md-time { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--space-2); align-items: end; }
+  .md-time + .md-time { padding-top: var(--space-2); }
+  .md-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-3); }
+  .md-tile { display: grid; align-content: start; }
+  .md-number { font-size: var(--text-title); font-weight: var(--weight-strong); }
+  .md-month { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); }
+  .md-month > :is(.md-track, .small) { grid-column: 1 / -1; }
+  .md-track { height: var(--space-2); border-radius: var(--radius-round); background: var(--surface-sunken); overflow: hidden; }
+  .md-share { display: block; width: calc(var(--part) * 100%); height: 100%; border-radius: inherit; background: var(--accent); }
+  .md-sheet { padding: min(var(--space-5), 5vw); border: var(--hairline) solid var(--line); border-radius: var(--radius-1); background: var(--surface-raised); }
+  .md-entry { padding-top: var(--space-3); border-top: var(--hairline) solid var(--line); break-inside: avoid; }
+  @media (max-width: 30rem) {
+    .md-time { grid-template-columns: minmax(0, 1fr) auto; }
+    .md-time > :nth-child(2) { grid-column: 1; grid-row: 2; }
+    .md-time > .button { grid-column: 2; grid-row: 1 / span 2; }
+  }
+  @media (forced-colors: active) { .md-share { forced-color-adjust: none; background: Highlight; } }
+  @media print { .md-sheet { padding: 0; border: 0; } }
+}

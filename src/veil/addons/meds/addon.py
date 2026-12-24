@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import time
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import date, datetime, timedelta
@@ -14,7 +15,7 @@ from typing import Any
 from veil.addons.meds.cabinet import Cabinet, Medicine, number, wall
 from veil.addons.meds.exporting import as_json, as_table
 from veil.addons.meds.log import DUE, LATE, SKIPPED, STATES, TAKEN, Dose, Log
-from veil.addons.meds.numbers import first_day, summary
+from veil.addons.meds.numbers import counted, first_day, summary
 from veil.addons.meds.photos import ENDING, Photos
 from veil.addons.meds.plans import Slot
 from veil.addons.meds.schema import MIGRATIONS
@@ -79,6 +80,7 @@ class MedsAddon(Addon):
             Route("GET", "medicine/{id}", lambda call: {"medicine": self.cabinet.get(_id(call.params)).public(), "today": self._today()}),
             Route("GET", "history", self._history),
             Route("GET", "numbers", self._numbers),
+            Route("GET", "sheet", self._sheet),
             Route("GET", "export", self._export),
             Route("GET", "photo/{name}", self._photo),
             Route("POST", "save", self._changing(self._save)),
@@ -134,6 +136,21 @@ class MedsAddon(Addon):
     def _numbers(self, call: Call) -> Reply:
         today = self.cabinet.now().date()
         return {**summary(self.log.between(first_day(today), today, self._chosen(call)), today), "today": today.isoformat()}  # fmt: skip
+
+    def _sheet(self, call: Call) -> Reply:
+        """Everything for one printed page: what is taken now, and how the last weeks went."""
+        today, days = self.cabinet.now().date(), max(1, min(call.number("days", 30), 366))
+        medicines = self.cabinet.active()
+        first, counts = (
+            today - timedelta(days=days - 1),
+            {medicine.id: Counter[str]() for medicine in medicines},
+        )
+        for dose in self.log.between(first, today, medicines):
+            counts[dose.medicine.id][dose.state if dose.slot or dose.state == SKIPPED else "needed"] += 1
+        return {
+            "today": today.isoformat(), "first": first.isoformat(),
+            "medicines": [{**medicine.public(), "counts": {**counted(counts[medicine.id]), "needed": counts[medicine.id]["needed"]}} for medicine in medicines],
+        }  # fmt: skip
 
     def _export(self, call: Call) -> Reply:
         now = self.cabinet.now()

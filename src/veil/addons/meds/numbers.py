@@ -16,7 +16,6 @@ from typing import Any
 from veil.addons.meds.log import LATE, MISSED, SKIPPED, TAKEN, Dose
 
 MONTHS = 12
-WEEKS = 12
 
 
 def rate(counts: Counter[str]) -> int | None:
@@ -34,7 +33,7 @@ def first_day(today: date) -> date:
     return date(month // 12, month % 12 + 1, 1)
 
 
-def _counts(counts: Counter[str]) -> dict[str, Any]:
+def counted(counts: Counter[str]) -> dict[str, Any]:
     return {"taken": counts[TAKEN], "late": counts[LATE], "skipped": counts[SKIPPED], "missed": counts[MISSED], "rate": rate(counts)}  # fmt: skip
 
 
@@ -47,7 +46,7 @@ def summary(doses: Iterable[Dose], today: date) -> dict[str, Any]:
             needed += dose.state != SKIPPED
         elif dose.done or dose.state == MISSED:
             days.setdefault(date.fromisoformat(dose.slot[:10]), Counter())[dose.state] += 1
-    streak = longest = run = 0
+    longest = run = 0
     for day in sorted(days):
         counts = days[day]
         if counts[MISSED]:
@@ -55,18 +54,12 @@ def summary(doses: Iterable[Dose], today: date) -> dict[str, Any]:
         elif counts[TAKEN] + counts[LATE]:
             run += 1
         longest = max(longest, run)
-    streak = run
     months = []
     start = first_day(today)
     for index in range(MONTHS):
         month = start.year * 12 + start.month - 1 + index
         key = (month // 12, month % 12 + 1)
         counts = sum((found for day, found in days.items() if (day.year, day.month) == key), Counter())
-        months.append({"month": f"{key[0]}-{key[1]:02}", **_counts(counts)})
+        months.append({"month": f"{key[0]}-{key[1]:02}", **counted(counts)})
     recent = sum((found for day, found in days.items() if day > today - timedelta(days=30)), Counter())
-    first = today - timedelta(days=7 * WEEKS - 1)
-    calendar = [_counts(days.get(first + timedelta(index), Counter())) for index in range(7 * WEEKS)]
-    return {
-        "streak": streak, "longest": longest, "recent": _counts(recent), "months": months, "needed": needed,
-        "first": first.isoformat(), "days": calendar,
-    }  # fmt: skip
+    return {"streak": run, "longest": longest, "recent": counted(recent), "months": months, "needed": needed}

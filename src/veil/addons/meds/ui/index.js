@@ -1,1 +1,62 @@
-// SPDX-License-Identifier: AGPL-3.0-or-later
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// The page of Meds. Its parts are only made when somebody opens them.
+
+import { createEdit } from './edit.js';
+import { createHistory, createSummary } from './history.js';
+import { createMedicine, createMedicines } from './medicines.js';
+import { createToday } from './today.js';
+
+/** @type {[string, string][]} */
+const TABS = [['today', 'Today'], ['medicines', 'Medicines'], ['history', 'History']];
+/** The pages behind a tab, with their title and the tab to go back to. @type {Record<string, [string, string]>} */
+const INNER = { medicine: ['Medicine', 'medicines'], edit: ['Medicine', 'medicines'], summary: ['Summary', 'history'] };
+
+/** @type {import('../../../web/static/shell/host.js').StartPage} */
+export default function start(host) {
+  const { h, fill, button } = host;
+  /** @type {Map<string, import('./parts.js').View>} */
+  const views = new Map();
+  let current = '';
+  let path = '';
+  /** Where somebody was before the present page. */
+  let from = '';
+  const leave = () => host.go(from || INNER[current]?.[1] || 'today');
+
+  /** @param {string} name */
+  const view = name => {
+    const known = views.get(name);
+    if (known) return known;
+    const made = name === 'medicines' ? createMedicines(host) : name === 'medicine' ? createMedicine(host) : name === 'edit' ? createEdit(host, leave) : name === 'history' ? createHistory(host) : name === 'summary' ? createSummary(host) : createToday(host);
+    views.set(name, made);
+    return made;
+  };
+  const title = h('h1', { tabIndex: -1 }, host.addon.name);
+  const back = button({ label: 'Back', icon: 'arrow-left', iconOnly: true, kind: 'quiet', onClick: leave });
+  const tabs = h('div', { class: 'choice no-print', role: 'group', 'aria-label': 'Parts of Meds' }, TABS.map(([name, label]) => h('button', { type: 'button', on: { click: () => host.go(name) } }, label)));
+  const place = h('div');
+  fill(host.root, h('div', { class: 'tool md-page' }, h('div', { class: 'row no-print' }, back, title), tabs, place, h('p', { class: 'soft small no-print' }, 'Meds repeats what you wrote down. It does not know your medicines and gives no advice.')));
+  host.onAction(host.root, ({ action }) => {
+    if (action !== 'back' || !INNER[current]) return false;
+    leave();
+    return true;
+  });
+  host.onChange(() => { if (host.root.isConnected) views.get(current)?.changed?.(); });
+
+  return { show: async next => {
+    const [first = '', ...rest] = next.split('/');
+    const name = first === 'day' ? 'today' : INNER[first] || TABS.some(([key]) => key === first) ? first : 'today';
+    if (INNER[name] && !INNER[current]) from = path || 'today';
+    else if (name === 'edit' && current === 'medicine') from = path;
+    else if (name === 'medicine' && current === 'edit') from = 'medicines';
+    current = name;
+    path = next;
+    const now = view(name);
+    fill(title, INNER[name] ? rest[0] === 'new' ? 'New medicine' : INNER[name][0] : host.addon.name);
+    back.hidden = !INNER[name];
+    tabs.hidden = !!INNER[name];
+    [...tabs.children].forEach((tab, index) => { if (TABS[index][0] === name) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current'); });
+    if (now.element.parentElement !== place) fill(place, now.element);
+    await now.show(rest.join('/'));
+  } };
+}

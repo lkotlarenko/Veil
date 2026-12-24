@@ -316,10 +316,21 @@ def test_a_streak_ends_with_a_missed_dose_and_not_with_one_left_out(meds: MedsAd
     )  # Today is still open, so it does not end the streak.
     assert found["recent"] == {"taken": 5, "late": 1, "skipped": 1, "missed": 1, "rate": 86}
     assert found["months"][-1] == {"month": "2026-03", **found["recent"]} and len(found["months"]) == 12
-    assert found["days"][-1]["rate"] is None and found["days"][-6]["missed"] == 1 and len(found["days"]) == 84
     meds.log.write({"medicine": medicine.id, "slot": "2026-03-09T08:00", "state": "taken"})
     again = meds._numbers(_call())
     assert isinstance(again, dict) and again["streak"] == 4
+
+
+def test_the_printed_page_has_what_is_taken_now(meds: MedsAddon, clock: Clock) -> None:
+    clock.at = datetime(2026, 3, 8, 0, 0)
+    meds.cabinet.archive(meds.cabinet.save(form(name="Old")).id, True)
+    medicine = meds.cabinet.save(form())
+    clock.at = START
+    meds.log.write({"medicine": medicine.id, "slot": "2026-03-08T08:00", "state": "taken"})
+    sheet = meds._sheet(_call(days=2))
+    assert isinstance(sheet, dict) and sheet["first"] == "2026-03-08"
+    (shown,) = sheet["medicines"]
+    assert shown["name"] == "Ibuprofen" and (shown["counts"]["taken"], shown["counts"]["missed"]) == (1, 1)
 
 
 def test_nearly_everything_is_not_everything() -> None:
@@ -369,7 +380,7 @@ def planned(app: Application) -> list[Reminder]:
 
 
 def notes(app: Application) -> list[dict[str, Any]]:
-    return app.notifications.public()["notes"]
+    return list(app.notifications.public()["notes"])
 
 
 def test_only_the_next_moment_is_planned(app: Application, meds: MedsAddon, clock: Clock) -> None:

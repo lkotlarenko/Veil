@@ -16,7 +16,7 @@ from tests.browser import (  # type: ignore[attr-defined]
     playwright,
 )
 from tests.helpers import wait_for
-from veil.app import Application
+from veil.app import ADDONS, Application
 
 expect = playwright.expect
 TOUCH = {"has_touch": True, "is_mobile": True}
@@ -117,7 +117,7 @@ def test_the_bar_follows_the_window(open_page: OpenPage) -> None:
     wait_for(lambda: len(shown(page)) < len(wide))
     assert page.evaluate(FITS) == []
     page.set_viewport_size({"width": 1280, "height": 400})
-    wait_for(lambda: len(shown(page)) == 16)
+    wait_for(lambda: len(shown(page)) == len(ADDONS))
     menu = page.get_by_role("navigation", name="Main")
     for name in ("Home", "Settings"):
         expect(menu.get_by_role("link", name=name)).to_be_in_viewport(ratio=0.99)

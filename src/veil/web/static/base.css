@@ -236,4 +236,11 @@
 
 @layer state {
   [hidden] { display: none; }
+
+  /* On paper there is only the page itself, in dark letters, whatever theme the screen has. */
+  @media print {
+    .rail, .skip, .toasts, .no-print, .hints, .keys { display: none; }
+    .shell { padding: 0; min-height: 0; }
+    body, main, main * { background: transparent; color: var(--qr-ink); }
+  }
 }
