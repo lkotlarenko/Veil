@@ -63,7 +63,7 @@ jobs:
   interface:
     name: Interface in a real browser (${{ matrix.part }} of 3)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

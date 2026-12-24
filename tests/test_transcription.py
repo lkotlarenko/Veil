@@ -192,7 +192,12 @@ def test_another_library_is_refused(tmp_path: Path) -> None:
     try:
         real = speech_worker.load(str(library / name))
         with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(speech_worker, "VERSION", b"1.9.7")
+            patch.setattr(
+                real, "whisper_version", lambda: b"1.9.6-dev"
+            )  # What the official file for Macs says.
+            speech_worker.check_layout(real)
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(speech_worker, "VERSIONS", (b"1.9.7",))
             with pytest.raises(ValueError, match="another version"):
                 speech_worker.check_layout(real)
             patch.undo()

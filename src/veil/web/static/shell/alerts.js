@@ -47,10 +47,16 @@ export async function isWatched() {
   return !!(await navigator.locks.query()).held?.some(lock => lock.name === WATCHED);
 }
 
-/** Take back messages that were dealt with somewhere else. @param {string[]} ids that are still open */
-export async function tidyAlerts(ids) {
-  if (!alertsOn()) return;
-  for (const shown of await (await registration())?.getNotifications() || []) if (!ids.includes(shown.tag)) shown.close();
+/** The messages that this browser shows now. */
+const shownNow = async () => (alertsOn() && await (await registration())?.getNotifications()) || [];
+
+/** Which messages can be seen. Ask before loading the list, because a newer message is not in it. */
+export async function shownAlerts() { return (await shownNow()).map(shown => shown.tag); }
+
+/** Take back messages that were dealt with somewhere else. @param {string[]} before from ``shownAlerts`` @param {string[]} ids that are still open */
+export async function tidyAlerts(before, ids) {
+  const over = before.filter(id => !ids.includes(id));
+  if (over.length) for (const shown of await shownNow()) if (over.includes(shown.tag)) shown.close();
 }
 
 /** Go to the place of a message that somebody pressed. */

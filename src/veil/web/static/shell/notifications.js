@@ -6,7 +6,7 @@ import { api } from '../kit/api.js';
 import { openDialog, toast } from '../kit/dialog.js';
 import { button, fill, h, icon } from '../kit/dom.js';
 import { onNews } from '../kit/events.js';
-import { alertsOn, followAlerts, isWatched, showAlert, tidyAlerts } from './alerts.js';
+import { alertsOn, followAlerts, isWatched, showAlert, shownAlerts, tidyAlerts } from './alerts.js';
 import { attempt } from './settings-parts.js';
 
 /**
@@ -111,14 +111,21 @@ export function notificationsButton(live) {
     element.hidden = !next.on;
     sign.textContent = next.new > 9 ? '9+' : next.new ? String(next.new) : '';
     sign.hidden = !next.new;
-    void tidyAlerts(next.notes.filter(note => !note.returns).map(note => note.id)).catch(() => {});
   };
   /** However much happens at once, there is never more than one question on its way. */
   const load = async () => {
     if (loading) { again = true; return; }
     loading = true;
     try {
-      do { again = false; use(await api(API)); redraw(); } while (again);
+      do {
+        again = false;
+        const shown = await shownAlerts().catch(() => []);
+        /** @type {Notes} */
+        const next = await api(API);
+        use(next);
+        redraw();
+        void tidyAlerts(shown, next.notes.filter(note => !note.returns).map(note => note.id)).catch(() => {});
+      } while (again);
     } catch { /* The next news bring everything. */ } finally { loading = false; }
   };
 

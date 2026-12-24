@@ -340,6 +340,28 @@ def test_messages_of_the_browser_only_appear_while_nobody_looks(open_page: OpenP
     assert outside(page) == []
 
 
+def test_an_old_list_never_takes_back_a_new_message(open_page: OpenPage, on: Application) -> None:
+    page = open_page("#/settings/notifications", **DESKTOP)
+    allow(page)
+    page.evaluate(AWAY, True)
+    wait_for(lambda: len(on.events._subscriptions) == 1)
+    say(on, "First", key="a")
+    wait_for(lambda: len(outside(page)) == 1)
+    page.wait_for_timeout(300)
+    held: list[Any] = []
+    page.route("**/api/notifications", lambda route: held.append((route, route.fetch())), times=1)
+    on.events.publish("notifications", {})
+    wait_for(lambda: page.evaluate("1") and held)
+    say(on, "Second", key="b")
+    wait_for(lambda: len(outside(page)) == 2)
+    route, answer = held[0]  # It was written before the second message.
+    route.fulfill(response=answer)
+    page.wait_for_timeout(500)
+    assert len(outside(page)) == 2
+    on.notifications.clear()
+    wait_for(lambda: outside(page) == [])
+
+
 def test_many_tabs_show_a_message_once_and_only_one_stays_connected(
     open_page: OpenPage, on: Application
 ) -> None:

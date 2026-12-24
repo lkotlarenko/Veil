@@ -29,7 +29,7 @@ MAX_SAMPLES = 600 * RATE  # The same as WINDOW in transcription.py.
 SHORTEST = RATE * 3 // 2  # Shorter sounds are filled up with silence, because the library refuses them.
 MAX_SEGMENTS = 5000  # Of one question.
 WORK = 600  # Seconds that each processor may work until the next answer.
-VERSION = b"1.9.6"
+VERSIONS = (b"1.9.6", b"1.9.6-dev")  # The official file for Macs has the second name.
 _Number, _Real, _Switch, _Text, _Thing = (
     ctypes.c_int,
     ctypes.c_float,
@@ -126,7 +126,7 @@ def load(path: str) -> Any:
 
 def check_layout(library: Any) -> None:
     """Refuse a library whose structures are not the ones above. Nothing is started with them before."""
-    if library.whisper_version() != VERSION:
+    if library.whisper_version() not in VERSIONS:
         raise ValueError("This is another version of the library.")
     usual = library.whisper_full_default_params_by_ref(0).contents
     for name, value in KNOWN.items():
