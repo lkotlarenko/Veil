@@ -46,7 +46,7 @@ def test_the_addons_of_veil_use_the_same_description(addon: Any) -> None:
         ({"category": "veil"}, "use one of"), ({"homepage": "javascript:alert(1)"}, "https://"),
         ({"homepage": "http://example.org"}, "https://"), ({"sdk_version": 2}, "newer version of Veil"),
         ({"sdk_version": "1"}, "use the number"), ({"sdk_version": True}, "use the number"), ({"surprise": 1}, "does not exist"),
-        ({"permissions": {"folders": ["folders"]}}, "does not exist"), ({"permissions": {"programs": ["ffmpeg"]}}, "does not exist"),
+        ({"permissions": {"folders": ["folders"]}}, "does not exist"), ({"permissions": {"programs": ["ffmpeg"]}}, "entry_backend"),
         ({"permissions": {"shared_folders": True}}, "does not exist"), ({"provides": {"files": ["image"]}}, "does not exist"),
         ({"permissions": []}, "object"), ({"permissions": {"storage": "yes"}}, "true or false"),
         ({"permissions": {"network": "*"}}, "list"), ({"permissions": {"network": ["https://example.org"]}}, "names such as"),

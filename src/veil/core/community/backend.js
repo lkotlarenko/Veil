@@ -17,6 +17,12 @@ function toText(data) {
 const toBytes = text => Uint8Array.from(atob(text), letter => letter.charCodeAt(0));
 /** @param {string | Uint8Array | ArrayBuffer} value */
 const bytesOf = value => (typeof value === 'string' ? new TextEncoder().encode(value) : new Uint8Array(value));
+const PIECE = 4 * 1024 ** 2;
+/** Cut data into pieces that can travel. At least one, even if it is empty. @param {string | Uint8Array | ArrayBuffer} data */
+function* piecesOf(data) {
+  const bytes = bytesOf(data);
+  for (let at = 0; at === 0 || at < bytes.length; at += PIECE) yield toText(bytes.subarray(at, at + PIECE));
+}
 
 /** @param {string} service @param {Record<string, unknown>} [given] */
 function question(service, given = {}) {
@@ -25,9 +31,17 @@ function question(service, given = {}) {
   return head.answer ?? null;
 }
 
+/** Bytes travel as text on their way to the database. @param {unknown} value */
+const intoSql = value => (value instanceof Uint8Array || value instanceof ArrayBuffer ? { $bytes: toText(new Uint8Array(value)) } : value);
+/** @param {Record<string, any>} row @returns {Record<string, any>} */
+const fromSql = row => Object.fromEntries(Object.entries(row).map(([name, value]) => [name, value && typeof value === 'object' ? toBytes(value.$bytes) : value]));
+/** @param {[string, unknown[]?][]} statements */
+const batch = async statements => question('db.run', { statements: statements.map(([sql, values = []]) => [sql, values.map(intoSql)]) })
+  .map((/** @type {any} */ found) => ({ rows: found.rows.map(fromSql), changes: found.changes, lastId: found.last_id }));
+
 const veil = Object.freeze({
   /** The version of the SDK. It grows with what Veil offers. The same as ``SDK`` in core/manifest.py. */
-  sdk: '1.2',
+  sdk: '1.3',
   /** Whether this Veil offers something, such as ``store.all``. @param {string} name */
   has: name => Boolean(String(name).split('.').reduce((/** @type {any} */ at, key) => (at && Object.hasOwn(at, key) ? at[key] : null), veil)),
   /** The values of the settings, also of secret ones. */
@@ -61,14 +75,74 @@ const veil = Object.freeze({
     const bytes = toBytes(found);
     return { ...about, ok: about.status >= 200 && about.status < 300, bytes, text: () => new TextDecoder().decode(bytes), json: () => JSON.parse(new TextDecoder().decode(bytes)) };
   },
-  /** Let every open page of the addon hear ``host.onChange``. */
-  tellPages: async () => { question('pages.tell'); },
+  /** Its own SQLite database. The files in ``migrations`` of the description make the tables. */
+  db: Object.freeze({
+    /** All rows. @param {string} sql @param {unknown[]} [values] for the question marks in ``sql`` @returns {Promise<Record<string, any>[]>} */
+    all: async (sql, values) => (await batch([[sql, values]]))[0].rows,
+    /** The first row, or null. @param {string} sql @param {unknown[]} [values] @returns {Promise<Record<string, any> | null>} */
+    get: async (sql, values) => (await batch([[sql, values]]))[0].rows[0] ?? null,
+    /** Change something. @param {string} sql @param {unknown[]} [values] @returns {Promise<{ changes: number, lastId: number }>} */
+    run: async (sql, values) => { const [{ changes, lastId }] = await batch([[sql, values]]); return { changes, lastId }; },
+    /** Several statements, completely or not at all. */
+    batch,
+  }),
+  /** Files that the addon keeps. */
+  library: Object.freeze({
+    /** @param {{ search?: string, kinds?: string[], start?: number, limit?: number }} [options] */
+    list: async options => question('library.list', { ...options }),
+    /** @param {string} id */
+    about: async id => question('library.about', { id }),
+    /** @param {string} id @param {number} [start] @param {number} [length] */
+    read: async (id, start, length) => { const { body, ...about } = question('library.read', { id, start, length }); return { ...about, bytes: toBytes(body) }; },
+    /** @param {string} name @param {string | Uint8Array | ArrayBuffer} data */
+    add: async (name, data) => { const file = await veil.library.create(name); await file.write(data); return file.finish(); },
+    /** Begin a large file that is written in pieces. @param {string} name */
+    create: async name => {
+      const { id } = question('library.create', { name });
+      return { write: async (/** @type {string | Uint8Array | ArrayBuffer} */ data) => { for (const body of piecesOf(data)) question('library.write', { id, body }); }, finish: async () => question('library.finish', { id }) };
+    },
+    /** Keep a copy of a file that the user handed over. @param {string} ref @param {string} [name] */
+    keep: async (ref, name) => question('library.keep', { ref, name }),
+    /** Only in tasks: load a file from the internet straight to the disk. @param {string} url @param {string} name */
+    fetch: async (url, name) => question('library.fetch', { url, name }),
+    /** @param {string} id @param {string} name */
+    rename: async (id, name) => question('library.rename', { id, name }),
+    /** @param {string} id */
+    remove: async id => { question('library.remove', { id }); },
+  }),
+  /** One folder at a service that the owner chose in the settings of the addon. */
+  service: Object.freeze({
+    /** Whether a service was chosen, and its name. */
+    about: async () => question('service.about'),
+    list: async () => question('service.list'),
+    /** @param {string} name @param {number} [start] @param {number} [length] */
+    read: async (name, start, length) => { const { body, ...about } = question('service.read', { name, start, length }); return { ...about, bytes: toBytes(body) }; },
+    /** Send a file of the library, or one that the user handed over. @param {{ id: string } | { ref: string }} file @param {string} name */
+    send: async (file, name) => question('service.send', { ...file, name }),
+    /** Only in tasks: bring a file into the library. @param {string} name @param {string} [as] another name for it */
+    bring: async (name, as) => question('service.bring', { name, as }),
+    /** @param {string} name */
+    remove: async name => { question('service.remove', { name }); },
+  }),
+  ffmpeg: Object.freeze({
+    /** What is in a video, a sound or a picture. @param {{ id: string } | { ref: string }} file */
+    about: async file => question('ffmpeg.about', { ...file }),
+    /** Only in tasks: make a file from others. @param {{ inputs: ({ id?: string, ref?: string, start?: number, length?: number })[], options: string[], name: string, library?: boolean }} work */
+    run: async work => question('ffmpeg.run', { ...work }),
+  }),
+  /** A short sign next to the name of the addon, such as a number. An empty one removes it. @param {string | number} text */
+  badge: async text => { question('badge', { text: String(text ?? '') }); },
+  /** What a widget of the homepage shows from now on. @param {string} name @param {{ value: string, text?: string, path?: string, part?: number } | null} state */
+  widget: async (name, state) => { question('widget', { name, state }); },
+  /** Let every open page of the addon hear ``host.onChange``, with a short message if there is one. @param {unknown} [data] */
+  tellPages: async data => { question('pages.tell', { data: data ?? null }); },
+  /** Only in tasks: stop early if the disk has no room for so many bytes. @param {number} bytes */
+  needSpace: async bytes => { question('space', { bytes }); },
   /** Only in tasks: say how far it is. @param {{ done?: number, total?: number, part?: number, text?: string }} state */
   progress: async state => { question('progress', { ...state }); },
   /** Only in tasks: write to the file that the user gets in the end. @param {string} name @param {string | Uint8Array} data */
   write: async (name, data) => {
-    const bytes = bytesOf(data);
-    for (let at = 0; at === 0 || at < bytes.length; at += 4 * 1024 ** 2) question('result.write', { name, body: toText(bytes.subarray(at, at + 4 * 1024 ** 2)) });
+    for (const body of piecesOf(data)) question('result.write', { name, body });
   },
 });
 

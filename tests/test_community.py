@@ -291,7 +291,7 @@ def test_updates_show_what_is_new_and_keep_the_data(shop: Repository, veil: Appl
     shop.offer(manifest(permissions={"storage": True}, settings_schema=[{"name": "word", "kind": "text", "label": "Word"}]))  # fmt: skip
     addon_id = install(veil)
     veil.addons.addons[addon_id].context.settings.set("word", "kept")
-    veil.community._data.put(addon_id, "note", 5)
+    veil.community.places.data.put(addon_id, "note", 5)
     before = folders_of(veil)
     shop.offer(manifest(version="1.1.0", permissions={"storage": True, "network": ["api.example.org"]}, entry_backend="backend.js",
                         settings_schema=[{"name": "word", "kind": "text", "label": "Word"}]), {"backend.js": "export default {};"})  # fmt: skip
@@ -301,7 +301,7 @@ def test_updates_show_what_is_new_and_keep_the_data(shop: Repository, veil: Appl
     install(veil)
     assert veil.addons.addons[addon_id].version == "1.1.0"
     assert veil.addons.addons[addon_id].context.settings.get("word") == "kept"
-    assert veil.community._data.get(addon_id, "note") == 5
+    assert veil.community.places.data.get(addon_id, "note") == 5
     assert len(folders_of(veil)) == 1 and folders_of(veil) != before
     # An older version is never offered as an update, and cannot be installed over a newer one.
     shop.offer(manifest(version="1.0.5"))
@@ -429,7 +429,7 @@ def prepared(shop: Repository, veil: Application) -> str:
     settings = veil.addons.addons[addon_id].context.settings
     settings.set("word", "mine")
     settings.set("key", "hidden")
-    veil.community._data.put(addon_id, "note", "text")
+    veil.community.places.data.put(addon_id, "note", "text")
     return addon_id
 
 
@@ -549,7 +549,7 @@ def able(shop: Repository, veil: Application, browser: Browser) -> str:
     return install(veil)
 
 
-def service(browser: Browser, addon_id: str, name: str, **given: Any) -> dict[str, Any]:
+def service(browser: Browser, addon_id: str, name: str, /, **given: Any) -> dict[str, Any]:
     return ask(browser, addon_id, "ask", service=name, given=given)
 
 

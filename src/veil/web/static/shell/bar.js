@@ -7,6 +7,7 @@ import { openDialog } from '../kit/dialog.js';
 import { fill, h, icon } from '../kit/dom.js';
 import { prefs, setPrefs } from '../kit/prefs.js';
 import { jobsButton } from './jobs.js';
+import { signOf } from './sign.js';
 
 /** @typedef {import('./settings-addons.js').AddonList} AddonList */
 /** @typedef {{ mode: 'fixed' | 'smart', order: string[], hidden: string[], pinned: string[] }} BarChoices */
@@ -79,16 +80,16 @@ export function createBar({ list, current }) {
     const shown = new Set([...tools.children].filter(item => !(/** @type {HTMLElement} */ (item).hidden)).map(item => /** @type {HTMLElement} */ (item).dataset.place));
     const usual = inBar(state);
     const all = [...usual.filter(addon => !shown.has(addon.id)), ...state.addons.filter(addon => addon.has_page && !usual.includes(addon)), ...usual.filter(addon => shown.has(addon.id))];
-    const row = (/** @type {string} */ href, /** @type {string} */ sign, /** @type {string} */ name) => h('a', { class: 'more-item', href, 'aria-current': href === `#/${current()}` ? 'page' : null, on: { click: () => dialog.close() } }, icon(sign), h('span', {}, name));
+    const row = (/** @type {string} */ href, /** @type {string} */ sign, /** @type {string} */ name, /** @type {Element | null} */ mark = null) => h('a', { class: 'more-item', href, 'aria-current': href === `#/${current()}` ? 'page' : null, on: { click: () => dialog.close() } }, icon(sign), h('span', {}, name), mark);
     const dialog = openDialog({ title: 'All tools', content: [h('div', { class: 'stack fill more' },
-      h('nav', { class: 'more-grid', 'aria-label': 'All tools' }, all.map(addon => row(`#/${addon.id}`, addon.icon, addon.name))),
+      h('nav', { class: 'more-grid', 'aria-label': 'All tools' }, all.map(addon => row(`#/${addon.id}`, addon.icon, addon.name, signOf(addon)))),
       h('nav', { class: 'more-grid', 'aria-label': 'Veil' }, row('#/settings', 'settings', 'Settings'), row(ARRANGE, 'sliders-horizontal', 'Arrange the bar'), demo && row(demo.href, 'download', 'Download')))] });
     dialog.body.querySelector('a')?.focus();
   };
 
   const update = () => {
     const focused = tools.contains(document.activeElement) ? /** @type {HTMLElement} */ (document.activeElement).dataset.place : undefined;
-    fill(tools, inBar(list()).map(addon => link(addon.id, addon.name, addon.icon)));
+    fill(tools, inBar(list()).map(addon => { const item = link(addon.id, addon.name, addon.icon); item.append(signOf(addon)); return item; }));
     fit();
     if (focused) /** @type {HTMLElement} */ (tools.querySelector(`[data-place="${focused}"]`) || home).focus();
   };

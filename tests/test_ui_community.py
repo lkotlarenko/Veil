@@ -503,6 +503,15 @@ def test_a_page_that_froze_the_browser_does_not_do_it_again(open_page: OpenPage,
     wait_for(lambda: page.evaluate("localStorage.getItem('veil.opening')") is None)
 
 
+def test_leaving_early_is_not_blamed_on_the_addon(open_page: OpenPage, busy: str) -> None:
+    """Whoever reloads while an addon opens did nothing wrong, and neither did the addon."""
+    page = open_page(f"#/{busy}")
+    for _ in range(3):
+        wait_for(lambda: page.evaluate("localStorage.getItem('veil.opening')") is not None)
+        page.reload()
+    expect(frame_of(page).locator("#status")).to_have_text("ready")
+
+
 def test_an_update_replaces_the_open_page(open_page: OpenPage, busy: str, shop: Repository, veil: Application) -> None:  # fmt: skip
     page = open_page(f"#/{busy}")
     expect(frame_of(page).locator("#status")).to_have_text("ready")
@@ -546,7 +555,7 @@ def test_the_example_works(open_page: OpenPage, example: str, tmp_path: Path) ->
     look(page, "community-example")
     assert inside(page).evaluate(CHECK_DESIGN) == []
     with page.expect_download() as download:
-        frame.get_by_role("button", name="Download").click()
+        frame.get_by_role("button", name="Download", exact=True).click()
     assert Path(download.value.path()).read_text().splitlines() == ["File,Words,Letters,Minutes", '"story.txt",4,16,1']  # fmt: skip
     frame.get_by_role("button", name="Save in Veil").click()
     page.get_by_role("dialog").get_by_role("button", name="Drop").click()

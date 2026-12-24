@@ -5,7 +5,7 @@
 @layer components {
   main { display: block; padding: var(--space-5) var(--space-6) var(--space-7); }
   .tool > .tool { margin-inline: 0; } /* A ready form as one part of a page. */
-  :root[data-input="gamepad"] main { padding-bottom: calc(var(--bar) + var(--space-5)); }
+  :root[data-hints] main { padding-bottom: calc(var(--bar) + var(--space-5)); }
 
   @media (max-width: 47.99rem) {
     main { padding-inline: var(--space-4); }

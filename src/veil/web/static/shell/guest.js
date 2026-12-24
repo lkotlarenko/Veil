@@ -4,14 +4,14 @@
 // Nothing that comes out of the frame is trusted. ``guest/frame.js`` is the other side.
 
 import { fileField } from '../components/file-picker.js';
-import { downloadJob } from '../components/job-card.js';
+import { download, downloadJob } from '../components/job-card.js';
 import { keepJob } from '../components/keep-job.js';
 import { setupCard } from '../components/programs.js';
 import { shareFile } from '../components/share-file.js';
 import { onAction, setInputKind } from '../input/actions.js';
 import { focusElement, moveFocus } from '../input/focus.js';
 import { frames } from '../input/pointer.js';
-import { api, VeilError } from '../kit/api.js';
+import { api, apiBlob, upload, VeilError } from '../kit/api.js';
 import { saveFile } from '../kit/clipboard.js';
 import { ask, emptyState, openDialog, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
@@ -30,6 +30,7 @@ const OPENING = 'veil.opening';
 const KINDS = ['touch', 'mouse', 'keyboard', 'gamepad'];
 const MOST_COPIED = 1_000_000; // Characters.
 const MOST_SAVED = 100 * 1000 ** 2;
+const MOST_OPENED = 500 * 1000 ** 2; // The browser keeps it in memory, or on its disk.
 /** What a page may hand to other addons. A package or a backup could do more than a file, so people choose those themselves. */
 const SHARED = ['image', 'video', 'audio', 'text', 'book', 'deck', 'subtitle'];
 /** @param {unknown} value */
@@ -135,6 +136,9 @@ export function guestPage(addon, root, shell) {
     return agreed && chosen.length ? (await api(`${base}give`, { refs: chosen.map(file => file.ref) })).files : [];
   }
 
+  /** The values of the settings for the page. It learns whether a service was chosen, but not which one. */
+  const seen = () => Object.fromEntries(Object.entries(addon.values).map(([name, value]) => [name, addon.settings.find(setting => setting.name === name)?.kind === 'service' ? Boolean(value) : value]));
+
   async function changeSettings() {
     let saved = false;
     const dialog = openDialog({ title: `${addon.name} settings`, content: [settingsForm({ settings: addon.settings, values: addon.values, save: async values => {
@@ -144,7 +148,7 @@ export function guestPage(addon, root, shell) {
     } })] });
     dialog.body.classList.add('fill');
     await dialog.closed;
-    return { saved, values: addon.values };
+    return { saved, values: seen() };
   }
 
   /** Ask what to do with a file that the page made. @param {string} name @param {string} kind @param {unknown} content */
@@ -170,12 +174,28 @@ export function guestPage(addon, root, shell) {
   /** Everything that a page may ask for. @type {Record<string, (given: any) => unknown>} */
   const allowed = {
     run: ({ name, data }) => api(`${base}run`, { name, data }),
-    task: async ({ name, data, files, title }) => { const { job } = await api(`${base}task`, { name, data, files, title }); noteJob(job); return { job }; },
+    task: async ({ name, data, files, title, seconds }) => { const { job } = await api(`${base}task`, { name, data, files, title, seconds }); noteJob(job); return { job }; },
     service: ({ service, given }) => api(`${base}ask`, { service, given }),
     'jobs.stop': async ({ id }) => { await api('/api/jobs/cancel', { id: ownJob(id).id }); return {}; },
     'jobs.download': ({ id }) => { const job = ownJob(id); if (job.file) downloadJob(job); },
     'jobs.keep': ({ id }) => { const job = ownJob(id); return trusted(() => keepJob(base, job)); },
     'files.choose': ({ kinds, endings, most }) => trusted(() => chooseFiles(words(kinds), words(endings), Math.max(1, Math.min(100, Number(most) || 1)))),
+    'library.add': async ({ name, content }) => {
+      if (!(content instanceof Blob)) throw new VeilError('Give this file as a Blob.', '');
+      const { ok: _, ...file } = await upload(`${base}library?name=${encodeURIComponent(String(name).slice(0, 150))}`, content, () => {}, new AbortController().signal);
+      return file;
+    },
+    'library.open': async ({ id }) => {
+      const { answer } = await api(`${base}ask`, { service: 'library.about', given: { id: String(id) } });
+      if (answer.size > MOST_OPENED) throw new VeilError(`“${answer.name}” is too large to open as a whole. Read it in parts.`, '');
+      return apiBlob(`${base}library/${answer.id}`);
+    },
+    'library.save': ({ id }) => trusted(async () => {
+      const { answer } = await api(`${base}ask`, { service: 'library.about', given: { id: String(id) } });
+      const agreed = await ask({ title: `Save “${answer.name}”?`, text: `“${addon.name}” keeps this file. Only save it if you expected it.`, confirm: 'Save' });
+      if (agreed) download(`${base}library/${answer.id}`, answer.name);
+      return agreed;
+    }),
     'text.copy': async ({ text }) => {
       // Otherwise an addon could change what somebody has copied, for example the number of an account.
       if (!navigator.userActivation?.isActive) throw new VeilError('Copying needs a press on a button.', '');
@@ -192,7 +212,12 @@ export function guestPage(addon, root, shell) {
     }),
     'file.share': ({ name, kind, content }) => trusted(() => shareMade(String(name).slice(0, 150), String(kind), content)),
     'settings.open': () => trusted(changeSettings),
-    'settings.save': async ({ values }) => { addon.values = (await api('/api/settings', { addon: addon.id, values })).values; return { values: addon.values }; },
+    'settings.save': async ({ values }) => {
+      // Where the files of the owner go is a decision of the owner.
+      if (addon.settings.some(({ kind, name }) => kind === 'service' && Object.hasOwn(Object(values), name))) throw new VeilError('Only you can choose a service, in the settings of the addon.', '');
+      addon.values = (await api('/api/settings', { addon: addon.id, values })).values;
+      return { values: seen() };
+    },
     link: ({ url }) => trusted(() => openLink(String(url))),
     go: ({ path }) => { location.hash = `#/${addon.id}${path ? `/${String(path).slice(0, 500).split('/').map(encodeURIComponent).join('/')}` : ''}`; },
     back: () => shell.back(),
@@ -241,20 +266,23 @@ export function guestPage(addon, root, shell) {
         if (loads > 1) { refuse('Its page tried to leave its place.', path); return; }
         const own = [...jobs.values()].filter(job => job.addon === addon.id);
         // The frame has no origin that could be named here. Only this window can receive the message.
-        frame.contentWindow?.postMessage({ addon: { id: addon.id, name: addon.name, description: addon.description, icon: addon.icon, author: about.author, version: about.version, values: addon.values },
+        frame.contentWindow?.postMessage({ addon: { id: addon.id, name: addon.name, description: addon.description, icon: addon.icon, author: about.author, version: about.version, values: seen(), pad_actions: about.pad_actions },
           entry: about.entry, has_style: about.has_style, path, prefs: chosenPrefs(), ...inputKind(), jobs: own }, '*', [port2]);
       });
     });
     const sayPrefs = () => mention('prefs', chosenPrefs());
     const sayInput = () => mention('input', inputKind());
+    // A browser that froze cannot say goodbye, so whoever can has only left early.
+    const leaving = () => { if (opening.read() === addon.id) opening.clear(); };
     document.addEventListener('veil:prefs', sayPrefs);
     document.addEventListener('veil:input', sayInput);
+    addEventListener('pagehide', leaving);
     /** @type {Map<string, import('../kit/events.js').Job>} */
     const told = new Map(jobs);
     live = { frame, port: port1, stops: [
-      () => frames.delete(frame),
+      () => frames.delete(frame), () => removeEventListener('pagehide', leaving),
       () => document.removeEventListener('veil:prefs', sayPrefs), () => document.removeEventListener('veil:input', sayInput),
-      onNews(`addon:${addon.id}`, () => mention('changed')), onNews('missed', () => mention('changed')),
+      onNews(`addon:${addon.id}`, data => mention('changed', { data })), onNews('missed', () => mention('changed')),
       onNews('jobs', () => {
         const fresh = [...jobs.values()].filter(job => job.addon === addon.id && told.get(job.id) !== job);
         fresh.forEach(job => told.set(job.id, job));

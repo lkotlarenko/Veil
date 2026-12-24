@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Everything that an addon by other people can ask Veil for.
+"""Everything that an addon by other people can ask Veil for. The larger parts are in ``extras.py``.
 
 Its page and its program use the same functions. Each one checks the rights that the owner confirmed, and
 trusts nothing it is given. Errors are texts for people, which the addon may show.
@@ -17,12 +17,13 @@ from collections.abc import Callable, Collection, Mapping
 from typing import Any
 from urllib.parse import urlsplit
 
+from veil.core.community.extras import Extras, Places
 from veil.core.contract import AddonContext
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.jobs import Job
 from veil.core.learning import MAX_CARDS, StudyCard
-from veil.core.manifest import Capabilities
+from veil.core.manifest import Manifest
 from veil.security.outbound import METHODS, OutboundError, page_address
 
 DATA: Migration = (
@@ -106,11 +107,12 @@ def to_text(data: bytes) -> str:
 class Services:
     """Answers the questions of one addon."""
 
-    def __init__(self, addon: str, rights: Capabilities, context: AddonContext, data: Data) -> None:  # fmt: skip
+    def __init__(self, addon: str, manifest: Manifest, context: AddonContext, places: Places,
+                 steps: Callable[[], list[str]]) -> None:  # fmt: skip
         self._addon = addon
-        self._rights = rights
+        self._rights = manifest.capabilities
         self._context = context
-        self._data = data
+        self._data = places.data
         self._places = threading.BoundedSemaphore(REQUESTS)
         self._functions: dict[str, tuple[str, Callable[..., Any]]] = {
             "store.get": ("storage", self._get), "store.set": ("storage", self._set),
@@ -118,6 +120,7 @@ class Services:
             "store.all": ("storage", self._all),
             "fetch": ("network", self._fetch), "cards.keepers": ("study_cards", self._keepers),
             "cards.keep": ("study_cards", self._cards), "files.read": ("input_files", self._read),
+            **Extras(addon, manifest, context, places, steps, self._may_open).functions,
         }  # fmt: skip
 
     def answer(
@@ -128,7 +131,7 @@ class Services:
         if known is None:
             raise Problem("Veil has no such service for addons.")
         right, function = known
-        if not getattr(self._rights, right):
+        if right and not getattr(self._rights, right):
             raise Problem(f"This addon has no permission for “{right}”.", status=403)
         return function(given, files, job)
 

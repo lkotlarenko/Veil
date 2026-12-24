@@ -205,7 +205,8 @@ class AddonRegistry:
             {
                 "id": addon.id, "name": addon.name, "description": addon.description, "icon": addon.icon,
                 "category": addon.category, "has_page": bool(addon.frame) or (addon.ui() / "index.js").is_file(),
-                "frame": addon.frame and {"token": addon.frame.token, "entry": addon.frame.entry, "has_style": addon.frame.has_style, "author": addon.author, "version": addon.version},
+                "frame": addon.frame and {"token": addon.frame.token, "entry": addon.frame.entry, "has_style": addon.frame.has_style, "author": addon.author, "version": addon.version, "pad_actions": list(addon.frame.pad_actions)},
+                "badge": addon.badge,
                 "has_style": (addon.ui() / "style.css").is_file(),
                 "accepts": addon.accepts and {"action": addon.accepts.action, "actions": dict(addon.accepts.actions), "kinds": addon.accepts.kinds, "endings": addon.accepts.endings},
                 "links": _links_of(addon),

@@ -20,6 +20,7 @@ import { createHost } from './host.js';
 import { ensureSession } from './login.js';
 import { followMoves, takeAlong } from './moving.js';
 import { settingsPage } from './settings.js';
+import { watchSigns } from './sign.js';
 import { refreshTheme } from './themes.js';
 import { updateNotice } from './upkeep.js';
 
@@ -276,6 +277,7 @@ async function start() {
   followMoves();
   const refresh = () => { api('/api/addons').then(useAddons).catch(() => {}); };
   onNews('addons', refresh);
+  watchSigns(() => list.addons);
   onNews('missed', refresh);
   const recolour = () => { refreshTheme().catch(() => {}); };
   onNews('themes', recolour);

@@ -44,8 +44,11 @@ export async function stopJob(job) {
 }
 
 /** @param {Job} job */
-export function downloadJob(job) {
-  const link = h('a', { href: `/api/jobs/${job.id}/file`, download: job.file });
+export function downloadJob(job) { download(`/api/jobs/${job.id}/file`, job.file); }
+
+/** Let the browser save a file of Veil. @param {string} address @param {string} name */
+export function download(address, name) {
+  const link = h('a', { href: address, download: name });
   document.body.append(link);
   link.click();
   link.remove();

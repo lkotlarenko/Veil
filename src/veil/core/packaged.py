@@ -12,6 +12,7 @@ RUN = "--run-part"
 # Files of Veil that are started as their own process and never imported by it.
 PARTS = (
     "veil.core.backup.copy_worker",
+    "veil.core.community.sql_worker",
     "veil.core.media.picture_worker",
     "veil.addons.editor.edit_worker",
     "veil.addons.cards.reader",

@@ -31,6 +31,7 @@ my-addon/
   ui/index.js       its page
   ui/style.css      optional styles of the page
   backend.js        optional program for work that a page cannot do
+  database/1.sql    optional tables of its own database
 ```
 
 An addon by somebody else never runs inside Veil:
@@ -43,8 +44,13 @@ An addon by somebody else never runs inside Veil:
 Everything else is a question to Veil, and Veil checks it against the permissions that the owner has seen and
 confirmed. So you never have to protect Veil from your addon, and you can concentrate on what it does.
 
-The complete example in [`example-addon`](example-addon) counts words. It has a page, a program, a task with
-progress, a setting, files and saved values. The tests of Veil install it and use it.
+The complete example in [`example-addon`](example-addon) counts words. It has a page, a program, a task with live progress, a
+setting, a database, files that other addons can use, a sign in the bar, a widget for the homepage and buttons for a gamepad. The
+tests of Veil install it and use all of that, so you can copy from it.
+
+An addon can do what the addons of Veil can do: keep thousands of entries and large files, work in the background, convert videos, take
+files from other addons and offer its own, use a service in the cloud, and show news outside of its page. It asks Veil for each of these,
+and Veil checks every question.
 
 ## Your first addon
 
@@ -85,10 +91,13 @@ Change something, pack it again and install the file again. The same version may
   "homepage": "https://github.com/your-name/word-count",
   "category": "words",
   "icon": "case-sensitive",
-  "permissions": { "input_files": true, "storage": true, "network": ["api.example.org"] },
+  "permissions": { "input_files": true, "database": true, "library": true, "offer_files": ["text"], "badge": true, "network": ["api.example.org"] },
   "entry_frontend": "ui/index.js",
   "entry_backend": "backend.js",
+  "migrations": ["database/1.sql"],
   "accepts": { "action": "Count words", "kinds": ["text"] },
+  "widgets": [{ "id": "total", "name": "Words counted" }],
+  "gamepad_actions": [{ "name": "count", "label": "Count", "button": "west" }],
   "settings_schema": [
     { "name": "speed", "kind": "number", "label": "Words per minute", "minimum": 50, "maximum": 1000, "default": 230 }
   ]
@@ -111,6 +120,9 @@ Change something, pack it again and install the file again. The same version may
 | `entry_frontend` | no | The page. It has to lie in a folder of its own. Usually `ui/index.js` |
 | `entry_backend` | no | The program, outside the folder of the page. Leave it out if you need none |
 | `accepts` | no | Lets other addons hand files to yours: `action` is what the button says, `kinds` are [kinds of files](#files). `endings` can limit them, such as `[".pdf"]`, since Veil 1.1.0. `actions` has another text for some of the kinds, such as `{ "image": "Put on a card" }`, since Veil 1.2.0. Needs `input_files` |
+| `migrations` | with `database` | The files with SQL that make the tables, in their order. See [A database of its own](#a-database-of-its-own) |
+| `widgets` | no | Up to 5 short summaries for the homepage: `id` and `name`. People switch them on if they like. See [Outside of your page](#outside-of-your-page) |
+| `gamepad_actions` | no | What the buttons `west`, `north`, `l2` and `r2` do on your page: `name`, `label` and `button`. See [Touch, mouse, keyboard and gamepad](#touch-mouse-keyboard-and-gamepad) |
 | `settings_schema` | no | See [Settings](#settings) |
 
 Every other field is refused, so a typing mistake never stays unnoticed. All texts are plain text without line breaks. The whole file has up to 64 KB.
@@ -139,7 +151,7 @@ export default function start(host) {
   `host.go('some/place')`. The way back works by itself: every place is a step in the history. It must end within 10 seconds.
 - `receive(files)` is only needed with `accepts`. It gets files that the user sent from another addon.
 - The page exists only while somebody looks at it. When the user leaves, the frame is removed, and with it everything in memory.
-  Keep what matters with `host.store` or in the address. So an addon does nothing in the background.
+  Keep what matters with `host.store`, in the database or in the address. Only tasks go on in the background.
 - You can split the page into several modules in the folder `ui`, and import them with relative paths.
 - Inline scripts, `eval`, `style="…"` in HTML and anything from another website are blocked by the browser. Bring what you need along.
 
@@ -229,21 +241,21 @@ The bar above your page belongs to Veil. It names you and says that the addon is
 | Function | What it does |
 |---|---|
 | `run(name, data)` | Calls a function of `routes` and resolves to what it returns |
-| `startTask(name, { data, files, title })` | Starts a function of `tasks` and resolves to a job |
+| `startTask(name, { data, files, title, seconds })` | Starts a function of `tasks` and resolves to a job. `seconds` is how long it may take: from 10 to 21,600, usually an hour |
 | `watchJob(job, changed)` | Calls `changed(job)` with every news. Returns a function that ends it |
 | `runningJob()` | The own job that is not finished, for example after the page was opened again |
 | `jobCard(job, finished)`, `jobProblem(job, { label, run })` | The card with progress and a button to stop, and what it says if a job failed |
 | `downloadJob(job)` | Lets the user download the file that a task made |
 | `keepJob(job)` | Lets the user put that file into another addon, such as the Gallery |
-| `onChange(handler)` | Hears that the program called `veil.tellPages()`, perhaps because of another device |
+| `onChange(handler)` | Hears that the program called `veil.tellPages(data)`, perhaps because of another device. `handler` gets that `data` |
 | `live(load, draw)` | Loads something and draws it, now with `reload()` and whenever the program says that something changed. A late answer never replaces a newer one. Returns `{ reload, value, set }` |
 | `taskPage({ kinds, action, task, options, describe })` | A whole form for an addon that makes one file from others. Returns `{ element, show, receive }`. The example uses it |
 
 A job has `id`, `title`, `state` (`queued`, `running`, `succeeded`, `failed` or `cancelled`), `done`, `total`, `current`, `file`,
 `size`, `error` and `result`. The answer of your task is `job.result.answer`.
 
-`host.store`, `host.fetch`, `host.cards`, `host.chooseFiles` and `host.readFile` are described under
-[Services and permissions](#services-and-permissions) and [Files](#files).
+`host.store`, `host.fetch`, `host.cards`, `host.db`, `host.library`, `host.service`, `host.badge`, `host.widget`, `host.chooseFiles` and
+`host.readFile` are described under [Services and permissions](#services-and-permissions) and [Files](#files).
 
 ## Look: tokens and classes
 
@@ -295,7 +307,16 @@ it, **B** goes back, and a text field opens the on-screen keyboard. Follow four 
 3. Every action has a visible button. Holding, right-clicking and gamepad buttons are shortcuts.
 4. Do not remove the focus ring.
 
-For shortcuts, and for things such as a canvas, listen to actions instead of keys:
+**Your own buttons.** The easiest way to a shortcut is `gamepad_actions` in the description. Then say what happens:
+
+```js
+host.onGamepad('count', countNow);  // "gamepad_actions": [{ "name": "count", "label": "Count", "button": "west" }]
+```
+
+This works wherever the focus is on your page, and Veil names the button at the bottom of the screen. People can give buttons other
+places in the settings of Veil, and your page never notices. The buttons are `west`, `north`, `l2` and `r2`. All others belong to Veil.
+
+For parts of a page that need more, and for things such as a canvas, listen to actions instead of keys:
 
 ```js
 host.onAction(area, ({ action, x, y }) => {
@@ -317,13 +338,16 @@ Each entry of `settings_schema` appears in the settings of Veil by itself. Up to
 | Field | Meaning |
 |---|---|
 | `name` | Small letters, digits and `_` |
-| `kind` | `switch`, `number`, `text`, `choice` or `secret` |
+| `kind` | `switch`, `number`, `text`, `choice`, `secret` or `service` |
 | `label`, `help` | What people read. `help` is optional |
 | `default` | The value at the beginning. Not for `secret` |
 | `minimum`, `maximum`, `presets`, `unit` | Only for `number`. Whole numbers |
 | `choices` | Only for `choice`: a list of texts |
 
 A `secret`, such as an API key, is stored encrypted. The page only learns whether there is one. The program gets its value.
+
+A `service` lets the owner choose one of their storage services. It needs the permission `services`, and there can only be one. Neither
+the page nor the program learns which service it is, and only the owner can change it.
 
 ## The program
 
@@ -364,7 +388,19 @@ export default {
 - `console.log` writes nothing that anybody sees.
 - Deno is a small free program. If it is missing, Veil offers to set it up with one click before your page opens.
 
-`veil` has `settings`, `files`, `store`, `cards`, `fetch`, `tellPages`, and in tasks `progress` and `write`.
+`veil` has `settings`, `sdk` and `has`, everything under [Services and permissions](#services-and-permissions), and:
+
+| Function | What it does |
+|---|---|
+| `veil.files.list()`, `veil.files.read(ref, start, length)` | The files that the user handed over |
+| `veil.tellPages(data)` | Lets every open page hear `host.onChange`, on all devices. `data` is optional and has up to 4,000 letters |
+| `veil.progress({ done, total, part, text })` | Only in tasks: how far it is. The page and the list of tasks show it at once |
+| `veil.write(name, data)` | Only in tasks: writes to the file that the user gets in the end |
+| `veil.needSpace(bytes)` | Only in tasks: stops early if the disk has no room for so much. 1 GB always stays free |
+
+**Long work.** A task may take an hour, or up to six if the page asks for it with `seconds`. It has to give a sign at least every 5 minutes,
+and `veil.progress` is one. Whoever stops it, closes Veil or runs out of time leaves nothing half-finished behind: files that a task began and did
+not finish are removed.
 
 ## Services and permissions
 
@@ -377,6 +413,16 @@ marked as new. Ask only for what you need: fewer permissions mean more trust.
 | `"network": ["api.example.org"]` | Requests to these servers | `host.fetch` | `veil.fetch` |
 | `"input_files": true` | Reading files that the user hands over | `host.chooseFiles`, `host.fileField`, `host.readFile` | `veil.files` |
 | `"study_cards": true` | Giving flash cards to an addon that keeps them | `host.cards` | `veil.cards` |
+| `"database": true` | A database of its own, see [below](#a-database-of-its-own) | `host.db` | `veil.db` |
+| `"library": true` | Files of its own, see [below](#files-of-its-own) | `host.library` | `veil.library` |
+| `"offer_files": ["image"]` | Other addons can use its files of these kinds. Needs `library` | – | – |
+| `"keep_files": true` | People can put files from other addons into its library. Needs `library` | `host.onChange` | – |
+| `"services": true` | One folder at a storage service of the owner, see [below](#a-folder-in-the-cloud) | `host.service` | `veil.service` |
+| `"programs": ["ffmpeg"]` | Converting videos, sound and pictures, see [below](#ffmpeg). Needs a program | – | `veil.ffmpeg` |
+| `"badge": true` | A short sign next to its name, see [below](#outside-of-your-page) | `host.badge` | `veil.badge` |
+
+Veil says next to each of them how much trust it needs: **Low risk**, **Some risk** or **High risk**. The dialog before the installation
+shows it, and later the details of the addon in the settings.
 
 **Values.** `store.get(key)`, `store.set(key, value)`, `store.delete(key)`, `store.keys(start)`, and `store.all(start)` for many values at once, as an
 object with their names. `start` limits both to names that begin with it. A value is anything that JSON
@@ -394,6 +440,100 @@ image.src = URL.createObjectURL(new Blob([bytes], { type: headers['content-type'
 
 **Cards.** `cards.keepers()` lists the addons that keep cards, and `cards.keep(keeper, deck, cards)` hands them over. A card has a `key` of its
 own, `front`, `back` and optionally `tags`. Giving the same key again updates the card, unless the user changed it.
+
+### A database of its own
+
+`store` is enough for a few values. For lists that people search and sort, an addon can have a whole SQLite database. The files in
+`migrations` make its tables:
+
+```sql
+CREATE TABLE notes (id INTEGER PRIMARY KEY, text TEXT NOT NULL, stars INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX notes_by_text ON notes (text);
+```
+
+Never change a file that you published. A later version adds another one, such as `ALTER TABLE notes ADD COLUMN …;`. Before an update is
+installed, Veil tries the new files with a copy of the real entries. If one fails, the old version stays, and nothing is lost.
+
+| Function of `host.db` and `veil.db` | Returns |
+|---|---|
+| `db.all(sql, values)` | All rows as objects |
+| `db.get(sql, values)` | The first row, or `null` |
+| `db.run(sql, values)` | `{ changes, lastId }` |
+| `db.batch([[sql, values], …])` | The same for several statements. They happen completely or not at all |
+
+```js
+const found = await host.db.all('SELECT * FROM notes WHERE text LIKE ? ORDER BY id DESC LIMIT 50', [`%${word}%`]);
+```
+
+Always give values for the question marks instead of putting them into the text. A value is a text, a number, `null` or a `Uint8Array`.
+Reading, changing, tables, indexes, views and triggers all work. What leads out of the one file is refused: `ATTACH`, `VACUUM INTO`,
+extensions, virtual tables and nearly every `PRAGMA`.
+
+### Files of its own
+
+The library keeps files of any size on the computer, without loading them into the memory. It takes the same [kinds of files](#files) that
+Veil knows, but no web pages and no programs.
+
+| Function | Page | Program |
+|---|---|---|
+| `library.list({ search, kinds, start, limit })` | yes | yes. Returns `{ files, total, size }` |
+| `library.about(id)` | yes | yes. A file has `id`, `name`, `kind`, `size` and `created` |
+| `library.read(id, start, length)` | the bytes | an object with `bytes` |
+| `library.add(name, data)` | a text, a `Blob` or bytes. Goes straight to the disk | a text or bytes |
+| `library.keep(file, name)` | a file that the user handed over | give it the `ref` of the file |
+| `library.rename(id, name)`, `library.remove(id)` | yes. The ending stays | yes |
+| `library.open(id)` | the whole file as a `Blob`, up to 500 MB, for `URL.createObjectURL` | – |
+| `library.save(id)` | lets the user download it, after a question | – |
+| `library.create(name)` | – | begins a large file. Returns `{ write, finish }`, and it only counts after `finish()` |
+| `library.fetch(url, name)` | – | only in tasks: loads a file from a server of your `network` list straight to the disk |
+
+With `offer_files`, people find these files wherever Veil lets them choose one, next to those of the Gallery and Drop. No program of
+yours runs for that, and nothing goes anywhere by itself. With `keep_files`, your addon appears under **Save in Veil** and
+**Send to**. Your open page then hears `host.onChange` with `{ kept: id }`.
+
+### A folder in the cloud
+
+If the owner connected a storage service, your addon can keep files there. Add one setting of the kind `service`, and the owner chooses.
+
+| Function | What it does |
+|---|---|
+| `service.about()` | `{ ready, name }`: whether a service was chosen, and what the owner calls it |
+| `service.list()` | The files in your folder: `name`, `size` and `changed` |
+| `service.read(name, start, length)` | A part of a file, up to 8 MB |
+| `service.remove(name)` | Deletes a file there |
+| `veil.service.send(file, name)` | Sends `{ id }` of your library or `{ ref }` of a handed-over file |
+| `veil.service.bring(name, as)` | Only in tasks: brings a file into your library |
+
+Your addon only reaches its folder `veil-addon-<id>` there. It never learns the address, the keys or the names of other files.
+
+### FFmpeg
+
+With `"programs": ["ffmpeg"]`, Veil offers people to set FFmpeg up with one click. Your program then says what it wants, and Veil starts it:
+
+```js
+const info = await veil.ffmpeg.about({ id });       // { duration, size, tags, video, audio }
+const made = await veil.ffmpeg.run({                // Only in tasks. Progress shows by itself.
+  inputs: [{ id, start: 5, length: 30 }],           // Files of your library, or { ref } of handed-over ones.
+  options: ['-vf', 'scale=1280:-2,fps=30', '-c:v', 'libx264', '-crf', '23', '-c:a', 'copy'],
+  name: 'short.mp4', library: true,                 // Without library, it is the file that the user gets.
+});
+```
+
+`options` are those of FFmpeg, but only the usual ones for formats, quality, streams and pictures. Filters that open files, write files or
+talk with the internet are refused, and so is every path. [`checked.py`](../src/veil/core/media/checked.py) has the whole list. There
+is no way to start another program.
+
+### Outside of your page
+
+`badge('3')` shows up to 4 letters next to the name of your addon, on all devices and at once. `badge('')` removes them. Use it for news, and
+remove it when somebody looks. `widget(name, { value, text, path, part })` says what a widget of your description shows on the homepage:
+`value` is large, `text` small, `path` the place in your addon that opens, and `part` a bar from 0 to 1. `null` empties it. Veil remembers both, so nothing
+of your addon runs while people look at the homepage. `host.badge` and `host.widget` do the same as `veil.badge` and `veil.widget`.
+
+### What happens to it
+
+What your addon keeps belongs to the owner. The lists and files can go into a backup, and come back from one. When people uninstall your addon,
+they choose whether its data stays. If it stays, only the same addon from the same repository gets it back.
 
 ## Files
 
@@ -414,10 +554,13 @@ the size of all files. Read large files in parts.
 |---|---|
 | Package | 20 MB, 500 files, 40 MB unpacked |
 | Values | 1000 with 256 KB each, 5 MB together |
+| Database | 500 MB. Each question: 1000 statements, 10 seconds, 10,000 rows, 16 MB |
+| Files in the library | 20,000 files, 4 GB each, 10 GB together. 8 unfinished ones at a time |
+| Service | What the service allows. A page and `routes` move up to 32 MB at once, tasks any size |
 | Requests | 4 at a time, 30 seconds, 1 MB to send and 10 MB to receive each |
 | Reading a file | 8 MB at once. 500 handed-over files are remembered |
 | `routes` | 30 seconds without a question to Veil, 60 seconds together. The answer has up to 8 MB |
-| `tasks` | 5 minutes without news. The file has up to 2 GB. 1 GB of the disk always stays free |
+| `tasks` | 5 minutes without news, 1 hour together or up to 6 if you ask for it. The file has up to 2 GB. 1 GB of the disk always stays free |
 | Programs | 4 at a time for all addons, 256 MB of memory for values each |
 | Cards | 1000 at once |
 | Page | 10 seconds to open and to react. 32 questions at a time |
@@ -511,7 +654,7 @@ with Veil, so they run inside of it, are written in Python and can do more. Thei
 |---|---|
 | `permissions.folders` | Settings of the kind `folders`, whose folders the addon may use |
 | `permissions.shared_folders` | New files in folders that another addon shares |
-| `permissions.programs` | Other programs that it starts, such as `ffmpeg` |
+| `permissions.programs` | Any program that Veil can set up |
 | `provides.files` | Kinds of files that it offers to other addons |
 | `provides.keeps_files`, `provides.keeps_cards` | It takes files or cards from others |
 | `accepts_links` | It takes the address of a web page from others: `action` is what the button says, and `needs` a switch in its settings that must be on |
@@ -520,6 +663,8 @@ An addon by somebody else cannot use these fields. How such an addon is built is
 [ARCHITECTURE.md](../ARCHITECTURE.md#how-to-add-an-addon). If you miss something in the SDK, open an issue. New services are better than exceptions.
 
 ## Versions of the SDK
+
+Everything that worked with SDK 1.0 still works the same way. New permissions and fields are additions, and an older Veil says that it does not know them.
 
 `sdk_version` only goes up when something that this page describes stops working. New functions, fields and icons can come with any version
 of Veil. `host.sdk` and `veil.sdk` say which ones there are, and `host.has(name)` and `veil.has(name)` whether a certain one is there. Then
@@ -534,3 +679,4 @@ if (host.has('shareFile')) actions.append(button({ label: 'Share', onClick: shar
 | 1.0 | Veil 0.23.0 | The first version |
 | 1.1 | Veil 1.1.0 | `shareFile`, `store.all`, `has`, `sdk`, `live`, `createOrder`, `moveItem`, `markdown`, `setCheck`, `plainText`, `linked`, `webAddress`, `copyText`, `saveFile`, `endings` of files |
 | 1.2 | Veil 1.2.0 | `actions` of files, `top` of `markdown`, `picturesIn`, the icons `fingerprint-pattern`, `hash`, `layout-grid`, `list-ordered`, `regex` and `table` |
+| 1.3 | Veil 1.3.0 | `db`, `library`, `service`, `ffmpeg`, `badge`, `widget`, `onGamepad`, `needSpace`, `seconds` of tasks, `data` of `tellPages`, the fields `migrations`, `widgets` and `gamepad_actions`, settings of the kind `service`, the levels of risk, and many icons |

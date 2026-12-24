@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -30,17 +30,26 @@ OWN_ROWS: Mapping[str, str] = {
 PRIVATE_SECRETS = ("tls/",)  # Private keys never leave the computer, not even encrypted.
 
 
+# What addons by other people keep. They are not known when Veil starts, so all of them share these.
+OTHERS, OTHERS_NAME = "community", "Addons by other people"
+OTHERS_FILES = (
+    OwnFiles("databases", "Their lists", "databases"),
+    OwnFiles("files", "Their files", "files", tables=("community_files",)),
+)
+
+
 @dataclass(frozen=True)
 class Files:
     """The files of one kind that one addon keeps."""
 
-    addon: type[Addon]
+    owner: str
+    owner_name: str
     own: OwnFiles
     folder: Path
 
     @property
     def id(self) -> str:
-        return f"{self.addon.id}/{self.own.name}"
+        return f"{self.owner}/{self.own.name}"
 
     def walk(self) -> Iterator[tuple[str, Path, int]]:
         """Return all files with their names in a backup and their sizes."""
@@ -55,7 +64,7 @@ class Files:
                 if (
                     entry.is_symlink()
                     or entry.name.startswith(".")
-                    or entry.name.endswith((".part", ".new", ".tmp"))
+                    or entry.name.endswith((".part", ".new", ".tmp", "-journal"))
                 ):
                     continue
                 if entry.is_file():
@@ -76,11 +85,15 @@ class Contents:
     def __init__(self, addons: Sequence[type[Addon]], data: Path, storage: Path) -> None:
         self._addons = addons
         self._place = storage.relative_to(data)
+        kept = [(addon.id, addon.name, own) for addon in addons for own in addon.own_files]
+        kept += [(OTHERS, OTHERS_NAME, own) for own in OTHERS_FILES]
         self.files = {
             found.id: found
-            for addon in addons for own in addon.own_files
-            for found in [Files(addon, own, storage / addon.id / own.folder)]
-        }  # fmt: skip
+            for owner, name, own in kept
+            for found in [Files(owner, name, own, storage / owner / own.folder)]
+        }
+        # Files that change while they are copied need somebody who takes a whole copy: from where, and to where.
+        self.copiers: dict[str, Callable[[Path, Path], None]] = {}
 
     def check(self, chosen: Any) -> list[str]:
         if not isinstance(chosen, list) or not all(
@@ -106,7 +119,7 @@ class Contents:
 
     def groups(self, brought: Collection[str]) -> list[Group]:
         return [
-            Group(name, (self._place / files.addon.id / files.own.folder).as_posix(), not files.own.folder, name not in brought)
+            Group(name, (self._place / files.owner / files.own.folder).as_posix(), not files.own.folder, name not in brought)
             for name, files in self.files.items()
         ]  # fmt: skip
 
@@ -115,7 +128,7 @@ class Contents:
         for name, files in self.files.items():
             count, size = files.measure()
             found.append(
-                {"id": name, "addon": files.addon.name, "label": files.own.label, "large": files.own.large,
+                {"id": name, "addon": files.owner_name, "label": files.own.label, "large": files.own.large,
                  "count": count, "size": size}
             )  # fmt: skip
         return {"database": database, "files": found}

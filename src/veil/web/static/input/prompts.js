@@ -48,6 +48,8 @@ function update() {
   const name = root.pointer === 'on' ? 'pointer' : area instanceof HTMLElement ? area.dataset.prompts : document.activeElement?.closest('dialog') ? 'dialog' : 'page';
   fill(bar, (SETS[name || 'page'] || SETS.page).map(([places, label]) => h('span', { class: 'prompt' }, places.map(place => glyph(placeNow(place, settings), family)), label)));
   if (!bar.matches(':popover-open')) bar.showPopover();
+  // From now on there is always room for it. If that came and went, the page would jump under a finger that just touches it.
+  root.hints = 'seen';
 }
 
 export function startPrompts() {

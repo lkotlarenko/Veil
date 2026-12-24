@@ -268,9 +268,9 @@ class Application:
             self.services = services.Services(
                 self.database, self.secrets, ServiceClient(outbound, self._is_veil)
             )
+            contents = Contents(addons, folders.data, folders.files)
             self.backups = backup.Backups(
-                self.database, self.secrets, self.jobs, self.services, self.events,
-                Contents(addons, folders.data, folders.files), steps, self.swap,
+                self.database, self.secrets, self.jobs, self.services, self.events, contents, steps, self.swap,
             )  # fmt: skip
             self.updates = Updates(versions, outbound, self.jobs, self.changed, keys=keys)
             self.addons = AddonRegistry(
@@ -280,8 +280,16 @@ class Application:
             self.navigation = Navigation(self.database, self.addons.known)
             self.home = Home(self.database, self.addons, folders.data, self.jobs.active)
             self.community = community.Community(
-                self.database, self.secrets, self.jobs, outbound, self.addons, folders.addons, addons
+                self.database,
+                self.secrets,
+                self.jobs,
+                outbound,
+                self.addons,
+                folders.addons,
+                folders.files,
+                addons,
             )
+            contents.copiers["community/databases"] = self.community.places.databases.copy_file
             self.community.load()
             self.subtitles = Subtitles(self.addons.inputs)
             self.notes = before.import_into(self)
@@ -462,4 +470,5 @@ class Application:
         self.updates.close()
         self.jobs.close()
         self.addons.close()
+        self.community.close()
         self.database.close()

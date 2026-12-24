@@ -48,7 +48,11 @@ HINTS = (
     (r"(?<![.\w])(?:alert|confirm|prompt)\s*\(", "the usual dialogs of browsers are blocked, use toast, ask or askText"),
     (r"(?<![.\w])fetch\s*\(", "a request needs host.fetch or veil.fetch"),
 )  # fmt: skip
-USES = {"storage": r"\bstore\b", "network": r"\bfetch\b", "study_cards": r"\bcards\b"}
+USES = {
+    "storage": r"\bstore\b", "network": r"\bfetch\b", "study_cards": r"\bcards\b", "database": r"\bdb\b", "library": r"\blibrary\b",
+    "services": r"\bservice\b", "badge": r"\bbadge\b",
+}  # fmt: skip
+ICONS = ROOT / "src" / "veil" / "web" / "static" / "kit" / "icons.js"
 PAGE = """// The page of the addon. ``host`` is its only connection to Veil.
 
 export default function start(host) {
@@ -105,6 +109,12 @@ def hints(folder: Path, manifest: Manifest) -> list[str]:
             if match := re.search(pattern, text):
                 line = text.count("\n", 0, match.start()) + 1
                 found.append(f"{path.relative_to(folder).as_posix()}, line {line}: {advice}.")
+    known = set(re.findall(r'^  "([a-z0-9-]+)":', ICONS.read_text(encoding="utf-8"), re.MULTILINE))
+    named = {manifest.icon, *re.findall(r"\bicon(?::\s*|\()['\"]([a-z0-9-]+)['\"]", everything)}
+    for name in sorted(named - known):
+        found.append(
+            f"Veil has no icon “{name}”, so it shows a plain one. The names are in src/veil/web/static/kit/icons.js."
+        )
     for right, pattern in USES.items():
         asked, used = bool(getattr(manifest.capabilities, right)), bool(re.search(pattern, everything))
         if asked and not used:

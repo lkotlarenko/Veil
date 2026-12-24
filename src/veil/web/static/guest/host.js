@@ -5,6 +5,7 @@
 // docs/ADDON_SDK.md describes all of it.
 
 import { hostKit } from '../components/host-kit.js';
+import { onAction } from '../input/actions.js';
 import { definePrompts } from '../input/prompts.js';
 import { toast } from '../kit/dialog.js';
 import { explain } from '../kit/dom.js';
@@ -15,7 +16,9 @@ import { taskPage } from './task-page.js';
 
 /**
  * @typedef {{ id: string, name: string, description: string, icon: string, version: string, author: string,
- *   values: Record<string, any> }} GuestInfo
+ *   values: Record<string, any>, pad_actions: { name: string, label: string, button: string }[] }} GuestInfo
+ * @typedef {{ id: string, name: string, kind: string, size: number, created: number }} OwnFile a file of its library
+ * @typedef {{ rows: Record<string, any>[], changes: number, lastId: number }} SqlAnswer
  * @typedef {{ ref: string, name: string, kind: string, size: number }} GivenFile
  * @typedef {(name: string, given?: Record<string, unknown>) => Promise<any>} Ask
  * @typedef {ReturnType<typeof createGuestHost>} GuestHost
@@ -34,25 +37,37 @@ export function toText(data) {
   return btoa(text);
 }
 
+/** Bytes travel as text on their way to the database. @param {unknown} value */
+const intoSql = value => (value instanceof Uint8Array ? { $bytes: toText(value) } : value);
+/** @param {Record<string, any>} row @returns {Record<string, any>} */
+const fromSql = row => Object.fromEntries(Object.entries(row).map(([name, value]) => [name, value && typeof value === 'object' ? toBytes(value.$bytes) : value]));
+/** The action that a button usually causes. Whoever moved it to another button finds it there. @type {Record<string, string>} */
+const PAD_ACTIONS = { west: 'extra', north: 'search', l2: 'zoomOut', r2: 'zoomIn' };
+
 /** @param {GuestInfo} addon @param {HTMLElement} root where the page draws itself @param {Ask} ask */
 export function createGuestHost(addon, root, ask) {
   let prompts = 0;
   /** @param {string} name @param {Record<string, unknown>} [given] */
   const service = async (name, given = {}) => (await ask('service', { service: name, given })).answer;
+  /** @type {Record<string, () => void>} */
+  const buttons = {};
+  /** Several statements, completely or not at all. @param {[string, unknown[]?][]} statements @returns {Promise<SqlAnswer[]>} */
+  const batch = async statements => (await service('db.run', { statements: statements.map(([sql, values = []]) => [sql, values.map(intoSql)]) }))
+    .map((/** @type {any} */ found) => ({ rows: found.rows.map(fromSql), changes: found.changes, lastId: found.last_id }));
   const host = {
     ...kit,
     addon, root,
     /** The version of the SDK. It grows with what Veil offers. The same as ``SDK`` in core/manifest.py. */
-    sdk: '1.2',
+    sdk: '1.3',
     /** Whether this Veil offers something, such as ``shareFile`` or ``store.all``. @param {string} name @returns {boolean} */
     has: name => Boolean(String(name).split('.').reduce((/** @type {any} */ at, key) => (at && Object.hasOwn(at, key) ? at[key] : null), host)),
 
     // --- The program of the addon ---
     /** Call a function of ``routes`` in the backend. @param {string} name @param {unknown} [data] @returns {Promise<any>} */
     run: async (name, data = null) => (await ask('run', { name, data })).result,
-    /** Start a function of ``tasks`` in the backend, for work that takes longer. @param {string} name @param {{ data?: unknown, files?: GivenFile[], title?: string }} [options] @returns {Promise<import('../kit/events.js').Job>} */
-    startTask: async (name, { data = null, files = [], title = '' } = {}) => {
-      const { job } = await ask('task', { name, data, files: files.map(file => file.ref), title });
+    /** Start a function of ``tasks`` in the backend, for work that takes longer. @param {string} name @param {{ data?: unknown, files?: GivenFile[], title?: string, seconds?: number }} [options] ``seconds`` is how long it may take, usually an hour @returns {Promise<import('../kit/events.js').Job>} */
+    startTask: async (name, { data = null, files = [], title = '', seconds } = {}) => {
+      const { job } = await ask('task', { name, data, files: files.map(file => file.ref), title, seconds });
       noteJob(job);
       return job;
     },
@@ -64,7 +79,7 @@ export function createGuestHost(addon, root, ask) {
     downloadJob: job => ask('jobs.download', { id: job.id }),
     /** Let the user put the file that a task made into another addon, such as the Gallery. @param {{ id: string }} job @returns {Promise<boolean>} whether that was done */
     keepJob: job => ask('jobs.keep', { id: job.id }),
-    /** Learn that the backend called ``veil.tellPages()``, perhaps because of another device. @param {() => void} handler */
+    /** Learn that the backend called ``veil.tellPages()``, perhaps because of another device. @param {(data?: any) => void} handler gets the message, if there is one */
     onChange: handler => { onNews('changed', handler); },
 
     // --- Services. The manifest must ask for them. ---
@@ -86,6 +101,54 @@ export function createGuestHost(addon, root, ask) {
       /** @param {string} keeper @param {string} deck @param {{ key: string, front: string, back: string, tags?: string[] }[]} cards @returns {Promise<{ added: number, changed: number, same: number, own: number }>} */
       keep: (keeper, deck, cards) => service('cards.keep', { keeper, deck, cards }),
     },
+    /** Its own SQLite database. The files in ``migrations`` of the description make the tables. */
+    db: {
+      /** All rows. @param {string} sql @param {unknown[]} [values] for the question marks in ``sql`` @returns {Promise<Record<string, any>[]>} */
+      all: async (sql, values) => (await batch([[sql, values]]))[0].rows,
+      /** The first row, or null. @param {string} sql @param {unknown[]} [values] @returns {Promise<Record<string, any> | null>} */
+      get: async (sql, values) => (await batch([[sql, values]]))[0].rows[0] ?? null,
+      /** Change something. @param {string} sql @param {unknown[]} [values] @returns {Promise<{ changes: number, lastId: number }>} */
+      run: async (sql, values) => { const [{ changes, lastId }] = await batch([[sql, values]]); return { changes, lastId }; },
+      batch,
+    },
+    /** Files that the addon keeps. */
+    library: {
+      /** @param {{ search?: string, kinds?: string[], start?: number, limit?: number }} [options] @returns {Promise<{ files: OwnFile[], total: number, size: number }>} */
+      list: options => service('library.list', { ...options }),
+      /** @param {string} id @returns {Promise<OwnFile>} */
+      about: id => service('library.about', { id }),
+      /** Read a part, up to 8 MB. @param {string} id @param {number} [start] @param {number} [length] @returns {Promise<Uint8Array>} */
+      read: async (id, start = 0, length) => toBytes((await service('library.read', { id, start, length })).body),
+      /** Put a file in. It goes straight to the disk of the computer with Veil. @param {string} name @param {string | Blob | Uint8Array<ArrayBuffer>} data @returns {Promise<OwnFile>} */
+      add: (name, data) => ask('library.add', { name, content: data instanceof Blob ? data : new Blob([data]) }),
+      /** The whole file, up to 500 MB, for pictures, sounds and videos: ``URL.createObjectURL(await host.library.open(id))``. @param {string} id @returns {Promise<Blob>} */
+      open: id => ask('library.open', { id }),
+      /** Let the user download a file. @param {string} id @returns {Promise<boolean>} whether they agreed */
+      save: id => ask('library.save', { id }),
+      /** Keep a copy of a file that the user handed over. Large ones need a task. @param {GivenFile} file @param {string} [name] @returns {Promise<OwnFile>} */
+      keep: (file, name) => service('library.keep', { ref: file.ref, name }),
+      /** @param {string} id @param {string} name @returns {Promise<OwnFile>} */
+      rename: (id, name) => service('library.rename', { id, name }),
+      /** @param {string} id @returns {Promise<void>} */
+      remove: id => service('library.remove', { id }),
+    },
+    /** One folder at a service that the owner chose in the settings of the addon. Sending and bringing large files is for tasks. */
+    service: {
+      /** Whether a service was chosen, and its name. @returns {Promise<{ ready: boolean, name: string }>} */
+      about: () => service('service.about'),
+      /** @returns {Promise<{ name: string, size: number, changed: number }[]>} */
+      list: () => service('service.list'),
+      /** @param {string} name @param {number} [start] @param {number} [length] @returns {Promise<Uint8Array>} */
+      read: async (name, start, length) => toBytes((await service('service.read', { name, start, length })).body),
+      /** @param {string} name @returns {Promise<void>} */
+      remove: name => service('service.remove', { name }),
+    },
+    /** A short sign next to the name of the addon, such as a number. An empty one removes it. @param {string | number} text @returns {Promise<void>} */
+    badge: text => service('badge', { text: String(text ?? '') }),
+    /** What a widget of the homepage shows from now on. @param {string} name @param {{ value: string, text?: string, path?: string, part?: number } | null} state @returns {Promise<void>} */
+    widget: (name, state) => service('widget', { name, state }),
+    /** Do something when somebody presses the button of ``gamepad_actions`` in the description. @param {string} name @param {() => void} run */
+    onGamepad: (name, run) => { buttons[name] = run; },
     /** Ask a server on the internet. Veil does it, so the server learns nothing about the browser. @param {string} url @param {{ method?: string, headers?: Record<string, string>, body?: string | Uint8Array }} [options] */
     fetch: async (url, { method, headers, body } = {}) => {
       const data = body === undefined ? undefined : toText(typeof body === 'string' ? new TextEncoder().encode(body) : body);
@@ -141,6 +204,14 @@ export function createGuestHost(addon, root, ask) {
     /** A whole form for an addon that makes a file from others. @param {import('./task-page.js').TaskPage} options */
     taskPage: options => taskPage(/** @type {any} */ (host), options),
   };
+  // Wherever the focus is, unless a part of the page needs the button for itself.
+  onAction(root, ({ action, repeated }) => {
+    const wanted = addon.pad_actions.find(item => PAD_ACTIONS[item.button] === action);
+    if (!wanted || !buttons[wanted.name]) return false;
+    if (!repeated) buttons[wanted.name]();
+    return true;
+  });
+  if (addon.pad_actions.length) host.showPrompts(root, [[['south'], 'Select'], ...addon.pad_actions.map(({ button, label }) => /** @type {[string[], string]} */ ([[button], label])), [['east'], 'Back']]);
   // Links in texts lead to websites. The frame itself cannot open them.
   root.addEventListener('click', event => {
     const link = event.target instanceof Element ? event.target.closest('a[href]') : null;

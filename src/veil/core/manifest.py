@@ -22,14 +22,17 @@ from veil.core.media_types import FILE_KINDS, kind_of
 from veil.core.settings import Setting
 
 SDK_VERSION = 1
-SDK = "1.2"  # What addons read as ``host.sdk``. The second number grows with each addition.
+SDK = "1.3"  # What addons read as ``host.sdk``. The second number grows with each addition.
 FILE = "veil-addon.json"
 MAX_MANIFEST = 64 * 1024
 MAX_SETTINGS = 30
 MAX_HOSTS = 20
 MAX_WIDGETS = 5
+MAX_MIGRATIONS = 200
 MAX_LONG = 300
 EVERYWHERE = "*"
+# What the library of an addon by other people can hold. Backups and programs could do more than a file.
+GUEST_KINDS = ("image", "video", "audio", "text", "deck", "book", "subtitle")
 
 # Shown as groups on the homepage, in this order, as soon as addons use more than one.
 CATEGORIES = {
@@ -49,11 +52,21 @@ _PART = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,99}")
 _FIELDS = {
     "sdk_version", "id", "name", "version", "author", "license", "homepage", "description", "category", "icon",
     "entry_frontend", "entry_backend", "permissions", "accepts", "settings_schema", "widgets",
+    "migrations", "gamepad_actions",
 }  # fmt: skip
-_PERMISSIONS = {"network", "storage", "input_files", "study_cards"}
+# The rights of addons by other people. The second line came with version 1.3 of the kit.
+_PERMISSIONS = {"network", "storage", "input_files", "study_cards"} | {
+    "database", "library", "offer_files", "keep_files", "services", "programs", "badge",
+}  # fmt: skip
 # Only addons that are a part of Veil can have these. They run inside of it.
 _OWN_FIELDS = {"provides", "accepts_links"}
-_OWN_PERMISSIONS = {"folders", "shared_folders", "programs"}
+_OWN_PERMISSIONS = {"folders", "shared_folders"}
+# What only addons by other people need, because the others have tables and folders of their own.
+_GUEST_PERMISSIONS = {"database", "library", "offer_files", "keep_files", "services", "badge"}
+# The programs that addons by other people may use, and only through checks of Veil. The names are for people.
+GUEST_PROGRAMS = {"ffmpeg": "FFmpeg"}
+# Buttons of a gamepad that do nothing on a page until it says what. People can put them elsewhere.
+PAD_BUTTONS = ("west", "north", "l2", "r2")
 _SETTING = {"name", "kind", "label", "default", "choices", "minimum", "maximum", "help", "presets", "unit"}
 _OWN_SETTING = {"shared", "needs"}
 
@@ -72,6 +85,11 @@ class Capabilities:
     hands over. ``study_cards`` allows to give cards to an addon that keeps them. ``storage`` allows files of
     its own, which are kept until the addon deletes them. ``required_binaries`` are other programs that it
     starts. Veil offers to fetch those that are in ``core/binary_catalog.py``.
+
+    The rest is for addons by other people. ``database`` allows a database of its own, ``library`` a folder for
+    files, ``offer_files`` names the kinds of these that other addons may use, ``keep_files`` lets
+    others put files in, ``services`` allows a folder at a service that the owner chooses in the
+    settings, and ``badge`` a small sign next to its name.
     """
 
     folders: tuple[str, ...] = ()
@@ -81,6 +99,12 @@ class Capabilities:
     study_cards: bool = False
     storage: bool = False
     required_binaries: tuple[str, ...] = ()
+    database: bool = False
+    library: bool = False
+    offer_files: tuple[str, ...] = ()
+    keep_files: bool = False
+    services: bool = False
+    badge: bool = False
 
     def reaches(self, host: str) -> bool:
         """Tell whether the addon may ask this server."""
@@ -112,6 +136,18 @@ class AcceptsLinks:
 
 
 @dataclass(frozen=True)
+class PadAction:
+    """What a button of a gamepad does on the page of an addon by other people."""
+
+    name: str
+    label: str
+    button: str
+
+    def public(self) -> dict[str, str]:
+        return {"name": self.name, "label": self.label, "button": self.button}
+
+
+@dataclass(frozen=True)
 class Manifest:
     id: str
     name: str
@@ -129,6 +165,8 @@ class Manifest:
     accepts_links: AcceptsLinks | None = None
     settings: tuple[Setting, ...] = ()
     widgets: tuple[Widget, ...] = ()
+    migrations: tuple[str, ...] = ()  # Files with SQL, one for each step of its own database.
+    pad_actions: tuple[PadAction, ...] = ()
     offered_kinds: tuple[str, ...] = ()
     keeps_files: bool = False
     keeps_cards: bool = False
@@ -174,27 +212,56 @@ def _only(data: object, known: set[str], place: str) -> dict[str, Any]:
     return data
 
 
+def _path(value: object, ending: str) -> bool:
+    parts = value.split("/") if isinstance(value, str) else []
+    return 1 <= len(parts) <= 6 and all(_PART.fullmatch(part) for part in parts) and parts[-1].endswith(ending)  # fmt: skip
+
+
 def _file(data: Mapping[str, Any], name: str, default: str) -> str:
     """A file of the package. The page lies in a folder of its own, because everything in it is public."""
     value = data.get(name, default)
     if value == "" and not default:
         return ""
-    parts = value.split("/") if isinstance(value, str) else []
-    if (
-        not 1 <= len(parts) <= 6
-        or not all(_PART.fullmatch(part) for part in parts)
-        or parts[-1][-3:] != ".js"
-    ):
+    if not _path(value, ".js"):
         _wrong(name, "use the path of a file that ends with .js, such as ui/index.js.")
     return str(value)
 
 
-def _setting(data: object, own: bool) -> Setting:
+def _migrations(data: object, wanted: bool) -> tuple[str, ...]:
+    if (
+        not isinstance(data, list) or len(data) > MAX_MIGRATIONS or len(set(map(str, data))) != len(data)
+        or not all(_path(name, ".sql") for name in data)
+    ):  # fmt: skip
+        _wrong("migrations", 'use a list of different files such as ["database/1.sql"].')
+    if bool(data) != wanted:
+        _wrong("migrations", "the permission database and at least one step belong together.")
+    return tuple(data)
+
+
+def _pad_actions(data: object) -> tuple[PadAction, ...]:
+    if not isinstance(data, list) or len(data) > len(PAD_BUTTONS):
+        _wrong("gamepad_actions", f"use a list with up to {len(PAD_BUTTONS)} actions.")
+    found = []
+    for entry in data:
+        item = _only(entry, {"name", "label", "button"}, "gamepad_actions")
+        if not isinstance(item.get("name"), str) or not _NAME.fullmatch(item["name"]):
+            _wrong("gamepad_actions", "a name consists of small letters, digits and _.")
+        if item.get("button") not in PAD_BUTTONS:
+            _wrong("gamepad_actions", f"use one of these buttons: {', '.join(PAD_BUTTONS)}.")
+        found.append(PadAction(item["name"], _text(item, "label", 30), item["button"]))
+    if len({action.name for action in found}) != len(found) or len({action.button for action in found}) != len(found):  # fmt: skip
+        _wrong("gamepad_actions", "every name and every button can only be there once.")
+    return tuple(found)
+
+
+def _setting(data: object, own: bool, services: bool) -> Setting:
     item = _only(data, _SETTING | (_OWN_SETTING if own else set()), "settings_schema")
     name, kind = item.get("name"), item.get("kind")
     if not isinstance(name, str) or not _NAME.fullmatch(name):
         _wrong("settings_schema", "a name consists of small letters, digits and _.")
-    if kind not in (*SETTING_KINDS, *(("folders", "service") if own else ())):
+    if kind == "service" and not own and not services:
+        _wrong(name, "a setting of the kind service needs the permission services.")
+    if kind not in (*SETTING_KINDS, "service", *(("folders",) if own else ())):
         _wrong(name, f"use one of these kinds: {', '.join(SETTING_KINDS)}.")
     numbers = {key: item[key] for key in ("minimum", "maximum") if key in item}
     presets = item.get("presets", [])
@@ -264,7 +331,7 @@ def _widgets(data: object) -> tuple[Widget, ...]:
 
 
 def _capabilities(data: object, own: bool) -> Capabilities:
-    item = _only(data, _PERMISSIONS | (_OWN_PERMISSIONS if own else set()), "permissions")
+    item = _only(data, (_PERMISSIONS - _GUEST_PERMISSIONS) | _OWN_PERMISSIONS if own else _PERMISSIONS, "permissions")  # fmt: skip
     hosts = item.get("network", [])
     if (
         not isinstance(hosts, list) or len(hosts) > MAX_HOSTS
@@ -276,10 +343,19 @@ def _capabilities(data: object, own: bool) -> Capabilities:
     folders, programs = item.get("folders", []), item.get("programs", [])
     if any(not isinstance(group, list) or any(not isinstance(name, str) for name in group) for group in (folders, programs)):  # fmt: skip
         _wrong("permissions", "use lists for folders and programs.")
+    if not own and (set(programs) - set(GUEST_PROGRAMS) or len(set(programs)) != len(programs)):
+        _wrong("programs", f"an addon can use these programs: {', '.join(GUEST_PROGRAMS)}.")
+    library = _switch(item, "library")
+    offered = _names(item["offer_files"], "offer_files", GUEST_KINDS) if "offer_files" in item else ()
+    keeps = _switch(item, "keep_files")
+    if (offered or keeps) and not library:
+        _wrong("permissions", "offer_files and keep_files need the permission library.")
     return Capabilities(
         folders=tuple(folders), network=tuple(dict.fromkeys(hosts)), shared_folders=_switch(item, "shared_folders"),
         input_files=_switch(item, "input_files"), study_cards=_switch(item, "study_cards"),
-        storage=_switch(item, "storage"), required_binaries=tuple(programs),
+        storage=_switch(item, "storage"), required_binaries=tuple(programs), database=_switch(item, "database"),
+        library=library, offer_files=offered, keep_files=keeps, services=_switch(item, "services"),
+        badge=_switch(item, "badge"),
     )  # fmt: skip
 
 
@@ -319,9 +395,11 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
     schema = item.get("settings_schema", [])
     if not isinstance(schema, list) or len(schema) > MAX_SETTINGS:
         _wrong("settings_schema", f"use a list with up to {MAX_SETTINGS} settings.")
-    settings = tuple(_setting(entry, own) for entry in schema)
+    settings = tuple(_setting(entry, own, capabilities.services) for entry in schema)
     if len({setting.name for setting in settings}) != len(settings):
         _wrong("settings_schema", "two settings have the same name.")
+    if not own and capabilities.services != (sum(setting.kind == "service" for setting in settings) == 1):
+        _wrong("settings_schema", "the permission services needs exactly one setting of the kind service.")
     links = None
     if (wanted := item.get("accepts_links")) is not None:
         wanted = _only(wanted, {"action", "needs"}, "accepts_links")
@@ -335,12 +413,16 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
     backend = _file(item, "entry_backend", "")
     if "/" not in frontend or backend.startswith(f"{frontend.rpartition('/')[0]}/"):
         _wrong("entry_frontend", "put the page into a folder of its own, without the backend.")
+    if not own and capabilities.required_binaries and not backend:
+        _wrong("programs", "only a backend can use programs, so this needs entry_backend.")
     return Manifest(
         id=addon_id, name=_text(item, "name", 40), version=version, author=_text(item, "author", 80),
         license=_text(item, "license", 60), description=_text(item, "description", 200), icon=icon,
         homepage=homepage, category=category, entry_frontend=frontend, entry_backend=backend,
         capabilities=capabilities, accepts=accepts, accepts_links=links, settings=settings,
         widgets=_widgets(item.get("widgets", [])),
+        migrations=_migrations(item.get("migrations", []), capabilities.database),
+        pad_actions=_pad_actions(item.get("gamepad_actions", [])),
         offered_kinds=_names(provides["files"], "files", FILE_KINDS) if "files" in provides else (),
         keeps_files=_switch(provides, "keeps_files"), keeps_cards=_switch(provides, "keeps_cards"), data=item,
     )  # fmt: skip
@@ -367,24 +449,46 @@ def own_manifest(module: Path) -> Manifest | None:
     return parse_manifest(file.read_bytes(), own=True) if file.is_file() else None
 
 
+# How far a right reaches, for the signs next to it. The first word is for programs, the second for people.
+RISKS = {"low": "Low risk", "some": "Some risk", "high": "High risk"}
+
+
 def describe(manifest: Manifest, known: Capabilities | None = None) -> list[dict[str, Any]]:
     """Say in plain words what an addon wants. With ``known``, mark what an older version did not have."""
     wants, before = manifest.capabilities, known or manifest.capabilities
     found: list[dict[str, Any]] = []
 
-    def add(icon: str, title: str, text: str, *, new: bool, strong: bool = False) -> None:
-        found.append({"icon": icon, "title": title, "text": text, "new": known is not None and new, "strong": strong})  # fmt: skip
+    def add(risk: str, icon: str, title: str, text: str, *, new: bool) -> None:
+        found.append(
+            {"icon": icon, "title": title, "text": text, "new": known is not None and new, "strong": risk == "high",
+             "risk": risk, "risk_name": RISKS[risk]}
+        )  # fmt: skip
 
     if wants.network:
         fresh = not all(before.reaches(host) for host in wants.network)
         if EVERYWHERE in wants.network:
-            add("globe", "Use the whole internet", "It can ask every public website, and send there what you type into it or hand to it.", new=fresh, strong=True)  # fmt: skip
+            add("high", "globe", "Use the whole internet", "It can ask every public website, and send there what you type into it or hand to it.", new=fresh)  # fmt: skip
         else:
-            add("globe", "Use the internet", f"It can talk with {', '.join(wants.network)}, and send there what you type into it or hand to it.", new=fresh)  # fmt: skip
+            add("some", "globe", "Use the internet", f"It can talk with {', '.join(wants.network)}, and send there what you type into it or hand to it.", new=fresh)  # fmt: skip
+    if wants.services:
+        add("some", "cloud", "Keep files at a service of yours", f"Only if you choose one in its settings. It gets one folder there, “veil-addon-{manifest.id}”, and never sees your password or other files.", new=not before.services)  # fmt: skip
     if wants.input_files:
-        add("folder-open", "Read files that you hand to it", "Only those that you choose for it. It cannot look for others.", new=not before.input_files)  # fmt: skip
+        add("some", "folder-open", "Read files that you hand to it", "Only those that you choose for it. It cannot look for others.", new=not before.input_files)  # fmt: skip
+    if wants.keep_files:
+        add("some", "inbox", "Take files from other tools", "You can send files from other tools to it, and it can read those.", new=not before.keep_files)  # fmt: skip
+    if wants.offer_files:
+        add("some", "share-2", "Offer files to other tools", "Files that it made can be chosen in other tools, such as the Gallery. Nothing goes there by itself.", new=bool(set(wants.offer_files) - set(before.offer_files)))  # fmt: skip
+    for program in wants.required_binaries:
+        if program in GUEST_PROGRAMS:
+            add("some", "clapperboard", f"Work with {GUEST_PROGRAMS[program]}", "It can convert videos, music and pictures that it may read. Veil checks every step, and nothing else can be started.", new=program not in before.required_binaries)  # fmt: skip
     if wants.study_cards:
-        add("layers", "Make cards for learning", "It can add cards to an addon such as Cards, and change those that it made.", new=not before.study_cards)  # fmt: skip
+        add("low", "layers", "Make cards for learning", "It can add cards to an addon such as Cards, and change those that it made.", new=not before.study_cards)  # fmt: skip
+    if wants.library:
+        add("low", "folder", "Keep files of its own", "It can keep up to 10 GB in a folder of its own on this computer. It cannot see other files.", new=not before.library)  # fmt: skip
+    if wants.database:
+        add("low", "database", "Keep a list of its own", "It can keep up to 500 MB of its own entries on this computer, apart from everything else.", new=not before.database)  # fmt: skip
     if wants.storage:
-        add("hard-drive", "Remember things", "It can keep up to 5 MB of its own data on this computer.", new=not before.storage)  # fmt: skip
+        add("low", "hard-drive", "Remember things", "It can keep up to 5 MB of its own data on this computer.", new=not before.storage)  # fmt: skip
+    if wants.badge or manifest.widgets:
+        add("low", "bell", "Show you something outside of its page", "A small number next to its name, and short texts on the homepage if you switch them on.", new=wants.badge and not before.badge)  # fmt: skip
     return found

@@ -9,7 +9,7 @@ import os
 import secrets as random
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -262,7 +262,7 @@ class Backups:
 
     def _write(self, job: Job, target: Path, chosen: Sequence[str], phrase: str) -> None:
         job.progress(current="Looking at what belongs to Veil")
-        listed = [entry for name in chosen for entry in self._contents.files[name].walk()]
+        listed = [entry for name in chosen for entry in self._whole(job, name)]
         if len(listed) > archive.MAX_FILES:
             raise Problem("There are too many files for one backup. Choose fewer.")
         copy = job.folder / DATABASE
@@ -291,6 +291,19 @@ class Backups:
             secrets=found if phrase else None, passphrase=phrase, check=check,
         )  # fmt: skip
         copy.unlink()
+
+    def _whole(self, job: Job, name: str) -> Iterator[tuple[str, Path, int]]:
+        """The files of one kind. Those that change while they are in use are copied first."""
+        copier = self._contents.copiers.get(name)
+        for number, (title, path, size) in enumerate(self._contents.files[name].walk()):
+            if copier:
+                job.check()
+                if not has_room(job.folder, size):
+                    raise Problem(NO_SPACE, status=507)
+                copy = job.folder / f"copy-{number}"
+                copier(path, copy)
+                path, size = copy, copy.stat().st_size
+            yield title, path, size
 
     # --- At a service ---
 

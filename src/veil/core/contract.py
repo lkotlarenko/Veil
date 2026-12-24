@@ -114,6 +114,9 @@ class Frame:
     entry: str
     read: Callable[[str], tuple[bytes, str] | None]
     has_style: bool = False
+    pad_actions: tuple[
+        Mapping[str, str], ...
+    ] = ()  # What buttons of a gamepad do there: name, label and button.
 
 
 @dataclass(frozen=True)
@@ -224,15 +227,20 @@ class AddonContext:
         """The folder of this addon at a service. The owner has to be able to choose the service in its settings."""
         if not any(setting.kind == "service" for setting in self._addon.settings_schema):
             raise ContractError(f"{self._addon.id} did not declare a service.")
-        return self._services.folder(service_id, f"veil-{self._addon.id}")
+        return self._services.folder(service_id, self._addon.service_place or f"veil-{self._addon.id}")
 
     def service_name(self, service_id: str) -> str:
         """What the owner calls a service, or an empty text if it was removed."""
         return self._services.name_of(service_id)
 
-    def tell_pages(self) -> None:
-        """Let the open pages of this addon, on every device, load their state again."""
-        self._events.publish("addon", {"addon": self._addon.id})
+    def tell_pages(self, data: Any = None) -> None:
+        """Let the open pages of this addon, on every device, load their state again. ``data`` is a short message."""
+        about = {"addon": self._addon.id}
+        self._events.publish("addon", about if data is None else {**about, "data": data})
+
+    def tell_badge(self, text: str) -> None:
+        """Say that the sign next to the name of this addon has changed."""
+        self._events.publish("badge", {"addon": self._addon.id, "badge": text})
 
     def folders(self, name: str) -> list[Path]:
         """Return the folders the user chose, as far as they can be used now."""
@@ -414,6 +422,7 @@ class Addon:
     own_files: ClassVar[tuple[OwnFiles, ...]] = ()
     stays_here: ClassVar[Mapping[str, str]] = {}
     frame: ClassVar[Frame | None] = None  # Only addons by other people have one.
+    service_place: ClassVar[str] = ""  # The name of its folder at a service, if it is not the usual one.
 
     def __init_subclass__(cls, **options: Any) -> None:
         super().__init_subclass__(**options)
@@ -478,6 +487,11 @@ class Addon:
     def glance(self, name: str) -> Glance | None:
         """Return what a widget shows on the homepage, or nothing if there is nothing to say. It has to be quick."""
         return None
+
+    @property
+    def badge(self) -> str:
+        """A short sign next to the name in the navigation, such as a number."""
+        return ""
 
     def services_in_use(self) -> Collection[str]:
         """The ids of services that still have something of this addon, besides those chosen in its settings."""

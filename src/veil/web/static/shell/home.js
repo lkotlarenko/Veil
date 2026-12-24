@@ -11,6 +11,7 @@ import { createLive } from '../kit/live.js';
 import { offerCertificateGuide, openConnect } from './connect.js';
 import { arrangeTools, createChanger, inOrder, LAYOUTS } from './home-choices.js';
 import { openJobs } from './jobs.js';
+import { signOf } from './sign.js';
 
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
 /** @typedef {import('./settings-addons.js').AddonList} AddonList */
@@ -30,13 +31,13 @@ export function greetingOf({ greeting, title, subtitle }, now = new Date()) {
 }
 
 /**
- * @param {Pick<AddonInfo, 'id' | 'name' | 'icon' | 'description'> & { frame?: AddonInfo['frame'] }} addon
+ * @param {Pick<AddonInfo, 'id' | 'name' | 'icon' | 'description'> & { frame?: AddonInfo['frame'], badge?: string }} addon
  * @param {boolean} brief without the description @param {string} [elsewhere] where it is, if it cannot be used here
  */
 function card(addon, brief, elsewhere) {
   return h('a', { class: `addon-card ${elsewhere ? 'away' : ''}`, href: elsewhere || `#/${addon.id}`, title: brief ? addon.description : null, data: { addon: addon.id } },
     h('span', { class: 'mark' }, icon(addon.icon)),
-    h('span', { class: 'addon-text' }, h('span', { class: 'name' }, addon.name), !brief && h('span', { class: 'soft' }, addon.description), !brief && addon.frame && h('span', { class: 'soft small by' }, `By ${addon.frame.author}`),
+    h('span', { class: 'addon-text' }, h('span', { class: 'name' }, addon.name, !elsewhere && signOf(addon)), !brief && h('span', { class: 'soft' }, addon.description), !brief && addon.frame && h('span', { class: 'soft small by' }, `By ${addon.frame.author}`),
       elsewhere && h('span', { class: 'by' }, h('span', { class: 'badge' }, icon('monitor'), 'Desktop app'))));
 }
 

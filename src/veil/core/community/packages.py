@@ -18,6 +18,7 @@ from veil.security.unpack import BadArchive, unpack_zip
 MAX_FILES = 500
 MAX_UNPACKED = 40 * 1024**2
 MAX_BACKEND = 1024**2
+MAX_STEPS = 1024**2
 DAMAGED = "This file is damaged, or it is no addon for Veil."
 # What a page can load. Everything else in the folder of the page is refused, so nobody wonders why it is missing.
 PAGE_TYPES: Mapping[str, str] = {
@@ -81,11 +82,13 @@ def open_package(file: Path, folder: Path, check: Callable[[], None] = lambda: N
                 data = path.read_bytes()
                 files[path.relative_to(folder).as_posix()] = len(data), hashlib.sha256(data).hexdigest()
         package = Package(folder, manifest, files)
-        for name in (manifest.entry_frontend, manifest.entry_backend):
+        for name in (manifest.entry_frontend, manifest.entry_backend, *manifest.migrations):
             if name and name not in files:
                 raise Problem(f"“{manifest.name}” is not complete: {name} is missing.")
         if manifest.entry_backend and files[manifest.entry_backend][0] > MAX_BACKEND:
             raise Problem(f"The program of “{manifest.name}” is larger than 1 MB.")
+        if sum(files[name][0] for name in manifest.migrations) > MAX_STEPS:
+            raise Problem(f"The steps for the database of “{manifest.name}” are larger than 1 MB.")
         return package
     except BadArchive as exc:
         shutil.rmtree(folder, ignore_errors=True)

@@ -80,7 +80,8 @@ def test_the_example_can_be_packed(tmp_path: Path) -> None:
     [
         ("eval('1')", "eval"), ("host.root.innerHTML = '<p style=\"color:red\">'", "ui/style.css"), ("import x from 'https://a.example/x.js'", "another website"),
         ("localStorage.a = 1", "host.store"), ("if (confirm('Sure?')) go()", "dialogs"), ("await fetch('x')", "host.fetch"), ("await host.fetch('x')", "“network” is missing"),
-        ("host.store.get('a')", "“storage” is missing"),
+        ("host.store.get('a')", "“storage” is missing"), ("host.db.all('SELECT 1')", "“database” is missing"), ("host.library.list()", "“library” is missing"),
+        ("host.badge(1)", "“badge” is missing"), ("host.icon('trash-2')", "no icon “trash-2”"), ("host.button({ label: 'A', icon: 'magic' })", "no icon “magic”"),
     ],
 )  # fmt: skip
 def test_authors_hear_early_what_will_not_work(

@@ -2,17 +2,23 @@
   "sdk_version": 1,
   "id": "word-count",
   "name": "Word count",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "author": "Elly (lkotlarenko)",
   "license": "AGPL-3.0-or-later",
-  "description": "Counts the words of a text and says how long it takes to read.",
+  "description": "Counts the words of texts, says how long they take to read, and remembers the results.",
   "homepage": "https://github.com/lkotlarenko/Veil",
   "category": "words",
   "icon": "case-sensitive",
-  "permissions": { "input_files": true, "storage": true },
+  "permissions": { "input_files": true, "database": true, "library": true, "offer_files": ["text"], "keep_files": true, "badge": true },
   "entry_frontend": "ui/index.js",
   "entry_backend": "backend.js",
+  "migrations": ["database/1.sql", "database/2.sql"],
   "accepts": { "action": "Count words", "kinds": ["text"] },
+  "widgets": [{ "id": "total", "name": "Words counted" }],
+  "gamepad_actions": [
+    { "name": "count", "label": "Count", "button": "west" },
+    { "name": "search", "label": "Search", "button": "north" }
+  ],
   "settings_schema": [
     {
       "name": "speed", "kind": "number", "label": "Words per minute", "help": "How fast you read. Most people read 200 to 250 words.",

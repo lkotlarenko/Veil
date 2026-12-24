@@ -16,7 +16,7 @@ const changes = new EventTarget();
 let source = null;
 
 /**
- * Run a function whenever something changes: "jobs", "paired", "addons", "themes", "moved", "job:<id>" or "addon:<id>".
+ * Run a function whenever something changes: "jobs", "paired", "addons", "badge", "themes", "moved", "job:<id>" or "addon:<id>".
  * After "missed", everything may have changed, because the page was not connected for a while.
  * @param {string} kind
  * @param {(detail: any) => void} handler
@@ -71,7 +71,8 @@ function connect() {
   for (const kind of ['services', 'backup']) source.addEventListener(kind, () => tell(kind));
   source.addEventListener('job', event => noteJob(JSON.parse(event.data)));
   source.addEventListener('job-removed', event => { jobs.delete(JSON.parse(event.data).id); tell('jobs'); });
-  source.addEventListener('addon', event => tell(`addon:${JSON.parse(event.data).addon}`));
+  source.addEventListener('addon', event => { const { addon, data } = JSON.parse(event.data); tell(`addon:${addon}`, data); });
+  source.addEventListener('badge', event => tell('badge', JSON.parse(event.data)));
   source.addEventListener('paired', event => tell('paired', JSON.parse(event.data)));
   source.addEventListener('error', () => {
     // The browser tries again by itself, except after an answer like "please log in".

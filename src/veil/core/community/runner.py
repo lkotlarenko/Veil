@@ -7,6 +7,8 @@ What the program asks for goes to ``services.py``. ``backend.js`` is the other s
 
 from __future__ import annotations
 
+import json
+import shutil
 import threading
 import time
 from collections.abc import Collection, Mapping
@@ -15,7 +17,7 @@ from typing import Any
 from veil.core.community.services import Services, to_bytes
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
-from veil.core.jobs import Job, Stopped
+from veil.core.jobs import DISK_RESERVE, Job, Stopped
 from veil.core.media_types import kind_of
 from veil.core.process import ProcessError, RunningProcess
 from veil.core.sandbox import FOLDER, MAX_MESSAGE, MAX_PROCESS, OPTIONS, QUIET, pack, second_try, unpack
@@ -29,6 +31,8 @@ MAX_TURN_IN_TASK = 300.0
 MAX_TOTAL = 60.0
 MAX_TURNS = 100_000
 MAX_RESULT = 8 * 1024**2
+MAX_TOLD = 4000
+TELL_EVERY = 0.05
 NO_DENO = "This addon needs the small program Deno. Set it up first."
 
 
@@ -45,8 +49,8 @@ class Runner:
         self._places = threading.BoundedSemaphore(PARALLEL)
 
     def run(self, context: AddonContext, name: str, program: bytes, services: Services, question: Mapping[str, Any],
-            files: Collection[str], job: Job | None = None) -> Any:  # fmt: skip
-        """Ask the program one thing. ``name`` is that of the addon."""
+            files: Collection[str], job: Job | None = None, seconds: float = 0.0) -> Any:  # fmt: skip
+        """Ask the program one thing. ``name`` is that of the addon, and ``seconds`` how long a task may take."""
         deno = context.find_binary("deno")
         if deno is None:
             raise Problem(NO_DENO, status=409, code="setup")
@@ -55,10 +59,12 @@ class Runner:
                 raise Problem("Veil is busy. Please try again.", status=503)
             job.check()
 
+        end = time.monotonic() + (seconds or MAX_TOTAL)
+
         def ask() -> dict[str, Any]:
             options = (*OPTIONS, str(HOST))
             with context.talk(job, deno, options, environment=QUIET, memory=MAX_PROCESS) as process:
-                return self._talk(process, pack(question, (program,)), context, services, files, job)
+                return self._talk(process, pack(question, (program,)), context, services, files, job, end)
 
         try:
             head = second_try(ask)
@@ -67,6 +73,10 @@ class Runner:
                 raise
             if job:
                 job.check()
+                if time.monotonic() >= end:  # It only needed too long, so nothing is wrong with the program.
+                    raise Problem(
+                        f"“{name}” was not finished in time, so Veil stopped it.", status=504
+                    ) from exc
             raise Crash(
                 f"“{name}” stopped working in the middle. Try again, or look for an update of it."
             ) from exc
@@ -80,8 +90,8 @@ class Runner:
 
     @staticmethod
     def _talk(process: RunningProcess, message: bytes, context: AddonContext, services: Services,
-              files: Collection[str], job: Job | None) -> dict[str, Any]:  # fmt: skip
-        end = time.monotonic() + (job.handler.timeout if job else MAX_TOTAL)
+              files: Collection[str], job: Job | None, end: float) -> dict[str, Any]:  # fmt: skip
+        told = 0.0
         for _turn in range(MAX_TURNS):
             left = end - time.monotonic()
             if left <= 0:
@@ -101,7 +111,19 @@ class Runner:
             try:
                 answer: Any = None
                 if service == "pages.tell":
-                    context.tell_pages()
+                    data = given.get("data")
+                    if len(json.dumps(data)) > MAX_TOLD:
+                        raise Problem(
+                            "Tell the pages up to 4,000 letters at once. They can ask for the rest."
+                        )
+                    # A program that tells more than anyone can read waits instead of flooding the pages.
+                    time.sleep(max(0.0, told + TELL_EVERY - time.monotonic()))
+                    told = time.monotonic()
+                    context.tell_pages(data)
+                elif service == "space" and job:
+                    more = given.get("bytes")
+                    if type(more) is not int or more < 0 or shutil.disk_usage(job.folder).free - more < DISK_RESERVE:  # fmt: skip
+                        raise Problem("There is not enough free disk space for this.", status=507)
                 elif service == "progress" and job:
                     done, total, part = (given.get(key) for key in ("done", "total", "part"))
                     job.progress(

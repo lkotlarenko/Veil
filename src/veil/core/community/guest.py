@@ -12,21 +12,26 @@ import re
 import secrets
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
+from pathlib import Path
 from typing import Any, ClassVar, cast
 
+from veil.core.community.extras import Places
 from veil.core.community.packages import Package
 from veil.core.community.runner import Crash, Runner
-from veil.core.community.services import Data, Services
-from veil.core.contract import Addon, AddonContext, Call, Frame, Reply, Route
+from veil.core.community.services import Services
+from veil.core.contract import Addon, AddonContext, Call, FileReply, Frame, Receiver, Reply, Route
 from veil.core.errors import Problem
+from veil.core.glances import Glance
+from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.manifest import Manifest
-from veil.core.media_types import FILE_KINDS
+from veil.core.media_types import FILE_KINDS, local_type
 
 PREFIX = "x-"  # No addon of Veil begins like this, so none can ever have the same id.
 MAX_GIVEN = 500
 MAX_CALL = 12 * 1024**2
 MAX_TASK = 2 * 1024**3
+LEAST_TIME, USUAL_TIME, MAX_TIME = 10, 3600, 6 * 3600  # Seconds for a task.
 _FUNCTION = re.compile(r"[a-z][a-zA-Z0-9]{0,39}")
 
 
@@ -35,26 +40,35 @@ class Guest(Addon):
 
     package: ClassVar[Package]
     runner: ClassVar[Runner]
-    data: ClassVar[Data]
+    places: ClassVar[Places]
     crashed: ClassVar[Callable[[str, bool], None]]
 
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         manifest = self.package.manifest
-        self._services = Services(self.id, manifest.capabilities, context, self.data)
+        self._services = Services(self.id, manifest, context, self.places, self.steps)
+
+    def steps(self) -> list[str]:
+        """The files that make the tables of its database."""
+        return read_steps(self.package)
 
     @property
     def routes(self) -> Sequence[Route]:
         found = [Route("POST", "ask", self.ask, MAX_CALL), Route("POST", "give", self.give)]
         if self.package.manifest.entry_backend:
             found += [Route("POST", "run", self.run, MAX_CALL), Route("POST", "task", self.start_task, MAX_CALL), Route("POST", "keep", self.keep)]  # fmt: skip
+        if self.capabilities.library:
+            found += [
+                Route("GET", "library/{id}", self.send_file),
+                Route("POST", "library", upload=self.receive),
+            ]
         return found
 
     @property
     def job_handlers(self) -> Mapping[str, JobHandler]:
         if not self.package.manifest.entry_backend:
             return {}
-        return {"task": JobHandler(run=self._work, max_bytes=MAX_TASK)}
+        return {"task": JobHandler(run=self._work, max_bytes=MAX_TASK, timeout=MAX_TIME)}
 
     def new_state(self) -> Any:
         """The files that the user gave to this addon on one device."""
@@ -73,6 +87,17 @@ class Guest(Addon):
             call.state.pop(next(iter(call.state)))
         return {"files": [call.state[file.ref] for file in files]}
 
+    def send_file(self, call: Call) -> Reply:
+        """A file of its library, for the page of Veil around the frame. The frame itself cannot ask for this."""
+        found = self.places.library.about(self.id, call.params["id"])
+        name = found["name"]
+        return FileReply(self.places.library.path(self.id, found["id"]), local_type(name) or "application/octet-stream", name)  # fmt: skip
+
+    def receive(self, call: Call, length: int) -> Receiver:
+        if length <= 0:
+            raise Problem("This file is empty.")
+        return self.places.library.create(self.id, call.text("name", 200), length)
+
     def ask(self, call: Call) -> Reply:
         given = call.data.get("given")
         if not isinstance(given, dict):
@@ -89,7 +114,15 @@ class Guest(Addon):
         if not isinstance(wanted, list) or any(not isinstance(ref, str) or ref not in call.state for ref in wanted):  # fmt: skip
             raise Problem("Nobody gave these files to the addon.", status=403)
         title = " ".join(call.text("title", 100).split()) or self.name
-        params = {"name": name, "data": data, "files": [call.state[ref] for ref in wanted]}
+        seconds = call.number("seconds", USUAL_TIME)
+        if not LEAST_TIME <= seconds <= MAX_TIME:
+            raise Problem(f"“seconds” is a number from {LEAST_TIME} to {MAX_TIME}.")
+        params = {
+            "name": name,
+            "data": data,
+            "files": [call.state[ref] for ref in wanted],
+            "seconds": seconds,
+        }
         return {"job": self.context.submit("task", params, title=title).snapshot()}
 
     def keep(self, call: Call) -> Reply:
@@ -105,16 +138,22 @@ class Guest(Addon):
             raise Problem("The name of a function consists of letters and digits.")
         return name, call.data.get("data")
 
-    def _run(self, group: str, name: str, data: Any, files: list[dict[str, Any]], job: Job | None) -> Any:
+    def _settings(self) -> dict[str, Any]:
+        """The addon learns whether a service was chosen, but not which one."""
+        schema, get = self.context.settings.schema, self.context.settings.get
+        return {name: bool(get(name)) if schema[name].kind == "service" else get(name) for name in schema}
+
+    def _run(self, group: str, name: str, data: Any, files: list[dict[str, Any]], job: Job | None,
+             seconds: float = 0.0) -> Any:  # fmt: skip
         program = self.package.read(self.package.manifest.entry_backend)
         if program is None:
             raise Problem("This addon has no program.")
         question = {
             "group": group, "name": name, "data": data, "files": files,
-            "settings": {setting: self.context.settings.get(setting) for setting in self.context.settings.schema},
+            "settings": self._settings(),
         }  # fmt: skip
         try:
-            result = self.runner.run(self.context, self.name, program, self._services, question, {file["ref"] for file in files}, job)  # fmt: skip
+            result = self.runner.run(self.context, self.name, program, self._services, question, {file["ref"] for file in files}, job, seconds)  # fmt: skip
         except Crash:
             type(self).crashed(self.id, True)
             raise
@@ -122,22 +161,76 @@ class Guest(Addon):
         return result
 
     def _work(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
-        result = self._run("tasks", params["name"], params["data"], params["files"], job)
+        try:
+            result = self._run(
+                "tasks", params["name"], params["data"], params["files"], job, params["seconds"]
+            )
+        finally:
+            self.places.library.stop(self.id, job.id)
         job.progress(job.total, job.total)
         return {"answer": result}
 
+    # --- For other addons and the homepage. No program of the addon runs for these. ---
 
-def make(package: Package, runner: Runner, data: Data, crashed: Callable[[str, bool], None]) -> type[Guest]:
+    def find_files(self, search: str, kinds: Sequence[str], start: int, limit: int) -> FilePage:
+        wanted = [kind for kind in kinds if kind in self.capabilities.offer_files]
+        if not wanted:
+            return FilePage([], 0)
+        found = self.places.library.find(self.id, search, wanted, start, limit)
+        return FilePage([{**file, "thumb": ""} for file in found["files"]], found["total"])
+
+    def locate_file(self, item_id: str) -> OfferedFile | None:
+        try:
+            found = self.places.library.about(self.id, item_id)
+            if found["kind"] not in self.capabilities.offer_files:
+                return None
+            return OfferedFile(self.places.library.path(self.id, item_id), found["name"])
+        except Problem:
+            return None
+
+    def keep_file(self, name: str, path: Path) -> str:
+        found = self.places.library.add(self.id, name, path)
+        self.context.tell_pages({"kept": found["id"]})
+        return str(found["name"])
+
+    def glance(self, name: str) -> Glance | None:
+        return self.places.shown.get(self.id, name)
+
+    @property
+    def badge(self) -> str:
+        found = self.places.shown.get(self.id, "") if self.capabilities.badge else None
+        return found.value if found else ""
+
+    def close(self) -> None:
+        self.places.library.stop(self.id)
+
+
+def read_steps(package: Package) -> list[str]:
+    steps = []
+    for name in package.manifest.migrations:
+        data = package.read(name)
+        try:
+            steps.append((data or b"").decode())
+        except UnicodeDecodeError as exc:
+            raise Problem(f"“{name}” is no text with SQL.") from exc
+    return steps
+
+
+def make(package: Package, runner: Runner, places: Places, crashed: Callable[[str, bool], None]) -> type[Guest]:  # fmt: skip
     """Create the class for an installed addon."""
     manifest: Manifest = package.manifest
-    programs = ("deno",) if manifest.entry_backend else ()
+    wants = manifest.capabilities
+    programs: tuple[str, ...] = ("deno",) if manifest.entry_backend else ()
+    if "ffmpeg" in wants.required_binaries:
+        programs += ("ffmpeg", "ffprobe")
     members = {
-        "package": package, "runner": runner, "data": data, "crashed": staticmethod(crashed),
-        "id": PREFIX + manifest.id,
-        "frame": Frame(secrets.token_urlsafe(24), manifest.entry_frontend.rpartition("/")[2], package.page_file, f"{package.page_folder}/style.css" in package.files),
+        "package": package, "runner": runner, "places": places, "crashed": staticmethod(crashed),
+        "id": PREFIX + manifest.id, "service_place": f"veil-addon-{manifest.id}",
+        "frame": Frame(secrets.token_urlsafe(24), manifest.entry_frontend.rpartition("/")[2], package.page_file, f"{package.page_folder}/style.css" in package.files, tuple(action.public() for action in manifest.pad_actions)),
     }  # fmt: skip
     addon = cast(type[Guest], type("InstalledAddon", (Guest,), members))
     addon.use(replace(
-        manifest, id=PREFIX + manifest.id, capabilities=replace(manifest.capabilities, required_binaries=programs)
+        manifest, id=PREFIX + manifest.id, capabilities=replace(wants, required_binaries=programs),
+        offered_kinds=wants.offer_files, keeps_files=wants.keep_files,
     ))  # fmt: skip
     return addon
