@@ -92,6 +92,19 @@ class Stats:
             "mature": percent(*mature), "reviews": young[0] + mature[0],
         }  # fmt: skip
 
+    def due_days(self, first: int, last: int) -> dict[int, int]:
+        """How many cards come back on each study day. What is late counts for today."""
+        now = self._clock()
+        today = day_of(now)
+        found: dict[int, int] = {}
+        for row in self._database.read(
+            "SELECT due, COUNT(*) AS n FROM cards_cards WHERE state != 0 AND suspended = 0 AND due < ? GROUP BY due", start_of(last + 1)
+        ):  # fmt: skip
+            day = max(today, day_of(row["due"] + 1))
+            if first <= day <= last:
+                found[day] = found.get(day, 0) + row["n"]
+        return found
+
     def _forecast(self, where: str, ids: list[int], now: float) -> list[int]:
         """How many reviews are due on each of the next 30 days. What is late counts for today."""
         today = day_of(now)

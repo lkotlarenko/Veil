@@ -8,10 +8,12 @@ import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
+from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from veil.addons.cards.schema import MAX_FIELDS, MIGRATIONS, TIMEOUT
+from veil.core.calendar_feeds import DatedItem, Feed
 from veil.core.contract import Addon, AddonContext, Call, FileReply, OwnFiles, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
@@ -49,6 +51,8 @@ class CardsAddon(Addon):
             settings=("remind_at",),
         ),
     )
+
+    calendar_feeds = (Feed("due", "Cards that are due", "How many cards come back on each day."),)
 
     @classmethod
     def restored(cls, database: Database, storage: Path) -> None:
@@ -116,6 +120,10 @@ class CardsAddon(Addon):
         if not count:
             return Glance("All done", "Nothing to learn right now")
         return Glance(f"{count} card{'' if count == 1 else 's'}", "Ready to learn")
+
+    def dated_items(self, feed: str, first: date, last: date) -> Sequence[DatedItem]:
+        days = self.stats.due_days(first.toordinal(), last.toordinal())
+        return [DatedItem(f"{count:,} card{'' if count == 1 else 's'} to learn", date.fromordinal(day), icon="layers") for day, count in sorted(days.items())]  # fmt: skip
 
     def find_items(self, query: Query) -> Sequence[Found]:
         """Decks first, and then cards. Several cards of one note are one result."""

@@ -295,6 +295,23 @@ def test_dates_of_a_tool_lead_to_it(
     expect(page).to_have_url(re.compile(f"#/meds/day/{DAY}$"))
 
 
+def test_a_day_in_a_note_stands_in_the_calendar(open_page: OpenPage, calendar: CalendarAddon) -> None:
+    page = open_page("#/notes/note/new", **PHONE)
+    page.get_by_label("Title").fill("Home")
+    page.get_by_label("Text", exact=True).fill("- [ ] Pay the rent")
+    page.get_by_role("button", name="Day", exact=True).click()
+    today = date.today().isoformat()
+    page.get_by_role("dialog").locator(f'[data-day="{today}"]').click()
+    expect(page.get_by_label("Text", exact=True)).to_have_value(f"- [ ] Pay the rent {today}")
+    assert page.evaluate(CHECK_DESIGN) == []
+    page.goto(page.url.split("#")[0] + "#/calendar/calendars")
+    page.get_by_role("switch", name="Notes: Things to tick off").check()
+    expect(page.get_by_role("button", name=re.compile("^Colour.*tick off"))).to_be_visible()
+    page.goto(page.url.split("#")[0] + f"#/calendar/agenda/{today}")
+    page.get_by_role("link", name=re.compile("^Pay the rent")).click()
+    expect(page).to_have_url(re.compile("#/notes/note/[0-9]+$"))
+
+
 def test_only_the_keyboard(open_page: OpenPage, calendar: CalendarAddon) -> None:
     add(calendar, "Dentist", "2026-04-02T09:00", "2026-04-02T10:00")
     page = open_page(f"#/calendar/month/{DAY}", **DESKTOP)

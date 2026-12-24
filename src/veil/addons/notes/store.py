@@ -7,7 +7,8 @@ from __future__ import annotations
 import json
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from datetime import date, timedelta
 from typing import Any
 
 from veil.addons.notes.attached import AttachedStore
@@ -76,6 +77,16 @@ class NoteStore:
             "SELECT value AS name, COUNT(*) AS count FROM notes_notes, json_each(tags) GROUP BY value ORDER BY value COLLATE NOCASE LIMIT 500"
         )
         return {"folders": [dict(row) for row in folders], "tags": [dict(row) for row in tags]}
+
+    def with_days(self, first: date, last: date) -> Iterator[dict[str, Any]]:
+        """Notes in which a day between two days may be written, one after the other."""
+        months = {(first + timedelta(days=days)).isoformat()[:8] for days in range((last - first).days + 1)}
+        looks = " OR ".join(["instr(title, ?) OR instr(body, ?)"] * len(months))
+        for row in self._database.read(
+            f"SELECT id FROM notes_notes WHERE {looks} ORDER BY id", *(month for month in sorted(months) for _ in range(2))  # noqa: S608 - only question marks
+        ):  # fmt: skip
+            for note in self._database.read("SELECT id, title, body FROM notes_notes WHERE id = ?", row["id"]):  # fmt: skip
+                yield dict(note)
 
     def get(self, note_id: int) -> dict[str, Any]:
         rows = self._database.read("SELECT * FROM notes_notes WHERE id = ?", note_id)

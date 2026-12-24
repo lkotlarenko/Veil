@@ -6,10 +6,12 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping, Sequence
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 from veil.addons.notes.clips import MAX_CLIP, ClipStore
+from veil.addons.notes.dates import written
 from veil.addons.notes.images import MIGRATION as IMAGES
 from veil.addons.notes.images import MOVING, Image, ImageStore
 from veil.addons.notes.sound_desk import SOUND, SoundDesk
@@ -17,6 +19,7 @@ from veil.addons.notes.sounds import MIGRATION as SOUNDS
 from veil.addons.notes.sounds import SoundStore
 from veil.addons.notes.store import MAX_BODY, MIGRATION, NoteStore
 from veil.addons.notes.texts import decode, line, without_files
+from veil.core.calendar_feeds import MAX_ITEMS, DatedItem, Feed
 from veil.core.contract import Addon, AddonContext, Call, FileReply, OwnFiles, Receiver, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
@@ -47,6 +50,11 @@ class NotesAddon(Addon):
     own_files = (
         OwnFiles("images", "Pictures in Notes", "images", tables=("notes_images",)),
         OwnFiles("sounds", "Sounds in Notes", "sounds", tables=("notes_sounds",)),
+    )
+
+    calendar_feeds = (
+        Feed("notes", "Dates in notes", "Notes with a day in their title or text, such as 2026-03-31."),
+        Feed("tasks", "Things to tick off", "Lines of a list to tick off that have a day."),
     )
 
     @classmethod
@@ -127,6 +135,19 @@ class NotesAddon(Addon):
             title = note["title"] or note["excerpt"] or "A note"
             return Glance(title, note["excerpt"] if note["title"] else "", f"note/{note['id']}")
         return Glance(clip[0], "Pinned for all your devices") if clip else None
+
+    def dated_items(self, feed: str, first: date, last: date) -> Sequence[DatedItem]:
+        found = []
+        for note in self.notes.with_days(first, last):
+            for item in written(note["title"], note["body"]):
+                if item.task != (feed == "tasks") or not first <= item.day <= last:
+                    continue
+                title = line(note["title"], 100) or "Note"
+                found.append(DatedItem(item.text or title, item.day, item.time, text=title if item.text and item.text != title else "", path=f"note/{note['id']}",
+                                       icon="list-checks" if item.task else "notebook-pen", done=item.done))  # fmt: skip
+                if len(found) > MAX_ITEMS:  # There is more, and the calendar says so.
+                    return found
+        return found
 
     def find_items(self, query: Query) -> Sequence[Found]:
         """Notes first, and then what is shared with all devices."""

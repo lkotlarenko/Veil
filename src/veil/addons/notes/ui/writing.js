@@ -17,6 +17,12 @@ export function insert(area, text) {
   put(area, from, to, `${from && value[from - 1] !== '\n' ? '\n' : ''}${text}\n`);
 }
 
+/** Put a word where the cursor is, with a space where one is missing. @param {HTMLTextAreaElement} area @param {string} word */
+export function insertHere(area, word) {
+  const { selectionStart: from, selectionEnd: to, value } = area;
+  put(area, from, to, `${from && !/\s/.test(value[from - 1]) ? ' ' : ''}${word}`);
+}
+
 /**
  * Put a text below the line with a mark, and leave the cursor of whoever writes where it is.
  * @param {HTMLTextAreaElement} area @param {string} mark @param {string} text @returns {string} what was put in

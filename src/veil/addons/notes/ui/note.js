@@ -4,7 +4,7 @@
 
 import { createPictures, picturesOf, withoutFiles, written } from './pictures.js';
 import { createSounds, heardAs, soundsOf } from './sounds.js';
-import { continueList, insert, insertBelow, prefix, takeAway, wrap } from './writing.js';
+import { continueList, insert, insertBelow, insertHere, prefix, takeAway, wrap } from './writing.js';
 
 /** @typedef {{ id: number, title: string, body: string, folder: string, tags: string[], pinned: boolean, created: number, changed: number, version: number, pictures?: import('./pictures.js').Picture[], sounds?: import('./sounds.js').Sound[] }} Note */
 
@@ -66,11 +66,19 @@ export function createNote(host, place, folders) {
     if (active && visit.current === current) host.focusElement(area);
   };
   pictures.take(area, files => { void attach(files); }, files => { void attachSounds(files); });
+  /** Write a day where the cursor is, in the way that a calendar understands. */
+  const addDay = async () => {
+    const now = new Date();
+    const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-');
+    const day = await host.askDay({ title: 'Which day?', value: today, today });
+    if (day) insertHere(area, day);
+    host.focusElement(area);
+  };
   /** @param {string} label @param {string} icon @param {() => void} run */
   const sign = (label, icon, run) => button({ label, icon, iconOnly: true, onClick: () => { run(); host.focusElement(area); } });
   const tools = h('div', { class: 'row', role: 'group', 'aria-label': 'Signs' },
     sign('Heading', 'heading-2', () => prefix(area, '## ')), button({ label: 'Bold', onClick: () => { wrap(area, '**'); host.focusElement(area); } }), sign('List', 'list', () => prefix(area, '- ')),
-    sign('List to tick off', 'list-checks', () => prefix(area, '- [ ] ')), sign('Code', 'code', () => wrap(area, '`')), pictures.picker('Picture', files => { void attach(files); }), sounds.picker(files => { void attachSounds(files); }));
+    sign('List to tick off', 'list-checks', () => prefix(area, '- [ ] ')), button({ label: 'Day', icon: 'calendar', iconOnly: true, onClick: () => { void addDay(); } }), sign('Code', 'code', () => wrap(area, '`')), pictures.picker('Picture', files => { void attach(files); }), sounds.picker(files => { void attachSounds(files); }));
   const heard = h('section', { class: 'stack fill', hidden: true });
   const form = h('div', { class: 'card stack fill' }, title.element, tools, sounds.progress, body.element, heard, h('div', { class: 'row notes-folder' }, h('div', { class: 'grow' }, folder.element), known), h('div', { class: 'field' }, h('span', { class: 'label' }, 'Tags'), tags.element));
 
