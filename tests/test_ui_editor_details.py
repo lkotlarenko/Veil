@@ -147,3 +147,27 @@ def test_details_with_nothing_but_a_gamepad(open_page: OpenPage, media: Path) ->
     pad.walk_to("Save with these details only")
     pad.press("A")
     expect(page.get_by_role("heading", name="Finished")).to_be_visible(timeout=20_000)
+
+
+def test_a_moving_picture_still_moves_without_its_details(open_page: OpenPage, media: Path) -> None:
+    frames = [Image.new("RGB", (120, 80), colour) for colour in ((200, 0, 0), (0, 200, 0), (0, 0, 200))]
+    frames[0].save(
+        media / "trip gif.gif", save_all=True, append_images=frames[1:], duration=100, comment=b"SecretNote"
+    )
+    page = open_page("#/gallery", expect="status of 400")
+    page.get_by_role("searchbox").fill("trip gif")
+    page.get_by_role("button", name="Select", exact=True).click()
+    page.get_by_role("button", name="trip gif.gif", exact=True).click()
+    page.get_by_role("button", name="Use in another tool").click()
+    page.get_by_role("dialog").get_by_role("button", name="Edit").click()
+    section(page, "Export")
+    unfold(page, "Details inside the file")
+    page.get_by_role("button", name="Show everything in the file").click()
+    expect(page.get_by_role("dialog").get_by_text("SecretNote")).to_be_visible()
+    page.keyboard.press("Escape")
+    page.get_by_role("button", name="Save with these details only").click()
+    expect(page.get_by_role("heading", name="Finished")).to_be_visible(timeout=20_000)
+    (made,) = (media / "Edited").iterdir()
+    assert b"SecretNote" not in made.read_bytes()
+    with Image.open(made) as result:
+        assert getattr(result, "n_frames", 1) == 3
