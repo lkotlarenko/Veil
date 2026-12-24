@@ -71,5 +71,35 @@
       "id": "reading",
       "name": "Continue reading"
     }
+  ],
+  "shortcuts": [
+    {
+      "title": "Discover books",
+      "path": "discover",
+      "text": "Free catalogues and extensions.",
+      "words": "find catalogue opds online manga comics",
+      "icon": "search"
+    },
+    {
+      "title": "Reading history",
+      "path": "history",
+      "text": "What you read last.",
+      "words": "recent",
+      "icon": "clock"
+    },
+    {
+      "title": "Bookmarks in books",
+      "path": "marks",
+      "text": "Pages that you marked.",
+      "words": "marks notes",
+      "icon": "bookmark"
+    },
+    {
+      "title": "Extensions of Folio",
+      "path": "extensions",
+      "text": "Sources by other people.",
+      "words": "repository sources",
+      "icon": "blocks"
+    }
   ]
 }

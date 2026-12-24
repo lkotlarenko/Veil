@@ -35,6 +35,7 @@ from veil.addons.fetch.store import (
 )  # fmt: skip
 from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
 from veil.core.errors import Problem
+from veil.core.finding import Found, Query, best_first
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.media_types import kind_of
@@ -386,6 +387,12 @@ class FetchAddon(Addon):
         if path is None:
             raise Problem("This file is not there any more.", status=404)
         return FileReply(path, "application/octet-stream", self._public(item)["saved"])
+
+    def find_items(self, query: Query) -> Sequence[Found]:
+        found = (
+            Found(item.name, f"item/{item.id}", urlsplit(item.url).netloc) for item in self.store.items()
+        )
+        return best_first((item for item in found if query.fits(item.title, item.text)), query)
 
     def find_files(self, search: str, kinds: Sequence[str], start: int, limit: int) -> FilePage:
         words = search.casefold().split()

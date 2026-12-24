@@ -11,6 +11,7 @@ import { createLive } from '../kit/live.js';
 import { offerCertificateGuide, openConnect } from './connect.js';
 import { arrangeTools, createChanger, inOrder, LAYOUTS } from './home-choices.js';
 import { openJobs } from './jobs.js';
+import { searchBar } from './search.js';
 import { signOf } from './sign.js';
 
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
@@ -119,7 +120,7 @@ function arranging(shell, done) {
 }
 
 /**
- * @param {import('./home-choices.js').Shell} shell
+ * @param {import('./home-choices.js').Shell & { search: () => void }} shell
  * @param {import('./connect.js').Network} network
  * @param {() => void} refresh
  */
@@ -145,7 +146,7 @@ export function homePage(shell, network, refresh) {
   const connect = button({ label: 'Connect a phone', icon: 'smartphone', onClick: open });
   connect.className = 'pill';
   const element = h('div', { class: 'home' },
-    h('header', { class: 'home-head' }, h('div', { class: 'home-title' }, title, subtitle),
+    h('header', { class: 'home-head' }, h('div', { class: 'home-title' }, title, subtitle), searchBar(shell.search),
       h('div', { class: 'status' },
         !demo && [h('button', { type: 'button', class: `pill ${network.enabled ? 'on' : ''}`, on: { click: open } }, icon(network.enabled ? 'wifi' : 'monitor'), network.enabled ? 'Open to your Wi-Fi' : 'Only on this computer'),
           connect, h('a', { class: 'pill', href: '#/settings/addons' }, icon('blocks'), 'Manage addons')], arrange)),

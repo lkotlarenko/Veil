@@ -46,6 +46,28 @@ async function homeNow() {
 const WIDGETS = [{ id: 'cards/due', name: 'Cards that are due', icon: 'layers', from: 'Cards' }, { id: 'notes/pinned', name: 'Pinned text or note', icon: 'notebook-pen', from: 'Notes' }];
 
 /** What the summaries say. The program asks its addons. */
+/** Like the search of the real Veil, but in this browser. @param {string} text */
+async function search(text) {
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+  if (!words.length) return { groups: [], complete: true };
+  const query = new URLSearchParams({ search: words.join(' ') });
+  const fits = (/** @type {string[]} */ ...texts) => { const all = texts.join('\n').toLowerCase(); return words.every(word => all.includes(word)); };
+  const [noted, shared, decks, found, signs] = await Promise.all([notes('list', query, undefined), notes('clips', query, undefined), cards('overview', query, undefined), cards('find', query, undefined), kana('content', query, undefined)]);
+  const inside = {
+    notes: [...noted.notes.map((/** @type {any} */ note) => ({ title: note.title || note.excerpt, text: note.title ? note.excerpt : '', path: `note/${note.id}` })),
+      ...shared.clips.filter((/** @type {any} */ clip) => clip.text && fits(clip.text)).map((/** @type {any} */ clip) => ({ title: clip.text.slice(0, 120), text: 'On all your devices', icon: 'clipboard', path: `clip/${clip.id}` }))],
+    cards: [...decks.decks.filter((/** @type {any} */ deck) => fits(deck.name)).map((/** @type {any} */ deck) => ({ title: deck.name, text: 'Deck', icon: 'layers', path: `browse/${deck.id}` })),
+      ...found.items.map((/** @type {any} */ card) => ({ title: card.title, text: card.deck, icon: 'square', path: `edit/${card.note}` }))],
+    kana: [...signs.kana.filter((/** @type {any} */ item) => item.sign === text.trim() || item.answers.includes(words[0])).map((/** @type {any} */ item) => ({ title: `${item.sign} · ${item.romaji}`, text: '', path: `chart/${item.id}` })),
+      ...signs.words.filter((/** @type {any} */ word) => fits(word.kana, word.romaji, word.meaning)).map((/** @type {any} */ word) => ({ title: `${word.kana} · ${word.romaji}`, text: word.meaning, path: `words/${word.romaji}` }))],
+  };
+  const { addons } = await described();
+  return { complete: true, groups: Object.entries(inside).filter(([, items]) => items.length).map(([id, items]) => {
+    const { name, icon } = addons.find((/** @type {any} */ addon) => addon.id === id);
+    return { addon: id, name, icon, items: items.slice(0, 6).map(item => ({ icon, ...item })) };
+  }) };
+}
+
 async function glances() {
   const found = [];
   for (const id of home.read().widgets || []) {
@@ -76,7 +98,7 @@ function saveTheme(theme, id) {
   return { id, ...ownThemes() };
 }
 
-/** @type {Record<string, (data: any) => any>} */
+/** @type {Record<string, (data: any, query: URLSearchParams) => any>} */
 const SHELL = {
   session: () => ({ authenticated: true, csrf: '' }),
   handover: () => ({ items: {} }),
@@ -87,6 +109,7 @@ const SHELL = {
   navigation: data => { bar.write({ ...bar.read(), ...data, ...(data.mode === 'fixed' && { used: {} }) }); return barNow(); },
   'navigation/opened': ({ addon }) => { const now = bar.read(); bar.write({ ...now, used: { ...now.used, [addon]: (now.used[addon] || 0) + 1 } }); return barNow(); },
   'navigation/forget': () => { bar.write({ ...bar.read(), used: {} }); return barNow(); },
+  search: (_, query) => search(query.get('text') || ''),
   network: () => ({ enabled: false }),
   update: () => ({ notice: {} }),
   files: () => ({ sources: [], keepers: [] }),
@@ -102,7 +125,7 @@ export async function answer(address, data) {
   const { pathname, searchParams } = new URL(address, location.origin);
   const path = pathname.replace('/api/', '');
   const [, tool, inside] = /^addons\/([a-z]+)\/(.+)$/.exec(path) || [];
-  const found = tool ? TOOLS[tool]?.(inside, searchParams, data) : SHELL[path]?.(data);
+  const found = tool ? TOOLS[tool]?.(inside, searchParams, data) : SHELL[path]?.(data, searchParams);
   if (found === undefined) throw notHere();
   return structuredClone(await found); // Like an answer over the network, it belongs to the page.
 }

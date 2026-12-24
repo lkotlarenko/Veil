@@ -14,6 +14,7 @@ from typing import Any
 from veil.addons.kana.progress import MIGRATIONS, Progress
 from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
+from veil.core.finding import Found, Query
 from veil.core.learning import MAX_PICTURE
 
 MAX_SENT = 40  # Characters in one request. The page sends more in parts, so it can show how far it is.
@@ -26,6 +27,23 @@ class KanaAddon(Addon):
     def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:
         super().__init__(context)
         self.progress = Progress(context.database, clock)
+
+    def find_items(self, query: Query) -> Sequence[Found]:
+        """A character by its sign or its sound, and words by their sound or meaning."""
+        from veil.addons.kana.content import KANA, SCRIPTS
+        from veil.addons.kana.content import words as all_words
+
+        signs = [
+            Found(f"{kana.sign} · {kana.romaji}", f"chart/{kana.id}", SCRIPTS[kana.script])
+            for kana in KANA.values()
+            if query.text.strip() == kana.sign or query.words[0] in kana.answers
+        ]
+        words = [
+            Found(f"{word.kana} · {word.romaji}", f"words/{word.romaji}", word.meaning)
+            for word in all_words()
+            if query.fits(word.kana, word.romaji, word.meaning)
+        ]
+        return [*signs, *sorted(words, key=lambda word: query.words[0] not in word.text.casefold().split())]
 
     @property
     def routes(self) -> Sequence[Route]:

@@ -16,6 +16,8 @@ import { createLive } from '../kit/live.js';
 import { createBar, inBar } from './bar.js';
 import { guestPage } from './guest.js';
 import { homePage } from './home.js';
+import { pointAt } from './point.js';
+import { openSearch } from './search.js';
 import { useShape } from './home-choices.js';
 import { createHost } from './host.js';
 import { ensureSession } from './login.js';
@@ -43,6 +45,8 @@ const loading = new Map();
 let current = '';
 /** Counts the changes of the address. Only the last one decides what is shown. */
 let turn = 0;
+/** Ends the search for the entry of an address in a list that is still loading. */
+let stopPointing = () => {};
 /** Whether the first view of the current place is not finished yet. */
 let settling = false;
 /** @type {() => void} */
@@ -84,6 +88,7 @@ function route() {
 async function show() {
   const { id, path } = route();
   closeAll();
+  stopPointing();
   const mine = turn += 1;
   const isNew = id !== current || !main.childElementCount;
   if (isNew) {
@@ -121,6 +126,11 @@ async function show() {
   if (mine !== turn) return;
   const first = settling;
   settling = false;
+  if (addon && path) {
+    const pointing = pointAt(main, path);
+    stopPointing = pointing.stop;
+    if (pointing.found) return;
+  }
   const byButtons = ['gamepad', 'keyboard'].includes(document.documentElement.dataset.input || '');
   // The pressed button may have disappeared together with the old view.
   if (!first) { if (byButtons && document.activeElement === document.body) focusFirst(); return; }
@@ -135,7 +145,7 @@ async function showHome() {
   const [network, update] = await Promise.all([api('/api/network'), api('/api/update')]);
   if (current) return;
   leave();
-  const page = homePage({ list: () => list, use: useAddons }, network, () => { void showHome(); });
+  const page = homePage({ list: () => list, use: useAddons, search }, network, () => { void showHome(); });
   home = page;
   leave = () => { page.stop(); home = null; };
   fill(main, updateNotice(update), page.element);
@@ -197,7 +207,7 @@ async function showAddon(addon, path, mine) {
   if (!entry) {
     const root = h('div', { class: `addon addon-${addon.id}` });
     if (addon.frame) {
-      const page = guestPage(addon, root, { ...shell, switchTab, back });
+      const page = guestPage(addon, root, { ...shell, switchTab, back, search });
       entry = { root, page, end: page.end, scroll: 0 };
     } else {
       showLoading(main);
@@ -235,6 +245,12 @@ function switchTab(step) {
   location.hash = `#/${places[(index + step + places.length) % places.length]}`;
 }
 
+/** Search in everything. An address that is open already is shown again. */
+function search() {
+  if (!main.isConnected) return;
+  openSearch({ list: () => list, go: path => { if (location.hash === `#/${path}`) void show(); else location.hash = `#/${path}`; } });
+}
+
 function back() {
   if (current === 'settings') location.hash = settings?.up() || '#/';
   else if (route().path) location.hash = `#/${current}`;
@@ -250,6 +266,7 @@ async function start() {
   onLoginNeeded(ensureSession);
   setPageActions({
     switchTab,
+    search,
     menu: () => { location.hash = '#/settings'; },
     back,
   });

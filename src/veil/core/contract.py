@@ -16,6 +16,7 @@ from veil.core.binaries import OWNER, Binaries
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.events import EventBus
+from veil.core.finding import Found, Query, Shortcut
 from veil.core.glances import Glance, Widget
 from veil.core.inputs import UPLOADS, FilePage, InputFiles, OfferedFile
 from veil.core.jobs import SUCCEEDED, Job, JobEngine, JobHandler
@@ -418,6 +419,7 @@ class Addon:
     keeps_cards: ClassVar[bool] = False
     settings_schema: ClassVar[tuple[Setting, ...]] = ()
     widgets: ClassVar[tuple[Widget, ...]] = ()
+    shortcuts: ClassVar[tuple[Shortcut, ...]] = ()  # What the search always finds.
     capabilities: ClassVar[Capabilities] = Capabilities()
     migrations: ClassVar[tuple[Migration, ...]] = ()
     own_files: ClassVar[tuple[OwnFiles, ...]] = ()
@@ -450,7 +452,7 @@ class Addon:
         )
         cls.offers_files, cls.offered_kinds = bool(manifest.offered_kinds), manifest.offered_kinds or KINDS
         cls.keeps_files, cls.keeps_cards = manifest.keeps_files, manifest.keeps_cards
-        cls.widgets = manifest.widgets
+        cls.widgets, cls.shortcuts = manifest.widgets, manifest.shortcuts
 
     def __init__(self, context: AddonContext) -> None:
         self.context = context
@@ -489,6 +491,10 @@ class Addon:
     def glance(self, name: str) -> Glance | None:
         """Return what a widget shows on the homepage, or nothing if there is nothing to say. It has to be quick."""
         return None
+
+    def find_items(self, query: Query) -> Sequence[Found]:
+        """Return what fits a search over all of Veil, the best first. It has to be quick, and every path has to open it."""
+        return ()
 
     @property
     def badge(self) -> str:

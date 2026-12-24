@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 import threading
 from collections.abc import Callable, Sequence
+from dataclasses import asdict
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -210,6 +211,7 @@ class AddonRegistry:
                 "has_style": (addon.ui() / "style.css").is_file(),
                 "accepts": addon.accepts and {"action": addon.accepts.action, "actions": dict(addon.accepts.actions), "kinds": addon.accepts.kinds, "endings": addon.accepts.endings},
                 "links": _links_of(addon),
+                "shortcuts": [asdict(shortcut) for shortcut in addon.shortcuts],
                 "programs": self.binaries.packages_of(addon.capabilities.required_binaries),
                 "settings": [setting.public() for setting in addon.settings_schema],
                 "values": addon.context.settings.public(),

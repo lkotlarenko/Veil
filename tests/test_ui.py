@@ -87,10 +87,11 @@ def test_every_screen_is_readable_and_easy_to_touch(
         page.get_by_role("button", name="More").click()
         check("all tools")
     page.get_by_role("link", name="Settings").click()
-    for part, text in (("Program", "Run Veil automatically"), ("Addons", "Helper programs"),
-                       ("Appearance", "Blur pictures"), ("Security", "Logged in now")):  # fmt: skip
-        page.get_by_role("link", name=part, exact=True).click()
-        expect(page.get_by_text(text).first).to_be_visible()
+    for part, text in (("General & Appearance", "Run Veil automatically"), ("Addons", "Built-in addons"),
+                       ("Advanced", "Helper programs"), ("Privacy & Security", "Logged in now")):  # fmt: skip
+        page.evaluate("location.hash = '#/settings'")
+        page.locator(".settings").get_by_role("link", name=part).first.click()
+        expect(page.locator(".settings-part").get_by_text(text).first).to_be_visible()
         page.evaluate("document.querySelectorAll('details').forEach(item => { item.open = true; })")
         check(f"settings: {part}")
 
@@ -780,6 +781,8 @@ def test_everything_works_with_the_keyboard(open_page: OpenPage) -> None:
     expect(page.locator(".addon-card").first).to_be_focused()
     page.keyboard.press("Enter")
     expect(page.locator(".tile").first).to_be_visible()
+    page.keyboard.press("/")  # The search over everything, and once more the one of this page.
+    expect(page.get_by_role("searchbox", name="Search in Veil")).to_be_focused()
     page.keyboard.press("/")
     expect(page.get_by_role("searchbox")).to_be_focused()
     page.keyboard.press("ArrowDown")
@@ -837,7 +840,8 @@ def test_veil_can_be_used_with_a_gamepad_alone(chromium: Any, filled: Applicatio
         # Gallery: search, open, zoom, save, details, slide over to a video.
         pad.press("RB")
         expect(page.locator(".tile").first).to_be_visible()
-        pad.press("Y", "A")
+        pad.press("Y", "Y")  # The search over everything, and once more the one of this page.
+        expect(page.get_by_role("searchbox", name="Search in Veil")).to_have_count(0)
         pad.type("holiday")
         pad.press("START")
         expect(page.locator(".tile")).to_have_count(2)
@@ -869,7 +873,7 @@ def test_veil_can_be_used_with_a_gamepad_alone(chromium: Any, filled: Applicatio
         pad.go_to("Open API")
         pad.press("A")
         expect(page.locator(".tile").first).to_be_visible()
-        pad.press("Y", "A")
+        pad.press("Y", "Y")
         pad.type("maçã")
         with page.expect_response("**/api/addons/booru/search"):
             pad.press("START")
@@ -899,13 +903,12 @@ def test_veil_can_be_used_with_a_gamepad_alone(chromium: Any, filled: Applicatio
         # Settings: every section can be reached, and the theme changed.
         pad.press("START")
         expect(page.get_by_role("heading", name="Settings")).to_be_visible()
-        pad.go_to("Appearance", ("RIGHT",))
+        pad.go_to("General & Appearance", ("RIGHT", "DOWN"))
         pad.press("A")
+        pad.go_to("Like this device", ("RIGHT",))
         pad.walk_to("Dark")
         pad.press("A")
         expect(page.locator("html")).to_have_attribute("data-theme", "dark")
-        pad.walk_to("Program")
-        pad.press("A")
         pad.go_to("Quit Veil", ("DOWN",))
         pad.go_to("Source code", ("DOWN",))
         pad.press("B")

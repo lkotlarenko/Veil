@@ -149,7 +149,12 @@ export function createChart(desk) {
   fill(element, h('div', { class: 'row row-apart kn-options' },
     host.choiceField({ label: 'Show', options: [['h', 'Hiragana'], ['k', 'Katakana'], ['hk', 'Side by side']], value: script, onChange: value => { script = value; draw(); } }),
     h('div', { class: 'row kn-legend', 'aria-hidden': 'true' }, LEVELS.map((name, level) => h('span', { class: 'row small' }, h('span', { class: `kn-swatch level-${level}` }), name)))), place);
-  return { element, show: draw, changed: draw };
+  return { element, show: id => {
+    const kana = desk.content.kana.some(item => item.id === id) ? desk.get(id) : null;
+    if (kana) script = kana.script;
+    draw();
+    if (kana) void openDetail(desk, id, draw);
+  }, changed: draw };
 }
 
 /** All words. @param {import('./parts.js').Desk} desk @returns {import('./parts.js').View} */
@@ -174,5 +179,8 @@ export function createWords(desk) {
   const element = h('div', { class: 'stack fill' }, h('div', { class: 'search' }, host.icon('search'), field),
     host.switchField({ label: 'Only words I can read', checked: only, onChange: value => { only = value; draw(); } }).element,
     host.switchField({ label: 'Hide the answers', help: 'Read a word first, and then look.', checked: hidden, onChange: value => { hidden = value; draw(); } }).element, count, list);
-  return { element, show: draw, changed: () => { if (only) draw(); }, hide: voice.stop };
+  return { element, show: wanted => {
+    if (wanted) { search = field.value = wanted; only = false; }
+    draw();
+  }, changed: () => { if (only) draw(); }, hide: voice.stop };
 }

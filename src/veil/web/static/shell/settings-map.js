@@ -55,7 +55,7 @@ export const MOVED = { program: 'general', appearance: 'general', home: 'navigat
 export const slug = title => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 /** Text without capitals, accents and special dashes. @param {string} text */
-const plain = text => text.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[\u2010-\u2015]/g, '-').toLowerCase();
+export const plain = text => text.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[\u2010-\u2015]/g, '-').toLowerCase();
 
 /** Every place in the settings, from the largest to the smallest. @param {import('./settings-addons.js').AddonList} list @returns {(Place & { text: string })[]} */
 function places({ addons, all }) {

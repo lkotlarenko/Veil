@@ -14,6 +14,7 @@ from veil.addons.drop.arriving import Part
 from veil.addons.drop.store import MIGRATION, DropStore
 from veil.core.contract import Addon, AddonContext, Call, FileReply, RemoteReply, Reply, Route
 from veil.core.errors import Problem
+from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance, size_text
 from veil.core.inputs import FilePage, InputFile, OfferedFile
 from veil.core.jobs import Job, JobHandler
@@ -83,6 +84,10 @@ class DropAddon(Addon):
             f"{count} file{'' if count == 1 else 's'}" if count else "Empty",
             f"{size_text(used)} of {size_text(capacity)}", part=used / capacity,
         )  # fmt: skip
+
+    def find_items(self, query: Query) -> Sequence[Found]:
+        files = (file for file in self.store.public()["files"] if query.fits(file["name"]))
+        return best_first((Found(file["name"], f"file/{file['id']}", size_text(file["size"])) for file in files), query)  # fmt: skip
 
     def services_in_use(self) -> Collection[str]:
         return self.store.services()

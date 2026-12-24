@@ -14,6 +14,7 @@ from veil.addons.cards.schema import MAX_FIELDS, MIGRATIONS, TIMEOUT
 from veil.core.contract import Addon, AddonContext, Call, FileReply, OwnFiles, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.jobs import JobHandler
 from veil.core.learning import KeptCards, StudyCard
@@ -98,6 +99,21 @@ class CardsAddon(Addon):
         if not count:
             return Glance("All done", "Nothing to learn right now")
         return Glance(f"{count} card{'' if count == 1 else 's'}", "Ready to learn")
+
+    def find_items(self, query: Query) -> Sequence[Found]:
+        """Decks first, and then cards. Several cards of one note are one result."""
+        decks = [
+            Found(deck.name.replace("::", " › "), f"browse/{deck.id}", "Deck", "layers")
+            for deck in self.decks.all()
+            if query.fits(deck.name)
+        ]
+        cards = {
+            row["note"]: Found(
+                row["title"], f"edit/{row['note']}", row["deck"].replace("::", " › "), "square"
+            )
+            for row in self.browser.find({"search": " ".join(query.words)}, 0)["items"]
+        }
+        return [*best_first(decks, query)[:3], *best_first(cards.values(), query)]
 
     @property
     def routes(self) -> Sequence[Route]:

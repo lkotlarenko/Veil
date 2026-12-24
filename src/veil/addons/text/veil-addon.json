@@ -17,5 +17,126 @@
     "kinds": [
       "text"
     ]
-  }
+  },
+  "shortcuts": [
+    {
+      "title": "Hidden",
+      "path": "hidden",
+      "text": "Find and remove hidden characters, also those of AI chats.",
+      "words": "invisible watermark zero width unicode ai marker nbsp",
+      "icon": "scan-text"
+    },
+    {
+      "title": "Clean up",
+      "path": "format",
+      "text": "Spaces, empty and repeated lines, sorting, quotes and HTML.",
+      "words": "trim whitespace duplicates sort quotes strip",
+      "icon": "eraser"
+    },
+    {
+      "title": "Lines",
+      "path": "lines",
+      "text": "Number, wrap, filter, split and join lines, and make lists.",
+      "words": "prefix suffix number wrap unwrap filter shuffle split join extract emails links urls numbers dates ip list column",
+      "icon": "list-ordered"
+    },
+    {
+      "title": "Recipes",
+      "path": "recipes",
+      "text": "Do several steps with one press, again and again.",
+      "words": "pipeline chain steps macro batch automatic saved",
+      "icon": "list-checks"
+    },
+    {
+      "title": "Letters",
+      "path": "letters",
+      "text": "Capital letters, and names for files and code.",
+      "words": "case upper lower title camel snake kebab slug",
+      "icon": "case-sensitive"
+    },
+    {
+      "title": "Find",
+      "path": "find",
+      "text": "Find and replace words.",
+      "words": "search replace",
+      "icon": "search"
+    },
+    {
+      "title": "Patterns",
+      "path": "pattern",
+      "text": "Try a regular expression, see its groups, and list what it finds.",
+      "words": "regex regexp regular expression groups match extract test",
+      "icon": "regex"
+    },
+    {
+      "title": "Convert",
+      "path": "convert",
+      "text": "Base64, web addresses, HTML signs, JSON and single characters.",
+      "words": "base64 url encode decode percent entities json format minify unicode",
+      "icon": "binary"
+    },
+    {
+      "title": "Data",
+      "path": "data",
+      "text": "Turn JSON, YAML, TOML and tables into each other, and look at them as a table.",
+      "words": "json yaml yml toml csv tsv table spreadsheet config",
+      "icon": "table"
+    },
+    {
+      "title": "Markdown",
+      "path": "markup",
+      "text": "Markdown, HTML and plain text, with a preview.",
+      "words": "markdown html preview md plain text sanitize",
+      "icon": "code"
+    },
+    {
+      "title": "Web address",
+      "path": "address",
+      "text": "Take a link apart, change its parts, and remove those that track you.",
+      "words": "url uri query string parameter link tracking utm",
+      "icon": "link"
+    },
+    {
+      "title": "Compare",
+      "path": "compare",
+      "text": "See what is different between two texts.",
+      "words": "diff difference versions",
+      "icon": "columns-2"
+    },
+    {
+      "title": "Statistics",
+      "path": "statistics",
+      "text": "Words, sentences, time to read, and which words come most often.",
+      "words": "count words frequency reading speaking time sentences paragraphs",
+      "icon": "chart-column"
+    },
+    {
+      "title": "Checksums",
+      "path": "checksums",
+      "text": "SHA-256, SHA-512, SHA-1, MD5 and CRC32 of your text.",
+      "words": "hash sha sha256 sha512 md5 crc digest fingerprint",
+      "icon": "hash"
+    },
+    {
+      "title": "Schedule",
+      "path": "schedule",
+      "text": "What a cron line means, and when it runs next.",
+      "words": "cron crontab timer time job",
+      "icon": "calendar-clock"
+    },
+    {
+      "title": "Passwords",
+      "path": "password",
+      "text": "Make a password or a passphrase that nobody can guess.",
+      "words": "password passphrase random generator secret pin secure",
+      "icon": "key-round"
+    },
+    {
+      "title": "IDs",
+      "path": "ids",
+      "text": "Make one or many UUIDs.",
+      "words": "uuid guid v4 v7 unique id random generator",
+      "icon": "fingerprint-pattern"
+    }
+  ]
 }

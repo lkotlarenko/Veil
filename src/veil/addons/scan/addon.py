@@ -19,6 +19,7 @@ from veil.addons.scan.store import MAX_PAGES, MIGRATION, Pictures, ScanStore
 from veil.core.contract import Addon, AddonContext, Call, FileReply, OwnFiles, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.finding import Found, Query
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.media.arriving import Arrival, Arrivals
 from veil.core.media.pictures import PictureOptions, ask_for_picture, picture_workers, write_picture
@@ -46,6 +47,12 @@ class ScanAddon(Addon):
         self.store = ScanStore(context.database, context.storage, context.tell_pages)
         self.workers = picture_workers(2, MEMORY)
         self.arrivals = Arrivals(context.cache / "incoming")
+
+    def find_items(self, query: Query) -> Sequence[Found]:
+        return [
+            Found(row["name"], f"document/{row['id']}", f"{row['pages']} {'page' if row['pages'] == 1 else 'pages'}")
+            for row in self.store.documents(" ".join(query.words))[: query.limit]
+        ]  # fmt: skip
 
     @property
     def routes(self) -> Sequence[Route]:

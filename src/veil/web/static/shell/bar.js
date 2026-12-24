@@ -14,6 +14,7 @@ import { signOf } from './sign.js';
 
 export const ARRANGE = '#/settings/bar';
 const PLACE = 4.6; // How wide a place at the bottom is, measured in letters. Most names fit.
+const TIGHT = 4.2; // While something is going on, the places move together, so that no tool has to leave.
 const LEAST = 3;
 
 /** The addons in the bar, in order. @param {AddonList} list */
@@ -57,7 +58,7 @@ export function createBar({ list, current }) {
       const { paddingLeft, paddingRight } = getComputedStyle(element);
       const room = element.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
       const letter = parseFloat(getComputedStyle(document.documentElement).fontSize);
-      const places = Math.max(LEAST, Math.floor(room / (PLACE * letter))) - [home, jobs, more].filter(item => !item.hidden).length;
+      const places = Math.max(LEAST, Math.floor(room / ((jobs.hidden ? PLACE : TIGHT) * letter))) - [home, jobs, more].filter(item => !item.hidden).length;
       links.forEach((item, at) => { item.hidden = at >= places; });
     }
     // The pointer shows names that are not there, or not whole.

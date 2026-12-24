@@ -31,6 +31,8 @@
   .icon-large { width: var(--icon-large); height: var(--icon-large); }
   .icon-filled { fill: currentColor; }
   .spinner { animation: spin var(--spin) linear infinite; }
+  .pointed { animation: pointed var(--spin) ease-in-out 2; border-radius: var(--radius-2); }
+  @keyframes pointed { 50% { background-color: var(--accent-soft); } }
   @keyframes spin { to { transform: rotate(1turn); } }
 
   .button {

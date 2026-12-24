@@ -24,6 +24,7 @@ from veil.core.contract import (
 )
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import Job, JobHandler
@@ -93,6 +94,12 @@ class FolioAddon(Addon):
                 f"read/{chapter['id']}", page / pages if pages and page else None,
             )  # fmt: skip
         return None
+
+    def find_items(self, query: Query) -> Sequence[Found]:
+        works = self.desk.library.find(search=" ".join(query.words), limit=4 * query.limit)["items"]
+        return best_first(
+            (Found(work["title"], f"work/{work['id']}", ", ".join(work["people"])) for work in works), query
+        )
 
     @property
     def routes(self) -> Sequence[Route]:

@@ -77,10 +77,15 @@ CHECK_ALIGNMENT = r"""() => {
   };
   const floats = (e, end) => { for (let p = e; p && p !== end; p = p.parentElement) if (fixed(p)) return true; return false; };
   const common = (a, b) => { let p = a.parentElement; while (p && !p.contains(b)) p = p.parentElement; return p; };
+  // A link in a text may go over two lines. Then its parts count, and not the box around them.
+  const parts = e => (getComputedStyle(e).display === 'inline' ? [...e.getClientRects()] : []);
+  const meet = (one, two) => Math.min(one.right, two.right) - Math.max(one.left, two.left) > 1.5 && Math.min(one.bottom, two.bottom) - Math.max(one.top, two.top) > 1.5;
   const press = [...scope.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, summary, [role=slider]')].filter(e => visible(e) && !e.closest('.skip, .grid')).map(e => [e, shown(e)]).filter(([, b]) => b);
   for (let i = 0; i < press.length; i += 1) for (let j = i + 1; j < press.length; j += 1) {
     const [a, one] = press[i], [b, two] = press[j];
-    if (Math.min(one.right, two.right) - Math.max(one.left, two.left) <= 1.5 || Math.min(one.bottom, two.bottom) - Math.max(one.top, two.top) <= 1.5 || a.contains(b) || b.contains(a)) continue;
+    if (!meet(one, two) || a.contains(b) || b.contains(a)) continue;
+    const [split, other] = [parts(a), parts(b)];
+    if ((split.length > 1 || other.length > 1) && !(split.length ? split : [one]).some(x => (other.length ? other : [two]).some(y => meet(x, y)))) continue;
     const end = common(a, b);
     if (!floats(a, end) && !floats(b, end)) problems.push(`on top of each other: ${name(a)} | ${name(b)}`);
   }

@@ -11,5 +11,32 @@
   "entry_frontend": "ui/index.js",
   "permissions": {
     "study_cards": true
-  }
+  },
+  "shortcuts": [
+    {
+      "title": "Kana chart",
+      "path": "chart",
+      "text": "All hiragana and katakana with their sounds.",
+      "words": "hiragana katakana table characters japanese",
+      "icon": "table"
+    },
+    {
+      "title": "Kana words",
+      "path": "words",
+      "text": "Read whole words.",
+      "words": "japanese vocabulary"
+    },
+    {
+      "title": "Read characters",
+      "path": "practise/read",
+      "text": "See a character, choose its sound.",
+      "words": "practise quiz hiragana katakana"
+    },
+    {
+      "title": "Write characters",
+      "path": "practise/draw",
+      "text": "Draw it yourself.",
+      "words": "practise stroke order hiragana katakana"
+    }
+  ]
 }

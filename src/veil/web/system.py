@@ -17,6 +17,7 @@ from veil import __version__
 from veil.core.contract import Call, FileReply, Receiver, Reply
 from veil.core.contract import Route as AddonRoute
 from veil.core.errors import Problem
+from veil.core.finding import MAX_QUERY, find_everywhere
 from veil.core.jobs import SUCCEEDED, Job
 from veil.core.manifest import CATEGORIES
 from veil.core.media_types import KINDS, local_type
@@ -84,6 +85,11 @@ def get_files(exchange: Exchange) -> dict[str, Any]:
     ]
     kinds = exchange.text("kinds", 40).split(",")
     return inputs.find(source, exchange.text("search"), kinds, *numbers)
+
+
+def get_search(exchange: Exchange) -> dict[str, Any]:
+    """Look through everything that the addons know."""
+    return find_everywhere(exchange.app.addons.addons, exchange.text("text", MAX_QUERY + 1))
 
 
 def get_subtitles(exchange: Exchange) -> dict[str, Any]:
@@ -343,6 +349,7 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("POST", "/api/folders", post_folders),
     Endpoint("GET", "/api/shared-folders", get_shared_folders),
     Endpoint("GET", "/api/files", get_files),
+    Endpoint("GET", "/api/search", get_search),
     Endpoint("POST", "/api/files/upload", _no_handler, upload=_Upload),
     Endpoint("POST", "/api/files/remove", post_remove_upload),
     Endpoint("POST", "/api/files/keep", post_keep_upload),

@@ -3,7 +3,7 @@
 // Starts the page of an addon by others inside its frame. ``shell/guest.js`` is the other side.
 
 import { perform, setInputKind, setPageActions, startKeyboardAndPointer } from '../input/actions.js';
-import { focusFirst } from '../input/focus.js';
+import { focusElement, focusFirst } from '../input/focus.js';
 import { gesture } from '../input/pointer.js';
 import { startScreenKeyboard } from '../input/keyboard.js';
 import { startPrompts } from '../input/prompts.js';
@@ -78,6 +78,11 @@ async function start({ addon, entry, has_style: hasStyle, path, prefs: chosen, k
   startPrompts();
   setPageActions({
     switchTab: step => { void ask('tab', { step }); }, menu: () => { void ask('menu'); }, back: () => { void ask('back'); },
+    // The field of the page first. Without one, or once more, it is the search over all of Veil.
+    search: () => {
+      const field = [...document.querySelectorAll('[data-search]')].find(item => item.checkVisibility());
+      if (field instanceof HTMLElement && document.activeElement !== field) focusElement(field); else void ask('search');
+    },
     edge: direction => { void ask('leave', { direction }); },
   });
   document.addEventListener('veil:input', () => { void ask('input', { kind: document.documentElement.dataset.input }); });

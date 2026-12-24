@@ -51,5 +51,28 @@
       "id": "due",
       "name": "Cards that are due"
     }
+  ],
+  "shortcuts": [
+    {
+      "title": "New card",
+      "path": "add",
+      "text": "Write a card for learning.",
+      "words": "add create flashcard vocabulary",
+      "icon": "plus"
+    },
+    {
+      "title": "Browse cards",
+      "path": "browse",
+      "text": "Find, sort and change your cards.",
+      "words": "search list",
+      "icon": "search"
+    },
+    {
+      "title": "Statistics of learning",
+      "path": "stats",
+      "text": "How much you learned, and what comes next.",
+      "words": "chart progress streak",
+      "icon": "chart-column"
+    }
   ]
 }

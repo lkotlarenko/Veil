@@ -8,5 +8,126 @@
   "description": "Rule of three, percentages, units, equations, money, dates and a calculator.",
   "category": "words",
   "icon": "calculator",
-  "entry_frontend": "ui/index.js"
+  "entry_frontend": "ui/index.js",
+  "shortcuts": [
+    {
+      "title": "Calculator",
+      "path": "calculator",
+      "text": "Whole calculations with brackets, roots, names and a history.",
+      "words": "sum plus minus times root sin cos",
+      "icon": "calculator"
+    },
+    {
+      "title": "Rule of three",
+      "path": "three",
+      "text": "If 3 cost 12, what do 5 cost? Direct or inverse.",
+      "words": "proportion cross multiply",
+      "icon": "proportions"
+    },
+    {
+      "title": "Compound rule of three",
+      "path": "compound",
+      "text": "The same with as many quantities as you need.",
+      "words": "proportion",
+      "icon": "layers"
+    },
+    {
+      "title": "Percentages",
+      "path": "percent",
+      "text": "Parts, changes, discounts, markups and the number before.",
+      "words": "percent discount markup tax vat",
+      "icon": "percent"
+    },
+    {
+      "title": "Unit converter",
+      "path": "units",
+      "text": "Length, weight, temperature, kitchen, speed, storage and more.",
+      "words": "convert length weight temperature speed kitchen storage inch cm mile km pound kg",
+      "icon": "ruler"
+    },
+    {
+      "title": "Equations",
+      "path": "equations",
+      "text": "Find x, also with x², and see every step.",
+      "words": "solve linear quadratic x algebra",
+      "icon": "equal"
+    },
+    {
+      "title": "Systems of equations",
+      "path": "systems",
+      "text": "Two or three equations that belong together.",
+      "words": "solve linear algebra",
+      "icon": "square-function"
+    },
+    {
+      "title": "Whole numbers",
+      "path": "numbers",
+      "text": "Prime factors, common divisors and multiples.",
+      "words": "prime factor gcd lcm divisor multiple",
+      "icon": "grid-3x3"
+    },
+    {
+      "title": "Fractions",
+      "path": "fractions",
+      "text": "Simplify them, and turn decimal numbers into fractions.",
+      "words": "fraction simplify",
+      "icon": "divide"
+    },
+    {
+      "title": "Statistics",
+      "path": "statistics",
+      "text": "Average, median, spread and more of a list of numbers.",
+      "words": "average mean median deviation",
+      "icon": "chart-column"
+    },
+    {
+      "title": "Combinations and chances",
+      "path": "chances",
+      "text": "In how many ways, and how likely?",
+      "words": "probability permutation combination factorial",
+      "icon": "shuffle"
+    },
+    {
+      "title": "Binary and hexadecimal",
+      "path": "bases",
+      "text": "Convert numbers for computers, and work bit by bit.",
+      "words": "binary hex octal bits",
+      "icon": "binary"
+    },
+    {
+      "title": "Pictures and videos",
+      "path": "media",
+      "text": "Aspect ratio, new sizes, file size and bitrate.",
+      "words": "aspect ratio resolution bitrate",
+      "icon": "film"
+    },
+    {
+      "title": "Compound interest",
+      "path": "interest",
+      "text": "How money grows, with or without deposits.",
+      "words": "money savings deposit",
+      "icon": "landmark"
+    },
+    {
+      "title": "Loan",
+      "path": "loan",
+      "text": "Payments, interest and a table for every month.",
+      "words": "mortgage credit instalment money",
+      "icon": "file-text"
+    },
+    {
+      "title": "Tip and bill",
+      "path": "bill",
+      "text": "Split a bill fairly, with a tip.",
+      "words": "tip restaurant split money",
+      "icon": "sigma"
+    },
+    {
+      "title": "Dates and times",
+      "path": "dates",
+      "text": "Days between dates, and adding hours and minutes.",
+      "words": "days between time hours age calendar",
+      "icon": "rotate-ccw-clock"
+    }
+  ]
 }

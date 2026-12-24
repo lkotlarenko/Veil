@@ -80,7 +80,7 @@ export function createQueue(host) {
     const hold = button({ label: 'Pause', about: item.name, icon: 'pause', iconOnly: true, kind: 'quiet', onClick: () => { void change(item.state === 'waiting' ? 'pause' : 'resume', { ids: [item.id] }); } });
     const save = button({ label: 'Save on this device', about: item.name, icon: 'download', iconOnly: true, kind: 'quiet', onClick: () => { const link = h('a', { href: host.url(`file/${item.id}`), download: '' }); link.click(); } });
     const more = button({ label: 'More', about: item.name, icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: () => { void menu(item); } });
-    const element = h('li', {}, sign, h('div', { class: 'grow stack stack-tight' }, name, bar, note), h('div', { class: 'row actions' }, hold, save, more));
+    const element = h('li', { data: { item: `item/${first.id}` } }, sign, h('div', { class: 'grow stack stack-tight' }, name, bar, note), h('div', { class: 'row actions' }, hold, save, more));
     let shape = '';
     return { element, draw: (next, now) => {
       item = next;

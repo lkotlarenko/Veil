@@ -51,7 +51,7 @@ const inputKind = () => ({ kind: document.documentElement.dataset.input, pad: do
  * The frame only exists while somebody looks at it. So the addon does nothing in the background.
  * @param {AddonInfo} addon
  * @param {HTMLElement} root
- * @param {{ switchTab: (step: number) => void, back: () => void, addons: () => AddonInfo[], open: (id: string, files: InputFile[]) => void }} shell
+ * @param {{ switchTab: (step: number) => void, back: () => void, search: () => void, addons: () => AddonInfo[], open: (id: string, files: InputFile[]) => void }} shell
  * @returns {import('./host.js').Page & { end: () => void }}
  */
 export function guestPage(addon, root, shell) {
@@ -223,6 +223,7 @@ export function guestPage(addon, root, shell) {
     back: () => shell.back(),
     tab: ({ step }) => shell.switchTab(step === -1 ? -1 : 1),
     menu: () => { location.hash = '#/settings'; },
+    search: () => { if (live && document.activeElement === live.frame) shell.search(); },
     leave: ({ direction }) => { if (live && document.activeElement === live.frame && DIRECTIONS.includes(direction)) moveFocus(direction); },
     input: ({ kind }) => { if (KINDS.includes(kind)) setInputKind(kind); },
   };

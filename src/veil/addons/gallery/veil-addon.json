@@ -38,5 +38,21 @@
       "help": "Veil only changes your files when you ask it to. Other addons can add new ones here.",
       "shared": true
     }
+  ],
+  "shortcuts": [
+    {
+      "title": "Saved files",
+      "path": "saved",
+      "text": "What you marked with a star.",
+      "words": "favourites stars likes",
+      "icon": "star"
+    },
+    {
+      "title": "Albums",
+      "path": "albums",
+      "text": "Your own collections.",
+      "words": "collections",
+      "icon": "images"
+    }
   ]
 }

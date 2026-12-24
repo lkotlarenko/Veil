@@ -134,7 +134,7 @@ export default function start(host) {
   /** @param {DropFile} file */
   const makeRow = file => {
     const details = h('p', { class: 'small soft' });
-    return { note: details, element: h('li', {}, icon(ICONS[file.kind] || 'file'), h('div', { class: 'grow' }, h('p', { class: 'name', title: file.name }, file.name), details),
+    return { note: details, element: h('li', { data: { item: `file/${file.id}` } }, icon(ICONS[file.kind] || 'file'), h('div', { class: 'grow' }, h('p', { class: 'name', title: file.name }, file.name), details),
       h('div', { class: 'row actions' },
         SHOWN.includes(file.kind) && button({ label: `Open ${file.name}`, icon: file.kind === 'image' ? 'eye' : 'play', iconOnly: true, kind: 'quiet', onClick: () => { void open(file); } }),
         (SHOWN.includes(file.kind) || (file.kind && host.canSend([file]))) && button({ label: `Use ${file.name}`, icon: 'wand-sparkles', iconOnly: true, kind: 'quiet', onClick: () => { void use(latest(file)); } }),

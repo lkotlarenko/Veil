@@ -17,6 +17,7 @@ from veil.addons.notes.texts import decode, line, without_pictures
 from veil.core.contract import Addon, AddonContext, Call, FileReply, OwnFiles, Receiver, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.media.arriving import Arrivals
@@ -101,6 +102,20 @@ class NotesAddon(Addon):
             title = note["title"] or note["excerpt"] or "A note"
             return Glance(title, note["excerpt"] if note["title"] else "", f"note/{note['id']}")
         return Glance(clip[0], "Pinned for all your devices") if clip else None
+
+    def find_items(self, query: Query) -> Sequence[Found]:
+        """Notes first, and then what is shared with all devices."""
+        rows = self.notes.find(" ".join(query.words), "", "", 0, query.limit)["notes"]
+        notes = [
+            Found(row["title"] or row["excerpt"] or "Empty note", f"note/{row['id']}", row["excerpt"] if row["title"] else row["folder"])
+            for row in rows
+        ]  # fmt: skip
+        clips = [
+            Found(clip["text"][:400], f"clip/{clip['id']}", "On all your devices", "clipboard")
+            for clip in self.clips.public()
+            if clip["text"] and query.fits(clip["text"])
+        ]
+        return [*best_first(notes, query), *clips]
 
     # --- Notes ---
 

@@ -15,7 +15,40 @@
   },
   "accepts": {
     "action": "Open in PDF",
-    "kinds": ["book", "image"],
-    "endings": [".pdf"]
-  }
+    "kinds": [
+      "book",
+      "image"
+    ],
+    "endings": [
+      ".pdf"
+    ]
+  },
+  "shortcuts": [
+    {
+      "title": "Sort, turn and join PDF pages",
+      "path": "pages",
+      "text": "Also delete and extract pages.",
+      "words": "merge split rotate order",
+      "icon": "file-stack"
+    },
+    {
+      "title": "Make a PDF smaller",
+      "path": "smaller",
+      "words": "compress shrink size",
+      "icon": "shrink"
+    },
+    {
+      "title": "Remove hidden details from a PDF",
+      "path": "details",
+      "words": "metadata author clean privacy",
+      "icon": "eye-off"
+    },
+    {
+      "title": "Turn a PDF into pictures",
+      "path": "pictures",
+      "text": "Or pictures into a PDF.",
+      "words": "images convert jpg png",
+      "icon": "images"
+    }
+  ]
 }

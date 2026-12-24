@@ -14,6 +14,8 @@ import { focusElement, moveFocus } from './focus.js';
  * @typedef {{ action: Action, x: number, y: number, repeated: boolean }} ActionDetail
  */
 
+/** Whether this is a Mac, where the command key does what elsewhere the control key does. */
+export const isMac = /mac|iphone|ipad/i.test(navigator.platform);
 const NOT_TEXT = new Set(['checkbox', 'radio', 'range', 'button', 'submit', 'file', 'color']);
 
 /**
@@ -37,7 +39,7 @@ function nextChoice(select, step) {
 
 /** @type {(field: HTMLInputElement | HTMLTextAreaElement) => void} */
 let openKeyboard = () => {};
-/** ``edge`` learns that there is nothing more in a direction. @type {{ switchTab: (step: number) => void, menu: () => void, back: () => void, edge?: (direction: import('./focus.js').Direction) => void }} */
+/** ``edge`` learns that there is nothing more in a direction. @type {{ switchTab: (step: number) => void, menu: () => void, back: () => void, search?: () => void, edge?: (direction: import('./focus.js').Direction) => void }} */
 let page = { switchTab: () => {}, menu: () => {}, back: () => {} };
 
 /** @param {typeof openKeyboard} open */
@@ -122,6 +124,7 @@ function usual(action, target, y) {
       if (!dismissTop()) page.back();
       break;
     case 'search': {
+      if (currentScope() === document.body && page.search) { page.search(); break; }
       const field = /** @type {HTMLElement | null} */ (currentScope().querySelector('[data-search]'));
       if (field) focusElement(field);
       break;
@@ -172,6 +175,12 @@ export function startKeyboardAndPointer() {
   document.addEventListener('pointerdown', event => { if (event.isTrusted) setInputKind(event.pointerType === 'mouse' ? 'mouse' : 'touch'); }, true);
   document.addEventListener('keydown', event => {
     if (event.isTrusted && !['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) setInputKind('keyboard');
+    // It also works while somebody types. A browser would do something else with it.
+    if (event.key.toLowerCase() === 'k' && (isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) && !event.altKey && !event.shiftKey && !event.defaultPrevented) {
+      event.preventDefault();
+      if (!event.repeat) perform('search');
+      return;
+    }
     if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
     const target = event.target;
     const typing = isTextField(target);

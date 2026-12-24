@@ -17,6 +17,7 @@ from typing import Any, NoReturn
 from urllib.parse import urlsplit
 
 from veil.core.errors import Problem
+from veil.core.finding import Shortcut
 from veil.core.glances import Widget
 from veil.core.media_types import FILE_KINDS, kind_of
 from veil.core.settings import Setting
@@ -28,6 +29,7 @@ MAX_MANIFEST = 64 * 1024
 MAX_SETTINGS = 30
 MAX_HOSTS = 20
 MAX_WIDGETS = 5
+MAX_SHORTCUTS = 40
 MAX_MIGRATIONS = 200
 MAX_LONG = 300
 EVERYWHERE = "*"
@@ -47,12 +49,13 @@ _NAME = re.compile(r"[a-z][a-z0-9_]{0,39}")
 _LABEL = r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
 _HOST = re.compile(rf"(\*\.)?({_LABEL}\.)+[a-z]([a-z0-9-]{{0,61}}[a-z0-9])")
 _ENDING = re.compile(r"\.[a-z0-9]{1,12}")
+_PLACE = re.compile(r"[A-Za-z0-9_-]{1,60}(/[A-Za-z0-9_-]{1,60}){0,3}")
 _PART = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,99}")
 
 _FIELDS = {
     "sdk_version", "id", "name", "version", "author", "license", "homepage", "description", "category", "icon",
     "entry_frontend", "entry_backend", "permissions", "accepts", "settings_schema", "widgets",
-    "migrations", "gamepad_actions", "short_name",
+    "migrations", "gamepad_actions", "short_name", "shortcuts",
 }  # fmt: skip
 # The rights of addons by other people. The second line came with version 1.3 of the kit.
 _PERMISSIONS = {"network", "storage", "input_files", "study_cards"} | {
@@ -166,6 +169,7 @@ class Manifest:
     accepts_links: AcceptsLinks | None = None
     settings: tuple[Setting, ...] = ()
     widgets: tuple[Widget, ...] = ()
+    shortcuts: tuple[Shortcut, ...] = ()
     migrations: tuple[str, ...] = ()  # Files with SQL, one for each step of its own database.
     pad_actions: tuple[PadAction, ...] = ()
     offered_kinds: tuple[str, ...] = ()
@@ -331,6 +335,24 @@ def _widgets(data: object) -> tuple[Widget, ...]:
     return tuple(found)
 
 
+def _shortcuts(data: object) -> tuple[Shortcut, ...]:
+    if not isinstance(data, list) or len(data) > MAX_SHORTCUTS:
+        _wrong("shortcuts", f"use a list with up to {MAX_SHORTCUTS} places.")
+    found = []
+    for entry in data:
+        item = _only(entry, {"title", "path", "text", "words", "icon"}, "shortcuts")
+        if not isinstance(item.get("path"), str) or not _PLACE.fullmatch(item["path"]):
+            _wrong("shortcuts", "a path consists of letters, digits, _ and -, with / between its parts.")
+        icon = item.get("icon", "")
+        if not isinstance(icon, str) or (icon and not _ICON.fullmatch(icon)):
+            _wrong("shortcuts", "use the name of an icon, such as notebook.")
+        text, words = _text(item, "text", 120, needed=False), _text(item, "words", 200, needed=False)
+        found.append(Shortcut(_text(item, "title", 40), item["path"], text, words, icon))
+    if len({shortcut.path for shortcut in found}) != len(found):
+        _wrong("shortcuts", "two of them lead to the same place.")
+    return tuple(found)
+
+
 def _capabilities(data: object, own: bool) -> Capabilities:
     item = _only(data, (_PERMISSIONS - _GUEST_PERMISSIONS) | _OWN_PERMISSIONS if own else _PERMISSIONS, "permissions")  # fmt: skip
     hosts = item.get("network", [])
@@ -421,7 +443,7 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
         license=_text(item, "license", 60), description=_text(item, "description", 200), icon=icon,
         homepage=homepage, category=category, short_name=_text(item, "short_name", 14, needed=False), entry_frontend=frontend, entry_backend=backend,
         capabilities=capabilities, accepts=accepts, accepts_links=links, settings=settings,
-        widgets=_widgets(item.get("widgets", [])),
+        widgets=_widgets(item.get("widgets", [])), shortcuts=_shortcuts(item.get("shortcuts", [])),
         migrations=_migrations(item.get("migrations", []), capabilities.database),
         pad_actions=_pad_actions(item.get("gamepad_actions", [])),
         offered_kinds=_names(provides["files"], "files", FILE_KINDS) if "files" in provides else (),

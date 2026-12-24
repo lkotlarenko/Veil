@@ -52,5 +52,14 @@
       "id": "pinned",
       "name": "Pinned text or note"
     }
+  ],
+  "shortcuts": [
+    {
+      "title": "New note",
+      "path": "note/new",
+      "text": "A text, a list to tick off, or both.",
+      "words": "write add create memo todo checklist",
+      "icon": "plus"
+    }
   ]
 }

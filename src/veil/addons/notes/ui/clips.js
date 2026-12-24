@@ -83,7 +83,7 @@ export function createClips(host) {
     const about = image ? image.name : clip.text.trim().replace(/\s+/g, ' ').slice(0, 40);
     const about2 = [image ? `Picture, ${image.width} × ${image.height}` : link ? 'Link' : looksLikeCode(clip.text) ? 'Code' : 'Text', new Date(clip.created * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
       clip.expires && `deleted in ${span(clip.expires - Date.now() / 1000) || 'less than a minute'}`].filter(Boolean).join(' · ');
-    return h('li', { data: { clip: clip.id }, class: 'notes-clip' },
+    return h('li', { data: { clip: clip.id, item: `clip/${clip.id}` }, class: 'notes-clip' },
       image ? pictures.preview(image.id, image.name, () => (live.value()?.clips || []).flatMap(item => item.image?.id || []))
         : h('p', { class: `notes-text ${looksLikeCode(clip.text) && !link ? 'code' : ''} ${long && !open ? 'folded' : ''}` }, host.linked(clip.text)),
       long && button({ label: open ? 'Show less' : 'Show all', about, kind: 'quiet', onClick: () => { if (!whole.delete(clip.id)) whole.add(clip.id); const state = live.value(); if (state) draw(state); } }),
@@ -122,5 +122,7 @@ export function createClips(host) {
       h('div', { class: 'row' }, button({ label: 'Share', icon: 'send', kind: 'primary', onClick: () => share(area.input.value) }), button({ label: 'Paste and share', icon: 'clipboard-paste', onClick: paste }), pictures.picker('Picture', files => { void shareFiles(files); })),
       status, list, h('div', { class: 'row' }, rest, clear), h('details', {}, h('summary', {}, 'Delete by itself'), keep));
   pictures.take(element, files => { void shareFiles(files); });
-  return { load: live.reload, element };
+  /** @param {boolean} [all] show old ones as well */
+  const load = (all = false) => { everything ||= all; return live.reload(); };
+  return { load, element };
 }

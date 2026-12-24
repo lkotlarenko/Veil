@@ -77,7 +77,7 @@ export default function start(host) {
       all.hidden = !!id;
       single.hidden = !id;
       if (id) { await note.open(id === 'new' ? null : Number(id)); if (!live.value()) void live.reload(); return; }
-      await Promise.all([live.reload(), clips.load()]);
+      await Promise.all([live.reload(), clips.load(path.startsWith('clip/'))]);
     },
     hide: () => { void note.leave(); },
     settingsChanged: () => { void clips.load(); },

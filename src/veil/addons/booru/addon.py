@@ -29,6 +29,7 @@ from veil.core.contract import (
     StreamReply,
 )
 from veil.core.errors import Problem
+from veil.core.finding import Found, Query, best_first
 from veil.core.jobs import Job, JobHandler
 from veil.core.media_types import safe_media_type
 from veil.core.zipping import check_count, safe_name, unique, zip_name
@@ -79,6 +80,10 @@ class BooruAddon(Addon):
 
     def new_state(self) -> BooruSearch:
         return BooruSearch(self.sources.clients)
+
+    def find_items(self, query: Query) -> Sequence[Found]:
+        sources = (Found(source.alias, source.id, "Source") for source in self.sources.definitions())
+        return best_first((source for source in sources if query.fits(source.title)), query)
 
     def close(self) -> None:
         self.sources.close()
