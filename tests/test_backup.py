@@ -490,7 +490,7 @@ def test_an_open_backup_cannot_bring_secrets_or_programs(
     full: Application, browser: Browser, plain: Path, tmp_path: Path, again: Again
 ) -> None:
     """Somebody else could have changed a file that is not encrypted."""
-    full.services._client = None  # type: ignore[assignment]
+    full.services.client = None  # type: ignore[assignment]
     addon = json.dumps(manifest())  # A good one, or Veil would forget it anyway.
     change = _db(
         "INSERT INTO secrets VALUES ('tls/authority', x'00'); INSERT INTO vault VALUES ('evil', 'file', x'00');"  # noqa: S608 - fixed texts

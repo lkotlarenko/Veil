@@ -35,7 +35,7 @@ def cloud(request: pytest.FixtureRequest, veil: Application, browser: Browser, s
     """Drop keeps its files at a service. Return the id of the service."""
     monkeypatch.setattr("veil.core.services.base.WAITS", ())
     monkeypatch.setattr(cloud_module, "TELL", 0.0)
-    veil.services._client = storage.client()
+    veil.services.client = storage.client()
     values = S3 if request.param == "s3" else DAV
     reply = browser.post("/api/services", {"type": request.param, "name": "My cloud", "values": values})
     service = str(reply.json["id"])

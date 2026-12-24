@@ -49,6 +49,7 @@ from veil.core.transcription import Transcriber
 from veil.security.files import private_folder
 from veil.security.outbound import OutboundClient
 from veil.security.secrets import SecretStore
+from veil.security.service_client import ServiceClient
 
 SWITCHES = "addons"  # Whose settings tell which addons are on.
 # Names that already belong to a part of Veil.
@@ -228,6 +229,13 @@ class AddonContext:
         if not self._addon.capabilities.network:
             raise ContractError(f"{self._addon.id} did not declare network access.")
         return self._outbound
+
+    @property
+    def own_servers(self) -> ServiceClient:
+        """For servers whose address the owner typed in. The owner can allow each one to be in the home network."""
+        if not self._addon.capabilities.own_servers:
+            raise ContractError(f"{self._addon.id} did not declare own servers.")
+        return self._services.client
 
     @property
     def storage(self) -> Path:

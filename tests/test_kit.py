@@ -537,7 +537,7 @@ def storage() -> Iterator[Storage]:
 @pytest.fixture(params=["s3", "webdav"])
 def cloud(request: pytest.FixtureRequest, veil: Application, browser: Browser, shop: Repository, storage: Storage, monkeypatch: pytest.MonkeyPatch) -> str:  # fmt: skip
     monkeypatch.setattr("veil.core.services.base.WAITS", ())
-    veil.services._client = storage.client()
+    veil.services.client = storage.client()
     values = S3 if request.param == "s3" else DAV
     chosen = browser.post("/api/services", {"type": request.param, "name": "My cloud", "values": values}).json["id"]  # fmt: skip
     shop.offer(about(permissions={**EVERYTHING, "services": True}, settings_schema=[{"name": "place", "kind": "service", "label": "Place"}]), {"database/1.sql": ONE})  # fmt: skip

@@ -24,7 +24,8 @@
       "book",
       "backup",
       "extension",
-      "subtitle"
+      "subtitle",
+      "calendar"
     ],
     "keeps_files": true
   },

@@ -33,7 +33,7 @@ SIZES = pytest.mark.parametrize("size", [DESKTOP, PHONE, SMALL_PHONE], ids=["des
 @pytest.fixture
 def storage(filled: Application) -> Iterator[Storage]:
     server = Storage()
-    filled.services._client = server.client()
+    filled.services.client = server.client()
     yield server
     server.close()
 

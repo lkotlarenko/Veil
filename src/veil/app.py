@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from veil.addons.booru.addon import BooruAddon
+from veil.addons.calendar.addon import CalendarAddon
 from veil.addons.cards.addon import CardsAddon
 from veil.addons.compressor.addon import CompressorAddon
 from veil.addons.converter.addon import ConverterAddon
@@ -88,6 +89,7 @@ ADDONS: tuple[type[Addon], ...] = (
     NotesAddon,
     ScanAddon,
     MedsAddon,
+    CalendarAddon,
     FolioAddon,
     TextAddon,
     CardsAddon,

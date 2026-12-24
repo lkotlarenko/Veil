@@ -214,7 +214,7 @@ def test_a_press_is_never_lost_while_a_list_changes(
 def test_only_the_owner_chooses_a_service(open_page: OpenPage, able: str, veil: Application, browser: Browser, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
     monkeypatch.setattr("veil.core.services.base.WAITS", ())
     storage = Storage()
-    veil.services._client = storage.client()
+    veil.services.client = storage.client()
     chosen = browser.post("/api/services", {"type": "s3", "name": "My cloud", "values": S3}).json["id"]
     storage.close()
     page = open_page(f"#/{able}")

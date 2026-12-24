@@ -1,0 +1,61 @@
+{
+  "sdk_version": 1,
+  "id": "calendar",
+  "name": "Calendar",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Your appointments, calendars from elsewhere, and dates of your other tools in one place.",
+  "category": "life",
+  "icon": "calendar-days",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "calendar_feeds": true,
+    "input_files": true,
+    "own_servers": true
+  },
+  "accepts": {
+    "action": "Add to a calendar",
+    "kinds": [
+      "calendar"
+    ]
+  },
+  "settings_schema": [
+    {
+      "name": "titles",
+      "kind": "switch",
+      "label": "Show titles outside of Veil",
+      "default": false,
+      "help": "Notifications then say what is coming up, also on a locked phone. Otherwise only the list in Veil does."
+    }
+  ],
+  "widgets": [
+    {
+      "id": "next",
+      "name": "What comes next"
+    }
+  ],
+  "shortcuts": [
+    {
+      "title": "Calendar of this month",
+      "path": "month",
+      "text": "All appointments of a month at a glance.",
+      "words": "month week day dates appointments schedule planner",
+      "icon": "calendar-days"
+    },
+    {
+      "title": "New appointment",
+      "path": "new",
+      "text": "Add an event, with reminders if you like.",
+      "words": "event meeting birthday date add reminder repeat",
+      "icon": "calendar-plus"
+    },
+    {
+      "title": "Calendars and connections",
+      "path": "calendars",
+      "text": "Colours, other calendars, files and dates of your tools.",
+      "words": "caldav ical ics subscribe subscription sync nextcloud import export webcal",
+      "icon": "refresh-cw"
+    }
+  ]
+}

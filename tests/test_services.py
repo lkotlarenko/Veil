@@ -307,7 +307,7 @@ def test_usual_folders_are_fine() -> None:
 
 @pytest.fixture
 def at_home(veil: Application, storage: Storage) -> Application:
-    veil.services._client = storage.client()
+    veil.services.client = storage.client()
     return veil
 
 

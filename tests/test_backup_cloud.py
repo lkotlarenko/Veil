@@ -55,7 +55,7 @@ def clock(veil: Application) -> Clock:
 @pytest.fixture(params=["s3", "webdav"])
 def service(request: pytest.FixtureRequest, veil: Application, browser: Browser, storage: Storage, clock: Clock, monkeypatch: pytest.MonkeyPatch) -> str:  # fmt: skip
     monkeypatch.setattr("veil.core.services.base.WAITS", ())
-    veil.services._client = storage.client()
+    veil.services.client = storage.client()
     values = S3 if request.param == "s3" else DAV
     reply = browser.post("/api/services", {"type": request.param, "name": "My cloud", "values": values})
     return str(reply.json["id"])

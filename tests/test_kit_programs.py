@@ -271,7 +271,7 @@ def test_a_playlist_cannot_make_ffmpeg_read_other_files(addon: str, browser: Bro
 def test_files_go_to_a_service_and_return(addon: str, browser: Browser, veil: Application, storage: Storage, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
     monkeypatch.setattr("veil.core.services.base.WAITS", ())
     monkeypatch.setattr(extras, "CHUNK", 5)  # Many pieces.
-    veil.services._client = storage.client()
+    veil.services.client = storage.client()
     chosen = browser.post("/api/services", {"type": "s3", "name": "My cloud", "values": S3}).json["id"]
     browser.post("/api/settings", {"addon": addon, "values": {"place": chosen}})
     ref = send_text(browser, b"one two three")

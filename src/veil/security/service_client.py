@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Requests to the storage services that the owner set up, such as a cloud or a box in the home network.
+"""Requests to the services that the owner set up, such as a cloud, a calendar or a box in the home network.
 
 They follow the same rules as all others, with two exceptions that the owner can allow for one service at a time:
 an address in the home network, and there also a connection without encryption. What stays forbidden in any case is
@@ -18,7 +18,7 @@ from urllib.parse import urlsplit
 
 from veil.security.outbound import OutboundClient, OutboundError, OutboundResponse, is_public_address
 
-METHODS = {"GET", "HEAD", "PUT", "POST", "DELETE", "PROPFIND", "MKCOL", "MOVE"}
+METHODS = {"GET", "HEAD", "PUT", "POST", "DELETE", "PROPFIND", "REPORT", "MKCOL", "MOVE"}
 CONNECT_TIMEOUT = 20.0
 IDLE_TIMEOUT = 60.0
 _HOME = [
@@ -153,7 +153,7 @@ class ServiceClient:
             return self._outbound.talk(
                 connection, f"{root[0]}//{root[2]}{target}", place.host, method, pieces, headers, IDLE_TIMEOUT,
                 greeting, deadline, max_bytes, port=place.port, secure=place.secure,
-                size=size if method in {"PUT", "POST", "PROPFIND"} else None,
+                size=size if method in {"PUT", "POST", "PROPFIND", "REPORT"} else None,
             )  # fmt: skip
         except OutboundError:
             if isinstance(pieces, _Body) and pieces.fault is not None:

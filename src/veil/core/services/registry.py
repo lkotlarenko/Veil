@@ -43,7 +43,7 @@ class Services:
     def __init__(self, database: Database, store: SecretStore, client: ServiceClient) -> None:
         self._database = database
         self._secrets = store
-        self._client = client
+        self.client = client
         self._types = {service.type: service for service in TYPES}
         # Who uses services: a name for people, and a question for the ids of those in use.
         self._users: dict[str, tuple[str, Callable[[], Collection[str]]]] = {}
@@ -152,7 +152,7 @@ class Services:
     def test(self, kind: str, given: Any, service_id: str = "") -> None:
         """Try the values of a form without saving them."""
         chosen = self._kind(self._row(service_id)["type"] if service_id else kind)
-        chosen(self._client, self._complete(chosen, given, service_id), patient=False).test_connection()
+        chosen(self.client, self._complete(chosen, given, service_id), patient=False).test_connection()
 
     def save(self, kind: str, name: str, given: Any, service_id: str = "") -> str:
         """Add a service, or change one. The connection must work, so that nobody finds out later."""
@@ -161,7 +161,7 @@ class Services:
             raise Problem(f"Give the service a name with up to {MAX_NAME} characters.")
         chosen = self._kind(self._row(service_id)["type"] if service_id else kind)
         values = self._complete(chosen, given, service_id)
-        chosen(self._client, values, patient=False).test_connection()
+        chosen(self.client, values, patient=False).test_connection()
         hidden = {item.name for item in chosen.config_schema if item.kind == "secret"}
         config = json.dumps({key: value for key, value in values.items() if key not in hidden})
         with self._database.transaction():
@@ -204,7 +204,7 @@ class Services:
                             f"Enter the password or key of “{row['name']}” again. You find it in the settings, under “Services”.",
                             status=409, code="no_secret",
                         )  # fmt: skip
-            known = self._open[service_id] = kind(self._client, values)
+            known = self._open[service_id] = kind(self.client, values)
         return known
 
     def folder(self, service_id: str, path: str, *, shared: bool = False) -> ScopedFolder:
