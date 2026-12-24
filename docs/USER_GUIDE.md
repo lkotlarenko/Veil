@@ -235,6 +235,7 @@ it, with a warning if a place is in it. For pictures and videos, **Remove all de
 title, an artist, a description and more.
 
 **Save with these details only** leaves out all other edits and copies picture and sound without a loss. HEIC, AVIF and BMP pictures have to be saved again for this, and Veil says so.
+A moving picture still moves afterwards. If you edit its frames, the result never has details.
 
 | Files | What they can hold |
 |---|---|

@@ -3,6 +3,7 @@
 // The sections that only moving pictures have: frames, their times, and the export.
 
 import { fold } from './bench.js';
+import { createDetails } from './details.js';
 import { lengthOf, LONGEST, MAX_PLAYS, secondsText, SHORTEST } from './frames.js';
 import { choices } from './sections.js';
 
@@ -98,9 +99,9 @@ export function speedSection(host, { time, rate, faster, reverse, boomerang, pla
 
 /**
  * @param {Host} host
- * @param {{ ask: () => Record<string, unknown>, size: () => number, resize: (edge: number) => void, started: (job: Job) => void }} options ``ask`` returns the frames and edits
+ * @param {{ ask: () => Record<string, unknown>, size: () => number, resize: (edge: number) => void, started: (job: Job) => void, first: () => string, files: () => string[] }} options ``ask`` returns the frames and edits, ``first`` the file that is shown
  */
-export function motionExport(host, { ask, size: edge, resize, started }) {
+export function motionExport(host, { ask, size: edge, resize, started, first, files }) {
   const { h, button } = host;
   /** @type {Format[]} */
   let formats = [];
@@ -116,6 +117,8 @@ export function motionExport(host, { ask, size: edge, resize, started }) {
   const mix = choices(host, { label: 'Mix missing colours', options: [['fine', 'Finely'], ['pattern', 'As a pattern'], ['none', 'Not at all']], choose: key => { dither = key; mix.set(key); } });
   const quality = host.sliderField({ label: 'Quality', min: 30, max: 100, value: 82, usual: 82, text: value => `${value} %`, changed: () => {} });
   const folder = host.folderField({ inside: INSIDE });
+  const details = createDetails(host, { first, files, fits: name => name !== 'artist' && name !== 'album', remove: true, folder: () => folder.value()?.id || '', started, changed: () => {},
+    note: 'A moving picture that you export never has details. Here you can look at those of the original, and save a copy that has others or none.' });
   const about = h('p', { class: 'soft small', role: 'status' });
   const go = button({ label: 'Export', icon: 'download', kind: 'primary', onClick: () => { void begin(); } });
   const reduced = h('div', { class: 'stack fill' }, amount.element, mix.element);
@@ -147,7 +150,7 @@ export function motionExport(host, { ask, size: edge, resize, started }) {
   };
   return {
     element: h('div', { class: 'stack fill' }, list, setup, h('div', { class: 'field wide' }, h('span', { class: 'label' }, 'Where the result goes'), folder.element),
-      fold(host, 'Size and quality', size.element, skip.element, reduced, quality.element), about, h('div', {}, go), h('p', { class: 'soft small' }, 'Your original files always stay as they are.')),
+      fold(host, 'Size and quality', size.element, skip.element, reduced, quality.element), details.element, about, h('div', {}, go), h('p', { class: 'soft small' }, 'Your original files always stay as they are.')),
     load: folder.load, owner: folder.owner, folder: () => folder.value()?.id || '',
     /** @param {Format[]} next */
     setFormats: next => {
@@ -158,6 +161,7 @@ export function motionExport(host, { ask, size: edge, resize, started }) {
     update: ({ steps }) => {
       [frames, time] = [steps.length, lengthOf(steps)];
       size.set(String(edge()));
+      details.update();
       tell();
     },
   };

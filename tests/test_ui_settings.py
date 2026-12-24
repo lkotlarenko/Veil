@@ -161,6 +161,7 @@ SOMETIMES = {"show-the-icon-next-to-the-clock"}
 
 def test_the_map_of_the_settings_is_true(open_page: OpenPage, filled: Application) -> None:
     """The search leads to places. All of them exist, and no card is missing in it."""
+    filled.notifications.change({"on": True})  # Most cards of this part only appear then.
     page = open_page("#/settings/general")
     known = page.evaluate(READ_MAP)
     for part in known:

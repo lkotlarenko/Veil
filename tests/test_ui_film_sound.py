@@ -55,7 +55,9 @@ def test_the_sound_of_a_film_is_cleaned_while_cutting(
     section(page, "Clean up")
     expect(page.get_by_text("Changes count for")).to_be_hidden()  # It is always about the whole film.
     check("clean")
-    assert page.evaluate(ONE_LINE)
+    # On the smallest phones, “Clean up” has two lines, so that all tools stay in view.
+    assert page.evaluate(ONE_LINE if size is DESKTOP else ONE_LINE.replace("1.8", "2.6"))
+    assert page.locator(".ed-tabs").evaluate("row => row.scrollWidth <= row.clientWidth")
     page.get_by_role("switch", name="Remove background noise").check()
     page.get_by_role("switch", name="Remove rumble").check()
     unfold(page, "Hum of power lines")

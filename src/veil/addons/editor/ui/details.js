@@ -22,11 +22,11 @@ const FIELDS = [
 const KEPT = 20;
 
 /**
- * ``first`` is the file whose details are shown, ``files`` are all of them. ``fits`` tells what the result can hold.
+ * ``first`` is the file whose details are shown, ``files`` are all of them. ``fits`` tells what the result can hold. ``note`` is said first.
  * @param {Host} host
- * @param {{ first: () => string, files: () => string[], fits: (field: Field) => boolean, remove: boolean, folder: () => string, started: (job: Job) => void, changed: () => void }} options
+ * @param {{ first: () => string, files: () => string[], fits: (field: Field) => boolean, remove: boolean, folder: () => string, started: (job: Job) => void, changed: () => void, note?: string }} options
  */
-export function createDetails(host, { first, files, fits, remove, folder, started, changed }) {
+export function createDetails(host, { first, files, fits, remove, folder, started, changed, note }) {
   const { h, button } = host;
   /** What the user wrote. Everything else stays as it is in each file. @type {Tags} */
   let written = {};
@@ -80,7 +80,7 @@ export function createDetails(host, { first, files, fits, remove, folder, starte
     return { details: !strip.input.checked, tags: /** @type {Tags} */ (Object.fromEntries(usable)) };
   };
 
-  const element = /** @type {HTMLDetailsElement} */ (fold(host, 'Details inside the file', strip.element, place, h('div', {}, look), h('div', { class: 'stack fill' }, inputs.map(field => field.element)), about, problem, only));
+  const element = /** @type {HTMLDetailsElement} */ (fold(host, 'Details inside the file', note ? h('p', { class: 'soft small' }, note) : null, strip.element, place, h('div', {}, look), h('div', { class: 'stack fill' }, inputs.map(field => field.element)), about, problem, only));
   element.addEventListener('toggle', () => update());
 
   const update = () => {

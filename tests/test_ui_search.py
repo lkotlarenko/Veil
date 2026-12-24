@@ -241,3 +241,16 @@ def test_files_folders_and_tags_of_the_gallery_open(open_page: OpenPage, browser
     go(beach["place"].split("/")[-1], beach["place"].split("/")[-1])
     wait_for(lambda: "#/gallery/folder/" in address(page))
     expect(page.locator("[aria-current=page]").filter(has_text=beach["place"].split("/")[-1])).to_be_visible()
+
+
+def test_a_window_that_just_closed_is_not_in_the_way(open_page: OpenPage) -> None:
+    page = open_page("#/notes")
+    expect(page.get_by_role("heading", name="Your notes")).to_be_visible()
+    page.keyboard.press("Control+k")
+    expect(page.get_by_role("dialog", name="Search")).to_be_visible()
+    # The browser tells only later that a window was closed. Nobody has to wait for that.
+    page.evaluate("""() => { document.querySelector('dialog.find').close();
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true })); }""")
+    expect(page.get_by_role("dialog", name="Search")).to_be_visible()
+    page.keyboard.type("lake")
+    expect(page.get_by_role("searchbox", name="Search in Veil")).to_have_value("lake")

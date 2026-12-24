@@ -161,7 +161,7 @@ def test_gallery_files_are_offered_by_reference(browser: Browser, gallery: Galle
             "name": "Fetch",
             "kinds": ["image", "video", "audio", "text", "deck", "book", "backup", "extension", "subtitle"],
         },
-        {"id": "notes", "name": "Notes", "kinds": ["text", "image"]},
+        {"id": "notes", "name": "Notes", "kinds": ["text", "image", "audio"]},
         {"id": "scan", "name": "Scan", "kinds": ["image"]},
         {"id": "folio", "name": "Folio", "kinds": ["book"]},
     ]

@@ -11,9 +11,12 @@ const open = [];
 /** @type {Set<HTMLElement>} */
 const floating = new Set();
 
+/** The top dialog. The browser tells a little later that one was closed, and until then it does not count any more. */
+const top = () => open.filter(element => element.open).at(-1);
+
 /** The part of the page that can be used now: the top dialog or everything. */
 export function currentScope() {
-  return open.at(-1) || document.body;
+  return top() || document.body;
 }
 
 /**
@@ -27,7 +30,7 @@ export function keepOnTop(element) {
 
 function raise() {
   // Outside of the newest dialog, the browser ignores every click, also on the buttons of a message.
-  const home = open.at(-1) || document.body;
+  const home = top() || document.body;
   if (region.parentElement !== home) { home.append(region); region.showPopover(); }
   for (const element of floating) {
     if (element.matches(':popover-open')) { element.hidePopover(); element.showPopover(); }
@@ -63,7 +66,7 @@ export function showModal(element, { dismissible = true } = {}) {
 
 /** Close the top dialog like the Escape key would. Returns false if there is none. */
 export function dismissTop() {
-  const element = open.at(-1);
+  const element = top();
   if (!element) return false;
   if (element.dispatchEvent(new Event('cancel', { cancelable: true }))) element.close();
   return true;
@@ -71,7 +74,7 @@ export function dismissTop() {
 
 /** Close all dialogs, for example because the page changes. */
 export function closeAll() {
-  for (const element of [...open].reverse()) if (!('locked' in element.dataset)) element.close();
+  for (const element of [...open].reverse()) if (element.open && !('locked' in element.dataset)) element.close();
 }
 
 /**
@@ -119,7 +122,7 @@ region.showPopover();
  * @param {{ problem?: boolean, action?: { label: string, run: () => void } }} [options]
  */
 export function toast(message, { problem = false, action } = {}) {
-  if (!region.isConnected) { (open.at(-1) || document.body).append(region); region.showPopover(); }
+  if (!region.isConnected) { (top() || document.body).append(region); region.showPopover(); }
   const element = h('div', { class: 'toast' }, icon(problem ? 'triangle-exclamation-point' : 'check'), h('span', {}, message),
     action && button({ label: action.label, onClick: () => { element.remove(); action.run(); } }));
   while (region.childElementCount >= MAX_TOASTS) region.firstElementChild?.remove();

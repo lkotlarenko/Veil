@@ -146,10 +146,13 @@ export function createMotion(host, { started, add, lost, named }) {
   /** From the last frame, it goes on with the first one. @param {number} by */
   const step = by => { const all = steps().length; go((((at + by) % all) + all) % all); reel.reveal(at); };
   const editor = { host, recipe, file: () => steps()[at]?.[0] || '', format: () => 'png', moving: () => steps()[at]?.[1] || 0, set: restyle };
+  /** All files that have a frame here. */
+  const refsHere = () => [...new Set(steps().map(([ref]) => ref))];
   const output = motionExport(host, {
     started, size: () => recipe().size[0], resize: edge => restyle({ size: [edge, edge] }),
+    first: () => steps()[at]?.[0] || '', files: refsHere,
     ask: () => {
-      const refs = [...new Set(steps().map(([ref]) => ref))];
+      const refs = refsHere();
       return { files: refs, steps: steps().map(([ref, number, delay]) => [refs.indexOf(ref), number, delay]), plays: history.now().plays, recipe: history.now().recipe };
     },
   });
