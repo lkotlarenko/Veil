@@ -333,3 +333,54 @@ def test_a_png_with_text_behind_the_picture(engine: Engine, tmp_path: Path) -> N
     path.write_bytes(data[:-12] + late + data[-12:])
     assert engine.inspect(path)["fields"] == {"title": "Late title"}
     assert b"Late title" not in engine.relabel(job(tmp_path), path, "jpg", Details())[0]
+
+
+# --- Places in which something could be left over ---
+
+
+def riff(name: bytes, body: bytes) -> bytes:
+    return name + struct.pack("<I", len(body)) + body + b"\0" * (len(body) % 2)
+
+
+def test_the_small_picture_at_the_beginning_of_a_jpeg_is_left_out() -> None:
+    data = io.BytesIO()
+    Image.new("RGB", (40, 30), (200, 10, 10)).save(data, "JPEG")
+    old = data.getvalue()
+    assert old[2:4] == b"\xff\xe0" and old[6:11] == b"JFIF\0"
+    small = b"SMALLPIC" * 6  # 4 x 4 points
+    whole = old[:4] + struct.pack(">H", 16 + len(small)) + old[6:18] + b"\x04\x04" + small + old[20:]
+    assert Image.open(io.BytesIO(whole)).size == (40, 30)
+    made = chunks.clean_jpeg(whole, chunks.Notes())
+    assert b"SMALLPIC" not in made and made == chunks.clean_jpeg(old, chunks.Notes())
+    assert Image.open(io.BytesIO(made)).tobytes() == Image.open(io.BytesIO(old)).tobytes()
+
+
+def test_nothing_is_left_inside_the_frames_of_a_moving_webp() -> None:
+    frames = [Image.new("RGB", (32, 32), colour) for colour in ((200, 0, 0), (0, 200, 0))]
+    data = io.BytesIO()
+    frames[0].save(data, "WEBP", save_all=True, append_images=frames[1:], duration=100, lossless=True)
+    old, parts, at = data.getvalue(), b"", 12
+    while at < len(old):
+        name, length = old[at : at + 4], struct.unpack("<I", old[at + 4 : at + 8])[0]
+        body = old[at + 8 : at + 8 + length]
+        parts += riff(name, body + riff(b"NOTE", b"SecretNote") if name == b"ANMF" else body)
+        at += 8 + length + length % 2
+    made = chunks.clean_webp(riff(b"RIFF", b"WEBP" + parts), chunks.Notes(), (32, 32), False)
+    assert b"SecretNote" in parts and b"SecretNote" not in made
+    result = Image.open(io.BytesIO(made))
+    assert getattr(result, "n_frames", 1) == 2
+
+
+def test_a_gif_only_keeps_how_often_it_moves() -> None:
+    frames = [Image.new("RGB", (16, 16), colour) for colour in ((200, 0, 0), (0, 200, 0))]
+    data = io.BytesIO()
+    frames[0].save(data, "GIF", save_all=True, append_images=frames[1:], loop=3, duration=100)
+    old = data.getvalue()
+    start = 13 + (3 << ((old[10] & 7) + 1) if old[10] & 0x80 else 0)
+    secret = b"\x21\xff\x0bXMP DataXMP\x0aSecretNote\x00" + b"\x21\xff\x0bSecretName!\x03abc\x00"
+    # The same sign for repeating, but with more in it than a number.
+    longer = b"\x21\xff\x0bNETSCAPE2.0\x03\x01\x03\x00\x0aSecretMore\x00"
+    made = chunks.clean_gif(old[:start] + secret + longer + old[start:], chunks.Notes())
+    assert b"Secret" not in made
+    result = Image.open(io.BytesIO(made))
+    assert getattr(result, "n_frames", 1) == 2 and result.info["loop"] == 3
