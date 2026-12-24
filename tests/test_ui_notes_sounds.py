@@ -150,7 +150,7 @@ def test_a_recording_is_not_lost_by_accident(open_page: OpenPage, notes: Applica
     dialog.get_by_role("button", name="Close").click()
     ask.get_by_role("button", name="Delete").click()
     expect(dialog).to_be_hidden()
-    assert page.evaluate("microphone.readyState") == "ended"
+    wait_for(lambda: page.evaluate("microphone.readyState") == "ended")
 
 
 def test_a_microphone_that_goes_away_ends_the_recording(open_page: OpenPage, notes: Application) -> None:
