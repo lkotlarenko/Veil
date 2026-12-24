@@ -105,6 +105,10 @@ class ScanStore:
             for document in documents:
                 pages = [page["id"] for page in self.pages(document)]
                 with self._database.transaction():
+                    self._database.write(
+                        "DELETE FROM scan_texts WHERE page IN (SELECT id FROM scan_pages WHERE document = ?)",
+                        document,
+                    )
                     self._database.write("DELETE FROM scan_pages WHERE document = ?", document)
                     self._database.write("DELETE FROM scan_documents WHERE id = ?", document)
                 for page in pages:
@@ -203,7 +207,9 @@ class ScanStore:
     def remove_page(self, page: int) -> None:
         with self._lock:
             found = self.page(page)
-            self._database.write("DELETE FROM scan_pages WHERE id = ?", found["id"])
+            with self._database.transaction():
+                self._database.write("DELETE FROM scan_texts WHERE page = ?", found["id"])
+                self._database.write("DELETE FROM scan_pages WHERE id = ?", found["id"])
             shutil.rmtree(self._folder / str(found["id"]), ignore_errors=True)
         self._changed()
 

@@ -11,7 +11,11 @@
   "entry_frontend": "ui/index.js",
   "permissions": {
     "input_files": true,
-    "storage": true
+    "storage": true,
+    "study_cards": true,
+    "programs": [
+      "tesseract"
+    ]
   },
   "accepts": {
     "action": "Make a clean scan",

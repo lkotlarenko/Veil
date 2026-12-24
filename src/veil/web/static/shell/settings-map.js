@@ -11,7 +11,7 @@
 export const SECTIONS = [
   { id: 'general', name: 'General & Appearance', icon: 'palette', text: 'Theme, size of text, start and updates', cards: [
     { title: 'Theme', options: ['Make your own theme', 'Open a theme file'], words: 'dark light night colour color mode look' },
-    { title: 'Easier to see and use', options: ['Size of text and buttons', 'Contrast', 'Motion', 'Wide frame around the selected element'], words: 'accessibility font zoom bigger larger animation focus' },
+    { title: 'Easier to see and use', options: ['Size of text and buttons', 'Contrast', 'Motion', 'Wide frame around the selected element'], words: 'accessibility high contrast reduced font zoom bigger larger animation focus' },
     { title: 'Shape of everything', options: ['Space between things', 'Corners'], words: 'density compact rounded' },
     { title: 'Pictures', options: ['Blur pictures and videos', 'Strength of the blur'], words: 'privacy hide' },
     { title: 'This computer', options: ['Run Veil automatically in the background', 'Show the icon next to the clock', 'Quit Veil'], words: 'start startup autostart boot login tray stop close exit' },

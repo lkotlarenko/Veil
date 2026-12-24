@@ -66,7 +66,7 @@ export default function start(host) {
 
   return {
     show: async path => {
-      const [, kind, id] = /^(document|page)\/(\d{1,15})$/.exec(path) || [];
+      const [, kind, id] = /^(document|page)\/(\d{1,15})(?:\/\d{1,15})?$/.exec(path) || [];
       editor.leave();
       document_.leave();
       all.hidden = !!id;

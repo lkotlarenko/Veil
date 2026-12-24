@@ -200,12 +200,19 @@ keeps it in its private data folder. Programs that are already on the computer a
 | yt-dlp 2026.12.12 | Unlicense | [PyPI](https://pypi.org/project/yt-dlp/) | [GitHub](https://github.com/yt-dlp/yt-dlp) | Finding the videos on a page |
 | yt-dlp-ejs 0.9.0 | Unlicense, MIT and ISC | [PyPI](https://pypi.org/project/yt-dlp-ejs/) | [GitHub](https://github.com/yt-dlp/ejs) | Scripts for yt-dlp |
 | Deno 2.9.10 | MIT | [GitHub](https://github.com/denoland/deno) | the same page | Running these scripts, and extensions of Folio, without access to files or the network |
+| Tesseract 5.5.4 | Apache-2.0 | The libraries inside [tesserocr 2.13.0](https://pypi.org/project/tesserocr/) (MIT). Its module for Python is not used | [GitHub](https://github.com/tesseract-ocr/tesseract) | Reading the text of scanned pages |
+| 23 languages for Tesseract | Apache-2.0 | [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast), commit 87416418657359cb625c412a48b6e1d6d41c29bd | the same page | One file for each language, two for Japanese |
 
 The FFmpeg builds contain x264 and x265 (GPL-2.0-or-later), LAME (LGPL), libvpx, Opus, dav1d,
 SVT-AV1 and other libraries under licences that fit the GPL. They are built with `--enable-gpl`
 and `--enable-version3`, never with `--enable-nonfree` or `libfdk-aac`. Veil starts a new copy once
 and refuses it if it says otherwise. H.264, H.265 and AAC are patented formats, for which
 some countries ask companies that sell software for a licence.
+
+The download of Tesseract also contains Leptonica (BSD-2-Clause), libjpeg-turbo (IJG and BSD-3-Clause), libpng (libpng-2.0), libtiff (libtiff),
+libwebp (BSD-3-Clause), JBIG-KIT (GPL-2.0-or-later, only for Linux), liblzma (0BSD) and Zstandard (BSD-3-Clause). The one for Windows also contains libarchive, Lerc,
+bzip2, curl, giflib, ICU, libdeflate, GNU libiconv (LGPL-2.1-or-later), libpsl, libssh2, libxml2, lz4, OpenJPEG, OpenSSL (Apache-2.0), zlib, and a runtime library of Microsoft with
+terms of its own for passing it on. Veil passes none of these files on: your Veil fetches the unchanged package from PyPI.
 
 ### Runtime packages
 

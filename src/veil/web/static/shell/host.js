@@ -9,6 +9,7 @@ import { folderField } from '../components/folder-field.js';
 import { hostKit } from '../components/host-kit.js';
 import { downloadJob } from '../components/job-card.js';
 import { keepJob } from '../components/keep-job.js';
+import { manyField } from '../components/many-field.js';
 import { setupCard } from '../components/programs.js';
 import { resultCard } from '../components/result-card.js';
 import { chooseReceiver, placesFor, receivers } from '../components/send-to.js';
@@ -144,9 +145,10 @@ export function createHost(addon, root, shell) {
     shareFile: file => shareFile(file, { addons: shell.addons(), self: addon.id, open: shell.open }),
     /**
      * A card that sets up the programs this addon needs, or null if they are there. ``ready`` runs afterwards.
-     * @param {string} reason @param {() => void} ready
+     * An addon that needs some programs only for a part of its work names those in ``programs``.
+     * @param {string} reason @param {() => void} ready @param {string[]} [programs]
      */
-    setupCard: (reason, ready) => setupCard({ programs: addon.programs, reason, ready }),
+    setupCard: (reason, ready, programs = addon.programs) => setupCard({ programs, reason, ready }),
     /** Put the finished file of an own job into another addon. The addon needs the route ``keep``. @param {{ id: string }} job */
     keepJob: job => keepJob(base, job),
     /** Follow a job. @param {import('../kit/events.js').Job} job @param {(job: import('../kit/events.js').Job) => void} [changed] */
@@ -162,7 +164,7 @@ export function createHost(addon, root, shell) {
     /** Say what the buttons of a gamepad do while the focus is inside an element. @param {HTMLElement} element @param {[string[], string][]} set */
     showPrompts: (element, set) => { const id = `${addon.id}-${prompts += 1}`; definePrompts(id, set); element.dataset.prompts = id; },
     ...hostKit,
-    settingsForm, downloadJob, folderField, fileField, createSubtitles,
+    settingsForm, downloadJob, folderField, fileField, manyField, createSubtitles,
     /** Follow a task that makes files. A finished file can be opened in another addon. @type {typeof resultCard} */
     resultCard: (job, options) => resultCard(job, { use: next, ...options }),
     /** The whole page of a tool that makes new files from chosen ones. @param {import('../components/file-tool.js').FileTool} tool @returns {Page} */

@@ -4,11 +4,14 @@
 
 import { openPhoto, pack, pixels } from './engine.js';
 import { WHOLE } from './find.js';
-import { blackSheet, jpegSheet, makePdf } from './pdf-file.js';
+import { blackSheet, jpegSheet, makePdf, paperSize } from './pdf-file.js';
+import { textLayer } from './text-layer.js';
+import { createText } from './text.js';
 
 /**
  * @typedef {import('./flatten.js').Recipe} Recipe
- * @typedef {{ id: number, document: number, place: number, version: number, size: number, recipe: Recipe | null, addresses: { photo: string, page: string, small: string } }} Page
+ * @typedef {{ id: number, document: number, place: number, version: number, size: number, recipe: Recipe | null, addresses: { photo: string, page: string, small: string }, text?: '' | 'old' | 'ready', read?: number }} Page
+ * ``text`` says whether the text of a page was read, and whether the page was changed since then.
  * @typedef {{ id: number, name: string, created: number, changed: number }} Document
  * @typedef {{ document: Document, pages: Page[] }} State
  */
@@ -52,7 +55,7 @@ export function createDocument(host) {
   const status = h('p', { class: 'soft', role: 'status' });
   const progress = h('div', { class: 'stack stack-tight fill', role: 'status' });
   const finish = button({ label: 'Finish the photos', icon: 'wand-sparkles', onClick: () => finishAll(open) });
-  const pdf = button({ label: 'Make a PDF', icon: 'file-stack', kind: 'primary', onClick: () => makeFile() });
+  const pdf = button({ label: 'Make a PDF', icon: 'file-stack', kind: 'primary', onClick: () => makeFile(false) });
   const pictures = button({ label: 'Use the pictures', icon: 'send', onClick: async () => {
     const state = live.value();
     if (state) await host.sendTo(state.pages.map((page, at) => ({ id: page.id, name: `${state.document.name}, page ${at + 1}.jpg`, kind: 'image', size: page.size, thumb: page.addresses.small })));
@@ -79,11 +82,14 @@ export function createDocument(host) {
     await host.attempt(async () => { await host.api('order', { id: open, pages: pages.map(page => page.id) }); await live.reload(); });
   } });
   order.element.classList.add('scan-pages');
+  const fileName = (/** @type {string} */ ending) => `${(live.value()?.document.name || '').replace(/[\\/:*?"<>|\s]+/g, ' ').trim() || 'Scan'}.${ending}`;
+  const text = createText(host, { state: () => (live.value()?.document.id === open ? live.value() : null), searchable: () => makeFile(true), fileName });
   const element = h('div', { class: 'stack fill' },
     h('div', {}, button({ label: 'All documents', icon: 'arrow-left', kind: 'quiet', onClick: () => host.go('') })),
     h('div', { class: 'row' }, title, rename, remove),
     h('section', { class: 'card stack fill' }, h('h2', {}, 'Add pages'), buttons(photos => add(open, photos)), progress),
-    h('section', { class: 'card stack fill' }, h('div', { class: 'row row-apart' }, h('h2', {}, 'Pages'), status), order.element, h('div', { class: 'row' }, pdf, pictures, finish)));
+    h('section', { class: 'card stack fill' }, h('div', { class: 'row row-apart' }, h('h2', {}, 'Pages'), status), order.element, h('div', { class: 'row' }, pdf, pictures, finish)),
+    text.element);
 
   const live = host.live(async () => (open ? /** @type {State} */ (await host.api(`document?id=${open}`)) : null), state => {
     if (!state || state.document.id !== open) return;
@@ -93,6 +99,7 @@ export function createDocument(host) {
     pdf.hidden = pictures.hidden = !state.pages.length;
     pictures.disabled = !host.canSend(['image']);
     finish.hidden = working || state.pages.every(page => page.version);
+    void host.attempt(() => text.show(state));
   });
 
   /**
@@ -135,19 +142,25 @@ export function createDocument(host) {
     await each('Making page', pages.filter(page => !page.version), one);
   };
 
-  const makeFile = async () => {
+  /** With ``searchable``, the words lie invisibly on the pages. @param {boolean} searchable */
+  const makeFile = async searchable => {
     const state = live.value();
     if (!state) return;
     pdf.disabled = true;
     await host.attempt(async () => {
       const sheets = [];
+      const texts = [];
       for (const [at, page] of state.pages.entries()) {
         fill(progress, h('p', {}, `Writing page ${at + 1} of ${state.pages.length} …`));
         const small = page.recipe?.look === 'black' && 'CompressionStream' in window;
-        sheets.push(small ? await blackSheet(await pixels(page.addresses.page)) : jpegSheet(new Uint8Array(await host.bytes(`picture/${page.id}`, { what: 'page', v: String(page.version) }))));
+        const sheet = small ? await blackSheet(await pixels(page.addresses.page)) : jpegSheet(new Uint8Array(await host.bytes(`picture/${page.id}`, { what: 'page', v: String(page.version) })));
+        sheets.push(sheet);
+        texts.push({ paper: paperSize(sheet.width, sheet.height), words: searchable && page.text === 'ready' ? await host.api(`words?page=${page.id}`) : null });
       }
       fill(progress);
-      await host.shareFile({ name: `${state.document.name.replace(/[\\/:*?"<>|]/g, ' ').trim()}.pdf`, kind: 'book', content: makePdf(state.document.name, sheets) });
+      const without = searchable ? state.pages.filter(page => page.text !== 'ready').length : 0;
+      if (without) host.toast(`${without} ${without === 1 ? 'page has' : 'pages have'} no text yet and can only be looked at.`);
+      await host.shareFile({ name: fileName('pdf'), kind: 'book', content: makePdf(state.document.name, sheets, searchable ? await textLayer(texts) : null) });
     });
     fill(progress);
     pdf.disabled = false;
@@ -157,7 +170,7 @@ export function createDocument(host) {
     element, buttons, add, finish: finishAll,
     open: () => open,
     /** @param {number} id */
-    show: id => { if (id !== open) { fill(title, ''); order.set([]); } open = id; return live.reload(); },
-    leave: () => { open = 0; },
+    show: id => { if (id !== open) { fill(title, ''); order.set([]); text.leave(); } open = id; return live.reload(); },
+    leave: () => { open = 0; text.leave(); },
   };
 }

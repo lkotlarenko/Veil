@@ -389,8 +389,8 @@ def test_the_demo_can_be_searched(visit: Open) -> None:
     page = visit("")
     for words, group, name in (("lisbon", "Cards", "Portugal"), ("ka", "Kana", "か"), ("install", "Notes", "Welcome"),
                                ("percent", "Tools", "Percentages"), ("high contrast", "Settings", "Easier to see")):  # fmt: skip
-        page.wait_for_load_state("networkidle")
-        expect(page.locator("main h1").first).to_be_visible()
+        page.evaluate("() => { location.hash = '#/'; }")
+        expect(page.get_by_role("heading", name="What would you like to do?")).to_be_visible()
         page.keyboard.press("Control+k")
         page.keyboard.type(words)
         found = page.get_by_role("region", name=group).get_by_role("link", name=name)
@@ -399,6 +399,9 @@ def test_the_demo_can_be_searched(visit: Open) -> None:
             place = found.first.get_attribute("href")
             found.first.click()
             page.wait_for_url(f"**/{place}")
+            expect(
+                page.locator("main:not([data-home])")
+            ).to_be_visible()  # Changing the page closes all windows.
             if group == "Kana":  # Opens the window of this character.
                 expect(page.get_by_role("dialog")).to_be_visible()
                 page.keyboard.press("Escape")
