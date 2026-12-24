@@ -28,6 +28,17 @@
   .downloads a:hover { border-color: var(--accent); background: var(--surface-hover); }
   .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: var(--space-5); }
   .shots > figure { display: grid; align-content: start; gap: var(--space-2); margin: 0; }
+  .flows { display: grid; gap: var(--space-4); }
+  .flows > figure { display: grid; gap: var(--space-4); margin: 0; }
+  .flow { display: flex; flex-direction: column; gap: var(--space-6); list-style: none; }
+  .flow > li { position: relative; flex: 1 1 0; display: grid; align-content: start; gap: var(--space-1); padding: var(--space-3) var(--space-4); border: var(--hairline) solid var(--line); border-radius: var(--radius-2); background: var(--surface); }
+  .flow > .gate { border-color: var(--accent); background: var(--accent-soft); }
+  .flow > .gate > .soft { color: var(--text); }
+  .flow > li + li::before { content: ''; position: absolute; inset: calc((var(--space-6) + var(--space-3)) * -.5) auto auto calc(50% - var(--space-2) * .5); width: var(--space-2); height: var(--space-2); border: solid var(--accent); border-width: 0 var(--hairline) var(--hairline) 0; transform: rotate(45deg); }
+  @media (min-width: 48rem) {
+    .flow { flex-direction: row; }
+    .flow > li + li::before { inset: calc(50% - var(--space-2) * .5) auto auto calc((var(--space-6) + var(--space-3)) * -.5); transform: rotate(-45deg); }
+  }
   main details.card { padding-block: var(--space-2); }
   details[open].card { padding-bottom: var(--space-5); }
   details > p, details > pre { margin-top: var(--space-3); }

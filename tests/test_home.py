@@ -4,8 +4,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import random
+import threading
 from typing import Any
 
 import pytest
@@ -36,6 +38,29 @@ def test_every_device_gets_the_same_homepage(veil: Application, browser: Browser
     assert told == ["addons"]
     assert browser.get("/api/addons").json["home"] == reply.json["home"]
     assert browser.post("/api/home/reset", {}).json["home"] == before
+
+
+def test_changes_from_two_devices_at_once_both_count(
+    veil: Application, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home, both = veil.home, threading.Barrier(2, timeout=0.5)
+    read = home._choices
+
+    def slowly() -> dict[str, Any]:
+        found = read()
+        with contextlib.suppress(threading.BrokenBarrierError):
+            both.wait()  # Both would have read the old choices before either writes.
+        return found
+
+    monkeypatch.setattr(home, "_choices", slowly)
+    changes = [{"layout": "list"}, {"pattern": "dots"}]
+    threads = [threading.Thread(target=home.change, args=(change,)) for change in changes]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(10)
+    monkeypatch.undo()
+    assert (home.public()["layout"], home.public()["pattern"]) == ("list", "dots")
 
 
 @pytest.mark.parametrize("wanted", [

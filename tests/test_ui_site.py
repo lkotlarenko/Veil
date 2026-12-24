@@ -298,7 +298,7 @@ def test_an_unknown_address_has_a_way_back(visit: Open) -> None:
     expect(page.locator(".addon-card").first).to_be_visible()
 
 
-@pytest.mark.parametrize("place", ["", "#/cards", "#/math", "#/kana", "#/settings/security", "download/"])
+@pytest.mark.parametrize("place", ["", "#/cards", "#/math", "#/kana", "#/settings/security", "#/settings/home", "#/settings/gamepad", "#/settings/studio", "#/settings/studio/look", "download/"])  # fmt: skip
 @pytest.mark.parametrize("theme", ["light", "dark"])
 @pytest.mark.parametrize("width", [320, 390, 1024, 1366, 1920])
 def test_every_page_fits_and_can_be_read(visit: Open, place: str, theme: str, width: int) -> None:
@@ -369,3 +369,17 @@ def test_the_homepage_of_the_demo_is_arranged_too(visit: Open) -> None:
     expect(page.locator(".addon-card .name").first).to_have_text("Math")
     expect(page.locator(".home")).to_have_attribute("data-layout", "compact")
     assert page.evaluate(CHECK_DESIGN) == []
+
+
+def test_the_drawing_of_an_addon_is_in_the_demo(visit: Open) -> None:
+    page = visit("download/")
+    expect(page.locator(".flow")).to_have_count(5)
+    page.get_by_role("link", name="See how addons plug into Veil").click()
+    page.get_by_role("button", name=re.compile("^Your program")).click()
+    expect(page.get_by_role("status", name="About this part")).to_contain_text(
+        "It runs in Deno without a single permission"
+    )
+    page.get_by_role("link", name="Look", exact=True).click()
+    expect(page.locator("body")).to_contain_text("--surface-raised")
+    page.get_by_role("link", name="Plan yours").click()
+    expect(page.locator("main")).to_contain_text("This is part of the desktop app")

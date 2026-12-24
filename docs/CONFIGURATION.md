@@ -1,13 +1,17 @@
 # Configuration
 
 Everything you need is in the app, mostly under **Settings**. This page is for people who
-want the details. The settings have four parts:
+want the details. The settings have these parts:
 
 | Part | What is there |
 |---|---|
-| **Program** | Start at login, the icon next to the clock, the port, updates, uninstall |
+| **Program** | Start at login, the icon next to the clock, the port, updates, uninstall. Under **Advanced**, help to build an addon |
 | **Addons** | Switch each addon on or off, its own settings, and helper programs |
 | **Appearance** | Size of text, contrast, motion, themes, your own themes, and other choices for this device |
+| **Home** | Look, order and summaries of the homepage, and the shape of everything. The same on all devices |
+| **Gamepad & Input** | Buttons, sticks, pointer and a test for your gamepad, for this device. All keys of the keyboard |
+| **Services** | Clouds and network drives that Veil may use |
+| **Backup** | Make, plan and restore backups |
 | **Security** | Devices in your network, logged-in devices, password, certificate |
 
 An addon that is off has no page, answers nothing and does no work. Its tasks end, and its data stays. While Drop is
@@ -125,7 +129,7 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Catalogues in Folio | 50. One page of a catalogue up to 8 MB, a book up to 2 GB |
 | Extensions in Folio | 30 repositories and 300 extensions. A package up to 40 MB, and 80 MB unpacked. Each question: 256 MB for the program and 256 MB for its values, 15 seconds without news, 90 seconds together or 5 minutes in a job, 300 requests with up to 24 MB each and 64 MB together. Scripts 10 seconds. 4 questions at a time |
 | Addons by other people | 30 repositories with 200 addons each. 50 installed, 400 MB together. A package up to 20 MB, 500 files and 40 MB unpacked |
-| What such an addon may do | 5 MB of values. 4 requests at a time with up to 10 MB each. Its page has 10 seconds to open, its program 256 MB of memory and 60 seconds, or 5 minutes without news in a task. Its files have up to 2 GB. See the [guide](ADDON_SDK.md#limits) |
+| What such an addon may do | 5 MB of values, a database of 500 MB, 20,000 files with 10 GB together. 4 requests at a time with up to 10 MB each. Its page has 10 seconds to open, its program 256 MB of memory and 60 seconds, or 5 minutes without news in a task that can last 6 hours. Its files have up to 2 GB. See the [guide](ADDON_SDK.md#limits) |
 | Drop | 500 files. 2 GB together, or what you choose between 1 and 10,000 GB. 1 GB of the disk always stays free. Parts of 8 MB. An upload ends after 5 minutes without news |
 | Files of all jobs | 16 GiB together. 1 GiB of the disk always stays free |
 | Updates | 512 MB each, one at a time. Veil keeps the version before the running one |
@@ -137,6 +141,7 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Files from the web in the Gallery | 50 addresses at once, 2 GiB each, an hour for each |
 | Subtitles | 8 MB and 20,000 lines for each file, 50 files next to a video |
 | Themes | 50 of your own |
+| Homepage | A greeting of 60 characters and a line of 140 below it. Summaries have up to 160 characters |
 | Search | 2 pages ahead, 10,000 pages in total, 20 pages in a row that your filters hide |
 | Saved items | 1000 files, and 1000 posts of each source |
 | Pinned searches | 50 for each source |

@@ -34,7 +34,8 @@ on a phone, a tablet, a TV or the computer itself.
 - **From the desk to the sofa.** Everything works by touch, mouse, keyboard, or with a gamepad alone, including typing.
 - **One app for many small jobs.** The tools work together: send files from the Gallery to a tool, and find the results in the Gallery.
 - **Nothing gets lost.** One encrypted file keeps everything of Veil, made by hand or by itself, and Veil brings it back with a few clicks.
-- **Easy for everybody.** Ten themes or your own, large text, high contrast and less motion. Installed, updated and removed with clicks.
+- **The way you like it.** Arrange the homepage and the bar, and choose what greets you. Ten themes or your own, large text, high contrast and less motion.
+- **Easy for everybody.** Installed, updated and removed with clicks.
 
 <div align="center">
 <picture>
@@ -64,8 +65,20 @@ on a phone, a tablet, a TV or the computer itself.
 | **Editor** | Pictures: crop, straighten, light and colours, watermark, up to 100 at once. Videos: cut, join, crop, turn, change speed. Sound: cut, join, remove noise and silence, loudness, tags |
 | **Video Downloader** | Saves videos or their sound from web pages. Off until you switch it on, and never gets around copy protection |
 
-Switch off what you do not need, or add tools by other people. Those are [locked in](SECURITY.md#what-veil-protects-against) and only get what
-you allow. Your originals are safe: tools make new files, and a file that you delete in the Gallery can come back for 30 days.
+Switch off what you do not need, or add tools by other people. Those are [locked in](SECURITY.md#where-the-walls-are) and only get what
+you allow. You can also [build your own](docs/ADDON_SDK.md), and Veil helps you with the first files. Your originals are safe: tools make new files, and a file that you delete in the Gallery can come back for 30 days.
+
+## How it works
+
+<div align="center">
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assets/how-it-works-tall.svg">
+  <img src="docs/assets/how-it-works.svg" alt="Your devices reach Veil on your own computer over an encrypted connection and through a check. Behind it are the tools, your folders, and a guarded way to the internet." width="930">
+</picture>
+</div>
+
+Your computer does the work, and your other devices only need a browser. Every request is checked, also the ones of tools by other people. More
+drawings are in [Security](SECURITY.md#where-the-walls-are), [Architecture](ARCHITECTURE.md) and the [guide for addons](docs/ADDON_SDK.md#how-an-addon-works).
 
 ## A look inside
 
@@ -74,7 +87,7 @@ you allow. Your originals are safe: tools make new files, and a file that you de
 | ![The Gallery with pictures in a grid](docs/images/gallery-light.png) | ![Math with the steps of a calculation](docs/images/math-light.png) |
 | ![Kana with the strokes of a character](docs/images/kana-dark.png) | ![Cards with a question and its answer](docs/images/cards-dark.png) |
 
-The [demo](https://lkotlarenko.github.io/Veil/) has the real pages of Text, Notes, Scan, Cards, Kana and Math, and the themes. Nothing you type there leaves
+The [demo](https://lkotlarenko.github.io/Veil/) has the real pages of Text, Notes, Scan, Cards, Kana and Math, the themes, the homepage and a map of how addons work. Nothing you type there leaves
 your browser. All tools that work with files need the program.
 
 ## Install

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 986 430" width="986" height="430" role="img" aria-label="Your devices reach Veil on your own computer over an encrypted connection and through a check. Behind it are the tools, your folders, and a guarded way to the internet.">
+  <!-- SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+       SPDX-License-Identifier: AGPL-3.0-or-later -->
+  <style>
+    text { font: 500 15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #18211f; }
+    .soft { font-weight: 400; font-size: 14px; fill: #4b5955; }
+    .title { font-size: 17px; font-weight: 650; }
+    .page { fill: #f5f7f6; }
+    .home { fill: #e6ebe9; stroke: #c6d0cc; }
+    .box { fill: #ffffff; stroke: #c6d0cc; }
+    .gate { fill: #d5ebe6; stroke: #0a6157; }
+    .way { fill: none; stroke: #0a6157; stroke-width: 2; stroke-linejoin: round; }
+    .tip { fill: #0a6157; }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #e8eeec; } .soft { fill: #a9b8b3; } .page { fill: #101514; } .home { fill: #0b0f0e; stroke: #36423f; }
+      .box { fill: #1a2120; stroke: #36423f; } .gate { fill: #163a35; stroke: #72d6c4; } .way { stroke: #72d6c4; } .tip { fill: #72d6c4; }
+    }
+  </style>
+  <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="tip" d="M0 0 10 5 0 10z"/></marker></defs>
+  <rect class="page" width="986" height="430" rx="16"/>
+  <rect class="home" x="258" y="20" width="470" height="390" rx="16"/>
+  <text class="title" x="276" y="52">Veil, on your own computer</text>
+  <rect class="box" x="20" y="122" width="176" height="118" rx="12"/>
+  <text class="title" x="36" y="152">Your devices</text>
+  <text class="soft" x="36" y="176">Phone, tablet, TV</text>
+  <text class="soft" x="36" y="197">or this computer</text>
+  <text class="soft" x="36" y="218">in any browser</text>
+  <rect class="gate" x="276" y="122" width="184" height="118" rx="12"/>
+  <text class="title" x="292" y="152">Checks</text>
+  <text class="soft" x="292" y="176">Password or QR code</text>
+  <text class="soft" x="292" y="197">for each device,</text>
+  <text class="soft" x="292" y="218">every request</text>
+  <rect class="box" x="506" y="72" width="204" height="92" rx="12"/>
+  <text class="title" x="522" y="102">Tools</text>
+  <text class="soft" x="522" y="126">Gallery, Notes, Cards …</text>
+  <text class="soft" x="522" y="147">None knows another one.</text>
+  <rect class="box" x="506" y="214" width="204" height="92" rx="12"/>
+  <text class="title" x="522" y="244">Core</text>
+  <text class="soft" x="522" y="268">Files, database, tasks,</text>
+  <text class="soft" x="522" y="289">secrets, one way out</text>
+  <rect class="box" x="276" y="300" width="184" height="92" rx="12"/>
+  <text class="title" x="292" y="330">Locked in</text>
+  <text class="soft" x="292" y="354">Addons and programs</text>
+  <text class="soft" x="292" y="375">by other people</text>
+  <rect class="box" x="790" y="72" width="176" height="92" rx="12"/>
+  <text class="title" x="806" y="102">Your folders</text>
+  <text class="soft" x="806" y="126">Your originals stay</text>
+  <text class="soft" x="806" y="147">where they are.</text>
+  <rect class="box" x="790" y="214" width="176" height="92" rx="12"/>
+  <text class="title" x="806" y="244">The internet</text>
+  <text class="soft" x="806" y="268">Only when you ask,</text>
+  <text class="soft" x="806" y="289">only public servers</text>
+  <path class="way" d="M200 181H272" marker-end="url(#tip)" marker-start="url(#tip)"/>
+  <text class="soft" x="228" y="170" text-anchor="middle">HTTPS</text>
+  <path class="way" d="M464 150H502" marker-end="url(#tip)" marker-start="url(#tip)"/>
+  <path class="way" d="M608 168V210" marker-end="url(#tip)" marker-start="url(#tip)"/>
+  <path class="way" d="M464 346H608V310" marker-end="url(#tip)" marker-start="url(#tip)"/>
+  <path class="way" d="M714 240H750V118H786" marker-end="url(#tip)" marker-start="url(#tip)"/>
+  <path class="way" d="M714 276H786" marker-end="url(#tip)" marker-start="url(#tip)"/>
+</svg>

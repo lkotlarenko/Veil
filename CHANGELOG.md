@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.3.0 — Your own Veil
+
+### Added
+- **Your own homepage**, in **Settings** under **Home**: four layouts, your own greeting, an order with pins, a tool to begin with, a quiet
+  background, and small summaries such as cards that are due, the chapter where you stopped, or the space on your disk. Corners, spaces and the bar at the side can be chosen for all of Veil.
+  It is the same on all your devices.
+- **A pointer for gamepads:** the right stick moves it, the left one scrolls, and it clicks and drags like a mouse, everywhere in Veil.
+- **Gamepad & Input**, a new part of the settings: every action on the button that you want, speed and rest area of the sticks, the letters of your gamepad, and a
+  test that shows everything it sends.
+- **Build an addon**, in **Settings**, **Program**, **Advanced**: a map of how an addon works, a plan that shows the question people will read and gives you
+  the first files with one click, and all colours, parts and icons to copy. The map is in the [demo](https://lkotlarenko.github.io/Veil/#/settings/studio), too.
+- **Addons by other people can do much more**, if you allow it: a database and files of their own, long tasks, FFmpeg, a folder at your cloud service, giving
+  files to other tools and taking some, a sign next to their name, summaries on the homepage and buttons of the gamepad.
+- Next to each permission, Veil says how much trust it needs. You see it before you install an addon and later in the settings.
+
+### Better
+- The demo has the new homepage and its settings.
+- Drawings show how Veil works, where its walls are, and how updates, backups and addons work.
+
+### Fixed
+- After using a gamepad, the first tap or click at the end of an addon's page could miss.
+- A list that changed exactly between pressing and releasing a button swallowed the click.
+- Leaving a page while an addon was still opening showed a message that blamed the addon.
+- A task of an addon that ran out of time counted as a crash.
+- What an addon saved, and what came back from a backup, now only returns to an addon from the same address.
+
+### For people who write addons
+- SDK 1.3 adds `db`, `library`, `service`, `ffmpeg`, `badge`, `widget`, `onGamepad`, longer tasks and more. Everything from before works the same way. The
+  [guide](docs/ADDON_SDK.md) explains each part, and the example uses most of them.
+- `scripts/addon.py new` makes the same first files as Veil itself, with a style, questions for tests and a `README.md`.
+
+### Good to know
+- The choices for a gamepad belong to one device, because devices differ. Those for the homepage are the same everywhere.
+- A pointer moved by a gamepad works on pages of Veil and of addons, but not in windows of the browser itself, such as the one for choosing a file.
+
 ## 1.2.0 — Pictures, downloads and sound
 
 ### Added

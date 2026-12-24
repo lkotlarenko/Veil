@@ -1,6 +1,6 @@
 # Architecture
 
-This describes Veil 0.23.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
+This describes Veil 1.3.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
 limits in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ## Overview
@@ -26,6 +26,26 @@ src/veil/
 Imports point inward: `web -> addons -> core and security`. The core never imports an
 addon, addons never import each other, and there are no import cycles.
 `tests/test_layers.py` checks this.
+
+```mermaid
+flowchart LR
+  page["Page in the browser<br>web/static and the ui folder of each addon"]
+  subgraph veil["Veil"]
+    direction LR
+    web["web<br>HTTPS, checks, routes"]
+    addons["addons<br>one folder for each"]
+    inner["core and security<br>jobs, database, settings, files,<br>login, secrets, ways to the internet"]
+    web -->|uses| addons
+    web -->|uses| inner
+    addons -->|use| inner
+  end
+  page <-->|"HTTPS, JSON and live events"| web
+  inner <--> disk[("Folders and database")]
+  inner <--> net(["Public internet"])
+```
+
+An arrow between two parts of Veil means "may import". There is none back, and none from one addon to another. So an addon can be
+removed, and the rest still works.
 
 | Part | Task |
 |---|---|
@@ -140,6 +160,25 @@ export default function start(host) {
   `gallery:12`. `context.inputs.open()` asks the owner of the file to find and check it
   again each time, so a reference is never a path. In the page, `host.sendTo()` hands files
   over, and `receive` gets them.
+
+  ```mermaid
+  sequenceDiagram
+    participant G as Page of the Gallery
+    participant S as Shell
+    participant C as Page of the Compressor
+    participant A as Compressor
+    participant K as Core
+    participant F as Gallery
+    G->>S: sendTo the reference gallery:12
+    S->>C: receive the reference gallery:12
+    C->>A: start with gallery:12
+    A->>K: context.inputs.open gallery:12
+    K->>F: locate_file 12
+    F-->>K: the file, found and checked now
+    K-->>A: the open file, never its path to the page
+  ```
+
+  Both addons only talk with the core and the shell, and neither knows the name of the other one.
 - **Uploads** for a tool are streamed to a private folder and get a reference, too. They are removed
   after a day.
 - **Receiving files itself.** A `Route` with `upload` gets the body as it arrives instead of JSON. Its
@@ -220,6 +259,21 @@ A file never has to fit into the memory. S3 gets the SHA-256 of what it receives
 16 MB or more, and are given up properly if something stops them. WebDAV gets `<name>.part`, which only gets its real name once its size is right.
 Busy services are asked three times, with short waits. Redirects are errors, because the login would go along.
 
+```mermaid
+flowchart LR
+  drop["Drop"] --> d["veil-drop/"]
+  backup["Backup"] --> b["veil-backups/"]
+  guest["An addon by others"] --> x["veil-addon-its id/"]
+  subgraph scoped["ScopedFolder: checks names and the marker file"]
+    d
+    b
+    x
+  end
+  scoped --> client["service_client.py<br>checks the address, no redirects"]
+  client --> cloud[("Bucket or network drive<br>of the owner")]
+  keys["secrets.py<br>keys, encrypted"] --> client
+```
+
 An addon uses a service through a setting of the kind `service`. `context.service_folder(id)` then opens the folder `veil-<addon id>`. A marker file
 says which installation it belongs to. `registry.py` refuses to remove a service while a setting or `services_in_use()` names it.
 
@@ -235,6 +289,28 @@ says which installation it belongs to. `registry.py` refuses to remove a service
 | `swap.py` | Puts restored data in place, and goes back |
 | `cloud.py`, `schedule.py` | Backups at a service, and when the next one is due |
 | `center.py` | `Backups`: the jobs, the settings and the state |
+
+```mermaid
+flowchart TB
+  subgraph make["Make a backup"]
+    direction LR
+    copy["Copy the database<br>while Veil runs"] --> strip["Leave out what belongs<br>to this computer"]
+    strip --> lock{"With a<br>passphrase?"}
+    lock -->|yes| sealed["Encrypt all of it<br>AES-256-GCM"]
+    lock -->|no| bare["Remove every password<br>and key, build it new"]
+    sealed --> file["One file"]
+    bare --> file
+  end
+  subgraph back["Restore it"]
+    direction LR
+    check["Check sizes, names<br>and checksums"] --> rows["Copy plain rows into<br>a new database"]
+    rows --> restart["Restart with the new data<br>and keep the old"]
+    restart --> works{"Does Veil answer?"}
+    works -->|yes| done["Keep the old data<br>for 14 days"]
+    works -->|no| old["Return to the old data"]
+  end
+  make --> back
+```
 
 **Making one.** SQLite copies the database while Veil runs. Tables that only make sense on this computer are emptied. Without encryption, every secret is removed and
 the file is rebuilt, so that no deleted bytes stay in it. An addon names its files in `own_files`, and tables that stay out in `stays_here`.
@@ -660,6 +736,31 @@ page in a frame  -- messages -->  shell/guest.js  -- POST -->  Guest (core/commu
                                                                   ^------------ questions --+
 ```
 
+```mermaid
+sequenceDiagram
+  participant P as Its page, in a frame
+  participant S as Shell around the frame
+  participant G as Guest, in Veil
+  participant R as Its program, in Deno
+  participant K as Core
+  P->>S: message with one of the known questions
+  S->>G: POST with login and CSRF token
+  G->>G: is this in the confirmed permissions?
+  alt it needs its program
+    G->>R: start, with nothing but the question
+    R->>G: ask for a file, a request or a value
+    G->>K: do it, within the limits
+    K-->>G: result
+    G-->>R: result
+    R-->>G: answer, and the process ends
+  else a service of Veil
+    G->>K: do it, within the limits
+    K-->>G: result
+  end
+  G-->>S: answer
+  S-->>P: answer
+```
+
 - **Finding.** `sources.py` turns the address of a repository into the one of its `addons.json` or `veil-addon.json`. Each entry is checked on
   its own, so a wrong one does not hide the others. Names and ids that look like a part of Veil are refused.
 - **Installing** is a job. The package is loaded, compared with the SHA-256 that the owner saw, unpacked by `security/unpack.py` into a new folder, and
@@ -670,6 +771,15 @@ page in a frame  -- messages -->  shell/guest.js  -- POST -->  Guest (core/commu
   policy of the frame. The token changes with every start, because a frame has no login. `guest/frame.js` runs inside, `shell/guest.js` outside. They only share a
   `MessageChannel`, and the outside answers a fixed list of questions.
 - **The program.** `runner.py` starts Deno like Folio does, with the options in `core/sandbox`. Each call is one process.
+- **What they keep.** `shelf.py` has a database and a library of files for each addon. The SQL runs in `sql_worker.py`, a process of its own that may only
+  open this one file. An addon names files with ids, never with paths. `extras.py` puts both together with services, FFmpeg, signs and summaries.
+- **FFmpeg.** An addon sends a list of options. `core/media/checked.py` knows which options and filters there are and what their values may look like, and refuses the
+  rest. Names of files are put in by Veil.
+- **Rights and risks** are in one table in `core/manifest.py`. The question before the installation, the details in the settings, the check of the author's script and the studio read the same table.
+- **Backups** contain the values, databases and libraries of these addons if the owner wants that, but not the addons. The data returns when an addon with the same id comes from
+  the same address again.
+- **The studio.** `web/studio.py` checks a description and makes the first files from the templates in `core/community/starter`, for the page and for
+  `scripts/addon.py` alike. The page in `static/studio` is only loaded when somebody opens it.
 - **Files that changed** on the disk are noticed, because every file is compared with its SHA-256 when it is read.
 - **Trouble.** Loading is wrapped for each addon. The reason goes into the database, and the settings show it with **Try again**.
 - **Where.** The packages lie in `backups/addons` of the data folder, which every version of Veil removes when it is uninstalled. They are not in the copy before an
@@ -717,12 +827,17 @@ The page is made of native modules in `web/static`, without a build step or fram
 | `input/` | Touch, mouse, keyboard and gamepad, focus, on-screen keyboard |
 | `guest/` | The inside of the frame for addons by others |
 | `shell/` | Navigation, homepage, login, connecting devices, settings, tasks, addon pages |
+| `studio/` | Help for people who write addons: a map, a plan with the first files, colours and parts |
 
 **Input.** Every device ends up as the same actions, such as `down`, `confirm` or `back`. An
 action is a `veil:action` event from the focused element upwards. A grid, the viewer or the
 keyboard can handle it. Otherwise the focus moves to the next row or neighbour, a button is
 pressed or the page goes back. Gamepads are only read while one is connected and the page is
 visible.
+
+**Gamepad.** `input/pad.js` knows which button does what, and turns whatever was saved into settings that work: every action always has a button, and the
+directions cannot be changed. The choices belong to the device. With the pointer, `input/pointer.js` sends the page the events of a mouse. A browser gives such events
+no effect of their own on sliders, fields and lists, so the file does that part, too. A pointer above the frame of an addon goes on inside of it by a message.
 
 **Themes.** A theme is four colours, the roundness, the density and the contrast. `core/themes.py` checks and keeps them.
 `kit/theme.js` works out all other colours in a space that matches the eye (OKLab), and moves each one until text has a
@@ -732,6 +847,10 @@ contrast of 4.5 and lines of 3, as WCAG 2.2 AA asks. The result only sets values
 addon is opened, at most once a minute, with a half-life of 14 days. `shell/bar.js` measures the names and shows at the bottom of a small
 window only as many addons as fit. A change reaches all open pages as an `addons` event. An order that follows the use changes on the
 homepage only, so that nothing moves under a finger.
+
+**Homepage.** `core/home.py` keeps one row with all choices, the same for every device, and checks each of them. An addon names small summaries in its description
+under `widgets` and answers `glance(id)` with a value and a short text, from what it knows already. Veil asks only those that are switched on, when a homepage opens or an event says that
+something changed. If one fails, the others still appear. Space and corners are choices on top of the theme, and the page keeps them for the time before the login.
 
 **Another port.** The new address is opened first. Veil tells all open pages, which hand over what they keep in the browser and
 move. The old address only leads to the new one, and closes after ten minutes. `start.json` is read before
@@ -753,7 +872,7 @@ the browser. The list of addons names a `demo` there, so the shell shows addons 
 downloads. All addresses in the pages are relative, because the demo lives in a folder.
 
 The demo has its own small version of what the server does for Cards, Kana, Math and themes. A test compares its learning plan with
-`fsrs.py`. `notes.js` does the same for Notes, and `text.js` for the pins and recipes of Text. `scan.js` only keeps photos in the memory of the page. The other addons work with files, videos or other servers. The Editor is one of them, because Pillow on the server makes its pictures.
+`fsrs.py`. `notes.js` does the same for Notes, and `text.js` for the pins and recipes of Text. `scan.js` only keeps photos in the memory of the page. The homepage can be arranged like in the program. The other addons work with files, videos or other servers. The Editor is one of them, because Pillow on the server makes its pictures.
 
 `.github/workflows/pages.yml` always builds the newest published release, so the website shows what people can download. The addresses and sizes of the
 files are written into the page then. The browser of a visitor asks no other site.
@@ -801,6 +920,23 @@ data folder keeps a second copy from starting. That copy asks the first one to o
 6. Otherwise the launcher ends it, puts the data back, adds the version to `failed_versions` and
    starts the old one, which shows a message. A state that still says `trying` at a start means that the try was cut
    off, for example by a power cut, and counts as failed. So no version is ever tried in a loop.
+
+```mermaid
+stateDiagram-v2
+  state "Version A runs" as A
+  state "B is unpacked and waits" as P
+  state "B is tried, with a copy of the data" as T
+  state "B runs, A is kept" as B
+  state "A runs again, B is never tried again" as F
+  [*] --> A
+  A --> P: signature, size and checksum are right
+  A --> A: anything is wrong, nothing changes
+  P --> T: next start
+  T --> B: it answers within 90 seconds
+  T --> F: no answer, or cut off
+  B --> [*]
+  F --> [*]
+```
 
 [docs/SIGNING_AND_RELEASES.md](docs/SIGNING_AND_RELEASES.md) explains the key and the workflows.
 
@@ -864,4 +1000,6 @@ hang or lie. `tests/installed.py` tries a finished installer on a real system: s
 broken update with its way back, removal. The workflow **Installers** runs it on all three.
 
 `tests/test_community.py`, `tests/test_community_programs.py` and `tests/test_ui_community.py` install addons that attack Veil: false lists and
-packages, a page that tries every way out of its frame, and a program that tries every way out of Deno.
+packages, a page that tries every way out of its frame, and a program that tries every way out of Deno. `tests/test_kit.py`, `tests/test_kit_programs.py` and
+`tests/test_ui_kit.py` do the same for the database, the library, services, FFmpeg and everything outside of the page. `tests/test_studio.py` installs the first files
+of the studio and uses them.

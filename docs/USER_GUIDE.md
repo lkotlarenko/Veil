@@ -172,6 +172,20 @@ form becomes a normal part of the page. Veil does not open PDFs with a password 
 It is off at first. Switch it on in the tool, paste the address of a page and choose video or sound. It never gets around copy
 protection. Only save what you are allowed to.
 
+## Make the homepage yours
+
+Open **Settings**, then **Home**, or choose **Arrange** at the bottom of the homepage. Every change shows at once, on all your devices.
+
+- **Tools:** cards, small cards, a list, or only icons. In groups, or all together.
+- **Greeting:** a question, the time of day, your own words, or none.
+- **Order:** move tools with the arrows or drag them. A pin puts a tool in front.
+- **When Veil opens, begin with** a tool of your choice instead of the homepage.
+- **At a glance:** small summaries, such as cards that are due, the chapter where you stopped, a pinned note, or the space on your disk. Veil only looks when the homepage
+  opens or something changes.
+- **Background:** a little colour or a quiet pattern. **Shape of everything:** corners, the space between things, and the bar at the side.
+
+**Reset the homepage** brings back how it was at first.
+
 ## Arrange the bar with your tools
 
 Choose **Arrange the bar** at the bottom of the bar, or on a phone under **More**. It is also in **Settings**, under **Appearance**.
@@ -180,6 +194,18 @@ Choose **Arrange the bar** at the bottom of the bar, or on a phone under **More*
 - **My own order:** move the tools with the arrows, or drag them with a mouse.
 - **Most used first:** Veil puts the tools in front that you open most, and older use counts less and less. A pin keeps a tool in front.
   **Forget what was used** starts again. The counts never leave your computer, and there are none unless you choose this order.
+
+## Use a gamepad
+
+Connect it and press any button. A direction moves, the lower button selects, and the right one goes back. The bar at the bottom shows what else the buttons do.
+
+- **A pointer like the one of a mouse:** press the button with two windows (Xbox), **Create** (PlayStation) or **−** (Nintendo). The right stick moves the pointer, and the left one scrolls.
+  The lower button or the right trigger clicks. Hold it to drag. Press a direction, and the pointer goes away.
+- **Your own buttons:** open **Settings**, then **Gamepad & Input**, choose an action and press the button that you want. If it had another job, Veil offers to swap them.
+- **Sticks:** if something moves by itself, make the **Rest area** larger. Speed and fine control are there, too.
+- **Test the buttons** shows everything that your gamepad sends.
+
+These choices belong to one device, so the TV and the computer can differ.
 
 ## Services: connect a cloud or a network drive
 
@@ -192,6 +218,19 @@ Open **Settings**, then **Services**, and press **Connect a service**. Choose wh
 
 **Test connection** tells you whether everything is right. Veil makes a folder for each of its parts, such as `veil-drop`, and touches nothing else. **Remove** forgets
 the address and the password. What Veil stored there stays.
+
+```mermaid
+flowchart LR
+  drop["Drop, if you want that"] --> a["Folder veil-drop"]
+  back["Backups, if you want that"] --> b["Folder veil-backups"]
+  addon["An addon, if you want that"] --> c["Folder veil-addon-…"]
+  subgraph cloud["Your cloud or network drive"]
+    a
+    b
+    c
+    rest["Everything else there:<br>Veil never touches it"]
+  end
+```
 
 These two kinds are supported now. SFTP, Google Drive and Dropbox are not, but many of their competitors speak WebDAV.
 
@@ -207,6 +246,16 @@ Open **Settings**, then **Backup**. A backup is one file with your settings, not
 
 **Automatic backups** need a [service](#services-connect-a-cloud-or-a-network-drive). Choose how often, a time if you like, and how many to keep. **Back up to the
 cloud now** makes one at once. The page shows when the last one was made and when the next one is due. If one fails, Veil tries again later and deletes nothing.
+
+```mermaid
+flowchart LR
+  now["Your Veil"] --> file["Backup"]
+  file --> check["Veil checks it"]
+  check --> restart["You restart"]
+  restart --> good{"Does it work?"}
+  good -->|yes| done["Your data is back.<br>14 days to change your mind"]
+  good -->|no| old["Everything as before"]
+```
 
 **Restore** takes a file or a backup at a service. Veil first checks the backup, then asks you to restart. If the restored data does not work, Veil goes back by
 itself. For 14 days you can also choose to go back. What you changed since the backup is not in it, so make a new one first if in doubt.
@@ -226,8 +275,18 @@ At first, Veil follows the settings of your device for contrast and motion. Ever
 
 1. Open **Settings**, then **Addons**, and switch on **Allow addons by other people**.
 2. Paste the address of a repository that you know, for example from GitHub, and choose **Add**.
-3. Choose **Install**, and read who made the addon and what it may do before you confirm.
+3. Choose **Install**, and read who made the addon and what it may do before you confirm. Next to each permission it says how much trust that needs.
 
 Such an addon cannot see your files, your passwords or the rest of Veil. It can still misuse what you type into it or hand to
-it, so only install what you trust. Veil comes with no addresses. If you want to write an addon, start with
-the [guide](ADDON_SDK.md).
+it, so only install what you trust. Veil comes with no addresses.
+
+## Build a tool of your own
+
+You need to know some JavaScript. Open **Settings**, **Program**, **Advanced**, and choose **Build an addon**.
+
+- **How it works** is a map. Press on a part to see what it can do, what it cannot, and how you use it.
+- **Plan yours:** give your addon a name and an icon, and choose what it needs. You see the question that people will read before they install it. **Download the
+  first files** gives you a complete addon that works at once.
+- **Look** shows all colours, sizes, parts and icons. Press on one to copy its name.
+
+The [guide](ADDON_SDK.md) has everything else.

@@ -30,6 +30,73 @@ Until a device trusts that certificate, its browser shows a warning.
 - Never forward Veil's port to the internet. Use a VPN such as WireGuard instead.
 - Do not reuse a password that protects something else.
 
+## Where the walls are
+
+```mermaid
+flowchart LR
+  subgraph home["Your home network"]
+    phone["Your phone or tablet"]
+    other["Any other device"]
+  end
+  subgraph pc["Your computer"]
+    guard["Checks of every request<br>address, login, origin, token"]
+    veil["Veil and its tools"]
+    vault["Secrets<br>encrypted"]
+    folders[("Folders<br>that you chose")]
+    subgraph locked["Locked in, each in a process or frame of its own"]
+      guests["Addons by other people"]
+      ext["Extensions of Folio"]
+      readers["Readers of pictures,<br>PDFs and archives"]
+      dl["Video Downloader"]
+    end
+    out["One way out<br>public addresses only"]
+  end
+  internet(["Public internet"])
+  phone -->|"HTTPS, with password or QR code"| guard
+  other -.->|"no login, no entry"| guard
+  guard --> veil
+  veil --> folders
+  veil --> vault
+  veil <-->|"questions with limits"| locked
+  veil --> out
+  out --> internet
+```
+
+What is locked in has no way of its own to your files or the internet. It asks Veil, and Veil checks each question. The one exception for addresses in your home is a storage
+service that you connect yourself, see [below](#what-veil-protects-against).
+
+**A new device** gets in like this:
+
+```mermaid
+sequenceDiagram
+  participant O as You, logged in
+  participant V as Veil
+  participant D as New device
+  O->>V: Connect a phone
+  V-->>O: QR code and short code, for two minutes
+  O->>D: Scan the code
+  D->>V: The code, over HTTPS
+  V->>V: Right, in time, not used before?
+  V-->>D: Logged in, and the code is worthless now
+  Note over V,D: Five wrong guesses end the code
+```
+
+**An update** passes two gates. The first is a person, the second is your own Veil:
+
+```mermaid
+flowchart LR
+  tag["Tested version"] --> build["GitHub builds the installers<br>and writes down their origin"]
+  build --> list["List with size and<br>SHA-256 of each file"]
+  list --> human{"The owner of Veil<br>approves by hand"}
+  human --> sign["Ed25519 signature"]
+  sign --> release["Release"]
+  release --> yours{"Your Veil checks the signature,<br>dates, size and SHA-256"}
+  yours -->|right| try["Tries the new version<br>with a copy of the data"]
+  yours -->|wrong| none["Nothing happens"]
+  try -->|works| new["New version"]
+  try -->|does not work| old["Old version and old data"]
+```
+
 ## What Veil protects against
 
 | Threat | Protection |
@@ -101,6 +168,14 @@ Until a device trusts that certificate, its browser shows a warning.
 | Pages of such addons | They live in a frame with an origin of its own, without cookies, storage, requests, forms or new windows, and with a policy that only allows their own files. Its only way out is a channel with a short list of questions, which Veil checks on the server. Choosing files, handing a file to another addon, settings and opening a website happen in dialogs of Veil around the frame. The bar above always says that it is not a part of Veil |
 | Programs of such addons | Each question starts a process without any permission: no files, connections, environment or other programs. It can only ask Veil for what you confirmed. Its time, memory, answers and files have limits |
 | Requests of such addons | Only to the servers that you confirmed, checked again after each redirect, and never to your own network. Cookies and a false name of the server are left out |
+| Permissions that sound harmless | Each one is explained in plain words and marked with **Low risk**, **Some risk** or **High risk**, before the installation and later in the settings. A permission that a new version adds is marked, and Veil checks every question against what you confirmed |
+| Databases of such addons | The SQL runs in a process of its own that opens one file. A list says which commands and functions exist: no other files, no settings of SQLite, no extensions. Time, memory, size and answers have limits. New tables are tried on a copy first |
+| Files of such addons | An addon only knows random ids, never a path. It sees its own files and those that you hand to it. Number and size have limits, and 1 GB of the disk always stays free |
+| FFmpeg in the hands of such addons | It is started by Veil without a shell. Only options and filters from a list are possible, with values of a known form, and none of them can name a file or an address. It gets only the files that belong to the addon or that you handed over |
+| Such addons and your cloud | You choose the service in a dialog of Veil. The addon works in a folder of its own, `veil-addon-` and its id, and never learns the address, the name or the password. It cannot see backups, Drop or another addon there |
+| Signs and summaries of such addons | Short plain text, next to the name of the addon. A summary only appears on the homepage if you switch it on |
+| Data of an addon that changes hands | What an addon saved, also what comes back from a backup, is only given to one with the same id from the same address |
+| Harmful choices for the homepage | Every choice is one of a fixed list, or a short plain text. Unknown ones are refused |
 | Packages of such addons | Paths that leave the folder, links, names that only differ in large and small letters, and more data than allowed are refused. Files are written into a new folder, checked, and only then take the place of the old ones. Veil compares each file with its SHA-256 whenever it is used |
 | Broken addons | Each one is loaded on its own. If that fails, it stays off and Veil starts without it. A page that does not answer within 10 seconds is closed, and a program that keeps crashing is switched off |
 | Pages from sites that are no pictures | Only known picture types, recognised by their first bytes, never SVG. Your browser gets them from Veil, so the site does not see it |
@@ -139,6 +214,8 @@ Until a device trusts that certificate, its browser shows a warning.
 - Small ways out of such a frame. Browsers have no complete switch for direct connections between browsers (WebRTC), and may look up names
   of servers on their own. Veil takes these functions away and asks the browser to block them, but an addon that goes to great lengths may
   still pass on a little of what it knows. It knows only what you gave it.
+- The process for the databases of addons runs with your user account, not in Deno. It only accepts listed commands, but a fault in SQLite itself could get
+  around that. The same is true for FFmpeg, if an addon hands it a broken file.
 - The program of an addon can learn the folder in which Deno lies. That contains the name of your account on this computer.
 - Works that you downloaded or added in Folio are not encrypted on the disk.
 - A fault in Python, yt-dlp, FFmpeg or Deno themselves. Veil takes away what they do not need, but

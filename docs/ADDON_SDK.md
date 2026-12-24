@@ -34,6 +34,32 @@ my-addon/
   database/1.sql    optional tables of its own database
 ```
 
+### How an addon works
+
+```mermaid
+flowchart LR
+  subgraph yours["Your package, locked in"]
+    page["Page<br>ui/index.js, in a frame"]
+    prog["Program<br>backend.js, in Deno"]
+  end
+  bridge["The bridge<br>host and veil"]
+  gate{"Allowed in<br>veil-addon.json?"}
+  subgraph lends["What Veil lends you"]
+    data[("Values, database<br>and files")]
+    work["Tasks, FFmpeg"]
+    talk["Other addons, cards,<br>signs, homepage"]
+    net["Public servers on your list,<br>your folder in the cloud"]
+  end
+  page <--> bridge
+  prog <--> bridge
+  bridge --> gate
+  gate -->|yes| lends
+  gate -->|no| stop["Refused, with a message"]
+```
+
+The same map is in Veil, with everything that you can call: open **Settings**, **Program**, **Advanced**, **Build an addon**. It is also in the
+[demo](https://lkotlarenko.github.io/Veil/#/settings/studio).
+
 An addon by somebody else never runs inside Veil:
 
 | Part | Where it runs | What it can reach |
@@ -53,6 +79,12 @@ files from other addons and offer its own, use a service in the cloud, and show 
 and Veil checks every question.
 
 ## Your first addon
+
+The quickest way needs nothing but Veil. Open **Settings**, **Program**, **Advanced**, **Build an addon**, and choose **Plan yours**. Fill in what your addon is and what it needs, look at the
+question that people will see, and download the first files. They are a complete addon with an example for each ability that you chose, and
+their `README.md` says how to go on.
+
+To pack and test it, and to do the same in a terminal:
 
 You need a copy of Veil's source and Python 3.11 or newer. This is only for authors. Nobody who uses your addon needs it.
 Start Veil from its source once, see [Run from source](../README.md#run-from-source), so that its packages are there.
@@ -610,6 +642,19 @@ opened with `try --keep some-folder`, or have it on your computer. The [example]
 Folders whose name begins with a dot stay out of the package.
 
 ## Publish it
+
+```mermaid
+flowchart LR
+  plan["Plan it<br>studio or addon.py new"] --> try["Try it<br>addon.py try"]
+  try --> check["Check and test it<br>addon.py check, test"]
+  check -->|something is wrong| try
+  check --> pack["Pack it<br>addon.py pack"]
+  pack --> push["Push the package<br>and addons.json"]
+  push --> add["People add<br>your repository"]
+  add --> read["They read what<br>it may do"]
+  read --> use["They install and use it"]
+  use -->|"new version, they decide"| read
+```
 
 1. Make a public repository on GitHub with the files of your addon in its main folder.
 2. Raise `version` and run `python scripts/addon.py pack` for its folder.

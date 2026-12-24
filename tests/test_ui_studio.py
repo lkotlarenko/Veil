@@ -230,3 +230,28 @@ def test_the_studio_works_with_a_gamepad(open_page: OpenPage) -> None:
     expect(page.get_by_label("Your name")).to_be_visible()
     pad.press("B")
     wait_for(lambda: page.evaluate("location.hash") == "#/settings/program")
+
+
+def test_a_late_answer_never_replaces_a_newer_one(open_page: OpenPage) -> None:
+    page = open_page(f"{STUDIO}/build")
+    shown = page.locator(".studio-preview")
+    page.get_by_label("Your name").fill("Ada")
+    page.get_by_label("Name", exact=True).fill("First")
+    expect(shown).to_contain_text('"First"')
+    waiting: list[Any] = []
+
+    def hold(route: Any) -> None:
+        if "Second" in route.request.post_data and not waiting:
+            waiting.append(route)
+        else:
+            route.continue_()
+
+    page.route("**/api/studio/check", hold)
+    page.get_by_label("Name", exact=True).fill("Second")
+    wait_for(lambda: page.evaluate("true") and waiting)
+    page.get_by_label("Name", exact=True).fill("Third")
+    expect(shown).to_contain_text('"Third"')
+    with page.expect_response("**/api/studio/check"):
+        waiting[0].continue_()
+    page.evaluate("() => new Promise(done => setTimeout(done, 100))")
+    expect(shown).to_contain_text('"Third"')

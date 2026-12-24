@@ -14,7 +14,7 @@ from it. The owner password is only used by your own copy of Veil.
   small previews in the cache folder. If a picture contains the place where it was taken, the Gallery only says that it does.
 - Deleted files of the Gallery wait for up to 30 days in a hidden folder next to your others, see
   [the details](docs/CONFIGURATION.md#the-gallery-and-your-files).
-- Your own themes and the order of the navigation bar are kept in the database. Only if you let the most used tools come first, Veil
+- Your own themes, the choices for the homepage and the order of the navigation bar are kept in the database. Only if you let the most used tools come first, Veil
   also keeps one number and one time for each tool there. They are deleted when you choose your own order again.
 - Notes and shared texts are kept in the database. What you delete, or what deletes itself, is overwritten there.
 - Pictures in Notes lie in a private folder with random names. The place, the time and the camera are removed. When no note and no shared text shows a
@@ -38,7 +38,7 @@ from it. The owner password is only used by your own copy of Veil.
 - **Folio** keeps your library, the place in each chapter with its time, the history, bookmarks and notes on this computer,
   also downloaded chapters. Pages from the internet stay in the cache, up to 1 GB. Logins, cookies and settings
   of extensions are encrypted. A backup contains your library, but no passwords and no cookies.
-- **Addons by other people** can keep up to 5 MB of their own values on this computer. When you uninstall one, you choose whether
+- **Addons by other people** can keep their own values, a database and files on this computer, as far as you allowed that. When you uninstall one, you choose whether
   they stay. Its secrets, such as an API key, are encrypted.
 - Text that you open from Drop or save to Drop passes through your computer. Everything else you do in
   **Text** never leaves the browser, see below.
@@ -57,7 +57,7 @@ from it. The owner password is only used by your own copy of Veil.
 
 ## What stays in your browser
 
-Theme, size of text, contrast, motion, blur, volume, the look of subtitles and similar choices for this device, and which sources you used
+Theme, size of text, contrast, motion, blur, volume, the buttons of your gamepad, the look of subtitles and similar choices for this device, and which sources you used
 last. Clear the site's data to remove them. The Editor remembers your open pictures, videos and edits
 until you close the tab, so that loading the page again loses nothing.
 
@@ -94,6 +94,9 @@ If you allow addons by other people, Veil contacts a repository when you add it,
 address. An addon can contact the servers that you confirmed, or every public one if it says so before you install it. They get
 what it sends, which can be anything that you type into it or hand to it. The requests come from Veil, without cookies or details of your
 browser. Veil never looks for updates of addons by itself.
+
+An addon with the permission for a cloud service can keep files in one folder at a service that you choose for it. Whoever runs the service can read them, and the
+addon never learns your login. The page **Build an addon** in the settings works on your computer and sends nothing.
 
 If you visit [the website with the demo](https://lkotlarenko.github.io/Veil/), GitHub sees your IP address like for any page there. The website sets no cookies,
 counts nobody and loads nothing from other sites. What you do in the demo stays in the storage of your browser.

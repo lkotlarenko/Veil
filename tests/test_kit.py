@@ -20,7 +20,7 @@ from tests.helpers import Browser, FakeWeb
 from tests.storage_servers import DAV, S3, Storage
 from tests.test_community import send_text, service
 from veil.app import Application
-from veil.core.community import shelf, sql_worker
+from veil.core.community import extras, shelf, sql_worker
 from veil.core.community.sql_worker import Refused, split
 from veil.core.errors import Problem
 from veil.core.manifest import ManifestError, check_manifest, describe
@@ -566,6 +566,14 @@ def test_one_folder_at_a_service_and_nothing_else(cloud: str, browser: Browser, 
             )
     service(browser, cloud, "service.remove", name="a.txt")
     assert "veil-addon-hello/a.txt" not in storage.files and others.items() <= storage.files.items()
+
+
+def test_a_page_moves_only_small_files_to_a_service(cloud: str, browser: Browser, storage: Storage, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    monkeypatch.setattr(extras, "SMALL", 10)
+    small, large = add(browser, cloud, data=b"0123456789"), add(browser, cloud, data=b"0123456789a")
+    assert "answer" in service(browser, cloud, "service.send", id=small["id"], name="small")
+    assert "task" in service(browser, cloud, "service.send", id=large["id"], name="large")["error"]
+    assert "veil-addon-hello/large" not in storage.files
 
 
 def test_an_addon_never_learns_the_keys_of_a_service(cloud: str, browser: Browser, veil: Application, storage: Storage) -> None:  # fmt: skip

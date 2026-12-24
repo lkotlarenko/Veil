@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 849" width="360" height="849" role="img" aria-label="Your devices reach Veil on your own computer over an encrypted connection and through a check. Behind it are the tools, your folders, and a guarded way to the internet.">
+  <!-- SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+       SPDX-License-Identifier: AGPL-3.0-or-later -->
+  <style>
+    text { font: 500 15px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; fill: #18211f; }
+    .soft { font-weight: 400; font-size: 14px; fill: #4b5955; }
+    .title { font-size: 17px; font-weight: 650; }
+    .page { fill: #f5f7f6; }
+    .home { fill: #e6ebe9; stroke: #c6d0cc; }
+    .box { fill: #ffffff; stroke: #c6d0cc; }
+    .gate { fill: #d5ebe6; stroke: #0a6157; }
+    .way { fill: none; stroke: #0a6157; stroke-width: 2; stroke-linejoin: round; }
+    .tip { fill: #0a6157; }
+    @media (prefers-color-scheme: dark) {
+      text { fill: #e8eeec; } .soft { fill: #a9b8b3; } .page { fill: #101514; } .home { fill: #0b0f0e; stroke: #36423f; }
+      .box { fill: #1a2120; stroke: #36423f; } .gate { fill: #163a35; stroke: #72d6c4; } .way { stroke: #72d6c4; } .tip { fill: #72d6c4; }
+    }
+  </style>
+  <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="tip" d="M0 0 10 5 0 10z"/></marker></defs>
+  <rect class="page" width="360" height="849" rx="16"/>
+  <rect class="box" x="12" y="12" width="336" height="92" rx="12"/>
+  <text class="title" x="28" y="42">Your devices</text>
+  <text class="soft" x="28" y="66">Phone, tablet, TV or this computer,</text>
+  <text class="soft" x="28" y="87">in any browser</text>
+  <path class="way" d="M180 108V156" marker-end="url(#tip)" marker-start="url(#tip)"/>
+  <text class="soft" x="196" y="137" text-anchor="start">HTTPS</text>
+  <rect class="home" x="12" y="160" width="336" height="512" rx="16"/>
+  <text class="title" x="30" y="192">Veil, on your own computer</text>
+  <rect class="gate" x="24" y="208" width="312" height="92" rx="12"/>
+  <text class="title" x="40" y="238">Checks</text>
+  <text class="soft" x="40" y="262">Password or QR code for each device,</text>
+  <text class="soft" x="40" y="283">and every request</text>
+  <path class="way" d="M180 304V340" marker-end="url(#tip)" marker-start="url(#tip)"/>
+  <rect class="box" x="24" y="344" width="312" height="71" rx="12"/>
+  <text class="title" x="40" y="374">Tools</text>
+  <text class="soft" x="40" y="398">None of them knows another one.</text>
+  <path class="way" d="M180 419V455" marker-end="url(#tip)" marker-start="url(#tip)"/>
+  <rect class="box" x="24" y="459" width="312" height="71" rx="12"/>
+  <text class="title" x="40" y="489">Core</text>
+  <text class="soft" x="40" y="513">Files, database, tasks, secrets</text>
+  <path class="way" d="M180 534V570" marker-end="url(#tip)" marker-start="url(#tip)"/>
+  <rect class="box" x="24" y="574" width="312" height="71" rx="12"/>
+  <text class="title" x="40" y="604">Locked in</text>
+  <text class="soft" x="40" y="628">Addons and programs by other people</text>
+  <path class="way" d="M93 676V720" marker-end="url(#tip)" marker-start="url(#tip)"/>
+  <path class="way" d="M267 676V720" marker-end="url(#tip)" marker-start="url(#tip)"/>
+  <rect class="box" x="12" y="724" width="162" height="113" rx="12"/>
+  <text class="title" x="28" y="754">Your folders</text>
+  <text class="soft" x="28" y="778">Your originals</text>
+  <text class="soft" x="28" y="799">stay where</text>
+  <text class="soft" x="28" y="820">they are.</text>
+  <rect class="box" x="186" y="724" width="162" height="113" rx="12"/>
+  <text class="title" x="202" y="754">The internet</text>
+  <text class="soft" x="202" y="778">Only when you</text>
+  <text class="soft" x="202" y="799">ask, only public</text>
+  <text class="soft" x="202" y="820">servers.</text>
+</svg>

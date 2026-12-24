@@ -11,6 +11,7 @@ import pytest
 from tests.browser import (  # type: ignore[attr-defined]
     CHECK_DESIGN,
     FAKE_PAD,
+    TWO_FRAMES,
     OpenPage,
     Pad,
     playwright,
@@ -58,6 +59,42 @@ def test_it_comes_moves_clicks_and_goes(open_page: OpenPage) -> None:
     pad.press("SELECT")
     expect(page.locator(POINTER)).to_have_count(0)
     assert page.evaluate("window.stayed"), "the page was never loaded again"
+
+
+def test_nothing_is_read_while_nobody_sees_the_page(open_page: OpenPage) -> None:
+    page, pad = with_pad(open_page)
+    pad.press("SELECT")
+    expect(page.locator(POINTER)).to_have_count(1)
+    page.evaluate("""() => {
+      window.asked = 0;
+      const read = navigator.getGamepads;
+      navigator.getGamepads = () => { window.asked += 1; return read(); };
+      Object.defineProperty(document, 'hidden', { get: () => window.away, configurable: true });
+      window.away = true;
+    }""")
+    page.evaluate(TWO_FRAMES)
+    expect(page.locator(POINTER)).to_have_count(0)
+    before = page.evaluate("window.asked")
+    for _ in range(5):
+        page.evaluate(TWO_FRAMES)
+    assert page.evaluate("window.asked") == before
+    page.evaluate("() => { window.away = false; document.dispatchEvent(new Event('visibilitychange')); }")
+    page.evaluate(TWO_FRAMES)
+    pad.press("SELECT")
+    expect(page.locator(POINTER)).to_have_count(1)
+
+
+def test_a_button_that_was_held_before_does_nothing(open_page: OpenPage) -> None:
+    page = open_page("")
+    held = "() => { testPad.buttons[8] = { pressed: true, value: 1 }; }"
+    page.context.add_init_script(f"{FAKE_PAD}; ({held})()")
+    page.reload()
+    expect(page.locator(".addon-card").first).to_be_visible()
+    for _ in range(3):
+        page.evaluate(TWO_FRAMES)
+    expect(page.locator(POINTER)).to_have_count(0)
+    Pad(page).press("SELECT", "SELECT")  # The first one lets go of it.
+    expect(page.locator(POINTER)).to_have_count(1)
 
 
 def test_it_leaves_buttons_alone_that_are_switched_off(open_page: OpenPage) -> None:
@@ -146,6 +183,23 @@ def test_a_slider_is_dragged(open_page: OpenPage) -> None:
     pad.point_at(slider, (0.1, 0.5))
     assert 85 <= int(slider.input_value()) <= 95, "it was let go"
     assert 85 <= saved(page)["scroll"] <= 95
+
+
+def test_what_was_held_hears_that_the_pointer_is_gone(open_page: OpenPage) -> None:
+    page, pad = with_pad(open_page)
+    card = page.get_by_role("link", name="Drop").first
+    card.evaluate("""card => {
+      window.heard = [];
+      card.addEventListener('pointerdown', event => card.setPointerCapture(event.pointerId));
+      for (const kind of ['pointercancel', 'lostpointercapture', 'pointerup', 'click']) card.addEventListener(kind, () => heard.push(kind));
+    }""")
+    pad.press("SELECT")
+    pad.point_at(card)
+    page.evaluate("() => { testPad.buttons[0] = { pressed: true, value: 1 }; }")
+    page.evaluate(TWO_FRAMES)
+    pad.press("SELECT")
+    expect(page.locator(POINTER)).to_have_count(0)
+    assert page.evaluate("heard") == ["pointercancel", "lostpointercapture"]
 
 
 def test_things_are_dragged_to_another_place(open_page: OpenPage, veil: Application) -> None:

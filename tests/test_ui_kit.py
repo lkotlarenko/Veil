@@ -135,6 +135,10 @@ def test_the_page_never_jumps_under_a_press_after_a_gamepad(open_page: OpenPage,
     frame_of(page).get_by_role("button", name="First").focus()
     Pad(page).press("X")
     run("() => scrollTo(0, document.documentElement.scrollHeight)")
+    end = "() => document.querySelector('main button:last-of-type, main > :last-child').getBoundingClientRect().bottom"
+    assert run(end) <= run("() => document.querySelector('.prompts').getBoundingClientRect().top"), (
+        "the hints cover the end"
+    )
     frame_of(page).get_by_role("button", name="Last").click()
     assert run("() => pressed") == 1
 

@@ -11,7 +11,7 @@ import { tagInput } from '../kit/tags.js';
 import { attempt } from '../shell/settings-parts.js';
 import { confirmInstall } from '../shell/stranger.js';
 import { askField, KINDS } from './field.js';
-import { iconList } from './icons.js';
+import { iconList } from './icon-list.js';
 import { idOf, keepPlan, manifestOf, readPlan } from './plan.js';
 
 /** @typedef {import('./plan.js').About} About */

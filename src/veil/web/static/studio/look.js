@@ -8,7 +8,7 @@ import { copyText } from '../kit/clipboard.js';
 import { ask, emptyState, toast } from '../kit/dialog.js';
 import { button, h, icon } from '../kit/dom.js';
 import { choiceField, switchField, textField } from '../kit/form.js';
-import { iconList } from './icons.js';
+import { iconList } from './icon-list.js';
 
 /** @type {[string, string[]][]} */
 const COLOURS = [
