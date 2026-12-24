@@ -43,8 +43,9 @@ export function paperSize(width, height) {
 /** @param {string} text as PDF wants it: UTF-16, in hexadecimal */
 const written = text => `<FEFF${[...Array(text.length).keys()].map(at => text.charCodeAt(at).toString(16).padStart(4, '0')).join('').toUpperCase()}>`;
 
-/** @param {string} title @param {Sheet[]} sheets @returns {Blob} */
-export function makePdf(title, sheets) {
+/** @param {string} title @param {Sheet[]} sheets @param {Awaited<ReturnType<typeof import('./text-layer.js').textLayer>>} [text] the invisible text of the same pages @returns {Blob} */
+export function makePdf(title, sheets, text = null) {
+  const after = 4 + sheets.length * 3; // The numbers of what follows the pages: their texts, and then the font.
   /** @type {BlobPart[]} */
   const parts = [];
   let length = 0;
@@ -65,10 +66,11 @@ export function makePdf(title, sheets) {
     const [wide, high] = paperSize(width, height).map(value => value.toFixed(2));
     const first = 4 + at * 3;
     const content = new TextEncoder().encode(`q ${wide} 0 0 ${high} 0 0 cm /Page Do Q`);
-    object(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${wide} ${high}] /Resources << /XObject << /Page ${first + 2} 0 R >> >> /Contents ${first + 1} 0 R >>`);
+    object(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${wide} ${high}] /Resources << /XObject << /Page ${first + 2} 0 R >>${text?.pages[at] ? ` /Font << /F1 ${after + sheets.length} 0 R >>` : ''} >> /Contents ${text?.pages[at] ? `[${first + 1} 0 R ${after + at} 0 R]` : `${first + 1} 0 R`} >>`);
     object(`<< /Length ${content.length} >>`, content);
     object(`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /${gray ? 'DeviceGray' : 'DeviceRGB'} /BitsPerComponent ${bits} /Filter /${filter} /Length ${bytes.length} >>`, bytes);
   });
+  for (const part of text ? [...text.pages, ...text.font(after + sheets.length)] : []) object(part ? `${part.head}${part.bytes ? ` /Length ${part.bytes.length}` : ''} >>` : 'null', part?.bytes);
   const start = length;
   put(`xref\n0 ${places.length + 1}\n0000000000 65535 f \n${places.map(place => `${String(place).padStart(10, '0')} 00000 n \n`).join('')}`);
   put(`trailer\n<< /Size ${places.length + 1} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${start}\n%%EOF\n`);

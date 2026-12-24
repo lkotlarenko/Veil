@@ -187,6 +187,13 @@ def write(path: str, name: str, quality: int, edge: int, limit: int, details: bo
     return data
 
 
+def grey(path: str, edge: int) -> bytes:
+    """Return the width, the height and one byte for each pixel, for a program that must not open files itself."""
+    picture, _full, _extra = open_upright(path, edge)
+    plain = on_paper(picture).convert("L")
+    return plain.width.to_bytes(4, "big") + plain.height.to_bytes(4, "big") + plain.tobytes()
+
+
 def _plain(value: object, limit: int = 60) -> str:
     text = value.decode("utf-8", "replace") if isinstance(value, bytes) else str(value or "")
     return " ".join("".join(letter if letter.isprintable() else " " for letter in text[:500]).split())[:limit]
@@ -225,6 +232,8 @@ def measure(path: str) -> bytes:
 def do(task: dict[str, Any]) -> bytes:
     if task.get("do") == "measure":
         return measure(task["path"])
+    if task.get("do") == "grey":
+        return grey(task["path"], int(task["edge"]))
     if task.get("do") == "write":
         return write(task["path"], task["format"], int(task["quality"]), int(task["edge"]),
                      int(task["limit"]), bool(task["details"]))  # fmt: skip

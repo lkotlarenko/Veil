@@ -24,6 +24,8 @@ MEMORY = 1536 * 1024**2  # The same as in recognition.py.
 WORK = 240  # Seconds of processor time for one page.
 MAX_WORDS = 20_000
 MAX_PIXELS = 20_000_000
+# Dots for each inch, whatever a picture really has. Guesses from its size made it miss signs of large letters.
+DOTS = 300
 WHOLE_PAGE, SPARSE = 3, 11  # How Tesseract looks for text: a page with columns, or as much as possible.
 BLOCK, PARAGRAPH, LINE, WORD = range(4)
 _Number = ctypes.c_int
@@ -112,11 +114,11 @@ class Reader:
         if self._library.TessBaseAPIInit3(self._engine, b"./", languages.encode("ascii")):
             raise ValueError("The languages could not be loaded.")
 
-    def read(self, pixels: bytes, width: int, height: int, dots: int) -> dict[str, Any]:
+    def read(self, pixels: bytes, width: int, height: int) -> dict[str, Any]:
         for way in (WHOLE_PAGE, SPARSE):
             self._library.TessBaseAPISetPageSegMode(self._engine, way)
             self._library.TessBaseAPISetImage(self._engine, pixels, width, height, 1, width)
-            self._library.TessBaseAPISetSourceResolution(self._engine, dots)
+            self._library.TessBaseAPISetSourceResolution(self._engine, DOTS)
             if self._library.TessBaseAPIRecognize(self._engine, None):
                 raise ValueError("This page could not be read.")
             lines, cut = self._lines()
@@ -198,7 +200,7 @@ def serve() -> None:
                 if len(pixels) != width * height:
                     return
                 allow_work(WORK)
-                answer = reader.read(pixels, width, height, int(task["dots"]))
+                answer = reader.read(pixels, width, height)
         except (Exception, MemoryError):  # Veil only needs to know that it did not work.
             answer = None
         data = b"" if answer is None else json.dumps(answer, separators=(",", ":")).encode()

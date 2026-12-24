@@ -33,6 +33,7 @@ from veil.core.media_types import FILE_KINDS, KINDS
 from veil.core.packaged import part_command
 from veil.core.picker import FolderPicker
 from veil.core.process import ProcessResult, RunningProcess, conversation, run
+from veil.core.recognition import LIBRARY, TextReader
 from veil.core.services.folder import ScopedFolder
 from veil.core.services.registry import Services
 from veil.core.settings import Setting, Settings
@@ -293,6 +294,13 @@ class AddonContext:
         if name not in self._addon.capabilities.required_binaries or package is None:
             raise ContractError(f"{self._addon.id} did not declare the program {name}.")
         return self._binaries.files(package.id)
+
+    @property
+    def text_reader(self) -> TextReader:
+        """What reads the text in pictures."""
+        if LIBRARY not in self._addon.capabilities.required_binaries:
+            raise ContractError(f"{self._addon.id} did not declare the program {LIBRARY}.")
+        return TextReader(self._binaries)
 
     def run(self, job: Job | None, binary: Path, options: Sequence[str], values: Sequence[str] = (), *,
             timeout: float, watch: Callable[[bytes], None] | None = None,

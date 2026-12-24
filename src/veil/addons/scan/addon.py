@@ -10,18 +10,22 @@ camera and the place.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 from veil.addons.scan.recipe import read_recipe
 from veil.addons.scan.store import MAX_PAGES, MIGRATION, Pictures, ScanStore
+from veil.addons.scan.texts import TEXTS, PageTexts
 from veil.core.contract import Addon, AddonContext, Call, FileReply, OwnFiles, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.inputs import FilePage, OfferedFile
+from veil.core.jobs import Job, JobHandler
 from veil.core.media.arriving import Arrival, Arrivals
 from veil.core.media.pictures import PictureOptions, ask_for_picture, picture_workers, write_picture
+from veil.core.recognition import MAX_LANGUAGES
 
 EDGE = 4000  # The longest side of a kept photo. Phones could not open larger ones.
 SMALL = 480
@@ -31,19 +35,23 @@ _UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 
 
 class ScanAddon(Addon):
-    migrations = (MIGRATION,)
-    own_files = (OwnFiles("pages", "Scanned pages", "pages", tables=("scan_documents", "scan_pages")),)
+    migrations = (MIGRATION, TEXTS)
+    own_files = (
+        OwnFiles("pages", "Scanned pages", "pages", tables=("scan_documents", "scan_pages", "scan_texts")),
+    )
 
     @classmethod
     def restored(cls, database: Database, storage: Path) -> None:
         for row in database.read("SELECT id FROM scan_pages"):
             if not (storage / "pages" / str(row["id"])).is_dir():
                 database.write("DELETE FROM scan_pages WHERE id = ?", row["id"])
+        database.write("DELETE FROM scan_texts WHERE page NOT IN (SELECT id FROM scan_pages)")
         database.write("DELETE FROM scan_documents WHERE id NOT IN (SELECT document FROM scan_pages)")
 
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self.store = ScanStore(context.database, context.storage, context.tell_pages)
+        self.texts = PageTexts(context.database, self.store, context.tell_pages)
         self.workers = picture_workers(2, MEMORY)
         self.arrivals = Arrivals(context.cache / "incoming")
 
@@ -62,7 +70,16 @@ class ScanAddon(Addon):
             Route("POST", "result", upload=self.receive_result),
             Route("POST", "bring", self.bring),
             Route("GET", "picture/{id}", self.picture),
+            Route("GET", "languages", self.languages),
+            Route("GET", "text", lambda call: self.texts.texts(call.number("id", -1), max(0, call.number("from", 0)))),
+            Route("GET", "words", lambda call: self.texts.words(call.number("page", -1))),
+            Route("POST", "recognise", self.recognise),
+            Route("POST", "cards", self.cards),
         )  # fmt: skip
+
+    @property
+    def job_handlers(self) -> Mapping[str, JobHandler]:
+        return {"recognise": JobHandler(self._run_recognise, timeout=6 * 3600.0)}
 
     def close(self) -> None:
         self.workers.close()
@@ -75,7 +92,10 @@ class ScanAddon(Addon):
 
     def _opened(self, document: int) -> Reply:
         found = self.store.document(document)
-        return {"document": found, "pages": [self._shown(page) for page in self.store.pages(document)]}
+        states = self.texts.states(document)
+        none = {"text": "", "read": 0}
+        pages = [{**self._shown(page), **states.get(page["id"], none)} for page in self.store.pages(document)]
+        return {"document": found, "pages": pages}
 
     def _shown(self, page: dict[str, Any]) -> dict[str, Any]:
         addresses = {name: self._address(page, name) for name in ("photo", "page", "small")}
@@ -152,6 +172,35 @@ class ScanAddon(Addon):
             raise Problem("This picture does not exist.", status=404)
         path = self.store.file(int(page), what)
         return FileReply(path, "image/webp" if path.suffix == ".webp" else "image/jpeg", immutable=True)
+
+    # --- Text ---
+
+    def languages(self, call: Call) -> Reply:
+        """The languages that are set up, and those of the last time."""
+        known = self.context.text_reader.languages()
+        ids = {language["id"] for language in known}
+        chosen = [language for language in self.texts.chosen() if language in ids]
+        return {"languages": known, "chosen": chosen, "most": MAX_LANGUAGES, "keepers": self.context.card_keepers()}  # fmt: skip
+
+    def recognise(self, call: Call) -> Reply:
+        """Start reading the text of some pages, or of all."""
+        document = self.store.document(call.number("id", -1))
+        pages = self.texts.wanted(document["id"], call.data.get("pages"))
+        languages = self.context.text_reader.check(call.data.get("languages"))
+        self.texts.remember(languages)
+        params = {"pages": pages, "languages": languages, "document": document["id"]}
+        title = f"Reading the text of “{document['name']}”"
+        return {"job": self.context.submit("recognise", params, title=title, total=len(pages)).snapshot()}
+
+    def _run_recognise(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        done = self.texts.read(job, params["pages"], params["languages"], self.context.text_reader, self.workers)  # fmt: skip
+        return {**done, "document": params["document"]}
+
+    def cards(self, call: Call) -> Reply:
+        """Give the text to an addon that keeps cards."""
+        document = self.store.document(call.number("id", -1))
+        cards = self.texts.cards(document["id"], pairs=call.data.get("pairs") is True)
+        return asdict(self.context.keep_cards(call.text("to", 50), document["name"].replace("::", " "), cards))  # fmt: skip
 
     # --- Other addons ---
 
