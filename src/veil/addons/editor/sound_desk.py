@@ -30,7 +30,7 @@ from veil.addons.editor.sounds import (
 )  # fmt: skip
 from veil.core.contract import AddonContext, Call, FileReply, Reply, Route, StreamReply
 from veil.core.errors import Problem
-from veil.core.inputs import MAX_FILES, InputFile
+from veil.core.inputs import InputFile
 from veil.core.jobs import SUCCEEDED, Job, JobHandler
 from veil.core.media.ffmpeg import Info
 from veil.core.media.listening import Listening
@@ -181,8 +181,6 @@ class SoundDesk:
     def _plans(self, song: Song, job: Job | None = None) -> list[tuple[Song, Plan]]:
         """Work out what to do: one plan for each file that is made."""
         refs = list(dict.fromkeys(piece.ref for piece in song.pieces))
-        if len(refs) > MAX_FILES:
-            raise Problem(f"Choose up to {MAX_FILES} files at once.")
         files = {
             file.ref: (file, self._look(file, job)) for file in self.context.inputs.open_all(refs, KINDS)
         }

@@ -13,7 +13,9 @@ import time
 import wave
 from array import array
 from collections import namedtuple
+from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -27,6 +29,9 @@ from veil.addons.editor.sound_recipe import BANDS, MAX_CUTS, MAX_TAG, Look, clea
 from veil.addons.editor.sounds import MOST_POINTS, QUIET
 from veil.core.errors import Problem
 from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job
+from veil.core.media import listening
+from veil.core.media.listening import Listening
+from veil.core.media.work import Delivery
 
 BASE = "/api/addons/editor/sounds"
 
@@ -577,6 +582,49 @@ def test_files_without_sound_are_refused(studio: Desk) -> None:  # noqa: F811
 
 
 @needs_tools
+def test_sounds_that_cannot_be_edited_are_explained(studio: Desk, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    film(studio.media.parent / "silent.mp4", sound=False).rename(studio.media / "silent.m4a")
+    (ref,) = studio.refs("silent.m4a")
+    reply = studio.browser.post(f"{BASE}/look", {"file": ref})
+    assert reply.status == 400 and "There is no sound" in reply.json["error"]
+    tone(studio.media / "a.wav")
+    (ref,) = studio.refs("a.wav")
+    addon = studio.veil.addons.addons["editor"]
+    assert isinstance(addon, EditorAddon)
+    real = Listening.look_at
+    for seconds, text in ((0.0, "unknown"), (86_401.0, "longer than a day")):
+        monkeypatch.setattr(
+            Listening, "look_at", lambda *all, seconds=seconds: replace(real(*all), duration=seconds)
+        )
+        reply = studio.browser.post(f"{BASE}/look", {"file": ref})
+        assert reply.status == 400 and text in reply.json["error"]
+
+
+@needs_tools
+@pytest.mark.parametrize("at", ["1", True, -1, 86_401, None, [1]])
+def test_only_a_place_in_the_sound_can_be_heard(studio: Desk, at: Any) -> None:  # noqa: F811
+    tone(studio.media / "a.wav")
+    reply = studio.browser.post(f"{BASE}/try", {"parts": [part(studio.refs("a.wav")[0])], "at": at})
+    assert reply.status == 400 and "Choose a place" in reply.json["error"] and studio.tasks() == []
+
+
+def test_levels_of_a_long_sound_do_not_fill_the_memory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(listening, "MOST_LEVELS", 40)
+    sound = Listening.__new__(Listening)
+
+    def listen(job: Job, options: Any, watch: Any) -> Any:
+        for level in (*range(-20, -60, -1), *[-80] * 60):
+            watch(f"frame:1\nlavfi.astats.Overall.RMS_level={level}\n".encode())
+        return SimpleNamespace(code=0)
+
+    monkeypatch.setattr(sound, "_listen", listen, raising=False)
+    nothing: Any = None
+    assert sound.quiet_level(nothing, tmp_path / "a.wav", []) == -57
+
+
+@needs_tools
 def test_a_name_cannot_become_an_option(studio: Desk) -> None:  # noqa: F811
     tone(studio.media / "-y -f null.wav")
     result = made(studio, make(studio, [part(studio.refs("-y -f null.wav")[0])], look={"gain": 1}))
@@ -635,6 +683,32 @@ def test_a_full_disk_ends_the_work(studio: Desk, monkeypatch: pytest.MonkeyPatch
     job = make(studio, [part(studio.refs("a.wav")[0], 0, 600)], look={"gain": 1})
     assert job.state == FAILED and studio.leftovers() == []
     assert not list((studio.media / "Edited").glob("*"))
+
+
+@needs_tools
+def test_unneeded_files_give_their_room_back(studio: Desk, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    tone(studio.media / "a.wav", source="sine=duration=60")
+    handler, second = studio.veil.jobs._handlers[("editor", "sound")], 44100 * 3
+    monkeypatch.setitem(studio.veil.jobs._handlers, ("editor", "sound"),
+                        type(handler)(run=handler.run, timeout=60, max_bytes=int(60 * second * 2.4)))  # fmt: skip
+    job = make(studio, [part(studio.refs("a.wav")[0], 0, 60)], look={"gain": 1, "low": 100})
+    assert abs(Heard(made(studio, job)).seconds - 60) < 0.1
+
+
+@needs_tools
+def test_the_room_is_looked_at_again_before_the_work(studio: Desk, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    """Something else may have filled the disk while the task was waiting."""
+    tone(studio.media / "a.wav", source="sine=duration=60")
+    wanted: list[int] = []
+
+    def check_room(self: Delivery, size: int) -> None:
+        wanted.append(size)
+        raise Problem("There is not enough free disk space.")
+
+    monkeypatch.setattr(Delivery, "check_room", check_room)
+    job = make(studio, [part(studio.refs("a.wav")[0], 0, 60)], look={"gain": 1})
+    assert "disk space" in str(job.error or job.result) and len(wanted) == 1
+    assert wanted[0] > 60 * 44100 * 2 * 3 and studio.leftovers() == []
 
 
 @needs_tools

@@ -188,7 +188,38 @@ def test_data_that_never_ends_is_refused_quickly(call: Any) -> None:
             assert time.monotonic() - start < 4, (way, text[:8])
 
 
+def test_results_and_tables_have_limits(call: Any) -> None:
+    for text in ("a," * 2000, '"a",' * 2000):
+        assert "columns" in call("tables", "m.readRows(a[0], ',').length", text)
+    for deep in (150, 300):
+        assert "inside each other" in call("values", "m.readJson(a[0]).length", "[" * deep + "]" * deep)
+    assert "2,000,000" in call("values", "(() => { const out = m.writer(); for (let i = 0; i < 5; i += 1) out.put('x'.repeat(500_000)); return out.text().length; })()")  # fmt: skip
+
+
+def test_no_step_and_no_task_makes_an_endless_text(call: Any) -> None:
+    assert "2,000,000" in call("ops", "m.apply('x'.repeat(1_900_000), [{ do: 'base64' }])")
+    ask = """new Promise(done => { const worker = new Worker('/text/worker.js', { type: 'module' });
+      worker.onmessage = ({ data }) => { worker.terminate(); done(data.problem || data.result.text.length); };
+      worker.postMessage({ id: 1, task: a[0], args: ['x'.repeat(a[1]), a[2]] }); })"""
+    assert "2,000,000" in call("random", ask, "convert", 1_900_000, "base64")
+    assert call("random", ask, "convert", 900, "base64") == 1200
+
+
 # --- Patterns ---
+
+
+def test_searching_has_limits_and_never_stands_still(call: Any) -> None:
+    search = {"pattern": True, "exact": True, "words": False}
+    many = call(
+        "find", "m.replaceAll('a'.repeat(3000), { ...a[0], find: 'a', replace: 'b'.repeat(1000) })", search
+    )
+    assert "2,000,000" in many
+    assert "1,000" in call(
+        "find", "m.replaceAll('a', { ...a[0], find: 'a'.repeat(1001), replace: '' })", search
+    )
+    # A sign that takes two places is stepped over at once.
+    code = "(() => { let count = 0; m.matches('😀b', { ...a[0], find: 'x*', replace: '' }, () => { count += 1; if (count > 9) throw new Error('endless'); }); return count; })()"
+    assert call("find", code, search) == 3
 
 
 def test_quick_patterns_find_what_people_look_for(call: Any) -> None:
@@ -331,6 +362,22 @@ def test_chance_is_fair_and_never_the_simple_one(call: Any) -> None:
     assert sum(counts) == 60000 and all(9500 < count < 10500 for count in counts)
 
 
+def test_chance_leaves_out_what_would_be_unfair_and_keeps_nothing(call: Any) -> None:
+    """The last numbers of the range would make some results a little more likely."""
+    code = """(() => {
+      const real = crypto.getRandomValues.bind(crypto);
+      let pool;
+      crypto.getRandomValues = list => { pool = list; list.fill(7); list[0] = 2 ** 32 - 1; list[1] = 2 ** 32 - 4; return list; };
+      try { while (!pool) m.below(2); for (let i = 0; i < 100; i += 1) m.below(2); const first = m.below(6); return [first, [...pool].slice(0, 40), pool.at(-1)]; } finally { crypto.getRandomValues = real; }
+    })()"""
+    first, start, last = call("random", code)
+    assert first == 1 and start == [0] * 40 and last == 7
+    fair = "(() => { const real = crypto.getRandomValues.bind(crypto); const seen = []; crypto.getRandomValues = list => { list.fill(8); list[0] = 2 ** 32 - 1; list[1] = 2 ** 32 - 4; return list; }; try { for (let i = 0; i < 600; i += 1) seen.push(m.below(6)); return seen; } finally { crypto.getRandomValues = real; } })()"
+    seen = call("random", fair)
+    # 2³² leaves a rest of 4 when it is divided by 6, so 2³² - 1 and 2³² - 4 are left out. Both would give 0 to 3.
+    assert set(seen[-300:]) == {2}
+
+
 # --- Schedules, addresses, statistics ---
 
 
@@ -389,8 +436,9 @@ def test_statistics_count_words_and_sentences(call: Any) -> None:
 EVIL = """<h1 onclick="alert(1)">T</h1><script>alert(1)</script><style>p{}</style><p style="x">a <b>bold</b>
 <a href="javascript:alert(1)">bad</a> <a href=" JaVaScRiPt:alert(1)">bad2</a> <a href="https://example.org/?a=1&b=(2)" onmouseover=x>good</a></p>
 <img src=x onerror=alert(1) alt="a [cat]"><svg><script>alert(1)</script><p>in a drawing</p></svg><math><mtext><table><mglyph><style><img src=x onerror=alert(1)>
-</style></mglyph></table></mtext></math><iframe srcdoc="<script>alert(1)</script>"></iframe><template><p>t</p></template><noscript><p title="</noscript><img src=x onerror=alert(1)>"></noscript>
-<form action="https://evil.example"><input name=x><button>go</button></form><a href="data:text/html,x">data</a><a href="https://user:pw@evil.example">login</a>"""
+</style></mglyph></table></mtext></math><iframe srcdoc="<script>alert(1)</script>"></iframe><template><p>t</p></template>
+<form action="https://evil.example"><input name=x><button>go</button></form><a href="data:text/html,x">data</a><a href="https://user:pw@evil.example">login</a>
+<noscript><p title="</noscript><img src=x onerror=alert(1)>"></noscript>"""
 
 
 def test_html_of_strangers_becomes_harmless(call: Any) -> None:
@@ -404,6 +452,9 @@ def test_html_of_strangers_becomes_harmless(call: Any) -> None:
     assert call("markup", "m.toHtml(m.readHtml(a[0]))", clean) == clean
     page = "(() => { const box = document.createElement('div'); box.append(...new DOMParser().parseFromString(a[0], 'text/html').body.childNodes); return [...box.querySelectorAll('*')].flatMap(item => [item.localName, ...item.getAttributeNames()]); })()"
     assert set(call("markup", page, clean)) <= {"h1", "p", "strong", "a", "href"}
+    assert "login" in clean and "alert" not in clean
+    for plain in (False, True):
+        assert "alert" not in call("markup", "m.toMarkdown(m.readHtml(a[0]), a[1])", EVIL, plain)
     marked = call("markup", "m.toMarkdown(m.readHtml(a[0]))", EVIL)
     assert "javascript" not in marked.lower() and "<" not in marked.replace("\\<", "")
     assert "a \\[cat\\]" in marked
@@ -426,6 +477,31 @@ def test_html_of_strangers_becomes_harmless(call: Any) -> None:
 def test_html_becomes_markdown_and_plain_text(call: Any, html: str, marked: str, plain: str) -> None:
     assert call("markup", "m.toMarkdown(m.readHtml(a[0]))", html) == marked
     assert call("markup", "m.toMarkdown(m.readHtml(a[0]), true)", html) == plain
+
+
+@pytest.mark.parametrize(
+    ("html", "clean"),
+    [
+        ("<p>&lt;img src=x onerror=alert(1)&gt; &amp;lt; \"</p>", "<p>&lt;img src=x onerror=alert(1)&gt; &amp;lt; &quot;</p>\n"),
+        ("<img alt='<svg onload=x>'>", "&lt;svg onload=x&gt;\n"),
+        ("<marquee>a</marquee><font color=red>b</font><x-y>c</x-y><dialog open>d</dialog>", "abcd\n"),
+        ("<div class=x>a</div><section id=y>b</section>", "<p>a</p>\n<p>b</p>\n"),
+        ("<a href='https://user@a.example/'>a</a><a href='https://:pw@a.example/'>b</a>", "ab\n"),
+        ("<a href='mailto:me@a.example'>a</a>", '<a href="mailto:me@a.example">a</a>\n'),
+        ("<a href='mailto:a\">b'>a</a><a href='mailto:a b'>c</a><a href='mailto:'>d</a>", "acd\n"),
+        ("<a href='//a.example'>a</a><a href='/x'>b</a><a href='blob:https://a.example/x'>c</a>", "abc\n"),
+        ("<ol start='3 onclick=x'><li>a</li></ol>", "<ol>\n<li>a</li>\n</ol>\n"),
+    ],
+)  # fmt: skip
+def test_clean_html_only_has_known_elements(call: Any, html: str, clean: str) -> None:
+    assert call("markup", "m.toHtml(m.readHtml(a[0]))", html) == clean
+
+
+def test_html_has_limits(call: Any) -> None:
+    assert "400,000" in call("markup", "m.readHtml(a[0]).localName", "a" * 400_001)
+    for deep in ("<b>" * 300 + "x", "<ul><li>" * 250 + "x", "<blockquote>" * 250 + "x"):
+        for way in ("m.toHtml(m.readHtml(a[0]))", "m.toMarkdown(m.readHtml(a[0]))"):
+            assert "inside each other" in call("markup", way, deep)
 
 
 def test_huge_and_deep_html_is_refused_or_quick(call: Any) -> None:

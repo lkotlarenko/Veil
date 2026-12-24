@@ -150,6 +150,13 @@ def test_wrong_pins_and_recipes_are_refused_and_change_nothing(browser: Browser,
     assert kept(browser) == {"pinned": ["hidden"], "recipes": [RECIPE]}
 
 
+def test_too_many_recipes_are_explained(browser: Browser) -> None:
+    many = [RECIPE | {"id": f"r{number}"} for number in range(MAX_RECIPES + 1)]
+    reply = browser.post(f"{API}/prefs", {"prefs": {"recipes": many}})
+    assert "Delete one first" in reply.json["error"]
+    assert browser.post(f"{API}/prefs", {"prefs": {"recipes": many[1:]}}).status == 200
+
+
 def test_damaged_entries_of_a_backup_do_not_break_the_page(browser: Browser, veil: Application) -> None:
     database = veil.addons.addons["text"].context.database
     browser.post(f"{API}/prefs", {"prefs": {"recipes": [RECIPE], "pinned": ["hidden"]}})
