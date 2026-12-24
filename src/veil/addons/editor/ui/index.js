@@ -154,8 +154,8 @@ export default function start(host) {
         restore();
         pictures.setOptions(options);
       } else await Promise.all([field.load(), pictures.load(), film.load(), sound.load()]);
-      const running = ['export', 'film', 'sound'].map(kind => host.runningJob(kind)).find(Boolean);
-      if (running && !work.dataset.job) { follow(running, running.kind === 'film' ? 'video' : running.kind === 'sound' ? 'audio' : 'image'); return; }
+      const running = ['export', 'film', 'sound', 'details'].map(kind => host.runningJob(kind)).find(Boolean);
+      if (running && !work.dataset.job) { follow(running, running.kind === 'film' ? 'video' : running.kind === 'sound' ? 'audio' : running.kind === 'export' ? 'image' : KINDS.find(kind => only(field.files(), kind).length) || 'image'); return; }
       if (!work.dataset.job) await show(path);
     },
     receive: async given => {

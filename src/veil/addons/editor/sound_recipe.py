@@ -8,13 +8,13 @@ its own name in one argument, so that it cannot become an option or a filter.
 
 from __future__ import annotations
 
-import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
 from veil.addons.editor.recipe import number_between, wrong_edits
 from veil.core.errors import Problem
+from veil.core.media.metadata import Details, clean_fields
 
 MAX_CUTS = 500  # A long talk without its pauses has many parts.
 SHORTEST = 0.05  # Seconds.
@@ -23,8 +23,6 @@ FORMATS = {"mp3": "MP3", "m4a": "M4A", "opus": "Opus", "flac": "FLAC", "wav": "W
 BANDS = (60, 150, 400, 1000, 2400, 6000, 10000, 15000)  # The same as in sound-look.js.
 LOUDNESS = {"off": 0.0, "voice": -16.0, "music": -14.0, "broadcast": -23.0}  # In LUFS.
 HUM = (0, 50, 60)  # The mains of Europe and of America, for example.
-TAGS = ("title", "artist", "album")
-MAX_TAG = 200
 _LOOK = {
     "noise",
     "hum",
@@ -76,8 +74,7 @@ class Song:
     look: Look
     form: str
     together: bool
-    keep_tags: bool  # Those of the first file that are not named in ``tags``.
-    tags: Mapping[str, str] = field(default_factory=dict)
+    details: Details = field(default_factory=Details)
 
     @property
     def length(self) -> float:
@@ -133,32 +130,17 @@ def clean_look(data: object) -> Look:
     )  # fmt: skip
 
 
-def clean_tag(value: object) -> str:
-    """One line of plain text. Control characters would only confuse players."""
-    if not isinstance(value, str):
-        raise wrong_edits()
-    text = "".join(
-        " " if unicodedata.category(sign) in {"Cc", "Cs", "Zl", "Zp"} else sign for sign in value[:2000]
-    )
-    text = " ".join(text.split())
-    if len(text) > MAX_TAG:
-        raise Problem(f"Use up to {MAX_TAG} characters for the title, the artist and the album.")
-    return text
-
-
 def clean_song(data: Mapping[str, Any]) -> Song:
     """Check a song from outside. Anything unknown is refused."""
-    parts, form, tags = data.get("parts"), data.get("format"), data.get("tags", {})
+    parts, form = data.get("parts"), data.get("format")
     if not isinstance(parts, list) or not parts:
         raise Problem("There is nothing left to export. Undo brings the parts back.")
     if len(parts) > MAX_CUTS:
         raise Problem(f"A sound can have up to {MAX_CUTS} parts.")
     if not isinstance(form, str) or form not in FORMATS:
         raise Problem("Choose a format.")
-    if not isinstance(tags, Mapping) or set(tags) - set(TAGS):
-        raise wrong_edits()
     return Song(
         pieces=tuple(_piece(part) for part in parts), look=clean_look(data.get("look", {})), form=form,
-        together=data.get("together") is not False, keep_tags=data.get("keep_tags") is True,
-        tags={name: clean_tag(tags[name]) for name in TAGS if name in tags},
+        together=data.get("together") is not False,
+        details=Details(data.get("keep_tags") is True, clean_fields(data.get("tags", {}))),
     )  # fmt: skip

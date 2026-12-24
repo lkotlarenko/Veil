@@ -5,6 +5,7 @@
 import { createBench } from './bench.js';
 import { change, createHistory, flip, lookOf, NOTHING, PLAIN, recipeOf, same, turn } from './edits.js';
 import { exportSection } from './export.js';
+import { createHiding } from './hide.js';
 import { createRow } from './row.js';
 import { adjustSection, choices, cropSection, effectsSection } from './sections.js';
 import { createStage } from './stage.js';
@@ -18,7 +19,7 @@ import { createStage } from './stage.js';
 /** Reloading the page keeps the work. It is gone when the tab is closed. */
 const KEPT = 'veil.editor.work';
 /** @type {[string, string, string][]} */
-const SECTIONS = [['crop', 'Crop', 'crop'], ['adjust', 'Adjust', 'sliders-horizontal'], ['effects', 'Effects', 'sparkles'], ['export', 'Export', 'download']];
+const SECTIONS = [['crop', 'Crop', 'crop'], ['adjust', 'Adjust', 'sliders-horizontal'], ['effects', 'Effects', 'sparkles'], ['hide', 'Hide', 'eye-off'], ['export', 'Export', 'download']];
 
 /**
  * ``named`` learns what is being edited.
@@ -50,6 +51,9 @@ export function createPictures(host, { started, named }) {
 
   const editor = { host, recipe, file: () => ref, format: () => output.format(), set };
   const stage = createStage(host, { cropped: frame => history.set(change(history.now(), ref, { crop: same(frame, [0, 0, 1, 1]) ? null : frame }, false), `crop ${ref}`) });
+  // Hidden places belong to one picture: another one shows something else there.
+  const hiding = createHiding({ ...editor, set: (values, name = '') => { bench.showBefore(false); history.set(change(history.now(), ref, values, false), name && `${name} ${ref}`); } }, { visible: stage.visible });
+  stage.cover(hiding);
   const strip = createRow(host, { label: 'Pictures', className: 'ed-strip', ask: key => ({ file: key, recipe: recipeOf(history.now(), key), format: output.format() }), choose: key => go(key) });
   const effects = effectsSection(editor);
   const output = exportSection({ ...editor, set: (values, name) => history.set(change(history.now(), ref, values, true), name) }, { files: () => files, edits: () => history.now(), started, changed: () => update() });
@@ -60,13 +64,15 @@ export function createPictures(host, { started, named }) {
       flip: upsideDown => reshape((edits, key, all) => flip(edits, key, all, upsideDown)),
       reset: () => set({ turn: PLAIN.turn, mirror: PLAIN.mirror, angle: PLAIN.angle, crop: PLAIN.crop, ratio: PLAIN.ratio }),
     }),
-    adjust: adjustSection(editor), effects, export: output,
+    adjust: adjustSection(editor), effects, hide: hiding, export: output,
   };
 
   const copy = button({ label: 'Copy edits', icon: 'copy', kind: 'quiet', onClick: () => { copied = lookOf(recipe()); update(); toast('Edits copied. Go to another picture and paste them.'); } });
   const paste = button({ label: 'Paste edits', icon: 'clipboard-paste', kind: 'quiet', onClick: () => { if (copied) history.set(change(history.now(), ref, copied, false)); } });
   const resetAll = button({ label: 'Reset everything', icon: 'rotate-ccw', kind: 'quiet', onClick: () => { history.set(NOTHING); toast('All edits are gone. Undo brings them back.'); } });
-  const zoomButtons = h('div', { class: 'ed-zoom' }, button({ label: 'Smaller', icon: 'zoom-out', iconOnly: true, onClick: () => stage.zoom.zoom(1 / 1.5) }), button({ label: 'Larger', icon: 'zoom-in', iconOnly: true, onClick: () => stage.zoom.zoom(1.5) }));
+  let splitting = false;
+  const sides = button({ label: 'Before and after side by side', icon: 'columns-2', iconOnly: true, pressed: false, onClick: () => { splitting = !splitting; sides.setAttribute('aria-pressed', String(splitting)); bench.showBefore(false); stage.split(splitting); } });
+  const zoomButtons = h('div', { class: 'ed-zoom' }, sides, button({ label: 'Smaller', icon: 'zoom-out', iconOnly: true, onClick: () => stage.zoom.zoom(1 / 1.5) }), button({ label: 'Larger', icon: 'zoom-in', iconOnly: true, onClick: () => stage.zoom.zoom(1.5) }));
   const scope = choices(host, { label: 'Changes count for', options: [['all', 'All pictures'], ['one', 'Only this one']], choose: key => { forAll = key === 'all'; update(); } });
   const differs = h('div', { class: 'stack stack-tight' }, h('p', { class: 'small' }, 'This picture has its own edits.'), h('div', { class: 'row' },
     button({ label: 'Use them for all', onClick: () => {
@@ -83,7 +89,8 @@ export function createPictures(host, { started, named }) {
   const bench = createBench(host, {
     sections: SECTIONS, first: 'effects', parts, steps: history, above: [batch], below: [others], compared: on => stage.compare(on),
     opened: section => {
-      batch.classList.toggle('ed-quiet', section === 'export'); // That section is always about all of them.
+      sides.hidden = section === 'hide';
+      batch.classList.toggle('ed-quiet', section === 'export' || section === 'hide'); // These are always about all of them, or about this one.
       others.classList.toggle('ed-quiet', section === 'export');
       workspace.classList.toggle('cropping', section === 'crop');
       update();
@@ -100,7 +107,7 @@ export function createPictures(host, { started, named }) {
     const { shared, own } = history.now();
     files = next;
     if (!known.has(ref)) ref = next[0]?.ref || '';
-    if (!next.length) history.start(NOTHING);
+    if (!next.length) { output.setWritten({}); history.start(NOTHING); }
     else if (Object.keys(own).some(key => !known.has(key))) history.start({ shared, own: Object.fromEntries(Object.entries(own).filter(([key]) => known.has(key))) });
     strip.set(files.map(file => ({ key: file.ref, name: file.name })));
     update();
@@ -110,7 +117,7 @@ export function createPictures(host, { started, named }) {
 
   const keep = () => {
     try {
-      if (files.length) sessionStorage.setItem(KEPT, JSON.stringify({ files, edits: history.now(), ref })); else sessionStorage.removeItem(KEPT);
+      if (files.length) sessionStorage.setItem(KEPT, JSON.stringify({ files, edits: history.now(), ref, tags: output.written() })); else sessionStorage.removeItem(KEPT);
     } catch { /* Then only a reload loses the edits. */ }
   };
   const isOpen = () => open && workspace.checkVisibility();
@@ -130,7 +137,8 @@ export function createPictures(host, { started, named }) {
     if (!open) return;
     const index = files.findIndex(file => file.ref === ref);
     named(many() ? `${index + 1} of ${files.length}: ${files[index].name}` : files[index].name);
-    stage.crop(bench.section() === 'crop');
+    const section = bench.section();
+    stage.whole(section === 'crop' ? 'crop' : section === 'hide' ? 'cover' : '');
     stage.show({ ref, name: files[index].name, recipe: now, format: output.format() });
     strip.later();
     bench.update(workspace);
@@ -173,13 +181,13 @@ export function createPictures(host, { started, named }) {
     setOptions: ({ formats, presets: list }) => { output.setFormats(formats); effects.show(list); },
     dirty: () => history.canUndo(),
     /** Forget all edits. */
-    clear: () => { ref = ''; history.start(NOTHING); },
+    clear: () => { ref = ''; output.setWritten({}); history.start(NOTHING); },
     /** What was there before the page was loaded again. @returns {{ files: InputFile[], use: () => void } | null} */
     kept: () => {
       try {
-        const { files: old, edits, ref: last } = JSON.parse(sessionStorage.getItem(KEPT) || 'null') || {};
+        const { files: old, edits, ref: last, tags } = JSON.parse(sessionStorage.getItem(KEPT) || 'null') || {};
         if (!Array.isArray(old) || !old.length) return null;
-        return { files: old, use: () => { ref = old.some(file => file.ref === last) ? last : ref; history.start(edits || NOTHING); } };
+        return { files: old, use: () => { ref = old.some(file => file.ref === last) ? last : ref; output.setWritten(tags || {}); history.start(edits || NOTHING); } };
       } catch { return null; }
     },
     open: () => { open = true; workspace.hidden = false; bench.open(bench.section()); strip.reveal(ref); },

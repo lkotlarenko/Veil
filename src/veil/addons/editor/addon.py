@@ -9,7 +9,8 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from veil.addons.editor.engine import EDGES, Engine
+from veil.addons.editor.details_desk import DetailsDesk
+from veil.addons.editor.engine import EDGES, SAME, Engine, form_for
 from veil.addons.editor.film_desk import FilmDesk
 from veil.addons.editor.presets import MIGRATIONS, Presets
 from veil.addons.editor.recipe import clean
@@ -18,22 +19,12 @@ from veil.core.contract import Addon, AddonContext, Call, Reply, Route, StreamRe
 from veil.core.errors import Problem
 from veil.core.inputs import MAX_FILES, InputFile
 from veil.core.jobs import Job, JobHandler
+from veil.core.media.metadata import PICTURE_FIELDS, clean_fields
 from veil.core.media.pictures import PICTURE_FORMATS
 from veil.core.media.work import FileTool, Made
 
 KINDS = ("image",)
-SAME = "same"
-_OWN_FORMATS = {".png": "png", ".webp": "webp", ".avif": "avif"}
 MAX_BATCH_BODY = 512 * 1024  # The edits of 100 pictures.
-
-
-def form_for(name: str, chosen: str) -> str:
-    """Return the ending of the result. Photos of phones and old formats become JPG."""
-    if chosen == SAME:
-        return _OWN_FORMATS.get(Path(name).suffix.lower(), "jpg")
-    if chosen not in PICTURE_FORMATS:
-        raise Problem("Choose a format.")
-    return chosen
 
 
 class EditorAddon(Addon):
@@ -46,6 +37,7 @@ class EditorAddon(Addon):
         self.tool = FileTool(context, "export", "Editing", "Edited", KINDS, self._make)
         self.films = FilmDesk(context)
         self.sounds = SoundDesk(context)
+        self.details = DetailsDesk(context, self.engine, self.sounds.ffmpeg)
 
     @property
     def routes(self) -> Sequence[Route]:
@@ -59,11 +51,17 @@ class EditorAddon(Addon):
             Route("POST", "start", self.start, max_body=MAX_BATCH_BODY),
             *self.films.routes,
             *self.sounds.routes,
+            *self.details.routes,
         )
 
     @property
     def job_handlers(self) -> Mapping[str, JobHandler]:
-        return {self.tool.kind: self.tool.handler(), **self.films.job_handlers, **self.sounds.job_handlers}
+        return {
+            self.tool.kind: self.tool.handler(),
+            **self.films.job_handlers,
+            **self.sounds.job_handlers,
+            **self.details.job_handlers,
+        }
 
     def close(self) -> None:
         self.engine.close()
@@ -129,6 +127,7 @@ class EditorAddon(Addon):
         needed = sum(file.size * (8 if form == "png" else 2) for file, form in zip(files, forms, strict=True))
         options = {
             "shared": shared, "own": own, "format": chosen, "details": call.data.get("details") is True,
+            "tags": clean_fields(call.data.get("tags", {}), PICTURE_FIELDS),
         }  # fmt: skip
         return {"job": self.tool.submit(call, options, needed).snapshot()}
 
@@ -136,7 +135,7 @@ class EditorAddon(Addon):
               tell: Callable[[float], None]) -> Made:  # fmt: skip
         form = form_for(file.name, options["format"])
         recipe = {**options["shared"], **options["own"].get(file.ref, {})}
-        data = self.engine.export(job, file.path, recipe, form, options["details"])
+        data = self.engine.export(job, file.path, recipe, form, options["details"], options.get("tags", {}))
         job.check(len(data))
         path = folder / f"result.{form}"
         path.write_bytes(data)

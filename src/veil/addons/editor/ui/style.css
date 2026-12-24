@@ -17,12 +17,15 @@
   .ed-frame-area { position: sticky; top: 0; z-index: 2; padding-block: var(--space-2); background: var(--surface); }
   .ed-stage { position: relative; height: 36dvh; border-radius: var(--radius-2); background: var(--stage); color: var(--stage-text); overflow: hidden; touch-action: none; user-select: none; }
   .ed-picture { position: absolute; inset: var(--space-3); display: grid; place-items: center; }
+  .ed-original { grid-area: 1 / 1; display: grid; width: 100%; height: 100%; min-width: 0; min-height: 0; pointer-events: none; }
+  .ed-original > canvas { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
   .ed-picture > canvas { grid-area: 1 / 1; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
   .ed-status { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: var(--space-2); padding: var(--space-4); text-align: center; pointer-events: none; }
   .ed-badge { position: absolute; inset: var(--space-3) auto auto var(--space-3); padding: var(--space-1) var(--space-3); border-radius: var(--radius-round); background: var(--stage-panel); font-size: var(--text-small); }
   .ed-zoom { position: absolute; inset: var(--space-4) var(--space-2) auto auto; display: flex; gap: var(--space-1); }
   .ed-zoom > .button { border-color: transparent; background: var(--stage-panel); color: var(--stage-text); }
   .ed-zoom > .button:hover:not(:disabled) { background: var(--stage-panel); color: var(--stage-soft); }
+  .ed-zoom > .button[aria-pressed="true"]:is(:not(:hover), :hover:not(:disabled)) { background: var(--stage-text); color: var(--stage); }
   .ed-work.cropping .ed-zoom { display: none; }
 
   .ed-crop { grid-area: 1 / 1; position: relative; overflow: hidden; }
@@ -41,6 +44,32 @@
   .ed-corner.bottom-left::before { inset: auto auto 0 0; border-width: 0 0 var(--space-1) var(--space-1); }
   .ed-corner.bottom-right::before { inset: auto 0 0 auto; border-width: 0 var(--space-1) var(--space-1) 0; }
   .ed-surface:focus, .ed-corner:focus { outline-offset: calc(var(--focus-width) * -1); }
+
+  /* Hidden places: the corners stand out of the box, so that a small one can still be taken. */
+  .ed-hidden { overflow: visible; }
+  .ed-hidden > .ed-frame { box-shadow: 0 0 0 calc(var(--hairline) * var(--shrink, 1)) var(--stage); outline-width: calc(var(--hairline) * 2 * var(--shrink, 1)); outline-offset: 0; }
+  .ed-hidden > .ed-frame.chosen { z-index: 1; outline-color: var(--accent); }
+  .ed-hidden > .ed-frame:not(.chosen) > .ed-corner { display: none; }
+  .ed-hidden .ed-corner { scale: var(--shrink, 1); }
+  .ed-hidden .ed-corner::before { inset: 0; width: var(--space-4); height: var(--space-4); margin: auto; border: calc(var(--hairline) * 2) solid var(--stage); border-radius: var(--radius-round); background: var(--stage-text); }
+  .ed-hidden .ed-corner[aria-pressed="true"]::before { border-color: var(--stage); background: var(--focus); }
+  .ed-hidden .ed-frame { --least: calc(var(--tap) * var(--shrink, 1)); --out: min(0px, calc(50% - var(--least) / 2)); }
+  .ed-hidden .ed-surface { inset: 50% auto auto 50%; translate: -50% -50%; min-width: var(--least); min-height: var(--least); }
+  .ed-hidden .ed-corner.top-left { inset: var(--out) auto auto var(--out); translate: -70% -70%; transform-origin: 70% 70%; }
+  .ed-hidden .ed-corner.top-right { inset: var(--out) var(--out) auto auto; translate: 70% -70%; transform-origin: 30% 70%; }
+  .ed-hidden .ed-corner.bottom-left { inset: auto auto var(--out) var(--out); translate: -70% 70%; transform-origin: 70% 30%; }
+  .ed-hidden .ed-corner.bottom-right { inset: auto var(--out) var(--out) auto; translate: 70% 70%; transform-origin: 30% 30%; }
+
+  /* Before and after: the line is as thin as possible, the place to touch is not. */
+  .ed-split-area { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .ed-split { position: absolute; inset-block: 0; width: var(--tap); translate: -50% 0; display: grid; place-items: center; cursor: ew-resize; pointer-events: auto; touch-action: none; }
+  .ed-split::before { content: ""; position: absolute; inset-block: 0; left: 50%; width: calc(var(--hairline) * 2); translate: -50% 0; background: var(--stage-text); }
+  .ed-split-grip { position: relative; display: grid; place-items: center; width: var(--space-6); height: var(--space-6); border-radius: var(--radius-round); background: var(--stage-text); color: var(--stage); }
+  .ed-split-grip > .icon { width: var(--space-4); height: var(--space-4); }
+  .ed-split:focus-visible { outline: 0; }
+  .ed-split:focus-visible > .ed-split-grip { outline: var(--focus-width) solid var(--focus); outline-offset: var(--space-1); }
+  .ed-split-area > .ed-badge { inset: auto auto var(--space-3) var(--space-3); }
+  .ed-split-area > .ed-split-after { inset-inline: auto var(--space-3); }
 
   /* A video, with what is cut away hidden by its frame. */
   .ed-screen { position: relative; display: grid; place-items: center; overflow: hidden; container-type: size; }
@@ -111,8 +140,18 @@
   .ed-looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr)); gap: var(--space-2); }
 
   /* All tools are always in view: a picture above a short word. */
-  .ed-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }
-  .ed-tabs > button { display: grid; justify-items: center; align-content: center; gap: var(--space-1); min-height: 3.5rem; padding: var(--space-1); font-size: var(--text-small); }
+  .ed-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(min-content, 1fr); width: 100%; }
+  .ed-tabs > button { display: grid; justify-items: center; align-content: center; gap: var(--space-1); min-height: 3.5rem; padding: var(--space-1) calc(var(--space-1) / 2); font-size: var(--text-small); white-space: nowrap; }
+  .ed-hues { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-1); }
+  .ed-hues > button { position: relative; display: grid; justify-items: center; align-content: center; gap: var(--space-1); min-height: 3.5rem; padding: var(--space-1); border: var(--hairline) solid var(--line); border-radius: var(--radius-1); background: var(--surface-raised); color: var(--text); font-size: var(--text-small); }
+  .ed-hues > button:hover { background: var(--surface-hover); }
+  .ed-hues > [aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .ed-hues > .changed::after { content: ""; position: absolute; inset: var(--space-1) var(--space-1) auto auto; width: var(--space-2); height: var(--space-2); border-radius: var(--radius-round); background: var(--accent); }
+  .ed-hue { width: var(--space-5); height: var(--space-5); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-round); }
+  .ed-facts { display: grid; gap: var(--space-2); margin: 0; }
+  .ed-facts > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--space-3); }
+  .ed-facts dt { color: var(--text-soft); }
+  .ed-facts dd { margin: 0; white-space: pre-line; }
   .ed-pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-2); }
   .ed-places { display: grid; grid-template-columns: repeat(3, var(--tap)); gap: var(--space-1); }
   .ed-places > button { position: relative; height: var(--tap); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-1); background: var(--surface-raised); }

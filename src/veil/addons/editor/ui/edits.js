@@ -6,23 +6,28 @@
 // All of it is replaced and never changed in place, so an older state can be shown again.
 
 /**
- * @typedef {'exposure' | 'contrast' | 'highlights' | 'shadows' | 'fade' | 'warmth' | 'saturation' | 'vibrance' | 'sharpen'} Slider
+ * @typedef {'exposure' | 'contrast' | 'highlights' | 'shadows' | 'fade' | 'warmth' | 'saturation' | 'vibrance' | 'sharpen' | 'tint' | 'clarity' | 'structure' | 'vignette' | 'grain'} Slider
+ * @typedef {'red' | 'orange' | 'yellow' | 'green' | 'aqua' | 'blue' | 'purple' | 'magenta'} Hue
+ * @typedef {Partial<Record<Hue, [number, number, number]>>} Hues hue, saturation and brightness of a range of colours
+ * @typedef {{ kind: 'cover' | 'pixels' | 'blur', box: Frame }} Hidden ``box`` belongs to the original, before it is turned or cropped
  * @typedef {[number, number, number, number]} Frame left, top, width and height as parts of the picture
  * @typedef {{ kind: 'text' | 'picture', text?: string, colour?: 'light' | 'dark', ref?: string, name?: string, place: string, size: number, opacity: number }} Mark
- * @typedef {{ turn: number, mirror: boolean, angle: number, crop: Frame | null, ratio: [number, number] | null, size: [number, number], mark: Mark | null } & Record<Slider, number>} Recipe
+ * @typedef {{ turn: number, mirror: boolean, angle: number, crop: Frame | null, ratio: [number, number] | null, size: [number, number], mark: Mark | null, hues: Hues | null, hide: Hidden[] } & Record<Slider, number>} Recipe
  * @typedef {{ shared: Partial<Recipe>, own: Record<string, Partial<Recipe>> }} Edits
  */
 
 /** @type {Slider[]} */
-export const SLIDERS = ['exposure', 'contrast', 'highlights', 'shadows', 'fade', 'warmth', 'saturation', 'vibrance', 'sharpen'];
+export const SLIDERS = ['exposure', 'contrast', 'highlights', 'shadows', 'fade', 'warmth', 'saturation', 'vibrance', 'sharpen', 'tint', 'clarity', 'structure', 'vignette', 'grain'];
+/** @type {[Hue, string, number][]} */
+export const HUES = [['red', 'Red', 0], ['orange', 'Orange', 30], ['yellow', 'Yellow', 55], ['green', 'Green', 120], ['aqua', 'Aqua', 180], ['blue', 'Blue', 225], ['purple', 'Purple', 275], ['magenta', 'Magenta', 320]];
 /** What only fits one picture, so it is neither copied nor part of a preset. @type {(keyof Recipe)[]} */
-const SHAPE = ['turn', 'mirror', 'angle', 'crop'];
+const SHAPE = ['turn', 'mirror', 'angle', 'crop', 'hide'];
 const NO_COLOURS = /** @type {Record<Slider, number>} */ (Object.fromEntries(SLIDERS.map(name => [name, 0])));
 /** @type {Recipe} */
-export const PLAIN = { turn: 0, mirror: false, angle: 0, crop: null, ratio: null, size: [0, 0], mark: null, ...NO_COLOURS };
+export const PLAIN = { turn: 0, mirror: false, angle: 0, crop: null, ratio: null, size: [0, 0], mark: null, hues: null, hide: [], ...NO_COLOURS };
 /** @type {Edits} */
 export const NOTHING = { shared: {}, own: {} };
-export const SMALLEST = 0.05;
+const SMALLEST = 0.05;
 
 /** @param {unknown} a @param {unknown} b */
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -86,6 +91,19 @@ export const flipped = ({ turn: now, mirror, crop }, upsideDown) => ({
   crop: crop && (upsideDown ? [crop[0], round(1 - crop[1] - crop[3]), crop[2], crop[3]] : [round(1 - crop[0] - crop[2]), crop[1], crop[2], crop[3]]),
 });
 
+/** Where a place of the original is in the turned picture. @param {Pick<Recipe, 'turn' | 'mirror'>} recipe @param {Frame} box @returns {Frame} */
+export function placeOf({ turn: angle, mirror }, box) {
+  let crop = /** @type {Frame} */ (mirror ? [round(1 - box[0] - box[2]), box[1], box[2], box[3]] : box);
+  for (let left = angle; left > 0; left -= 90) crop = /** @type {Frame} */ (turned({ turn: 0, crop, ratio: null }, 1).crop);
+  return crop;
+}
+/** The other way round. @param {Pick<Recipe, 'turn' | 'mirror'>} recipe @param {Frame} place @returns {Frame} */
+export function originOf({ turn: angle, mirror }, place) {
+  let crop = place;
+  for (let left = angle; left > 0; left -= 90) crop = /** @type {Frame} */ (turned({ turn: 0, crop, ratio: null }, -1).crop);
+  return mirror ? [round(1 - crop[0] - crop[2]), crop[1], crop[2], crop[3]] : crop;
+}
+
 /** @param {Edits} edits @param {string} ref @param {boolean} forAll @param {1 | -1} way */
 export const turn = (edits, ref, forAll, way) => reshape(edits, ref, forAll, recipe => turned(recipe, way));
 
@@ -96,7 +114,7 @@ export const flip = (edits, ref, forAll, upsideDown) => reshape(edits, ref, forA
 export const lookOf = recipe => /** @type {Partial<Recipe>} */ (Object.fromEntries(Object.entries(recipe).filter(([key]) => !SHAPE.includes(/** @type {keyof Recipe} */ (key)))));
 
 /** A preset sets all sliders. It only touches the watermark or the size if it has one. @param {Partial<Recipe>} recipe */
-export const presetValues = recipe => ({ ...NO_COLOURS, ...recipe });
+export const presetValues = recipe => ({ ...NO_COLOURS, hues: null, ...recipe });
 
 /** @param {Recipe} recipe @param {Partial<Recipe>} preset */
 export function followsPreset(recipe, preset) {
@@ -114,20 +132,21 @@ export function middleFrame(aspect, [across, down]) {
  * Move a corner or the whole frame. The frame stays inside the picture and keeps its ratio.
  * @param {Frame} frame @param {string} part such as "top-left", or "all" @param {number} dx @param {number} dy
  * @param {number} ratio height for each width, as parts of the picture. 0 leaves it free
+ * @param {number} [smallest]
  * @returns {Frame}
  */
-export function moveFrame([left, top, width, height], part, dx, dy, ratio) {
+export function moveFrame([left, top, width, height], part, dx, dy, ratio, smallest = SMALLEST) {
   const clamp = (/** @type {number} */ value, /** @type {number} */ low, /** @type {number} */ high) => Math.min(Math.max(value, low), Math.max(low, high));
   if (part === 'all') return [round(clamp(left + dx, 0, 1 - width)), round(clamp(top + dy, 0, 1 - height)), width, height];
   const atLeft = part.endsWith('left');
   const atTop = part.startsWith('top');
   const [roomX, roomY] = [atLeft ? left + width : 1 - left, atTop ? top + height : 1 - top];
-  let nextWidth = clamp(width + (atLeft ? -dx : dx), SMALLEST, roomX);
-  let nextHeight = clamp(height + (atTop ? -dy : dy), SMALLEST, roomY);
+  let nextWidth = clamp(width + (atLeft ? -dx : dx), smallest, roomX);
+  let nextHeight = clamp(height + (atTop ? -dy : dy), smallest, roomY);
   if (ratio) {
     // Follow the direction in which the corner went further.
     nextWidth = Math.abs(dx) * ratio >= Math.abs(dy) ? nextWidth : nextHeight / ratio;
-    nextWidth = clamp(nextWidth, Math.max(SMALLEST, SMALLEST / ratio), Math.min(roomX, roomY / ratio));
+    nextWidth = clamp(nextWidth, Math.max(smallest, smallest / ratio), Math.min(roomX, roomY / ratio));
     nextHeight = nextWidth * ratio;
   }
   return [round(atLeft ? left + width - nextWidth : left), round(atTop ? top + height - nextHeight : top), round(nextWidth), round(nextHeight)];

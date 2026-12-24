@@ -9,12 +9,14 @@ FFmpeg only ever sees numbers that were checked here, never a text from outside.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from veil.addons.editor.recipe import PLAIN, check_part, number_between, wrong_edits
 from veil.addons.editor.shape import frame, upright_size
+from veil.addons.editor.sound_recipe import Look, clean_look
 from veil.core.errors import Problem
+from veil.core.media.metadata import Details, clean_fields
 
 MAX_PARTS = 100
 SHORTEST = 0.1  # Seconds.
@@ -65,6 +67,8 @@ class Film:
     side: int
     together: bool  # One file, or one for each part.
     quick: bool  # Move the cuts a little, so that nothing is encoded again.
+    look: Look = field(default_factory=Look)  # What is done to the sound of the whole film.
+    details: Details = field(default_factory=Details)
 
     @property
     def length(self) -> float:
@@ -87,6 +91,14 @@ def _part(data: object) -> Part:
     )  # fmt: skip
 
 
+def _film_look(data: object) -> Look:
+    """The same as in the sound editor, except for what each part decides or what would change the length."""
+    look = clean_look(data)
+    if look.speed != 1 or look.tape or look.mono:
+        raise wrong_edits()
+    return look
+
+
 def clean_film(data: Mapping[str, Any]) -> Film:
     """Check a film from outside. Anything unknown is refused."""
     parts, form, side = data.get("parts"), data.get("format"), data.get("side", 0)
@@ -101,4 +113,6 @@ def clean_film(data: Mapping[str, Any]) -> Film:
     return Film(
         parts=tuple(_part(part) for part in parts), form=form, side=int(side),
         together=data.get("together") is not False, quick=data.get("quick") is True,
+        look=_film_look(data.get("look", {})),
+        details=Details(data.get("details") is True, clean_fields(data.get("tags", {}))),
     )  # fmt: skip

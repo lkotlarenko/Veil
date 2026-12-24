@@ -19,6 +19,10 @@ from typing import Any, BinaryIO
 from PIL import ExifTags, Image, ImageOps
 
 FORMATS = ["JPEG", "PNG", "GIF", "WEBP", "BMP", "AVIF"]
+STILL = {
+    "HEIF",
+    "MPO",
+}  # They may have more pictures, but only the first one is shown. MPO is a JPEG of a phone.
 MAX_PIXELS = 120_000_000
 MAX_ANSWER = 256 * 1024**2
 MAX_PROFILE = 16 * 1024
@@ -133,20 +137,13 @@ def on_paper(picture: Image.Image) -> Image.Image:
     return paper
 
 
-def details_of(picture: Image.Image, changed: bool) -> bytes:
-    """Return the EXIF details. A changed picture loses parts that show or describe the old one."""
+def details_of(picture: Image.Image) -> bytes:
+    """Return the EXIF details of a picture that stays as it is. Changed ones need picture_details.py."""
     exif = picture.getexif()
-    if changed:
-        exif.get_ifd(ExifTags.IFD.IFD1).clear()  # A small picture of the original, before it was cropped.
-        inner = exif.get_ifd(ExifTags.IFD.Exif)
-        for tag in (ExifTags.Base.MakerNote, ExifTags.Base.ExifImageWidth, ExifTags.Base.ExifImageHeight):
-            inner.pop(tag, None)
-        for tag in (ExifTags.Base.ImageWidth, ExifTags.Base.ImageLength):
-            exif.pop(tag, None)
     return exif.tobytes() if exif else b""
 
 
-def open_upright(path: str, edge: int = 0, *, details: bool = False, changed: bool = False
+def open_upright(path: str, edge: int = 0, *, details: bool = False
                  ) -> tuple[Image.Image, tuple[int, int], dict[str, Any]]:  # fmt: skip
     """Open a picture the right way up, as RGB or RGBA.
 
@@ -156,7 +153,7 @@ def open_upright(path: str, edge: int = 0, *, details: bool = False, changed: bo
     with open_plain(path) as file, Image.open(file, formats=FORMATS) as image:
         if image.size[0] * image.size[1] > MAX_PIXELS:
             raise Refused("large")
-        if getattr(image, "n_frames", 1) > 1 and image.format != "HEIF":
+        if getattr(image, "n_frames", 1) > 1 and image.format not in STILL:
             raise Refused("moving")
         full = image.size
         if edge:
@@ -169,7 +166,7 @@ def open_upright(path: str, edge: int = 0, *, details: bool = False, changed: bo
             extra["icc_profile"] = profile
         if turned.size != image.size and turned.size == image.size[::-1]:
             full = full[::-1]
-        if details and (kept := details_of(turned, changed)):
+        if details and (kept := details_of(turned)):
             extra["exif"] = kept
         if turned.mode.startswith("I;16"):
             turned = turned.point(lambda value: value / 256).convert("L")
@@ -231,7 +228,7 @@ def measure(path: str) -> bytes:
         inner = exif.get_ifd(ExifTags.IFD.Exif)
         speed = inner.get(base.ISOSpeedRatings)
         found = {
-            "width": width, "height": height, "format": image.format, "moving": getattr(image, "n_frames", 1) > 1,
+            "width": width, "height": height, "format": image.format, "moving": getattr(image, "n_frames", 1) > 1 and image.format not in STILL,
             "taken": _plain(inner.get(base.DateTimeOriginal) or exif.get(base.DateTime), 19),
             "camera": _plain(exif.get(base.Model)), "maker": _plain(exif.get(base.Make)),
             "lens": _plain(inner.get(base.LensModel)), "exposure": _amount(inner.get(base.ExposureTime)),

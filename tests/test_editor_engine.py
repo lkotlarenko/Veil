@@ -23,7 +23,7 @@ from PIL import ExifTags, Image, ImageChops, ImageDraw, ImageFilter, ImageStat
 from veil.addons.editor import draw, shape
 from veil.addons.editor.engine import EDGES, Engine
 from veil.addons.editor.fonts import MissingLetters, font_for
-from veil.addons.editor.recipe import MAX_TEXT, PLAIN, SLIDERS, clean, look_of
+from veil.addons.editor.recipe import HIDES, MAX_TEXT, PLAIN, SLIDERS, clean, look_of
 from veil.core.errors import Problem
 from veil.core.inputs import FilePage, InputFiles, OfferedFile
 from veil.core.jobs import Job, JobEngine, JobHandler, Stopped
@@ -136,6 +136,11 @@ def names(picture: Image.Image) -> str:
         {"mark": {**TEXT, "text": "x" * (MAX_TEXT + 1)}}, {"mark": {**TEXT, "text": "x" * 1_000_000}},
         {"mark": {**TEXT, "kind": "picture"}}, {"mark": {**TEXT, "kind": "picture", "ref": "x" * 201, "name": ""}},
         {"mark": {**TEXT, "kind": "picture", "ref": "", "name": ""}}, {"version": 2},
+        {"hues": []}, {"hues": {"pink": [1, 1, 1]}}, {"hues": {"red": [1, 1]}}, {"hues": {"red": [1, 1, "1"]}}, {"hues": {"red": 5}},
+        {"hues": {"red": [float("nan"), 0, 0]}}, {"grain": "5"}, {"vignette": True}, {"hide": None}, {"hide": {}}, {"hide": ["all"]},
+        {"hide": [{"kind": "cover"}]}, {"hide": [{"kind": "glass", "box": [0, 0, 1, 1]}]}, {"hide": [{"kind": ["blur"], "box": [0, 0, 1, 1]}]},
+        {"hide": [{"kind": "blur", "box": [0, 0, 1]}]}, {"hide": [{"kind": "blur", "box": [0, 0, 1, float("inf")]}]},
+        {"hide": [{"kind": "blur", "box": [0, 0, 1, 1], "path": "/etc/passwd"}]}, {"hide": [{"kind": "blur", "box": [0, 0, 1, 1]}] * 21},
     ],
 )  # fmt: skip
 def test_wrong_recipes_are_refused(wrong: Any) -> None:
@@ -351,7 +356,7 @@ def test_letters_that_no_font_has_are_noticed() -> None:
 
 # --- Preview and finished file ---
 
-RECIPES = {
+RECIPES: dict[str, dict[str, Any]] = {
     "plain": {},
     "colours": {"exposure": 25, "contrast": 30, "highlights": -40, "shadows": 35, "warmth": 20, "vibrance": 30, "fade": 15},
     "grey": {"saturation": -100, "contrast": 40},
@@ -363,6 +368,17 @@ RECIPES = {
     "text": {"mark": TEXT},
     "everything": {"turn": 270, "angle": 3, "crop": [0.1, 0.1, 0.7, 0.8], "size": [2000, 2000], "exposure": -20,
                    "saturation": 40, "sharpen": 40, "mark": {**TEXT, "place": "top-left"}},
+    "ranges": {"tint": 30, "hues": {"blue": [40, 30, -30], "green": [-50, 0, 20], "red": [0, -100, 0]}},
+    "clarity": {"clarity": 70, "structure": 60},
+    "soft": {"clarity": -60, "structure": -40},
+    "vignette": {"vignette": 80},
+    "bright corners": {"vignette": -50, "crop": [0.1, 0.3, 0.5, 0.6]},
+    "grain": {"grain": 70},
+    "grain in a part": {"grain": 50, "turn": 90, "crop": [0.2, 0.1, 0.4, 0.8]},
+    "hidden": {"turn": 90, "angle": 4, "mirror": True, "hide": [{"kind": kind, "box": [0.1 + 0.25 * at, 0.35, 0.2, 0.3]}
+                                                                for at, kind in enumerate(HIDES)]},
+    "all of it": {"exposure": 10, "tint": -20, "hues": {"aqua": [20, 20, 20]}, "clarity": 40, "structure": 20, "vignette": 40,
+                  "sharpen": 30, "grain": 30, "hide": [{"kind": "blur", "box": [0.4, 0.4, 0.2, 0.2]}]},
 }  # fmt: skip
 
 

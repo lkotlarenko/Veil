@@ -6,9 +6,10 @@ import { createBench } from './bench.js';
 import * as cuts from './cuts.js';
 import { createHistory, same } from './edits.js';
 import { cutSection } from './film-panel.js';
-import { MAX_CUTS, needsTrying, lookToSend, PLAIN, silenceLevel, withoutSilence } from './sound-look.js';
+import { MAX_CUTS, PLAIN, silenceLevel, withoutSilence } from './sound-look.js';
 import { cleanSection, soundExport, toneSection } from './sound-panel.js';
 import { createSoundPlayer } from './sound-player.js';
+import { createTrying } from './sound-try.js';
 import { createWave } from './wave.js';
 
 /**
@@ -18,7 +19,7 @@ import { createWave } from './wave.js';
  * @typedef {import('./sound-look.js').Wave} Wave
  * @typedef {import('../../../web/static/components/send-to.js').InputFile} InputFile
  * @typedef {import('../../../web/static/kit/events.js').Job} Job
- * @typedef {{ seconds: number, step: number, tags: Partial<import('./sound-panel.js').Tags> }} Source
+ * @typedef {{ seconds: number, step: number }} Source
  * @typedef {{ parts: Part[], look: Look }} State
  */
 
@@ -85,7 +86,7 @@ export function createSound(host, { started, add, lost, named }) {
 
   const before = () => bench.before();
   /** @param {Partial<State>} next @param {string} [step] */
-  const set = (next, step = '') => { bench.showBefore(false); stopTrying(); history.set({ ...history.now(), ...next }, step); };
+  const set = (next, step = '') => { bench.showBefore(false); trying.stop(); history.set({ ...history.now(), ...next }, step); };
   /** @param {'from' | 'to'} side @param {number} at */
   const trim = (side, at) => {
     player.pause();
@@ -155,42 +156,10 @@ export function createSound(host, { started, add, lost, named }) {
     } catch (error) { failed(host.explain(error)); }
   };
 
-  // --- Listening to everything, as it will be ---
-
-  const tried = h('audio', { hidden: true });
-  let trying = '';
-  /** @type {() => void} */
-  let stopWatching = () => {};
-  const showTrying = () => {
-    const busy = trying === 'busy';
-    listen.disabled = busy;
-    listen.firstChild?.replaceWith(host.icon(busy ? 'loader-circle' : trying ? 'pause' : 'play', busy ? 'spinner' : 'icon-filled'));
-    listen.lastChild?.replaceWith(busy ? 'Preparing …' : trying ? 'Stop' : 'Listen with all changes');
-  };
-  const stopTrying = () => { if (!trying) return; stopWatching(); stopWatching = () => {}; trying = ''; tried.pause(); tried.removeAttribute('src'); showTrying(); };
-  const tryOut = async () => {
-    if (trying) { stopTrying(); return; }
-    player.pause();
-    trying = 'busy';
-    showTrying();
-    try {
-      const { job } = await host.api('sounds/try', { parts: parts().map(({ ref, from, to }) => ({ ref, from, to })), look: lookToSend(look()), at: cuts.timeOf(parts(), spot) });
-      const stop = host.watchJob(job, news => {
-        if (!['succeeded', 'failed', 'cancelled'].includes(news.state)) return;
-        stop();
-        if (trying !== 'busy') return;
-        if (news.state !== 'succeeded') { stopTrying(); toast(news.error || 'This could not be prepared.', { problem: true }); return; }
-        trying = 'playing';
-        showTrying();
-        tried.src = host.url('sounds/heard', { job: job.id });
-        tried.play().catch(() => { stopTrying(); toast('Your browser did not start the sound. Press the button again.'); });
-      });
-      stopWatching = stop;
-    } catch (error) { stopTrying(); toast(host.explain(error), { problem: true }); }
-  };
-  const listen = button({ label: 'Listen with all changes', icon: 'play', onClick: () => { void tryOut(); } });
-  tried.addEventListener('ended', stopTrying);
-  const listening = h('div', { class: 'stack stack-tight ed-listen' }, h('div', {}, listen), h('p', { class: 'soft small' }, 'Noise and loudness are only heard here: 15 seconds from the position on. Everything else is heard at once.'));
+  const trying = createTrying(host, {
+    ask: 'sounds/try', heard: 'sounds/heard', begin: () => player.pause(),
+    question: () => ({ parts: parts().map(({ ref, from, to }) => ({ ref, from, to })), look: look(), at: cuts.timeOf(parts(), spot) }),
+  });
 
   // --- Parts of the page ---
 
@@ -200,7 +169,7 @@ export function createSound(host, { started, add, lost, named }) {
     unknown: () => toast('This browser cannot play this kind of sound. “Listen with all changes” works, and so does the result.'),
   });
   const wave = createWave(host, { seek, trim, stepOf });
-  const toggle = () => { stopTrying(); if (player.playing()) player.pause(); else player.play(); };
+  const toggle = () => { trying.stop(); if (player.playing()) player.pause(); else player.play(); };
   const play = button({ label: 'Play', icon: 'play', iconOnly: true, onClick: toggle });
   const again = button({ label: 'Repeat this part', icon: 'repeat', iconOnly: true, pressed: false, onClick: () => { loop = !loop; again.setAttribute('aria-pressed', String(loop)); player.setLoop(loop); } });
   const time = h('p', { class: 'soft small grow ed-time' });
@@ -237,7 +206,7 @@ export function createSound(host, { started, add, lost, named }) {
 
   /** @type {import('./sound-panel.js').Change} */
   const change = (values, step) => set({ look: { ...look(), ...values } }, step);
-  const output = soundExport(host, { now: () => history.now(), tagsOf: () => source(parts()[0]?.ref)?.tags || {}, started: job => { stopTrying(); started(job); }, changed: () => update() });
+  const output = soundExport(host, { now: () => history.now(), started: job => { trying.stop(); started(job); }, changed: () => update() });
   const cut = cutSection(host, {
     split: splitHere, remove: removePart, trim, add, here: () => spot.at, addLabel: 'Add sounds',
     move: way => { player.pause(); const next = cuts.move(parts(), spot.index, way); if (next === parts()) return; spot = { index: spot.index + way, at: spot.at }; set({ parts: next }); reveal(); },
@@ -245,10 +214,10 @@ export function createSound(host, { started, add, lost, named }) {
   const clean = cleanSection(host, { change, silence });
   const tone = toneSection(host, { change });
   const bench = createBench(host, {
-    sections: SECTIONS, first: 'cut', parts: { cut, clean, tone, export: output }, steps: history, below: [listening],
-    compared: () => update(), opened: section => { listening.classList.toggle('ed-quiet', section === 'cut'); update(); },
+    sections: SECTIONS, first: 'cut', parts: { cut, clean, tone, export: output }, steps: history, below: [trying.element],
+    compared: () => update(), opened: section => { trying.element.classList.toggle('ed-quiet', section === 'cut'); update(); },
   });
-  const view = h('div', { class: 'ed-view' }, h('div', { class: 'ed-frame-area' }, wave.element, h('div', { class: 'ed-play', role: 'group', 'aria-label': 'Playing' }, play, again, time, wave.wider, wave.closer)), row, player.element, tried);
+  const view = h('div', { class: 'ed-view' }, h('div', { class: 'ed-frame-area' }, wave.element, h('div', { class: 'ed-play', role: 'group', 'aria-label': 'Playing' }, play, again, time, wave.wider, wave.closer)), row, player.element);
   const element = h('div', { class: 'ed-work ed-sound', hidden: true }, view, bench.panel);
 
   // --- Showing ---
@@ -266,9 +235,9 @@ export function createSound(host, { started, add, lost, named }) {
     const { ref } = part();
     const names = new Set(list.map(item => item.ref));
     named(names.size > 1 ? `${names.size} sounds` : name(ref));
-    cut.update({ parts: list, spot, part: part(), seconds: seconds() });
+    cut.update({ parts: list, spot, part: part(), seconds: seconds(), look: look() });
     for (const item of [clean, tone, output]) item.update(history.now());
-    listen.classList.toggle('primary', needsTrying(look()));
+    trying.update(look());
     if (waves.has(ref)) host.fill(wave.status); else void read(ref);
     wave.update({ wave: waves.get(ref), seconds: seconds(), parts: list.filter(item => item.ref === ref), part: part(), position: spot.at });
     player.show(list, spot, before() ? PLAIN : look());
@@ -350,8 +319,8 @@ export function createSound(host, { started, add, lost, named }) {
       bench.open(bench.section());
       return true;
     },
-    pause: () => { player.pause(); stopTrying(); },
-    close: () => { open = false; element.hidden = true; stopTrying(); player.close(); for (const stop of reading.values()) stop(); reading.clear(); },
+    pause: () => { player.pause(); trying.stop(); },
+    close: () => { open = false; element.hidden = true; trying.stop(); player.close(); for (const stop of reading.values()) stop(); reading.clear(); },
     focus: bench.focus,
   };
 }

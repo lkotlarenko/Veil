@@ -25,12 +25,13 @@ from tests.test_media_tools import Desk, desk, digest, studio  # noqa: F401 - fi
 from tests.tools import Listener, film, needs_tools, program
 from veil.addons.editor.addon import EditorAddon
 from veil.addons.editor.sound_desk import KEPT_WAVES, step_of
-from veil.addons.editor.sound_recipe import BANDS, MAX_CUTS, MAX_TAG, Look, clean_song
+from veil.addons.editor.sound_recipe import BANDS, MAX_CUTS, Look, clean_song
 from veil.addons.editor.sounds import MOST_POINTS, QUIET
 from veil.core.errors import Problem
 from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job
 from veil.core.media import listening
 from veil.core.media.listening import Listening
+from veil.core.media.metadata import MAX_LINE
 from veil.core.media.work import Delivery
 
 BASE = "/api/addons/editor/sounds"
@@ -501,7 +502,7 @@ def test_nothing_but_numbers_reaches_the_filters(wrong: dict[Any, Any]) -> None:
         {"parts": [part("gallery:1") | {"from": _HOSTILE}]}, {"parts": [part("gallery:1") | {"to": True}]},
         {"parts": [part("gallery:1", 2, 1)]}, {"parts": [part("gallery:1") | {"volume": 5}]},
         {"parts": [part("gallery:1") | {"ref": 5}]}, {"tags": []}, {"tags": {"comment": "x"}},
-        {"tags": {"title": 5}}, {"tags": {"title": None}}, {"tags": {"title": "x" * (MAX_TAG + 1)}},
+        {"tags": {"title": 5}}, {"tags": {"title": None}}, {"tags": {"title": "x" * (MAX_LINE + 1)}},
         {"tags": {"title=x -y": "x"}},
     ],
 )  # fmt: skip
@@ -513,7 +514,7 @@ def test_wrong_sounds_are_refused(wrong: dict[str, Any]) -> None:
 def test_a_tag_is_always_one_line() -> None:
     song = clean_song({"parts": [part("gallery:1")], "format": "mp3",
                        "tags": {"title": " a\nartist=b\0\r\x1b[0m\u2028c\ud800 "}})  # fmt: skip
-    assert song.tags["title"] == "a artist=b [0m c"
+    assert song.details.fields["title"] == "a artist=b [0m c"
 
 
 @needs_tools

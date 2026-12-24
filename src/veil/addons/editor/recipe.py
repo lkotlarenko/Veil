@@ -4,6 +4,9 @@
 
 The page sends recipes, presets store them, and ``draw.py`` follows them. A recipe
 only holds what differs from ``PLAIN``. This file decides what a valid one is.
+
+A recipe of an older Veil gives the same result as before. New parts are off by default, so the version
+only changes if something old gets another meaning.
 """
 
 from __future__ import annotations
@@ -17,10 +20,20 @@ from veil.core.errors import Problem
 
 VERSION = 1
 # The lowest value of each slider. The highest is always 100, and 0 changes nothing.
-SLIDERS = {
+COLOURS = {
     "exposure": -100, "contrast": -100, "highlights": -100, "shadows": -100, "fade": 0,
-    "warmth": -100, "saturation": -100, "vibrance": -100, "sharpen": 0,
+    "warmth": -100, "saturation": -100, "vibrance": -100, "tint": -100,
 }  # fmt: skip
+SLIDERS = {**COLOURS, "sharpen": 0, "clarity": -100, "structure": -100}
+EFFECTS = {"vignette": -100, "grain": 0}
+_AMOUNTS = {**SLIDERS, **EFFECTS}
+# Where each range of colours has its middle, in degrees. Between two of them, both count a little.
+HUES = {
+    "red": 0, "orange": 30, "yellow": 60, "green": 120, "aqua": 180, "blue": 225, "purple": 275, "magenta": 320,
+}  # fmt: skip
+HIDES = ("cover", "pixels", "blur")
+MAX_HIDDEN = 20
+SMALLEST_HIDDEN = 0.004  # Of each side.
 PLACES = tuple(
     f"{row}-{column}" for row in ("top", "middle", "bottom") for column in ("left", "centre", "right")
 )
@@ -30,10 +43,10 @@ MAX_TEXT = 80
 SMALLEST_PART = 0.02  # Of each side, when cropping.
 PLAIN: dict[str, Any] = {
     "turn": 0, "mirror": False, "angle": 0.0, "crop": None, "ratio": None, "size": [0, 0],
-    **dict.fromkeys(SLIDERS, 0), "mark": None,
+    **dict.fromkeys(_AMOUNTS, 0), "hues": None, "hide": [], "mark": None,
 }  # fmt: skip
 # What belongs to one picture only. The rest can be a preset.
-SHAPE = ("turn", "mirror", "angle", "crop")
+SHAPE = ("turn", "mirror", "angle", "crop", "hide")
 
 
 def wrong_edits() -> Problem:
@@ -70,10 +83,12 @@ def _mirror(value: object) -> bool:
 
 def _crop(value: object) -> list[float] | None:
     """Left, top, width and height as parts of the picture, all from 0 to 1."""
-    if value is None:
-        return None
+    return None if value is None else _box(value, SMALLEST_PART)
+
+
+def _box(value: object, smallest: float) -> list[float]:
     left, top, width, height = _list(value, 4)
-    width, height = (number_between(side, SMALLEST_PART, 1) for side in (width, height))
+    width, height = (number_between(side, smallest, 1) for side in (width, height))
     return [
         round(part, 5)
         for part in (number_between(left, 0, 1 - width), number_between(top, 0, 1 - height), width, height)
@@ -123,6 +138,32 @@ def _mark(value: object) -> dict[str, Any] | None:
     return {"kind": "picture", "ref": ref, "name": name[:200], **mark}
 
 
+def _hues(value: object) -> dict[str, list[int]] | None:
+    """Hue, saturation and brightness of some ranges of colours. Those that stay as they are are left out."""
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) - set(HUES):
+        raise wrong_edits()
+    found = {
+        name: [_whole(part, -100, 100) for part in _list(value[name], 3)] for name in HUES if name in value
+    }
+    return {name: parts for name, parts in found.items() if any(parts)} or None
+
+
+def _hide(value: object) -> list[dict[str, Any]]:
+    """Places that nobody shall see. They belong to the original, before it is turned or cropped."""
+    if not isinstance(value, list):
+        raise wrong_edits()
+    if len(value) > MAX_HIDDEN:
+        raise Problem(f"You can hide up to {MAX_HIDDEN} places in a picture.")
+    found = []
+    for item in value:
+        if not isinstance(item, dict) or set(item) != {"kind", "box"} or item["kind"] not in HIDES:
+            raise wrong_edits()
+        found.append({"kind": item["kind"], "box": _box(item["box"], SMALLEST_HIDDEN)})
+    return found
+
+
 _CHECKS: dict[str, Callable[[object], Any]] = {
     "turn": _turn,
     "mirror": _mirror,
@@ -130,6 +171,8 @@ _CHECKS: dict[str, Callable[[object], Any]] = {
     "crop": _crop,
     "ratio": _ratio,
     "size": _size,
+    "hues": _hues,
+    "hide": _hide,
     "mark": _mark,
 }
 
@@ -142,8 +185,8 @@ def clean(data: object) -> dict[str, Any]:
         raise Problem("These edits were made with a newer version of Veil.")
     recipe: dict[str, Any] = {}
     for key, value in data.items():
-        if key in SLIDERS:
-            recipe[key] = _whole(value, SLIDERS[key], 100)
+        if key in _AMOUNTS:
+            recipe[key] = _whole(value, _AMOUNTS[key], 100)
         elif key in _CHECKS:
             recipe[key] = _CHECKS[key](value)
         elif key != "version":

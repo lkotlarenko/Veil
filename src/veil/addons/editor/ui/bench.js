@@ -30,7 +30,7 @@ export function createBench(host, { sections, first, parts, steps, above = [], b
 
   const tabs = sections.map(([id, name, symbol]) => h('button', { type: 'button', 'aria-pressed': 'false', data: { section: id }, on: { click: () => open(id) } }, host.icon(symbol), h('span', {}, name)));
   const row = h('div', { class: 'choice ed-tabs', role: 'group', 'aria-label': 'Tools' }, tabs);
-  const panel = h('div', { class: 'ed-panel stack fill' }, row, above, Object.values(parts).map(part => part.element), below);
+  const panel = h('div', { class: 'ed-panel stack fill', data: { column: '' } }, row, above, Object.values(parts).map(part => part.element), below);
 
   /** @param {string} id */
   const tabOf = id => tabs[sections.findIndex(entry => entry[0] === id)];
@@ -42,6 +42,12 @@ export function createBench(host, { sections, first, parts, steps, above = [], b
     before = on;
     compare.setAttribute('aria-pressed', String(on));
     compared(on);
+  };
+  /** Leave out a tool that is of no use here. @param {string} id @param {boolean} away */
+  const leaveOut = (id, away) => {
+    if (tabOf(id).hidden === away) return;
+    tabOf(id).hidden = away;
+    if (away && section === id) open(first);
   };
   /** @param {string} next */
   const open = next => {
@@ -61,14 +67,15 @@ export function createBench(host, { sections, first, parts, steps, above = [], b
   host.onAction(bar, ({ action }) => act(action));
 
   return {
-    bar, panel, open, showBefore, act,
+    bar, panel, open, leaveOut, showBefore, act,
     section: () => section,
     before: () => before,
     /** Go to the tool next to this one. The focus goes along if it was in the tools. @param {number} step */
     next: step => {
       const active = document.activeElement;
       const [inside, onTab] = [panel.contains(active), row.contains(active)];
-      open(sections[(sections.findIndex(([id]) => id === section) + step + sections.length) % sections.length][0]);
+      const ids = sections.map(([id]) => id).filter(id => !tabOf(id).hidden);
+      open(ids[(ids.indexOf(section) + step + ids.length) % ids.length]);
       if (inside) host.focusElement((!onTab && firstOf(section)) || tabOf(section));
     },
     focus: () => tabOf(section).focus({ preventScroll: true }),

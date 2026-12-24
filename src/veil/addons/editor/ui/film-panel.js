@@ -4,8 +4,10 @@
 
 import { fold } from './bench.js';
 import { readTime, timeText, toSend, totalOf } from './cuts.js';
+import { createDetails } from './details.js';
 import { same } from './edits.js';
 import { choices } from './sections.js';
+import { lookToSend } from './sound-look.js';
 
 /**
  * ``part`` is the chosen one. ``restyle`` changes it, or all of them.
@@ -14,7 +16,7 @@ import { choices } from './sections.js';
  * @typedef {import('./cuts.js').Spot} Spot
  * @typedef {import('./cuts.js').Source} Source
  * @typedef {import('../../../web/static/kit/events.js').Job} Job
- * @typedef {{ parts: Part[], spot: Spot, part: Part, seconds: number }} Now
+ * @typedef {{ parts: Part[], spot: Spot, part: Part, seconds: number, look: import('./sound-look.js').Look }} Now
  * @typedef {{ element: HTMLElement, update: (now: Now) => void }} Section
  * @typedef {import('../../../web/static/shell/host.js').Host} Host
  */
@@ -136,19 +138,20 @@ export function filmExport(host, { now, started, changed }) {
   const files = choices(host, { label: 'Make', options: [['one', 'One video'], ['each', 'One file for each part']], choose: key => { together = key === 'one'; changed(); } });
   const size = choices(host, { label: 'Shorter side in pixels', options: SIZES, choose: key => { side = key; changed(); } });
   const fast = host.switchField({ label: 'Quick cut in original quality', help: 'Copies the picture instead of making it anew. Cuts can move a little, because they only fit at certain places.', checked: false, onChange: on => { quick = on; changed(); } });
-  const remove = host.switchField({ label: 'Remove date and place', help: 'Leaves out what the camera noted. Keep this on for videos that you share.', checked: true });
   const folder = host.folderField({ inside: INSIDE });
+  // Only the kinds of files without a place for it leave out a field, see core/media/metadata.py.
+  const details = createDetails(host, { first: () => now().parts[0]?.ref || '', files: () => [...new Set(now().parts.map(part => part.ref))], fits: name => format !== 'wav' || name !== 'author', remove: true, folder: () => folder.value()?.id || '', started, changed });
   const guess = h('div', { class: 'stack stack-tight', role: 'status' });
   const go = button({ label: 'Export', icon: 'download', kind: 'primary', onClick: () => { void begin(); } });
   const kind = choices(host, { label: 'A single picture', options: [['jpg', 'JPG'], ['png', 'PNG']], choose: key => { picture = key; kind.set(key); } });
   const still = button({ label: 'Save the picture that is shown', icon: 'camera', onClick: () => { void save(); } });
   kind.set(picture);
 
-  const question = () => ({ parts: now().parts.map(toSend), format, side: Number(side), together, quick });
+  const question = () => ({ parts: now().parts.map(toSend), format, side: Number(side), together, quick, look: lookToSend(now().look) });
   const begin = async () => {
     go.disabled = true;
     try {
-      const { job } = await host.api('films/start', { ...question(), folder: folder.value()?.id || '', details: !remove.input.checked });
+      const { job } = await host.api('films/start', { ...question(), folder: folder.value()?.id || '', ...details.question() });
       started(job);
     } catch (error) { host.toast(host.explain(error), { problem: true }); } finally { go.disabled = false; }
   };
@@ -190,14 +193,14 @@ export function filmExport(host, { now, started, changed }) {
     }, PAUSE);
   };
 
-  const more = fold(host, 'Size, quality and details', size.element, fast.element, remove.element);
+  const more = fold(host, 'Size and quality', size.element, fast.element);
   const element = h('div', { class: 'stack fill' }, files.element, formats,
     h('div', { class: 'field wide' }, h('span', { class: 'label' }, 'Where the results go'), folder.element),
-    more, guess, h('div', {}, go),
+    more, details.element, guess, h('div', {}, go),
     h('p', { class: 'soft small' }, 'Your original files always stay as they are.'),
     fold(host, 'Save a single picture', kind.element, h('div', {}, still)));
   return {
-    element, load: folder.load, owner: folder.owner, together: () => together,
+    element, load: folder.load, owner: folder.owner, together: () => together, written: details.written, setWritten: details.setWritten,
     /** @param {{ films: typeof sounds, sounds: typeof sounds }} options */
     setFormats: options => {
       sounds = options.sounds;
@@ -209,7 +212,8 @@ export function filmExport(host, { now, started, changed }) {
       files.element.hidden = parts.length < 2;
       files.set(together ? 'one' : 'each');
       size.set(side);
-      size.element.hidden = fast.element.hidden = onlySound;
+      more.hidden = onlySound;
+      details.update();
       go.disabled = !totalOf(parts);
       go.lastChild?.replaceWith(onlySound ? 'Export the sound' : together || parts.length < 2 ? 'Export video' : `Export ${parts.length} videos`);
       check();

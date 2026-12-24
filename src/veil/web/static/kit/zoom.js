@@ -7,11 +7,12 @@ const MAX_ZOOM = 8;
 const TAP = 10;
 
 /**
+ * ``placed`` is called whenever the picture was moved or zoomed, ``changed`` only after zooming.
  * ``lifted`` is called when the last finger leaves, with the way it went.
  * @typedef {{ dx: number, dy: number, time: number, moved: boolean }} Gesture
- * @param {{ area: HTMLElement, target: () => HTMLElement | null, changed?: () => void, lifted?: (event: PointerEvent, gesture: Gesture) => void }} options
+ * @param {{ area: HTMLElement, target: () => HTMLElement | null, changed?: () => void, placed?: () => void, lifted?: (event: PointerEvent, gesture: Gesture) => void }} options
  */
-export function createZoom({ area, target, changed = () => {}, lifted = () => {} }) {
+export function createZoom({ area, target, changed = () => {}, placed = () => {}, lifted = () => {} }) {
   const view = { scale: 1, x: 0, y: 0 };
   let enabled = true;
 
@@ -22,6 +23,7 @@ export function createZoom({ area, target, changed = () => {}, lifted = () => {}
     view.y = Math.max(-limitY, Math.min(limitY, view.y));
     const element = target();
     if (element) element.style.transform = view.scale === 1 ? '' : `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
+    placed();
   };
   /** Zoom around a point. 0 goes back to the whole picture. @param {number} factor @param {number} [clientX] @param {number} [clientY] */
   const zoom = (factor, clientX, clientY) => {
