@@ -19,6 +19,8 @@ from veil.core.events import EventBus
 from veil.core.inputs import InputFiles, OfferedFile
 from veil.core.jobs import SUCCEEDED, JobEngine
 from veil.core.learning import Learning
+from veil.core.notifications.center import Notifications
+from veil.core.notifications.notes import Source
 from veil.core.picker import FolderPicker
 from veil.core.services.registry import Services
 from veil.core.settings import Setting, Settings
@@ -38,7 +40,7 @@ class AddonRegistry:
 
     def __init__(self, addons: Sequence[type[Addon]], database: Database, secrets: SecretStore, jobs: JobEngine,
                  outbound: OutboundClient, picker: FolderPicker, binaries: Binaries, events: EventBus,
-                 storage: Path, services: Services) -> None:  # fmt: skip
+                 storage: Path, services: Services, notifications: Notifications) -> None:  # fmt: skip
         self.addons: dict[str, Addon] = {}
         self.binaries = binaries
         self.shared = SharedFolders(picker)
@@ -49,6 +51,7 @@ class AddonRegistry:
         self.on_change: Callable[[], None] = lambda: None
         self._jobs = jobs
         self._services = services
+        self._notifications = notifications
         self._known = {addon.id: addon for addon in addons}
         self._lock = threading.Lock()
         self._state_lock = threading.Lock()
@@ -56,7 +59,7 @@ class AddonRegistry:
             database, secrets, SWITCHES, [Setting(addon.id, "switch", addon.name, default=True) for addon in addons]
         )  # fmt: skip
         self._make: Callable[[type[Addon]], AddonContext] = lambda addon: AddonContext(
-            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services
+            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications
         )  # fmt: skip
         for addon in addons:
             if self._switches.get(addon.id):
@@ -118,6 +121,11 @@ class AddonRegistry:
             self.inputs.take(addon.id, addon.name, instance)
         if addon.keeps_cards:
             self.learning.take(addon.id, addon.name, instance)
+        if addon.notifies:
+            self._notifications.take(
+                Source(addon.id, addon.name, addon.icon, addon.notifies, due=instance.reminder_due, act=instance.note_action,
+                       plan=instance.plan_reminders)
+            )  # fmt: skip
         for setting in addon.settings_schema:
             if setting.kind == "service":
                 context.settings.checks[setting.name] = self._services.check
@@ -134,6 +142,7 @@ class AddonRegistry:
         self.inputs.arrange(list(self.addons))
         self.learning.arrange(list(self.addons))
         self.shared.arrange(list(self.addons))
+        self._notifications.arrange(list(self.addons))
 
     def switch(self, addon_id: str, enabled: bool) -> None:
         """Switch an addon on or off, now and for later starts."""

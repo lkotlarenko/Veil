@@ -21,11 +21,12 @@ from typing import Any
 
 from veil.addons.fetch.links import CHECKSUMS
 from veil.addons.fetch.loader import Download, Limiter
-from veil.addons.fetch.store import RIGHT, WRONG, Goal, Item, Store
+from veil.addons.fetch.store import DONE, FAILED, RIGHT, WRONG, Goal, Item, Store
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import MAX_NUMBER, has_room, move_new
 from veil.core.jobs import UNFINISHED, Job
+from veil.core.notifications.notes import Note, Topic
 from veil.core.shared import SharedFolder
 from veil.core.unpacking import archive_ending, unpack
 from veil.security.files import private_folder
@@ -38,6 +39,11 @@ TELL_EVERY = 1.0
 STOP_TIMEOUT = 6.0
 MAX_TOLD = 5000  # Files of one archive that other addons learn about.
 _PREFIX, LOADING, UNPACKING = ".veil-fetch-", ".loading", ".unpacking"
+
+
+TOPIC = Topic(
+    "downloads", "Finished downloads", "When everything in the list is loaded, or something could not be."
+)
 
 
 class _Stopped(Exception):
@@ -162,6 +168,7 @@ class Runner:
 
     def run(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         self.limit_all()
+        job.told = True
         withdraw = job.on_stop(self._poke)
         finished: list[int] = []
         try:
@@ -182,7 +189,22 @@ class Runner:
             withdraw()
             self._end()
         items = [item for item_id in finished if (item := self._store.find(item_id))]
-        return {"files": len(items), "failed": sum(item.state == "failed" for item in items)}
+        self._say(items)
+        return {"files": len(items), "failed": sum(item.state == FAILED for item in items)}
+
+    def _say(self, items: list[Item]) -> None:
+        """One notification for all of them. The names of files stay inside of Veil."""
+        done, failed = ([item.name for item in items if item.state == state] for state in (DONE, FAILED))
+        if not done and not failed:
+            return
+        parts = [
+            f"{len(names):,} {'download' if len(names) == 1 else 'downloads'} {word}"
+            for names, word in ((done, "finished"), (failed, "did not work")) if names
+        ]  # fmt: skip
+        names = failed or done
+        private = names[0] if len(names) == 1 else f"{names[0]} and {len(names) - 1:,} more"
+        title = "Downloads finished" if not failed else "Some downloads did not work" if done else "Downloads did not work"  # fmt: skip
+        self._context.notify(Note(TOPIC.id, title, f"{', '.join(parts)}.", private=private, key=TOPIC.id))
 
     def _poke(self) -> None:
         with self._changed:

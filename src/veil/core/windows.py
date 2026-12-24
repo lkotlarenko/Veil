@@ -9,6 +9,7 @@ import sys
 if sys.platform == "win32":
     import ctypes
     import subprocess
+    import threading
     import uuid
     from ctypes import wintypes
     from pathlib import Path
@@ -88,6 +89,51 @@ if sys.platform == "win32":
             if handle:
                 _kernel32.TerminateJobObject(handle, 1)
                 _kernel32.CloseHandle(handle)
+
+    _kernel32.CreateWaitableTimerW.restype = wintypes.HANDLE
+    _kernel32.CreateWaitableTimerW.argtypes = (ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR)
+    _kernel32.SetWaitableTimer.argtypes = (
+        wintypes.HANDLE, ctypes.POINTER(ctypes.c_int64), wintypes.LONG, ctypes.c_void_p, ctypes.c_void_p, wintypes.BOOL,
+    )  # fmt: skip
+    _kernel32.CreateEventW.restype = wintypes.HANDLE
+    _kernel32.CreateEventW.argtypes = (ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR)
+    _kernel32.SetEvent.argtypes = (wintypes.HANDLE,)
+    _kernel32.WaitForMultipleObjects.restype = wintypes.DWORD
+    _kernel32.WaitForMultipleObjects.argtypes = (
+        wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE), wintypes.BOOL, wintypes.DWORD,
+    )  # fmt: skip
+    _FOREVER, _WAIT_FAILED = 0xFFFFFFFF, 0xFFFFFFFF
+    _BEFORE_1970 = 11_644_473_600  # Windows counts from the year 1601, in steps of 100 nanoseconds.
+
+    class ClockTimer:
+        """Waits for a time of the clock, see ``core/sleeper.py``. Windows adjusts it if somebody changes the clock."""
+
+        def __init__(self) -> None:
+            self._lock = threading.Lock()
+            self._closed = False
+            self._timer = _kernel32.CreateWaitableTimerW(None, False, None)
+            self._woken = _kernel32.CreateEventW(None, False, False, None)
+            if not self._timer or not self._woken:
+                raise ctypes.WinError(ctypes.get_last_error())
+
+        def until(self, at: float) -> None:
+            due = ctypes.c_int64(int((max(0.0, min(at, 2.0**38)) + _BEFORE_1970) * 10_000_000))
+            if not _kernel32.SetWaitableTimer(self._timer, ctypes.byref(due), 0, None, None, False):
+                raise ctypes.WinError(ctypes.get_last_error())
+            both = (wintypes.HANDLE * 2)(self._timer, self._woken)
+            if _kernel32.WaitForMultipleObjects(2, both, False, _FOREVER) == _WAIT_FAILED:
+                raise ctypes.WinError(ctypes.get_last_error())
+
+        def wake(self) -> None:
+            with self._lock:
+                if not self._closed:
+                    _kernel32.SetEvent(self._woken)
+
+        def close(self) -> None:
+            with self._lock:
+                self._closed = True
+                _kernel32.CloseHandle(self._timer)
+                _kernel32.CloseHandle(self._woken)
 
     def _crypt(function: str, data: bytes, purpose: bytes) -> bytes:
         def blob(value: bytes) -> _Blob:

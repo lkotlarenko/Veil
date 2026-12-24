@@ -92,6 +92,7 @@ class Job:
     file: str = ""
     size: int = 0
     error: str = ""
+    told: bool = False  # Whoever runs the job tells people about its end himself.
     created: float = 0.0
     finished: float | None = None
     expires: float | None = None
@@ -124,6 +125,11 @@ class Job:
     @property
     def stopping(self) -> bool:
         return self._stopping.is_set()
+
+    @property
+    def cancelled(self) -> bool:
+        """Whether somebody stopped it on purpose."""
+        return self._stop == _CANCELLED
 
     def pause(self, seconds: float) -> None:
         """Wait, but end at once if the job has to stop."""
@@ -221,6 +227,8 @@ class JobEngine:
         self._threads: set[threading.Thread] = set()
         self._timer: threading.Timer | None = None
         self._closed = False
+        # Whoever wants to know that a job has run to its end, and for how many seconds. Not for cancelled ones.
+        self.on_end: list[Callable[[Job, float], None]] = []
 
     def register(self, addon: str, handlers: Mapping[str, JobHandler]) -> None:
         for kind, handler in handlers.items():
@@ -398,6 +406,7 @@ class JobEngine:
 
     def _run(self, job: Job) -> None:
         state, error = SUCCEEDED, ""
+        began = time.monotonic()
         timer = threading.Timer(job.handler.timeout, job.stop, (_TIMEOUT,))
         timer.daemon = True
         timer.start()
@@ -442,6 +451,12 @@ class JobEngine:
             with self._lock:
                 self._threads.discard(threading.current_thread())
         self._start_waiting()
+        if job.state in {SUCCEEDED, FAILED} and error != _CLOSING:
+            for tell in self.on_end:
+                try:
+                    tell(job, time.monotonic() - began)
+                except Exception:
+                    log.exception("The end of a job could not be told")
 
     def _finish(self, job: Job, state: str, error: str) -> None:
         if state != SUCCEEDED:

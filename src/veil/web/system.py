@@ -39,6 +39,7 @@ HANDOVER = "page/handover"  # No addon can have this name.
 def get_addons(exchange: Exchange) -> dict[str, Any]:
     addons = exchange.app.addons
     exchange.app.backups.look()  # Every page starts with this question.
+    exchange.app.notifications.look()
     return {
         "version": __version__, "categories": CATEGORIES, "addons": addons.public(), "all": addons.overview(),
         "bar": exchange.app.navigation.public(), "home": exchange.app.home.public(),

@@ -45,6 +45,11 @@ from veil.core.folders import Folders
 from veil.core.home import Home
 from veil.core.jobs import JobEngine
 from veil.core.navigation import Navigation
+from veil.core.notifications import host as host_notes
+from veil.core.notifications import store as notes
+from veil.core.notifications import tasks
+from veil.core.notifications.center import VEIL, Notifications
+from veil.core.notifications.notes import Source
 from veil.core.picker import FolderPicker
 from veil.core.registry import AddonRegistry
 from veil.core.services import registry as services
@@ -248,6 +253,7 @@ class Application:
                 "services": services.MIGRATIONS,
                 "community": community.MIGRATIONS,
                 "backup": backup.MIGRATIONS,
+                "notifications": notes.MIGRATIONS,
                 **AddonRegistry.migrations(addons),
             }  # fmt: skip
             self.database.migrate(steps)
@@ -268,14 +274,23 @@ class Application:
             self.services = services.Services(
                 self.database, self.secrets, ServiceClient(outbound, self._is_veil)
             )
+            self.notifications = Notifications(
+                self.database, self.secrets, self.events, host_notes.for_this_system()
+            )
+            sender = self.notifications.take(
+                Source(
+                    VEIL, "Veil", "house", (backup.TOPIC, tasks.TOPIC), usual=True, page=False, kind="veil"
+                )
+            )
+            self.jobs.on_end.append(tasks.TaskNews(sender, self._place_of))
             contents = Contents(addons, folders.data, folders.files)
             self.backups = backup.Backups(
-                self.database, self.secrets, self.jobs, self.services, self.events, contents, steps, self.swap,
+                self.database, self.secrets, self.jobs, self.services, self.events, contents, steps, self.swap, sender,
             )  # fmt: skip
             self.updates = Updates(versions, outbound, self.jobs, self.changed, keys=keys)
             self.addons = AddonRegistry(
                 addons, self.database, self.secrets, self.jobs, outbound, self.picker, self.binaries,
-                self.events, folders.files, self.services,
+                self.events, folders.files, self.services, self.notifications,
             )  # fmt: skip
             self.navigation = Navigation(self.database, self.addons.known)
             self.home = Home(self.database, self.addons, folders.data, self.jobs.active)
@@ -307,6 +322,12 @@ class Application:
         self._setup_opened = -SETUP_LINK_PAUSE
         self._setup_lock = threading.Lock()
         self.setup_code = SetupCode(self._show_setup_page if open_browser else announce)
+
+    def _place_of(self, worker: str) -> tuple[str, str]:
+        """The name of whoever runs a job, and where its page is."""
+        if addon := self.addons.addons.get(worker):
+            return addon.name, addon.id
+        return ("Backups", "settings/backup") if worker == backup.OWNER else ("Veil", "settings/program")
 
     # --- Web ---
 
@@ -463,12 +484,14 @@ class Application:
         self.updates.look_regularly(bool(self.settings.get("look_for_updates")))
         self.jobs.start()
         self.backups.start()
+        self.notifications.start()
 
     def close(self) -> None:
         self.events.close()
         self.backups.close()
         self.updates.close()
         self.jobs.close()
+        self.notifications.close()
         self.addons.close()
         self.community.close()
         self.database.close()

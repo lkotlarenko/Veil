@@ -7,6 +7,7 @@ import { openDialog } from '../kit/dialog.js';
 import { fill, h, icon } from '../kit/dom.js';
 import { prefs, setPrefs } from '../kit/prefs.js';
 import { jobsButton } from './jobs.js';
+import { notificationsButton } from './notifications.js';
 import { signOf } from './sign.js';
 
 /** @typedef {import('./settings-addons.js').AddonList} AddonList */
@@ -34,9 +35,10 @@ export function createBar({ list, current }) {
   const settings = link('settings', 'Settings', 'settings', 'desktop');
   const small = (/** @type {string} */ label, /** @type {string} */ sign, /** @type {() => void} */ run) => h('button', { type: 'button', class: 'button quiet icon-only', 'aria-label': label, title: label, on: { click: run } }, icon(sign));
   const { demo } = list();
+  const alerts = notificationsButton(!demo);
   const names = small('Show or hide names', 'panel-left', () => setPrefs({ wideRail: !prefs.wideRail }));
   const element = h('nav', { class: 'rail', 'aria-label': 'Main', data: { region: 'nav' } }, home, tools,
-    h('div', { class: 'rail-end' }, demo && h('a', { class: 'nav-item desktop', href: demo.href }, icon('download'), h('span', {}, 'Download')), jobs, more, settings,
+    h('div', { class: 'rail-end' }, demo && h('a', { class: 'nav-item desktop', href: demo.href }, icon('download'), h('span', {}, 'Download')), alerts, jobs, more, settings,
       h('div', { class: 'rail-row desktop' }, names, small('Arrange the bar', 'sliders-horizontal', () => { location.hash = ARRANGE; }))));
 
   const mark = () => {
@@ -56,7 +58,7 @@ export function createBar({ list, current }) {
       element.classList.add('measuring');
       const need = (/** @type {HTMLElement} */ item) => (item.hidden ? 0 : item.getBoundingClientRect().width + AIR);
       const { paddingLeft, paddingRight } = getComputedStyle(element);
-      let left = element.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - need(home) - need(jobs) - need(more);
+      let left = element.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - need(home) - need(alerts) - need(jobs) - need(more);
       const widths = links.map(need);
       element.classList.remove('measuring');
       let full = false;
@@ -71,6 +73,7 @@ export function createBar({ list, current }) {
   const later = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(fit); };
   const watcher = new ResizeObserver(later);
   watcher.observe(element);
+  watcher.observe(alerts);
   watcher.observe(jobs);
   document.addEventListener('veil:prefs', () => { names.hidden = prefs.sidebar !== 'device'; later(); });
   names.hidden = prefs.sidebar !== 'device';

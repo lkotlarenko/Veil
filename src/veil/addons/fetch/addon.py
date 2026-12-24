@@ -19,7 +19,7 @@ from veil.addons.fetch.links import (
     find_links,
     look_at,
 )
-from veil.addons.fetch.runner import Runner, checksum
+from veil.addons.fetch.runner import TOPIC, Runner, checksum
 from veil.addons.fetch.store import (
     DONE,
     FAILED,
@@ -53,6 +53,7 @@ class FetchAddon(Addon):
     migrations = (MIGRATION,)
     # They are about files on this computer, and links may hold something private.
     stays_here: ClassVar[Mapping[str, str]] = {"fetch_packages": "1", "fetch_items": "1"}
+    notifies = (TOPIC,)
 
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)

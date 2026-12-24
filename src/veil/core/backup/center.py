@@ -25,6 +25,8 @@ from veil.core.errors import Problem
 from veil.core.events import EventBus
 from veil.core.filing import has_room
 from veil.core.jobs import UNFINISHED, Job, JobEngine, JobHandler
+from veil.core.notifications.center import Sender
+from veil.core.notifications.notes import Note, Topic
 from veil.core.services.folder import ScopedFolder
 from veil.core.services.registry import Services
 from veil.core.settings import Setting, Settings
@@ -52,6 +54,7 @@ SCHEMA = (
 )
 MAKE, SEND, RESTORE = "make", "send", "restore"
 MAX_PHRASES = 20
+TOPIC = Topic("backups", "Backups that did not work", "When a backup could not be stored at your service. Veil tries again by itself.")  # fmt: skip
 _NOTHING = {"since": 0.0, "last": 0.0, "tried": 0.0, "failures": 0, "problem": ""}
 
 
@@ -60,8 +63,9 @@ class Backups:
 
     def __init__(self, database: Database, store: SecretStore, jobs: JobEngine, services: Services, events: EventBus,
                  contents: Contents, steps: Mapping[str, Sequence[Migration]], swap: Swap,
-                 clock: Callable[[], float] = time.time) -> None:  # fmt: skip
+                 sender: Sender, clock: Callable[[], float] = time.time) -> None:  # fmt: skip
         self._database = database
+        self._sender = sender
         self._secrets = store
         self._jobs = jobs
         self._services = services
@@ -315,6 +319,7 @@ class Backups:
 
     def _send(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         """Store a new backup, and only then delete old ones."""
+        job.told = bool(params.get("automatic"))
         try:
             files, encrypted = self._automatic_files(), bool(self.settings.get("encrypted"))
             phrase = str(self.settings.get("passphrase")) if encrypted else ""
@@ -340,10 +345,11 @@ class Backups:
             # Whoever cancels a backup does not want it again in a few minutes.
             self._failed(
                 str(exc) if isinstance(exc, Problem) else "The backup could not be made.",
-                again=not job.stopping,
-            )
+                again=not job.stopping, tell=job.told and not job.cancelled,
+            )  # fmt: skip
             raise
         self._remember(last=self._clock(), tried=self._clock(), failures=0, problem="")
+        self._sender.withdraw(TOPIC.id)
         self.plan()
         self._changed()
         removed = 0
@@ -353,8 +359,15 @@ class Backups:
             log.debug("Old backups could not be deleted: %s", type(exc).__name__)
         return {"name": name, "size": size, "removed": removed}
 
-    def _failed(self, problem: str, again: bool = True) -> None:
+    def _failed(self, problem: str, again: bool = True, *, tell: bool = True) -> None:
         failures = self._state()["failures"] + 1 if again else len(PAUSES) + 1
+        if tell:
+            # The first time and the last time count. What happens in between only changes the list.
+            text = "Veil tries again soon." if failures <= len(PAUSES) else "Look at it in the settings. Veil tries again at the next regular time."  # fmt: skip
+            self._sender.notify(
+                Note(TOPIC.id, "An automatic backup did not work", text, private=problem, path="settings/backup", key=TOPIC.id,
+                     silent=1 < failures <= len(PAUSES), told=True)
+            )  # fmt: skip
         self._remember(tried=self._clock(), failures=failures, problem=problem[:500])
         self.plan()
         self._changed()

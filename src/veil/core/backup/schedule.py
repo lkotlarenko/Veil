@@ -5,10 +5,11 @@
 from __future__ import annotations
 
 import calendar
-import re
 import threading
 from collections.abc import Callable
 from datetime import datetime, timedelta
+
+from veil.core.times import read_time
 
 OFTEN = {"off": 0, "daily": 1, "three_days": 3, "weekly": 7, "monthly": 30}
 # After a failure. Then Veil waits for the next regular time.
@@ -16,11 +17,10 @@ PAUSES = (15 * 60.0, 3600.0, 4 * 3600.0, 12 * 3600.0)
 SOON = 60.0  # A backup that was missed starts so long after Veil does.
 # A timer does not count the time in which the computer sleeps. So it never waits for longer in one go.
 LONGEST = 6 * 3600.0
-_TIME = re.compile(r"([01]\d|2[0-3]):([0-5]\d)")
 
 
 def is_time(value: str) -> bool:
-    return not value or bool(_TIME.fullmatch(value))
+    return not value or read_time(value) is not None
 
 
 def following(before: float, often: str, at: str) -> float:
@@ -33,8 +33,8 @@ def following(before: float, often: str, at: str) -> float:
         )
     else:
         then = day + timedelta(days=OFTEN[often])
-    if match := _TIME.fullmatch(at):
-        then = then.replace(hour=int(match[1]), minute=int(match[2]), second=0, microsecond=0)
+    if clock := read_time(at):
+        then = then.replace(hour=clock[0], minute=clock[1], second=0, microsecond=0)
         # The first one after somebody chose a time is today, if that is still to come.
     return then.timestamp()
 
