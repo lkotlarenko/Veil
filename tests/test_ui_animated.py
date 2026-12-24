@@ -155,6 +155,47 @@ def test_less_motion_can_be_chosen_while_it_plays(open_page: OpenPage, browser: 
     expect(canvas).to_have_attribute("data-state", "paused")
 
 
+def test_less_motion_counts_before_the_first_frame_is_there(open_page: OpenPage, browser: Browser) -> None:
+    drop(browser, "flag.gif", moving("GIF", flags(), [100] * 5))
+    page = open_page(reduced_motion="no-preference")
+    page.add_init_script(NO_DECODER)
+    held: list[Any] = []
+    page.route("**/api/animated/sheet*", held.append)
+    page.goto(f"http://127.0.0.1:{browser.port}/#/drop")
+    page.reload()
+    page.get_by_role("button", name="flag.gif").first.click()
+    page.wait_for_timeout(1500)
+    assert held
+    page.emulate_media(reduced_motion="reduce")
+    page.wait_for_timeout(200)
+    for route in held:
+        route.continue_()
+    expect(page.locator(".counter")).to_be_visible(timeout=20_000)
+    page.wait_for_timeout(300)
+    expect(page.locator(".viewer canvas")).to_have_attribute("data-state", "paused")
+
+
+def test_a_pause_counts_while_a_frame_is_still_on_its_way(open_page: OpenPage, browser: Browser) -> None:
+    drop(browser, "flag.gif", moving("GIF", flags(40), [60] * 40))
+    page = open_page(reduced_motion="no-preference")
+    page.add_init_script(NO_DECODER)
+    held: list[Any] = []
+    page.route(
+        "**/api/animated/sheet*",
+        lambda route: held.append(route) if "number=1" in route.request.url else route.continue_(),
+    )
+    page.goto(f"http://127.0.0.1:{browser.port}/#/drop")
+    page.reload()
+    canvas = view(page)
+    wait_for(lambda: held and canvas.get_attribute("data-frame") == "23", 20)
+    page.wait_for_timeout(300)  # Now the player waits for the next sheet.
+    page.keyboard.press("Space")
+    expect(canvas).to_have_attribute("data-state", "paused")
+    held[0].continue_()
+    page.wait_for_timeout(1200)
+    assert canvas.get_attribute("data-frame") == "24", held  # It came, and nothing after it.
+
+
 @pytest.mark.parametrize("theme", ["light", "dark"])
 def test_a_small_phone(open_page: OpenPage, browser: Browser, theme: str, tmp_path: Path) -> None:
     drop(browser, "flag.gif", moving("GIF", flags(1200, (24, 16)), [100] * 1200))

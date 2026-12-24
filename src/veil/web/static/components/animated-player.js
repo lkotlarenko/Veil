@@ -247,7 +247,7 @@ export function createAnimatedPlayer({ url, name, ref, motion, ready = () => {},
     if (!drawing) draw((at + by + frames.frames) % frames.frames).then(plan, giveUp);
   };
   const wake = () => { due = 0; plan(); };
-  const wishes = () => { if (keepsStill() && playing) pause(); };
+  const wishes = () => { if (!keepsStill()) return; wanted = false; if (playing) pause(); };
   const watch = new IntersectionObserver(entries => { seen = entries[entries.length - 1].isIntersecting; wake(); });
   const close = () => {
     stop.abort();
@@ -260,6 +260,8 @@ export function createAnimatedPlayer({ url, name, ref, motion, ready = () => {},
   };
 
   const start = async () => {
+    if (stop.signal.aborted) return;
+    document.addEventListener('veil:prefs', wishes);
     try { frames = await fromBrowser(url, motion.type, motion.facts, stop.signal); } catch {
       if (stop.signal.aborted) return;
       if (!ref || !motion.facts) { giveUp(); return; }
@@ -274,7 +276,6 @@ export function createAnimatedPlayer({ url, name, ref, motion, ready = () => {},
     controls.hidden = false;
     watch.observe(canvas);
     document.addEventListener('visibilitychange', wake);
-    document.addEventListener('veil:prefs', wishes);
     show();
     ready();
     if (wanted) play();
