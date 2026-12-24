@@ -10,10 +10,15 @@ import socket
 import subprocess
 import threading
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from veil.app import Application
+from veil.core.binaries import Binaries
+from veil.core.jobs import Job
+from veil.core.subtitles import Cue
+from veil.core.transcription import Transcriber, Transcript
 from veil.security.trusted_keys import TrustedKey
 
 FOLDER = os.environ.get("VEIL_TEST_TOOLS", "")
@@ -96,3 +101,32 @@ class Listener:
 
     def __exit__(self, *_: object) -> None:
         self._socket.close()
+
+
+SAID = (Cue(0, 900, "Buy bread and milk."), Cue(3500, 4000, "Call Ana tomorrow."))
+
+
+def pretend_speech(patch: pytest.MonkeyPatch, segments: tuple[Cue, ...] = SAID) -> None:
+    """Let every sound say the same, as if a model was set up."""
+
+    def write_down(
+        self: Transcriber, job: Job, sound: Path, model: str, language: str, tell: Any
+    ) -> Transcript:
+        for _ in range(4):  # Pages hear of it a few times each second at most.
+            tell(0.37)
+            job.pause(0.3)
+        return Transcript(segments, "en")
+
+    options = {
+        "models": [{"id": "whisper-tiny", "name": "Fast", "help": "Quick, with more mistakes."}, {"id": "whisper-base", "name": "Balanced", "help": "A good middle."}],
+        "languages": [{"id": key, "name": name, "usual": key in {"en", "ja", "pt"}} for key, name in (("en", "English"), ("ja", "Japanese"), ("pt", "Portuguese"), ("de", "German"), ("fr", "French"))],
+    }  # fmt: skip
+    patch.setattr(Transcriber, "options", lambda self: options)
+    patch.setattr(Transcriber, "check", lambda self, model, language: (str(model), str(language)))
+    patch.setattr(Transcriber, "write_down", write_down)
+    public = Binaries.public
+
+    def ready(self: Binaries, needed_by: dict[str, list[str]]) -> list[dict[str, Any]]:
+        return [{**package, "state": "own"} if str(package["id"]).startswith("whisper") else package for package in public(self, needed_by)]  # fmt: skip
+
+    patch.setattr(Binaries, "public", ready)

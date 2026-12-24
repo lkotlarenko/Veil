@@ -7,7 +7,7 @@ from __future__ import annotations
 import io
 import threading
 from collections import Counter, OrderedDict
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -30,6 +30,7 @@ INSIDE = "Edited"
 FRAME_EDGES = (160, 1280)  # For the timeline, and for videos that the browser cannot play.
 KEPT_FRAMES = 200
 FRAMES_AT_ONCE = 2
+WRITTEN = ("srt", "vtt")  # Subtitles next to a finished video.
 STILLS = {"jpg": "JPG", "png": "PNG"}
 MAX_FILM_BODY = 128 * 1024  # 100 parts.
 TRY = "film-try"
@@ -43,9 +44,14 @@ _SOUND_HELP = {
 }
 
 
+# Files with their beginning, end and speed, and the kind of subtitles. See SpeechDesk.subtitles.
+Subtitles = Callable[[Iterable[tuple[InputFile, float, float, float]], str], str]
+
+
 class FilmDesk:
-    def __init__(self, context: AddonContext) -> None:
+    def __init__(self, context: AddonContext, subtitles: Subtitles) -> None:
         self.context = context
+        self._subtitles = subtitles
         self.ffmpeg = Listening(context)
         self._frames: OrderedDict[tuple[str, int, float, int], bytes] = OrderedDict()
         self._turns = threading.BoundedSemaphore(FRAMES_AT_ONCE)
@@ -153,6 +159,9 @@ class FilmDesk:
         folder = call.text("folder", 64)
         check_folder(self.context, folder, sum(guess(plan, film)[1] for plan in plans))
         params = {"film": {key: call.data[key] for key in _WANTED if key in call.data}, "folder": folder}
+        params["subtitles"] = call.text("subtitles", 3)
+        if params["subtitles"] not in ("", *WRITTEN):
+            raise Problem("Choose a kind of subtitles.")
         first = plans[0].sources[0].file.name
         title = f"Editing “{first}”" if len(film.parts) == 1 else f"Editing {len(film.parts)} parts"
         return {"job": self.context.submit("film", params, title=title, total=len(plans)).snapshot()}
@@ -180,9 +189,24 @@ class FilmDesk:
                 job.check()
                 size = made.stat().st_size
                 name = delivery.add(made, f"{name}{made.suffix}")
-                row |= {"name": name, "state": "done", "after": size, "note": SAME if plan.copied else ""}
+                note = self._add_subtitles(delivery, plan, work, name, params.get("subtitles", ""))
+                row |= {"name": name, "state": "done", "after": size,
+                        "note": " ".join(filter(None, (SAME if plan.copied else "", note)))}  # fmt: skip
             rows.append(row)
         return conclude(delivery, rows, INSIDE)
+
+    def _add_subtitles(self, delivery: Delivery, plan: Plan, work: Path, name: str, form: str) -> str:
+        """Put subtitles next to a finished video, with the same name, so that players find them."""
+        if not form:
+            return ""
+        parts = [(one.file, one.part.start, one.part.end, one.part.speed) for one in plan.sources]
+        text = self._subtitles(parts, form)
+        if not text:
+            return "There are no subtitles, because no speech was written down for this video."
+        made = work / f"subtitles.{form}"
+        made.write_text(text, encoding="utf-8", newline="\n")
+        delivery.add(made, f"{Path(name).stem}.{form}")
+        return "The subtitles are next to it."
 
     # --- Hearing the changes of the sound before ---
 

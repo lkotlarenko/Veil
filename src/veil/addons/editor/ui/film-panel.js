@@ -138,6 +138,10 @@ export function filmExport(host, { now, started, changed }) {
   const files = choices(host, { label: 'Make', options: [['one', 'One video'], ['each', 'One file for each part']], choose: key => { together = key === 'one'; changed(); } });
   const size = choices(host, { label: 'Shorter side in pixels', options: SIZES, choose: key => { side = key; changed(); } });
   const fast = host.switchField({ label: 'Quick cut in original quality', help: 'Copies the picture instead of making it anew. Cuts can move a little, because they only fit at certain places.', checked: false, onChange: on => { quick = on; changed(); } });
+  let written = '';
+  const texts = choices(host, { label: 'Subtitles in a file next to the video', options: [['', 'None'], ['srt', 'SRT'], ['vtt', 'VTT']], choose: key => { written = key; texts.set(key); } });
+  texts.set(written);
+  texts.element.hidden = true;
   const folder = host.folderField({ inside: INSIDE });
   // Only the kinds of files without a place for it leave out a field, see core/media/metadata.py.
   const details = createDetails(host, { first: () => now().parts[0]?.ref || '', files: () => [...new Set(now().parts.map(part => part.ref))], fits: name => format !== 'wav' || name !== 'author', remove: true, folder: () => folder.value()?.id || '', started, changed });
@@ -151,7 +155,7 @@ export function filmExport(host, { now, started, changed }) {
   const begin = async () => {
     go.disabled = true;
     try {
-      const { job } = await host.api('films/start', { ...question(), folder: folder.value()?.id || '', ...details.question() });
+      const { job } = await host.api('films/start', { ...question(), subtitles: texts.element.hidden ? '' : written, folder: folder.value()?.id || '', ...details.question() });
       started(job);
     } catch (error) { host.toast(host.explain(error), { problem: true }); } finally { go.disabled = false; }
   };
@@ -196,11 +200,14 @@ export function filmExport(host, { now, started, changed }) {
   const more = fold(host, 'Size and quality', size.element, fast.element);
   const element = h('div', { class: 'stack fill' }, files.element, formats,
     h('div', { class: 'field wide' }, h('span', { class: 'label' }, 'Where the results go'), folder.element),
-    more, details.element, guess, h('div', {}, go),
+    texts.element, more, details.element, guess, h('div', {}, go),
     h('p', { class: 'soft small' }, 'Your original files always stay as they are.'),
     fold(host, 'Save a single picture', kind.element, h('div', {}, still)));
   return {
-    element, load: folder.load, owner: folder.owner, together: () => together, written: details.written, setWritten: details.setWritten,
+    element, load: folder.load, owner: folder.owner, together: () => together,
+    /** Whether speech was written down, so that there can be subtitles. @param {boolean} some */
+    setSpeech: some => { texts.element.hidden = !some; },
+    written: details.written, setWritten: details.setWritten,
     /** @param {{ films: typeof sounds, sounds: typeof sounds }} options */
     setFormats: options => {
       sounds = options.sounds;

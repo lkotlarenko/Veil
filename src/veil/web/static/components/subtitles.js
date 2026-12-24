@@ -48,10 +48,10 @@ const within = (value, low, high) => Math.min(high, Math.max(low, Number.isFinit
 const offsetText = offset => (offset ? `${Math.abs(offset / 1000).toLocaleString(undefined, { minimumFractionDigits: 1 })} s ${offset < 0 ? 'earlier' : 'later'}` : 'As in the file');
 
 /**
- * ``changed`` is called when subtitles were found, chosen or switched.
- * @param {{ changed: () => void }} options
+ * ``changed`` is called when subtitles were found, chosen or switched. ``made`` can have subtitles that are no file yet.
+ * @param {{ changed: () => void, made?: (ref: string) => Promise<Track | null> }} options
  */
-export function createSubtitles({ changed }) {
+export function createSubtitles({ changed, made }) {
   const lines = h('div', { class: 'subtitle-lines' });
   const element = h('div', { class: 'subtitles', hidden: true }, lines);
   /** @type {HTMLVideoElement | null} */
@@ -172,6 +172,14 @@ export function createSubtitles({ changed }) {
 
   return {
     element, isOn, add,
+    /** Show new subtitles for the open video, or a corrected version of them. ``now`` also switches them on. @param {Track} next @param {boolean} now */
+    offer: (next, now) => {
+      if (!ref) return;
+      const same = track?.id === next.id;
+      tracks = [...tracks.filter(item => item.id !== next.id), next];
+      if (now) { setPrefs({ subtitles: true }); offset = 0; }
+      if (now || same) void use(next).then(remember); else changed();
+    },
     /** Whether there is something to show. */
     any: () => tracks.length > 0,
     /** Belong to this video from now on. ``of`` is its reference, if it is one of Veil's files. @param {HTMLVideoElement} next @param {string} [of] */
@@ -192,16 +200,18 @@ export function createSubtitles({ changed }) {
       /** @type {{ id: string, label: string, type: string }[]} */
       let known = [];
       try { known = (await api(`/api/subtitles?${new URLSearchParams({ ref: of })}`)).tracks; } catch { /* The video itself says what is wrong. */ }
+      const own = await made?.(of).catch(() => null) || null;
       if (mine !== run) return;
       const found = known.map(({ id, label, type }) => ({ label, track: /** @type {Track} */ ({ id, name: known.some(other => other.id !== id && other.label === label) ? `${nameOf(label)}, ${type}` : nameOf(label),
         load: async () => (await api(`/api/subtitles/cues?${new URLSearchParams({ ref: of, track: id })}`)).cues }) }));
       tracks = found.map(item => item.track);
       if (typeof before?.file?.ref === 'string') tracks.push(fromFile({ ref: before.file.ref, name: String(before.file.name) }));
+      if (own) tracks.push(own);
       if (!tracks.length) return;
       const again = tracks.find(item => item.id === before?.track);
       if (again && Number.isFinite(before.offset)) offset = within(before.offset, -MAX_OFFSET, MAX_OFFSET);
       // Nothing is loaded while they are switched off.
-      if (prefs.subtitles) await use(again || best(found)); else { track = null; changed(); }
+      if (prefs.subtitles) await use(again || own || best(found)); else { track = null; changed(); }
     },
     /** Let go of the video. */
     close: () => {

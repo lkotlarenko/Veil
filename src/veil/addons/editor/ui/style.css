@@ -139,6 +139,12 @@
   .ed-own > .icon { width: var(--space-4); height: var(--space-4); }
   .ed-looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr)); gap: var(--space-2); }
 
+  .ed-said { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+  .ed-said > li { display: flex; align-items: center; gap: var(--space-1); }
+  .ed-line { display: grid; flex: 1; gap: 0; min-width: 0; min-height: var(--tap); align-content: center; padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-1); background: transparent; color: var(--text); text-align: start; overflow-wrap: anywhere; }
+  .ed-line:hover { background: var(--surface-hover); }
+  .ed-said-place { text-align: center; }
+
   /* All tools are always in view: a picture above a short word. */
   .ed-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(min-content, 1fr); width: 100%; }
   .ed-tabs > button { display: grid; justify-items: center; align-content: center; gap: var(--space-1); min-height: 3.5rem; padding: var(--space-1) calc(var(--space-1) / 2); font-size: var(--text-small); white-space: nowrap; }
@@ -164,6 +170,11 @@
   .ed-panel :is(button, input, summary) { scroll-margin-block: calc(36dvh + var(--space-7)) var(--space-4); }
 
   :is(.ed-film, .ed-sound) .ed-panel :is(button, input, summary) { scroll-margin-block: calc(28dvh + 10rem) var(--space-4); }
+
+  /* Six tools fit next to each other on the smallest phones if “Clean up” gets two lines. */
+  @media (max-width: 22rem) {
+    .ed-tabs > button { align-content: start; padding: var(--space-2) 0 0; line-height: 1.15; white-space: normal; }
+  }
 
   @media (min-width: 36rem) {
     .ed-head:not(.choosing) > h1 { font-size: var(--text-title); }

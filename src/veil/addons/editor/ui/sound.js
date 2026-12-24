@@ -10,6 +10,7 @@ import { MAX_CUTS, PLAIN, silenceLevel, withoutSilence } from './sound-look.js';
 import { cleanSection, soundExport, toneSection } from './sound-panel.js';
 import { createSoundPlayer } from './sound-player.js';
 import { createTrying } from './sound-try.js';
+import { createSpeech } from './speech.js';
 import { createWave } from './wave.js';
 
 /**
@@ -25,7 +26,7 @@ import { createWave } from './wave.js';
 
 const KEPT = 'veil.editor.sound';
 /** @type {[string, string, string][]} */
-const SECTIONS = [['cut', 'Trim', 'scissors'], ['clean', 'Clean up', 'wand-sparkles'], ['tone', 'Sound', 'volume-2'], ['export', 'Export', 'download']];
+const SECTIONS = [['cut', 'Trim', 'scissors'], ['clean', 'Clean up', 'wand-sparkles'], ['tone', 'Sound', 'volume-2'], ['speech', 'Speech', 'captions'], ['export', 'Export', 'download']];
 const STEP = 0.05;
 
 /**
@@ -213,9 +214,13 @@ export function createSound(host, { started, add, lost, named }) {
   });
   const clean = cleanSection(host, { change, silence });
   const tone = toneSection(host, { change });
+  const speech = createSpeech(host, {
+    film: false, shown: () => part()?.ref || '', files: () => [...new Set(parts().map(item => item.ref))], here: () => spot.at, seek, changed: () => {},
+    parts: () => parts().map(({ ref, from, to }) => ({ ref, from, to, speed: look().speed })),
+  });
   const bench = createBench(host, {
-    sections: SECTIONS, first: 'cut', parts: { cut, clean, tone, export: output }, steps: history, below: [trying.element],
-    compared: () => update(), opened: section => { trying.element.classList.toggle('ed-quiet', section === 'cut'); update(); },
+    sections: SECTIONS, first: 'cut', parts: { cut, clean, tone, speech, export: output }, steps: history, below: [trying.element],
+    compared: () => update(), opened: section => { trying.element.classList.toggle('ed-quiet', section === 'cut' || section === 'speech'); update(); },
   });
   const view = h('div', { class: 'ed-view' }, h('div', { class: 'ed-frame-area' }, wave.element, h('div', { class: 'ed-play', role: 'group', 'aria-label': 'Playing' }, play, again, time, wave.wider, wave.closer)), row, player.element);
   const element = h('div', { class: 'ed-work ed-sound', hidden: true }, view, bench.panel);
@@ -237,6 +242,7 @@ export function createSound(host, { started, add, lost, named }) {
     named(names.size > 1 ? `${names.size} sounds` : name(ref));
     cut.update({ parts: list, spot, part: part(), seconds: seconds(), look: look() });
     for (const item of [clean, tone, output]) item.update(history.now());
+    speech.update();
     trying.update(look());
     if (waves.has(ref)) host.fill(wave.status); else void read(ref);
     wave.update({ wave: waves.get(ref), seconds: seconds(), parts: list.filter(item => item.ref === ref), part: part(), position: spot.at });
@@ -320,7 +326,7 @@ export function createSound(host, { started, add, lost, named }) {
       return true;
     },
     pause: () => { player.pause(); trying.stop(); },
-    close: () => { open = false; element.hidden = true; trying.stop(); player.close(); for (const stop of reading.values()) stop(); reading.clear(); },
+    close: () => { open = false; element.hidden = true; trying.stop(); speech.close(); player.close(); for (const stop of reading.values()) stop(); reading.clear(); },
     focus: bench.focus,
   };
 }

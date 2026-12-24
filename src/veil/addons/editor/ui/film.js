@@ -11,6 +11,7 @@ import { choices } from './sections.js';
 import { PLAIN } from './sound-look.js';
 import { cleanSection, toneSection } from './sound-panel.js';
 import { createTrying } from './sound-try.js';
+import { createSpeech } from './speech.js';
 import { createTimeline } from './timeline.js';
 
 /**
@@ -23,7 +24,7 @@ import { createTimeline } from './timeline.js';
 
 const KEPT = 'veil.editor.film';
 /** @type {[string, string, string][]} */
-const SECTIONS = [['cut', 'Trim', 'scissors'], ['shape', 'Crop', 'crop'], ['sound', 'Sound', 'volume-2'], ['clean', 'Clean up', 'wand-sparkles'], ['export', 'Export', 'download']];
+const SECTIONS = [['cut', 'Trim', 'scissors'], ['shape', 'Crop', 'crop'], ['sound', 'Sound', 'volume-2'], ['clean', 'Clean up', 'wand-sparkles'], ['speech', 'Speech', 'captions'], ['export', 'Export', 'download']];
 
 /**
  * ``add`` asks for more videos. ``named`` learns what is being edited.
@@ -111,14 +112,26 @@ export function createFilm(host, { started, add, lost, named }) {
 
   // --- Parts of the page ---
 
-  const subtitles = host.createSubtitles({ changed: () => { captions.setAttribute('aria-pressed', String(subtitles.isOn())); drawSubtitles(); } });
+  const speech = createSpeech(host, {
+    film: true, parts, shown: () => part()?.ref || '', files: () => [...new Set(parts().map(item => item.ref))].filter(ref => source(ref)?.sound !== false), here: () => spot.at,
+    // The same place can be in another part, or in none.
+    seek: at => { const { ref, from, to } = part(); const index = at >= from && at < to ? spot.index : parts().findIndex(item => item.ref === ref && at >= item.from && at < item.to); goTo({ index: index < 0 ? spot.index : index, at }); },
+    changed: made => {
+      const ref = part()?.ref;
+      if (!open || !ref) return;
+      output.setSpeech(speech.any());
+      void speech.track(ref).then(track => { if (track && part()?.ref === ref) subtitles.offer(track, made); }, () => {});
+    },
+  });
+  const subtitles = host.createSubtitles({ made: ref => speech.track(ref), changed: () => { captions.setAttribute('aria-pressed', String(subtitles.isOn())); drawSubtitles(); } });
   /** @type {ReturnType<typeof host.openDialog> | null} */
   let subtitlesOpen = null;
   const drawSubtitles = () => {
     if (!subtitlesOpen) return;
     const items = [...subtitlesOpen.body.querySelectorAll('button, input')];
     const place = items.findIndex(item => item === document.activeElement);
-    host.fill(subtitlesOpen.body, h('p', { class: 'soft small' }, 'Only for watching here. The finished video does not contain them.'), ...subtitles.controls());
+    host.fill(subtitlesOpen.body, h('p', { class: 'soft small' }, 'Only for watching here. The finished video does not contain them.'), ...subtitles.controls(),
+      !speech.any() && source(part()?.ref)?.sound !== false && h('div', {}, button({ label: 'Make them from speech', icon: 'wand-sparkles', onClick: () => { subtitlesOpen?.close(); bench.open('speech'); void speech.begin(); } })));
     if (place >= 0) { const now = [...subtitlesOpen.body.querySelectorAll('button, input')]; /** @type {HTMLElement} */ (now[Math.min(place, now.length - 1)]).focus(); }
   };
   const captions = button({ label: 'Subtitles', icon: 'captions', iconOnly: true, pressed: false, onClick: async () => {
@@ -153,6 +166,7 @@ export function createFilm(host, { started, add, lost, named }) {
       element: h('div', { class: 'stack fill' }, trying.element, cleaning.map(item => item.element)),
       update: state => { for (const item of cleaning) item.update(state); trying.update(state.look); },
     },
+    speech,
     export: output,
   };
   const scope = choices(host, { label: 'Changes count for', options: [['all', 'All parts'], ['one', 'Only this one']], choose: key => { forAll = key === 'all'; update(); } });
@@ -175,7 +189,7 @@ export function createFilm(host, { started, add, lost, named }) {
     // Undo can bring back a list with fewer parts.
     if (!list[spot.index]) spot = cuts.spotAt(list, cuts.totalOf(list));
     if (!open) return;
-    bench.leaveOut('clean', list.every(item => source(item.ref)?.sound === false));
+    for (const id of ['clean', 'speech']) bench.leaveOut(id, list.every(item => source(item.ref)?.sound === false));
     const section = bench.section();
     const names = new Set(list.map(item => item.ref));
     named(names.size > 1 ? `${names.size} videos` : name(list[0].ref));
@@ -261,7 +275,7 @@ export function createFilm(host, { started, add, lost, named }) {
       return true;
     },
     pause: () => { player.pause(); trying.stop(); },
-    close: () => { open = false; element.hidden = true; trying.stop(); player.close(); },
+    close: () => { open = false; element.hidden = true; trying.stop(); speech.close(); player.close(); },
     focus: bench.focus,
   };
 }

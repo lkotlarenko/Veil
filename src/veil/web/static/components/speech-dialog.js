@@ -21,6 +21,7 @@ function last() {
 
 /**
  * ``load`` gets the options from the addon. ``start`` begins the task. If it throws, the dialog stays open and says why.
+ * The promise ends when the dialog is closed and the focus is back.
  * @param {{ title: string, confirm: string, load: () => Promise<SpeechOptions>, start: (choice: { model: string, language: string }) => Promise<unknown> }} options
  */
 export async function askSpeech(options) {
@@ -65,4 +66,5 @@ export async function askSpeech(options) {
     known.models.length > 1 && manyField({ label: 'Model', one: true, chosen: [model], onChange: ([id]) => { model = id; say(); }, options: known.models.map(({ id, name }) => ({ value: id, label: name })) }),
     hint, h('p', { class: 'small' }, h('a', { href: '#/settings/advanced', on: { click: () => dialog.close() } }, 'Set up more models')), problem, h('div', { class: 'dialog-actions' }, go));
   /** @type {HTMLElement | null} */ (dialog.body.querySelector('[data-first]'))?.focus();
+  await dialog.closed;
 }

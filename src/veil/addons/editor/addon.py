@@ -15,6 +15,7 @@ from veil.addons.editor.film_desk import FilmDesk
 from veil.addons.editor.presets import MIGRATIONS, Presets
 from veil.addons.editor.recipe import clean
 from veil.addons.editor.sound_desk import SoundDesk
+from veil.addons.editor.speech_desk import SpeechDesk
 from veil.core.contract import Addon, AddonContext, Call, Reply, Route, StreamReply
 from veil.core.errors import Problem
 from veil.core.inputs import MAX_FILES, InputFile
@@ -35,7 +36,8 @@ class EditorAddon(Addon):
         self.engine = Engine(context.inputs)
         self.presets = Presets(context.database)
         self.tool = FileTool(context, "export", "Editing", "Edited", KINDS, self._make)
-        self.films = FilmDesk(context)
+        self.speech = SpeechDesk(context)
+        self.films = FilmDesk(context, self.speech.subtitles)
         self.sounds = SoundDesk(context)
         self.details = DetailsDesk(context, self.engine, self.sounds.ffmpeg)
 
@@ -52,6 +54,7 @@ class EditorAddon(Addon):
             *self.films.routes,
             *self.sounds.routes,
             *self.details.routes,
+            *self.speech.routes,
         )
 
     @property
@@ -61,6 +64,7 @@ class EditorAddon(Addon):
             **self.films.job_handlers,
             **self.sounds.job_handlers,
             **self.details.job_handlers,
+            **self.speech.job_handlers,
         }
 
     def close(self) -> None:

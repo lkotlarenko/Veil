@@ -15,13 +15,10 @@ import pytest
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad, playwright  # type: ignore[attr-defined]
 from tests.helpers import Browser, finish, wait_for
 from tests.test_notes_sounds import HEADERS, memo
-from tests.tools import needs_tools, use_tools
+from tests.tools import needs_tools, pretend_speech, use_tools
 from veil.addons.notes.addon import NotesAddon
 from veil.app import Application
 from veil.core.binaries import Binaries
-from veil.core.jobs import Job
-from veil.core.subtitles import Cue
-from veil.core.transcription import Transcriber, Transcript
 
 expect = playwright.expect
 DESKTOP: dict[str, Any] = {"viewport": {"width": 1280, "height": 800}}
@@ -65,27 +62,7 @@ def notes(filled: Application, monkeypatch: pytest.MonkeyPatch) -> Application:
     """FFmpeg is real. The model is not: every sound says the same."""
     use_tools(filled)
 
-    def write_down(
-        self: Transcriber, job: Job, sound: Path, model: str, language: str, tell: Any
-    ) -> Transcript:
-        for _ in range(4):  # Pages hear of it a few times each second at most.
-            tell(0.37)
-            job.pause(0.3)
-        return Transcript((Cue(0, 900, "Buy bread and milk."), Cue(3500, 4000, "Call Ana tomorrow.")), "en")
-
-    options = {
-        "models": [{"id": "whisper-tiny", "name": "Fast", "help": "Quick, with more mistakes."}, {"id": "whisper-base", "name": "Balanced", "help": "A good middle."}],
-        "languages": [{"id": key, "name": name, "usual": key in {"en", "ja", "pt"}} for key, name in (("en", "English"), ("ja", "Japanese"), ("pt", "Portuguese"), ("de", "German"), ("fr", "French"))],
-    }  # fmt: skip
-    monkeypatch.setattr(Transcriber, "options", lambda self: options)
-    monkeypatch.setattr(Transcriber, "check", lambda self, model, language: (str(model), str(language)))
-    monkeypatch.setattr(Transcriber, "write_down", write_down)
-    public = Binaries.public
-
-    def ready(self: Binaries, needed_by: dict[str, list[str]]) -> list[dict[str, Any]]:
-        return [{**package, "state": "own"} if str(package["id"]).startswith("whisper") else package for package in public(self, needed_by)]  # fmt: skip
-
-    monkeypatch.setattr(Binaries, "public", ready)
+    pretend_speech(monkeypatch)
     return filled
 
 
