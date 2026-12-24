@@ -171,7 +171,7 @@ def test_files_are_picked_with_the_keyboard(open_page: OpenPage, media: Path, fi
 @pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
 def test_names_fit_with_a_wide_font(open_page: OpenPage, size: dict[str, Any]) -> None:
     """Every system has its own font. This one is among the widest."""
-    page = open_page("#/settings/appearance", **size)
+    page = open_page("#/settings/gamepad", **size)
     page.get_by_role("group", name="On-screen keyboard").get_by_role("button", name="Always").click()
     page.evaluate("document.documentElement.style.setProperty('--font', '\"DejaVu Sans\", Verdana')")
     page.evaluate("location.hash = '#/gallery'")

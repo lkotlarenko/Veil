@@ -136,7 +136,7 @@ export function openKeyboard(field) {
     else if (action === 'prevTab') change(() => moveCursor(field, -1));
     else if (action === 'nextTab') change(() => moveCursor(field, 1));
     else if (action === 'menu') { if (!repeated) submit(); }
-    else if (action === 'back') closeKeyboard(true);
+    else if (action === 'back' || action === 'keyboard') closeKeyboard(true);
     else if (['up', 'down', 'left', 'right'].includes(action)) return moveInside(element, action);
     else return action === 'pan' || action === 'zoomIn' || action === 'zoomOut';
     return true;

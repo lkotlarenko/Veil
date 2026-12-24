@@ -144,10 +144,24 @@ FAKE_PAD = """(() => {
   window.testPad = pad;
 })()"""
 PAD = {
-    "A": 0, "B": 1, "X": 2, "Y": 3, "LB": 4, "RB": 5, "LT": 6, "RT": 7, "START": 9,
+    "A": 0, "B": 1, "X": 2, "Y": 3, "LB": 4, "RB": 5, "LT": 6, "RT": 7, "SELECT": 8, "START": 9, "L3": 10, "R3": 11,
     "UP": 12, "DOWN": 13, "LEFT": 14, "RIGHT": 15,
 }  # fmt: skip
 TWO_FRAMES = "() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))"
+
+STEER = """([x, y]) => new Promise(done => {
+  let tries = 0;
+  const step = () => {
+    const [left, top = 0] = (document.querySelector('.pad-pointer:popover-open')?.style.translate || 'x').split(' ').map(parseFloat);
+    const [dx, dy] = [x - left, y - top]; const far = Math.hypot(dx, dy);
+    tries += 1;
+    if (far < 3 || Number.isNaN(far) || tries > 400) { testPad.axes = [testPad.axes[0], testPad.axes[1], 0, 0]; requestAnimationFrame(() => done(far < 3)); return; }
+    const strength = Math.min(1, 0.4 + far / 400);
+    testPad.axes = [testPad.axes[0], testPad.axes[1], dx / far * strength, dy / far * strength];
+    requestAnimationFrame(step);
+  };
+  step();
+})"""
 
 
 class Pad:
@@ -164,6 +178,24 @@ class Pad:
                     f"() => {{ testPad.buttons[{PAD[name]}] = {{ pressed: {state}, value: {int(state == 'true')} }}; }}"
                 )
                 self.page.evaluate(TWO_FRAMES)
+
+    def hold(self, name: str, *, down: bool = True) -> None:
+        """Press a button and keep it, or let it go."""
+        state = "{ pressed: true, value: 1 }" if down else "{ pressed: false, value: 0 }"
+        self.page.evaluate(f"() => {{ testPad.buttons[{PAD[name]}] = {state}; }}")
+        self.page.evaluate(TWO_FRAMES)
+
+    def stick(self, left: tuple[float, float] = (0, 0), right: tuple[float, float] = (0, 0)) -> None:
+        self.page.evaluate("axes => { testPad.axes = axes; }", [*left, *right])
+        self.page.evaluate(TWO_FRAMES)
+
+    def point_at(self, target: Any, part: tuple[float, float] = (0.5, 0.5)) -> None:
+        """Steer the pointer to something with the right stick, like a person who watches it."""
+        box = target.bounding_box()
+        assert box, "There is nothing to point at."
+        place = [box["x"] + box["width"] * part[0], box["y"] + box["height"] * part[1]]
+        arrived = self.page.evaluate(STEER, place)
+        assert arrived, f"The pointer does not get to {place}."
 
     def focused(self) -> str:
         """Return the name of the focused element."""

@@ -10,7 +10,7 @@ import { focusElement, moveFocus } from './focus.js';
 
 /**
  * @typedef {'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'extra' | 'search'
- *   | 'prevTab' | 'nextTab' | 'menu' | 'zoomIn' | 'zoomOut' | 'pan'} Action
+ *   | 'prevTab' | 'nextTab' | 'menu' | 'keyboard' | 'zoomIn' | 'zoomOut' | 'pan'} Action
  * @typedef {{ action: Action, x: number, y: number, repeated: boolean }} ActionDetail
  */
 
@@ -72,6 +72,27 @@ export function onAction(element, handler) {
   });
 }
 
+/** What a browser does by itself when somebody presses a field, but not for a gamepad. @param {Element} element @returns {boolean} whether it was a field */
+export function openFor(element) {
+  const near = element.closest('button, a[href], label, input, textarea, select');
+  const field = near instanceof HTMLLabelElement ? near.control : near;
+  if (isTextField(field) && !field.disabled) openKeyboard(field);
+  else if (field instanceof HTMLSelectElement && !field.multiple) nextChoice(field, 1);
+  else return false;
+  return true;
+}
+
+/** Open the keyboard for the field that is selected, or for the one that is most likely meant. */
+function keyboardHere() {
+  const scope = currentScope();
+  const active = document.activeElement;
+  const seen = (/** @type {string} */ kind) => [...scope.querySelectorAll(kind)].find(field => isTextField(field) && !field.disabled && field.checkVisibility() && !field.closest('[inert]'));
+  const field = isTextField(active) ? active : seen('[data-search]') || seen('input, textarea');
+  if (!isTextField(field)) return;
+  focusElement(field);
+  openKeyboard(field);
+}
+
 /**
  * @param {Action} action
  * @param {Element} target
@@ -95,9 +116,7 @@ function usual(action, target, y) {
       if (!moveFocus(action) && currentScope() === document.body) page.edge?.(action);
       break;
     case 'confirm':
-      if (isTextField(target)) openKeyboard(target);
-      else if (target instanceof HTMLSelectElement && !target.multiple) nextChoice(target, 1);
-      else if (target instanceof HTMLElement && target !== currentScope()) target.click();
+      if (target !== currentScope() && !openFor(target) && target instanceof HTMLElement) target.click();
       break;
     case 'back':
       if (!dismissTop()) page.back();
@@ -113,6 +132,9 @@ function usual(action, target, y) {
       break;
     case 'menu':
       if (currentScope() === document.body) page.menu();
+      break;
+    case 'keyboard':
+      keyboardHere();
       break;
     case 'zoomIn':
     case 'zoomOut':
@@ -147,7 +169,7 @@ export function setInputKind(kind) {
 }
 
 export function startKeyboardAndPointer() {
-  document.addEventListener('pointerdown', event => setInputKind(event.pointerType === 'mouse' ? 'mouse' : 'touch'), true);
+  document.addEventListener('pointerdown', event => { if (event.isTrusted) setInputKind(event.pointerType === 'mouse' ? 'mouse' : 'touch'); }, true);
   document.addEventListener('keydown', event => {
     if (event.isTrusted && !['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) setInputKind('keyboard');
     if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;

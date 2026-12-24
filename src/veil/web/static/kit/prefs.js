@@ -21,6 +21,8 @@ const DEFAULTS = {
   motion: /** @type {'system' | 'less' | 'full'} */ ('system'),
   strongFocus: false,
   keyboard: /** @type {'auto' | 'always' | 'never'} */ ('auto'),
+  /** What somebody chose about their gamepad. ``input/pad.js`` knows the rest. @type {Partial<import('../input/pad.js').PadSettings> | null} */
+  pad: null,
   wideRail: false,
   blur: false,
   blurLevel: 24,

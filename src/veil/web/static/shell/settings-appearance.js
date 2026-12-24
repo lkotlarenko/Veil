@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
-// How Veil looks and is controlled on this device.
+// How Veil looks on this device.
 
 import { h } from '../kit/dom.js';
 import { choiceField, switchField } from '../kit/form.js';
@@ -29,21 +29,12 @@ function pictures() {
     h('p', { class: 'soft small' }, 'These choices apply only to this device.'));
 }
 
-function controls() {
-  const keys = [['Arrow keys', 'Move'], ['Enter', 'Open or press'], ['Escape', 'Back'], ['/', 'Search'], ['[ and ]', 'Previous or next page'], ['+ and −', 'Scroll or zoom'],
-    ['S, I, B, C, F, M', 'In the viewer: save, details, blur, subtitles, full screen, sound'], ['Space', 'In the viewer: play or pause']];
-  return section('Controls', 'gamepad-2',
-    choiceField({ label: 'On-screen keyboard', options: [['auto', 'With a gamepad'], ['always', 'Always'], ['never', 'Never']], value: prefs.keyboard, onChange: keyboard => setPrefs({ keyboard }) }),
-    h('p', { class: 'soft' }, 'Connect a gamepad and press any button. The bottom of the page then shows what each button does.'),
-    h('details', {}, h('summary', {}, 'Keyboard shortcuts'), h('ul', { class: 'list' }, keys.map(([key, text]) => h('li', {}, h('strong', { class: 'grow' }, key), h('span', { class: 'grow' }, text))))));
-}
-
 /** @param {() => import('./settings-addons.js').AddonList} list @param {(list: import('./settings-addons.js').AddonList) => void} use */
 export function appearancePart(list, use) {
   const themes = themeStudio();
   const bar = barSection(list, use);
   return {
-    element: h('div', { class: 'settings-part' }, themes.element, bar.element, comfort(), pictures(), controls()), stop: themes.stop, show: bar.draw,
+    element: h('div', { class: 'settings-part' }, themes.element, bar.element, comfort(), pictures()), stop: themes.stop, show: bar.draw,
     open: () => { bar.element.scrollIntoView({ block: 'start' }); /** @type {HTMLElement | null} */ (bar.element.querySelector('button'))?.focus({ preventScroll: true }); },
   };
 }

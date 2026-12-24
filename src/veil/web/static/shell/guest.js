@@ -10,6 +10,7 @@ import { setupCard } from '../components/programs.js';
 import { shareFile } from '../components/share-file.js';
 import { onAction, setInputKind } from '../input/actions.js';
 import { focusElement, moveFocus } from '../input/focus.js';
+import { frames } from '../input/pointer.js';
 import { api, VeilError } from '../kit/api.js';
 import { saveFile } from '../kit/clipboard.js';
 import { ask, emptyState, openDialog, toast } from '../kit/dialog.js';
@@ -42,8 +43,8 @@ const opening = {
   clear: () => { try { localStorage.removeItem(OPENING); } catch { /* A private window may refuse. */ } },
 };
 
-const chosenPrefs = () => ({ theme: prefs.theme, look: prefs.look, textSize: prefs.textSize, contrast: prefs.contrast, motion: prefs.motion, strongFocus: prefs.strongFocus, keyboard: prefs.keyboard, blur: prefs.blur, blurLevel: prefs.blurLevel });
-const inputKind = () => ({ kind: document.documentElement.dataset.input, pad: document.documentElement.dataset.pad || 'generic' });
+const chosenPrefs = () => ({ theme: prefs.theme, look: prefs.look, textSize: prefs.textSize, contrast: prefs.contrast, motion: prefs.motion, strongFocus: prefs.strongFocus, keyboard: prefs.keyboard, blur: prefs.blur, blurLevel: prefs.blurLevel, pad: prefs.pad });
+const inputKind = () => ({ kind: document.documentElement.dataset.input, pad: document.documentElement.dataset.pad || 'generic', pointer: document.documentElement.dataset.pointer === 'on' });
 
 /**
  * The frame only exists while somebody looks at it. So the addon does nothing in the background.
@@ -251,6 +252,7 @@ export function guestPage(addon, root, shell) {
     /** @type {Map<string, import('../kit/events.js').Job>} */
     const told = new Map(jobs);
     live = { frame, port: port1, stops: [
+      () => frames.delete(frame),
       () => document.removeEventListener('veil:prefs', sayPrefs), () => document.removeEventListener('veil:input', sayInput),
       onNews(`addon:${addon.id}`, () => mention('changed')), onNews('missed', () => mention('changed')),
       onNews('jobs', () => {
@@ -261,6 +263,7 @@ export function guestPage(addon, root, shell) {
     ] };
     // The buttons of a gamepad only arrive out here.
     onAction(frame, detail => { mention('action', detail); return true; });
+    frames.set(frame, gesture => mention('pointer', gesture));
     frame.addEventListener('focus', () => { if (['keyboard', 'gamepad'].includes(document.documentElement.dataset.input || '')) mention('enter'); });
     frame.src = `/guests/${about.token}/`;
     fill(place, frame);

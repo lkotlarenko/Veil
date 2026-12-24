@@ -917,7 +917,7 @@ def test_veil_can_be_used_with_a_gamepad_alone(chromium: Any, filled: Applicatio
 
 
 def test_the_on_screen_keyboard_can_be_used_by_touch(open_page: OpenPage) -> None:
-    page = open_page("#/settings/appearance", **PHONE)
+    page = open_page("#/settings/gamepad", **PHONE)
     page.get_by_role("group", name="On-screen keyboard").get_by_role("button", name="Always").tap()
     page.get_by_role("link", name="Gallery").first.tap()
     page.get_by_role("searchbox").tap()
@@ -934,10 +934,10 @@ def test_the_on_screen_keyboard_can_be_used_by_touch(open_page: OpenPage) -> Non
 def test_unknown_gamepads_get_a_picture_of_the_button(open_page: OpenPage) -> None:
     page = open_page()
     names = page.evaluate(
-        "async () => { const { padFamily } = await import('/input/gamepad.js');"
-        " return ['Xbox 360 (045e)', 'DualSense Wireless (054c)', 'Some Pad (1234)'].map(padFamily); }"
+        "async () => { const { padFamily } = await import('/input/pad.js');"
+        " return ['Xbox 360 (045e)', 'DualSense Wireless (054c)', 'Pro Controller (057e)', 'Some Pad (1234)'].map(padFamily); }"
     )
-    assert names == ["xbox", "playstation", "generic"]
+    assert names == ["xbox", "playstation", "nintendo", "generic"]
 
 
 def test_a_fault_of_the_program_is_never_shown_as_code(open_page: OpenPage) -> None:

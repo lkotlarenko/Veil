@@ -4,6 +4,7 @@
 
 import { perform, setInputKind, setPageActions, startKeyboardAndPointer } from '../input/actions.js';
 import { focusFirst } from '../input/focus.js';
+import { gesture } from '../input/pointer.js';
 import { startScreenKeyboard } from '../input/keyboard.js';
 import { startPrompts } from '../input/prompts.js';
 import { askThrough, VeilError } from '../kit/api.js';
@@ -33,6 +34,12 @@ function ask(name, given = {}) {
   });
 }
 
+/** @param {{ kind: import('../input/actions.js').InputKind, pad: string, pointer: boolean }} now */
+function showInput({ kind, pad, pointer }) {
+  Object.assign(document.documentElement.dataset, { pad, pointer: pointer ? 'on' : 'off' });
+  setInputKind(kind);
+}
+
 /** What the page around the frame can say. @type {Record<string, (given: any) => unknown>} */
 const HEARD = {
   show: async ({ path }) => { closeAll(); await page?.show(path); },
@@ -40,7 +47,8 @@ const HEARD = {
   jobs: ({ jobs }) => jobs.forEach(noteJob),
   changed: () => tell('changed'),
   prefs: given => setPrefs(given),
-  input: ({ kind, pad }) => { document.documentElement.dataset.pad = pad; setInputKind(kind); },
+  input: given => { showInput(given); document.dispatchEvent(new CustomEvent('veil:input')); },
+  pointer: given => gesture(given),
   action: ({ action, x, y, repeated }) => perform(action, { x, y, repeated }),
   enter: () => { if (document.activeElement === document.body || !document.hasFocus()) focusFirst(); },
 };
@@ -58,13 +66,12 @@ async function hear({ data }) {
   if (data.id) port.postMessage({ done: data.id, problem });
 }
 
-/** @param {{ addon: import('./host.js').GuestInfo, entry: string, has_style: boolean, path: string, prefs: Partial<typeof prefs>, kind: import('../input/actions.js').InputKind, pad: string, jobs: import('../kit/events.js').Job[] }} given */
-async function start({ addon, entry, has_style: hasStyle, path, prefs: chosen, kind, pad, jobs }) {
+/** @param {{ addon: import('./host.js').GuestInfo, entry: string, has_style: boolean, path: string, prefs: Partial<typeof prefs>, kind: import('../input/actions.js').InputKind, pad: string, pointer: boolean, jobs: import('../kit/events.js').Job[] }} given */
+async function start({ addon, entry, has_style: hasStyle, path, prefs: chosen, kind, pad, pointer, jobs }) {
   lockCalls();
   reloadPrefs();
   setPrefs(chosen);
-  document.documentElement.dataset.pad = pad;
-  setInputKind(kind);
+  showInput({ kind, pad, pointer });
   askThrough((address, data) => (address === '/api/jobs/cancel' ? ask('jobs.stop', data) : Promise.reject(new VeilError('Addons cannot ask Veil for this.', ''))));
   startKeyboardAndPointer();
   startScreenKeyboard();

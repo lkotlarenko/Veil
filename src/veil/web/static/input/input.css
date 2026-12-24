@@ -10,6 +10,27 @@
   .glyph-place { width: var(--space-5); height: var(--space-5); fill: none; stroke: var(--stage-soft); }
   .glyph-place .on { fill: var(--stage-text); }
 
+  .pad-frame { display: grid; justify-items: center; }
+  .pad-picture { width: 100%; max-width: 24rem; height: auto; }
+  .pad-picture.off { opacity: 0.55; }
+  .pad-body { fill: var(--surface-sunken); stroke: var(--line-strong); stroke-width: 1.5; }
+  .pad-ring { fill: none; stroke: var(--line-strong); }
+  .pad-zone { fill: none; stroke: var(--text-soft); stroke-dasharray: 2 2; }
+  .pad-zone.on { stroke: var(--accent); }
+  .pad-part { fill: var(--surface-raised); stroke: var(--line-strong); stroke-width: 1.5; }
+  .pad-part.on { fill: var(--accent); stroke: var(--accent); }
+  .pad-text { fill: var(--text); font-size: 16px; font-weight: var(--weight-strong); text-anchor: middle; dominant-baseline: central; }
+  .pad-part.on + .pad-text { fill: var(--on-accent); }
+  .pad-key { display: inline-flex; justify-content: center; min-width: var(--tap); }
+  .pad-key .glyph { border-color: var(--line-strong); }
+  .pad-key .glyph-place { stroke: var(--text-soft); }
+  .pad-key .glyph-place .on { fill: var(--text); }
+
+  .pad-pointer { position: fixed; inset: 0 auto auto 0; width: var(--space-6); height: var(--space-6); margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: var(--accent); pointer-events: none; }
+  .pad-pointer svg { display: block; width: 100%; height: 100%; margin: calc(var(--space-6) / -12) 0 0 calc(var(--space-6) / -6); fill: currentColor; stroke: var(--surface); stroke-width: 1.5; stroke-linejoin: round; filter: drop-shadow(0 0 var(--hairline) var(--text)); }
+  .pad-pointer.over { color: var(--text); }
+  .pad-pointer.held svg { scale: 0.86; transform-origin: 17% 8%; }
+
   .keys { position: fixed; inset: auto 0 0; z-index: 4; display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-2) calc(var(--space-3) + var(--safe-bottom)); border-top: var(--hairline) solid var(--line-strong); background: var(--surface-raised); color: var(--text); box-shadow: var(--shadow); }
   :root[data-input="gamepad"] .keys { padding-bottom: var(--bar); }
   .keys-head { display: grid; width: 100%; max-width: 48rem; }
