@@ -23,6 +23,9 @@
 - Files from outside lose hidden signs in their names that can make a program look like a picture. Until now, only Drop did that.
 - Making a backup takes less time on a slow disk.
 
+### Fixed
+- Bookmarks and the history in Folio, decks and statistics in Cards: a late answer no longer brings back for a moment what was removed or changed.
+
 ### For people who write addons
 - `accepts` can have a text of its own for each kind of file, and `markdown` can begin with a larger heading. There are six new icons.
 
