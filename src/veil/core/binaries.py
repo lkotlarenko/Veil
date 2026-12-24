@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Finds the programs that addons need, and fetches missing ones if the owner wants that.
+"""Finds the programs, libraries and data that addons need, and fetches missing ones if the owner wants that.
 
 A download only counts if its SHA-256 is the one in ``binary_catalog.py``, or for yt-dlp the one in a
-signed manifest, see ``signed_programs.py``. Nothing is unpacked or started before that.
+signed manifest, see ``signed_programs.py``. Nothing is unpacked, loaded or started before that.
 """
 
 from __future__ import annotations
@@ -17,18 +17,22 @@ import re
 import secrets
 import shutil
 import sys
+import sysconfig
 import tarfile
 import threading
 import time
 import zipfile
+import zlib
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import IO, Any
+from urllib.parse import urlsplit
 
 from veil.core.binary_catalog import ANY, PACKAGES, Package, Source
 from veil.core.errors import Problem
 from veil.core.fetch import CHUNK, fetch_exactly
 from veil.core.jobs import DISK_RESERVE, UNFINISHED, Job, JobEngine, JobHandler
+from veil.core.packaged import part_command
 from veil.core.process import ProcessError, find_binary, run
 from veil.core.signed_programs import SignedProgram
 from veil.security.files import private_folder, write_private
@@ -45,12 +49,36 @@ CHECK_TIMEOUT = 60.0  # Virus scanners look at a new program first.
 _MANIFEST = "veil.json"
 _SYSTEMS = {"linux": "linux", "darwin": "macos", "win32": "windows"}
 _MACHINES = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64", "arm64": "arm64"}
+_CORE = Path(__file__).resolve().parent
+_LIBRARY_ENDINGS = {"windows": ".dll", "macos": ".dylib"}
 
 
 def this_computer() -> str:
     """Return the kind of this computer as used in the catalogue."""
     system = _SYSTEMS.get(sys.platform, sys.platform)
     return f"{system}-{_MACHINES.get(platform.machine().lower(), 'other')}"
+
+
+def this_process() -> str:
+    """Return the kind of computer that this Python was made for. Only its libraries can be loaded.
+
+    A computer with ARM can run programs for x64, and Windows then still says that it has ARM.
+    """
+    if sys.platform == "win32":
+        return {"win-amd64": "windows-x64", "win-arm64": "windows-arm64"}.get(
+            sysconfig.get_platform(), "windows-other"
+        )
+    return this_computer()
+
+
+def system_version() -> tuple[int, ...]:
+    """Return the version of macOS, or of glibc on Linux. Empty if it is unknown or does not matter."""
+    if sys.platform == "darwin":
+        return _numbers(platform.mac_ver()[0])
+    if sys.platform == "linux":
+        name, version = platform.libc_ver()
+        return _numbers(version) if name == "glibc" else ()
+    return ()
 
 
 def _anywhere(url: str) -> bool:
@@ -77,6 +105,7 @@ class Binaries:
         packages: Sequence[Package] = PACKAGES,
         computer: str = "",
         keys: Mapping[str, TrustedKey] = TRUSTED_KEYS,
+        system: tuple[int, ...] | None = None,
     ) -> None:
         self._folder = folder
         self._outbound = outbound
@@ -88,8 +117,11 @@ class Binaries:
             if package.signed_updates
         }
         self._computer = computer or this_computer()
+        self._process = computer or this_process()
+        self._system = system_version() if system is None else system
         self._lock = threading.RLock()
         self._versions: dict[tuple[str, int, int], str | None] = {}
+        self._asked: dict[str, list[str]] = {}  # What each unfinished job fetches.
         jobs.register(OWNER, {KIND: JobHandler(run=self._install_all, keep=3600.0, max_bytes=4 * 1024**3)})
 
     # --- Finding ---
@@ -122,6 +154,12 @@ class Binaries:
                 raise Problem(f"{package.name} is missing or damaged. Set it up again in the settings.")
         return paths
 
+    def parts(self, package_id: str) -> list[Package]:
+        """Return the optional parts of a package that are set up now, such as its languages."""
+        return [
+            item for item in self._packages.values() if item.part_of == package_id and self._own_version(item)
+        ]
+
     def _present(self, package_id: str) -> Package:
         """Describe the version that is set up, which can be newer than the one in the catalogue."""
         signed = self._signed.get(package_id)
@@ -132,7 +170,27 @@ class Binaries:
         return signed.newest if signed else self._packages[package_id]
 
     def _sources(self, package: Package) -> tuple[Source, ...]:
-        return package.sources.get(self._computer) or package.sources.get(ANY) or ()
+        computer = self._process if package.library else self._computer
+        return package.sources.get(computer) or package.sources.get(ANY) or ()
+
+    def _unavailable(self, package: Package) -> str:
+        """Say why Veil cannot fetch a package on this computer. Empty if it can."""
+        if package.part_of:
+            return self._unavailable(self._packages[package.part_of])
+        if not self._sources(package):
+            if not package.from_system:
+                return f"There is no copy of {package.name} for this kind of computer."
+            return (
+                f"There is no ready-made copy of {package.name} for this kind of computer."
+                " Install it with the software manager of your system. Veil finds it then."
+            )
+        kind = self._computer.split("-")[0]
+        oldest = package.systems.get(kind, ())
+        if self._system >= oldest:
+            return ""
+        if kind == "macos":
+            return f"{package.name} needs macOS {'.'.join(map(str, oldest))} or newer."
+        return f"{package.name} does not work with the version of Linux on this computer."
 
     def _own_version(self, package: Package) -> str:
         """Return the version of Veil's own copy, or an empty text."""
@@ -149,9 +207,14 @@ class Binaries:
     def _own(self, package: Package, program: str) -> Path | None:
         if not self._own_version(package):
             return None
-        name = f"{program}.exe" if self._computer.startswith("windows") else program
-        path = self._folder / package.id / name
+        path = self._folder / package.id / f"{program}{self._ending(package)}"
         return path if path.is_file() else None
+
+    def _ending(self, package: Package) -> str:
+        kind = self._computer.split("-")[0]
+        if package.library:
+            return _LIBRARY_ENDINGS.get(kind, ".so")
+        return ".exe" if kind == "windows" else ""
 
     def _of_system(self, package: Package) -> dict[str, Path]:
         """Return the programs of the system if they are complete and good enough."""
@@ -199,61 +262,80 @@ class Binaries:
 
     def public(self, needed_by: dict[str, list[str]]) -> list[dict[str, Any]]:
         """Describe all programs. ``needed_by`` has the names of addons for each program."""
-        busy = {
-            package_id: job.id
-            for job in self._jobs.all()
-            if job.addon == OWNER and job.state in UNFINISHED
-            for package_id in job.result.get("programs", ())
-        }
+        busy = {package_id: job.id for job, package_ids in self._unfinished() for package_id in package_ids}
         described = []
         for package in self._packages.values():
             own = self._own_version(package)
             system = None if own else next(iter(self._of_system(package).values()), None)
             newest = self._newest(package.id)
             size = sum(source.size for source in self._sources(newest))
+            unavailable = self._unavailable(newest)
+            whole = self._packages.get(package.part_of, package)
             described.append({
                 "id": package.id, "name": package.name, "purpose": package.purpose, "licence": package.licence,
                 "homepage": package.homepage, "state": "own" if own else "system" if system else "missing",
                 "version": own or (self._version(package, system) if system else "") or "",
-                "newest": newest.version, "size": size, "offered": bool(size),
+                "newest": newest.version, "size": size, "offered": not unavailable,
+                "unavailable": unavailable, "from": self._places(newest), "from_system": package.from_system, "part_of": package.part_of,
+                "parts_name": package.parts_name, "one_part": package.one_part, "suits": list(package.suits),
                 "outdated": bool(own) and _numbers(own) < _numbers(newest.version), "job": busy.get(package.id, ""),
                 "can_look": package.id in self._signed, "previous": self._previous(package.id),
-                "needed_by": sorted({name for program in package.programs for name in needed_by.get(program, ())}),
+                "needed_by": sorted({name for program in whole.programs for name in needed_by.get(program, ())}),
             })  # fmt: skip
         return described
 
+    def _places(self, package: Package) -> list[str]:
+        """Return the names of the websites that a package comes from."""
+        return sorted({urlsplit(source.url).hostname or "" for source in self._sources(package)})
+
     # --- Fetching ---
 
+    def _unfinished(self) -> list[tuple[Job, list[str]]]:
+        """Return the jobs that fetch something or wait, with the ids of their packages."""
+        with self._lock:
+            jobs = {job.id: job for job in self._jobs.all() if job.addon == OWNER and job.state in UNFINISHED}
+            self._asked = {job_id: asked for job_id, asked in self._asked.items() if job_id in jobs}
+            return [(jobs[job_id], asked) for job_id, asked in self._asked.items()]
+
     def install(self, package_ids: object) -> Job:
-        """Fetch programs in the background. Only the owner starts this, with a click."""
+        """Fetch programs in the background. Only the owner starts this, with a click.
+
+        A part brings the package that it belongs to, if that is still missing.
+        """
         if not isinstance(package_ids, list) or not package_ids or len(package_ids) > len(self._packages):
             raise Problem("Unknown program.")
         wanted = list(dict.fromkeys(item for item in package_ids if isinstance(item, str)))
-        packages = [self._newest(item) for item in wanted if item in self._packages]
-        if len(packages) != len(package_ids):
+        if len(wanted) != len(package_ids) or not all(item in self._packages for item in wanted):
             raise Problem("Unknown program.")
-        for package in packages:
-            if not self._sources(package):
-                raise Problem(
-                    f"There is no ready-made copy of {package.name} for this kind of computer."
-                    " Install it with the software manager of your system. Veil finds it then."
-                )
-        names = " and ".join(filter(None, [", ".join(p.name for p in packages[:-1]), packages[-1].name]))
+        for whole in {self._packages[item].part_of: None for item in wanted}:
+            if whole and whole not in wanted and not self._own_version(self._packages[whole]):
+                wanted.insert(0, whole)
+        for item in wanted:
+            if reason := self._unavailable(self._newest(item)):
+                raise Problem(reason)
         with self._lock:
-            for job in self._jobs.all():
-                if job.addon == OWNER and job.state in UNFINISHED:
-                    return job  # A second click changes nothing.
-            return self._jobs.submit(
-                OWNER, KIND, {"programs": wanted}, title=f"Setting up {names}", total=len(packages)
+            running = self._unfinished()
+            busy = {item for _job, asked in running for item in asked}
+            missing = [item for item in wanted if item not in busy]
+            if not missing:  # A second click changes nothing.
+                return next(job for job, asked in running if set(asked) & set(package_ids))
+            names = [self._packages[item].name for item in missing]
+            title = " and ".join(filter(None, [", ".join(names[:-1]), names[-1]]))
+            job = self._jobs.submit(
+                OWNER, KIND, {"programs": missing}, title=f"Setting up {title}", total=len(missing)
             )
+            self._asked[job.id] = missing
+            return job
 
     def remove(self, package_id: str) -> None:
-        """Delete Veil's own copy. Programs of the system are never touched."""
+        """Delete Veil's own copy, together with its parts. Programs of the system are never touched."""
         package = self._packages.get(package_id)
         if package is None:
             raise Problem("Unknown program.")
         self._take_away(package)
         shutil.rmtree(self._before(package_id), ignore_errors=True)
+        for part in self.parts(package_id):
+            self._take_away(part)
 
     # --- Newer versions of yt-dlp, and the way back ---
 
@@ -293,8 +375,13 @@ class Binaries:
         job.result = {"programs": params["programs"]}
         private_folder(self._folder)
         self.clean_up()
-        size = sum(source.size for package in packages for source in self._sources(package))
-        if shutil.disk_usage(self._folder).free < DISK_RESERVE + size * (UNPACKED_FACTOR + 1):
+        # What is not unpacked may still have to be copied to another disk.
+        room = sum(
+            source.size * (UNPACKED_FACTOR + 1 if source.members else 2)
+            for package in packages
+            for source in self._sources(package)
+        )
+        if shutil.disk_usage(self._folder).free < DISK_RESERVE + room:
             raise Problem("There is not enough free disk space.")
         for number, package in enumerate(packages):
             job.progress(done=number, current=package.name)
@@ -320,7 +407,7 @@ class Binaries:
                     archive.unlink()
                 else:
                     shutil.move(archive, new / source.name)
-            if package.version_options:
+            if package.version_options or package.tried_by:
                 self._try_out(job, package, new)
             job.check()
             write_private(new / _MANIFEST, json.dumps({"version": package.version}).encode())
@@ -336,7 +423,7 @@ class Binaries:
         """Copy only the expected files. Paths inside the archive are never used as paths."""
         missing = dict(source.members)
         try:
-            if archive.name.endswith(".zip"):
+            if archive.name.endswith((".zip", ".whl")):
                 with zipfile.ZipFile(archive) as zipped:
                     for member, name in source.members.items():
                         with zipped.open(member) as content:
@@ -349,24 +436,40 @@ class Binaries:
                             _write(job, packed, folder / missing.pop(item.name))
                         if not missing:
                             break
-        except (KeyError, zipfile.BadZipFile, tarfile.TarError, lzma.LZMAError, EOFError) as exc:
+        except (
+            KeyError,
+            zipfile.BadZipFile,
+            tarfile.TarError,
+            lzma.LZMAError,
+            zlib.error,
+            EOFError,
+            RuntimeError,
+        ) as exc:
             raise Problem(f"The download of {package.name} is damaged. Please try again.") from exc
         if missing:
             raise Problem(f"The download of {package.name} is not complete. Please try again.")
 
     def _try_out(self, job: Job, package: Package, folder: Path) -> None:
-        """Start the new programs once, before they replace anything."""
-        ending = ".exe" if self._computer.startswith("windows") else ""
+        """Start the new programs or load the new library once, before they replace anything."""
         for program in package.programs:
-            path = folder / f"{program}{ending}"
-            answer = self._ask(path, package.version_options)
+            path = folder / f"{program}{self._ending(package)}"
+            answer = self._first_words(package, path)
             if not answer:
                 job.pause(1.0)  # A virus scanner may still hold the new file.
-                answer = self._ask(path, package.version_options)
+                answer = self._first_words(package, path)
             if not answer:
                 raise Problem(f"{package.name} does not work on this computer.")
             if "--enable-nonfree" in answer:
                 raise Problem(f"This copy of {package.name} must not be passed on, so Veil does not use it.")
+
+    def _first_words(self, package: Package, path: Path) -> str:
+        """Return what a program, or the helper that loaded a library, says about its version."""
+        if not package.tried_by:
+            return self._ask(path, package.version_options)
+        # -I and -S: no variables, no user packages and no installed ones.
+        helper, *options = part_command(_CORE / package.tried_by, ["-I", "-S"])
+        answer = self._ask(Path(helper), [*options, "--try", str(path)])
+        return answer if re.search(package.version_pattern, answer) else ""
 
     def _take_away(self, package: Package, *, keep: bool = False) -> None:
         folder = self._folder / package.id

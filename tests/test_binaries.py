@@ -7,10 +7,12 @@ from __future__ import annotations
 import hashlib
 import io
 import os
+import platform
 import re
 import shutil
 import stat
 import sys
+import sysconfig
 import tarfile
 import threading
 import zipfile
@@ -28,7 +30,7 @@ from veil.core import binaries as binaries_module
 from veil.core.binaries import Binaries
 from veil.core.binary_catalog import PACKAGES, Package, Source
 from veil.core.errors import Problem
-from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job
+from veil.core.jobs import CANCELLED, DISK_RESERVE, FAILED, SUCCEEDED, Job
 
 SITE = "programs.example"
 posix_only = pytest.mark.skipif(os.name == "nt", reason="the example program is a shell script")
@@ -252,11 +254,196 @@ def test_leftovers_of_a_crash_are_removed(make: Make, tmp_path: Path) -> None:
     assert left(tmp_path) == []
 
 
+# --- Libraries, and parts such as languages ---
+
+
+def file_of(name: str, data: bytes) -> Source:
+    return Source(f"https://{name}.example/{name}.data", len(data), hashlib.sha256(data).hexdigest())
+
+
+def zip_of(files: dict[str, bytes]) -> bytes:
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, content in files.items():
+            archive.writestr(name, content)
+    return data.getvalue()
+
+
+HELPER = """import sys
+data = open(sys.argv[2], "rb").read()
+print("version 3.1" if sys.argv[1] == "--try" and data == b"good" else "no")
+"""
+
+
+class Shelf:
+    """A library that a helper loads, with three parts."""
+
+    def __init__(self, veil: Application, web: FakeWeb, tmp_path: Path, content: bytes = b"good", **changes: Any) -> None:  # fmt: skip
+        self.veil, self.web, self.folder = veil, web, tmp_path / "programs"
+        (tmp_path / "core").mkdir()
+        (tmp_path / "core" / "helper.py").write_text(HELPER)
+        data = zip_of({"demo.libs/libdemo.so": content, "../LICENSE": b"free"})
+        web.pages[SITE] = Answer(body=data)
+        source = Source(f"https://{SITE}/demo.whl", len(data), hashlib.sha256(data).hexdigest(),
+                        {"demo.libs/libdemo.so": "demo.so", "../LICENSE": "LICENSE.txt"})  # fmt: skip
+        whole = package(b"", version_options=(), from_system=False, library=True, tried_by="helper.py",
+                        sources={"linux-x64": (source,)}, parts_name="Words")  # fmt: skip
+        self.packages = [replace(whole, **changes)]
+        for name in ("one", "two", "three"):
+            self.packages.append(replace(whole, id=f"demo-{name}", name=name.title(), programs=(), library=False, tried_by="",
+                                 part_of="demo", parts_name="", sources={"any": (file_of(name, name.encode()),)}))  # fmt: skip
+            web.pages[f"{name}.example"] = Answer(body=name.encode())
+
+    def open(self, computer: str = "linux-x64", system: tuple[int, ...] = (99,)) -> Binaries:
+        return Binaries(self.folder, self.web.client(), self.veil.jobs, self.packages, computer, system=system)  # fmt: skip
+
+    def install(self, binaries: Binaries, *names: str) -> Job:
+        return finish(self.veil.jobs, binaries.install(list(names)).id)
+
+
+@pytest.fixture
+def shelf(veil: Application, web: FakeWeb, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Shelf:
+    monkeypatch.setattr(binaries_module, "_CORE", tmp_path / "core")
+    return Shelf(veil, web, tmp_path)
+
+
+def test_a_part_brings_its_library_and_goes_alone(shelf: Shelf) -> None:
+    binaries = shelf.open()
+    job = shelf.install(binaries, "demo-one", "demo-two")
+    assert (job.state, job.title) == (SUCCEEDED, "Setting up Demo, One and Two")
+    library = binaries.find("demo")
+    assert library is not None and library.read_bytes() == b"good"
+    assert [part.id for part in binaries.parts("demo")] == ["demo-one", "demo-two"]
+    assert [path.read_bytes() for path in binaries.files("demo-two")] == [b"two"]
+    shown = {item["id"]: item for item in binaries.public({"demo": ["Scan"]})}
+    assert shown["demo-one"]["part_of"] == "demo" and shown["demo"]["parts_name"] == "Words"
+    assert shown["demo-one"]["from"] == ["one.example"] and shown["demo-one"]["needed_by"] == ["Scan"]
+    assert [shown[name]["state"] for name in ("demo", "demo-one", "demo-two", "demo-three")] == ["own"] * 3 + ["missing"]  # fmt: skip
+    binaries.remove("demo-one")
+    assert binaries.find("demo") and [part.id for part in binaries.parts("demo")] == ["demo-two"]
+    binaries.remove("demo")
+    assert list(shelf.folder.iterdir()) == []
+
+
+def test_a_changed_part_is_never_used(shelf: Shelf) -> None:
+    binaries = shelf.open()
+    shelf.install(binaries, "demo-one")
+    (path,) = binaries.files("demo-one")
+    for wrong in (b"0ne", b"onee", b""):
+        path.write_bytes(wrong)
+        with pytest.raises(Problem, match="One is missing or damaged"):
+            binaries.files("demo-one")
+
+
+def test_a_wrong_part_does_not_stop_the_ones_before_it(shelf: Shelf) -> None:
+    binaries = shelf.open()
+    shelf.web.pages["two.example"] = Answer(body=b"tvo")
+    job = shelf.install(binaries, "demo-one", "demo-two")
+    assert job.state == FAILED and "Two is not the expected file" in job.error
+    assert [part.id for part in binaries.parts("demo")] == ["demo-one"]
+    assert not list(shelf.folder.glob(".veil-*"))
+
+
+def test_another_click_waits_for_its_turn(shelf: Shelf) -> None:
+    binaries = shelf.open()
+    release = threading.Event()
+
+    def slowly(write: Callable[[bytes], None]) -> None:
+        release.wait(10)
+        write(b"one")
+
+    shelf.web.pages["one.example"] = Answer(headers={"Content-Length": "3"}, chunks=slowly)
+    first = binaries.install(["demo-one"])
+    second = binaries.install(["demo-one", "demo-two"])
+    assert second.id != first.id and second.title == "Setting up Two"
+    assert binaries.install(["demo-two"]).id == second.id  # Both are on their way already.
+    busy = {item["id"]: item["job"] for item in binaries.public({})}
+    assert busy == {"demo": first.id, "demo-one": first.id, "demo-two": second.id, "demo-three": ""}
+    release.set()
+    assert [finish(shelf.veil.jobs, job.id).state for job in (first, second)] == [SUCCEEDED] * 2
+    assert len(binaries.parts("demo")) == 2 and not any(item["job"] for item in binaries.public({}))
+
+
+@pytest.mark.parametrize("content", [b"bad", b""])
+def test_a_library_that_does_not_load_is_refused(veil: Application, web: FakeWeb, tmp_path: Path,
+                                                 monkeypatch: pytest.MonkeyPatch, content: bytes) -> None:  # fmt: skip
+    monkeypatch.setattr(binaries_module, "_CORE", tmp_path / "core")
+    shelf = Shelf(veil, web, tmp_path, content)
+    binaries = shelf.open()
+    job = shelf.install(binaries, "demo")
+    assert (job.state, job.error) == (FAILED, "Demo does not work on this computer.")
+    assert list(shelf.folder.iterdir()) == []
+
+
+def test_nothing_is_offered_that_cannot_work_here(shelf: Shelf, web: FakeWeb) -> None:
+    shelf.packages[0] = replace(shelf.packages[0], systems={"macos": (15,), "linux": (2, 27)}, sources=dict.fromkeys(
+        ("linux-x64", "macos-arm64"), shelf.packages[0].sources["linux-x64"]))  # fmt: skip
+    for computer, system, reason in (
+        ("linux-x64", (2, 27), ""), ("linux-x64", (2, 41), ""), ("macos-arm64", (15, 1), ""),
+        ("linux-x64", (2, 17), "does not work with the version of Linux"), ("linux-x64", (), "version of Linux"),
+        ("macos-arm64", (14, 7, 1), "Demo needs macOS 15 or newer."), ("windows-arm64", (), "There is no copy of Demo"),
+    ):  # fmt: skip
+        binaries = shelf.open(computer, system)
+        shown = binaries.public({})
+        assert all((reason in item["unavailable"]) and item["offered"] == (not reason) for item in shown)
+        if reason:
+            with pytest.raises(Problem, match=reason):
+                binaries.install(["demo-one"])
+    assert web.requests == []
+
+
+def test_a_library_fits_the_python_and_not_the_computer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows with ARM also runs programs for x64."""
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(platform, "machine", lambda: "ARM64")
+    monkeypatch.setattr(sysconfig, "get_platform", lambda: "win-amd64")
+    assert (binaries_module.this_computer(), binaries_module.this_process()) == ("windows-arm64", "windows-x64")  # fmt: skip
+
+
+@pytest.mark.parametrize("kind", ["escape", "bomb", "locked", "missing"])
+def test_a_bad_archive_with_the_right_checksum_stays_harmless(
+    shelf: Shelf, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    """The checksum prevents this already. The unpacking does not rely on it."""
+    files = {"demo.libs/libdemo.so": b"good", "../LICENSE": b"free", "../../../evil": b"x", "/evil": b"x"}
+    if kind == "bomb":
+        monkeypatch.setattr(binaries_module, "MAX_UNPACKED", 1024 * 1024)
+        files["demo.libs/libdemo.so"] = bytes(4 * 1024 * 1024)
+    if kind == "missing":
+        del files["demo.libs/libdemo.so"]
+    data = zip_of(files)
+    if kind == "locked":  # The flag for a password, in both places of the archive.
+        data = data.replace(b"PK\x03\x04\x14\x00\x00", b"PK\x03\x04\x14\x00\x01").replace(b"PK\x01\x02\x14\x03\x14\x00\x00", b"PK\x01\x02\x14\x03\x14\x00\x01")  # fmt: skip
+    old = shelf.packages[0].sources["linux-x64"][0]
+    source = replace(old, size=len(data), sha256=hashlib.sha256(data).hexdigest())
+    shelf.packages[0] = replace(shelf.packages[0], sources={"linux-x64": (source,)})
+    shelf.web.pages[SITE] = Answer(body=data)
+    job = shelf.install(shelf.open(), "demo")
+    expected = {"escape": "", "bomb": "The download is larger than expected.", "locked": "The download of Demo is damaged. Please try again."}  # fmt: skip
+    assert job.error == expected.get(kind, "The download of Demo is damaged. Please try again.")
+    assert not list(tmp_path.rglob("evil")) and not Path("/evil").exists()
+    assert (shelf.folder / "demo").exists() == (kind == "escape")
+
+
+def test_a_large_part_only_needs_room_for_itself(shelf: Shelf, monkeypatch: pytest.MonkeyPatch) -> None:
+    usage = namedtuple("usage", "total used free")
+    monkeypatch.setattr(shelf.veil.jobs, "_check_space", lambda handler: None)
+    binaries = shelf.open()
+    shelf.install(binaries, "demo")
+    big = replace(shelf.packages[1].sources["any"][0], size=200_000_000)
+    binaries._packages["demo-one"] = replace(shelf.packages[1], sources={"any": (big,)})
+    for free, error in ((DISK_RESERVE + 399_000_000, "There is not enough free disk space."),
+                        (DISK_RESERVE + 401_000_000, "One is not the expected file")):  # fmt: skip
+        monkeypatch.setattr(shutil, "disk_usage", lambda path, free=free: usage(10**12, 10**12 - free, free))
+        assert error in shelf.install(binaries, "demo-one").error
+
+
 # --- Page ---
 
 
 @pytest.mark.parametrize(
-    "wanted", [None, [], "ffmpeg", ["unknown"], [["ffmpeg"]], [{}], ["../ffmpeg"], ["ffmpeg"] * 9]
+    "wanted",
+    [None, [], "ffmpeg", ["unknown"], [["ffmpeg"]], [{}], ["../ffmpeg"], ["ffmpeg"] * 2, ["ffmpeg"] * 999],
 )
 def test_only_known_programs_can_be_asked_for(browser: Browser, web: FakeWeb, wanted: Any) -> None:
     assert browser.post("/api/programs/install", {"programs": wanted}).status == 400
@@ -282,19 +469,35 @@ def test_every_download_is_pinned_for_every_kind_of_computer() -> None:
         f"{system}-{machine}" for system in ("linux", "macos", "windows") for machine in ("x64", "arm64")
     }
     for item in PACKAGES:
-        assert set(item.sources) in ({"any"}, kinds)
+        # Nobody makes this library for Windows with ARM. Veil is a program for x64 there, too.
+        assert set(item.sources) in ({"any"}, kinds, *([kinds - {"windows-arm64"}] if item.library else []))
         for sources in item.sources.values():
+            assert len({source.name for source in sources}) == len(sources)
             for source in sources:
                 assert source.url.startswith("https://") and "latest" not in source.url
                 assert re.fullmatch(r"[0-9a-f]{64}", source.sha256) and source.size > 10_000
-                assert not re.search("nonfree|unstable", source.url)
+                assert not re.search("nonfree|unstable|/main/|/master/", source.url)
+                assert all(re.fullmatch(r"[A-Za-z0-9][\w.+-]*", name) for name in source.members.values())
     assert binaries_module.this_computer().split("-")[0] in {"linux", "macos", "windows"} or sys.platform
+
+
+def test_every_part_belongs_to_something() -> None:
+    known = {item.id: item for item in PACKAGES}
+    assert len(known) == len(PACKAGES) and all(re.fullmatch(r"[a-z][a-z-]{1,31}", name) for name in known)
+    for item in PACKAGES:
+        if item.part_of:
+            whole = known[item.part_of]
+            assert whole.parts_name and not whole.part_of and not item.programs and not item.from_system
+            assert set(item.sources) == {"any"} and not any(source.members for source in item.sources["any"])
+        if item.library:
+            assert not item.from_system and (Path(binaries_module.__file__).parent / item.tried_by).is_file()
 
 
 def test_every_program_is_in_the_notices() -> None:
     notices = (Path(__file__).parents[1] / "THIRD_PARTY_NOTICES.md").read_text("utf-8")
     for item in PACKAGES:
-        assert f"{item.name} {item.version}" in notices and item.licence in notices
+        assert (item.homepage if item.part_of else f"{item.name} {item.version}") in notices
+        assert item.licence in notices
 
 
 def test_a_missing_page_is_explained(veil: Application, make: Make, web: FakeWeb) -> None:

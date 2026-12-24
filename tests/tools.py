@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The real FFmpeg, yt-dlp and Deno for tests, see fetch_tools.py."""
+"""The real FFmpeg, yt-dlp, Deno and Tesseract for tests, see fetch_tools.py."""
 
 from __future__ import annotations
 
@@ -18,6 +18,10 @@ from veil.security.trusted_keys import TrustedKey
 
 FOLDER = os.environ.get("VEIL_TEST_TOOLS", "")
 needs_tools = pytest.mark.skipif(not FOLDER, reason="VEIL_TEST_TOOLS does not name a folder with FFmpeg")
+# There is none for every kind of computer.
+needs_tesseract = pytest.mark.skipif(
+    not (Path(FOLDER) / "tesseract" / "veil.json").is_file(), reason="VEIL_TEST_TOOLS has no Tesseract"
+)
 
 
 def use_tools(app: Application) -> None:
