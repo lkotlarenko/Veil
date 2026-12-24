@@ -48,7 +48,7 @@ on a phone, a tablet, a TV or the computer itself.
 
 | Addon | What it does |
 |---|---|
-| **Gallery** | Shows the pictures and videos in your folders, also tens of thousands. Albums, tags, stars and filters. Adds pictures from the web. Reads HEIC photos |
+| **Gallery** | Shows the pictures and videos in your folders, also tens of thousands. Albums, tags, stars and filters, and moving pictures that move. Adds pictures from the web. Reads HEIC photos |
 | **Booru Explorer** | Searches image boards that you add yourself, filters by rating and saves posts into your Gallery. Veil ships with no sites |
 | **Folio** | Reads comics, manga and books: CBZ, PDF and folders with pictures, catalogues, and extensions that you add. Keeps your place on every device. Veil ships with no sites |
 | **Drop** | Passes files of any kind between your devices. Put them in on one, get them on another at once. You choose how much fits, and whether they wait on your computer or in your own cloud storage |
@@ -57,12 +57,12 @@ on a phone, a tablet, a TV or the computer itself.
 | **Kana** | Teaches the Japanese scripts hiragana and katakana: strokes in their order, drawing, memory aids, questions and first words. Makes cards for Cards |
 | **Math** | Rule of three, percentages, units, equations, statistics, money and dates, each step explained. And a calculator with a history |
 | **Compressor** | Makes videos, pictures and sound smaller, also down to a certain size. Says first how small they will get |
-| **Converter** | Changes the format of videos, sound and pictures, for example HEIC photos into JPG |
+| **Converter** | Changes the format of videos, sound and pictures, for example HEIC photos into JPG, or a video into a GIF |
 | **Fetch** | Downloads many files from links: in the background, over several connections, with pauses, checksums and unpacking |
-| **Notes** | Share a text, link, screenshot or photo with every device at once, and keep notes with pictures and lists to tick off |
+| **Notes** | Share a text, link, screenshot or photo with every device at once, and keep notes with pictures, lists to tick off and voice memos, which Veil can write down for you |
 | **Scan** | Photograph letters and receipts with the phone, and get clean, straight pages and PDFs on every device |
 | **PDF** | Join, split, sort and turn pages, make files smaller, take out hidden details, pictures to PDF and back |
-| **Editor** | Pictures: crop, straighten, light and colours, watermark, up to 100 at once. Videos: cut, join, crop, turn, change speed. Sound: cut, join, remove noise and silence, loudness, tags |
+| **Editor** | Pictures: crop, light and colours, hide private places, up to 100 at once. GIFs: frame by frame, also from photos and videos. Videos: cut, join, crop, change speed, subtitles from speech. Sound: cut, join, remove noise and silence. Shows and removes hidden details of all files |
 | **Video Downloader** | Saves videos or their sound from web pages. Off until you switch it on, and never gets around copy protection |
 
 Switch off what you do not need, or add tools by other people. Those are [locked in](SECURITY.md#where-the-walls-are) and only get what

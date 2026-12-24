@@ -101,7 +101,8 @@ function saveTheme(theme, id) {
 /** Programs that only a computer can run. @param {string} id @param {string} name @param {string} purpose @param {string} licence @param {string} homepage @param {string} unavailable */
 const elsewhere = (id, name, purpose, licence, homepage, unavailable) => ({ id, name, purpose, licence, homepage, unavailable, state: 'missing', version: '', newest: '', size: 0, offered: false, from: [],
   from_system: false, outdated: false, can_look: false, previous: '', job: '', needed_by: [], part_of: '', parts_name: '', one_part: false, suits: [] });
-const PROGRAMS = [elsewhere('tesseract', 'Tesseract', 'Reads the text in pictures, on your computer.', 'Apache-2.0', 'https://github.com/tesseract-ocr/tesseract', 'This demo cannot read text. Veil on your computer can.')];
+const PROGRAMS = [elsewhere('ffmpeg', 'FFmpeg', 'Reads and writes sound and videos, on your computer.', 'GPL-3.0-or-later', 'https://ffmpeg.org', 'This demo cannot keep sound. Veil on your computer can.'),
+  elsewhere('tesseract', 'Tesseract', 'Reads the text in pictures, on your computer.', 'Apache-2.0', 'https://github.com/tesseract-ocr/tesseract', 'This demo cannot read text. Veil on your computer can.')];
 
 /** @type {Record<string, (data: any, query: URLSearchParams) => any>} */
 const SHELL = {

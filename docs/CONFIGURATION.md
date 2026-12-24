@@ -122,9 +122,14 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Saving to a Gallery folder | 1000 posts at once, 2 GiB each, 8 GiB together, 2 hours |
 | Compressor and Converter | 100 files and 12 hours for each task. A certain size can be 1 to 4,000 MB. Downloads are kept for 6 hours |
 | Editor | 100 pictures, 100 parts of videos or 500 parts of sounds at once. 12 hours for each export. Videos have up to 60 pictures per second. A sound can be a day long |
+| Pictures in the Editor | 20 hidden places for each. Details with 200 characters, and 2,000 for the description. Up to 200 MB for changing details without a loss |
+| Moving pictures | 200 MB, 5,000 frames, 16.8 megapixels, 16,383 pixels for a side, an hour, and 1.5 billion pixels in all frames together. Working on one ends after an hour, with up to 1.5 GB of memory and 4 GB on the disk |
+| Moving pictures from videos | 60 seconds, 30 pictures per second, 1,920 pixels |
+| Frames for playing on a page | 24 frames and 4 megapixels in one answer, 256 MB in the cache |
+| Speech to text | One sound at a time, 4 hours each and 12 hours of work. Half of the processors, at most 8. Needs 500 to 1,300 MB of free memory, depending on the model, and never takes more than 3 GB. 400,000 characters. The Editor keeps the text of 20 files until Veil ends |
 | Text recognition in Scan | One task at a time, for up to 6 hours. Up to 5 languages at once. 4 minutes, 20,000 words and 400,000 characters for each page. 500 MB of text together with the places of the words. 1,000 cards at once |
 | Fetch | 2,000 files in the list, 500 links at once, 4 TB each. 1 to 6 files at the same time with 1 to 8 connections each. An archive can have 20,000 files and unpack to 200 GB |
-| Notes | 10,000 notes with 400,000 characters each, 100 shared texts. 5,000 pictures, 4 GB together, 60 MB each |
+| Notes | 10,000 notes with 400,000 characters each, 100 shared texts. 5,000 pictures, 4 GB together, 60 MB each, and 30 MB if they move. 2,000 sounds, 4 GB together, 300 MB and 4 hours each, 100 in one note |
 | Text | 2,000,000 characters or 8 MB, and 400,000 for HTML. Patterns are stopped after 2 seconds, everything else after 8. 50 recipes with 20 steps each |
 | Video Downloader | 2 at a time, 8 GB and 6 hours each |
 | Uploads to Veil | 4 GiB each, 200 files and 8 GiB together. They are removed after a day |

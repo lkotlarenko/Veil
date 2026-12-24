@@ -30,6 +30,23 @@ Open the Gallery and choose the folders with your pictures and videos. All optio
 - **From the web:** choose **Add** and paste the address of a picture or video. Veil saves it into your folder, or keeps
   only the link. Please add only what you are allowed to use.
 
+## Moving pictures
+
+Veil plays GIF, animated WebP, APNG and AVIF, wherever you open them. Below the picture are buttons for one frame back, Play or Pause, one frame forward, the speed and
+**Repeat**. If your device or Veil's settings ask for less motion, a picture waits until you press **Play**.
+
+| | Keyboard | Gamepad |
+|---|---|---|
+| Play or pause | Space or Enter | A |
+| One frame back or forward | `,` and `.` | Down, then the buttons |
+
+The Gallery marks moving pictures. Under **Sort and filter**, choose **Moving pictures** to see only those. Point at one, or walk to it, and it moves.
+
+- **Converter** has **Moving pictures become**. GIF works everywhere but has at most 256 colours. WebP is much smaller. APNG keeps every detail. MP4 and WebM are films
+  without sound. JPG, PNG and AVIF keep only the first picture. Videos can become moving pictures, too, up to 60 seconds.
+- **Compressor** makes them smaller, and they still move.
+- **Editor** changes them frame by frame, see [below](#editor-moving-pictures).
+
 ## Subtitles
 
 Open a video and choose **Subtitles**, or press C. Files with the same name next to the video are found by
@@ -61,6 +78,8 @@ before stay where they are.
   is open. **Copy** takes it over. **Pin** keeps it on top. Under **Delete by itself** you choose whether shared texts go after 1 hour or 24 hours.
 - **Pictures:** paste a screenshot with Ctrl+V, drop pictures, or press the button for a picture, in a note or in what you share. On a phone, it also takes a
   photo. Press on a picture to see it large. There you can also copy it, save it, or use it in another tool.
+- **Sound:** the button for sound records a voice memo or adds a file. Listen before you keep it. **Transcribe** writes down what is said, see
+  [Speech to text](#speech-to-text). You choose whether the text goes into the note.
 - **Your notes:** press **New note**. A note saves itself while you write. The buttons above the text make headings, bold words, lists and lists to tick off.
 - While you read, tick off what is done. The other devices see it at once.
 - Folders, tags and the search find a note again. **Save as a file** gives you a copy for other programs, and **Use in another tool** opens the note in Text,
@@ -169,13 +188,74 @@ own files never change. Results wait in the list, and in the Gallery if you chos
 
 - **Compressor:** choose how small, or type a size such as 10 MB. Veil says first about how large the result gets.
 - **Converter:** choose the format, for example JPG for HEIC photos of a phone, or MP3 for the sound of a video.
-- **Editor:** pictures can be cropped, straightened, coloured and marked, up to 100 at once. Videos can be cut, joined, reshaped, turned
-  and made faster or slower. Sounds can be cut and joined, cleaned of noise and long silences, and made evenly loud.
-  - Press on the picture of the sound to choose a place, or drag to choose a part. Then split it, or delete the part.
-  - Under **Clean up**, choose what should go. **Listen with all changes** plays a few seconds as they will be.
-  - **Title and artist** are under **Export**, where you also choose the format.
+- **Editor:** changes pictures, moving pictures, videos and sound.
 
-The tools for videos need the free program FFmpeg. Veil offers to set it up with one click.
+The tools for videos and sound need the free program FFmpeg. Veil offers to set it up with one click.
+
+### Editor: pictures
+
+Crop, straighten, colour and mark up to 100 pictures at once.
+
+- **Adjust** has the main sliders. **Fine adjustments** has more: clarity brings out edges, and structure small details. **Single colours** changes only one range, for example a
+  bluer sky. Vignette and film grain are under **Effects**.
+- **Before and after:** the button with two halves shows both. Drag the line, or move it with the arrow keys or the right stick.
+- **Hide:** press **Hide a place** and drag the box over what nobody should see. **Cover** is the safest choice for passwords, numbers and other texts. Hidden places count for one
+  picture only.
+
+### Editor: moving pictures
+
+Open a GIF, WebP or APNG that moves. Or choose several photos and press **Make them move**. Or open a video, choose a part, and press **Take the frames** under **Export**,
+**Make a moving picture**.
+
+- **Frames** shows all of them in a row. Delete, double or move the one that you see, or press **Choose several frames** first. **Begin here** and **End here** cut off the rest.
+  **Save the frame that is shown** makes a photo of it.
+- **Speed** sets how long frames stay, for all or for the chosen ones, plays them **Backwards** or **Forth and back**, and says how often the picture plays.
+- **Crop**, **Adjust** and **Effects** count for all frames.
+- **Export** makes a GIF, WebP, APNG, MP4 or WebM. Fewer pixels, frames and colours make the file smaller.
+
+| | Keyboard | Gamepad |
+|---|---|---|
+| Play or pause | Space | A on the picture |
+| Frame before or after | `,` and `.` | L2 and R2, or L1 and R1 on the picture |
+| Take back | Ctrl+Z | Y |
+
+### Editor: videos and sound
+
+Videos can be cut, joined, reshaped, turned and made faster or slower. Sounds can be cut and joined, cleaned of noise and long silences, and made evenly loud.
+
+- Press on the picture of the sound to choose a place, or drag to choose a part. Then split it, or delete the part.
+- Under **Clean up**, choose what should go. It works for sounds and for the sound of a whole video. **Listen with all changes** plays a few seconds as they will be.
+- Under **Speech**, Veil writes down what is said. In a video, the text becomes subtitles at once. Press on a line to go there, and correct it if something was misheard. Save
+  the text or the subtitles, or let **Export** put the subtitles next to the finished video. They follow your cuts.
+
+### Details inside of files
+
+Photos, videos and sounds often say where, when and with what they were made. You find this in the Editor under **Export**, **Details inside the file**. **Show everything in the file** lists
+it, with a warning if a place is in it. For pictures and videos, **Remove all details** is on at first. For sounds it is off, because titles belong to music. You can also write a
+title, an artist, a description and more.
+
+**Save with these details only** leaves out all other edits and copies picture and sound without a loss. HEIC, AVIF and BMP pictures have to be saved again for this, and Veil says so.
+
+| Files | What they can hold |
+|---|---|
+| JPG, PNG, WebP, AVIF, HEIC | Title, author, description, copyright, date |
+| GIF | Description |
+| MP4, MKV, WebM, MP3, M4A, FLAC, OGG, Opus | All of that, and artist and album |
+| MOV, WAV | The same, without the author |
+
+## Speech to text
+
+Veil can write down what is said, in **Notes** and in the **Editor**. This happens on your computer, and nothing is sent anywhere. The first time, Veil offers the free program and
+a model for it with one click:
+
+| Model | Size | |
+|---|---|---|
+| Fast | 32 MB | Quick, with more mistakes |
+| Balanced | 60 MB | A good middle |
+| Exact | 190 MB | Fewer mistakes, but takes longest |
+
+Veil finds the language out by itself. Choosing it helps with short recordings. One recording is written down at a time, up to 4 hours long, and you see how far it is. Read the text
+once: names, numbers and quiet voices are often misheard.
 
 ## PDF
 

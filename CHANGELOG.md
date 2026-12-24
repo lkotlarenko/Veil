@@ -12,20 +12,33 @@
   copy files, and take a move back with **Undo**.
 - **Text recognition in Scan:** turn pages into text that you can search and copy, in 23 languages. Everything is read on your computer. Make a PDF that can be searched, open the text in other
   tools, or turn lists of words into cards.
-<!-- MEDIA -->
+- **Moving pictures everywhere:** GIF, animated WebP, APNG and AVIF play in Veil's viewer, with Play and Pause, single frames, five speeds and a frame counter. The Gallery marks
+  them, finds them under **Moving pictures**, and lets them move while you point at them. **Converter** makes GIF, WebP, APNG, MP4 or WebM from them, and moving pictures from videos.
+  **Compressor** makes them smaller, and **Notes** keeps them moving.
+- **Moving pictures in the Editor:** cut, sort, double and time single frames, play backwards or forth and back, crop, colour and mark all frames at once, and save any frame as a photo. Make one from
+  photos or from a part of a video.
+- **More for photos in the Editor:** tint, clarity, structure, vignette, film grain, and single ranges of colours. Compare before and after side by side. **Hide** covers what nobody should see, and the finished file
+  never contains it.
+- **Details inside of files:** the Editor shows what a picture, video or sound says about itself, such as place, camera and names. Change it, or remove everything, without a loss of quality.
+- **Voice memos in Notes:** record on the phone or the computer, listen, and find them on every device. Sound files can be added, too.
+- **Speech to text**, on your computer and in 99 languages: turn a voice memo into text, and make subtitles for a video in the **Editor**, which you can correct line by line.
 
 ### Better
 - **Everything in line:** buttons, fields and signs have the same height and stand on one line, on every page and size of window. The bar of a phone always has places of the same width.
 - **Tidier settings:** nine clear parts with a search of their own, which finds every choice also by other words for it.
 - A search in a folder of the Gallery also finds what is in the folders inside it. **Show this folder** in the details of a file opens its folder.
 - Before Veil downloads a helper program, it says how large it is and which website it comes from. Programs can have parts, such as languages, that you set up and remove one by one.
-<!-- BETTER -->
+- **Clean up** in the Editor works for the sound of videos, too: background noise, rumble, hum, even loudness, tone and fades, in the same export.
+- With a gamepad, up and down stay in the tools of the Editor instead of jumping into the picture.
 
 ### Fixed
 - A file that was moved into a new folder exactly while the Gallery looked for files could be missing until the next look.
 - When Veil moves files, names that differ only in capital letters no longer meet in one folder, because Windows and macOS cannot hold both.
 - In Scan, the names of the pages were squeezed on narrow phones with large text.
-<!-- FIXED -->
+- The sound of a mono video became quieter when the Editor joined parts or made them anew.
+- The Editor refused phone photos that contain a second picture. GIFs could not be chosen from this device.
+- The preview of a moving picture stayed empty if its first frames show nothing.
+- **Back** could close a window that asks you to decide something, such as the one for logging in again.
 
 ### For people who write addons
 - SDK 1.4 adds `shortcuts`, the places of your addon that the search finds, and `short_name` for the bar of a phone. Everything from before works the same way.
@@ -34,7 +47,10 @@
 - **/** used to go to the search field of the open page. Now it opens the search over everything. Press it once more for the field of the page.
 - Messages of a browser only arrive while Veil is open in the background. Phones often stop such pages.
 - Reading text needs macOS 15 or newer on a Mac.
-<!-- KNOW -->
+- Writing down speech needs macOS 13.3 or newer on a Mac, and on Linux a system from about 2022 on. Long recordings take time, and a larger model makes fewer mistakes but takes longer.
+- Phones only allow the microphone if they trust the certificate of Veil. The settings show how that works.
+- What the Editor wrote down is kept until Veil ends. Save the text or the subtitles before.
+- Moving pictures lose comments and colour profiles when they are saved again. AVIF pictures that move can be played and converted, but not written.
 
 ## 1.3.0 — Your own Veil
 

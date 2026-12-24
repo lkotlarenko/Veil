@@ -244,6 +244,29 @@ files are compared with their checksums before each use. `host.setupCard(reason,
 the file and hands out grey pixels. `core/media/text_worker.py` loads the library with `ctypes`, locks itself, and reads the pixels. It exists only while a task runs. What it answers is checked like
 anything that comes from outside.
 
+**Writing down speech.** `core/transcription.py` works the same way for addons that declare `whisper`. FFmpeg turns the sound into plain samples of 16 kHz in the folder of the job.
+`core/media/speech_worker.py` loads whisper.cpp with `ctypes`, checks a few known defaults so that a library with another layout is refused, loads the model and locks itself. Then it gets ten minutes of samples at a
+time. The whole Veil writes down one sound at a time, with half of the processors. `components/speech-dialog.js` asks for model and language.
+
+## Moving pictures
+
+| Part | Task |
+|---|---|
+| `core/media/animated_files.py` | Finds the frames of GIF, WebP, APNG and AVIF without decoding anything, and checks all limits |
+| `core/media/animated_worker.py` | The separate process. Opens one frame at a time and puts it together with what was there before, so memory does not grow with the number of frames |
+| `core/media/animated_painting.py`, `animated_writing.py` | Used by that process: put frames together, write WebP and APNG |
+| `core/media/frame_plan.py` | A result as a list of frames with their times. Contains no pictures |
+| `core/media/animated.py` | What addons use: look, one frame, write, frames of a film |
+| `core/media/playback.py` | Frames for pages, several below each other as one still picture, kept in `cache/frames` |
+| `components/animated-player.js` | The player. Draws on a canvas |
+
+FFmpeg makes films and GIFs with few colours, from a copy that the helper wrote. Its results are read again. A GIF that lost a frame is replaced by one that Veil writes itself.
+
+The player gets its frames from the browser where that is possible, and otherwise from `GET /api/animated` and `GET /api/animated/sheet`. One timer waits for the next frame. There is none while the player is paused,
+hidden or outside of the screen.
+
+A helper can say how far it is: in place of a length it sends `0xFFFFFFFF` and four bytes from 0 to 1000, see `RunningProcess.ask`.
+
 ## Lists
 
 A list has an identity, and a page keeps a cursor into it. The server only sends what
@@ -378,6 +401,7 @@ the time that a computer sleeps. A start and a look at the page also notice a mi
 | `changes.py`, `desk.py` | Rename, move, copy and delete |
 | `links.py` | Files from the web, saved or kept as a link |
 | `places.py`, `explorer.py` | The folders inside of the chosen ones, and going through them |
+| `motion.py` | Which pictures move, and small previews that move |
 
 A job compares the folders with the table `gallery_media` and only writes differences. A
 request makes a list of matching numbers, and the page asks for the hundred files around the
@@ -388,6 +412,9 @@ prepare all of them in a job.
 Tags, stars, albums and saved files are rows with the folder and the place of a file in it. So they survive when a drive
 is away for a while, and `Marks.moved` takes them along when Veil itself moves the file. A link is a row of `gallery_media`
 in folder 0, which is never a folder on the disk. No other addon gets it until it is saved.
+
+Whether a picture moves is looked up for those that are on the screen, or for all in a job when somebody asks for moving pictures. It is a column of the index and reset when the file changes. The grid plays one
+preview at a time, of at most 6 seconds and 480 pixels, and none with less motion.
 
 Width and height are only read when somebody filters by them, in a job, and kept until the file changes. Details of a
 camera come from the separate process for pictures.
@@ -458,9 +485,9 @@ it copies the data before an update, and deletes it together with all data. An u
 
 ## Editor
 
-Pictures, videos and sounds have a page each, `ui/pictures.js`, `ui/film.js` and `ui/sound.js`. `ui/index.js` lets the user choose files and
-opens the right one. Only the open page is part of the document. All three put their parts into the same frame, `ui/bench.js`: the way out and the file on
-the left, undo, redo, before and export on the right, the preview, and up to four sections of controls. `ui/sections.js` hides what is rarely needed.
+Pictures, moving pictures, videos and sounds have a page each, `ui/pictures.js`, `ui/motion.js`, `ui/film.js` and `ui/sound.js`. `ui/index.js` lets the user choose files and
+opens the right one. Only the open page is part of the document. All put their parts into the same frame, `ui/bench.js`: the way out and the file on
+the left, undo, redo, before and export on the right, the preview, and up to six sections of controls. `ui/sections.js` hides what is rarely needed.
 
 ### Pictures
 
@@ -469,14 +496,19 @@ the left, undo, redo, before and export on the right, the preview, and up to fou
 | `recipe.py` | What an edit may contain. Checks everything that comes from a page or the database |
 | `shape.py` | Which part of a picture is used, and how large the result gets |
 | `draw.py`, `fonts.py` | Follow a recipe: turn, straighten, crop, resize, colours, sharpen, watermark |
+| `hues.py`, `effects.py`, `hiding.py` | Single ranges of colours, clarity to film grain strip by strip, and places that nobody should see |
 | `edit_worker.py`, `engine.py` | The separate process that draws, and how Veil talks to it |
 | `presets.py` | Presets of Veil and of the user |
 | `ui/edits.js` | Shared and own edits, undo. Knows nothing about the page |
+| `ui/shown.js`, `ui/split.js`, `ui/box.js` | The newest preview, the line between before and after, and a box with four corners |
 
 A **recipe** is a small piece of JSON with a version. Places and sizes in it are parts of the
 picture, never pixels. The preview and the finished file both come from `render()`, once with a
 small copy and once with the full picture. `tests/test_editor_engine.py` compares the two for
 every kind of change.
+
+Recipes kept version 1 with 1.4.0: new parts are optional, so old presets look exactly as before. The order is hide, turn, straighten, crop, resize, colours, clarity and structure, sharpen, grain, watermark.
+Hidden places are drawn on the original pixels, before anything else.
 
 A batch has one `shared` recipe and an `own` part for each picture that differs. A change for all
 pictures leaves the `own` parts of the others alone. The frame always belongs to one picture.
@@ -487,6 +519,22 @@ for each move of a slider and 1 s for an export as JPG.
 
 The page asks for one preview at a time and only draws the newest one. The original file is
 only read. Location and camera are left out of the result unless the user wants to keep them.
+
+### Moving pictures
+
+| Part | Task |
+|---|---|
+| `motion_desk.py` | The routes and three jobs: export (`motion`), one frame (`frame`), and frames of a video (`reel`) |
+| `motion_worker.py` | The separate process: `render()` for every frame, and everything else as in the core |
+| `ui/frames.js` | Changes the list of steps: cut, sort, double, time, turn around. Knows nothing about the page |
+| `ui/reel.js`, `ui/sheets.js` | The row of frames, of which only those near the screen exist, and their pictures |
+
+An edit is a list of **steps**, each with a source, a frame and a time, together with one recipe as for pictures. Photos are sources with one frame, and a part of a video first becomes an APNG. So nothing is changed until the export.
+
+### Details
+
+`core/media/metadata.py` has the fields and their checks, and the arguments for FFmpeg. `picture_details.py` reads and writes EXIF, XMP and texts in the helper process, and `picture_chunks.py` copies only known
+parts of a JPG, PNG, WebP or GIF without encoding it. `details_desk.py` is the desk for all pages of the Editor.
 
 ### Videos
 
@@ -511,6 +559,9 @@ makes two parts of one, and deleting a part cuts it out.
 
 The browser plays the original for the preview, and CSS shows the crop, turn and speed. If it cannot play the
 format, FFmpeg makes single pictures instead.
+
+`cleaning.py` has the filters for the sound of videos and for sounds, and `hearing.py` the few seconds to listen to. They are measured over the whole joined film. `speech_desk.py` keeps what was said in the memory, with
+the times of the source, so that text and subtitles follow every cut and speed.
 
 ### Sound
 
@@ -587,6 +638,9 @@ loads its state again, so a text is on all devices within a moment.
 number in place of an address, and a table says which notes show which pictures. A picture that nothing shows any more waits for a day, so that taking back a change still
 finds it. Then it is deleted, at the next change or start. Nothing wakes up for that.
 
+`sounds.py` does the same for voice memos and sound files. FFmpeg writes every sound again without details. `attached.py` has what both share: which note shows what, and when something is deleted. Recording happens in the
+browser, and nothing is sent before somebody saves it.
+
 A change of a note names the version it is based on. If another device was faster, the answer is "changed", and the page asks which text to keep.
 The search looks for every word in one column with all texts of a note in small letters. This also finds parts of words and scripts without spaces.
 
@@ -598,6 +652,7 @@ because loading them would tell a server who reads the note.
 | Notes | 10,000 with together 200 million characters |
 | One note | 400,000 characters, 20 tags |
 | Pictures | 5,000 with together 4 GB. Up to 60 MB each, kept with up to 5,000 pixels on the longer side and 30 MB. 500 in one note |
+| Sounds | 2,000 with together 4 GB. Up to 300 MB and 4 hours each. 100 in one note |
 | Shared texts | 100, each up to 100,000 characters. The oldest go first, pinned ones never |
 | Timer for shared texts | One, and only while a text waits to be deleted |
 

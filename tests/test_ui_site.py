@@ -334,6 +334,13 @@ def test_notes_stay_in_the_browser(visit: Open) -> None:
     expect(page.locator(".notes-link")).to_have_count(1)
 
 
+def test_the_demo_says_that_it_keeps_no_sound(visit: Open) -> None:
+    page = visit("#/notes")
+    page.get_by_role("button", name="Sound", exact=True).click()
+    expect(page.get_by_role("dialog").get_by_text("This demo cannot keep sound.")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+
+
 def test_a_scan_works_in_the_demo(visit: Open) -> None:
     from tests.test_ui_scan import snap
 

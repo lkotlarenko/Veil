@@ -25,7 +25,7 @@ the [changelog](../CHANGELOG.md).
 | 1.1 Paper, notes and safety | 1.1.0 | PDF, Notes, Scan, an own order for the bar, Services, Drop in the cloud, backups, an easier way to write addons | Done |
 | 1.2 Pictures, downloads and sound | 1.2.0 | Pictures in Notes, Fetch for downloads, sound in the Editor and a calmer Editor, many more tools in Text | Done |
 | 1.3 Your own Veil | 1.3.0 | Addons by others that can do what built-in ones can, a studio for writing them, layouts for the homepage, a pointer for gamepads | Done |
-| 1.4 Find, hear and read | 1.4.0 | A search over everything, straight rows and ordered settings, notifications, moving pictures everywhere, a stronger Editor, folders in the Gallery, text recognition in Scan, speech to text | In work |
+| 1.4 Find, hear and read | 1.4.0 | A search over everything, straight rows and ordered settings, notifications, moving pictures everywhere, a stronger Editor, folders in the Gallery, text recognition in Scan, speech to text | Done |
 | 1.5 Day by day | 1.5.0 | A logbook for medicine, a calendar, a guide inside Veil, graphs for addons and the computer, tools that rest while nobody needs them, and room for games | Planned |
 
 ## What the principles mean for each milestone
@@ -175,8 +175,8 @@ program Deno rarely ends right after its start. Veil starts it again and notes h
 3. *Notifications.* Off until somebody wants them. The list is the same on all devices. While nothing is planned, there is no clock running.
    Quiet hours and *Do not disturb* are there from the start.
 4. *Moving pictures.* GIF, WebP, APNG and AVIF keep moving in every tool that can keep them so, with limits against pictures that would fill the memory.
-5. *Editor.* Levels, curves, local repairs, text and shapes for pictures, and speed, sound and titles for videos. Still one recipe that never
-   touches the original.
+5. *Editor.* Finer light and single colours, before and after, and hidden places for pictures. Single frames of moving pictures. Clean sound for videos, and
+   details inside of files. Still recipes that never touch the original.
 6. *Folders in the Gallery.* A way through folders inside of folders, still with opaque names and never outside of what the owner chose.
 7. *Text recognition* in Scan, on this computer, for the languages that somebody sets up with one click.
 8. *Speech to text* as a part of the core, for voice memos in Notes and subtitles in the Editor. Nothing that is spoken leaves the computer.

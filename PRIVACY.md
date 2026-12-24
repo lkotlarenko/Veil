@@ -22,11 +22,17 @@ from it. The owner password is only used by your own copy of Veil.
 - Notes and shared texts are kept in the database. What you delete, or what deletes itself, is overwritten there.
 - Pictures in Notes lie in a private folder with random names. The place, the time and the camera are removed. When no note and no shared text shows a
   picture any more, it waits for a day, so that you can take a change back. Then Veil deletes it when Notes changes or when it starts.
+- Voice memos and sounds in Notes lie in such a folder, too, without names, places and pictures inside. A recording stays in your browser until you save it. They go with the note, like pictures.
+- Speech is written down on this computer. The sound for that is deleted right afterwards. The text of a voice memo is kept with it. What the Editor wrote down is only in the memory and gone when Veil ends,
+  unless you save it.
+- Frames for playing moving pictures and their small previews are kept in the cache of Veil. You can delete them at any time.
 - **Fetch** keeps your links, the names of files and how far they are, until you remove them from its list. They are never part of a backup.
 - **Text** keeps your recipes and which tools you pinned. A recipe contains what you typed into its steps, such as words to replace, but never your text.
 - Scan keeps your photos and pages in its own folder. The place, the time and the camera are removed from them. Text is recognised on this computer, and no picture or text leaves it. The
   text stays in the database until you delete its page, and is part of a backup that contains the pages.
-- Presets of the Editor are kept in the database, with the text of their watermark.
+- Presets of the Editor are kept in the database, with the text of their watermark, but never with hidden places.
+- The Editor removes the details inside of pictures and videos unless you switch that off. It cannot remove what is part of the picture or sound itself: the name of the program that made it inside of MP3 and
+  AAC sound, and technical notes inside of HEVC videos whose picture is copied.
 - ZIP files you request are kept in a private folder for up to 6 hours.
 - Files you upload to a tool are kept in a private folder for up to a day.
 - Files in Drop lie in the data folder until you delete them, or for 24 hours or 7 days if you choose
@@ -115,8 +121,8 @@ If you switch on automatic backups, the service that you choose gets a backup ea
 the version of Veil and the time. Without encryption, they can read everything in it, such as your notes, but no passwords or keys. Nothing is sent as long
 as this is off.
 
-If you set up FFmpeg, yt-dlp, Deno or the languages for reading text, Veil downloads it from GitHub, PyPI or
-ffmpeg.martin-riedl.de. That server sees your IP address and which program or language you fetch.
+If you set up FFmpeg, yt-dlp, Deno, the languages for reading text or the models for speech, Veil downloads them from GitHub, PyPI, Hugging Face or
+ffmpeg.martin-riedl.de. That server sees your IP address and which program, language or model you fetch.
 Veil never looks for updates of these programs by itself.
 
 If you look for updates of Veil or yt-dlp, Veil asks GitHub. GitHub sees your IP address, but
