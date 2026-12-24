@@ -1,0 +1,330 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Meds: what to take when, and what was taken. It only repeats what somebody wrote down, and never gives advice."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import replace
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from veil.addons.meds.cabinet import Cabinet, Medicine, number, wall
+from veil.addons.meds.exporting import as_json, as_table
+from veil.addons.meds.log import DUE, LATE, SKIPPED, STATES, TAKEN, Dose, Log
+from veil.addons.meds.numbers import first_day, summary
+from veil.addons.meds.photos import ENDING, Photos
+from veil.addons.meds.plans import Slot
+from veil.addons.meds.schema import MIGRATIONS
+from veil.core.calendar_feeds import DatedItem, Feed
+from veil.core.contract import Addon, AddonContext, Call, FileReply, OwnFiles, Reply, Route
+from veil.core.database import Database
+from veil.core.errors import Problem
+from veil.core.finding import Found, Query, best_first
+from veil.core.glances import Glance
+from veil.core.media.pictures import picture_workers
+from veil.core.notifications.notes import Action, Note, Reminder, Topic
+
+DOSE, SUPPLY = "dose", "supply"
+REFILLS = "refills"
+NEXT = "next"  # The key of the one reminder that is planned. What it says has the key of its time.
+TITLE = "Time for your medicine"
+GRACE = 3600.0  # Whoever answers a reminder later than this took the dose late.
+STALE = 4 * 3600.0  # Veil was off at the time of a reminder. After this, it says what is still open today.
+PAGE_DAYS = 14
+AHEAD = 366  # Days in which a supply is looked at.
+MAX_EXPORT_DAYS = 366 * 5
+FORM_ICONS = {
+    "tablet": "tablets", "capsule": "pill", "liquid": "droplet", "drops": "droplet", "injection": "syringe",
+    "inhaler": "spray-can", "cream": "heart-pulse", "patch": "bandage", "other": "pill",
+}  # fmt: skip
+
+
+class MedsAddon(Addon):
+    migrations = MIGRATIONS
+    own_files = (OwnFiles("photos", "Photos of medicines", folder="photos"),)
+    notifies = (
+        Topic(DOSE, "Time to take something", "At the planned time, with a button to say that you took it. The names of medicines are only shown inside of Veil."),
+        Topic(SUPPLY, "Running low", "When the supply of a medicine falls to the number that you chose for it."),
+    )  # fmt: skip
+    calendar_feeds = (
+        Feed("doses", "Doses", "When to take something, and what you took."),
+        Feed(REFILLS, "Refills", "The day on which a supply will run low, if you keep to your schedule."),
+    )
+
+    def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:
+        super().__init__(context)
+        self._clock = clock
+        self.cabinet = Cabinet(context.database, clock)
+        self.log = Log(context.database, self.cabinet, self._running_low)
+        self._workers = picture_workers(1)
+        self.photos = Photos(context.storage / "photos", self.cabinet, self._workers)
+
+    @classmethod
+    def restored(cls, database: Database, storage: Path) -> None:
+        for row in database.read("SELECT id, photo FROM meds_medicines WHERE photo != ''"):
+            if not (storage / "photos" / f"{row['photo']}{ENDING}").is_file():
+                database.write("UPDATE meds_medicines SET photo = '' WHERE id = ?", row["id"])
+
+    def close(self) -> None:
+        self._workers.close()
+
+    @property
+    def routes(self) -> Sequence[Route]:
+        return (
+            Route("GET", "day", self._day),
+            Route("GET", "medicines", lambda call: {"medicines": [medicine.public() | {"empty": self._empty(medicine)} for medicine in self.cabinet.all()]}),
+            Route("GET", "medicine/{id}", lambda call: {"medicine": self.cabinet.get(_id(call.params)).public(), "today": self._today()}),
+            Route("GET", "history", self._history),
+            Route("GET", "numbers", self._numbers),
+            Route("GET", "export", self._export),
+            Route("GET", "photo/{name}", self._photo),
+            Route("POST", "save", self._changing(self._save)),
+            Route("POST", "archive", self._changing(self._archive)),
+            Route("POST", "delete", self._changing(self._delete)),
+            Route("POST", "refill", self._changing(self._refill)),
+            Route("POST", "photo", self._changing(self._set_photo)),
+            Route("POST", "write", self._changing(self._write)),
+            Route("POST", "undo", self._changing(self._undo)),
+        )  # fmt: skip
+
+    def _changing(self, handler: Callable[[Call], Reply]) -> Callable[[Call], Reply]:
+        """After a change, the pages on other devices show the new state, and the next reminder is the right one."""
+
+        def handle(call: Call) -> Reply:
+            reply = handler(call)
+            self.plan_reminders(self._clock())
+            self.context.tell_pages()
+            return reply
+
+        return handle
+
+    def _today(self) -> str:
+        return self.cabinet.now().date().isoformat()
+
+    # --- Reading ---
+
+    def _day(self, call: Call) -> Reply:
+        day = _day(call.text("day", 10), self.cabinet.now().date())
+        return {**self.log.day(day), "day": day.isoformat(), "today": self._today(), "now": wall(self.cabinet.now()), "any": bool(self.cabinet.active())}  # fmt: skip
+
+    def _chosen(self, call: Call) -> list[Medicine]:
+        medicine = _id(call.data, "medicine")
+        return [self.cabinet.get(medicine)] if medicine else self.cabinet.all()
+
+    def _history(self, call: Call) -> Reply:
+        """The days before and with ``before``, the newest first. Days on which nothing was planned are left out."""
+        today = self.cabinet.now().date()
+        last, medicines = min(_day(call.text("before", 10), today), today), self._chosen(call)
+        begins = min((date.fromtimestamp(medicine.created) for medicine in medicines), default=today)
+        rows = self.context.database.read("SELECT MIN(day) AS day FROM meds_doses")
+        begins = min(begins, date.fromisoformat(rows[0]["day"])) if rows[0]["day"] else begins
+        first = last - timedelta(days=PAGE_DAYS - 1)
+        days: dict[str, list[dict[str, Any]]] = {}
+        for dose in self.log.between(first, last, medicines):
+            day = dose.slot[:10] or wall(datetime.fromtimestamp(dose.at))[:10]
+            days.setdefault(day, []).append(dose.public())
+        return {
+            "days": [{"day": day, "doses": days[day]} for day in sorted(days, reverse=True)],
+            "before": (first - timedelta(days=1)).isoformat() if first > begins else "",
+        }
+
+    def _numbers(self, call: Call) -> Reply:
+        today = self.cabinet.now().date()
+        return {**summary(self.log.between(first_day(today), today, self._chosen(call)), today), "today": today.isoformat()}  # fmt: skip
+
+    def _export(self, call: Call) -> Reply:
+        now = self.cabinet.now()
+        first, last = _day(call.text("first", 10), now.date()), _day(call.text("last", 10), now.date())
+        if not 0 <= (last - first).days <= MAX_EXPORT_DAYS or last > now.date():
+            raise Problem("Choose up to five years, and no days that are still to come.")
+        medicines = self._chosen(call)
+        doses = self.log.between(first, last, medicines)
+        if call.text("form", 10) == "json":
+            return {"name": f"Medicines until {last}.json", "text": as_json(medicines, doses, now)}
+        return {"name": f"Medicines until {last}.csv", "text": as_table(doses)}
+
+    def _photo(self, call: Call) -> Reply:
+        return FileReply(self.photos.path(call.params["name"]), "image/webp", immutable=True)
+
+    # --- Changing ---
+
+    def _save(self, call: Call) -> Reply:
+        medicine = self.cabinet.save(call.data)
+        self._forget_supply(medicine)
+        return {"medicine": medicine.public()}
+
+    def _archive(self, call: Call) -> Reply:
+        self.cabinet.archive(_id(call.data), call.data.get("archived") is True)
+        return {}
+
+    def _delete(self, call: Call) -> Reply:
+        medicine = _id(call.data)
+        self.photos.drop(self.cabinet.remove(medicine))
+        self.context.withdraw_note(f"{SUPPLY}:{medicine}")
+        return {}
+
+    def _refill(self, call: Call) -> Reply:
+        medicine = self.cabinet.refill(_id(call.data), call.data.get("count"))
+        self._forget_supply(medicine)
+        return {"medicine": medicine.public()}
+
+    def _set_photo(self, call: Call) -> Reply:
+        medicine = _id(call.data)
+        if call.data.get("file"):
+            (file, *_) = self.context.inputs.open_all([call.data["file"]], ("image",))
+            self.photos.put(medicine, file.path)
+        else:
+            self.photos.remove(medicine)
+        return {"medicine": self.cabinet.get(medicine).public()}
+
+    def _write(self, call: Call) -> Reply:
+        dose = self.log.write(call.data)
+        self._withdraw(dose.slot)
+        return {"dose": dose.public()}
+
+    def _undo(self, call: Call) -> Reply:
+        self._forget_supply(self.cabinet.get(self.log.undo(_id(call.data))))
+        return {}
+
+    # --- Reminders ---
+
+    def plan_reminders(self, now: float) -> None:
+        """There is only ever one planned reminder, for the next moment at which something is to be taken."""
+        at = self.log.next_reminder(datetime.fromtimestamp(now))
+        if at is None:
+            self.context.cancel_reminder(NEXT)
+        else:
+            self.context.remind(Reminder(DOSE, TITLE, key=NEXT, at=at.timestamp(), path="today"))
+
+    def reminder_due(self, reminder: Reminder) -> Note | None:
+        now = self._clock()
+        self.plan_reminders(now)
+        slot = datetime.fromtimestamp(reminder.at).replace(second=0, microsecond=0)
+        if now - reminder.at > STALE:
+            count = len(self._due())
+            return replace(_note(f"{DOSE}:{self._today()}"), text=f"{count} planned for today {'is' if count == 1 else 'are'} still open.") if count else None  # fmt: skip
+        doses = self.log.open_at(slot)
+        if not doses:
+            return None
+        text = "Planned for now." if len(doses) == 1 else f"{len(doses)} medicines are planned for now."
+        return replace(_note(f"{DOSE}:{wall(slot)}"), text=text, private=", ".join(_described(dose) for dose in doses), actions=(Action(TAKEN, "Taken"), Action(SKIPPED, "Leave out")))  # fmt: skip
+
+    def note_action(self, key: str, action: str) -> None:
+        """The button of a reminder counts for everything that is planned for its time and still open."""
+        kind, _, what = key.partition(":")
+        if kind != DOSE or "T" not in what or action not in STATES:
+            return
+        slot, now = datetime.fromisoformat(what), self.cabinet.now()
+        late = action == TAKEN and (now - slot).total_seconds() > GRACE
+        for dose in self.log.open_at(slot):
+            taken = {"day": now.date().isoformat(), "time": now.strftime("%H:%M")} if action == TAKEN else {}
+            self.log.write({"medicine": dose.medicine.id, "slot": dose.slot, "state": LATE if late else action, **taken})  # fmt: skip
+        self.context.tell_pages()
+
+    def _due(self) -> list[Dose]:
+        """What should have been taken today by now."""
+        today = self.cabinet.now().date()
+        return [dose for dose in self.log.between(today, today, self.cabinet.active()) if dose.state == DUE]
+
+    def _withdraw(self, slot: str) -> None:
+        """Nobody needs a reminder of something that has an entry."""
+        if slot and not self.log.open_at(datetime.fromisoformat(slot)):
+            self.context.withdraw_note(f"{DOSE}:{slot}")
+        if not self._due():
+            self.context.withdraw_note(f"{DOSE}:{self._today()}")
+
+    def _running_low(self, medicine: Medicine) -> None:
+        left = number(medicine.stock or 0)
+        self.context.notify(Note(SUPPLY, "A medicine is running low", "Think of getting more.", private=f"{medicine.title}: {left} left", path=f"medicine/{medicine.id}", key=f"{SUPPLY}:{medicine.id}"))  # fmt: skip
+
+    def _forget_supply(self, medicine: Medicine) -> None:
+        if medicine.stock is None or medicine.stock > medicine.low:
+            self.context.withdraw_note(f"{SUPPLY}:{medicine.id}")
+
+    # --- For other parts of Veil ---
+
+    def _empty(self, medicine: Medicine) -> str:
+        """The day on which the supply falls to the number for reminders, if the schedule is kept."""
+        slot = self._runs_low(medicine)
+        return slot.at.date().isoformat() if slot else ""
+
+    def _runs_low(self, medicine: Medicine) -> Slot | None:
+        if medicine.stock is None or medicine.archived:
+            return None
+        now, left = self.cabinet.now(), medicine.stock
+        for slot in medicine.expected(now, now + timedelta(days=AHEAD)):
+            left -= slot.amount
+            if left <= medicine.low:
+                return slot
+        return None
+
+    def dated_items(self, feed: str, first: date, last: date) -> Sequence[DatedItem]:
+        if feed == REFILLS:
+            found = []
+            for medicine in self.cabinet.active():
+                slot = self._runs_low(medicine)
+                if slot and first <= slot.at.date() <= last:
+                    found.append(DatedItem(f"Refill {medicine.title}", slot.at.date(), text="The supply will run low.", path=f"medicine/{medicine.id}", icon="package"))  # fmt: skip
+            return found
+        words = {TAKEN: "Taken", LATE: "Taken late", SKIPPED: "Left out", "missed": "Missed"}
+        return [
+            DatedItem(
+                dose.medicine.title, date.fromisoformat(at[:10]), at[11:], text=words.get(dose.state, ""), path=f"day/{at[:10]}",
+                icon=FORM_ICONS[dose.medicine.form], done=dose.state in {TAKEN, LATE},
+            )
+            for dose in self.log.between(first, last, self.cabinet.all())
+            if (at := dose.slot or wall(datetime.fromtimestamp(dose.at)))
+        ]  # fmt: skip
+
+    def find_items(self, query: Query) -> Sequence[Found]:
+        found = [
+            Found(medicine.title, f"medicine/{medicine.id}", "Not taken any more" if medicine.archived else medicine.note, FORM_ICONS[medicine.form])
+            for medicine in self.cabinet.all() if query.fits(medicine.name, medicine.note, medicine.dose)
+        ]  # fmt: skip
+        return best_first(found, query)
+
+    def glance(self, name: str) -> Glance | None:
+        """What is to be taken now, or next. The names of medicines stay out of the homepage."""
+        now = self.cabinet.now()
+        medicines = self.cabinet.active()
+        if not medicines:
+            return None
+        planned = [dose for dose in self.log.between(now.date(), now.date(), medicines) if dose.slot]
+        part = sum(dose.done for dose in planned) / len(planned) if planned else None
+        if due := sum(dose.state == DUE for dose in planned):
+            return Glance(f"{due} to take", "Planned for now or earlier today", "today", part)
+        if left := [dose for dose in planned if not dose.done]:
+            return Glance(f"Next at {left[0].slot[11:]}", f"{len(left)} more today", "today", part)
+        return Glance("All done", "Nothing more to take today", "today", part)
+
+
+def _note(key: str) -> Note:
+    return Note(DOSE, TITLE, key=key, path="today")
+
+
+def _described(dose: Dose) -> str:
+    amount = "" if dose.amount == 1 else f"{number(dose.amount)} × "
+    return f"{amount}{dose.medicine.title}"
+
+
+def _id(data: dict[str, Any], name: str = "id") -> int:
+    """Read a number of the database. Anything else cannot exist."""
+    value = data.get(name)
+    if isinstance(value, str) and value.isascii() and value.isdigit() and len(value) < 16:
+        return int(value)
+    return value if type(value) is int and 0 < value < 10**15 else 0
+
+
+def _day(text: str, usual: date) -> date:
+    if not text:
+        return usual
+    try:
+        day = date.fromisoformat(text)
+    except ValueError:
+        raise Problem("There is no such day.", status=404) from None
+    if not 1900 <= day.year <= 2200:
+        raise Problem("There is no such day.", status=404)
+    return day

@@ -26,6 +26,7 @@ from veil.addons.folio.addon import FolioAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.addons.kana.addon import KanaAddon
 from veil.addons.math.addon import MathAddon
+from veil.addons.meds.addon import MedsAddon
 from veil.addons.notes.addon import NotesAddon
 from veil.addons.pdf.addon import PdfAddon
 from veil.addons.scan.addon import ScanAddon
@@ -36,6 +37,7 @@ from veil.core.backup import center as backup
 from veil.core.backup.contents import Contents
 from veil.core.backup.swap import TRYING, Swap
 from veil.core.binaries import Binaries
+from veil.core.calendar_feeds import FeedSource
 from veil.core.community import library as community
 from veil.core.contract import Addon
 from veil.core.database import Database, Migration
@@ -85,6 +87,7 @@ ADDONS: tuple[type[Addon], ...] = (
     FetchAddon,
     NotesAddon,
     ScanAddon,
+    MedsAddon,
     FolioAddon,
     TextAddon,
     CardsAddon,
@@ -292,6 +295,9 @@ class Application:
             self.addons = AddonRegistry(
                 addons, self.database, self.secrets, self.jobs, outbound, self.picker, self.binaries,
                 self.events, folders.files, self.services, self.notifications,
+            )  # fmt: skip
+            self.addons.calendar_feeds.take(
+                FeedSource(VEIL, "Veil", "house", (backup.FEED,), self.backups.dated_items, page=False, kind="veil")
             )  # fmt: skip
             self.navigation = Navigation(self.database, self.addons.known)
             self.home = Home(self.database, self.addons, folders.data, self.jobs.active)

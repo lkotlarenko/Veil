@@ -102,6 +102,35 @@
   .stepper { display: flex; gap: var(--space-1); }
   .stepper > .input { flex: 1 1 0; min-width: 0; }
 
+  /* Choosing a day or a time. */
+  .when-field { justify-content: flex-start; width: 100%; max-width: 22rem; text-align: start; }
+  .when-month { text-align: center; }
+  .when-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1) 0; justify-items: stretch; text-align: center; }
+  .when-hours { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-1); }
+  .when-day { display: grid; place-items: center; min-width: 0; min-height: var(--tap); padding: 0; border: var(--hairline) solid transparent; border-radius: var(--radius-1); background: transparent; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .when-hours > .when-day { background: var(--surface-sunken); }
+  .when-day.soft { color: var(--text-soft); }
+  .when-day:hover { background: var(--surface-hover); }
+  .when-day[aria-current="date"] { border-color: var(--line-strong); font-weight: var(--weight-strong); }
+  .when-day[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+
+  /* The colours that people give to their own things. */
+  .tag-red { --tint: var(--tag-red); }
+  .tag-orange { --tint: var(--tag-orange); }
+  .tag-yellow { --tint: var(--tag-yellow); }
+  .tag-green { --tint: var(--tag-green); }
+  .tag-teal { --tint: var(--tag-teal); }
+  .tag-blue { --tint: var(--tag-blue); }
+  .tag-purple { --tint: var(--tag-purple); }
+  .tag-pink { --tint: var(--tag-pink); }
+  .tag-gray { --tint: var(--tag-gray); }
+  .colour-tags { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+  .colour-tag { display: grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: calc(var(--space-1) * 1.5) solid var(--surface-raised); border-radius: var(--radius-round); background: var(--tint); color: var(--surface-raised); }
+  .colour-tag > .icon { visibility: hidden; }
+  .colour-tag[aria-pressed="true"] { outline: calc(var(--hairline) * 2) solid var(--tint); outline-offset: calc(var(--hairline) * -2); }
+  .colour-tag[aria-pressed="true"] > .icon { visibility: visible; }
+  .dot { display: inline-block; flex: none; width: var(--space-3); height: var(--space-3); border-radius: var(--radius-round); background: var(--tint, var(--line-strong)); }
+
   /* The colours of Windows and others for people who need them. They replace every background, so the state needs its own. */
   @media (forced-colors: active) {
     [role="switch"], [role="switch"]::before, input:is([type="checkbox"], [type="radio"])::before, input:is([type="checkbox"], [type="radio"])::after { forced-color-adjust: none; }
@@ -114,6 +143,8 @@
     input[type="checkbox"]:not([role="switch"]):is(:checked, :indeterminate)::after { border-color: HighlightText; }
     input[type="radio"]:checked::after { background: HighlightText; }
     input[type="range"] { --filled: Highlight; --empty: ButtonText; forced-color-adjust: none; }
+    .colour-tag, .dot { forced-color-adjust: none; }
+    .when-day[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
     progress { border: var(--hairline) solid ButtonText; }
     ::-webkit-progress-value { forced-color-adjust: none; background: Highlight; }
     ::-moz-progress-bar { forced-color-adjust: none; background: Highlight; }

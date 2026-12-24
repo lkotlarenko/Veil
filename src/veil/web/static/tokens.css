@@ -25,6 +25,16 @@
     --good: #1c6635;
     --warn: #7a4b00;
     --info: #1d5a96;
+    /* Colours that people give to their own things. A name always stands next to them. */
+    --tag-red: #b3362b;
+    --tag-orange: #a85400;
+    --tag-yellow: #856800;
+    --tag-green: #2b7743;
+    --tag-teal: #0c7a70;
+    --tag-blue: #2866ab;
+    --tag-purple: #7549b3;
+    --tag-pink: #b02f7b;
+    --tag-gray: #5f6d6a;
     --focus: #0a6157;
     --focus-gap: #ffffff;
     --shadow: 0 1px 2px rgb(16 32 29 / 8%), 0 8px 24px rgb(16 32 29 / 8%);
@@ -114,6 +124,15 @@
     --good: #83d69d;
     --warn: #f0c06a;
     --info: #8ec3f5;
+    --tag-red: #ff9084;
+    --tag-orange: #f5a663;
+    --tag-yellow: #e3c552;
+    --tag-green: #82d198;
+    --tag-teal: #5fcfc0;
+    --tag-blue: #8ebef2;
+    --tag-purple: #c2a6f2;
+    --tag-pink: #f294c6;
+    --tag-gray: #a5b3af;
     --focus: #97e4d6;
     --focus-gap: #06100e;
     --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 35%);

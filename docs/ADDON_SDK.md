@@ -148,7 +148,7 @@ Change something, pack it again and install the file again. The same version may
 | `license` | yes | Up to 60 characters, best an [SPDX name](https://spdx.org/licenses/) |
 | `description` | yes | One calm sentence, up to 200 characters |
 | `homepage` | no | An address that begins with `https://`, such as the one of the source |
-| `category` | yes | The group on the homepage: `browse`, `devices`, `words`, `media-tools` or `more` |
+| `category` | yes | The group on the homepage: `browse`, `devices`, `life` (since Veil 1.5.0), `words`, `media-tools` or `more` |
 | `icon` | yes | The name of an icon from [Lucide](https://lucide.dev/icons) that Veil contains, see [`icons.js`](../src/veil/web/static/kit/icons.js). An unknown name shows a plain one |
 | `permissions` | no | See [Services and permissions](#services-and-permissions). What is missing here is refused |
 | `entry_frontend` | no | The page. It has to lie in a folder of its own. Usually `ui/index.js` |

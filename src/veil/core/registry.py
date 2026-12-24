@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from veil.core.binaries import Binaries
+from veil.core.calendar_feeds import CalendarFeeds, FeedSource
 from veil.core.contract import SWITCHES, Addon, AddonContext, ContractError
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
@@ -49,6 +50,7 @@ class AddonRegistry:
         self.inputs = InputFiles(jobs.folder.parent / "uploads")
         self.inputs.find_result = self._find_result
         self.learning = Learning()
+        self.calendar_feeds = CalendarFeeds()
         self.transcriber = Transcriber(binaries)
         # Called after an addon appeared or disappeared, and before the old one ends.
         self.on_change: Callable[[], None] = lambda: None
@@ -62,7 +64,7 @@ class AddonRegistry:
             database, secrets, SWITCHES, [Setting(addon.id, "switch", addon.name, default=True) for addon in addons]
         )  # fmt: skip
         self._make: Callable[[type[Addon]], AddonContext] = lambda addon: AddonContext(
-            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications, self.transcriber
+            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications, self.transcriber, self.calendar_feeds
         )  # fmt: skip
         for addon in addons:
             if self._switches.get(addon.id):
@@ -124,6 +126,10 @@ class AddonRegistry:
             self.inputs.take(addon.id, addon.name, instance)
         if addon.keeps_cards:
             self.learning.take(addon.id, addon.name, instance)
+        if addon.calendar_feeds:
+            self.calendar_feeds.take(
+                FeedSource(addon.id, addon.name, addon.icon, addon.calendar_feeds, instance.dated_items)
+            )
         if addon.notifies:
             self._notifications.take(
                 Source(addon.id, addon.name, addon.icon, addon.notifies, due=instance.reminder_due, act=instance.note_action,
@@ -145,6 +151,7 @@ class AddonRegistry:
         self.inputs.arrange(list(self.addons))
         self.learning.arrange(list(self.addons))
         self.shared.arrange(list(self.addons))
+        self.calendar_feeds.arrange(list(self.addons))
         self._notifications.arrange(list(self.addons))
 
     def switch(self, addon_id: str, enabled: bool) -> None:

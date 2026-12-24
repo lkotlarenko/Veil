@@ -114,6 +114,13 @@ const FIXED = {
   light: { danger: '#a3261d', good: '#1c6635', warn: '#7a4b00', info: '#1d5a96', shadow: '0 1px 2px rgb(16 32 29 / 8%), 0 8px 24px rgb(16 32 29 / 8%)', veil: 'rgb(16 28 26 / 55%)' },
   dark: { danger: '#ff9d92', good: '#83d69d', warn: '#f0c06a', info: '#8ec3f5', shadow: '0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 35%)', veil: 'rgb(0 0 0 / 65%)' },
 };
+/** Colours for people's own things, such as a calendar. @type {{ light: Record<string, string>, dark: Record<string, string> }} */
+const TAGS = {
+  light: { red: '#b3362b', orange: '#a85400', yellow: '#856800', green: '#2b7743', teal: '#0c7a70', blue: '#2866ab', purple: '#7549b3', pink: '#b02f7b', gray: '#5f6d6a' },
+  dark: { red: '#ff9084', orange: '#f5a663', yellow: '#e3c552', green: '#82d198', teal: '#5fcfc0', blue: '#8ebef2', purple: '#c2a6f2', pink: '#f294c6', gray: '#a5b3af' },
+};
+/** Their names, in the order in which people choose. */
+export const TAG_NAMES = Object.keys(TAGS.light);
 const RADII = { 'radius-1': 0.5, 'radius-2': 0.875, 'radius-3': 1.25 };
 const SPACES = { 'space-2': 0.375, 'space-3': 0.5, 'space-4': 0.75, 'space-5': 1, 'space-6': 1.375, 'space-7': 2.25 };
 const USUAL_SPACES = { 'space-2': 0.5, 'space-3': 0.75, 'space-4': 1, 'space-5': 1.5, 'space-6': 2, 'space-7': 3 };
@@ -171,6 +178,7 @@ function work(theme) {
     accent, 'accent-hover': accentHover, 'accent-soft': accentSoft, 'on-accent': inkOn(accent),
     danger, 'danger-soft': dangerSoft, 'on-danger': readable(mix(danger, dark ? '#000000' : '#ffffff', 0.92), [danger], body, !dark),
     good: readable(fixed.good, all, body, dark), warn: readable(fixed.warn, all, body, dark), info: readable(fixed.info, all, body, dark),
+    ...Object.fromEntries(Object.entries(dark ? TAGS.dark : TAGS.light).map(([name, colour]) => [`tag-${name}`, readable(colour, grounds, body, dark)])),
     focus: accentHover, 'focus-gap': dark ? '#000000' : '#ffffff', shadow: fixed.shadow, veil: fixed.veil,
   };
   const pairs = [

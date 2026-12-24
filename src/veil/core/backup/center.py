@@ -10,7 +10,7 @@ import secrets as random
 import threading
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +20,7 @@ from veil.core.backup.arriving import MAX_FILE, NO_SPACE, Arriving
 from veil.core.backup.contents import OWN_ROWS, PRIVATE_SECRETS, Contents
 from veil.core.backup.schedule import OFTEN, PAUSES, SOON, Alarm, following, is_time
 from veil.core.backup.swap import DONE, FAILED, READY, UNDONE, Swap
+from veil.core.calendar_feeds import DatedItem, Feed
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.events import EventBus
@@ -54,7 +55,9 @@ SCHEMA = (
 )
 MAKE, SEND, RESTORE = "make", "send", "restore"
 MAX_PHRASES = 20
+MOST_PLANNED = 1100  # How many backups the calendar looks ahead, which are three years of daily ones.
 TOPIC = Topic("backups", "Backups that did not work", "When a backup could not be stored at your service. Veil tries again by itself.")  # fmt: skip
+FEED = Feed("backups", "Automatic backups", "When Veil makes the next backups at your service.")
 _NOTHING = {"since": 0.0, "last": 0.0, "tried": 0.0, "failures": 0, "problem": ""}
 
 
@@ -192,6 +195,19 @@ class Backups:
     def plan(self) -> None:
         """Set the alarm to the next backup. Without automatic backups there is no timer at all."""
         self.alarm.set(self._next())
+
+    def dated_items(self, feed: str, first: date, last: date) -> list[DatedItem]:
+        """The regular times of automatic backups between two days. The first one is the time that the alarm waits for."""
+        often, at = self.alarm.at, self.settings.get("at")
+        every = self.settings.get("often")
+        found: list[DatedItem] = []
+        for _ in range(MOST_PLANNED):
+            if often is None or every == "off" or (when := datetime.fromtimestamp(often)).date() > last:
+                break
+            if when.date() >= first:
+                found.append(DatedItem("Automatic backup", when.date(), when.strftime("%H:%M"), path="settings/backup", icon="archive"))  # fmt: skip
+            often = following(often, every, at)
+        return found
 
     def _next(self) -> float | None:
         often, at, now = str(self.settings.get("often")), str(self.settings.get("at")), self._clock()

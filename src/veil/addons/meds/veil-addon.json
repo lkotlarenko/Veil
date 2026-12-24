@@ -1,0 +1,45 @@
+{
+  "sdk_version": 1,
+  "id": "meds",
+  "name": "Meds",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Keep track of your medicines: what to take when, what you took, and when to refill.",
+  "category": "life",
+  "icon": "pill",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "input_files": true,
+    "storage": true
+  },
+  "widgets": [
+    {
+      "id": "today",
+      "name": "Medicines of today"
+    }
+  ],
+  "shortcuts": [
+    {
+      "title": "Medicines of today",
+      "path": "today",
+      "text": "What to take today, and what you took.",
+      "words": "checklist pills doses tablets medication take",
+      "icon": "list-checks"
+    },
+    {
+      "title": "Add a medicine",
+      "path": "edit/new",
+      "text": "Its name, its dose and when to take it.",
+      "words": "new pill tablet medication prescription",
+      "icon": "plus"
+    },
+    {
+      "title": "How well you kept your schedule",
+      "path": "history",
+      "text": "Streaks, months, and every single dose.",
+      "words": "medicine history statistics adherence missed streak export",
+      "icon": "chart-column"
+    }
+  ]
+}

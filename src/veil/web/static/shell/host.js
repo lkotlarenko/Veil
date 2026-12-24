@@ -18,8 +18,10 @@ import { shareFile } from '../components/share-file.js';
 import { chooseSharedFolder } from '../components/shared-folder.js';
 import { askSpeech } from '../components/speech-dialog.js';
 import { createSubtitles } from '../components/subtitles.js';
+import { askDay, askTime, colourField, dayField, timeField } from '../components/when-fields.js';
 import { definePrompts } from '../input/prompts.js';
 import { api, apiBytes, apiPicture, upload } from '../kit/api.js';
+import * as days from '../kit/days.js';
 import { openDialog, toast } from '../kit/dialog.js';
 import { explain } from '../kit/dom.js';
 import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
@@ -169,6 +171,8 @@ export function createHost(addon, root, shell) {
     showPrompts: (element, set) => { const id = `${addon.id}-${prompts += 1}`; definePrompts(id, set); element.dataset.prompts = id; },
     ...hostKit,
     settingsForm, downloadJob, stopJob, folderField, fileField, manyField, createSubtitles, movingPreview, askSpeech,
+    /** Days and times as texts, see kit/days.js, and how to choose them. */
+    days, askDay, askTime, dayField, timeField, colourField,
     /** Follow a task that makes files. A finished file can be opened in another addon. @type {typeof resultCard} */
     resultCard: (job, options) => resultCard(job, { use: next, ...options }),
     /** The whole page of a tool that makes new files from chosen ones. @param {import('../components/file-tool.js').FileTool} tool @returns {Page} */

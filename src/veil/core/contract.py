@@ -9,10 +9,12 @@ import sys
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any, ClassVar, Literal, Protocol
 
 from veil.core.binaries import OWNER, Binaries
+from veil.core.calendar_feeds import CalendarFeeds, DatedItem, Feed, FeedError, check_feeds
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.events import EventBus
@@ -201,8 +203,10 @@ class AddonContext:
     def __init__(self, addon: type[Addon], database: Database, secrets: SecretStore, jobs: JobEngine,
                  outbound: OutboundClient, picker: FolderPicker, shared: SharedFolders,
                  inputs: InputFiles, learning: Learning, binaries: Binaries, events: EventBus, storage: Path,
-                 services: Services, notifications: Notifications, transcriber: Transcriber) -> None:  # fmt: skip
+                 services: Services, notifications: Notifications, transcriber: Transcriber,
+                 feeds: CalendarFeeds) -> None:  # fmt: skip
         self._addon = addon
+        self._feeds = feeds
         self._transcriber = transcriber
         self._sender = Sender(notifications, addon.id)
         self._events = events
@@ -314,6 +318,13 @@ class AddonContext:
         if not self._addon.capabilities.study_cards:
             raise ContractError(f"{self._addon.id} did not declare study cards.")
         return self._learning.keep(keeper_id, self._addon.id, deck, cards)
+
+    @property
+    def calendar_feeds(self) -> CalendarFeeds:
+        """The dates of all other parts of Veil, to read only."""
+        if not self._addon.capabilities.calendar_feeds:
+            raise ContractError(f"{self._addon.id} did not declare calendar feeds.")
+        return self._feeds
 
     def find_binary(self, name: str) -> Path | None:
         if name not in self._addon.capabilities.required_binaries:
@@ -448,6 +459,7 @@ class Addon:
     cards for learning in ``keep_cards``. ``own_files`` may go into a backup. ``stays_here`` names tables that are never
     part of one, because they are about things that only this computer has, and which rows stay after a restore.
     ``notifies`` lists what the owner can hear about in notifications, see ``core/notifications/notes.py``.
+    ``calendar_feeds`` lists dates that a calendar may show, see ``core/calendar_feeds.py``.
     """
 
     id: ClassVar[str]
@@ -472,6 +484,7 @@ class Addon:
     own_files: ClassVar[tuple[OwnFiles, ...]] = ()
     stays_here: ClassVar[Mapping[str, str]] = {}
     notifies: ClassVar[tuple[Topic, ...]] = ()
+    calendar_feeds: ClassVar[tuple[Feed, ...]] = ()
     frame: ClassVar[Frame | None] = None  # Only addons by other people have one.
     service_place: ClassVar[str] = ""  # The name of its folder at a service, if it is not the usual one.
 
@@ -557,6 +570,10 @@ class Addon:
     def note_action(self, key: str, action: str) -> None:
         """Somebody pressed a button of the notification with this key, such as "done". A Problem brings it back."""
 
+    def dated_items(self, feed: str, first: date, last: date) -> Sequence[DatedItem]:
+        """Return what one of the ``calendar_feeds`` has between two days, both included. It has to be quick."""
+        return ()
+
     @property
     def badge(self) -> str:
         """A short sign next to the name in the navigation, such as a number."""
@@ -599,7 +616,8 @@ class Addon:
             raise ContractError(f"{cls.id} has two settings with the same name.")
         try:
             check_topics(cls.notifies, set(settings))
-        except NoteError as exc:
+            check_feeds(cls.calendar_feeds)
+        except (NoteError, FeedError) as exc:
             raise ContractError(f"{cls.id}: {exc}") from exc
         if any(settings.get(name) != "folders" for name in cls.capabilities.folders):
             raise ContractError(f"{cls.id} declares a folder without a folder setting.")
