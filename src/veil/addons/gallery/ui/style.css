@@ -48,7 +48,9 @@
     .gallery-place { flex-wrap: wrap; }
     .gallery-place > nav.grow { flex: 1 0 100%; }
     .gallery-place > .choice { margin-inline-end: auto; }
-    .gallery-new { order: 1; padding: 0; width: var(--tap); }
-    .gallery-new > span { position: absolute; width: var(--hairline); height: var(--hairline); overflow: hidden; clip-path: inset(50%); }
+    .gallery-new { order: 1; }
+    /* Only the sign, so that all of them stay in one row. */
+    .gallery-slim { padding: 0; width: var(--tap); }
+    .gallery-slim > span { position: absolute; width: var(--hairline); height: var(--hairline); overflow: hidden; clip-path: inset(50%); }
   }
 }

@@ -60,11 +60,13 @@ export default function start(host) {
     },
   });
   const selection = createSelection(host, { files, grid: () => grid, list: () => list, album: () => (view === 'album' ? album : 0), library: () => library, changes: () => changes, done: () => { void find(true); } });
+  /** Shows its name only where there is room. @param {string} label @param {string} sign @param {() => void} run */
+  const slim = (label, sign, run) => h('button', { type: 'button', class: 'button gallery-slim', title: label, 'aria-label': label, on: { click: run } }, host.icon(sign), h('span', {}, label));
   const form = h('form', { class: 'addon-tools', role: 'search', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); clearTimeout(typing); void find(); } } },
     h('label', { class: 'search' }, host.icon('search'), search),
     selection.button,
-    button({ label: 'Sort and filter', icon: 'funnel', onClick: () => { void latest().then(() => filters.open()); } }),
-    button({ label: 'Add', icon: 'plus', onClick: () => { void openAdd(); } }),
+    slim('Sort and filter', 'funnel', () => { void latest().then(() => filters.open()); }),
+    slim('Add', 'plus', () => { void openAdd(); }),
     button({ label: 'Random', icon: 'shuffle', iconOnly: true, onClick: () => { if (files.count()) void open(Math.floor(Math.random() * files.count())); } }));
 
   const albumName = h('h2', { class: 'any-name' });

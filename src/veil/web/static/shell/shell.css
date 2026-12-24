@@ -105,7 +105,7 @@
   .settings-place { width: 100%; max-width: 46rem; }
   .settings-head { flex-wrap: nowrap; }
   .settings-body { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-5); }
-  .settings[data-wide] .settings-body { grid-template-columns: 17rem minmax(0, 1fr); gap: var(--space-6); }
+  .settings[data-wide] .settings-body { grid-template-columns: 19rem minmax(0, 1fr); gap: var(--space-6); }
   .settings-rail { display: grid; gap: var(--space-3); }
   .settings[data-wide] .settings-rail { position: sticky; top: var(--space-4); max-height: calc(100dvh - 2 * var(--space-4)); margin: calc(var(--space-2) * -1); padding: var(--space-2); overflow-y: auto; }
   .rail-parts { display: grid; gap: var(--space-2); }

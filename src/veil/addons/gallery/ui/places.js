@@ -127,7 +127,7 @@ export function createPlaces(host, { kind, made, removed }) {
     toast('The folder is made.', { action: { label: 'Undo', run: () => { void host.attempt(async () => { await host.api('folders/remove', { place: id }); removed(); }); } } });
     made(id);
   };
-  const newButton = h('button', { type: 'button', class: 'button gallery-new', title: 'New folder', 'aria-label': 'New folder', on: { click: () => { void makeFolder(); } } }, icon('folder-plus'), h('span', {}, 'New folder'));
+  const newButton = h('button', { type: 'button', class: 'button gallery-new gallery-slim', title: 'New folder', 'aria-label': 'New folder', on: { click: () => { void makeFolder(); } } }, icon('folder-plus'), h('span', {}, 'New folder'));
 
   // --- One view or the other ---
 
