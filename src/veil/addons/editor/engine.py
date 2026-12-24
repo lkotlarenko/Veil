@@ -5,7 +5,9 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 from veil.addons.editor.recipe import PLAIN
@@ -13,16 +15,29 @@ from veil.addons.editor.shape import result_size
 from veil.core.errors import Problem
 from veil.core.inputs import InputFiles
 from veil.core.jobs import Job
+from veil.core.media.metadata import Details
 from veil.core.media.pictures import PICTURE_FORMATS, ask_for_picture, picture_workers
 
 SCRIPT = Path(__file__).resolve().with_name("edit_worker.py")
 EDGES = (240, 800, 1600, 2400)  # Longer sides of previews.
 PREVIEW_TIMEOUT = 45.0
 PREVIEW_MEMORY = 2 * 1024**3
+SAME = "same"
+_OWN_FORMATS = {".png": "png", ".webp": "webp", ".avif": "avif"}
 _PROBLEMS = {
     b"?stamp": "The picture for the watermark could not be read. Choose another one.",
+    b"?details": "These details are too long for a picture. Please make the texts shorter.",
     b"?letters": "This computer has no font with all letters of your watermark. Please change the text.",
 }
+
+
+def form_for(name: str, chosen: str) -> str:
+    """Return the ending of the result. Photos of phones and old formats become JPG."""
+    if chosen == SAME:
+        return _OWN_FORMATS.get(Path(name).suffix.lower(), "jpg")
+    if chosen not in PICTURE_FORMATS:
+        raise Problem("Choose a format.")
+    return chosen
 
 
 class Engine:
@@ -60,11 +75,28 @@ class Engine:
         data = ask_for_picture(self._previews, task, timeout=PREVIEW_TIMEOUT, problems=_PROBLEMS)
         return data, "image/webp" if data[:4] == b"RIFF" else "image/jpeg"
 
-    def export(self, job: Job, path: Path, recipe: dict[str, Any], form: str, details: bool) -> bytes:
+    def export(self, job: Job, path: Path, recipe: dict[str, Any], form: str, keep: bool,
+               tags: Mapping[str, str] = MappingProxyType({})) -> bytes:  # fmt: skip
+        """Return the finished picture. ``keep`` carries its details over, and ``tags`` are written then."""
         task = self._task(
-            "export", path, recipe, format=form, quality=PICTURE_FORMATS[form].quality, details=details
-        )
+            "export", path, recipe, format=form, quality=PICTURE_FORMATS[form].quality, details=keep,
+            tags=dict(tags),
+        )  # fmt: skip
         return ask_for_picture(self._exports, task, job, problems=_PROBLEMS)
+
+    def inspect(self, path: Path) -> dict[str, Any]:
+        """Return what a picture says about itself."""
+        data = ask_for_picture(self._previews, {"do": "inspect", "path": str(path)}, timeout=PREVIEW_TIMEOUT)
+        return dict(json.loads(data))
+
+    def relabel(self, job: Job, path: Path, form: str, details: Details) -> tuple[bytes, bool]:
+        """Return the same picture with other details, and whether it had to be encoded again, as ``form``."""
+        task = {
+            "do": "relabel", "path": str(path), "format": form, "quality": PICTURE_FORMATS[form].quality,
+            "details": details.keep, "tags": dict(details.fields),
+        }  # fmt: skip
+        data = ask_for_picture(self._exports, task, job, problems=_PROBLEMS)
+        return data[1:], data[:1] != b"="
 
     def close(self) -> None:
         self._previews.close()

@@ -27,7 +27,7 @@ from veil.core.jobs import Job
 from veil.core.media.encoding import FILM, FILM_SOUND, SOUND, SOUND_BITS
 from veil.core.media.ffmpeg import Cut, FFmpeg, Info, Picture, threads
 from veil.core.media.listening import Listening
-from veil.core.media.metadata import metadata_options
+from veil.core.media.metadata import metadata_options, without_notes
 
 SOUND_RATE = 48000
 SAME = "Only cut. The picture is exactly as before."
@@ -235,10 +235,7 @@ def _details(ffmpeg: FFmpeg, job: Job, film: Film, first: Source, number: int) -
     """What the film says about itself. ``number`` is the input with the first original."""
     tags = ffmpeg.about(first.file.path, job)["raw"] if film.details.keep else {}
     options = metadata_options(film.details, film.form, number, sound=bool(first.info.sound), tags=tags)
-    if film.form == "mp4" and not film.details.keep:
-        # Cameras and programs hide notes between the pictures. No player needs them.
-        options += ["-bsf:v", "filter_units=remove_types=6"]
-    return options
+    return options + (without_notes("h264") if film.form == "mp4" and not film.details.keep else [])
 
 
 def _copy_one(ffmpeg: FFmpeg, job: Job, plan: Plan, film: Film, target: Path, tell: Tell) -> bool:

@@ -22,6 +22,7 @@ from PIL import Image
 from veil.addons.editor.draw import render
 from veil.addons.editor.fonts import MissingLetters
 from veil.addons.editor.recipe import PLAIN
+from veil.core.media.picture_details import inspect, notes_for, opened, relabel, save_options
 from veil.core.media.picture_worker import WRITERS, Refused, encode, on_paper, open_upright, serve
 
 COPIES = (512, 1600, 3200)  # Longer sides of the copies that previews are made from.
@@ -63,7 +64,11 @@ def preview(task: dict[str, Any], recipe: dict[str, Any], stamp: Image.Image | N
 
 def export(task: dict[str, Any], recipe: dict[str, Any], stamp: Image.Image | None) -> bytes:
     form, may_see_through, longest = WRITERS[task["format"]]
-    picture, full, extra = open_upright(task["path"], details=bool(task["details"]), changed=True)
+    picture, full, extra = open_upright(task["path"])
+    keep, tags = bool(task["details"]), task["tags"]
+    if keep or tags:
+        with opened(task["path"]) as original:
+            extra |= save_options(notes_for(original, form, keep, tags), form)
     result = render(picture, full, recipe, stamp)
     del picture
     if max(result.size) > longest:
@@ -71,7 +76,21 @@ def export(task: dict[str, Any], recipe: dict[str, Any], stamp: Image.Image | No
     return encode(result if may_see_through else on_paper(result), form, int(task["quality"]), extra)
 
 
+def change_details(task: dict[str, Any]) -> bytes:
+    """Return the same picture with other details. The first byte tells whether it was encoded again."""
+    try:
+        return b"=" + relabel(task["path"], bool(task["details"]), task["tags"])
+    except Refused as exc:
+        if str(exc) != "again":
+            raise
+    return b"+" + export(task, dict(PLAIN), None)
+
+
 def do(task: dict[str, Any]) -> bytes:
+    if task["do"] == "inspect":
+        return inspect(task["path"])
+    if task["do"] == "relabel":
+        return change_details(task)
     if task["do"] == "measure":
         _picture, full, _extra = small_copy(task["path"], COPIES[1])
         return json.dumps(full).encode()

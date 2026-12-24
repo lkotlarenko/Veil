@@ -35,7 +35,7 @@ _NAMES = {
     "description": ("comment", "description", "synopsis", "summary"),
     "date": ("date", "year", "creation_time", "date_released", "originaldate"),
 }
-_MISSING = {"wav": ("author",)}  # What a kind of file has no place for.
+_MISSING = {"wav": ("author",), "mov": ("author",)}  # What a kind of file has no place for.
 _AT_THE_SOUND = {"opus", "ogg", "oga"}
 _KNOWN = {name: known for known, names in _NAMES.items() for name in names}
 _WORDS = {
@@ -180,6 +180,11 @@ def metadata_options(details: Details, form: str, source: int = 0, *, sound: boo
                 if at_the_sound:
                     options += ["-metadata:s:a:0", f"{known}={value}"]
     return options
+
+
+def without_notes(codec: str) -> list[str]:
+    """Take out what cameras and programs hide between the pictures of a video. No player needs it."""
+    return ["-bsf:v", "filter_units=remove_types=6"] if codec == "h264" else []
 
 
 # --- For people ---
