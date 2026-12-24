@@ -284,3 +284,25 @@ def test_hidden_places_belong_to_one_picture() -> None:
     assert look_of({**PLAIN}) == {} and clean({"hues": {"red": [0, 0, 0]}}) == {"hues": None}
     many = clean({"hide": [{"kind": "blur", "box": [5, -5, 0, 9]}] * MAX_HIDDEN})["hide"]
     assert many[0]["box"] == [0.996, 0, 0.004, 1]
+
+
+# --- Very large pictures ---
+
+
+def test_every_tool_at_once_fits_into_the_memory_of_the_helper(
+    engine: Engine,  # noqa: F811
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """100 megapixels, exported and shown. The helper is stopped if it wants more than its limit."""
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", None)  # Only for looking at the result here.
+    path = tmp_path / "large.jpg"
+    Image.radial_gradient("L").resize((12_500, 8_000)).convert("RGB").save(path, quality=80)
+    recipe = {
+        **clean({}), "clarity": 60, "structure": -40, "vignette": 50, "grain": 40, "sharpen": 50, "exposure": 10,
+        "tint": 20, "angle": 1, "hues": {"blue": [20, 10, 0]},
+        "hide": [{"kind": kind, "box": [0.1 + 0.2 * at, 0.4, 0.1, 0.1]} for at, kind in enumerate(HIDES)],
+    }  # fmt: skip
+    result = Image.open(io.BytesIO(engine.export(job(tmp_path), path, recipe, "jpg", False)))
+    assert result.size == engine.measure(path, recipe) and result.size[0] > 11_000
+    assert max(Image.open(io.BytesIO(engine.preview(path, recipe, 1600, "jpg")[0])).size) == 1600

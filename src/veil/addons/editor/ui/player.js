@@ -3,9 +3,11 @@
 // Plays a film from its parts, turned and cropped as it will be. Nothing is made for this:
 // the browser plays the original and jumps over what was cut out.
 
-import { clamp, PLAIN_LOOK } from './cuts.js';
+import { clamp, PLAIN_LOOK, timeOf, totalOf } from './cuts.js';
 import { middleFrame } from './edits.js';
 import { createFrame } from './frame.js';
+import { createDesk } from './sound-desk.js';
+import { lookToSend, PLAIN } from './sound-look.js';
 
 /**
  * @typedef {import('./cuts.js').Part} Part
@@ -46,6 +48,9 @@ export function createPlayer(host, { source, moved, played, subtitles, cropped }
   let cropping = false;
   let before = false;
   let playing = false;
+  /** What is done to the sound of the whole film. */
+  let tone = PLAIN;
+  const desk = createDesk(video);
   let loaded = '';
   /** How often it may still be loaded again. Nobody knows before it was there once. */
   let tries = 0;
@@ -132,13 +137,18 @@ export function createPlayer(host, { source, moved, played, subtitles, cropped }
     late = false;
     if (Math.abs(video.currentTime - spot.at) > 0.001) video.currentTime = spot.at;
   };
+  const fade = () => { const at = timeOf(parts, spot); desk.fade(at, totalOf(parts) - at, before ? PLAIN : tone); };
   const sound = () => {
     const now = part();
     if (!now) return;
     const look = before ? PLAIN_LOOK : now;
     video.defaultPlaybackRate = look.speed;
     video.playbackRate = look.speed;
-    video.volume = clamp(look.volume / 100, 0, 1); // Louder than the original is only heard in the result.
+    video.volume = clamp(look.volume / 100, 0, 1);
+    // As long as nothing is done to the sound, the browser plays the video by itself.
+    if (playing && !before && (look.volume > 100 || Object.keys(lookToSend(tone)).length)) desk.connect();
+    desk.build(before ? PLAIN : tone, Math.max(1, look.volume / 100));
+    fade();
     video.muted = look.volume === 0;
   };
   const draw = () => {
@@ -163,10 +173,11 @@ export function createPlayer(host, { source, moved, played, subtitles, cropped }
     if (!playing) return;
     playing = false;
     video.pause();
+    desk.rest();
     played(false);
   };
   const start = async () => {
-    try { await video.play(); } catch (error) {
+    try { await desk.resume(); await video.play(); } catch (error) {
       if (!(error instanceof DOMException) || error.name !== 'NotAllowedError') return; // It was only interrupted.
       // Without a touch or a click, for example with a gamepad, some browsers only play without sound.
       if (!playing || video.error) return;
@@ -185,6 +196,7 @@ export function createPlayer(host, { source, moved, played, subtitles, cropped }
         spot = { index: spot.index + 1, at: next.from };
         if (strange.has(next.ref)) { pause(); draw(); } else if (goesOn) { place(); sound(); } else { draw(); void start(); }
       } else spot = { index: spot.index, at: video.currentTime };
+      fade();
       moved(spot);
     }
     if (playing) requestAnimationFrame(step);
@@ -222,11 +234,11 @@ export function createPlayer(host, { source, moved, played, subtitles, cropped }
   return {
     element, play, pause,
     playing: () => playing,
-    /** @param {Part[]} next @param {Spot} at @param {{ together: boolean, cropping: boolean, before: boolean }} how */
+    /** @param {Part[]} next @param {Spot} at @param {{ together: boolean, cropping: boolean, before: boolean, look: typeof PLAIN }} how */
     show: (next, at, how) => {
       parts = next;
       if (cropping && !how.cropping) frame.release();
-      ({ together, cropping, before } = how);
+      ({ together, cropping, before, look: tone } = how);
       if (playing) { spot = { index: at.index, at: spot.at }; place(); sound(); return; }
       spot = at;
       draw();

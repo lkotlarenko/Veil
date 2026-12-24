@@ -1,10 +1,11 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Plays an edited sound from its parts. Nothing is made for this: the browser plays the original, jumps
-// over what was cut out, and does what it can by itself. Only noise and loudness need Veil, see sound.js.
+// over what was cut out, and does what it can by itself.
 
 import { timeOf, totalOf } from './cuts.js';
-import { BANDS, PLAIN } from './sound-look.js';
+import { createDesk } from './sound-desk.js';
+import { PLAIN } from './sound-look.js';
 
 /**
  * @typedef {import('./cuts.js').Part} Part
@@ -14,9 +15,6 @@ import { BANDS, PLAIN } from './sound-look.js';
 
 /** The end of a part is found a little early, so that nothing behind it is heard. */
 const EARLY = 0.02;
-/** The same as in sounds.py. */
-const WIDTH = 1.1;
-const SMOOTH = 0.02;
 
 /**
  * ``moved`` learns where the player is, ``played`` whether it plays, ``unknown`` that the browser cannot play this.
@@ -38,60 +36,14 @@ export function createSoundPlayer(host, { moved, played, unknown }) {
   const strange = new Set();
   const part = () => /** @type {Part | undefined} */ (parts[spot.index]);
 
-  // --- What the browser changes while it plays ---
-
-  /** @type {{ context: AudioContext, source: MediaElementAudioSourceNode, steps: AudioNode[], fade: GainNode } | null} */
-  let desk = null;
-  let built = '';
-  /** Browsers only allow this after a touch or a click. Until then, the sound is played as it is. */
-  const connect = () => {
-    if (desk || navigator.userActivation?.hasBeenActive === false) return;
-    try {
-      const context = new AudioContext();
-      const source = context.createMediaElementSource(audio);
-      const fade = context.createGain();
-      fade.connect(context.destination);
-      desk = { context, source, steps: [], fade };
-      built = '';
-    } catch { desk = null; }
-  };
-  /** @param {AudioContext} context */
-  const stepsFor = context => {
-    /** @param {BiquadFilterType} type @param {number} frequency @param {number} [width] @param {number} [gain] */
-    const filter = (type, frequency, width = Math.SQRT1_2, gain = 0) => new BiquadFilterNode(context, { type, frequency: Math.min(frequency, context.sampleRate / 2), Q: width, gain });
-    /** @type {AudioNode[]} */
-    const steps = [];
-    if (look.low) steps.push(filter('highpass', look.low, 0), filter('highpass', look.low, 0));
-    if (look.hum) for (const times of [1, 2, 3, 4]) steps.push(filter('notch', look.hum * times, 12));
-    if (look.high) steps.push(filter('lowpass', look.high, 0), filter('lowpass', look.high, 0));
-    BANDS.forEach((band, index) => { if (look.bands[index]) steps.push(filter('peaking', band, WIDTH, look.bands[index])); });
-    if (look.mono) steps.push(new GainNode(context, { channelCount: 1, channelCountMode: 'explicit', channelInterpretation: 'speakers' }));
-    if (look.gain) steps.push(new GainNode(context, { gain: 10 ** (look.gain / 20) }));
-    if (look.gain > 0 || look.bands.some(gain => gain > 0)) steps.push(new DynamicsCompressorNode(context, { threshold: -1, knee: 0, ratio: 20, attack: 0.002, release: 0.05 }));
-    return steps;
-  };
+  const desk = createDesk(audio);
   const build = () => {
     audio.preservesPitch = !look.tape;
     audio.defaultPlaybackRate = look.speed;
     audio.playbackRate = look.speed;
-    if (!desk) return;
-    const { speed: _speed, tape: _tape, fade_in: _in, fade_out: _out, ...rest } = look;
-    const wanted = JSON.stringify(rest);
-    if (wanted === built) return;
-    built = wanted;
-    for (const node of [desk.source, ...desk.steps]) node.disconnect();
-    desk.steps = stepsFor(desk.context);
-    /** @type {AudioNode} */
-    let last = desk.source;
-    for (const node of [...desk.steps, desk.fade]) { last.connect(node); last = node; }
+    desk.build(look);
   };
-  const fade = () => {
-    if (!desk) return;
-    const now = timeOf(parts, spot) / look.speed;
-    const rest = totalOf(parts) / look.speed - now;
-    const strong = Math.min(1, look.fade_in ? now / look.fade_in : 1, look.fade_out ? rest / look.fade_out : 1);
-    desk.fade.gain.setTargetAtTime(Math.max(0, strong), desk.context.currentTime, SMOOTH);
-  };
+  const fade = () => { const now = timeOf(parts, spot); desk.fade(now / look.speed, (totalOf(parts) - now) / look.speed, look); };
 
   // --- Playing ---
 
@@ -106,11 +58,12 @@ export function createSoundPlayer(host, { moved, played, unknown }) {
     if (!playing) return;
     playing = false;
     audio.pause();
+    desk.rest();
     played(false);
   };
   const start = async () => {
     audio.muted = false;
-    try { await desk?.context.resume(); await audio.play(); } catch (error) {
+    try { await desk.resume(); await audio.play(); } catch (error) {
       if (!(error instanceof DOMException) || error.name !== 'NotAllowedError') return; // It was only interrupted.
       if (!playing || audio.error) return;
       audio.muted = true;
@@ -145,7 +98,7 @@ export function createSoundPlayer(host, { moved, played, unknown }) {
     else if (spot.at < now.from || spot.at >= now.to - 0.05) spot = { index: spot.index, at: now.from };
     playing = true;
     played(true);
-    connect();
+    desk.connect();
     build();
     load();
     seek();
@@ -181,6 +134,6 @@ export function createSoundPlayer(host, { moved, played, unknown }) {
       seek();
     },
     /** Let go of the sound, so that nothing is loaded any more. */
-    close: () => { pause(); loaded = ''; audio.removeAttribute('src'); audio.load(); void desk?.context.suspend(); },
+    close: () => { pause(); loaded = ''; audio.removeAttribute('src'); audio.load(); desk.rest(); },
   };
 }

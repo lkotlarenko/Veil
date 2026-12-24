@@ -3,6 +3,7 @@
 // The last section: what kind of files to make, and where they go.
 
 import { fold } from './bench.js';
+import { createDetails } from './details.js';
 import { choices } from './sections.js';
 
 /**
@@ -40,15 +41,15 @@ export function exportSection({ host, recipe: now, file, set }, { files, edits, 
   const height = side('Height up to', 1);
   const custom = h('div', { class: 'ed-pairs' }, width.element, height.element);
   const measured = h('p', { class: 'soft small', role: 'status' });
-  const remove = host.switchField({ label: 'Remove location & camera info', help: 'Leaves out the place, the camera and the date (EXIF and GPS). Keep this on for pictures that you share.', checked: true });
   const folder = host.folderField({ inside: INSIDE });
+  const details = createDetails(host, { first: file, files: () => files().map(item => item.ref), fits: name => name !== 'artist' && name !== 'album', remove: true, folder: () => folder.value()?.id || '', started, changed });
   const go = button({ label: 'Export', icon: 'download', kind: 'primary', onClick: () => { void begin(); } });
 
   const begin = async () => {
     go.disabled = true;
     try {
       const { shared, own: single } = edits();
-      const reply = await host.api('start', { files: files().map(item => item.ref), folder: folder.value()?.id || '', format, details: !remove.input.checked, shared, own: single });
+      const reply = await host.api('start', { files: files().map(item => item.ref), folder: folder.value()?.id || '', format, ...details.question(), shared, own: single });
       started(reply.job);
     } catch (error) { host.toast(host.explain(error), { problem: true }); } finally { go.disabled = false; }
   };
@@ -76,13 +77,14 @@ export function exportSection({ host, recipe: now, file, set }, { files, edits, 
     custom.hidden = !own;
     for (const [{ input }, value] of /** @type {const} */ ([[width, across], [height, down]])) if (Number(input.value) !== value) input.value = value ? String(value) : '';
     go.lastChild?.replaceWith(files().length > 1 ? `Export ${files().length} pictures` : 'Export picture');
+    details.update();
     measure();
   };
   const element = h('div', { class: 'stack fill' }, formats,
     h('div', { class: 'field wide' }, h('span', { class: 'label' }, 'Where the results go'), folder.element),
-    fold(host, 'Size and details', size.element, custom, remove.element), measured, h('div', {}, go), h('p', { class: 'soft small' }, 'Your original files always stay as they are.'));
+    fold(host, 'Size', size.element, custom), details.element, measured, h('div', {}, go), h('p', { class: 'soft small' }, 'Your original files always stay as they are.'));
   return {
-    element, update, format: () => format, load: folder.load, owner: folder.owner,
+    element, update, written: details.written, setWritten: details.setWritten, format: () => format, load: folder.load, owner: folder.owner,
     /** @param {import('../../../web/static/components/preset-cards.js').Preset[]} list */
     setFormats: list => host.fill(formats, host.presetCards({ label: 'Format', presets: list, value: format, onChange: id => { format = id; changed(); } })),
   };

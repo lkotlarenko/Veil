@@ -125,7 +125,7 @@ def test_a_sound_goes_from_the_gallery_through_the_editor_and_back(
     assert (look["noise"], look["hum"], look["loudness"], look["mono"]) == (50, 50, "voice", True)
 
     section(page, "Export")
-    unfold(page, "Title, artist and album")
+    unfold(page, "Details inside the file")
     expect(page.get_by_role("textbox", name="Title")).to_have_value("First talk")
     page.get_by_role("textbox", name="Artist").fill("Somebody")
     expect(page.get_by_text(re.compile(r"^About 0:04 · "))).to_be_visible()

@@ -96,6 +96,8 @@ _WORDS = {
     "MakerNote": "Private notes of the camera", "HostComputer": "Device", "ImageUniqueID": "Number of the picture",
     "GPSLatitude": "Latitude", "GPSLongitude": "Longitude", "GPSAltitude": "Height in metres", "GPSDateStamp": "Date of the place",
     "GPSTimeStamp": "Time of the place", "GPSImgDirection": "Direction of view", "GPSSpeed": "Speed",
+    "GPSLatitudeRef": "North or south", "GPSLongitudeRef": "East or west", "GPSAltitudeRef": "Above or below the sea",
+    "GPSImgDirectionRef": "Kind of direction", "GPSSpeedRef": "Unit of the speed", "GPSProcessingMethod": "Found with",
 }  # fmt: skip
 
 
@@ -129,6 +131,7 @@ def _words(name: str) -> str:
     """Return a name such as ``WhiteBalance`` as words."""
     if name in _WORDS:
         return _WORDS[name]
+    name = name.removeprefix("GPS")
     found = "".join(
         f" {sign}" if sign.isupper() and name[at - 1 : at].islower() else sign for at, sign in enumerate(name)
     )

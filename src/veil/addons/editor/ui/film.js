@@ -8,18 +8,22 @@ import { createHistory, same } from './edits.js';
 import { cutSection, filmExport, shapeSection, soundSection } from './film-panel.js';
 import { createPlayer } from './player.js';
 import { choices } from './sections.js';
+import { PLAIN } from './sound-look.js';
+import { cleanSection, toneSection } from './sound-panel.js';
+import { createTrying } from './sound-try.js';
 import { createTimeline } from './timeline.js';
 
 /**
  * @typedef {import('./cuts.js').Part} Part
  * @typedef {import('./cuts.js').Source} Source
  * @typedef {import('./cuts.js').Spot} Spot
+ * @typedef {{ parts: Part[], look: import('./sound-look.js').Look }} State ``look`` is what is done to the sound of all parts
  * @typedef {import('../../../web/static/components/send-to.js').InputFile} InputFile
  */
 
 const KEPT = 'veil.editor.film';
 /** @type {[string, string, string][]} */
-const SECTIONS = [['cut', 'Trim', 'scissors'], ['shape', 'Crop', 'crop'], ['sound', 'Sound', 'volume-2'], ['export', 'Export', 'download']];
+const SECTIONS = [['cut', 'Trim', 'scissors'], ['shape', 'Crop', 'crop'], ['sound', 'Sound', 'volume-2'], ['clean', 'Clean up', 'wand-sparkles'], ['export', 'Export', 'download']];
 
 /**
  * ``add`` asks for more videos. ``named`` learns what is being edited.
@@ -39,8 +43,9 @@ export function createFilm(host, { started, add, lost, named }) {
   let forAll = true;
   let open = false;
 
-  const history = createHistory(/** @type {Part[]} */ ([]), () => update());
-  const parts = () => history.now();
+  const history = createHistory(/** @type {State} */ ({ parts: [], look: PLAIN }), () => update());
+  const parts = () => history.now().parts;
+  const look = () => history.now().look;
   const source = (/** @type {string} */ ref) => sources.get(ref);
   const name = (/** @type {string} */ ref) => files.find(file => file.ref === ref)?.name || 'Video';
   const part = () => parts()[spot.index];
@@ -72,7 +77,9 @@ export function createFilm(host, { started, add, lost, named }) {
   // --- Changes ---
 
   /** @param {Part[]} next @param {string} [step] */
-  const set = (next, step = '') => { bench.showBefore(false); history.set(next, step); };
+  const set = (next, step = '') => { bench.showBefore(false); trying.stop(); history.set({ parts: next, look: look() }, step); };
+  /** @type {import('./sound-panel.js').Change} */
+  const change = (values, step) => { bench.showBefore(false); trying.stop(); history.set({ parts: parts(), look: { ...look(), ...values } }, step); };
   /** @param {'from' | 'to'} side @param {number} at */
   const trim = (side, at) => {
     player.pause();
@@ -126,17 +133,26 @@ export function createFilm(host, { started, add, lost, named }) {
     cropped: frame => set(cuts.restyle(parts(), spot.index, everything(), () => ({ crop: same(frame, [0, 0, 1, 1]) ? null : frame })), `crop ${part().id}`),
   });
   const timeline = createTimeline(host, { source, name, trim, stepOf, seek: at => goTo({ index: spot.index, at }), choose: index => goTo({ index, at: parts()[index].from }) });
-  const toggle = () => { if (player.playing()) player.pause(); else { bench.showBefore(false); player.play(); } };
+  const toggle = () => { trying.stop(); if (player.playing()) player.pause(); else { bench.showBefore(false); player.play(); } };
   const play = button({ label: 'Play', icon: 'play', iconOnly: true, onClick: toggle });
   const time = h('p', { class: 'soft small grow ed-time' });
   const showTime = () => { time.textContent = `${cuts.timeText(cuts.timeOf(parts(), spot))} of ${cuts.timeText(cuts.totalOf(parts()))}`; };
-  const now = () => ({ parts: parts(), spot, part: part(), seconds: seconds() });
+  const now = () => ({ parts: parts(), spot, part: part(), seconds: seconds(), look: look() });
+  const trying = createTrying(host, {
+    ask: 'films/try', heard: 'films/heard', begin: () => player.pause(),
+    question: () => ({ parts: parts().map(cuts.toSend), look: look(), at: cuts.timeOf(parts(), spot) }),
+  });
+  const cleaning = [cleanSection(host, { change }), toneSection(host, { change, film: true })];
   const output = filmExport(host, { now, started, changed: () => update() });
   /** @type {Record<string, import('./film-panel.js').Section>} */
   const sections = {
     cut: cutSection(host, { split: splitHere, remove: removePart, trim, add, here: () => spot.at, move: way => { player.pause(); const next = cuts.move(parts(), spot.index, way); if (next === parts()) return; spot = { index: spot.index + way, at: spot.at }; set(next); timeline.reveal(spot.index); } }),
     shape: shapeSection(host, { restyle, turn: way => set(cuts.turnPart(parts(), spot.index, everything(), way)), flip: down => set(cuts.flipPart(parts(), spot.index, everything(), down)) }),
     sound: soundSection(host, { restyle, source }),
+    clean: {
+      element: h('div', { class: 'stack fill' }, trying.element, cleaning.map(item => item.element)),
+      update: state => { for (const item of cleaning) item.update(state); trying.update(state.look); },
+    },
     export: output,
   };
   const scope = choices(host, { label: 'Changes count for', options: [['all', 'All parts'], ['one', 'Only this one']], choose: key => { forAll = key === 'all'; update(); } });
@@ -150,7 +166,7 @@ export function createFilm(host, { started, add, lost, named }) {
   // --- Showing ---
 
   const keep = () => {
-    try { if (files.length) sessionStorage.setItem(KEPT, JSON.stringify({ files, parts: parts(), placed: [...placed] })); else sessionStorage.removeItem(KEPT); } catch { /* Then only a reload loses the work. */ }
+    try { if (files.length) sessionStorage.setItem(KEPT, JSON.stringify({ files, parts: parts(), look: look(), placed: [...placed], tags: output.written() })); else sessionStorage.removeItem(KEPT); } catch { /* Then only a reload loses the work. */ }
   };
   const update = () => {
     const list = parts();
@@ -159,13 +175,14 @@ export function createFilm(host, { started, add, lost, named }) {
     // Undo can bring back a list with fewer parts.
     if (!list[spot.index]) spot = cuts.spotAt(list, cuts.totalOf(list));
     if (!open) return;
+    bench.leaveOut('clean', list.every(item => source(item.ref)?.sound === false));
     const section = bench.section();
     const names = new Set(list.map(item => item.ref));
     named(names.size > 1 ? `${names.size} videos` : name(list[0].ref));
     scope.set(forAll ? 'all' : 'one');
-    scope.element.hidden = list.length < 2 || section === 'cut' || section === 'export';
+    scope.element.hidden = list.length < 2 || !['shape', 'sound'].includes(section);
     for (const item of Object.values(sections)) item.update(now());
-    player.show(list, spot, { together: output.together(), cropping: section === 'shape', before: bench.before() });
+    player.show(list, spot, { together: output.together(), cropping: section === 'shape', before: bench.before(), look: look() });
     timeline.update(list, spot);
     showTime();
     bench.update(element);
@@ -208,7 +225,7 @@ export function createFilm(host, { started, add, lost, named }) {
       } catch (error) { toast(`${name(ref)}: ${host.explain(error)}`, { problem: true }); lost(ref); }
     }
     list = list.filter(item => sources.has(item.ref));
-    if (!parts().length) history.start(list); else if (!same(list, parts())) history.set(list);
+    if (!parts().length) history.start({ parts: list, look: look() }); else if (!same(list, parts())) history.set({ parts: list, look: look() });
   };
 
   return {
@@ -219,14 +236,19 @@ export function createFilm(host, { started, add, lost, named }) {
       const known = new Set(next.map(file => file.ref));
       files = next;
       placed = new Set([...placed].filter(ref => known.has(ref)));
-      if (parts().some(item => !known.has(item.ref))) { spot = { index: 0, at: 0 }; history.start(parts().filter(item => known.has(item.ref))); }
+      if (parts().some(item => !known.has(item.ref))) { 
+        spot = { index: 0, at: 0 };
+        const rest = parts().filter(item => known.has(item.ref));
+        if (!rest.length) output.setWritten({});
+        history.start({ parts: rest, look: rest.length ? look() : PLAIN });
+      }
       keep();
     },
     /** What was there before the page was loaded again. @returns {{ files: InputFile[], use: () => void } | null} */
     kept: () => {
       try {
         const old = JSON.parse(sessionStorage.getItem(KEPT) || 'null');
-        return Array.isArray(old?.files) && Array.isArray(old.parts) ? { files: old.files, use: () => { placed = new Set(old.placed); history.start(old.parts); } } : null;
+        return Array.isArray(old?.files) && Array.isArray(old.parts) ? { files: old.files, use: () => { placed = new Set(old.placed); output.setWritten(old.tags || {}); history.start({ parts: old.parts, look: { ...PLAIN, ...old.look } }); } } : null;
       } catch { return null; }
     },
     /** @returns {Promise<boolean>} whether there is something to edit */
@@ -238,8 +260,8 @@ export function createFilm(host, { started, add, lost, named }) {
       bench.open(bench.section());
       return true;
     },
-    pause: () => player.pause(),
-    close: () => { open = false; element.hidden = true; player.close(); },
+    pause: () => { player.pause(); trying.stop(); },
+    close: () => { open = false; element.hidden = true; trying.stop(); player.close(); },
     focus: bench.focus,
   };
 }

@@ -89,6 +89,7 @@ function choose(candidates, direction, inside) {
 /**
  * Move to the nearest element in a direction. The navigation and the page are
  * separate regions, which are only left if there is nothing more inside.
+ * Up and down also stay in a ``data-column`` as long as they can, for example in tools next to a picture.
  * @param {Direction} direction
  * @returns {boolean} whether there was one
  */
@@ -102,7 +103,9 @@ export function moveFocus(direction) {
   const from = current.getBoundingClientRect();
   const region = current.closest('[data-region]');
   const all = /** @type {Candidate[]} */ (focusables(scope).filter(element => element !== current).map(element => lookAhead(from, element, direction)).filter(Boolean));
-  const inside = all.filter(item => item.element.closest('[data-region]') === region);
+  const column = (direction === 'up' || direction === 'down') && current.closest('[data-column]');
+  const below = column ? all.filter(item => column.contains(item.element)) : [];
+  const inside = below.length ? below : all.filter(item => item.element.closest('[data-region]') === region);
   const outside = all.filter(item => !inside.includes(item));
   const target = (inside.length && choose(inside, direction, true)) || (outside.length && choose(outside, direction, false));
   if (!target) return false;

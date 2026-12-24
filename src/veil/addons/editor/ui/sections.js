@@ -3,7 +3,7 @@
 // The sections next to the picture. Each has an element and learns about every change.
 
 import { fold } from './bench.js';
-import { followsPreset, presetValues } from './edits.js';
+import { followsPreset, HUES, presetValues, same } from './edits.js';
 import { createRow } from './row.js';
 
 /**
@@ -11,6 +11,7 @@ import { createRow } from './row.js';
  * @typedef {import('./edits.js').Recipe} Recipe
  * @typedef {import('./edits.js').Slider} Slider
  * @typedef {import('./edits.js').Mark} Mark
+ * @typedef {import('./edits.js').Hue} Hue
  * @typedef {import('../../../web/static/shell/host.js').Host} Host
  * @typedef {{ id: string, name: string, recipe: Partial<Recipe>, own: boolean }} Preset
  * @typedef {{ host: Host, recipe: () => Recipe, file: () => string, format: () => string, set: (values: Partial<Recipe>, name?: string) => void }} Editor
@@ -18,9 +19,12 @@ import { createRow } from './row.js';
  */
 
 /** @type {[Slider, string, number][]} */
-const MAIN = [['exposure', 'Brightness', -100], ['contrast', 'Contrast', -100], ['warmth', 'Warmth', -100], ['saturation', 'Saturation', -100]];
+const MAIN = [['exposure', 'Brightness', -100], ['contrast', 'Contrast', -100], ['warmth', 'Temperature', -100], ['tint', 'Tint', -100], ['saturation', 'Saturation', -100]];
 /** @type {[Slider, string, number][]} */
-const MORE = [['highlights', 'Highlights', -100], ['shadows', 'Shadows', -100], ['fade', 'Fade', 0], ['vibrance', 'Vibrance', -100], ['sharpen', 'Sharpen', 0]];
+const MORE = [['highlights', 'Highlights', -100], ['shadows', 'Shadows', -100], ['fade', 'Fade', 0], ['vibrance', 'Vibrance', -100], ['clarity', 'Clarity', -100], ['structure', 'Structure', -100], ['sharpen', 'Sharpen', 0]];
+/** @type {[Slider, string, number][]} */
+const LOOK = [['vignette', 'Vignette', -100], ['grain', 'Film grain', 0]];
+const TONES = ['Hue', 'Saturation', 'Brightness'];
 /** @type {[string, string, [number, number] | null][]} */
 const RATIOS = [['free', 'Free', null], ['1:1', '1:1', [1, 1]], ['4:3', '4:3', [4, 3]], ['16:9', '16:9', [16, 9]], ['4:5', '4:5', [4, 5]]];
 const PLACES = ['top-left', 'top-centre', 'top-right', 'middle-left', 'middle-centre', 'middle-right', 'bottom-left', 'bottom-centre', 'bottom-right'];
@@ -45,17 +49,56 @@ export function choices({ h }, { label, options, choose, className = 'choice' })
   };
 }
 
-/** Light and colours. @param {Editor} editor @returns {Section} */
-export function adjustSection({ host, set }) {
-  const { h } = host;
-  const make = (/** @type {[Slider, string, number][]} */ list) => list.map(([name, label, min]) => ({ name, field: host.sliderField({ label, min, max: 100, value: 0, text: min ? signed : String, changed: (value, reset) => set({ [name]: value }, reset ? '' : name) }) }));
-  const [main, more] = [make(MAIN), make(MORE)];
-  const all = [...main, ...more];
-  const reset = host.button({ label: 'Reset this section', icon: 'rotate-ccw', kind: 'quiet', onClick: () => set(Object.fromEntries(all.map(({ name }) => [name, 0]))) });
-  const rest = fold(host, 'Fine adjustments', ...more.map(({ field }) => field.element));
+/** @param {Editor} editor @param {[Slider, string, number][]} list */
+function sliders({ host, set }, list) {
+  const all = list.map(([name, label, min]) => ({ name, field: host.sliderField({ label, min, max: 100, value: 0, text: min ? signed : String, changed: (value, reset) => set({ [name]: value }, reset ? '' : name) }) }));
   return {
-    element: h('div', { class: 'stack fill stack-tight' }, main.map(({ field }) => field.element), rest, h('div', {}, reset)),
+    all, elements: all.map(({ field }) => field.element),
+    /** @param {Recipe} recipe */
     update: recipe => { for (const { name, field } of all) if (Number(field.input.value) !== recipe[name]) field.set(recipe[name]); },
+  };
+}
+
+/** One range of colours at a time. @param {Editor} editor @returns {Section} */
+function huesPart({ host, set, recipe: now }) {
+  const { h } = host;
+  /** @type {Hue} */
+  let chosen = 'red';
+  const buttons = HUES.map(([key, name, angle]) => {
+    const dot = h('span', { class: 'ed-hue' });
+    dot.style.background = `hsl(${angle} 75% 50%)`; // What it stands for, not a colour of the design.
+    return h('button', { type: 'button', 'aria-pressed': 'false', data: { key }, on: { click: () => { chosen = key; update(now()); } } }, dot, h('span', {}, name));
+  });
+  const fields = TONES.map((label, index) => host.sliderField({ label, min: -100, max: 100, value: 0, text: signed, changed: (value, reset) => {
+    const { hues } = now();
+    const next = { ...hues, [chosen]: (hues?.[chosen] || [0, 0, 0]).with(index, value) };
+    // Always in the same order, and without those that change nothing.
+    const kept = HUES.flatMap(([key]) => (next[key]?.some(Boolean) ? [[key, next[key]]] : []));
+    set({ hues: kept.length ? Object.fromEntries(kept) : null }, reset ? '' : `hues-${chosen}-${index}`);
+  } }));
+  /** @param {Recipe} recipe */
+  const update = ({ hues }) => {
+    buttons.forEach((item, index) => {
+      const [key, name] = HUES[index];
+      item.setAttribute('aria-pressed', String(key === chosen));
+      item.classList.toggle('changed', !!hues?.[key]);
+      item.setAttribute('aria-label', hues?.[key] ? `${name}, changed` : name);
+    });
+    fields.forEach((field, index) => { const value = hues?.[chosen]?.[index] || 0; if (Number(field.input.value) !== value) field.set(value); });
+  };
+  return { element: h('div', { class: 'stack fill stack-tight', role: 'group', 'aria-label': 'Single colours' }, h('div', { class: 'ed-hues', role: 'group', 'aria-label': 'Colour to change' }, buttons), fields.map(field => field.element)), update };
+}
+
+/** Light and colours. @param {Editor} editor @returns {Section} */
+export function adjustSection(editor) {
+  const { host, set } = editor;
+  const { h } = host;
+  const [main, more] = [sliders(editor, MAIN), sliders(editor, MORE)];
+  const hues = huesPart(editor);
+  const reset = host.button({ label: 'Reset this section', icon: 'rotate-ccw', kind: 'quiet', onClick: () => set({ hues: null, ...Object.fromEntries([...main.all, ...more.all].map(({ name }) => [name, 0])) }) });
+  return {
+    element: h('div', { class: 'stack fill stack-tight' }, main.elements, fold(host, 'Fine adjustments', ...more.elements), fold(host, 'Single colours', hues.element), h('div', {}, reset)),
+    update: recipe => { for (const part of [main, more, hues]) part.update(recipe); },
   };
 }
 
@@ -82,8 +125,8 @@ export function cropSection({ host, set, recipe: now }, { turn, flip, reset }) {
       h('p', { class: 'soft small' }, 'Drag the corners of the frame. With keys or a gamepad: choose a corner, press it, move it with the arrows, and press again. The frame always counts for this picture only.'),
       h('div', {}, button({ label: 'Reset this section', icon: 'rotate-ccw', kind: 'quiet', onClick: reset }))),
     update: ({ ratio: value, angle }) => {
-      const same = (/** @type {[number, number] | null} */ other) => (value && other ? (value[0] === other[0] && value[1] === other[1]) || (value[0] === other[1] && value[1] === other[0]) : value === other);
-      ratio.set(RATIOS.find(entry => same(entry[2]))?.[0] || '');
+      const lying = value && [value[1], value[0]];
+      ratio.set(RATIOS.find(entry => same(entry[2], value) || same(entry[2], lying))?.[0] || '');
       swap.disabled = !value || value[0] === value[1];
       if (Number(straighten.input.value) !== angle) straighten.set(angle);
     },
@@ -199,21 +242,23 @@ function presetPart(editor) {
       } }),
     ]);
   };
-  return { element: h('div', { class: 'stack fill' }, row.element, own, h('div', {}, save), h('p', { class: 'soft small' }, 'A preset keeps light, colours, shape, size and watermark, but not the frame of a single picture.')), update, show };
+  return { element: h('div', { class: 'stack fill' }, row.element, own, h('div', {}, save), h('p', { class: 'soft small' }, 'A preset keeps light, colours, shape, size and watermark, but not the frame or the hidden places of a single picture.')), update, show };
 }
 
-/** Presets, and the watermark behind one line. @param {Editor} editor */
+/** Presets, and vignette, grain and the watermark behind one line each. @param {Editor} editor */
 export function effectsSection(editor) {
   const presets = presetPart(editor);
   const mark = markPart(editor);
   const more = fold(editor.host, 'Watermark', mark.element);
+  const look = sliders(editor, LOOK);
   let had = false;
   return {
-    element: editor.host.h('div', { class: 'stack fill' }, presets.element, more), show: presets.show,
+    element: editor.host.h('div', { class: 'stack fill' }, presets.element, fold(editor.host, 'Vignette and film grain', ...look.elements), more), show: presets.show,
     /** @param {Recipe} recipe */
     update: recipe => {
       presets.update(recipe);
       mark.update(recipe);
+      look.update(recipe);
       if (recipe.mark && !had) /** @type {HTMLDetailsElement} */ (more).open = true;
       had = !!recipe.mark;
     },
