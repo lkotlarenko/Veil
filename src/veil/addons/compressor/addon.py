@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +14,10 @@ from veil.addons.compressor.plan import (
     MAX_TARGET,
     MEGABYTE,
     MIN_TARGET,
+    MOTIONS,
     PRESETS,
+    STEPS,
+    Motion,
     guess,
     plan_target,
     shrink,
@@ -22,7 +26,10 @@ from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
 from veil.core.inputs import InputFile
 from veil.core.jobs import Job, JobHandler
+from veil.core.media.animated import AnimatedPictures, Moving
+from veil.core.media.animated import Options as MovingOptions
 from veil.core.media.ffmpeg import FFmpeg, Info, TooLarge, threads
+from veil.core.media.frame_plan import Shape, limit_rate
 from veil.core.media.pictures import PictureOptions, picture_workers, write_picture
 from veil.core.media.work import FileTool, Made, NotNeeded
 
@@ -38,6 +45,7 @@ class CompressorAddon(Addon):
         super().__init__(context)
         self.ffmpeg = FFmpeg(context)
         self.pictures = picture_workers(2)
+        self.animated = AnimatedPictures(self.ffmpeg)
         self.tool = FileTool(context, "compress", "Compressing", "Compressed", KINDS, self._make)
 
     @property
@@ -50,6 +58,7 @@ class CompressorAddon(Addon):
 
     def close(self) -> None:
         self.pictures.close()
+        self.animated.close()
 
     # --- Requests ---
 
@@ -77,6 +86,8 @@ class CompressorAddon(Addon):
         def one(file: InputFile) -> int | None:
             try:
                 if file.kind == "image":
+                    if found := self.animated.moves(file.path, file.name):
+                        return min(file.size, target or MOTIONS[options["preset"]].guess(found))
                     return min(file.size, len(self._picture(file, options)))
                 info = self.ffmpeg.look_at(file.path)
                 if target:
@@ -125,6 +136,8 @@ class CompressorAddon(Addon):
                 raise NotNeeded(SMALL_ALREADY)
             limit = min(limit, options["target"] * MEGABYTE)
         if file.kind == "image":
+            if self.animated.can_move(file.name) and (found := self.animated.look(file.path, job)):
+                return self._make_moving(job, file, found, folder, options["preset"], limit, tell)
             data = self._picture(file, options, job)
             if len(data) > limit:
                 raise NotNeeded(SMALL_ALREADY)
@@ -162,6 +175,39 @@ class CompressorAddon(Addon):
             ),
             job,
         )  # fmt: skip
+
+    # --- Pictures that move ---
+
+    def _make_moving(self, job: Job, file: InputFile, found: Moving, folder: Path, preset: str, limit: int,
+                     tell: Callable[[float], None]) -> Made:  # fmt: skip
+        """A GIF stays a GIF, because it is often wanted where nothing else moves. The others become WebP."""
+        if preset != "target":
+            try:
+                return self._write_moving(job, file, found, folder, MOTIONS[preset], limit, tell)
+            except TooLarge:
+                raise NotNeeded(SMALL_ALREADY) from None
+        # What is much too large anyway is not tried out.
+        steps = [step for step in STEPS[:-1] if step.guess(found) < 4 * limit]
+        for step in (*steps, STEPS[-1]):
+            try:
+                return self._write_moving(job, file, found, folder, step, limit, tell)
+            except TooLarge:
+                continue
+        raise Problem("This file could not be made that small. Choose a larger size.")
+
+    def _write_moving(self, job: Job, file: InputFile, found: Moving, folder: Path, motion: Motion, limit: int,
+                      tell: Callable[[float], None]) -> Made:  # fmt: skip
+        plan = limit_rate(found.plan(), motion.shortest)
+        plan = replace(plan, shape=Shape(edge=motion.longer_side(found)))
+        chosen = MovingOptions(
+            "gif" if found.kind == "gif" else "webp", quality=motion.quality, colours=motion.colours,
+            dither=motion.dither, limit=limit,
+        )  # fmt: skip
+        result = self.animated.write(job, [file.path], plan, chosen, folder, tell=tell)
+        job.check(result.stat().st_size)
+        return Made(result, result.suffix)
+
+    # --- Films ---
 
     @staticmethod
     def _common(options: dict[str, Any]) -> list[str]:

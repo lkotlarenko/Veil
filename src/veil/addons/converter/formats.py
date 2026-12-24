@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from veil.core.errors import Problem
+from veil.core.media.animated import OUTPUTS, Moving
 from veil.core.media.encoding import FILM, FILM_SOUND, SOUND, SOUND_BITS
 from veil.core.media.ffmpeg import FFmpeg, Info, threads
 from veil.core.media.pictures import PICTURE_FORMATS, PictureFormat
@@ -32,11 +33,59 @@ FORMATS: dict[str, Format | PictureFormat] = {
     "wav": Format("WAV", "Not compressed at all. For editing sound. Very large files."),
 }
 _SOUND = ("mp3", "m4a", "opus", "flac", "wav")
+MOVING = "moving"  # Pictures that move have formats of their own.
+# A film without sound that plays like a picture, by itself and again and again.
+FROM_FILM = ("gif", "webp", "apng")
+STILL = {"jpg": "JPG", "png": "PNG", "avif": "AVIF"}
+ONLY_FIRST = "Only the first picture was kept, because this format does not move."
 BY_KIND: dict[str, tuple[str, ...]] = {
-    "video": ("mp4", "webm", "mkv", *_SOUND),
+    "video": ("mp4", "webm", "mkv", *FROM_FILM, *_SOUND),
     "audio": _SOUND,
     "image": tuple(PICTURE_FORMATS),
+    MOVING: (*OUTPUTS, *STILL),
 }
+EDGES = (0, 1280, 960, 720, 480, 320)
+RATES = (0, 30, 25, 20, 15, 10, 5)
+COLOURS = (256, 128, 64, 32)
+
+
+@dataclass(frozen=True)
+class Motion:
+    """What somebody chose for results that move. 0 keeps the size or the frames as they are."""
+
+    edge: int = 0
+    rate: int = 0
+    colours: int = 256
+    dither: str = "fine"
+
+
+def describe(kind: str, name: str) -> dict[str, str]:
+    """One choice of the page."""
+    if kind == MOVING and name in STILL:
+        return {"id": name, "name": STILL[name], "help": "Only the first picture. The result does not move."}
+    if name in OUTPUTS and (kind == MOVING or (name in FROM_FILM and kind == "video")):
+        text = (
+            f"A moving picture without sound. {OUTPUTS[name].help}" if kind == "video" else OUTPUTS[name].help
+        )
+        return {"id": name, "name": OUTPUTS[name].name, "help": text}
+    return {"id": name, "name": FORMATS[name].name, "help": FORMATS[name].help}
+
+
+def format_for_moving(chosen: dict[str, object]) -> str:
+    """Return the format for pictures that move. Whoever only chose one for pictures gets the nearest that moves."""
+    if chosen.get(MOVING) is not None:
+        return str(chosen[MOVING])
+    name = str(chosen.get("image"))
+    return {"png": "apng"}.get(name, name)
+
+
+def guess_moving(found: Moving, name: str, motion: Motion) -> int:
+    """Return how many bytes the result needs at most, roughly."""
+    scale = min(1.0, motion.edge / max(found.width, found.height)) if motion.edge else 1.0
+    points = found.width * found.height * found.frames * scale**2
+    return int(min(points * {"apng": 3, "gif": 1}.get(name, 0.3), 20 * found.size + 10**6))
+
+
 _OPUS_IN = {"opus", "vorbis"}
 
 

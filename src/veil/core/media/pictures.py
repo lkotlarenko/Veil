@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
@@ -21,7 +21,7 @@ SCRIPT = Path(__file__).resolve().with_name("picture_worker.py")
 MEMORY = 3 * 1024**3
 TIMEOUT = 180.0
 _PROBLEMS = {
-    b"?moving": "Moving pictures cannot be changed yet.",
+    b"?moving": "Moving pictures cannot be changed here.",
     b"?large": "This picture is too large for this format.",
     b"?target": "This picture cannot be made that small.",
 }
@@ -69,13 +69,17 @@ def ask_for_picture(
     job: Job | None = None,
     timeout: float = TIMEOUT,
     problems: Mapping[bytes, str] = MappingProxyType({}),
+    hear: Callable[[float], None] | None = None,
 ) -> bytes:
-    """Return what a helper made, or explain why it could not. Stopping the job stops the helper."""
+    """Return what a helper made, or explain why it could not. Stopping the job stops the helper.
+
+    ``hear`` learns how much is done, if the helper says so.
+    """
     try:
         if job is None:
-            data = pool.ask(task, timeout=timeout, limit=MAX_ANSWER)
+            data = pool.ask(task, timeout=timeout, limit=MAX_ANSWER, hear=hear)
         else:
-            data = pool.ask(task, timeout=timeout, limit=MAX_ANSWER, on_stop=job.on_stop)
+            data = pool.ask(task, timeout=timeout, limit=MAX_ANSWER, on_stop=job.on_stop, hear=hear)
     except WorkerCrash:
         data = b""
     if job is not None:

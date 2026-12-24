@@ -25,6 +25,8 @@ from veil.core.process import ProcessError
 
 ONLY_FILES = ("-protocol_whitelist", "file", "-format_whitelist",
               "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,mp3,aac,flac,wav,ogg")  # fmt: skip
+# Moving pictures that Veil's own helper wrote for FFmpeg, and the colours for a GIF. No file of a user is ever read this way.
+OWN_REEL = ("-protocol_whitelist", "file", "-format_whitelist", "apng,png_pipe")
 PROBE_TIMEOUT = 20.0
 MAX_REMEMBERED = 500
 MAX_SIDE = 16384
@@ -284,6 +286,14 @@ class FFmpeg:
         inputs = ["-protocol_whitelist", "file", "-format_whitelist", "concat,matroska,webm",
                   "-f", "concat", "-safe", "1", "-i", _file(order)]  # fmt: skip
         self._write(job, inputs, target, options, duration=duration, tell=tell)
+
+    def draw(self, job: Job, reel: Path, target: Path, options: Sequence[str], *, duration: float,
+             tell: Callable[[float], None], limit: int = 0, colours: Path | None = None) -> None:  # fmt: skip
+        """Make ``target`` from a moving picture that Veil itself wrote as PNG, see animated.py."""
+        inputs = [*OWN_REEL, "-f", "apng", "-i", _file(reel)]
+        if colours is not None:
+            inputs += [*OWN_REEL, "-f", "png_pipe", "-i", _file(colours)]
+        self._write(job, inputs, target, options, duration=duration, tell=tell, limit=limit)
 
     def frame(self, path: Path, at: float, edge: int) -> bytes:
         """Return one picture of a video as JPG, not larger than ``edge``."""

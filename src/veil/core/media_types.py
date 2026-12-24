@@ -14,6 +14,7 @@ EXTENSIONS = {
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
     ".png": "image/png",
+    ".apng": "image/png",  # Every PNG can move. Browsers find out themselves.
     ".gif": "image/gif",
     ".webp": "image/webp",
     ".bmp": "image/bmp",
