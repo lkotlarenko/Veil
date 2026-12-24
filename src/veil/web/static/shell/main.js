@@ -9,7 +9,7 @@ import { startScreenKeyboard } from '../input/keyboard.js';
 import { startPrompts } from '../input/prompts.js';
 import { api, onLoginNeeded } from '../kit/api.js';
 import { closeAll, currentScope, emptyState, showLoading } from '../kit/dialog.js';
-import { button, explain, fill, h, icon } from '../kit/dom.js';
+import { button, explain, fill, h, icon, loadStyle } from '../kit/dom.js';
 import { applyPrefs, reloadPrefs } from '../kit/prefs.js';
 import { onNews, startEvents } from '../kit/events.js';
 import { createBar, inBar } from './bar.js';
@@ -227,14 +227,6 @@ function loadAddon(addon) {
   return files;
 }
 
-/** @param {string} href @returns {Promise<void>} */
-function loadStyle(href) {
-  if (document.querySelector(`link[href="${href}"]`)) return Promise.resolve();
-  return new Promise(resolve => {
-    document.head.append(h('link', { rel: 'stylesheet', href, on: { load: () => resolve(), error: () => resolve() } }));
-  });
-}
-
 /** @param {number} step */
 function switchTab(step) {
   const places = ['', ...inBar(list).map(addon => addon.id), 'settings'];
@@ -243,7 +235,7 @@ function switchTab(step) {
 }
 
 function back() {
-  if (current === 'settings') location.hash = '#/';
+  if (current === 'settings') location.hash = route().path.startsWith('studio') ? '#/settings/program' : '#/';
   else if (route().path) location.hash = `#/${current}`;
   else if (current) location.hash = '#/';
 }

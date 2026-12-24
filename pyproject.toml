@@ -72,7 +72,7 @@ mac-intel = ["maturin>=1.14.1,<2", "cffi>=2.1.1", "setuptools"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-veil = ["web/static/**", "addons/*/ui/**", "addons/*/host/**", "addons/*/veil-addon.json", "core/sandbox/*.js", "core/community/*.js"]
+veil = ["web/static/**", "addons/*/ui/**", "addons/*/host/**", "addons/*/veil-addon.json", "core/sandbox/*.js", "core/community/*.js", "core/community/starter/*.txt"]
 
 [tool.setuptools.dynamic]
 # The only place the version is written.

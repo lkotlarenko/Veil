@@ -47,8 +47,9 @@ NO_SPACE = "There is not enough free disk space."
 _ID = re.compile(r"[0-9a-f]{32}")
 
 
-def _no_space(folder: Path, more: int = 0) -> bool:
-    return shutil.disk_usage(folder).free - more < DISK_RESERVE
+def _room(folder: Path) -> int:
+    """How many bytes may still be written, so that the computer always keeps its reserve."""
+    return max(0, shutil.disk_usage(folder).free - DISK_RESERVE)
 
 
 class Databases:
@@ -92,11 +93,12 @@ class Databases:
             lock = self._locks[addon]
         with lock:
             path = self._ready(addon)
-            full = _no_space(self._folder)
-            task = {"path": str(path), "step": count, "statements": statements, "full": full}
+            # While SQLite changes something, it also needs a file with the old state.
+            room = _room(self._folder) // 2
+            task = {"path": str(path), "step": count, "statements": statements, "room": room}
             found = self._ask(task)
             if found.get("behind"):
-                self._ask({"path": str(path), "steps": steps()}, STEPS_TIMEOUT)
+                self._ask({"path": str(path), "steps": steps(), "room": room}, STEPS_TIMEOUT)
                 found = self._ask(task)
         return found["answer"]
 
@@ -105,8 +107,10 @@ class Databases:
         trial = folder / "trial.db"
         try:
             if self.path(addon).exists():
+                if _room(folder) < 2 * self.path(addon).stat().st_size:
+                    raise Problem(NO_SPACE, status=507)
                 self.copy(addon, trial)
-            self._ask({"path": str(trial), "steps": steps}, STEPS_TIMEOUT)
+            self._ask({"path": str(trial), "steps": steps, "room": _room(folder) // 2}, STEPS_TIMEOUT)
         finally:
             for file in (trial, folder / "trial.db-journal"):
                 file.unlink(missing_ok=True)
@@ -153,7 +157,7 @@ class Writing:
         self._library.make_room(self, len(data))
         if self.size >= self._next_look:
             self._next_look = self.size + SPACE_EVERY
-            if _no_space(self._path.parent, SPACE_EVERY):
+            if _room(self._path.parent) < SPACE_EVERY:
                 raise Problem(NO_SPACE, status=507)
         self._file.write(data)
         self.size += len(data)

@@ -1,0 +1,154 @@
+// The page of the addon. ``host`` is its only connection to Veil.
+// Everything it can do: §guide§
+
+export default function start(host) {
+  const { h, fill, button, textField } = host;
+  const status = h('p', { class: 'answer', role: 'status' }, 'Ready.');
+  const say = text => fill(status, text);
+//? program
+
+  // The program in backend.js answers this question.
+  const name = textField({ label: 'Your name', maxLength: 60 });
+//? database
+
+  // A list in the database of the addon. Its table comes from §table§.
+  const entry = textField({ label: 'New entry', maxLength: 200 });
+  const list = h('ul', { class: 'list', 'aria-label': 'Entries' });
+  const entries = host.live(() => host.db.all('SELECT id, text FROM entries ORDER BY id DESC LIMIT 50'), rows => fill(list, rows.length
+    ? rows.map(row => h('li', {}, h('p', { class: 'grow any-name' }, row.text), button({ label: 'Remove', about: row.text, icon: 'trash', iconOnly: true, onClick: () => host.attempt(async () => {
+      await host.db.run('DELETE FROM entries WHERE id = ?', [row.id]);
+      await entries.reload();
+    }) })))
+    : h('li', { class: 'soft' }, 'Nothing here yet.')));
+  const add = async () => {
+    const text = entry.input.value.trim();
+    if (!text) return;
+    await host.db.run('INSERT INTO entries (text, made) VALUES (?, ?)', [text, new Date().toISOString()]);
+    entry.input.value = '';
+    await entries.reload();
+  };
+//? library
+
+  // Files of the addon. They stay on the computer until somebody removes them.
+  const files = h('ul', { class: 'list', 'aria-label': 'Files' });
+  const library = host.live(() => host.library.list({ limit: 20 }), ({ files: kept }) => fill(files, kept.length
+    ? kept.map(file => h('li', {}, h('p', { class: 'grow any-name' }, file.name),
+      button({ label: 'Download', about: file.name, icon: 'download', iconOnly: true, onClick: () => host.attempt(() => host.library.save(file.id)) }),
+      button({ label: 'Remove', about: file.name, icon: 'trash', iconOnly: true, onClick: () => host.attempt(async () => { await host.library.remove(file.id); await library.reload(); }) })))
+    : h('li', { class: 'soft' }, 'No files yet.')));
+//? input_files program
+
+  // A whole form for files, made by Veil. The task in backend.js does the work, and its progress shows by itself.
+  const form = host.taskPage({ kinds: §kinds§, action: 'Make a report', task: 'report', describe: answer => `Files in the report: ${answer.files}` });
+//? input_files !program
+
+  // Files that somebody hands over.
+  const look = chosen => { if (chosen?.length) say(`${chosen.length} files, ${host.sizeText(chosen.reduce((sum, file) => sum + file.size, 0))}`); };
+//? services
+
+  const showFolder = async () => {
+    const { ready, name: called } = await host.service.about();
+    if (!ready) await host.openSettings();
+    else say(`Files at ${called}: ${(await host.service.list()).length}`);
+  };
+//? study_cards
+
+  const makeCard = async () => {
+    const [keeper] = await host.cards.keepers();
+    if (!keeper) { say('Switch on an addon that keeps cards first.'); return; }
+    await host.cards.keep(keeper.id, host.addon.name, [{ key: 'hello', front: 'Hello', back: 'A greeting' }]);
+    say('The card is ready.');
+  };
+//? ffmpeg
+
+  // A task of the program, with a card that shows how far it is.
+  const progress = h('div', {});
+  const convert = async () => {
+    const chosen = await host.chooseFiles({ kinds: ['audio'], most: 1 });
+    if (!chosen?.length) return;
+    fill(progress, host.jobCard(await host.startTask('convert', { files: chosen }), job => (job.state === 'succeeded'
+      ? [h('p', {}, 'It is ready.'), button({ label: 'Download', icon: 'download', onClick: () => host.attempt(() => host.downloadJob(job)) })]
+      : host.jobProblem(job, { label: 'OK', run: () => fill(progress) }))).element);
+  };
+//.
+
+  fill(host.root, h('div', { class: 'tool' },
+    h('header', { class: 'stack fill' }, h('h1', { tabIndex: -1 }, host.addon.name), h('p', { class: 'soft' }, host.addon.description), status),
+//? program
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Your program'), name.element,
+      h('div', {}, button({ label: 'Say hello', kind: 'primary', first: true, onClick: () => host.attempt(async () => say(await host.run('hello', { name: name.input.value }))) }))),
+//? !program
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Hello'),
+      h('div', {}, button({ label: 'Say hello', kind: 'primary', first: true, onClick: () => say('Hello!') }))),
+//? storage
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Remember something'),
+      h('div', {}, button({ label: 'Count', onClick: () => host.attempt(async () => {
+        const next = (await host.store.get('count') || 0) + 1;
+        await host.store.set('count', next);
+        say(`Pressed ${next} times, on all your devices.`);
+      }) }))),
+//? database
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Your list'), entry.element,
+      h('div', {}, button({ label: 'Add', icon: 'plus', onClick: () => host.attempt(add) })), list),
+//? library
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Your files'),
+      h('div', {}, button({ label: 'Make a file', icon: 'plus', onClick: () => host.attempt(async () => { await host.library.add('hello.txt', 'Hello!'); await library.reload(); }) })), files),
+//? input_files program
+    form.element,
+//? input_files !program
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Files from people'),
+      h('div', {}, button({ label: 'Choose files', icon: 'folder-open', onClick: () => host.attempt(async () => look(await host.chooseFiles({ kinds: §kinds§ }))) }))),
+//? ffmpeg
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Make an MP3'),
+      h('div', {}, button({ label: 'Choose a sound', icon: 'file-music', onClick: () => host.attempt(convert) })), progress),
+//? network
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'The internet'),
+      h('div', {}, button({ label: 'Ask the server', icon: 'globe', onClick: () => host.attempt(async () => {
+        const answer = await host.fetch('§address§');
+        say(`Answer ${answer.status}, ${host.sizeText(answer.bytes.length)}`);
+      }) }))),
+//? services
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Your folder at a service'),
+      h('div', {}, button({ label: 'Look into it', icon: 'cloud', onClick: () => host.attempt(showFolder) }))),
+//? study_cards
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Cards for learning'),
+      h('div', {}, button({ label: 'Make a card', icon: 'layers', onClick: () => host.attempt(makeCard) }))),
+//? outside
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Outside of this page'),
+      h('div', {}, button({ label: 'Show something', icon: 'bell', onClick: () => host.attempt(async () => {
+§outside§
+        say('Look at the homepage.');
+      }) }))),
+//? settings
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Settings'),
+      h('div', {}, button({ label: 'Change the settings', icon: 'settings', onClick: () => host.openSettings() }))),
+//.
+  ));
+//? gamepad
+
+  // Shortcuts for a gamepad. Each of them should also have a button that everybody can see.
+§gamepad§
+//.
+
+  return {
+    /** Called when the page opens, and when ``host.go(path)`` changes its address. */
+    async show(_path) {
+//? input_files program
+      form.show();
+//? database
+      await entries.reload();
+//? library
+      await library.reload();
+//? badge
+      await host.badge('');
+//.
+    },
+//? accepts program
+    /** Files that somebody sent here from another addon. */
+    receive: form.receive,
+//? accepts !program
+    /** Files that somebody sent here from another addon. */
+    receive: look,
+//.
+  };
+}

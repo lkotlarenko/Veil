@@ -47,6 +47,7 @@ export default {
       for (;;) { await file.write('x'.repeat(1000)); await veil.progress({ text: 'writing' }); }
     },
     async convert(data, veil) { return veil.ffmpeg.run(data); },
+    async twice(data, veil) { await veil.ffmpeg.run(data); return veil.ffmpeg.run({ ...data, name: 'second.mp4' }); },
     async load(data, veil) { return veil.library.fetch(data.url, 'loaded.txt'); },
     async space(data, veil) { await veil.needSpace(data); return 'enough'; },
     async round(data, veil) {
@@ -172,6 +173,10 @@ def test_files_come_straight_into_the_library(
         veil.community.places.library.path(addon, job.result["answer"]["id"]).read_bytes() == b"from outside"
     )
     assert "only works in a task" in run(browser, addon, "heavy")["error"]
+    # A page with an error is no file.
+    web.pages["files.example/gone.txt"] = Answer(404, body=b"not here")
+    job = do(veil, browser, addon, "load", {"url": "https://files.example/gone.txt"})
+    assert job.state == "failed" and "404" in job.error
 
 
 @pytest.mark.parametrize(
@@ -215,6 +220,22 @@ def test_ffmpeg_makes_a_file(addon: str, clip: str, browser: Browser, veil: Appl
     made = run(browser, addon, "look", {"id": job.result["answer"]["id"]})["result"]
     assert made["video"] is None and 1.5 < made["duration"] < 2.5
     assert "only works in a task" in run(browser, addon, "convert", {"inputs": [{"id": clip}], "options": [], "name": "a.mp4"})["error"]  # fmt: skip
+
+
+def test_a_task_makes_one_file(addon: str, clip: str, browser: Browser, veil: Application) -> None:
+    job = do(veil, browser, addon, "twice", {"inputs": [{"id": clip}], "options": ["-an"], "name": "a.mp4"})
+    assert job.state == "failed" and "makes one file" in job.error
+
+
+def test_ffmpeg_gives_no_way_around_the_right_to_a_library(veil: Application, web: FakeWeb, browser: Browser) -> None:  # fmt: skip
+    use_tools(veil)
+    allow(veil)
+    rights = {"programs": ["ffmpeg"], "input_files": True}
+    Repository(web).offer(manifest(entry_backend="backend.js", permissions=rights), {"backend.js": PROGRAM})
+    addon = install(veil)
+    for work in ({"inputs": [{"id": "0" * 32}]}, {"inputs": [{"ref": "x"}], "library": True}):
+        job = do(veil, browser, addon, "convert", {"options": ["-an"], "name": "a.mp4", **work})
+        assert "no permission for “library”" in job.error
 
 
 @pytest.mark.parametrize(

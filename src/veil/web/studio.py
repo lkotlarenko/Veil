@@ -1,0 +1,98 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Helps people to write an addon: checks its description and makes the first files. Nothing is installed or kept."""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+from collections.abc import Iterable
+from typing import Any
+
+from veil.core.community.sources import check_stranger
+from veil.core.community.starter import pack, starter
+from veil.core.errors import Problem
+from veil.core.manifest import (
+    CATEGORIES,
+    GUEST_KINDS,
+    PAD_BUTTONS,
+    SDK,
+    SDK_VERSION,
+    Manifest,
+    check_manifest,
+    describe,
+)
+from veil.web.exchange import Endpoint, Exchange
+
+# One example of each permission, in the order in which the page shows them.
+_EXAMPLES: dict[str, dict[str, Any]] = {
+    "storage": {"storage": True},
+    "database": {"database": True},
+    "library": {"library": True},
+    "input_files": {"input_files": True},
+    "offer_files": {"library": True, "offer_files": ["image"]},
+    "keep_files": {"library": True, "keep_files": True},
+    "network": {"network": ["api.example.org"]},
+    "services": {"services": True},
+    "study_cards": {"study_cards": True},
+    "programs": {"programs": ["ffmpeg"]},
+    "badge": {"badge": True},
+}
+
+
+def _permission(name: str, permissions: dict[str, Any]) -> dict[str, Any]:
+    """Describe one permission in the words that people read before they install an addon."""
+    sketch = {
+        "sdk_version": SDK_VERSION, "id": "example", "name": "Example", "version": "1.0.0", "author": "A", "license": "A", "description": "A",
+        "category": "more", "icon": "blocks", "permissions": permissions, "entry_backend": "backend.js",
+    }  # fmt: skip
+    if "database" in permissions:
+        sketch["migrations"] = ["1.sql"]
+    if "services" in permissions:
+        sketch["settings_schema"] = [{"name": "place", "kind": "service", "label": "Place"}]
+    found = [
+        want for want in describe(check_manifest(sketch)) if name == "library" or want["icon"] != "folder"
+    ]
+    return {"name": name, **{key: found[0][key] for key in ("icon", "title", "text", "risk", "risk_name")}}
+
+
+def get_studio(_exchange: Exchange) -> dict[str, Any]:
+    return {
+        "sdk": SDK, "sdk_version": SDK_VERSION, "categories": CATEGORIES, "kinds": GUEST_KINDS, "buttons": PAD_BUTTONS,
+        "permissions": [_permission(name, permissions) for name, permissions in _EXAMPLES.items()],
+    }  # fmt: skip
+
+
+def _sketch(exchange: Exchange) -> tuple[Manifest, dict[str, Any]]:
+    """Check the planned addon like one that somebody wants to install, and say what people would see."""
+    manifest = check_manifest(exchange.data.get("manifest"))
+    check_stranger(manifest, exchange.app.community.taken)
+    package = pack({name: text for name, text in starter(manifest).items() if not name.startswith(".")})
+    return manifest, {
+        **exchange.app.community.facts(manifest), "sha256": hashlib.sha256(package).hexdigest(), "size": len(package),
+        "state": "new", "repository": "", "address": "", "before": "",
+    }  # fmt: skip
+
+
+def post_check(exchange: Exchange) -> dict[str, Any]:
+    """Say what people would see before they install the planned addon, or what is still wrong."""
+    try:
+        manifest, addon = _sketch(exchange)
+    except Problem as exc:  # Usual while somebody is still writing.
+        return {"problem": str(exc), "addon": None, "files": []}
+    files = [{"name": name, "text": text} for name, text in starter(manifest).items()]
+    return {"problem": "", "addon": addon, "files": files}
+
+
+def post_starter(exchange: Exchange) -> dict[str, Any]:
+    """Pack the first files of the planned addon."""
+    manifest, _ = _sketch(exchange)
+    package = pack(starter(manifest), manifest.id)
+    return {"name": f"{manifest.id}.zip", "data": base64.b64encode(package).decode("ascii")}
+
+
+ENDPOINTS: Iterable[Endpoint] = (
+    Endpoint("GET", "/api/studio", get_studio),
+    Endpoint("POST", "/api/studio/check", post_check),
+    Endpoint("POST", "/api/studio/starter", post_starter),
+)

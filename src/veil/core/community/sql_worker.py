@@ -103,7 +103,8 @@ def _guard(action: int, first: str | None, second: str | None, place: str | None
 class Work:
     """One connection for one question. Everything in it happens completely or not at all."""
 
-    def __init__(self, path: str, full: bool = False) -> None:
+    def __init__(self, path: str, room: int = MAX_SIZE) -> None:
+        """``room`` is how many bytes the file may grow. Without any, reading and deleting still work."""
         self._end = time.monotonic() + SECONDS
         self._base = sqlite3.connect(path, timeout=BUSY, isolation_level=None)
         for limit, value in _LIMITS.items():
@@ -112,11 +113,11 @@ class Work:
             self._base.setconfig(DEFENSIVE, True)
         for pragma in (
             "trusted_schema = OFF", "cell_size_check = ON", "mmap_size = 0", "cache_size = -8192", "temp_store = MEMORY",
-            f"max_page_count = {MAX_SIZE // PAGE}", "foreign_keys = ON", "secure_delete = ON", "journal_mode = DELETE",
+            "foreign_keys = ON", "secure_delete = ON", "journal_mode = DELETE",
         ):  # fmt: skip
             self._base.execute(f"PRAGMA {pragma}")
-        if full:  # The disk has no room left. Reading and deleting still work.
-            self._base.execute("PRAGMA max_page_count = 1")
+        pages = int(self._base.execute("PRAGMA page_count").fetchone()[0])
+        self._base.execute(f"PRAGMA max_page_count = {max(1, min(MAX_SIZE // PAGE, pages + room // PAGE))}")
         self._base.set_progress_handler(lambda: time.monotonic() > self._end, 10_000)
 
     def __enter__(self) -> Work:
@@ -242,7 +243,7 @@ def answer(task: dict[str, Any]) -> dict[str, Any]:
             target.close()
             source.close()
         return {"answer": None}
-    with Work(str(path), task.get("full") is True) as work:
+    with Work(str(path), int(task.get("room", MAX_SIZE))) as work:
         if "steps" in task:
             return {"answer": bring_up_to_date(work, task["steps"])}
         if work.step != task["step"]:

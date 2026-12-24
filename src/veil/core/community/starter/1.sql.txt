@@ -1,0 +1,2 @@
+-- The tables of the first version. Never change this file after you published it. Add another one instead.
+CREATE TABLE entries (id INTEGER PRIMARY KEY, text TEXT NOT NULL, made TEXT NOT NULL);

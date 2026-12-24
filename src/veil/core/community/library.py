@@ -84,7 +84,7 @@ class Community:
         self._outbound = outbound
         self._registry = registry
         self._folder = folder
-        self._taken = [text for addon in own for text in (addon.id, addon.name)]
+        self.taken = [text for addon in own for text in (addon.id, addon.name)]
         self._clock = clock
         self._settings = Settings(database, secret_store, OWNER, (Setting("allowed", "switch", "Addons by other people", default=False),))  # fmt: skip
         # What the addons keep. ``folder`` only has their programs and pages.
@@ -140,7 +140,7 @@ class Community:
         try:
             if not item.package.is_complete():
                 raise Problem(DAMAGED)
-            check_stranger(item.package.manifest, self._taken)  # Veil may have an addon of this name now.
+            check_stranger(item.package.manifest, self.taken)  # Veil may have an addon of this name now.
             self._registry.add(make(item.package, self._runner, self.places, self._ran))
         except Exception as exc:
             if not isinstance(exc, Problem):
@@ -252,7 +252,7 @@ class Community:
         self._need_permission()
         if len(self.repositories()) >= MAX_REPOSITORIES:
             raise Problem(f"Veil can remember up to {MAX_REPOSITORIES} repositories. Remove one first.")
-        index = find_index(self._outbound, address, self._taken)
+        index = find_index(self._outbound, address, self.taken)
         self._remember(index)
         shown = address.strip() if "://" in address else f"https://{address.strip()}"
         self._database.write(
@@ -276,7 +276,7 @@ class Community:
             known = self._known.get(url)
         if known and not fresh and time.monotonic() - known[0] < KEEP_INDEX:
             return known[1]
-        index = find_index(self._outbound, url, self._taken)
+        index = find_index(self._outbound, url, self.taken)
         self._remember(index)
         return index
 
@@ -296,7 +296,7 @@ class Community:
         return {"offers": found, "problems": problems[:20]}
 
     @staticmethod
-    def _facts(manifest: Manifest, before: Manifest | None = None) -> dict[str, Any]:
+    def facts(manifest: Manifest, before: Manifest | None = None) -> dict[str, Any]:
         """Everything about an addon that the owner sees before confirming it."""
         return {
             "id": PREFIX + manifest.id, "name": manifest.name, "version": manifest.version, "author": manifest.author,
@@ -313,7 +313,7 @@ class Community:
             newer = version_number(offer.manifest.version) > version_number(old.package.manifest.version)
             state = "update" if newer else "installed"
         return {
-            **self._facts(offer.manifest, old.package.manifest if old and state == "update" else None),
+            **self.facts(offer.manifest, old.package.manifest if old and state == "update" else None),
             "repository": repository["url"], "address": repository["address"], "sha256": offer.sha256, "size": offer.size, "state": state,
             "before": old.package.manifest.version if old else "",
         }  # fmt: skip
@@ -323,7 +323,7 @@ class Community:
         installed: list[dict[str, Any]] = []
         for item in self._installed():
             address = next((row["address"] for row in self.repositories() if row["url"] == item.source), item.source)  # fmt: skip
-            installed.append({**self._facts(item.package.manifest), "trouble": item.trouble, "repository": item.source, "address": address})  # fmt: skip
+            installed.append({**self.facts(item.package.manifest), "trouble": item.trouble, "repository": item.source, "address": address})  # fmt: skip
         running = [
             job.snapshot() for job in self._jobs.all() if job.addon == OWNER and job.state in UNFINISHED
         ]
@@ -374,10 +374,10 @@ class Community:
             package = open_package(path, folder)
         finally:
             shutil.rmtree(folder, ignore_errors=True)
-        check_stranger(package.manifest, self._taken)
+        check_stranger(package.manifest, self.taken)
         old = next((item for item in self._installed() if item.id == PREFIX + package.manifest.id), None)
         return {
-            **self._facts(package.manifest, old.package.manifest if old else None), "sha256": _digest(path),
+            **self.facts(package.manifest, old.package.manifest if old else None), "sha256": _digest(path),
             "size": path.stat().st_size, "state": "update" if old else "new", "repository": "", "address": "",
             "before": old.package.manifest.version if old else "",
         }  # fmt: skip
@@ -422,7 +422,7 @@ class Community:
             with self._lock:
                 self._need_permission()
                 self._check_against_offer(package.manifest, source, sha256)
-                check_stranger(package.manifest, self._taken)
+                check_stranger(package.manifest, self.taken)
                 self._check_new(package.manifest, source, again=not source)
                 if steps := read_steps(package):
                     self.places.databases.check(PREFIX + package.manifest.id, steps, job.folder)

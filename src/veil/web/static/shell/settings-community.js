@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Addons by other people: allow them, find some, install, update and uninstall them.
 
-import { jobCard, jobProblem, sizeText } from '../components/job-card.js';
+import { jobCard, jobProblem } from '../components/job-card.js';
 import { api, upload } from '../kit/api.js';
 import { choose } from '../kit/choose.js';
 import { ask, openDialog, toast } from '../kit/dialog.js';
@@ -10,46 +10,14 @@ import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { isFinished, jobs } from '../kit/events.js';
 import { settingsForm, switchField, textField } from '../kit/form.js';
 import { attempt, section } from './settings-parts.js';
+import { confirmInstall, factsOf } from './stranger.js';
 
 /**
- * @typedef {{ icon: string, title: string, text: string, new: boolean, strong: boolean, risk: 'low' | 'some' | 'high', risk_name: string }} Want
- * @typedef {{ id: string, name: string, version: string, author: string, license: string, homepage: string, description: string, icon: string,
- *   has_program: boolean, new_program: boolean, wants: Want[], repository: string, address: string }} Facts
- * @typedef {Facts & { sha256: string, size: number, state: 'new' | 'installed' | 'update' | 'other', before: string }} Offer
- * @typedef {Facts & { trouble: string }} Installed
+ * @typedef {import('./stranger.js').Offer} Offer
+ * @typedef {import('./stranger.js').Facts & { trouble: string }} Installed
  * @typedef {{ allowed: boolean, installed: Installed[], repositories: { url: string, name: string, address: string }[],
  *   kept: { id: string, name: string }[], jobs: import('../kit/events.js').Job[] }} Community
  */
-
-/** Everything that somebody should know about an addon before trusting it. @param {Facts} addon @param {boolean} [linked] whether its addresses can be opened */
-function factsOf(addon, linked = false) {
-  /** @type {[string, string][]} */
-  const rows = [['Author', addon.author], ['Version', addon.version], ['Licence', addon.license], ['From', addon.address || 'A file on this device'],
-    ['Kind', addon.has_program ? 'A page and a program. The program runs locked in, without access to your files. It can learn the name of your account on this computer.' : 'Only a page. It brings no program.']];
-  if (addon.homepage) rows.push(['Website', addon.homepage]);
-  return [h('dl', { class: 'facts' }, rows.flatMap(([name, value]) => [h('dt', {}, name), h('dd', { class: 'any-name' }, linked && value.startsWith('https://') ? h('a', { class: 'outside', href: value, target: '_blank', rel: 'noopener noreferrer' }, value) : value)])),
-    h('h3', {}, 'What it may do'),
-    h('ul', { class: 'list wants' }, addon.wants.length ? addon.wants.map(want => h('li', {}, icon(want.icon), h('div', { class: 'grow' },
-      h('p', { class: 'title' }, h('strong', {}, want.title), h('span', { class: `badge risk ${want.risk}` }, want.risk_name), want.new && h('span', { class: 'badge warn' }, 'New')), h('p', { class: want.strong ? '' : 'soft' }, want.text))))
-      : h('li', {}, icon('circle-check'), h('p', {}, 'Nothing besides showing its page.')))];
-}
-
-/** The warning before every installation. @param {Offer} offer @returns {Promise<boolean>} */
-async function confirmInstall(offer) {
-  let agreed = false;
-  const update = offer.state === 'update';
-  const dialog = openDialog({ title: update ? `Update “${offer.name}” to ${offer.version}?` : `Install “${offer.name}”?`, className: 'large', content: [
-    h('div', { class: 'warning' }, icon('triangle-exclamation-point'), h('div', { class: 'grow' }, h('p', {}, h('strong', {}, 'This addon was made by somebody else. It is not part of Veil, and nobody at Veil checked it.')),
-      h('p', {}, 'Only go on if you know and trust its author. Never type passwords of other services into it.'))),
-    update && h('p', {}, `You have version ${offer.before}.`, offer.new_program && ' The new version also brings a program.', offer.wants.some(want => want.new) && ' It wants more than before.'),
-    ...factsOf(offer),
-    h('details', {}, h('summary', {}, 'Technical details'), h('p', { class: 'small any-name' }, `${sizeText(offer.size)}, SHA-256 ${offer.sha256}`)),
-    h('div', { class: 'dialog-actions sticky' }, button({ label: 'Cancel', first: true, onClick: () => dialog.close() }),
-      button({ label: update ? 'Update' : 'Install', kind: 'danger', onClick: () => { agreed = true; dialog.close(); } }))] });
-  dialog.body.classList.add('fill');
-  await dialog.closed;
-  return agreed;
-}
 
 /**
  * @param {{ list: () => import('./settings-addons.js').AddonList, reload: () => Promise<unknown>, changed: (addon: import('./host.js').AddonInfo) => void }} shell

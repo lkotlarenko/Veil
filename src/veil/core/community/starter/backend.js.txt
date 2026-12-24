@@ -1,0 +1,34 @@
+// The program of the addon. Veil starts it for one question at a time, locked in: without files, internet or other
+// programs. ``veil`` is all it has. Write a clear sentence into every Error, because people read it.
+
+export default {
+  /** Short questions of the page: ``host.run('hello', { name })``. */
+  routes: {
+    async hello({ name }, _veil) {
+      if (typeof name !== 'string') throw new Error('There is no name.');
+      return `Hello ${name.trim() || 'you'}!`;
+    },
+  },
+//? tasks
+  /** Work that takes longer: ``host.startTask(name, { files })``. It shows its progress, and people can stop it. */
+  tasks: {
+//? input_files
+    async report(_data, veil) {
+      const files = veil.files.list();
+      await veil.write('report.txt', 'Files:\n');
+      for (const [index, file] of files.entries()) {
+        await veil.progress({ done: index, total: files.length, text: file.name });
+        await veil.write('report.txt', `${file.name}: ${file.size} bytes\n`);
+      }
+      return { files: files.length };
+    },
+//? ffmpeg
+    /** Veil starts FFmpeg, and checks every option before. */
+    async convert(_data, veil) {
+      const [file] = veil.files.list();
+      await veil.ffmpeg.run({ inputs: [{ ref: file.ref }], options: ['-c:a', 'libmp3lame', '-b:a', '192k'], name: 'sound.mp3' });
+    },
+//? tasks
+  },
+//.
+};

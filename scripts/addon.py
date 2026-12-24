@@ -30,6 +30,7 @@ import addon_trial  # noqa: E402 - needs the path above
 from veil.app import ADDONS  # noqa: E402 - needs the path above
 from veil.core.community.packages import open_package  # noqa: E402
 from veil.core.community.sources import INDEX, INDEX_VERSION, check_stranger  # noqa: E402
+from veil.core.community.starter import starter  # noqa: E402
 from veil.core.errors import Problem  # noqa: E402
 from veil.core.folders import Folders  # noqa: E402
 from veil.core.manifest import FILE, SDK_VERSION, Manifest, check_manifest  # noqa: E402
@@ -53,20 +54,6 @@ USES = {
     "services": r"\bservice\b", "badge": r"\bbadge\b",
 }  # fmt: skip
 ICONS = ROOT / "src" / "veil" / "web" / "static" / "kit" / "icons.js"
-PAGE = """// The page of the addon. ``host`` is its only connection to Veil.
-
-export default function start(host) {
-  const { h, fill, button, toast } = host;
-  return {
-    show() {
-      fill(host.root, h('div', { class: 'stack fill' },
-        h('h1', { tabIndex: -1 }, host.addon.name),
-        h('p', { class: 'soft' }, host.addon.description),
-        h('div', {}, button({ label: 'Say hello', kind: 'primary', first: true, onClick: () => toast('Hello!') }))));
-    },
-  };
-}
-"""
 
 
 def files_of(folder: Path) -> list[Path]:
@@ -148,10 +135,10 @@ def new(folder: Path, name: str, author: str, license_: str) -> None:
         "license": license_, "description": "Says what the addon does, in one sentence.", "category": "more",
         "icon": "blocks", "permissions": {}, "entry_frontend": "ui/index.js",
     }  # fmt: skip
-    check_manifest(manifest)
-    (folder / "ui").mkdir(parents=True)
-    (folder / FILE).write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    (folder / "ui" / "index.js").write_text(PAGE, encoding="utf-8")
+    for path, text in starter(check_manifest(manifest)).items():
+        file = folder / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8")
     check(folder)
 
 

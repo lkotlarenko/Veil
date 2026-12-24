@@ -74,6 +74,14 @@ export function button(options) {
   }, name && icon(name), !iconOnly && label);
 }
 
+/** Load a stylesheet once. @param {string} href @returns {Promise<void>} */
+export function loadStyle(href) {
+  if (document.querySelector(`link[href="${href}"]`)) return Promise.resolve();
+  return new Promise(resolve => {
+    document.head.append(h('link', { rel: 'stylesheet', href, on: { load: () => resolve(), error: () => resolve() } }));
+  });
+}
+
 /** What went wrong, in words for people. Faults of the program, such as a TypeError, have no such words. @param {unknown} problem */
 export function explain(problem) {
   return problem instanceof Error && problem.name === 'Error' ? problem.message : 'Something went wrong. Please try again.';

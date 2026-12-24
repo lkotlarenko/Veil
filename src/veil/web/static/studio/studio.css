@@ -1,0 +1,66 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The studio for people who write addons. */
+
+@layer components {
+  .settings:has(.studio) { max-width: 68rem; }
+  .studio { container-type: inline-size; }
+  .studio-back { justify-self: start; }
+  .studio-title { font-size: var(--text-title); }
+  .studio-code { font-family: var(--font-mono); font-size: var(--text-small); }
+  .studio-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-4); }
+  .points { display: grid; gap: var(--space-2); }
+  .points > li { display: flex; gap: var(--space-2); }
+  .points .icon { margin-block-start: 0.15rem; color: var(--good); }
+  .points.no .icon { color: var(--danger); }
+
+  /* The map: one column on a phone, and everything side by side where there is room. */
+  .studio-map { position: relative; display: grid; gap: var(--space-6) var(--space-4); grid-template: "page program" "bridge bridge" "gate gate" "core outside" / 1fr 1fr; padding: var(--space-6) var(--space-3) var(--space-3); }
+  .studio-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--line-strong); stroke-width: 2; pointer-events: none; }
+  .studio-lines .on { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 6 6; }
+  :root:not([data-motion="less"]) .studio-lines .on { animation: studio-flow var(--spin) linear infinite; }
+  @keyframes studio-flow { to { stroke-dashoffset: -12; } }
+  .studio-place { position: relative; z-index: 1; display: grid; justify-items: center; align-content: center; gap: var(--space-2); min-width: 0; padding: var(--space-3); border: calc(var(--hairline) * 2) solid var(--line-strong); border-radius: var(--radius-2); background: var(--surface-raised); color: var(--text); text-align: center; overflow-wrap: anywhere; }
+  .studio-place > span > * { display: block; }
+  .studio-place > .icon { color: var(--accent); }
+  .studio-place:hover { background: var(--surface-hover); }
+  .studio-place[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .studio-place[aria-pressed="true"] .soft { color: var(--text); }
+  .at-page { grid-area: page; } .at-program { grid-area: program; } .at-bridge { grid-area: bridge; } .at-gate { grid-area: gate; } .at-core { grid-area: core; } .at-outside { grid-area: outside; }
+  .studio-zone { position: relative; margin: calc(-1 * var(--space-5)) calc(-1 * var(--space-2)) calc(-1 * var(--space-2)); border: calc(var(--hairline) * 2) dashed var(--line-strong); border-radius: var(--radius-3); }
+  .studio-zone > span { position: absolute; inset: 0 auto auto var(--space-3); display: flex; align-items: center; gap: var(--space-1); color: var(--text-soft); }
+  .studio-zone > span > .icon { width: 1em; height: 1em; }
+  .studio-zone.locked { grid-area: 1 / 1 / 2 / 3; }
+  .studio-zone.own { grid-area: 3 / 1 / 5 / 3; }
+  @container (min-width: 44rem) {
+    .studio-map { gap: var(--space-5) var(--space-7); grid-template: "page bridge gate core" 1fr "program bridge gate outside" 1fr / 1fr 1fr 1fr 1fr; padding: var(--space-6) var(--space-4) var(--space-4); }
+    .at-bridge, .at-gate { align-self: center; }
+    .studio-zone.locked { grid-area: 1 / 1 / 3 / 2; }
+    .studio-zone.own { grid-area: 1 / 3 / 3 / 5; }
+  }
+
+  .studio-build { display: grid; gap: var(--space-4); align-items: start; }
+  .studio-build > * { min-width: 0; }
+  @container (min-width: 52rem) {
+    .studio-build { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); }
+    .studio-preview { position: sticky; top: var(--space-3); max-height: calc(100dvh - var(--space-6)); overflow: auto; }
+  }
+  .studio-preview pre { max-height: 24rem; }
+
+  .studio-tokens { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: var(--space-1); }
+  .studio-token { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--tap); padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-1); background: transparent; color: var(--text); text-align: start; }
+  .studio-token:hover { background: var(--surface-hover); }
+  .studio-size { flex: none; }
+  .studio-size.space { width: var(--size); height: var(--space-4); background: var(--accent); }
+  .studio-size.corner { width: var(--tap); height: var(--space-6); border: calc(var(--hairline) * 2) solid var(--accent); border-radius: var(--size); }
+  .studio-size.letters { font-size: var(--size); font-weight: var(--weight-strong); line-height: 1.2; }
+  .studio-examples { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--space-4); }
+  .studio-examples > li { align-content: start; }
+  .studio-line { display: flex; align-items: center; gap: var(--space-2); padding-inline-start: var(--space-3); border-radius: var(--radius-1); background: var(--surface-sunken); }
+  .studio-line > code { flex: 1 1 0; }
+  .studio-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: var(--space-1); }
+  .studio-icon { display: grid; justify-items: center; align-content: start; gap: var(--space-1); min-width: 0; padding: var(--space-2) var(--space-1); border: var(--hairline) solid transparent; border-radius: var(--radius-1); background: transparent; color: var(--text); text-align: center; }
+  .studio-icon[hidden] { display: none; }
+  .studio-icon:hover { background: var(--surface-hover); }
+  .studio-icon[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+}

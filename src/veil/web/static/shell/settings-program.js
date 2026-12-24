@@ -68,7 +68,8 @@ function advanced() {
       h('form', { class: 'stack fill', noValidate: true, on: { submit: save } }, field.element, problem, network.can_change_port && h('div', {}, button({ label: 'Change port', type: 'submit' }))));
   };
   void attempt(async () => show(await api('/api/network')));
-  return h('details', { class: 'card' }, h('summary', {}, 'Advanced'), area);
+  return h('details', { class: 'card' }, h('summary', {}, 'Advanced'), area,
+    h('div', { class: 'stack stack-tight' }, h('h3', {}, 'Your own tool'), h('p', { class: 'soft small' }, 'Can you write some JavaScript? Then you can make an addon of your own. The studio shows how, and gives you the first files.'), h('a', { class: 'button', href: '#/settings/studio' }, icon('hammer'), 'Build an addon')));
 }
 
 /** @param {string} version */

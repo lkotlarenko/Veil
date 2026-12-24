@@ -31,6 +31,9 @@ TWO = "ALTER TABLE notes ADD COLUMN stars INTEGER NOT NULL DEFAULT 0;\nUPDATE no
 EVERYTHING = {"database": True, "library": True, "offer_files": ["text", "image"], "keep_files": True, "badge": True, "input_files": True}  # fmt: skip
 
 
+FREE = {"widget"}  # It checks the names in the description instead of a right.
+
+
 def about(**changes: Any) -> dict[str, Any]:
     return manifest(**{"permissions": EVERYTHING, "migrations": ["database/1.sql"], "widgets": [{"id": "today", "name": "Today"}], **changes})  # fmt: skip
 
@@ -129,9 +132,9 @@ def test_old_descriptions_mean_the_same_as_before() -> None:
 def test_without_the_rights_nothing_works(shop: Repository, veil: Application, browser: Browser) -> None:
     shop.offer(manifest())
     addon = install(veil)
-    names = [name for name, (right, _) in veil.addons.addons[addon]._services._functions.items() if right]  # type: ignore[attr-defined]
-    assert len(names) > 25
-    for name in names:
+    names = set(veil.addons.addons[addon]._services._functions)  # type: ignore[attr-defined]
+    assert len(names) > 25 and names > FREE
+    for name in names - FREE:  # Whoever adds something for everybody has to say so here.
         reply = browser.post(f"/api/addons/{addon}/ask", {"service": name, "given": {}})
         assert reply.status == 403 and "no permission" in reply.json["error"], name
     assert service(browser, addon, "widget", name="today", state={"value": "1"})["error"]
@@ -259,7 +262,7 @@ def test_a_database_does_not_fill_the_disk(
     able: str, browser: Browser, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sql(browser, able, "INSERT INTO notes (text) VALUES ('kept')")
-    monkeypatch.setattr(shelf, "_no_space", lambda folder, more=0: True)
+    monkeypatch.setattr(shelf, "_room", lambda folder: 2 * 1024**2)  # The rest is for others.
     big: Any = ("INSERT INTO notes (text, data) VALUES ('x', zeroblob(3000000))", [])
     assert "no room" in sql(browser, able, big)["error"]
     assert rows(browser, able, "SELECT text FROM notes") == [{"text": "kept"}]
@@ -271,7 +274,55 @@ def test_a_database_has_a_largest_size(tmp_path: Path, monkeypatch: pytest.Monke
     path = str(tmp_path / "a.db")
     sql_worker.answer({"path": path, "steps": [ONE]})
     with pytest.raises(Refused, match="no room"):
-        sql_worker.answer({"path": path, "step": 1, "statements": [["INSERT INTO notes (text, data) VALUES ('x', zeroblob(2000000))", []]]})  # fmt: skip
+        sql_worker.answer({"path": path, "step": 1, "room": 10**9, "statements": [["INSERT INTO notes (text, data) VALUES ('x', zeroblob(2000000))", []]]})  # fmt: skip
+
+
+def test_all_answers_together_have_a_limit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sql_worker, "MAX_ANSWER", 10_000)
+    question = ["SELECT hex(zeroblob(3000)) AS x", []]
+    task = {"path": str(tmp_path / "a.db"), "step": 0, "statements": [question]}
+    assert len(sql_worker.answer(task)["answer"]) == 1
+    with pytest.raises(Refused, match="too long"):
+        sql_worker.answer({**task, "statements": [question] * 2})
+
+
+def test_only_functions_that_calculate_are_allowed(tmp_path: Path) -> None:
+    with sql_worker.Work(str(tmp_path / "a.db")) as work:
+        for name in ("sqlite_source_id()", "sqlite_compileoption_get(0)", "sqlite_offset(1)"):
+            with pytest.raises(Refused):
+                work.run(f"SELECT {name}", [], 1000)
+        assert work.run("SELECT upper('a') AS a, 9e999 AS b, -9e999 AS c", [], 1000)["rows"] == [{"a": "A", "b": None, "c": None}]  # fmt: skip
+
+
+def test_two_walls_protect_the_tables_of_sqlite(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each of them holds without the other one."""
+    guard = sql_worker._guard
+    assert guard(sqlite3.SQLITE_READ, "sqlite_dbpage", "data", "main", None) == sqlite3.SQLITE_DENY
+    assert guard(sqlite3.SQLITE_READ, "DBSTAT", "name", "main", None) == sqlite3.SQLITE_DENY
+    assert guard(sqlite3.SQLITE_READ, "sqlite_master", "sql", "main", None) == sqlite3.SQLITE_OK
+    if sys.version_info < (3, 12):
+        return  # Python can only switch on the second one since then.
+    monkeypatch.setattr(sql_worker, "_guard", lambda *_: sqlite3.SQLITE_OK)
+    with sql_worker.Work(str(tmp_path / "a.db")) as work:
+        work.run("CREATE TABLE a (b)", [], 1000)
+        work.run("PRAGMA writable_schema = 1", [], 1000)
+        with pytest.raises(Refused, match="may not be modified"):
+            work.run("UPDATE sqlite_master SET sql = 'x'", [], 1000)
+
+
+def test_data_of_a_newer_version_is_left_alone(tmp_path: Path) -> None:
+    path = str(tmp_path / "a.db")
+    sql_worker.answer({"path": path, "steps": [ONE, TWO]})
+    with pytest.raises(Refused, match="newer version"):
+        sql_worker.answer({"path": path, "steps": [ONE]})
+
+
+def test_a_new_version_is_only_tried_if_there_is_room(able: str, browser: Browser, veil: Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    sql(browser, able, "INSERT INTO notes (text) VALUES ('kept')")
+    monkeypatch.setattr(shelf, "_room", lambda folder: 10_000)
+    with pytest.raises(Problem, match="disk space"):
+        veil.community.places.databases.check(able, [ONE, TWO], tmp_path)
+    assert not list(tmp_path.glob("trial*"))
 
 
 def test_addons_never_see_the_database_of_each_other(able: str, shop: Repository, veil: Application, browser: Browser) -> None:  # fmt: skip
@@ -358,12 +409,17 @@ def test_libraries_are_kept_apart(able: str, shop: Repository, veil: Application
 def test_a_library_has_limits(able: str, browser: Browser, veil: Application, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
     folder = veil.community.places.library.folder(able)
     monkeypatch.setattr(shelf, "MAX_LIBRARY", 20)
+    # What is still being written counts as well.
+    both = [service(browser, able, "library.create", name="a.txt")["answer"]["id"] for _ in range(2)]
+    said = [service(browser, able, "library.write", id=one, body=base64.b64encode(b"x" * 15).decode()) for one in both]  # fmt: skip
+    assert "error" not in said[0] and "full" in said[1]["error"]
+    veil.community.places.library.stop(able)
     kept = add(browser, able, data=b"x" * 15)
     assert "full" in add(browser, able, data=b"x" * 6)["error"]
     monkeypatch.setattr(shelf, "MAX_FILES", 1)
     assert "full" in add(browser, able, data=b"x")["error"]
     monkeypatch.undo()
-    monkeypatch.setattr(shelf, "_no_space", lambda folder, more=0: True)
+    monkeypatch.setattr(shelf, "_room", lambda folder: 0)
     assert "disk space" in add(browser, able, data=b"x")["error"]
     monkeypatch.undo()
     # Of files that nobody finishes, only a few stay open.

@@ -44,7 +44,12 @@ def test_from_nothing_to_a_repository(tmp_path: Path, capsys: pytest.CaptureFixt
     (folder / ".tests" / "secret.txt").write_text("x")
     assert author.main(["pack", str(folder)]) == 0
     assert package.read_bytes() == first
-    assert set(open_package(package, tmp_path / "open").files) == {FILE, "ui/index.js"}
+    assert set(open_package(package, tmp_path / "open").files) == {
+        "README.md",
+        FILE,
+        "ui/index.js",
+        "ui/style.css",
+    }
 
 
 @pytest.mark.parametrize(
