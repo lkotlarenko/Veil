@@ -15,6 +15,7 @@ import pytest
 from PIL import Image
 
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad
+from tests.helpers import wait_for
 from tests.test_ui_editor import (  # noqa: F401
     DESKTOP,
     PIXEL,
@@ -137,8 +138,12 @@ def test_before_and_after_side_by_side(open_page: OpenPage, media: Path) -> None
         middle, side = picture.width / 2, picture.height - 24
         return picture.getpixel((int(middle + (x - 0.5) * side), int(12 + y * side)))  # type: ignore[return-value]
 
-    left, right = seen(0.3, 0.2), seen(0.7, 0.2)
-    assert max(left) - min(left) > 100 and max(right) - min(right) < 12
+    def colour(x: float) -> int:
+        point = seen(x, 0.2)
+        return max(point) - min(point)
+
+    wait_for(lambda: colour(0.7) < 12)  # The edit reaches the picture a little later.
+    assert colour(0.3) > 100
     for key, value in (
         ("ArrowRight", "55"), ("End", "100"), ("ArrowRight", "100"), ("Home", "0"), ("PageUp", "10"),
     ):  # fmt: skip
@@ -160,8 +165,7 @@ def test_before_and_after_side_by_side(open_page: OpenPage, media: Path) -> None
         line.press("ArrowRight")
     middle, area = line.bounding_box(), stage.bounding_box()
     assert middle["x"] + middle["width"] / 2 == pytest.approx(area["x"] + area["width"] / 2, abs=2)
-    left, right = seen(0.3, 0.2), seen(0.7, 0.2)
-    assert max(left) - min(left) > 100 and max(right) - min(right) < 12
+    wait_for(lambda: colour(0.3) > 100 and colour(0.7) < 12)
     # Not while cropping, and gone when it is turned off.
     section(page, "Crop")
     expect(line).to_be_hidden()

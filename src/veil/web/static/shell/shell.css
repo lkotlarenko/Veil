@@ -136,8 +136,8 @@
   .badge.risk.high { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
   .sign { min-width: 1.5em; padding: 0 var(--space-1); border-radius: var(--radius-round); background: var(--accent); color: var(--on-accent); font-size: var(--text-least); font-weight: var(--weight-strong); line-height: 1.5; text-align: center; }
   .sign[hidden] { display: none; }
-  /* At the corner of the sign above the name, also where a bar is higher than both. */
-  .nav-item > .sign { position: absolute; top: max(0px, 50% - var(--space-5) - var(--space-1)); inset-inline-start: min(50% + var(--space-2), 100% - 2em); }
+  /* At the corner of the sign above the name, also where a bar is higher than both. It grows to the left, so it is never cut. */
+  .nav-item > .sign { position: absolute; top: max(0px, 50% - var(--space-5) - var(--space-1)); inset-inline-end: max(0px, 50% - var(--space-2) - 1.75em); }
   :root[data-rail="wide"] .rail .nav-item > .sign { position: static; margin-inline-start: auto; }
   .addon-card .name > .sign { display: inline-block; margin-inline-start: var(--space-2); vertical-align: middle; }
   .addon-card .name > .sign[hidden] { display: none; }

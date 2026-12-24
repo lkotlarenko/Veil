@@ -364,9 +364,10 @@ def test_many_tabs_show_a_message_once_and_only_one_stays_connected(
     assert sum(page.evaluate("window.shown") for page in tabs) == 1
     # The one that was connected is closed. Another one takes over.
     connected = next(page for page in tabs if page.evaluate("window.shown"))
+    before = set(on.events._subscriptions)
     connected.close()
     left = [page for page in tabs if page is not connected]
-    wait_for(lambda: len(on.events._subscriptions) == 1)
+    wait_for(lambda: len(on.events._subscriptions) == 1 and set(on.events._subscriptions) != before)
     say(on, "Still nobody", key="c")
     wait_for(lambda: len(outside(left[0])) == 2)
 

@@ -230,7 +230,8 @@ class Pad:
           if (target === document.activeElement) return '';
           if (!target) return 'WAIT';
           const to = target.getBoundingClientRect(); const y = to.y + to.height / 2;
-          return y < box.top ? 'UP' : y > box.bottom ? 'DOWN' : to.x < box.x ? 'LEFT' : 'RIGHT';
+          const gap = 6; // Between two rows, both are near enough to go on along the row.
+          return y < box.top - gap ? 'UP' : y > box.bottom + gap ? 'DOWN' : to.x < box.x ? 'LEFT' : 'RIGHT';
         }"""
         # Somebody who does not see the button yet waits for it.
         wait_for(lambda: self.page.evaluate(find, name) != "WAIT", 15)

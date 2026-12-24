@@ -419,7 +419,10 @@ def test_a_bad_archive_with_the_right_checksum_stays_harmless(
         del files["demo.libs/libdemo.so"]
     data = zip_of(files)
     if kind == "locked":  # The flag for a password, in both places of the archive.
-        data = data.replace(b"PK\x03\x04\x14\x00\x00", b"PK\x03\x04\x14\x00\x01").replace(b"PK\x01\x02\x14\x03\x14\x00\x00", b"PK\x01\x02\x14\x03\x14\x00\x01")  # fmt: skip
+        data = data.replace(b"PK\x03\x04\x14\x00\x00", b"PK\x03\x04\x14\x00\x01")
+        for system in (b"\x00", b"\x03"):  # Windows and the others.
+            start = b"PK\x01\x02\x14" + system + b"\x14\x00"
+            data = data.replace(start + b"\x00", start + b"\x01")
     old = shelf.packages[0].sources["linux-x64"][0]
     source = replace(old, size=len(data), sha256=hashlib.sha256(data).hexdigest())
     shelf.packages[0] = replace(shelf.packages[0], sources={"linux-x64": (source,)})

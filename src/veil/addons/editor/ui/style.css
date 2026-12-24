@@ -172,6 +172,8 @@
   .ed-facts dt { color: var(--text-soft); }
   .ed-facts dd { margin: 0; white-space: pre-line; }
   .ed-pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-2); }
+  /* A long name can get two lines. The fields below stay in one row. */
+  .ed-pairs:has(> .field) { align-items: end; }
   .ed-places { display: grid; grid-template-columns: repeat(3, var(--tap)); gap: var(--space-1); }
   .ed-places > button { position: relative; height: var(--tap); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-1); background: var(--surface-raised); }
   .ed-places > button::before { content: ""; position: absolute; inset: 0; width: var(--space-3); height: var(--space-3); margin: auto; border-radius: var(--radius-round); background: var(--line-strong); }
@@ -185,9 +187,9 @@
   :is(.ed-film, .ed-sound) .ed-panel :is(button, input, summary) { scroll-margin-block: calc(28dvh + 10rem) var(--space-4); }
 
   /* Six tools fit next to each other on the smallest phones if “Clean up” gets two lines and nothing is between them. */
+  @media (max-width: 26rem) { .ed-tabs { gap: 0; } }
   @media (max-width: 22rem) {
-    .ed-tabs { gap: 0; }
-    .ed-tabs > button { align-content: start; padding: var(--space-2) 0 0; line-height: 1.15; white-space: normal; }
+    .ed-tabs > button { align-content: start; font-size: var(--text-least); padding: var(--space-2) 0 0; line-height: 1.15; white-space: normal; }
   }
 
   @media (min-width: 36rem) {

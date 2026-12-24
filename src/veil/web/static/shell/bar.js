@@ -63,9 +63,16 @@ export function createBar({ list, current }) {
       const always = [home, alerts, jobs, more].filter(item => !item.hidden);
       // All of them are visible now, so a name has the width that it needs, whether it is cut or not.
       const needs = [...always, ...links].map(item => /** @type {HTMLElement} */ (item.querySelector('span')).scrollWidth + letter / 4);
-      let places = Math.max(LEAST, Math.min(needs.length, Math.floor(room / ((alerts.hidden && jobs.hidden ? PLACE : TIGHT) * letter))));
-      while (places > Math.max(LEAST, always.length) && Math.max(...needs.slice(0, places)) > room / places) places -= 1;
-      links.forEach((item, at) => { item.hidden = at >= places - always.length; });
+      /** How many tools fit if so many places are taken. */
+      const fitting = (/** @type {number} */ taken, /** @type {number} */ least) => {
+        let places = Math.max(LEAST, Math.min(taken + links.length, Math.floor(room / (least * letter))));
+        while (places > Math.max(LEAST, taken) && Math.max(...needs.slice(0, always.length + places - taken)) > room / places) places -= 1;
+        return places - taken;
+      };
+      const now = fitting(always.length, alerts.hidden && jobs.hidden ? PLACE : TIGHT);
+      // The tasks appear and go again. Their place is counted before, so that no tool has to leave for them.
+      const count = jobs.hidden ? Math.min(now, Math.max(LEAST - always.length, fitting(always.length + 1, TIGHT))) : now;
+      links.forEach((item, at) => { item.hidden = at >= count; });
     }
     // The pointer shows names that are not there, or not whole.
     const quiet = document.documentElement.dataset.rail === 'icons';

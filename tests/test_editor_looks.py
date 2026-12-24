@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import io
+import os
 import random
 import subprocess
 import sys
@@ -166,7 +167,8 @@ def test_grain_is_the_same_every_time_and_has_no_colour() -> None:
         "from PIL import Image; import hashlib; from veil.addons.editor.effects import _grains;"
         "print(hashlib.sha256(_grains().tobytes()).hexdigest())"
     )
-    seen = {subprocess.run([sys.executable, "-c", program], capture_output=True, check=True, timeout=60).stdout for _ in range(2)}  # fmt: skip
+    source = str(Path(effects.__file__).parents[3])
+    seen = {subprocess.run([sys.executable, "-c", program], capture_output=True, check=True, timeout=60, env={**os.environ, "PYTHONPATH": source}).stdout for _ in range(2)}  # fmt: skip
     assert len(seen) == 1
 
 

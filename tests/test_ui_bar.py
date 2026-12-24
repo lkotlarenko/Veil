@@ -58,7 +58,10 @@ def test_the_bar_of_a_phone_shows_what_fits(
     order = list(filled.addons.addons)
     tools = shown(page)
     assert tools == order[: len(tools)], "the first ones, without a gap"
-    assert len(tools) >= {320: 3, 360: 4, 390: 2, 640: 5, 767: 6}[width] - (3 if size == 150 else 0)
+    # The letters of some computers are wider. Then one tool less fits, also before a task begins.
+    wide = page.evaluate("document.querySelector('.rail [data-place=gallery] > span').scrollWidth") > 48
+    least = {320: 3, 360: 3 if wide else 4, 390: 2, 640: 5, 767: 6}[width]
+    assert len(tools) >= least - (3 if size == 150 else 0)
     # Everything else is one press away.
     bar.get_by_role("button", name="More").click()
     dialog = page.get_by_role("dialog", name="All tools")
