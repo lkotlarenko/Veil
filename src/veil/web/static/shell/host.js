@@ -3,6 +3,7 @@
 // What the shell offers to the page of an addon. Addons import nothing themselves. Pages of addons by other
 // people get the host in ``guest/host.js``.
 
+import { movingPreview } from '../components/animated-player.js';
 import { fileField, pickOne } from '../components/file-picker.js';
 import { fileTool } from '../components/file-tool.js';
 import { folderField } from '../components/folder-field.js';
@@ -162,7 +163,7 @@ export function createHost(addon, root, shell) {
     /** Say what the buttons of a gamepad do while the focus is inside an element. @param {HTMLElement} element @param {[string[], string][]} set */
     showPrompts: (element, set) => { const id = `${addon.id}-${prompts += 1}`; definePrompts(id, set); element.dataset.prompts = id; },
     ...hostKit,
-    settingsForm, downloadJob, folderField, fileField, createSubtitles,
+    settingsForm, downloadJob, folderField, fileField, createSubtitles, movingPreview,
     /** Follow a task that makes files. A finished file can be opened in another addon. @type {typeof resultCard} */
     resultCard: (job, options) => resultCard(job, { use: next, ...options }),
     /** The whole page of a tool that makes new files from chosen ones. @param {import('../components/file-tool.js').FileTool} tool @returns {Page} */

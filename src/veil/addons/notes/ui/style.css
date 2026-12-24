@@ -12,6 +12,8 @@
   .notes-text.folded { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; }
   .notes-picture { display: inline-flex; gap: var(--space-2); align-items: center; max-width: 100%; min-width: var(--tap); min-height: var(--tap); padding: 0; border: 0; border-radius: var(--radius-1); background: none; color: inherit; cursor: zoom-in; }
   .notes-picture img { display: block; width: auto; max-width: min(100%, 24rem); height: auto; max-height: 18rem; border-radius: var(--radius-1); object-fit: contain; }
+  .notes-moving { position: relative; display: inline-block; max-width: 100%; }
+  .notes-moving > .button { position: absolute; inset: auto auto var(--space-2) var(--space-2); }
   .notes-missing { display: inline-flex; gap: var(--space-2); align-items: center; color: var(--text-soft); }
   .notes-area { min-height: 40vh; }
   .notes-folder { align-items: end; max-width: var(--reading); }

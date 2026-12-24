@@ -11,7 +11,7 @@ from typing import Any
 
 from veil.addons.notes.clips import MAX_CLIP, ClipStore
 from veil.addons.notes.images import MIGRATION as IMAGES
-from veil.addons.notes.images import Image, ImageStore, shown_in
+from veil.addons.notes.images import MOVING, Image, ImageStore, shown_in
 from veil.addons.notes.store import MAX_BODY, MIGRATION, NoteStore
 from veil.addons.notes.texts import decode, line, without_pictures
 from veil.core.contract import Addon, AddonContext, Call, FileReply, OwnFiles, Receiver, Reply, Route
@@ -19,6 +19,7 @@ from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.glances import Glance
 from veil.core.inputs import FilePage, OfferedFile
+from veil.core.media.animated import AnimatedPictures
 from veil.core.media.arriving import Arrivals
 from veil.core.media.pictures import picture_workers
 from veil.core.media_types import EXTENSIONS
@@ -37,7 +38,7 @@ _UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 
 
 class NotesAddon(Addon):
-    migrations = (MIGRATION, IMAGES)
+    migrations = (MIGRATION, IMAGES, MOVING)
     own_files = (OwnFiles("images", "Pictures in Notes", "images", tables=("notes_images",)),)
 
     @classmethod
@@ -55,7 +56,8 @@ class NotesAddon(Addon):
         super().__init__(context)
         self.workers = picture_workers(1, MEMORY)
         self.arrivals = Arrivals(context.cache / "incoming")
-        self.images = ImageStore(context.database, context.storage / "images", self.workers)
+        self.animated = AnimatedPictures()
+        self.images = ImageStore(context.database, context.storage / "images", self.workers, self.animated)
         self.notes = NoteStore(context.database, context.tell_pages, self.images)
         self.clips = ClipStore(
             context.database,
@@ -91,6 +93,7 @@ class NotesAddon(Addon):
     def close(self) -> None:
         self.clips.close()
         self.workers.close()
+        self.animated.close()
 
     def glance(self, name: str) -> Glance | None:
         """The newest pinned text or note."""
@@ -170,7 +173,7 @@ class NotesAddon(Addon):
         address = f"/api/addons/{self.id}/picture/{image.id}"
         return {
             "id": image.id, "name": image.name, "file": image.file_name, "size": image.size, "width": image.width,
-            "height": image.height, "full": address, "small": f"{address}?small=1", "download": f"{address}?download=1",
+            "height": image.height, "full": address, "small": f"{address}?small=1", "download": f"{address}?download=1", "moving": image.moving,
         }  # fmt: skip
 
     def _keep(self, name: str, path: Path, share: bool) -> dict[str, object]:

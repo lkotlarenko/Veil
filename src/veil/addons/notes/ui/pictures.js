@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Pictures in Notes: sending them, looking at them in full size, copying them and handing them to other tools.
 
-/** @typedef {{ id: string, name: string, file: string, size: number, width: number, height: number, full: string, small: string, download: string }} Picture */
+/** @typedef {{ id: string, name: string, file: string, size: number, width: number, height: number, full: string, small: string, download: string, moving?: boolean }} Picture */
 
 const MOST = 20;
 const IN_TEXT = /!\[[^[\]\n]{0,200}\]\(image:([0-9a-f]{32})\)/g;
@@ -62,13 +62,19 @@ export function createPictures(host) {
   /** @param {Picture} picture */
   const pass = picture => host.sendTo([{ id: `image-${picture.id}`, name: picture.file, kind: 'image', size: picture.size, thumb: picture.small }], [], { save: true });
 
+  /** Copy a picture. Other programs take only still ones from a browser. @param {Picture} picture */
+  const copy = picture => (picture.moving ? host.copyPicture(picture.full, 'The first picture was copied. Download the file to keep it moving.') : host.copyPicture(picture.full));
+
+  /** Only a picture that moves needs more than its address. @param {Picture} picture */
+  const motion = picture => (picture.moving ? { name: picture.file, ref: `${host.addon.id}:image-${picture.id}` } : { name: picture.name });
+
   /** Look at pictures in full size. @param {string[]} ids @param {string} first */
   const open = (ids, first) => {
     const list = ids.flatMap(id => known.get(id) || []);
     return host.openViewer({
       count: () => list.length,
-      item: index => ({ name: list[index].name, sources: [{ url: list[index].full, kind: 'image' }], download: list[index].download }),
-      actions: [{ label: 'Copy', icon: 'copy', run: index => host.copyPicture(list[index].full) }, { label: 'Use in another tool', icon: 'wrench', run: index => pass(list[index]) }],
+      item: index => ({ ...motion(list[index]), sources: [{ url: list[index].full, kind: 'image' }], download: list[index].download }),
+      actions: [{ label: 'Copy', icon: 'copy', run: index => copy(list[index]) }, { label: 'Use in another tool', icon: 'wrench', run: index => pass(list[index]) }],
     }, Math.max(0, list.findIndex(({ id }) => id === first)));
   };
 
@@ -76,8 +82,10 @@ export function createPictures(host) {
   const preview = (id, name, others) => {
     const picture = known.get(id);
     if (!picture) return h('span', { class: 'notes-missing' }, host.icon('image-off'), `${name || 'Picture'}: this picture is missing.`);
-    return h('button', { type: 'button', class: 'notes-picture', 'aria-label': `Show ${name || 'the picture'} in full size`, on: { click: () => { void open(others(), id); } } },
-      h('img', { src: picture.small, alt: '', width: picture.width, height: picture.height, loading: 'lazy' }));
+    const image = h('img', { src: picture.small, alt: '', width: picture.width, height: picture.height, loading: 'lazy' });
+    const show = h('button', { type: 'button', class: 'notes-picture', 'aria-label': `Show ${name || 'the picture'} in full size`, on: { click: () => { void open(others(), id); } } }, image);
+    if (!picture.moving) return show;
+    return h('span', { class: 'notes-moving' }, show, host.movingPreview({ still: picture.small, moving: picture.full, name: name || 'the picture', image }).button);
   };
-  return { learn, send, picker, take, pass, preview };
+  return { learn, send, picker, take, pass, copy, preview };
 }

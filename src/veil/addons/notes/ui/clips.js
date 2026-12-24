@@ -81,14 +81,14 @@ export function createClips(host) {
     const link = host.webAddress(clip.text) && !/\s/.test(clip.text.trim());
     const { image } = clip;
     const about = image ? image.name : clip.text.trim().replace(/\s+/g, ' ').slice(0, 40);
-    const about2 = [image ? `Picture, ${image.width} × ${image.height}` : link ? 'Link' : looksLikeCode(clip.text) ? 'Code' : 'Text', new Date(clip.created * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
+    const about2 = [image ? `${image.moving ? 'Moving picture' : 'Picture'}, ${image.width} × ${image.height}` : link ? 'Link' : looksLikeCode(clip.text) ? 'Code' : 'Text', new Date(clip.created * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
       clip.expires && `deleted in ${span(clip.expires - Date.now() / 1000) || 'less than a minute'}`].filter(Boolean).join(' · ');
     return h('li', { data: { clip: clip.id }, class: 'notes-clip' },
       image ? pictures.preview(image.id, image.name, () => (live.value()?.clips || []).flatMap(item => item.image?.id || []))
         : h('p', { class: `notes-text ${looksLikeCode(clip.text) && !link ? 'code' : ''} ${long && !open ? 'folded' : ''}` }, host.linked(clip.text)),
       long && button({ label: open ? 'Show less' : 'Show all', about, kind: 'quiet', onClick: () => { if (!whole.delete(clip.id)) whole.add(clip.id); const state = live.value(); if (state) draw(state); } }),
       h('div', { class: 'row row-apart' }, h('p', { class: 'soft small' }, about2), h('div', { class: 'row' },
-        button({ label: 'Copy', about, icon: 'copy', onClick: () => { void (image ? host.copyPicture(image.full) : host.copyText(clip.text)); } }),
+        button({ label: 'Copy', about, icon: 'copy', onClick: () => { void (image ? pictures.copy(image) : host.copyText(clip.text)); } }),
         image && h('a', { class: 'button quiet icon-only', href: image.download, download: '', 'aria-label': `Download: ${about}`, title: 'Download' }, host.icon('download')),
         image && button({ label: 'Use in another tool', about, icon: 'wrench', iconOnly: true, kind: 'quiet', onClick: () => pictures.pass(image) }),
         button({ label: 'Keep as a note', about, icon: 'notebook-pen', iconOnly: true, kind: 'quiet', onClick: () => host.attempt(async () => { await host.api('save', { body: image ? written(image) : clip.text }); host.toast('Kept as a note.'); }) }),

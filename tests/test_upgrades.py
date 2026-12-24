@@ -44,10 +44,10 @@ PUBLISHED: dict[str, tuple[str, ...]] = {
     "tool/folio": ("de4ca921d6371a38",), "tool/cards": ("63f60baa81757312", "ca1b3fdc5f0d9adb"),
     "tool/kana": ("47007ad28b79ce14",), "tool/math": ("ba7c52bf9be96602",), "tool/editor": ("e184e70a109352c7",),
     "services": ("489249855fe7df2c",), "backup": ("3089f9e230552bef",),
-    "navigation": ("fd6be7cde3359142",), "tool/notes": ("82a390811acdb8a6", "57b511548fc863eb"), "tool/scan": ("8ce8c763776424b2",),
+    "navigation": ("fd6be7cde3359142",), "tool/notes": ("82a390811acdb8a6", "57b511548fc863eb", "cd81b0d04792842c"), "tool/scan": ("8ce8c763776424b2",),
     "tool/fetch": ("bd3408e349cb4c8e",), "tool/text": ("5c5ed0585e5f155f",),
     # New in 1.3.0, like the second step of the addons by others. These may change until it is published.
-    "home": ("79638f0cac887367",),
+    "home": ("79638f0cac887367",),  # The third step of Notes is new in 1.4.0.
 }  # fmt: skip
 
 Steps = dict[str, Sequence[Migration]]

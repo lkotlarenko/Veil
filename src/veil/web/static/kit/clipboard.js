@@ -17,9 +17,9 @@ export async function copyText(text, message = 'Copied.') {
 
 /**
  * Copy a picture, so that it can be pasted anywhere. Browsers only take PNG, so it is drawn once more.
- * @param {string} url @returns {Promise<boolean>} whether it was copied
+ * @param {string} url @param {string} [message] @returns {Promise<boolean>} whether it was copied
  */
-export async function copyPicture(url) {
+export async function copyPicture(url, message = 'Copied.') {
   const draw = async () => {
     const image = new Image();
     image.src = url;
@@ -33,7 +33,7 @@ export async function copyPicture(url) {
     toast('This browser does not let Veil copy pictures. Download it instead.', { problem: true });
     return false;
   }
-  toast('Copied.');
+  toast(message);
   return true;
 }
 

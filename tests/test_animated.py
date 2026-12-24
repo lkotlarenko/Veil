@@ -45,6 +45,7 @@ from veil.core.media.animated import MEMORY, SCRIPT, AnimatedPictures, Options
 from veil.core.media.animated_files import Unusable, scan
 from veil.core.media.ffmpeg import TooLarge
 from veil.core.media.frame_plan import FramePlan, PlanError, Shape, Step
+from veil.core.media.pictures import ask_for_picture, picture_workers
 
 SOURCE = Path(__file__).resolve().parents[1] / "src"
 FORMS = ("GIF", "WEBP", "PNG")
@@ -445,7 +446,7 @@ MEASURE = """
 import json, sys
 from veil.core.media import animated_worker, picture_worker
 picture_worker.limit_resources(int(sys.argv[2]), animated_worker.MAX_WRITTEN)
-answer = animated_worker.do(json.loads(sys.argv[1]))
+answer = animated_worker.Work().do(json.loads(sys.argv[1]))
 peak = next(int(line.split()[1]) for line in open('/proc/self/status') if line.startswith('VmHWM'))
 print(json.dumps([peak // 1024, len(answer)]))
 """
@@ -528,3 +529,58 @@ def test_the_helper_is_a_part_of_every_installer() -> None:
     from veil.core.packaged import PARTS
 
     assert ".".join(("veil", *SCRIPT.relative_to(SOURCE / "veil").with_suffix("").parts)) in PARTS
+
+
+# --- What others build on it ---
+
+OWN_HELPER = """
+import sys
+sys.path.insert(0, FOLDER)
+from typing import Any
+from PIL import Image, ImageOps
+from veil.core.media.animated_worker import MAX_WRITTEN, Work, make
+from veil.core.media.picture_worker import serve
+
+def do(task: dict[str, Any]) -> bytes:
+    if task["do"] != "make":
+        return Work().do(task)
+    def change(picture: Image.Image) -> Image.Image:
+        picture.paste(tuple(task["colour"]), (0, 0, 5, 5))
+        return picture
+    return make(task, change)
+
+serve(do, MAX_WRITTEN)
+"""
+
+
+@pytest.mark.parametrize("form", ["gif", "webp", "apng"])
+def test_an_addon_can_change_every_frame(tmp_path: Path, work: Path, form: str) -> None:
+    """How the Editor puts a text or a sign on all frames."""
+    script = tmp_path / "helper.py"
+    script.write_text(OWN_HELPER.replace("FOLDER", repr(str(SOURCE))), encoding="utf-8")
+    engine = AnimatedPictures(script=script)
+    try:
+        path = put(tmp_path, moving("GIF"))
+        found = engine.look(path)
+        assert found
+        extra = {"colour": [1, 200, 3, 255]}
+        result = engine.write(None, [path], found.plan(), Options(form, lossless=True), work, extra=extra)
+        frames, times = pictures_in(result)
+        assert tuple(times) == DELAYS
+        assert {frame.getpixel((2, 2)) for frame in frames} == {(1, 200, 3, 255)}
+    finally:
+        engine.close()
+
+
+def test_a_preview_shows_the_first_frame_with_something_on_it(tmp_path: Path) -> None:
+    pool = picture_workers(1)
+    try:
+        for form in FORMS:
+            empty = Image.new("RGBA", (121, 80))
+            path = put(tmp_path, moving(form, [empty, *drawn(3)], [50] * 4))
+            data = ask_for_picture(pool, {"path": str(path), "edge": 100, "square": False})
+            with Image.open(io.BytesIO(data)) as image:
+                assert image.convert("RGBA").getchannel("A").getextrema()[1] == 255
+                assert getattr(image, "n_frames", 1) == 1
+    finally:
+        pool.close()

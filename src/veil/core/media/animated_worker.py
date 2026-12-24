@@ -201,39 +201,41 @@ def one_frame(path: str, at: int, form: str, quality: int, edge: int) -> bytes:
     return encode(picture, name, quality, {})
 
 
-# The page asks for one sheet after the other. Remembering where the last one ended saves starting at the beginning.
-_last: dict[tuple[str, int, int], Film] = {}
+class Sheets:
+    """The page asks for one sheet after the other. Remembering where the last one ended saves starting again."""
 
+    def __init__(self) -> None:
+        self._key: tuple[str, int, int] | None = None
+        self._film: Film | None = None
 
-def sheet(path: str, first: int, count: int, edge: int) -> bytes:
-    """Return some frames below each other as one still WebP."""
-    with open_plain(path) as file:
-        state = Path(path).stat()
-        key = (path, state.st_mtime_ns, state.st_size)
-        film = _last.pop(key, None)
-        _last.clear()
-        if film is None:
-            found = look(file)
-            if found is None:
-                raise Refused("still")
-            film = Film(found)
-        width, height = Shape(edge=edge).size(film.animation.width, film.animation.height)
-        last = min(first + count, len(film.animation.frames))
-        if first < 0 or last <= first or height * (last - first) > SHEET_HEIGHT:
-            raise Refused("missing")
-        result = Image.new("RGBA", (width, height * (last - first)))
-        for place in range(first, last):
-            picture = film.get(file, place)
-            if picture.size != (width, height):
-                picture = picture.resize((width, height), Image.Resampling.BILINEAR)
-            result.paste(picture, (0, height * (place - first)))
-        if film.animation.kind != "avif":  # That one keeps the file open.
-            _last[key] = film
-    if alpha_of(result)[0] == 255:
-        result = result.convert("RGB")
-    output = io.BytesIO()
-    result.save(output, "WEBP", quality=82, method=2)
-    return output.getvalue()
+    def make(self, path: str, first: int, count: int, edge: int) -> bytes:
+        """Return some frames below each other as one still WebP."""
+        with open_plain(path) as file:
+            state = Path(path).stat()
+            key = (path, state.st_mtime_ns, state.st_size)
+            film, self._film = self._film if self._key == key else None, None
+            if film is None:
+                found = look(file)
+                if found is None:
+                    raise Refused("still")
+                film = Film(found)
+            width, height = Shape(edge=edge).size(film.animation.width, film.animation.height)
+            last = min(first + count, len(film.animation.frames))
+            if first < 0 or last <= first or height * (last - first) > SHEET_HEIGHT:
+                raise Refused("missing")
+            result = Image.new("RGBA", (width, height * (last - first)))
+            for place in range(first, last):
+                picture = film.get(file, place)
+                if picture.size != (width, height):
+                    picture = picture.resize((width, height), Image.Resampling.BILINEAR)
+                result.paste(picture, (0, height * (place - first)))
+            if film.animation.kind != "avif":  # That one keeps the file open.
+                self._key, self._film = key, film
+        if alpha_of(result)[0] == 255:
+            result = result.convert("RGB")
+        output = io.BytesIO()
+        result.save(output, "WEBP", quality=82, method=2)
+        return output.getvalue()
 
 
 # --- Changing ---
@@ -437,15 +439,21 @@ def _checked(file: BinaryIO, delays: list[int]) -> bytes:
     return json.dumps(facts).encode()
 
 
-def do(task: dict[str, Any]) -> bytes:
-    work: dict[str, Callable[[], bytes]] = {
-        "look": lambda: describe(task["path"]),
-        "frame": lambda: one_frame(task["path"], int(task["at"]), task["format"], int(task["quality"]), int(task["edge"])),
-        "sheet": lambda: sheet(task["path"], int(task["first"]), int(task["count"]), int(task["edge"])),
-        "make": lambda: make(task),
-    }  # fmt: skip
-    return work[task["do"]]()
+class Work:
+    """What the program can do, see animated.py for the tasks."""
+
+    def __init__(self) -> None:
+        self._sheets = Sheets()
+
+    def do(self, task: dict[str, Any]) -> bytes:
+        work: dict[str, Callable[[], bytes]] = {
+            "look": lambda: describe(task["path"]),
+            "frame": lambda: one_frame(task["path"], int(task["at"]), task["format"], int(task["quality"]), int(task["edge"])),
+            "sheet": lambda: self._sheets.make(task["path"], int(task["first"]), int(task["count"]), int(task["edge"])),
+            "make": lambda: make(task),
+        }  # fmt: skip
+        return work[task["do"]]()
 
 
 if __name__ == "__main__":
-    serve(do, MAX_WRITTEN)
+    serve(Work().do, MAX_WRITTEN)
