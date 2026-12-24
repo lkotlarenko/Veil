@@ -218,6 +218,8 @@
   .tile.loaded .name, .tile.loaded .kind { display: none; }
   .tile .badges { position: absolute; inset: var(--space-1) var(--space-1) auto auto; display: flex; gap: var(--space-1); }
   .tile .badge { display: grid; place-items: center; width: var(--space-5); height: var(--space-5); border-radius: var(--radius-round); background: var(--stage-panel); color: var(--stage-text); }
+  .tile .badge.mark { width: auto; padding-inline: var(--space-1); border-radius: var(--radius-1); font-size: var(--text-small); font-weight: var(--weight-strong); }
+  .tile .moving { position: absolute; inset: 0; }
   .tile .badge .icon { width: var(--space-3); height: var(--space-3); }
   .tile[aria-pressed="true"] { background: var(--accent-soft); }
   .tile[aria-pressed="true"] img { padding: var(--space-2); }

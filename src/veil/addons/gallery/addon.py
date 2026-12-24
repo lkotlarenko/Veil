@@ -22,8 +22,10 @@ from veil.addons.gallery.index import SHOWN, Choice, MediaIndex
 from veil.addons.gallery.library import Library
 from veil.addons.gallery.links import Links
 from veil.addons.gallery.marks import Marks, check_ids, check_tags
+from veil.addons.gallery.motion import Motion
+from veil.addons.gallery.places import MOVING
 from veil.addons.gallery.previews import TILE, Previews
-from veil.addons.gallery.tables import INDEX, LIBRARY, PLACES, SAVED, WEB
+from veil.addons.gallery.tables import INDEX, LIBRARY, MOTION, PLACES, SAVED, WEB
 from veil.core.contract import (
     MAX_LIST_BODY,
     Addon,
@@ -80,7 +82,7 @@ def _moment(value: object) -> int:
 
 class GalleryAddon(Addon):
     # FFmpeg only makes small pictures of videos and reads their size. The Gallery works without it.
-    migrations = (SAVED, INDEX, LIBRARY, PLACES)
+    migrations = (SAVED, INDEX, LIBRARY, PLACES, MOTION)
     # The recycle bin of this computer, as far as the numbers of the folders still mean the same.
     stays_here: ClassVar[Mapping[str, str]] = {
         "gallery_deleted": "folder IN (SELECT old.id FROM here.gallery_folders old JOIN main.gallery_folders new"
@@ -99,8 +101,9 @@ class GalleryAddon(Addon):
         self.changes = Changes(context, self.index, self.marks)
         self.links = Links(context, self.index)
         self.previews = Previews(context)
+        self.motion = Motion(context, self.index, self.previews, self._list_changed)
         self.library = Library(
-            context, self.index, self.marks, self.previews, self.films, self.links,
+            context, self.index, self.marks, self.previews, self.films, self.links, self.motion,
             lambda: len(self.changes.deleted()), self._list_changed,
         )  # fmt: skip
         self.explorer = Explorer(
@@ -128,6 +131,7 @@ class GalleryAddon(Addon):
             Route("GET", "view/{id}", lambda call: self.preview(call, tile=False)),
             Route("POST", "export", self.export, MAX_LIST_BODY),
             *self.library.routes,
+            *self.motion.routes,
             *self.explorer.routes,
             *self.desk.routes,
         )
@@ -139,6 +143,7 @@ class GalleryAddon(Addon):
             "scan": JobHandler(run=self._run_scan, timeout=3600.0, keep=1.0),
             "prepare": JobHandler(run=self._run_prepare, timeout=12 * 3600.0, keep=600.0),
             "measure": JobHandler(run=self.library.run_measure, timeout=6 * 3600.0, keep=1.0),
+            "motion": JobHandler(run=self.motion.run, timeout=6 * 3600.0, keep=1.0),
             "move": JobHandler(run=self.desk.run_move, timeout=12 * 3600.0, keep=3600.0),
             "links": JobHandler(run=self.desk.run_links, timeout=12 * 3600.0, keep=3600.0),
         }
@@ -147,6 +152,7 @@ class GalleryAddon(Addon):
         return GalleryLists()
 
     def close(self) -> None:
+        self.motion.close()
         self.previews.close()
 
     # --- Files for other addons ---
@@ -247,7 +253,7 @@ class GalleryAddon(Addon):
         if place != TOP:
             folder, inside = self.explorer.where(place)
         choice = Choice(
-            search=call.text("search"), kinds=[kind] if kind in KINDS else KINDS if saved else SHOWN,
+            search=call.text("search"), kinds=[kind] if kind in (*KINDS, MOVING) else KINDS if saved else SHOWN,
             sort=call.text("sort", 10), saved=saved,
             folder=folder if type(folder) is int else None, inside=inside, album=max(0, call.number("album", 0)),
             tags=check_tags(call.data.get("tags", [])), stars=max(0, call.number("stars", 0)),
@@ -265,6 +271,7 @@ class GalleryAddon(Addon):
             "at": folders.index(came_from) if came_from in folders else -1, "file": ids.index(wanted) if wanted in ids else -1, "list": call.state.add(ids), "count": len(ids), "scan": scan, "chosen": chosen,
             "available": bool(self.index.folders()), "total": self.index.count(),
             "version": version, "unread": len(self.library.unread()) if choice.needs_sizes else 0,
+            "unlooked": len(self.motion.unknown()) if kind == MOVING else 0,
         }  # fmt: skip
 
     def items(self, call: Call) -> Reply:

@@ -20,6 +20,7 @@ function describeFacts(facts) {
   if (facts.width) rows.push(['Size in pixels', `${facts.width.toLocaleString()} × ${facts.height.toLocaleString()}`]);
   if (facts.format) rows.push(['Format', `${String(facts.format).toUpperCase()}${facts.moving ? ', moving' : ''}`]);
   if (facts.seconds) rows.push(['Length', clock(facts.seconds)]);
+  if (facts.frames) rows.push(['Movement', `${facts.frames.toLocaleString()} frames in ${(facts.milliseconds / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} seconds`]);
   if (facts.rate) rows.push(['Pictures per second', String(Math.round(facts.rate * 100) / 100)]);
   if (facts.sound === false) rows.push(['Sound', 'None']);
   if (facts.taken) rows.push(['Taken', String(facts.taken).replace(/^(\d+):(\d+):/, '$1-$2-')]);

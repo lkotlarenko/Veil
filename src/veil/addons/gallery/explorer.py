@@ -8,7 +8,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from veil.addons.gallery.index import FROM_WEB, SHOWN, MediaIndex
-from veil.addons.gallery.places import GONE, MAX_PLACES
+from veil.addons.gallery.places import GONE, MAX_PLACES, MOVING
 from veil.addons.gallery.tables import WEB
 from veil.core.contract import AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
@@ -107,7 +107,7 @@ class Explorer:
                 root = self._index.folders().get(folder)
                 found["name"] = (root.name or str(root)) if root is not None else ""
         if covers:
-            pictured = {"image"} | ({"video"} if folder != WEB and self._film_pictures() else set())
+            pictured = {"image", MOVING} | ({"video"} if folder != WEB and self._film_pictures() else set())
             found["covers"] = [
                 f"/api/addons/gallery/tile/{media_id}?v={version}"
                 for media_id, version in self._places.covers(
@@ -131,7 +131,7 @@ class Explorer:
     def folders(self, call: Call) -> Reply:
         """Return a part of the folders in one, for the cards and for the tree."""
         kind, start = call.text("kind", 10), max(0, call.number("from", 0))
-        kinds = [kind] if kind in KINDS else SHOWN
+        kinds = [kind] if kind in (*KINDS, MOVING) else SHOWN
         inside = self.inside(call.number("place", TOP))
         count = max(1, min(call.number("limit", 100), MAX_PAGE))
         return {

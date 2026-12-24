@@ -69,3 +69,8 @@ PLACES: Migration = (
     " SELECT folder, directory, rtrim(rtrim(directory, replace(directory, '/', '')), '/') FROM up"
     " WHERE directory <> '' ORDER BY folder, directory",
 )
+# Whether a picture moves: 0 as long as nobody looked, 1 if it does, 2 if it does not.
+MOTION: Migration = (
+    "ALTER TABLE gallery_media ADD COLUMN moving INTEGER NOT NULL DEFAULT 0",
+    "CREATE INDEX gallery_moving ON gallery_media (folder, directory) WHERE moving = 1",
+)

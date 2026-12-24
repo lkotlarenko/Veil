@@ -18,6 +18,7 @@ from veil.core.naming import natural
 MAX_PLACES = 50_000  # With more, only the ones with files are known.
 BATCH = 500
 COVERS = 4
+MOVING = "moving"  # Pictures that move, next to the kinds of files that core/media_types.py knows.
 GONE = "This folder no longer exists."
 # ruff: noqa: S608 - only fixed names and question marks are put together here.
 
@@ -43,6 +44,8 @@ def below(directory: str) -> tuple[str, str]:
 
 def _of_kinds(kinds: Sequence[str]) -> tuple[str, list[str]]:
     """Return a condition for the types of files that an index can answer."""
+    if MOVING in kinds:
+        return "moving = 1", []
     ranges = " OR ".join("(mime > ? AND mime < ?)" for _ in kinds) or "0"
     return f"({ranges})", [edge for kind in kinds for edge in below(kind)]
 

@@ -10,6 +10,7 @@ from typing import Any
 from veil.addons.gallery.index import Choice, MediaIndex
 from veil.addons.gallery.links import Links
 from veil.addons.gallery.marks import Marks, check_ids, check_tags
+from veil.addons.gallery.motion import Motion
 from veil.addons.gallery.previews import Previews
 from veil.addons.gallery.tables import WEB
 from veil.core.contract import MAX_LIST_BODY, AddonContext, Call, Reply, Route
@@ -22,10 +23,16 @@ MEASURED_AT_ONCE = 200
 
 class Library:
     def __init__(self, context: AddonContext, index: MediaIndex, marks: Marks, previews: Previews, films: FFmpeg,
-                 links: Links, deleted: Callable[[], int], changed: Callable[[], None]) -> None:  # fmt: skip
+                 links: Links, motion: Motion, deleted: Callable[[], int], changed: Callable[[], None]) -> None:  # fmt: skip
         """``deleted`` counts the files that can still come back. ``changed`` tells that lists are old now."""
         self._context, self._index, self._marks, self._previews = context, index, marks, previews
-        self._films, self._links, self._deleted, self._changed = films, links, deleted, changed
+        self._films, self._links, self._motion, self._deleted, self._changed = (
+            films,
+            links,
+            motion,
+            deleted,
+            changed,
+        )
 
     @property
     def routes(self) -> Sequence[Route]:
@@ -91,6 +98,8 @@ class Library:
         found = None if item["web"] else self._index.locate(item["id"])
         if found is not None and item["kind"] == "image":
             facts = self._previews.measure(found[0])
+            if moving := self._motion.of(item["id"]):
+                facts |= {"frames": moving.frames, "milliseconds": moving.length}
         elif found is not None and self._films.ready:
             try:
                 info = self._films.look_at(found[0])

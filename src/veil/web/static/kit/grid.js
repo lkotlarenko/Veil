@@ -9,15 +9,18 @@ import { dragToMove } from './order.js';
 /** @type {Record<string, string>} */
 export const KIND_ICONS = { image: 'image', video: 'film', audio: 'file-music', book: 'book-open', folder: 'folder' };
 
-/** @typedef {{ name: string, thumb?: string, kind: string, saved?: boolean, selected?: boolean, note?: string, noteLabel?: string, turn?: number, thumbs?: string[] }} Tile ``selected`` is only given while files are being selected.
+/** @typedef {{ name: string, thumb?: string, kind: string, saved?: boolean, selected?: boolean, note?: string, noteLabel?: string, turn?: number, thumbs?: string[], mark?: string, markLabel?: string, moving?: string }} Tile ``selected`` is only given while files are being selected.
  * ``note`` is a short text on the picture, and ``noteLabel`` what a screen reader says instead. ``turn`` is how far the picture is turned, in degrees.
- * ``thumbs`` are up to four pictures side by side, for something that holds others. */
+ * ``thumbs`` are up to four pictures side by side, for something that holds others. ``mark`` is a short word such as “GIF” in the corner.
+ * ``moving`` is a picture that moves. It is shown instead of ``thumb`` while somebody points at the tile or has the focus on it. */
 
 const GAP = 6;
 /** Rows that are kept ready above and below. */
 const EXTRA_ROWS = 2;
 /** More pictures at once would block other requests of the page. */
 const PARALLEL = 4;
+/** Milliseconds that somebody has to stay on a tile before its picture moves. */
+const STAY = 350;
 
 /**
  * ``ratio`` is the height of a picture for a width of 1. With ``titled``, the names stand below the pictures.
@@ -38,7 +41,7 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
   let frame = 0;
 
   const loadMore = () => {
-    const images = [...shown.entries()].sort((a, b) => a[0] - b[0]).flatMap(([, button]) => [...button.querySelectorAll('img')].map(image => ({ button, image })));
+    const images = [...shown.entries()].sort((a, b) => a[0] - b[0]).flatMap(([, button]) => [...button.querySelectorAll('img')].filter(image => !image.classList.contains('moving')).map(image => ({ button, image })));
     for (const { button, image } of images) {
       if (loading.size >= PARALLEL) return;
       const { src } = image.dataset;
@@ -58,11 +61,14 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
 
   /** @param {number} index */
   const create = index => {
-    const { name, thumb, kind, saved, selected, note, noteLabel, turn, thumbs = [] } = tile(index);
+    const { name, thumb, kind, saved, selected, note, noteLabel, turn, thumbs = [], mark, markLabel, moving } = tile(index);
     const picture = (/** @type {string} */ src) => h('img', { class: 'private', alt: '', decoding: 'async', draggable: false, data: { src } });
-    const button = h('button', { type: 'button', class: `tile ${titled ? 'titled' : ''}`, tabIndex: index === active ? 0 : -1, 'aria-label': `${name}${saved ? ', saved' : ''}${noteLabel ? `, ${noteLabel}` : ''}`, 'aria-pressed': selected, data: { index }, on: {
+    const button = h('button', { type: 'button', class: `tile ${titled ? 'titled' : ''}`, tabIndex: index === active ? 0 : -1, 'aria-label': `${name}${mark ? `, ${markLabel || mark}` : ''}${saved ? ', saved' : ''}${noteLabel ? `, ${noteLabel}` : ''}`, 'aria-pressed': selected, data: { index }, on: {
       click: () => { setActive(index); open(index); },
-      focus: () => setActive(index),
+      focus: () => { setActive(index); if (moving && !selected) move(button, moving); },
+      blur: () => rest(button),
+      pointerenter: (/** @type {PointerEvent} */ event) => { if (moving && !selected && event.pointerType === 'mouse') move(button, moving); },
+      pointerleave: () => { if (document.activeElement !== button) rest(button); },
       contextmenu: (/** @type {Event} */ event) => { if (extra) { event.preventDefault(); extra(index); } },
     } }, h('span', { class: 'kind' }, icon(KIND_ICONS[kind] || 'image', 'icon-large')),
     thumb && picture(thumb),
@@ -70,13 +76,38 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
     h('span', { class: `name ${titled ? '' : 'cut'}` }, name),
     note && h('span', { class: 'note' }, note),
     selected && h('span', { class: 'chosen' }, icon('circle-check')),
-    h('span', { class: 'badges' }, kind === 'video' && h('span', { class: 'badge' }, icon('play', 'icon-filled')), saved && h('span', { class: 'badge' }, icon('star', 'icon-filled'))));
+    h('span', { class: 'badges' }, mark && h('span', { class: 'badge mark' }, mark), kind === 'video' && h('span', { class: 'badge' }, icon('play', 'icon-filled')), saved && h('span', { class: 'badge' }, icon('star', 'icon-filled'))));
     if (turn) button.querySelector('img')?.style.setProperty('rotate', `${turn}deg`);
     if (moved) button.draggable = true;
     place(button, index);
     shown.set(index, button);
     element.append(button);
     return button;
+  };
+
+  // --- One picture at a time can move ---
+
+  /** @type {{ button: HTMLElement, timer: number, image?: HTMLElement } | null} */
+  let mover = null;
+  /** @param {HTMLElement} [button] only if this one moves */
+  const rest = button => {
+    if (!mover || (button && mover.button !== button)) return;
+    clearTimeout(mover.timer);
+    mover.image?.remove();
+    mover = null;
+  };
+  /** @param {HTMLElement} button @param {string} source */
+  const move = (button, source) => {
+    if (mover?.button === button || document.documentElement.dataset.motion === 'less') return;
+    rest();
+    const mine = { button, image: /** @type {HTMLElement | undefined} */ (undefined), timer: window.setTimeout(() => {
+      // The still picture stays below, so nothing flickers and nothing is missing if this one cannot be made.
+      const image = h('img', { class: 'private moving', alt: '', draggable: false, on: { load: () => image.classList.add('ready'), error: () => image.remove() } });
+      mine.image = image;
+      image.src = source;
+      button.querySelector('.name')?.before(image);
+    }, STAY) };
+    mover = mine;
   };
 
   /** @param {HTMLElement} button @param {number} index */
@@ -89,6 +120,7 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
   /** @param {number} index */
   const remove = index => {
     const button = shown.get(index);
+    rest(button);
     for (const image of button?.querySelectorAll('img') || []) { image.onload = image.onerror = null; image.removeAttribute('src'); loading.delete(image); }
     button?.remove();
     shown.delete(index);

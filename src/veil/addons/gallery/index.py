@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePath
 from typing import Any
 
-from veil.addons.gallery.places import Places, below, is_below
+from veil.addons.gallery.places import MOVING, Places, below, is_below
 from veil.addons.gallery.tables import WEB
 from veil.core.database import Database
 from veil.core.errors import Problem
@@ -23,6 +23,7 @@ from veil.security.paths import resolve_inside
 
 MAX_FILES = 200_000
 FROM_WEB = -1  # Where pages find what is only a link. Real folders have a number of their own.
+MAY_MOVE = {"image/gif": "GIF", "image/webp": "WebP", "image/png": "APNG", "image/avif": "AVIF"}
 SHOWN = ("image", "video")  # Without sound, unless somebody asks for it.
 MAX_WORDS = 10
 BATCH = 500
@@ -177,7 +178,7 @@ class MediaIndex:
                 work.append((INSERT, _row(folder, root, relative, size, modified)))
             elif old[1:] != (size, modified):
                 work.append((
-                    "UPDATE gallery_media SET size = ?, modified = ?, broken = 0, looked = 0, width = 0, height = 0"
+                    "UPDATE gallery_media SET size = ?, modified = ?, broken = 0, looked = 0, moving = 0, width = 0, height = 0"
                     " WHERE id = ?",
                     (size, modified, old[0]),
                 ))  # fmt: skip
@@ -240,10 +241,13 @@ class MediaIndex:
         for word in choice.search.casefold().replace("\\", "/").split()[:MAX_WORDS]:
             only("(instr(m.search, ?) > 0 OR (m.folder, m.relative) IN"
                  " (SELECT folder, relative FROM gallery_tags WHERE instr(tag, ?) > 0))", word, word)  # fmt: skip
-        only(
-            f"substr(m.mime, 1, instr(m.mime, '/') - 1) IN ({','.join('?' * len(choice.kinds))})",
-            *choice.kinds,
-        )
+        if MOVING in choice.kinds:
+            only("m.moving = 1")
+        else:
+            only(
+                f"substr(m.mime, 1, instr(m.mime, '/') - 1) IN ({','.join('?' * len(choice.kinds))})",
+                *choice.kinds,
+            )
         if choice.folder is not None:
             only("m.folder = ?", choice.folder)
         if choice.folder != WEB and not choice.deep:
@@ -419,6 +423,9 @@ def _public(row: Any, pictured: tuple[str, ...]) -> dict[str, Any]:
     place = ("On the web", row["directory"]) if web else (root.name or str(root), row["directory"])
     # Only Safari can show HEIC itself.
     way = "link" if web else "view" if row["mime"] == "image/heic" else "media"
+    # The page asks for motion that is None, see motion.py.
+    may_move = not web and row["mime"] in MAY_MOVE and row["moving"] != 2
+    motion = "" if not may_move else MAY_MOVE[row["mime"]] if row["moving"] else None
     return {
         "id": media_id,
         "name": _text(row["relative"].rpartition("/")[2]),
@@ -430,6 +437,8 @@ def _public(row: Any, pictured: tuple[str, ...]) -> dict[str, Any]:
         "saved": row["saved"] is not None,
         "stars": row["stars"] or 0,
         "web": web,
+        "motion": motion,
+        "moving": f"{base}moving/{media_id}?v={version}" if motion else "",
         "thumb": f"{base}tile/{media_id}?v={version}"
         if not row["broken"] and row["mime"].startswith(pictured)
         else "",

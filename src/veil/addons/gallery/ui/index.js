@@ -7,6 +7,7 @@ import { describeItem } from './details.js';
 import { createFilters } from './filters.js';
 import { EMPTY, TOP, filesText, finished, foldersText, newAlbum } from './parts.js';
 import { createPlaces, pathOf, readPath } from './places.js';
+import { createMotion } from './motion.js';
 import { MAX_SENT, createSelection } from './selection.js';
 
 /** @typedef {import('./parts.js').GalleryItem} GalleryItem */
@@ -32,7 +33,8 @@ export default function start(host) {
   /** @type {{ chosen: boolean, available: boolean, total: number, version: number, deep: boolean, at: number, file?: number }} */
   let state = { chosen: true, available: true, total: 0, version: 0, deep: true, at: -1 };
   let scanning = false;
-  let measuring = false;
+  /** What is read from all files, because somebody uses a filter that needs it. @type {'' | 'measure' | 'motion/all'} */
+  let measuring = '';
   let found = 0;
   let refreshed = 0;
   let viewing = false;
@@ -93,11 +95,13 @@ export default function start(host) {
     { label: 'Recently deleted', icon: 'trash', run: () => { void changes.openDeleted(); } },
   ] });
 
+  const motion = createMotion(host, { item: index => files.item(index), changed: index => grid.refresh(index) });
   const grid = host.createGrid({
     label: 'Files',
     tile: index => {
       const item = files.item(index);
-      return item ? { name: item.name, thumb: item.thumb, kind: item.kind, saved: item.saved, selected: selection.has(item.id), note: !selection.isOn() && item.stars ? `${item.stars} ★` : '', noteLabel: item.stars ? `${item.stars} ${item.stars === 1 ? 'star' : 'stars'}` : '' } : { name: item === null ? 'This file no longer exists' : 'Loading', kind: 'image' };
+      if (item) motion.need(index);
+      return item ? { name: item.name, thumb: item.thumb, kind: item.kind, mark: item.motion || '', markLabel: 'moving picture', moving: motion.source(item), saved: item.saved, selected: selection.has(item.id), note: !selection.isOn() && item.stars ? `${item.stars} ★` : '', noteLabel: item.stars ? `${item.stars} ${item.stars === 1 ? 'star' : 'stars'}` : '' } : { name: item === null ? 'This file no longer exists' : 'Loading', kind: 'image' };
     },
     open: index => { if (selection.isOn()) void selection.toggle(index); else void open(index); },
     extra: index => { void toggleSaved(index).then(saved => toast(saved ? 'Saved.' : 'Removed from saved.'), error => toast(explain(error), { problem: true })); },
@@ -131,7 +135,7 @@ export default function start(host) {
     const limits = filters.limits();
     const open = place > TOP && !view ? places.trail().at(-1)?.name : '';
     const everything = state.deep && open ? ` in “${open}” and the folders inside it` : '';
-    note.textContent = [inside ? foldersText(inside) : '', count ? `${filesText(count)}${everything}` : '', scanning ? `Looking for files… ${found ? `${found.toLocaleString()} found` : ''}` : '', measuring ? 'Reading the size of your pictures. Until then some are missing here.' : ''].filter(Boolean).join(' · ');
+    note.textContent = [inside ? foldersText(inside) : '', count ? `${filesText(count)}${everything}` : '', scanning ? `Looking for files… ${found ? `${found.toLocaleString()} found` : ''}` : '', measuring ? `${measuring === 'measure' ? 'Reading the size of your pictures' : 'Looking for moving pictures'}. Until then some are missing here.` : ''].filter(Boolean).join(' · ');
     fill(chips, limits.map(([label, change]) => h('button', { type: 'button', class: 'chip', 'aria-label': `Remove: ${label}`, on: { click: () => { filters.set(change); focusSoon(); } } }, label, host.icon('x'))),
       limits.length > 1 && button({ label: 'Remove all filters', kind: 'quiet', onClick: () => { filters.clear(); focusSoon(); } }));
     chips.hidden = !limits.length;
@@ -177,7 +181,7 @@ export default function start(host) {
       places.element.hidden = !!view || !(reply.chosen || reply.total);
       grid.setCount(reply.count, true, stay);
       if (reply.scan) follow(reply.scan);
-      if (reply.unread) void measure();
+      if (reply.unread || reply.unlooked) void measure(reply.unread ? 'measure' : 'motion/all');
     } catch (error) {
       if (mine !== run) return;
       if (viewing && !anyway) { late = true; return; }
@@ -189,14 +193,14 @@ export default function start(host) {
     describe();
   };
 
-  /** Filters for the size need the size of all pictures. It is only read when somebody uses them. */
-  const measure = async () => {
+  /** Some filters need to know something of all pictures. It is only read when somebody uses them. @param {'measure' | 'motion/all'} what */
+  const measure = async what => {
     if (measuring) return;
-    measuring = true;
+    measuring = what;
     describe();
     let good = false;
-    try { good = (await finished(host, (await host.api('measure', {})).job)).state === 'succeeded'; } catch (error) { toast(explain(error), { problem: true }); }
-    measuring = false;
+    try { good = (await finished(host, (await host.api(what, {})).job)).state === 'succeeded'; } catch (error) { toast(explain(error), { problem: true }); }
+    measuring = '';
     if (good) void find(true); else describe();
   };
 

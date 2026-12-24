@@ -4,13 +4,13 @@
 
 import { WEB } from './parts.js';
 
-/** @typedef {'' | 'image' | 'video' | 'audio'} Kind */
+/** @typedef {'' | 'image' | 'moving' | 'video' | 'audio'} Kind */
 /** @typedef {'newest' | 'oldest' | 'name' | 'largest' | 'sharpest' | 'best' | 'random'} Sort */
 /** @typedef {{ kind: Kind, sort: Sort, folder: string, tags: string[], stars: string, when: string, from: string, to: string, shape: string, edge: string }} Choice */
 
 const KEY = 'veil.gallery.view';
 /** @type {[Kind, string][]} */
-const KINDS = [['', 'Pictures and videos'], ['image', 'Pictures'], ['video', 'Videos'], ['audio', 'Sound']];
+const KINDS = [['', 'Pictures and videos'], ['image', 'Pictures'], ['moving', 'Moving pictures'], ['video', 'Videos'], ['audio', 'Sound']];
 /** @type {[Sort, string][]} */
 const SORTS = [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['name', 'Name'], ['largest', 'Largest first'], ['sharpest', 'Most detail first'], ['best', 'Most stars first'], ['random', 'Shuffled']];
 /** @type {[string, string][]} */
