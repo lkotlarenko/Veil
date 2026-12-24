@@ -16,6 +16,9 @@ from it. The owner password is only used by your own copy of Veil.
   [the details](docs/CONFIGURATION.md#the-gallery-and-your-files).
 - Your own themes, the choices for the homepage and the order of the navigation bar are kept in the database. Only if you let the most used tools come first, Veil
   also keeps one number and one time for each tool there. They are deleted when you choose your own order again.
+- Notifications are off at first. The list stays in the database for up to 30 days, and no service of another company takes part. Your system may keep messages in a history of its own. If you do
+  not want that, switch off the messages of the computer, or **Show details**. A backup contains which notifications you want, but not the list.
+- What you type into the search goes to your own Veil and is not kept.
 - Notes and shared texts are kept in the database. What you delete, or what deletes itself, is overwritten there.
 - Pictures in Notes lie in a private folder with random names. The place, the time and the camera are removed. When no note and no shared text shows a
   picture any more, it waits for a day, so that you can take a change back. Then Veil deletes it when Notes changes or when it starts.
@@ -47,7 +50,7 @@ from it. The owner password is only used by your own copy of Veil.
 - Before an update, Veil keeps one copy of its own data, for the case that the new version does not
   work. Your pictures, your videos, the files in Drop, the pictures and sounds
   of cards, and the chapters in Folio are not part of it.
-- A backup that you make under **Settings**, **Backup** waits in a private folder for an hour, so that you can download it. An encrypted one contains your
+- A backup that you make under **Settings**, **Backup & Restore** waits in a private folder for an hour, so that you can download it. An encrypted one contains your
   passwords and keys, and one without encryption contains none. But it does contain your notes, searches and lists, so anyone who has the file can read them.
 - After you restore a backup, the data from before stays on this computer for 14 days, so that you can go back.
 - **Uninstall Veil** asks whether to delete all of this. With **keep my data**, only

@@ -5,14 +5,17 @@ want the details. The settings have these parts:
 
 | Part | What is there |
 |---|---|
-| **Program** | Start at login, the icon next to the clock, the port, updates, uninstall. Under **Advanced**, help to build an addon |
-| **Addons** | Switch each addon on or off, its own settings, and helper programs |
-| **Appearance** | Size of text, contrast, motion, themes, your own themes, and other choices for this device |
-| **Home** | Look, order and summaries of the homepage, and the shape of everything. The same on all devices |
+| **General & Appearance** | Themes, your own themes, size of text, contrast, motion and other choices for this device. Start at login, the icon next to the clock, updates |
+| **Navigation & Home** | Look, order and summaries of the homepage, and the bar with your tools. The same on all devices |
+| **Addons** | Switch each addon on or off, its own settings, and addons by other people |
+| **Notifications** | What Veil may tell you, where, and when it stays quiet |
+| **Services & Cloud** | Clouds and network drives that Veil may use |
+| **Backup & Restore** | Make, plan and restore backups |
 | **Gamepad & Input** | Buttons, sticks, pointer and a test for your gamepad, for this device. All keys of the keyboard |
-| **Services** | Clouds and network drives that Veil may use |
-| **Backup** | Make, plan and restore backups |
-| **Security** | Devices in your network, logged-in devices, password, certificate |
+| **Privacy & Security** | Devices in your network, logged-in devices, password, certificate |
+| **Advanced** | The port, helper programs, help to build an addon, removing Veil |
+
+The search above the list finds every choice by its name or another word for it. The search on the homepage finds them, too.
 
 An addon that is off has no page, answers nothing and does no work. Its tasks end, and its data stays. While Drop is
 off, its files also stay longer than 24 hours or 7 days.
@@ -40,7 +43,7 @@ use `vault.key` instead of the key store of the system.
 
 ## Port and icon
 
-Veil uses port 8765, or the next free one. Under **Settings**, **Program** you can choose another one from 1024 to 49151.
+Veil uses port 8765, or the next free one. Under **Settings**, **Advanced** you can choose another one from 1024 to 49151.
 Open pages follow by themselves and stay logged in. For ten minutes, or until Veil ends, the old address leads to the
 new one. Afterwards, bookmarks and the start page of a phone need the new address.
 
@@ -55,6 +58,9 @@ The icon next to the clock can be hidden. Veil then goes on without it, and you 
 - A deleted file moves into the hidden folder `.veil-deleted` of the folder that you chose, so it still needs space. After 30
   days it is deleted for good, the next time that the Gallery looks for files. If you remove the folder from the
   Gallery before that, its deleted files stay in `.veil-deleted`.
+- Folders in the Gallery are the folders on your disk. Hidden ones are not shown. The name of a new folder has to work on Windows, macOS and Linux, so signs such
+  as `?` and `:`, names such as `CON`, and two names that differ only in capital letters are refused.
+- A move can be undone until Veil ends, for the last 10 moves. A new folder can be taken back while it is empty.
 
 ## Online sources
 
@@ -78,7 +84,7 @@ to the folders `src` and `scripts`. Its fields were:
 ## Your own certificate
 
 Veil makes its own certificate. If you have one for your own domain, enter it under
-**Settings**, **Security**, **Own certificate**. It is used for the names it contains.
+**Settings**, **Privacy & Security**, **Own certificate**. It is used for the names it contains.
 
 ## Command line
 
@@ -137,12 +143,15 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Codes for another device | One at a time, for 2 minutes and 5 wrong guesses |
 | Gallery | 32 folders and 200,000 files. 1 GB of previews. 120 megapixels for each picture |
 | Albums, tags and links in the Gallery | 500 albums with 20,000 files each, 50 tags for each file, 5,000 links |
+| Folders in the Gallery | 50,000 in all, 4 pictures for each card. Names of up to 100 characters. The last 10 moves can be undone |
 | Changes in the Gallery | 1000 files at once. 12 hours for moving or copying |
 | Files from the web in the Gallery | 50 addresses at once, 2 GiB each, an hour for each |
 | Subtitles | 8 MB and 20,000 lines for each file, 50 files next to a video |
 | Themes | 50 of your own |
 | Homepage | A greeting of 60 characters and a line of 140 below it. Summaries have up to 160 characters |
-| Search | 2 pages ahead, 10,000 pages in total, 20 pages in a row that your filters hide |
+| Search over everything | 100 characters and 8 words. 6 results from each tool. After 2 seconds, the tools that were not asked yet are left out |
+| Notifications | 200 in the list, 50 from each tool, for 30 days. 12 notifications and 30 reminders from each tool in an hour. More of them become a single one that counts. 2,000 planned reminders for each tool |
+| Search in the Booru Explorer | 2 pages ahead, 10,000 pages in total, 20 pages in a row that your filters hide |
 | Saved items | 1000 files, and 1000 posts of each source |
 | Pinned searches | 50 for each source |
 | New sources | 32 addresses at a time |

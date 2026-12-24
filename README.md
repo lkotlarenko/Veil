@@ -115,7 +115,7 @@ Veil opens in your browser and asks you to choose a password. If you forget it, 
 stops and restarts Veil. To start it together with your computer, switch on **Start
 automatically at login** there.
 
-**Updates** are under **Settings**, **Program**. There you can also hide the icon and change the port. If a new version does not work, Veil goes back to the old one by itself.
+**Updates** are under **Settings**, **General & Appearance**. There you can also hide the icon and change the port. If a new version does not work, Veil goes back to the old one by itself.
 
 **To remove Veil,** choose **Uninstall Veil** in the menu of the icon. It asks whether to keep your
 settings. Your pictures and videos always stay.
@@ -128,7 +128,7 @@ settings. Your pictures and videos always stay.
    computer yet. Veil shows the few steps that remove it.
 
 The connection is encrypted. [SECURITY.md](SECURITY.md#use-in-your-network) explains the
-warning. Under **Settings**, **Security** you can see and log out all devices.
+warning. Under **Settings**, **Privacy & Security** you can see and log out all devices.
 
 ## Update from an older version
 

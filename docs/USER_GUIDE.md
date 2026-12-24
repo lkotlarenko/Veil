@@ -3,12 +3,26 @@
 Every tool works by touch, mouse, keyboard and gamepad. Large tools have a short help of their own. Settings, folders and limits are
 in [CONFIGURATION.md](CONFIGURATION.md), and the installation is explained in the [README](../README.md#install).
 
+## Find anything
+
+The search on the homepage finds everything in Veil: tools and their parts, settings, notes and shared texts, decks and cards, books, files in Drop and
+Fetch, scanned documents, kana, and the files, folders, albums and tags of the Gallery.
+
+- Open it from any page with **/** or **Ctrl+K**, on a Mac with **⌘K**, or with the search button of a gamepad (usually Y).
+- Type a few letters. The arrows go through the results, and Enter opens the first one. Opening a result shows exactly that note, card or file.
+- On a page with a search of its own, press **/** or the search button once more to search only there.
+- Tools that are switched off are not searched.
+
 ## Gallery: show your own files
 
 Open the Gallery and choose the folders with your pictures and videos. All options are in
 [docs/CONFIGURATION.md](CONFIGURATION.md).
 
 - **Find:** the search knows names, folders and tags. **Sort and filter** also knows stars, date, shape and size.
+- **Folders:** choose **Folders** at the top to go through your files folder by folder, and **All items** to see everything in the open folder at
+  once. A search in a folder also looks into the folders inside it. On a wide window, the button on the left opens a tree of all folders.
+- **Tidy up:** **New folder** makes a folder in the open one. To move files, choose **Select**, then the files, then **More** and **Move to a folder**. **Undo** in
+  the message puts them back. Tags, stars and albums stay with a file.
 - **Collect:** choose **Select**, then some files, and give them tags or stars or put them into an album. Your
   files do not change for that and stay where they are.
 - **Change:** **Details** of a picture has everything about it, and buttons to rename, move, copy or delete it.
@@ -174,7 +188,7 @@ protection. Only save what you are allowed to.
 
 ## Make the homepage yours
 
-Open **Settings**, then **Home**, or choose **Arrange** on the homepage. Every change shows at once, on all your devices.
+Open **Settings**, then **Navigation & Home**, or choose **Arrange** on the homepage. Every change shows at once, on all your devices.
 
 - **Tools:** cards, small cards, a list, or only icons. In groups, or all together.
 - **Greeting:** a question, the time of day, your own words, or none.
@@ -188,12 +202,26 @@ Open **Settings**, then **Home**, or choose **Arrange** on the homepage. Every c
 
 ## Arrange the bar with your tools
 
-Choose **Arrange the bar** at the bottom of the bar, or on a phone under **More**. It is also in **Settings**, under **Appearance**.
+Choose **Arrange the bar** at the bottom of the bar, or on a phone under **More**. It is also in **Settings**, under **Navigation & Home**.
 
 - **Leave tools out:** switch off what you rarely need. It stays on the homepage and under **More** and keeps working.
 - **My own order:** move the tools with the arrows, or drag them with a mouse.
 - **Most used first:** Veil puts the tools in front that you open most, and older use counts less and less. A pin keeps a tool in front.
   **Forget what was used** starts again. The counts never leave your computer, and there are none unless you choose this order.
+
+## Notifications: let Veil tell you
+
+Open **Settings**, **Notifications** and switch them on. A bell called **Alerts** appears in the bar. Its list is the same on all your devices.
+
+- **Where:** messages of the computer that runs Veil also appear while no browser is open. **Messages of this browser** are for the device in your hand: the
+  browser asks for permission, and a page of Veil has to stay open in the background. Phones often stop such pages, so do not rely on them there. **Show details** decides
+  whether messages outside of Veil say what happened. **Send a test notification** tries each way.
+- **What:** each tool has its own switch and is off at first. **Cards** reminds you once a day, only if cards are waiting. **Fetch** tells you when everything is
+  loaded. Veil itself tells you when an automatic backup did not work and, if you like, when a long task is done.
+- **Snooze** brings a notification back after 10 minutes, after an hour or tomorrow at 8:00.
+- **Quiet times:** during quiet hours and **Do not disturb**, notifications only go to the list.
+
+What became due while the computer was off or asleep is shown once, when Veil runs again.
 
 ## Use a gamepad
 
@@ -209,7 +237,7 @@ These choices belong to one device, so the TV and the computer can differ.
 
 ## Services: connect a cloud or a network drive
 
-Open **Settings**, then **Services**, and press **Connect a service**. Choose what you have. Veil fills in what it knows, and says where you find the rest.
+Open **Settings**, then **Services & Cloud**, and press **Connect a service**. Choose what you have. Veil fills in what it knows, and says where you find the rest.
 
 - **S3 storage** needs an address, a bucket and two keys. Create the bucket at the service first, and a key that may only use this bucket.
 - **WebDAV** needs an address, your name and a password. In Nextcloud, make an app password for Veil, so that you can take it back at any time.
@@ -236,7 +264,7 @@ These two kinds are supported now. SFTP, Google Drive and Dropbox are not, but m
 
 ## Backup: keep a copy of everything
 
-Open **Settings**, then **Backup**. A backup is one file with your settings, notes, cards, lists, themes, and the files of the tools that you switch on.
+Open **Settings**, then **Backup & Restore**. A backup is one file with your settings, notes, cards, lists, themes, and the files of the tools that you switch on.
 
 - **Encrypted** is the best choice. It also contains the passwords and keys of your services and sources. Choose a passphrase with at least 10
   characters, and keep a copy of it somewhere safe. Nobody can open the backup without it, not even Veil.
@@ -262,7 +290,7 @@ itself. For 14 days you can also choose to go back. What you changed since the b
 
 ## Make Veil easier to see and use
 
-Under **Settings**, **Appearance**, **Easier to see and use** you choose for each device:
+Under **Settings**, **General & Appearance**, **Easier to see and use** you choose for each device:
 
 - **Size of text and buttons:** normal, large, larger or largest. The zoom of your browser works, too.
 - **Contrast:** high contrast works with every theme, also with your own.
@@ -282,7 +310,7 @@ it, so only install what you trust. Veil comes with no addresses.
 
 ## Build a tool of your own
 
-You need to know some JavaScript. Open **Settings**, **Program**, **Advanced**, and choose **Build an addon**.
+You need to know some JavaScript. Open **Settings**, **Advanced**, and choose **Build an addon**.
 
 - **How it works** is a map. Press on a part to see what it can do, what it cannot, and how you use it.
 - **Plan yours:** give your addon a name and an icon, and choose what it needs. You see the question that people will read before they install it. **Download the

@@ -279,6 +279,41 @@ says which installation it belongs to. `registry.py` refuses to remove a service
 
 `RemoteReply` passes a file from a service to the browser, with ranges, without keeping it.
 
+## Search over everything
+
+`core/finding.py` asks every addon that is switched on, one after another, and knows none of them. There are two ways to be found:
+
+- `shortcuts` in `veil-addon.json` are places that are always there, such as the tools of Math. The page searches them by itself, without a request. Addons by others
+  can only use this way, so their programs never learn what somebody types.
+- `find_items(query)` returns up to 6 `Found` with a title, a short text, an icon and a path. It has to be quick, because it runs while somebody types.
+
+A path is a place inside of the addon that answered. `finding.py` checks its signs and puts the id of the addon in front, so an answer cannot lead anywhere else. Titles and texts lose control characters
+and are cut. An addon that fails is left out, and the log only gets its id and the kind of error, never the words. After two seconds the rest is not asked any more, and the page says that something is missing.
+
+`shell/search.js` shows the results. It sends one question at a time, and the next one contains whatever is in the field by then. Settings are found in `shell/settings-map.js`, which also builds the list of
+all parts. `shell/point.js` leads to one entry of a list: an address such as `#/drop/file/<id>` marks the element with this `data-item` and gives it the focus.
+
+## Notifications
+
+`core/notifications` holds the list, the plans and one thread. `core/sleeper.py` waits for one exact moment. An addon declares topics and uses its context:
+
+- `notifies = (Topic(id, label, help, usual, settings),)` is what the owner can switch. `settings` names settings of the addon that are shown there, too.
+- `context.notify(Note(...))` says something now, and `context.withdraw_note(key)` takes it back.
+- `context.remind(Reminder(..., key, at))` plans a moment. The same key replaces the older plan, and `context.cancel_reminder(key)` ends it.
+- `plan_reminders(now)` is called when plans may be missing: at the start, when somebody switches the topic on, and after the clock was set back.
+- `reminder_due(reminder)` is asked at the moment itself and returns what to show, or nothing. Things are counted here, not earlier.
+- `note_action(key, action)`: somebody pressed a button of the note, such as "Done". Only the first device gets through.
+
+While the owner does not want a topic, nothing is stored and nothing is planned. `Note.private` is only shown in the list. Tasks that ran longer than a minute are told by a listener of the jobs, and a task that tells its own end
+sets `job.told`. `Notifications.busy` can say that nothing may pop up now, which 1.5.0 will use while a game runs.
+
+The thread exists only while something is planned or about to be shown. It sleeps with an absolute timer of the system: `timerfd` on Linux, which also wakes when the clock is set, and a waitable timer on Windows. macOS has
+nothing that fits, so there it looks every 15 minutes while a reminder waits. `core/notifications/host.py` shows messages with programs of the system: `notify-send` or `gdbus`, `osascript`, and PowerShell. The scripts
+are fixed, and texts travel next to them.
+
+A hidden page usually ends its connection for live events. With messages of the browser on, exactly one hidden page of a browser stays connected. The service worker `shell/alerts-worker.js` exists only then. It opens Veil after
+a press and does nothing else: no cache and no requests.
+
 ## Backup and restore
 
 | Part in `core/backup/` | Task |
@@ -334,6 +369,7 @@ the time that a computer sleeps. A start and a look at the page also notice a mi
 | `marks.py`, `library.py` | Tags, stars, albums and saved files; facts about one file |
 | `changes.py`, `desk.py` | Rename, move, copy and delete |
 | `links.py` | Files from the web, saved or kept as a link |
+| `places.py`, `explorer.py` | The folders inside of the chosen ones, and going through them |
 
 A job compares the folders with the table `gallery_media` and only writes differences. A
 request makes a list of matching numbers, and the page asks for the hundred files around the
@@ -348,6 +384,13 @@ in folder 0, which is never a folder on the disk. No other addon gets it until i
 Width and height are only read when somebody filters by them, in a job, and kept until the file changes. Details of a
 camera come from the separate process for pictures.
 
+**Folders.** The search for files also keeps `gallery_places`: one row for each folder with the folder around it. A page only ever gets its number. A folder is shown from the
+index alone, except for one look whether it is still there and is no link. The index `gallery_by_place` holds folder, place and kind. So the number of files below a folder is a range of that index, and up to
+four covers are found without sorting all files. With more than 50,000 folders, those with files are kept. The table is part of a backup, so addresses stay the same: `#/gallery/folder/<number>` is one folder,
+`#/gallery/all/<number>` everything in it, and `#/gallery/file/<number>/<file>` opens a file there.
+
+`Target` in `changes.py` is a checked folder that gets files, and it is checked again right before each file. Undo is a list in memory of what a task moved. It only touches files that are still where the task put them.
+
 **Changing files.** `core/filing.py` gives a file its new name in one step that fails if there is one already. To
 another drive, Veil writes a copy under a temporary name, compares it, renames it, and only then removes the original. Deleting
 is a rename into `.veil-deleted/<random id>` of the same folder, which the search for files skips like everything hidden.
@@ -357,6 +400,8 @@ Measured on Linux with 50,000 files on a memory disk: 0.8 s for the first search
 preview of a 12-megapixel photo.
 Veil then uses about 6 MB more memory. The page shows its first pictures after 0.5 s and scrolls through all files with 60 frames per second,
 because it never has more than about 60 tiles.
+
+With 50,000 files in 5,020 folders, on a busy computer: 55 to 60 ms for all files, 6 ms for a deep folder, 19 ms for 20 folders with their numbers and covers, and 9 ms for one level of the tree.
 
 ## Compressor and Converter
 
@@ -844,8 +889,9 @@ no effect of their own on sliders, fields and lists, so the file does that part,
 contrast of 4.5 and lines of 3, as WCAG 2.2 AA asks. The result only sets values of `tokens.css`.
 
 **Navigation.** `core/navigation.py` keeps which addons are in the bar and their order. Only with "most used first" it counts how often an
-addon is opened, at most once a minute, with a half-life of 14 days. `shell/bar.js` measures the names and shows at the bottom of a small
-window only as many addons as fit. A change reaches all open pages as an `addons` event. An order that follows the use changes on the
+addon is opened, at most once a minute, with a half-life of 14 days. At the bottom of a small window, all places have the same width and `shell/bar.js` shows as many
+addons as fit. A long name has a `short_name` in its description. `tests/geometry.py` measures on every screen that rows are straight, that buttons of a row have one height, and that nothing
+lies on top of something else. A change reaches all open pages as an `addons` event. An order that follows the use changes on the
 homepage only, so that nothing moves under a finger.
 
 **Homepage.** `core/home.py` keeps one row with all choices, the same for every device, and checks each of them. An addon names small summaries in its description

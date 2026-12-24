@@ -57,7 +57,7 @@ flowchart LR
   gate -->|no| stop["Refused, with a message"]
 ```
 
-The same map is in Veil, with everything that you can call: open **Settings**, **Program**, **Advanced**, **Build an addon**. It is also in the
+The same map is in Veil, with everything that you can call: open **Settings**, **Advanced**, **Build an addon**. It is also in the
 [demo](https://lkotlarenko.github.io/Veil/#/settings/studio).
 
 An addon by somebody else never runs inside Veil:
@@ -80,7 +80,7 @@ and Veil checks every question.
 
 ## Your first addon
 
-The quickest way needs nothing but Veil. Open **Settings**, **Program**, **Advanced**, **Build an addon**, and choose **Plan yours**. Fill in what your addon is and what it needs, look at the
+The quickest way needs nothing but Veil. Open **Settings**, **Advanced**, **Build an addon**, and choose **Plan yours**. Fill in what your addon is and what it needs, look at the
 question that people will see, and download the first files. They are a complete addon with an example for each ability that you chose, and
 their `README.md` says how to go on.
 
@@ -128,6 +128,8 @@ Change something, pack it again and install the file again. The same version may
   "entry_backend": "backend.js",
   "migrations": ["database/1.sql"],
   "accepts": { "action": "Count words", "kinds": ["text"] },
+  "short_name": "Words",
+  "shortcuts": [{ "title": "Reading time", "path": "time", "words": "minutes speed", "icon": "clock" }],
   "widgets": [{ "id": "total", "name": "Words counted" }],
   "gamepad_actions": [{ "name": "count", "label": "Count", "button": "west" }],
   "settings_schema": [
@@ -154,6 +156,8 @@ Change something, pack it again and install the file again. The same version may
 | `accepts` | no | Lets other addons hand files to yours: `action` is what the button says, `kinds` are [kinds of files](#files). `endings` can limit them, such as `[".pdf"]`, since Veil 1.1.0. `actions` has another text for some of the kinds, such as `{ "image": "Put on a card" }`, since Veil 1.2.0. Needs `input_files` |
 | `migrations` | with `database` | The files with SQL that make the tables, in their order. See [A database of its own](#a-database-of-its-own) |
 | `widgets` | no | Up to 5 short summaries for the homepage: `id` and `name`. People switch them on if they like. See [Outside of your page](#outside-of-your-page) |
+| `short_name` | no | Up to 14 characters for the bar, where long names do not fit. People and screen readers still get the whole name. Since Veil 1.4.0 |
+| `shortcuts` | no | Up to 40 places on your page that the search over everything finds: `title`, `path` as in the address behind your addon, and if you like `text`, `words` that mean the same, and `icon`. Opening one calls `show(path)`. Since Veil 1.4.0 |
 | `gamepad_actions` | no | What the buttons `west`, `north`, `l2` and `r2` do on your page: `name`, `label` and `button`. See [Touch, mouse, keyboard and gamepad](#touch-mouse-keyboard-and-gamepad) |
 | `settings_schema` | no | See [Settings](#settings) |
 
@@ -725,3 +729,4 @@ if (host.has('shareFile')) actions.append(button({ label: 'Share', onClick: shar
 | 1.1 | Veil 1.1.0 | `shareFile`, `store.all`, `has`, `sdk`, `live`, `createOrder`, `moveItem`, `markdown`, `setCheck`, `plainText`, `linked`, `webAddress`, `copyText`, `saveFile`, `endings` of files |
 | 1.2 | Veil 1.2.0 | `actions` of files, `top` of `markdown`, `picturesIn`, the icons `fingerprint-pattern`, `hash`, `layout-grid`, `list-ordered`, `regex` and `table` |
 | 1.3 | Veil 1.3.0 | `db`, `library`, `service`, `ffmpeg`, `badge`, `widget`, `onGamepad`, `needSpace`, `seconds` of tasks, `data` of `tellPages`, the fields `migrations`, `widgets` and `gamepad_actions`, settings of the kind `service`, the levels of risk, and many icons |
+| 1.4 | Veil 1.4.0 | The fields `short_name` and `shortcuts`. A field with `data-search` is still the search of your page, and pressing the search button again leads to everything |

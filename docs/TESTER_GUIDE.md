@@ -39,7 +39,7 @@ Choose what you would really use. Some ideas:
 - **Scan:** photograph a letter or a receipt with the phone, and look at the page on the computer. Did Veil find the paper?
 - **Notes:** copy an address on one device and use it on the other.
 - **PDF:** join two files, or look at what a PDF tells about you.
-- **Backup**, in the settings: make one and look at what it says. If you have a cloud or a network drive, connect it under **Services**. Were
+- **Backup & Restore**, in the settings: make one and look at what it says. If you have a cloud or a network drive, connect it under **Services & Cloud**. Were
   the words clear?
 
 Try some of it in an unusual way: turn the phone, make the window very small, zoom to 200 %, choose another theme, or use only the keyboard.
@@ -48,7 +48,7 @@ With a gamepad, connect it and press a direction. You should reach everything, a
 ## 5. Start, stop and remove, 3 minutes
 
 1. Restart the computer with **Start automatically at login** on. Does Veil come back?
-2. Look for updates under **Settings**, **Program**.
+2. Look for updates under **Settings**, **General & Appearance**.
 3. If you do not want to keep Veil, choose **Uninstall Veil** in the menu of its icon. Is anything left that should not be?
 
 ## Tell us
@@ -56,7 +56,7 @@ With a gamepad, connect it and press a direction. You should reach everything, a
 Open a [bug report](https://github.com/lkotlarenko/Veil/issues/new/choose), one for each problem. It helps most if it has:
 
 - what you did, what happened, and what you expected,
-- the version from **Settings**, **Program**, your system, and your browser or phone,
+- the version from **Settings**, **General & Appearance**, your system, and your browser or phone,
 - a picture of the screen, if it shows nothing private.
 
 Please leave out passwords, private file names and personal pictures. If you find a way to get into somebody's Veil, do not open an issue but

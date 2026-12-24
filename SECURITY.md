@@ -177,6 +177,11 @@ flowchart TB
 | Data of an addon that changes hands | What an addon saved, also what comes back from a backup, is only given to one with the same id from the same address |
 | Harmful choices for the homepage | Every choice is one of a fixed list, or a short plain text. Unknown ones are refused |
 | Packages of such addons | Paths that leave the folder, links, names that only differ in large and small letters, and more data than allowed are refused. Files are written into a new folder, checked, and only then take the place of the old ones. Veil compares each file with its SHA-256 whenever it is used |
+| Searching over everything | Needs a login like everything else. Addons that are switched off are not asked. An answer can only lead to a place in its own addon, and never contains a path of this computer. Words that somebody looks for are never logged |
+| Folders made or used by a request | A page only sends the number of a folder. Names with paths, drives, network names, names of devices, dots or spaces at the end, or only another size of letters than an existing one are refused. No part of the way below the chosen folder may be a link or a junction. The way is checked again after a folder was made and right before each moved file. Only empty folders can be removed, and never the chosen ones |
+| Notifications that try to run something | The scripts for the messages of the system are fixed. Texts are given to them as values, after the end of the options, quoted or as variables, and signs for markup are taken apart |
+| A tool that floods the screen | 12 notifications and 30 reminders in an hour, then a single one that only counts. Each addon can only change its own. Addons by other people cannot send any |
+| Somebody who sees your screen | Names of files and services are only in the list inside Veil. **Show details** hides everything else outside of it |
 | Broken addons | Each one is loaded on its own. If that fails, it stays off and Veil starts without it. A page that does not answer within 10 seconds is closed, and a program that keeps crashing is switched off |
 | Pages from sites that are no pictures | Only known picture types, recognised by their first bytes, never SVG. Your browser gets them from Veil, so the site does not see it |
 | Video pages that point Veil at your private network or files | Before anything starts, the address must be a usual web address on the public internet. yt-dlp then runs in its own process that can only reach a small proxy of Veil. The proxy connects to public addresses only, to exactly the address it checked, and counts every byte |
@@ -196,7 +201,8 @@ flowchart TB
 - Someone who can use your unlocked computer. They can also choose a new password for Veil.
 - Programs that you installed yourself, such as FFmpeg from your system. Veil uses them as they are.
 - Someone with access to your user account on this computer. Programs that run as you
-  can ask for the same keys as Veil.
+  can ask for the same keys as Veil. Such a program could also swap a folder of the Gallery between the last check and the
+  moment when a file moves. It can already change those files itself.
 - Where no system key store exists, the key lies in `vault.key` next to the database,
   readable only by you. Whoever copies the whole folder can then read the secrets.
 - Names of sources, folders and settings are not encrypted.
