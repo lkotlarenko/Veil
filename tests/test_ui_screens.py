@@ -13,11 +13,14 @@ import pytest
 
 from tests.browser import CHECK_DESIGN, OpenPage, playwright  # type: ignore[attr-defined]
 from tests.community import Repository, allow, install, manifest
+from tests.files import picture
 from tests.helpers import Browser, FakeWeb
 from tests.test_ui_cards import Cards
 from tests.test_ui_folio import folio  # noqa: F401 - a fixture
+from veil.addons.scan.addon import ScanAddon
 from veil.app import Application
 from veil.core.notifications.notes import Note
+from veil.core.recognition import PageText
 
 expect = playwright.expect
 
@@ -62,7 +65,7 @@ CHECK_STRUCTURE = """() => {
 SCREENS = [
     "", "settings", "settings/general", "settings/navigation", "settings/addons", "settings/notifications", "settings/services", "settings/backup", "settings/gamepad", "settings/security", "settings/advanced",
     "settings/studio", "settings/studio/build", "settings/studio/look",
-    "gallery", "gallery/albums", "gallery/saved", "gallery/folders", "gallery/folder/2", "gallery/all/2", "booru", "drop", "text",
+    "gallery", "gallery/albums", "gallery/saved", "gallery/folders", "gallery/folder/2", "gallery/all/2", "booru", "drop", "text", "scan/document/1",
     "folio", "folio/discover", "folio/history", "folio/marks", "cards", "cards/browse", "cards/stats", "cards/add", "cards/study/1",
     "kana", "kana/chart", "kana/words", "kana/learn/h-a", "kana/practise/read", "math", "math/calculator", "math/three", "math/percent", "math/statistics", "math/units",
     "notes", "scan", "pdf", "fetch", "compressor", "converter", "editor", "downloader", "x-hello", "nowhere",
@@ -86,6 +89,18 @@ LOOKS: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
 }  # fmt: skip
 
 
+def scan(veil: Application, browser: Browser) -> None:
+    """A document with three pages: one was read, one was changed since then, and one has no text yet."""
+    addon = veil.addons.addons["scan"]
+    assert isinstance(addon, ScanAddon)
+    document = browser.post("/api/addons/scan/create", {"name": "A letter with quite a long name"}).json["document"]["id"]  # fmt: skip
+    for number in range(3):
+        sent = browser.send("POST", f"/api/addons/scan/photo?document={document}", picture(number), {"Content-Type": "application/octet-stream"})  # fmt: skip
+        if number < 2:
+            text = "Donaudampfschifffahrtsgesellschaft" * 3 + "\n\nsecond paragraph"
+            addon.texts.keep(sent.json["page"]["id"], number, ["tesseract-deu"], PageText(9, 9, [], text))
+
+
 @pytest.fixture
 def lived_in(filled: Application, browser: Browser, web: FakeWeb, folio: Any) -> Application:  # noqa: F811
     """Veil after some weeks of use."""
@@ -95,6 +110,7 @@ def lived_in(filled: Application, browser: Browser, web: FakeWeb, folio: Any) ->
         cards.add(deck, front, back, tags=("animals",))
     cards.deck("A deck with a name that is quite a lot longer than usual")
     browser.send("POST", "/api/addons/drop/upload?name=notes.txt", b"text", {"Content-Type": "application/octet-stream"})  # fmt: skip
+    scan(filled, browser)
     allow(filled)
     Repository(web).offer(manifest())
     install(filled)

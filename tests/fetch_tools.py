@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Fetches the real FFmpeg, yt-dlp and Deno before the tests, in the same way as Veil does.
+"""Fetches the real FFmpeg, yt-dlp, Deno and Tesseract before the tests, in the same way as Veil does.
 
-``python -m tests.fetch_tools FOLDER`` with ``PYTHONPATH=src``. Tests that need them read the folder from
+``python -m tests.fetch_tools FOLDER [ID...]`` with ``PYTHONPATH=src``. Tests that need them read the folder from
 VEIL_TEST_TOOLS and are skipped without it. The tests themselves never use the internet.
 """
 
@@ -20,15 +20,24 @@ from veil.core.events import EventBus
 from veil.core.jobs import MIGRATIONS, SUCCEEDED, UNFINISHED, JobEngine
 from veil.security.outbound import OutboundClient
 
+# Of all languages and other parts, the tests only need these.
+PARTS = {"tesseract-eng", "tesseract-por", "tesseract-jpn"}
 
-def main(folder: Path) -> int:
+
+def main(folder: Path, only: list[str]) -> int:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temporary:
         database = Database(Path(temporary) / "tools.db")
         database.migrate({"jobs": MIGRATIONS})
         jobs = JobEngine(database, EventBus(), Path(temporary) / "jobs")
         binaries = Binaries(folder.resolve(), OutboundClient(), jobs)
         failed = False
+        offered = {item["id"]: item["unavailable"] for item in binaries.public({})}
         for package in PACKAGES:
+            if (package.part_of and package.id not in PARTS) or (only and package.id not in only):
+                continue
+            if offered[package.id]:
+                print(f"{package.name} {package.version}: {offered[package.id]}")
+                continue
             started = time.monotonic()
             job = binaries.install([package.id])
             while (now := jobs.get(job.id)) and now.state in UNFINISHED:
@@ -42,4 +51,4 @@ def main(folder: Path) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(Path(sys.argv[1])))
+    sys.exit(main(Path(sys.argv[1]), sys.argv[2:]))
