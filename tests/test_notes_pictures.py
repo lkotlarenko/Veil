@@ -178,6 +178,7 @@ def test_a_long_moving_picture_becomes_smaller_or_is_explained(
         patch.setattr(images, "MAX_KEPT", 100)
         reply = desk.send(moving("GIF"))
         assert reply.status == 400 and "too large for Notes" in reply.json["error"]
+    with monkeypatch.context() as patch:
         patch.setattr(images, "MOVING_SOURCE", 1000)
         assert "too large for Notes" in desk.send(moving("GIF")).json["error"]
     assert len(desk.there()) == 3

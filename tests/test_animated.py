@@ -462,6 +462,23 @@ def test_scanning_alone_finds_no_way_around_the_limits(monkeypatch: pytest.Monke
         scan(io.BytesIO(moving("GIF")))
 
 
+def test_everything_together_is_limited_before_the_work() -> None:
+    animated_files.check_size(1920, 1080, 700)
+    with pytest.raises(Unusable, match="much"):
+        animated_files.check_size(1920, 1080, 800)
+
+
+def test_a_result_without_all_frames_is_never_kept() -> None:
+    from veil.core.media import animated_worker
+    from veil.core.media.picture_worker import Refused
+
+    file = io.BytesIO(moving("GIF"))
+    assert json.loads(animated_worker._checked(file, list(DELAYS)))["frames"] == 10
+    for wrong in (DELAYS[:-1], (*DELAYS[:-1], 70), (*DELAYS, 10)):
+        with pytest.raises(Refused, match="unlike"):
+            animated_worker._checked(file, list(wrong))
+
+
 MEASURE = """
 import json, sys
 from veil.core.media import animated_worker, picture_worker
