@@ -5,7 +5,8 @@
 Each part becomes a file with the same size, rate and codec. Then the parts are put after each
 other without encoding the picture again. So only one file is open at a time, however many parts
 there are, and videos of different phones fit together. The sound stays uncompressed until the
-end, because compressed sound would click at every cut.
+end, because compressed sound would click at every cut. If it is cleaned, that happens to the
+sound of the whole film, with the same code as in the sound editor.
 
 If the pictures can stay as they are, they are only copied. That is quick and loses nothing.
 """
@@ -13,16 +14,20 @@ If the pictures can stay as they are, they are only copied. That is quick and lo
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from veil.addons.editor.cleaning import Tell, drop, improve, tempo
 from veil.addons.editor.film_recipe import MAX_RATE, SOUNDS, Film, Part
+from veil.addons.editor.sound_recipe import Look
 from veil.core.errors import Problem
 from veil.core.inputs import InputFile
 from veil.core.jobs import Job
 from veil.core.media.encoding import FILM, FILM_SOUND, SOUND, SOUND_BITS
 from veil.core.media.ffmpeg import Cut, FFmpeg, Info, Picture, threads
+from veil.core.media.listening import Listening
+from veil.core.media.metadata import metadata_options
 
 SOUND_RATE = 48000
 SAME = "Only cut. The picture is exactly as before."
@@ -33,7 +38,7 @@ _KEEPS = {"mp4": {"h264"}, "webm": {"vp8", "vp9", "av1"}}
 _KEEPS_SOUND = {"mp4": {"aac", "mp3"}, "webm": {"opus", "vorbis"}}
 _SOUND_COPY = {"mp3": "mp3", "m4a": "aac", "opus": "opus"}
 _JOINING = 0.05  # The part of the time that joining takes.
-Tell = Callable[[float], None]
+_CLEANING = 0.2  # And cleaning the sound.
 
 
 @dataclass(frozen=True)
@@ -131,9 +136,12 @@ def make_plan(ffmpeg: FFmpeg, film: Film, sources: Sequence[Source], job: Job | 
     return Plan(tuple(sources), False, width, height, rate, sound)
 
 
-def guess(plan: Plan, form: str) -> tuple[int, int]:
+def guess(plan: Plan, film: Film) -> tuple[int, int]:
     """Return roughly how large the result gets, and how many bytes the work needs on the way."""
+    form = film.form
     plain_sound = int(plan.length * _PLAIN_SOUND_BITS / 8) if plan.sound else 0
+    if film.look != Look():
+        plain_sound *= 4  # Joined, and then cleaned with 24 bits.
     if form in SOUNDS:
         result = int(plan.length * SOUND_BITS[form] / 8)
         return result, result + plain_sound
@@ -147,16 +155,6 @@ def guess(plan: Plan, form: str) -> tuple[int, int]:
     return result, result * 2 + plain_sound
 
 
-def _tempo(speed: float) -> list[str]:
-    """Change the speed without changing how high voices sound. One filter does half or double at most."""
-    steps = []
-    while speed > 2.0 or speed < 0.5:
-        step = 2.0 if speed > 2.0 else 0.5
-        steps.append(f"atempo={step}")
-        speed /= step
-    return [*steps, f"atempo={speed:.6f}"] if speed != 1 else steps
-
-
 def _sound_filter(source: Source, length: float) -> str:
     """The sound of a part, exactly as long as its pictures. A part without sound gets silence."""
     end = f"atrim=end_sample={round(length * SOUND_RATE)}"
@@ -165,9 +163,11 @@ def _sound_filter(source: Source, length: float) -> str:
     volume = source.part.volume / 100
     steps = [
         f"aresample={SOUND_RATE}:async=1:first_pts=0",
-        *_tempo(source.part.speed),
+        *tempo(source.part.speed),
         *([f"volume={volume:.2f}"] if volume != 1 else []),
         *(["alimiter=level=disabled"] if volume > 1 else []),
+        # FFmpeg would make one channel quieter by itself when it puts it on both sides.
+        *(["pan=stereo|c0=c0|c1=c0"] if source.info.channels == 1 else []),
         "aformat=sample_fmts=s16:channel_layouts=stereo", "apad", end,
     ]  # fmt: skip
     return f"[0:a:0]{','.join(steps)}[a]"
@@ -231,60 +231,83 @@ def _make_part(
     )
 
 
-def make_film(
-    ffmpeg: FFmpeg, job: Job, plan: Plan, folder: Path, form: str, details: bool, tell: Tell
-) -> Path:
-    """Write a film into ``folder`` and return it. ``details`` keeps date and place of the first file."""
+def _details(ffmpeg: FFmpeg, job: Job, film: Film, first: Source, number: int) -> list[str]:
+    """What the film says about itself. ``number`` is the input with the first original."""
+    tags = ffmpeg.about(first.file.path, job)["raw"] if film.details.keep else {}
+    options = metadata_options(film.details, film.form, number, sound=bool(first.info.sound), tags=tags)
+    if film.form == "mp4" and not film.details.keep:
+        # Cameras and programs hide notes between the pictures. No player needs them.
+        options += ["-bsf:v", "filter_units=remove_types=6"]
+    return options
+
+
+def _copy_one(ffmpeg: FFmpeg, job: Job, plan: Plan, film: Film, target: Path, tell: Tell) -> bool:
+    """Write a film of one part in a single step, if that is possible."""
+    first, form = plan.sources[0], film.form
+    if len(plan.sources) != 1 or film.look != Look():
+        return False
+    unchanged = first.part.speed == 1 and first.part.volume == 100
+    if form in SOUNDS and unchanged and _SOUND_COPY.get(form) == first.info.sound:
+        options = ["-map", "0:a:0", "-c:a", "copy", *(["-movflags", "+faststart"] if form == "m4a" else [])]
+    elif plan.copied:
+        options = ["-map", "0:V:0", "-c:v", "copy", *(["-movflags", "+faststart"] if form == "mp4" else [])]
+        if plan.sound and unchanged and first.info.sound in _KEEPS_SOUND[form]:
+            options += ["-map", "0:a:0", "-c:a", "copy"]
+        elif plan.sound:
+            volume = f"volume={first.part.volume / 100:.2f}"
+            options += ["-map", "0:a:0", *FILM_SOUND[form], "-af", volume]
+    else:
+        return False
+    options += _details(ffmpeg, job, film, first, 0)
+    ffmpeg.write(job, _cut(first), target, options, duration=plan.length, tell=tell)
+    return True
+
+
+def make_film(ffmpeg: Listening, job: Job, plan: Plan, folder: Path, film: Film, tell: Tell) -> Path:
+    """Write a film into ``folder`` and return it."""
+    form = film.form
     target = folder / f"result.{form}"
-    keep = ["-map_metadata", "0" if details else "-1"]
-    first = plan.sources[0]
-    alone = len(plan.sources) == 1 and first.part.speed == 1 and first.part.volume == 100
-    if alone and _SOUND_COPY.get(form) == first.info.sound:
-        start = ["-movflags", "+faststart"] if form == "m4a" else []
-        ffmpeg.write(job, _cut(first), target, ["-map", "0:a:0", "-c:a", "copy", *start, *keep],
-                     duration=plan.length, tell=tell)  # fmt: skip
-        ffmpeg.check_result(job, target, plan.length)
-        return target
-    if plan.copied and len(plan.sources) == 1:
-        options = ["-map", "0:V:0", "-c:v", "copy"]
-        if plan.sound:
-            as_before = first.part.volume == 100 and first.info.sound in _KEEPS_SOUND[form]
-            sound = (
-                ["-c:a", "copy"]
-                if as_before
-                else [*FILM_SOUND[form], "-af", f"volume={first.part.volume / 100:.2f}"]
-            )
-            options += ["-map", "0:a:0", *sound]
-        start = ["-movflags", "+faststart"] if form == "mp4" else []
-        ffmpeg.write(job, _cut(first), target, [*options, *start, *keep], duration=plan.length, tell=tell)
+    if _copy_one(ffmpeg, job, plan, film, target, tell):
         ffmpeg.check_result(job, target, plan.length)
         return target
     parts, done = [], 0.0
+    cleaned = plan.sound and film.look != Look()
+    last = _JOINING + (_CLEANING if cleaned else 0.0)
     for number, source in enumerate(plan.sources, 1):
-        part, share = folder / f"part-{number:03}.mkv", source.part.length / plan.length * (1 - _JOINING)
+        part, share = folder / f"part-{number:03}.mkv", source.part.length / plan.length * (1 - last)
         _make_part(ffmpeg, job, plan, source, part, form,
                    lambda now, done=done, share=share: tell(done + now * share))  # type: ignore[misc]  # fmt: skip
         parts.append(part)
         done += share
+    more: list[Path] = []
+    sound = ["-map", "0:a:0"]
+    if cleaned:
+        # Loudness and noise belong to the whole film, so its sound is put together first.
+        middle = folder / "middle.mkv"
+        ffmpeg.join(job, parts, middle, ["-map", "0:a:0", "-c:a", "copy"], duration=plan.length,
+                    tell=lambda now: tell(1 - last))  # fmt: skip
+        middle, _length, steps = improve(
+            ffmpeg, job, middle, film.look, SOUND_RATE, plan.length,
+            lambda now: tell(1 - last + now * _CLEANING),
+        )  # fmt: skip
+        # The cleaned sound ends with the pictures, whatever a filter did.
+        steps += ["apad", f"atrim=end_sample={round(plan.length * SOUND_RATE)}"]
+        more.append(middle)
+        sound = ["-map", "1:a:0", "-af", ",".join(steps), "-ar", str(SOUND_RATE)]
     if form in SOUNDS:
-        options = ["-map", "0:a:0", *SOUND[form]]
+        options = [*sound, *SOUND[form]]
     else:
-        options = [
-            "-map",
-            "0:v:0",
-            "-c:v",
-            "copy",
-            *(["-map", "0:a:0", *FILM_SOUND[form]] if plan.sound else []),
-        ]
+        options = ["-map", "0:v:0", "-c:v", "copy", *([*sound, *FILM_SOUND[form]] if plan.sound else [])]
         options += ["-movflags", "+faststart"] if form == "mp4" else []
-    ffmpeg.join(
-        job, parts, target, options, duration=plan.length, tell=lambda now: tell(done + now * _JOINING)
-    )
+    first = plan.sources[0]
+    options += _details(ffmpeg, job, film, first, len(more) + 1)
+    if film.details.keep:
+        more.append(first.file.path)
+    ffmpeg.join(job, parts, target, options, duration=plan.length, more=more,
+                tell=lambda now: tell(1 - _JOINING + now * _JOINING))  # fmt: skip
     ffmpeg.check_result(job, target, plan.length)
-    for part in parts:
-        size = part.stat().st_size
-        part.unlink()
-        job.forget_bytes(size)
+    for path in [*parts, *(more[:1] if cleaned else [])]:
+        drop(job, path)
     return target
 
 

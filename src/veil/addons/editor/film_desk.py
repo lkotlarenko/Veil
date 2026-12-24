@@ -12,13 +12,16 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from veil.addons.editor.film_recipe import FILMS, SOUNDS, Film, clean_film
+from veil.addons.editor.film_recipe import FILMS, LONGEST, SOUNDS, Film, clean_film
 from veil.addons.editor.films import SAME, Plan, guess, make_film, make_plan, make_still, sources_of
+from veil.addons.editor.hearing import heard_file, window
+from veil.addons.editor.recipe import number_between
 from veil.core.contract import AddonContext, Call, FileReply, Reply, Route, StreamReply
 from veil.core.errors import Problem
 from veil.core.inputs import MAX_FILES, InputFile
 from veil.core.jobs import Job, JobHandler
-from veil.core.media.ffmpeg import FFmpeg, Info, Picture
+from veil.core.media.ffmpeg import Info, Picture
+from veil.core.media.listening import Listening
 from veil.core.media.work import MAX_BYTES, TIMEOUT, Delivery, attempt, check_folder, conclude, new_row
 from veil.core.media_types import type_for_name
 
@@ -29,6 +32,9 @@ KEPT_FRAMES = 200
 FRAMES_AT_ONCE = 2
 STILLS = {"jpg": "JPG", "png": "PNG"}
 MAX_FILM_BODY = 128 * 1024  # 100 parts.
+TRY = "film-try"
+_WANTED = ("parts", "format", "side", "together", "quick", "look", "details", "tags")
+_HEARD = ("parts", "look")
 _SOUND_HELP = {
     "mp3": "Plays everywhere.",
     "m4a": "For phones.",
@@ -40,7 +46,7 @@ _SOUND_HELP = {
 class FilmDesk:
     def __init__(self, context: AddonContext) -> None:
         self.context = context
-        self.ffmpeg = FFmpeg(context)
+        self.ffmpeg = Listening(context)
         self._frames: OrderedDict[tuple[str, int, float, int], bytes] = OrderedDict()
         self._turns = threading.BoundedSemaphore(FRAMES_AT_ONCE)
 
@@ -54,6 +60,8 @@ class FilmDesk:
             Route("POST", "films/check", self.check, max_body=MAX_FILM_BODY),
             Route("POST", "films/start", self.start, max_body=MAX_FILM_BODY),
             Route("POST", "films/still", self.still),
+            Route("POST", "films/try", self.try_out, max_body=MAX_FILM_BODY),
+            Route("GET", "films/heard", self.heard),
         )
 
     @property
@@ -61,6 +69,7 @@ class FilmDesk:
         return {
             "film": JobHandler(run=self.run, timeout=TIMEOUT, max_bytes=MAX_BYTES),
             "still": JobHandler(run=self.run_still, timeout=120),
+            TRY: JobHandler(run=self.run_try, timeout=300.0, keep=300.0),
         }
 
     def _file(self, call: Call) -> InputFile:
@@ -132,7 +141,7 @@ class FilmDesk:
         plans = self._plans(film)
         return {
             "seconds": round(sum(plan.length for plan in plans), 2),
-            "bytes": sum(guess(plan, film.form)[0] for plan in plans),
+            "bytes": sum(guess(plan, film)[0] for plan in plans),
             "copied": all(plan.copied for plan in plans),
             "width": plans[0].width, "height": plans[0].height, "files": len(plans),
             "starts": [round(source.part.start, 3) for plan in plans for source in plan.sources],
@@ -142,19 +151,14 @@ class FilmDesk:
         film = clean_film(call.data)
         plans = self._plans(film)
         folder = call.text("folder", 64)
-        check_folder(self.context, folder, sum(guess(plan, film.form)[1] for plan in plans))
-        wanted = {
-            key: call.data[key]
-            for key in ("parts", "format", "side", "together", "quick")
-            if key in call.data
-        }
-        params = {"film": wanted, "folder": folder, "details": call.data.get("details") is True}
+        check_folder(self.context, folder, sum(guess(plan, film)[1] for plan in plans))
+        params = {"film": {key: call.data[key] for key in _WANTED if key in call.data}, "folder": folder}
         first = plans[0].sources[0].file.name
         title = f"Editing “{first}”" if len(film.parts) == 1 else f"Editing {len(film.parts)} parts"
         return {"job": self.context.submit("film", params, title=title, total=len(plans)).snapshot()}
 
     def run(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
-        film = clean_film(params["film"])
+        film = clean_film({"details": params.get("details"), **params["film"]})  # Older jobs have it outside.
         delivery = Delivery.open(self.context, job, params["folder"], INSIDE)
         films = [film] if film.together else [replace(film, parts=(part,)) for part in film.parts]
         often = Counter(part.ref for part in film.parts)
@@ -170,8 +174,8 @@ class FilmDesk:
                     name += f", part {number + 1}"
                 row["name"] = name
                 job.progress(done=number, current=name)
-                delivery.check_room(guess(plan, film.form)[1])
-                made = make_film(self.ffmpeg, job, plan, work, film.form, params["details"],
+                delivery.check_room(guess(plan, film)[1])
+                made = make_film(self.ffmpeg, job, plan, work, one,
                                  lambda part, number=number: job.progress(done=number, part=part))  # type: ignore[misc]  # fmt: skip
                 job.check()
                 size = made.stat().st_size
@@ -179,6 +183,39 @@ class FilmDesk:
                 row |= {"name": name, "state": "done", "after": size, "note": SAME if plan.copied else ""}
             rows.append(row)
         return conclude(delivery, rows, INSIDE)
+
+    # --- Hearing the changes of the sound before ---
+
+    def try_out(self, call: Call) -> Reply:
+        """Make the sound of a few seconds with all changes. ``at`` is a time of the finished film."""
+        given = {key: call.data[key] for key in _HEARD if key in call.data}
+        film = clean_film({**given, "format": "wav"})
+        at = number_between(call.data.get("at", 0), 0, LONGEST)
+        parts = [
+            {**call.data["parts"][number], "from": start, "to": end}
+            for number, start, end in window([(part.start, part.end, part.speed) for part in film.parts], at)
+        ]
+        film = clean_film({**given, "parts": parts, "format": "wav"})
+        (plan,) = self._plans(film)
+        check_folder(self.context, "", guess(plan, film)[1])
+        params = {"film": {**given, "parts": parts, "format": "wav"}}
+        return {"job": self.context.submit(TRY, params, title="Preparing a few seconds", total=1).snapshot()}
+
+    def run_try(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        film = clean_film(params["film"])
+        # A few seconds in the middle neither begin nor end the sound.
+        film = replace(film, look=replace(film.look, fade_in=0.0, fade_out=0.0))
+        delivery = Delivery.open(self.context, job, "", INSIDE)
+        row = new_row()
+        with attempt(job, row) as work:
+            (plan,) = self._plans(film, job)
+            made = make_film(self.ffmpeg, job, plan, work, film, lambda part: job.progress(done=0, part=part))
+            delivery.add(made, "heard.wav")
+            row["state"] = "done"
+        return conclude(delivery, [row], INSIDE)
+
+    def heard(self, call: Call) -> Reply:
+        return heard_file(self.context, call, TRY)
 
     # --- Single pictures ---
 

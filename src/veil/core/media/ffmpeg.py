@@ -21,6 +21,7 @@ from typing import Any
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.jobs import Job, Stopped
+from veil.core.media.metadata import describe
 from veil.core.process import ProcessError
 
 ONLY_FILES = ("-protocol_whitelist", "file", "-format_whitelist",
@@ -42,6 +43,9 @@ _SHOWN = (
     "sample_aspect_ratio,color_transfer,duration,channels,sample_rate,bits_per_sample,bits_per_raw_sample,extradata_hash"
     ":stream_disposition=attached_pic:stream_side_data=rotation:format_tags=title,artist,album:stream_tags=title,artist,album"
 )
+
+
+_ABOUT = "stream=codec_type:format_tags:stream_tags:chapter=id:chapter_tags"
 
 
 @dataclass(frozen=True)
@@ -230,6 +234,34 @@ class FFmpeg:
             self._known.popitem(last=False)
         return info
 
+    def about(self, path: Path, job: Job | None = None) -> dict[str, Any]:
+        """Return everything a file says about itself, see ``metadata.describe``."""
+        options = [
+            "-hide_banner",
+            "-v",
+            "error",
+            *ONLY_FILES,
+            "-of",
+            "json",
+            "-show_entries",
+            _ABOUT,
+            "-show_chapters",
+        ]
+        try:
+            result = self._context.run(
+                job, self._program("ffprobe"), [*options, "-i", _file(path)], timeout=PROBE_TIMEOUT
+            )
+            if result.truncated:
+                raise Problem("This file has too many details to show them.")
+            answer = json.loads(result.output)
+        except (ProcessError, ValueError) as exc:
+            if isinstance(exc, Problem):
+                raise
+            raise Problem(UNREADABLE) from exc
+        if result.code != 0 or not isinstance(answer, dict):
+            raise Problem(UNREADABLE)
+        return describe(answer)
+
     def _has_filter(self, name: str) -> bool:
         result = self._context.run(
             None, self._program("ffmpeg"), ["-hide_banner", "-v", "error", "-filters"], timeout=PROBE_TIMEOUT
@@ -261,18 +293,23 @@ class FFmpeg:
         duration: float,
         tell: Callable[[float], None],
         limit: int = 0,
+        subtitles: bool = False,
     ) -> None:
         """Make ``target`` from one or more files. Without a target, only the measurements of ``options`` are made.
 
-        ``options`` come from Veil's own code. Raises TooLarge once the result has more than ``limit`` bytes.
+        ``options`` come from Veil's own code. Subtitles are left out unless ``subtitles`` allows them. Raises TooLarge once the result has more than ``limit`` bytes.
         """
         sources = [source] if isinstance(source, (Path, Cut)) else source
         inputs = [option for item in sources for option in _open(item)]
-        self._write(job, inputs, target, options, duration=duration, tell=tell, limit=limit)
+        self._write(
+            job, inputs, target, options, duration=duration, tell=tell, limit=limit, subtitles=subtitles
+        )
 
     def join(self, job: Job, parts: Iterable[Path], target: Path, options: Sequence[str], *,
-             duration: float, tell: Callable[[float], None]) -> None:  # fmt: skip
+             duration: float, tell: Callable[[float], None], more: Sequence[Path | Cut] = ()) -> None:  # fmt: skip
         """Put files after each other that Veil itself made in one folder, all with the same settings.
+
+        The files in ``more`` are opened as usual and become the next inputs.
 
         FFmpeg reads the order from a list. No file of a user may ever be one, so only this list is allowed.
         """
@@ -283,6 +320,7 @@ class FFmpeg:
         order.write_text("ffconcat version 1.0\n" + "".join(f"file {name}\n" for name in names), "ascii")
         inputs = ["-protocol_whitelist", "file", "-format_whitelist", "concat,matroska,webm",
                   "-f", "concat", "-safe", "1", "-i", _file(order)]  # fmt: skip
+        inputs += [option for item in more for option in _open(item)]
         self._write(job, inputs, target, options, duration=duration, tell=tell)
 
     def frame(self, path: Path, at: float, edge: int) -> bytes:
@@ -324,11 +362,11 @@ class FFmpeg:
         return max(places, default=None)
 
     def _write(self, job: Job, inputs: Sequence[str], target: Path | None, options: Sequence[str], *,
-               duration: float, tell: Callable[[float], None], limit: int = 0) -> None:  # fmt: skip
+               duration: float, tell: Callable[[float], None], limit: int = 0, subtitles: bool = False) -> None:  # fmt: skip
         progress = _Progress(job, duration, tell, limit)
         command = [
             "-hide_banner", "-nostdin", "-v", "error", "-progress", "pipe:1", "-stats_period", "0.5",
-            *inputs, "-sn", "-dn", *options,
+            *inputs, *([] if subtitles else ["-sn"]), "-dn", *options,
             *(["-f", "null", "-"] if target is None else ["-n", _file(target)]),
         ]  # fmt: skip
         withdraw: list[Callable[[], None]] = []

@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import Any
 
 from veil.addons.editor.film_desk import INSIDE
-from veil.addons.editor.sound_recipe import FORMATS, LONGEST, Piece, Song, clean_song
+from veil.addons.editor.hearing import heard_file, window
+from veil.addons.editor.sound_recipe import FORMATS, LONGEST, Song, clean_song
 from veil.addons.editor.sounds import (
     COPIED,
     MOST_POINTS,
@@ -31,7 +32,7 @@ from veil.addons.editor.sounds import (
 from veil.core.contract import AddonContext, Call, FileReply, Reply, Route, StreamReply
 from veil.core.errors import Problem
 from veil.core.inputs import InputFile
-from veil.core.jobs import SUCCEEDED, Job, JobHandler
+from veil.core.jobs import Job, JobHandler
 from veil.core.media.ffmpeg import Info
 from veil.core.media.listening import Listening
 from veil.core.media.work import MAX_BYTES, TIMEOUT, Delivery, attempt, check_folder, conclude, new_row
@@ -40,7 +41,6 @@ from veil.core.media_types import local_type
 KINDS = ("audio",)
 KEPT_WAVES = 12
 MAX_SOUND_BODY = 256 * 1024  # 500 parts.
-HEARD = 15.0  # Seconds that can be heard before anything is made.
 _WANTED = ("parts", "look", "format", "together", "keep_tags", "tags")
 _HELP = {
     "mp3": "Plays everywhere.", "m4a": "Good on phones.", "opus": "Small files with a good sound.",
@@ -245,7 +245,9 @@ class SoundDesk:
         at = call.data.get("at", 0)
         if isinstance(at, bool) or not isinstance(at, (int, float)) or not 0 <= at <= LONGEST:
             raise Problem("Choose a place in the sound first.")
-        short = replace(song, pieces=_window(song.pieces, float(at), HEARD), together=True)
+        pieces = window([(piece.start, piece.end, 1.0) for piece in song.pieces], float(at))
+        heard = tuple(replace(song.pieces[number], start=start, end=end) for number, start, end in pieces)
+        short = replace(song, pieces=heard, together=True)
         ((_, plan),) = self._plans(short)
         check_folder(self.context, "", guess(plan)[1])
         parts = [{"ref": piece.ref, "from": piece.start, "to": piece.end} for piece in short.pieces]
@@ -268,20 +270,4 @@ class SoundDesk:
         return conclude(delivery, [row], INSIDE)
 
     def heard(self, call: Call) -> Reply:
-        job = self.context.job(call.text("job", 64))
-        if job is None or job.kind != "try" or job.state != SUCCEEDED or not job.file:
-            raise Problem("This is not there any more. Try it again.", status=404)
-        return FileReply(job.folder / job.file, "audio/wav")
-
-
-def _window(pieces: Sequence[Piece], at: float, length: float) -> tuple[Piece, ...]:
-    """The pieces of the next seconds."""
-    total = sum(piece.length for piece in pieces)
-    at = max(0.0, min(at, total - 1.0))
-    found, before = [], 0.0
-    for piece in pieces:
-        start, end = max(0.0, at - before), min(piece.length, at + length - before)
-        if end - start >= 0.05:
-            found.append(Piece(piece.ref, piece.start + start, piece.start + end))
-        before += piece.length
-    return tuple(found)
+        return heard_file(self.context, call, "try")

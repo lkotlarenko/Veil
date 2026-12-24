@@ -11,17 +11,19 @@ A single part without any change is only copied. That is quick and loses nothing
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from veil.addons.editor.sound_recipe import BANDS, LOUDNESS, Look, Piece, Song
+from veil.addons.editor.cleaning import LOSSLESS, Tell, drop, improve
+from veil.addons.editor.sound_recipe import Look, Piece, Song
 from veil.core.errors import Problem
 from veil.core.inputs import InputFile
 from veil.core.jobs import Job
 from veil.core.media.encoding import SOUND, SOUND_BITS
 from veil.core.media.ffmpeg import Cut, Info
 from veil.core.media.listening import Listening
+from veil.core.media.metadata import metadata_options
 
 COPIED = "Only cut. The sound is exactly as before."
 RATES = (44100, 48000, 96000)  # Others become 48000.
@@ -30,10 +32,7 @@ WAVE_RATE = 8000
 WAVE_STEP = 0.02  # Seconds for each point of the picture of a sound.
 MOST_POINTS = 720_000  # Four hours. Longer sounds have fewer points for each second.
 QUIET = -64.0  # Decibels. The lowest point.
-_PLAIN = ["-c:a", "pcm_s24le"]
 _COPY = {"mp3": "mp3", "m4a": "aac", "opus": "opus"}  # FLAC would keep telling its old length.
-_WIDTH = 1.1  # Of a band. The page uses the same formula, see sound-player.js.
-Tell = Callable[[float], None]
 
 
 @dataclass(frozen=True)
@@ -95,65 +94,6 @@ def guess(plan: Plan) -> tuple[int, int]:
     return result, int(result + (before * 2 + plan.length) * whole)
 
 
-def _tempo(look: Look, rate: int) -> list[str]:
-    if look.speed == 1:
-        return []
-    if look.tape:
-        return [f"asetrate={round(rate * look.speed)}", f"aresample={rate}"]
-    steps, speed = [], look.speed
-    while speed > 2.0 or speed < 0.5:
-        step = 2.0 if speed > 2.0 else 0.5
-        steps.append(f"atempo={step}")
-        speed /= step
-    return [*steps, f"atempo={speed:.6f}"]
-
-
-def _filter(look: Look) -> list[str]:
-    """Take away what lies below the voice."""
-    steps = [f"highpass=f={look.low}:poles=2"] * 2 if look.low else []
-    if look.hum:
-        steps += [f"bandreject=f={look.hum * times}:width_type=q:w=12" for times in (1, 2, 3, 4)]
-    return steps
-
-
-def _clean(look: Look, quiet: float | None, rate: int) -> list[str]:
-    """Everything that does not need to know the whole sound. ``quiet`` is how loud the noise alone is."""
-    steps = _filter(look)
-    if quiet is not None:
-        # The filter misses noise that is louder than its floor, and eats quiet voices if that is too high.
-        steps.append(f"afftdn=nr={3 + look.noise * 0.27:.1f}:nf={max(-80.0, min(quiet + 5, -28.0)):.1f}")
-    if look.high:
-        steps += [f"lowpass=f={look.high}:poles=2"] * 2
-    steps += [
-        f"equalizer=f={band}:width_type=q:w={_WIDTH}:g={gain:.1f}"
-        for band, gain in zip(BANDS, look.bands, strict=True)
-        if gain and band < rate / 2
-    ]
-    return [*steps, *_tempo(look, rate)]
-
-
-def _finish(look: Look, length: float, measured: Mapping[str, float] | None, rate: int) -> list[str]:
-    """Loudness, volume and fades, in this order."""
-    steps = []
-    if measured is not None:
-        said = ":".join(
-            f"measured_{name}={measured[f'input_{key}']:.2f}"
-            for name, key in (("I", "i"), ("TP", "tp"), ("LRA", "lra"), ("thresh", "thresh"))
-        )
-        steps += [f"loudnorm=I={LOUDNESS[look.loudness]:.1f}:TP=-1.5:LRA=11:{said}:offset={measured['target_offset']:.2f}:linear=true",
-                  f"aresample={rate}"]  # fmt: skip
-    if look.gain:
-        steps.append(f"volume={look.gain:.1f}dB")
-    if look.gain > 0 or any(gain > 0 for gain in look.bands):
-        steps.append("alimiter=limit=0.95:level=disabled")
-    if look.fade_in:
-        steps.append(f"afade=t=in:d={min(look.fade_in, length):.2f}")
-    if look.fade_out:
-        fade = min(look.fade_out, length)
-        steps.append(f"afade=t=out:st={max(0.0, length - fade):.3f}:d={fade:.2f}")
-    return steps
-
-
 def _write_part(ffmpeg: Listening, job: Job, plan: Plan, source: Source, target: Path, tell: Tell) -> None:
     piece = source.piece
     edge = min(EDGE, piece.length / 4)
@@ -165,7 +105,7 @@ def _write_part(ffmpeg: Listening, job: Job, plan: Plan, source: Source, target:
         *([f"afade=t=in:d={edge:.4f}"] if piece.start else []),
         *([f"afade=t=out:st={piece.length - edge:.4f}:d={edge:.4f}"] if piece.end < source.info.duration - 0.01 else []),
     ]  # fmt: skip
-    options = ["-map", "0:a:0", "-af", ",".join(steps), *_PLAIN, "-map_metadata", "-1"]
+    options = ["-map", "0:a:0", "-af", ",".join(steps), *LOSSLESS, "-map_metadata", "-1"]
     cut = Cut(source.file.path, piece.start, piece.length)
     ffmpeg.write(job, cut, target, options, duration=piece.length, tell=tell)
     # Not compressed, so the size tells the length.
@@ -173,15 +113,10 @@ def _write_part(ffmpeg: Listening, job: Job, plan: Plan, source: Source, target:
         raise Problem("Only a part of this file could be read. It may be damaged.")
 
 
-def _tag_options(song: Song, alone: bool) -> list[str]:
-    """``alone`` tells that the original is the only file that is read. Otherwise it is the second one."""
-    options = ["-map_metadata", ("0" if alone else "1") if song.keep_tags else "-1"]
-    if song.keep_tags and not alone:  # Some kinds of files have their tags at the sound.
-        options += ["-map_metadata:s:a:0", "1:s:a:0"]
-    for name, value in song.tags.items():
-        for place in ("-metadata", "-metadata:s:a:0") if song.form == "opus" else ("-metadata",):
-            options += [place, f"{name}={value}"]
-    return options
+def _details(ffmpeg: Listening, job: Job, song: Song, source: Source, number: int) -> list[str]:
+    """What the file says about itself. ``number`` is the input with the original."""
+    tags = ffmpeg.about(source.file.path, job)["raw"] if song.details.keep else {}
+    return metadata_options(song.details, song.form, number, tags=tags)
 
 
 def make_song(ffmpeg: Listening, job: Job, song: Song, plan: Plan, folder: Path, tell: Tell) -> Path:
@@ -191,16 +126,10 @@ def make_song(ffmpeg: Listening, job: Job, song: Song, plan: Plan, folder: Path,
     start = ["-movflags", "+faststart"] if plan.form == "m4a" else []
     if plan.copied:
         cut = Cut(first.file.path, first.piece.start, first.piece.length)
-        ffmpeg.write(job, cut, target, ["-map", "0:a:0", "-c:a", "copy", *start, *_tag_options(song, True)],
+        ffmpeg.write(job, cut, target, ["-map", "0:a:0", "-c:a", "copy", *start, *_details(ffmpeg, job, song, first, 0)],
                      duration=plan.length, tell=tell)  # fmt: skip
         ffmpeg.check_result(job, target, plan.length)
         return target
-
-    def drop(path: Path) -> None:
-        size = path.stat().st_size
-        path.unlink()
-        job.forget_bytes(size)
-
     parts, done, whole = [], 0.0, sum(source.piece.length for source in plan.sources)
     for number, source in enumerate(plan.sources, 1):
         part, share = folder / f"part-{number:03}.mkv", source.piece.length / whole * 0.4
@@ -212,34 +141,23 @@ def make_song(ffmpeg: Listening, job: Job, song: Song, plan: Plan, folder: Path,
     ffmpeg.join(job, parts, middle, ["-map", "0:a:0", "-c:a", "copy"], duration=whole,
                 tell=lambda now: tell(0.4 + now * 0.05))  # fmt: skip
     for part in parts:
-        drop(part)
-    quiet = ffmpeg.quiet_level(job, middle, _filter(plan.look)) if plan.look.noise else None
-    if steps := _clean(plan.look, quiet, plan.rate):
-        clean = folder / "clean.mkv"
-        ffmpeg.write(job, middle, clean, ["-map", "0:a:0", "-af", ",".join(steps), "-ar", str(plan.rate), *_PLAIN],
-                     duration=plan.length, tell=lambda now: tell(0.45 + now * 0.15))  # fmt: skip
-        drop(middle)
-        middle = clean
-    length = ffmpeg.look_at(middle, job).duration
-    measured = None
-    if plan.look.loudness != "off":
-        measured = ffmpeg.loudness(
-            job, middle, LOUDNESS[plan.look.loudness], lambda now: tell(0.6 + now * 0.2)
-        )
-    steps = _finish(plan.look, length, measured, plan.rate)
+        drop(job, part)
+    middle, length, steps = improve(
+        ffmpeg, job, middle, plan.look, plan.rate, plan.length, lambda now: tell(0.45 + now * 0.35)
+    )
     coding = [*SOUND[plan.form]]
     if "-ac" in coding:
         coding[coding.index("-ac") + 1] = str(plan.channels)
     if plan.form == "flac":
         coding += ["-sample_fmt", "s32" if plan.deep else "s16"]
     elif plan.form == "wav" and plan.deep:
-        coding = _PLAIN
+        coding = LOSSLESS
     ffmpeg.write(
-        job, [middle, first.file.path] if song.keep_tags else middle, target,
+        job, [middle, first.file.path] if song.details.keep else middle, target,
         ["-map", "0:a:0", *(["-af", ",".join(steps)] if steps else []), "-ar", str(plan.rate), *coding, *start,
-         *_tag_options(song, False)],
+         *_details(ffmpeg, job, song, first, 1)],
         duration=length, tell=lambda now: tell(0.8 + now * 0.2),
     )  # fmt: skip
-    drop(middle)
+    drop(job, middle)
     ffmpeg.check_result(job, target, length)
     return target
