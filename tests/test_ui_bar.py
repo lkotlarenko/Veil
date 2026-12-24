@@ -58,9 +58,7 @@ def test_the_bar_of_a_phone_shows_what_fits(
     order = list(filled.addons.addons)
     tools = shown(page)
     assert tools == order[: len(tools)], "the first ones, without a gap"
-    assert len(tools) >= (0 if size > 100 else 1 if width == 320 else 2)
-    if width == 767:
-        assert len(tools) > 5
+    assert len(tools) >= {320: 3, 360: 4, 390: 2, 640: 5, 767: 6}[width] - (3 if size == 150 else 0)
     # Everything else is one press away.
     bar.get_by_role("button", name="More").click()
     dialog = page.get_by_role("dialog", name="All tools")
@@ -83,6 +81,29 @@ def test_a_phone_has_the_whole_bar_with_every_choice(
     wait_for(lambda: page.evaluate(FITS) == [])
     assert page.evaluate("document.querySelector('.rail').getBoundingClientRect().width") == 390
     assert len(shown(page)) >= 2
+
+
+@pytest.mark.parametrize("width", [320, 360, 390])
+def test_no_tool_leaves_the_bar_when_a_task_begins(
+    open_page: OpenPage, filled: Application, width: int
+) -> None:
+    page = open_page(viewport={"width": width, "height": 640}, **TOUCH)
+    expect(page.get_by_role("button", name="More")).to_be_visible()
+    before = shown(page)
+    filled.addons.addons["drop"].context.submit("save", {"files": [], "folder": "x"}, title="Tasks")
+    expect(page.locator(".rail").get_by_role("button", name="Tasks")).to_be_visible()
+    page.evaluate("() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")
+    assert shown(page) == before
+    assert page.evaluate(FITS) == []
+
+
+def test_the_bar_is_right_from_its_first_moment(open_page: OpenPage) -> None:
+    page = open_page("#/settings", viewport={"width": 390, "height": 740}, **TOUCH)
+    page.add_init_script("""new MutationObserver((_, watcher) => { if (!document.querySelector('.rail')) return; watcher.disconnect();
+      window.atFirst = [...document.querySelectorAll('.rail-tools .nav-item')].filter(item => !item.hidden).length; }).observe(document, { childList: true, subtree: true })""")
+    page.reload()
+    expect(page.get_by_role("button", name="More")).to_be_visible()
+    assert 0 < page.evaluate("atFirst") == len(shown(page)) < 8
 
 
 def test_the_bar_follows_the_window(open_page: OpenPage) -> None:

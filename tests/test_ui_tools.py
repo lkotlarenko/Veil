@@ -243,7 +243,7 @@ def test_the_tools_can_be_used_with_a_gamepad_alone(
     expect(page.get_by_role("button", name="Open the Gallery")).to_be_focused(timeout=20_000)
     pad.press("A")
     expect(page.locator(".tile").first).to_be_visible()
-    pad.press("Y", "A")
+    pad.press("Y", "Y")  # The search of everything, and then the one of the page.
     pad.type("summer")
     pad.press("START")
     expect(page.locator(".tile")).to_have_count(1)

@@ -14,8 +14,8 @@ import { signOf } from './sign.js';
 /** @typedef {{ mode: 'fixed' | 'smart', order: string[], hidden: string[], pinned: string[] }} BarChoices */
 
 export const ARRANGE = '#/settings/bar';
-const PLACE = 4.6; // How wide a place at the bottom is, measured in letters. Most names fit.
-const TIGHT = 4.2; // While something is going on, the places move together, so that no tool has to leave.
+const PLACE = 3.5; // How wide a place at the bottom is at least, measured in letters. A longer name gets more, or its tool waits in "More".
+const TIGHT = 3; // While something is going on, the places move together, so that no tool has to leave.
 const LEAST = 3;
 
 /** The addons in the bar, in order. @param {AddonList} list */
@@ -56,12 +56,16 @@ export function createBar({ list, current }) {
   const fit = () => {
     const links = /** @type {HTMLElement[]} */ ([...tools.children]);
     links.forEach(item => { item.hidden = false; });
-    if (bottom.matches) {
+    if (bottom.matches && element.isConnected) {
       const { paddingLeft, paddingRight } = getComputedStyle(element);
       const room = element.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
       const letter = parseFloat(getComputedStyle(document.documentElement).fontSize);
-      const places = Math.max(LEAST, Math.floor(room / ((alerts.hidden && jobs.hidden ? PLACE : TIGHT) * letter))) - [home, alerts, jobs, more].filter(item => !item.hidden).length;
-      links.forEach((item, at) => { item.hidden = at >= places; });
+      const always = [home, alerts, jobs, more].filter(item => !item.hidden);
+      // All of them are visible now, so a name has the width that it needs, whether it is cut or not.
+      const needs = [...always, ...links].map(item => /** @type {HTMLElement} */ (item.querySelector('span')).scrollWidth + letter / 4);
+      let places = Math.max(LEAST, Math.min(needs.length, Math.floor(room / ((alerts.hidden && jobs.hidden ? PLACE : TIGHT) * letter))));
+      while (places > Math.max(LEAST, always.length) && Math.max(...needs.slice(0, places)) > room / places) places -= 1;
+      links.forEach((item, at) => { item.hidden = at >= places - always.length; });
     }
     // The pointer shows names that are not there, or not whole.
     const quiet = document.documentElement.dataset.rail === 'icons';

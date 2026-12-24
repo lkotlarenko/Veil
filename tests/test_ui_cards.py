@@ -659,7 +659,7 @@ def test_everything_works_with_a_gamepad(open_page: OpenPage, cards: Cards) -> N
     pad.walk_to("Browse")
     pad.press("A")
     expect(page.locator(".cd-item")).to_have_count(5)
-    pad.press("Y", "A")
+    pad.press("Y", "Y")  # The search of everything, and then the one of the page.
     pad.type("cat")
     pad.press("START")
     expect(page.locator(".cd-item")).to_have_count(1)

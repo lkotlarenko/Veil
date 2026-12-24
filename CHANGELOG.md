@@ -1,5 +1,41 @@
 # Changelog
 
+## 1.4.0 — Find it, see it, hear it
+
+### Added
+- **One search for everything**, on the homepage and from any page with **/** or **Ctrl+K** (**⌘K** on a Mac), or with the search button of a gamepad. It finds tools and what is inside
+  them, settings, notes, cards, books, files, folders, albums, tags, and the text of scanned pages, and opens exactly what you chose.
+- **Notifications, if you want them.** They are off until you switch them on in the settings. A bell in the bar shows what your tools have to say, and the list is the same on all your devices.
+  Messages can also come from the computer itself, or from the browser of each device. **Cards** reminds you once a day, only if cards are waiting. **Fetch** tells you when everything is
+  loaded. Quiet hours, **Do not disturb** and a switch that hides details keep them calm.
+- **Folders in the Gallery:** go through your files folder by folder, with up to four pictures on each folder and a tree at the side of wide windows. Make new folders, choose from a tree when you move or
+  copy files, and take a move back with **Undo**.
+- **Text recognition in Scan:** turn pages into text that you can search and copy, in 23 languages. Everything is read on your computer. Make a PDF that can be searched, open the text in other
+  tools, or turn lists of words into cards.
+<!-- MEDIA -->
+
+### Better
+- **Everything in line:** buttons, fields and signs have the same height and stand on one line, on every page and size of window. The bar of a phone always has places of the same width.
+- **Tidier settings:** nine clear parts with a search of their own, which finds every choice also by other words for it.
+- A search in a folder of the Gallery also finds what is in the folders inside it. **Show this folder** in the details of a file opens its folder.
+- Before Veil downloads a helper program, it says how large it is and which website it comes from. Programs can have parts, such as languages, that you set up and remove one by one.
+<!-- BETTER -->
+
+### Fixed
+- A file that was moved into a new folder exactly while the Gallery looked for files could be missing until the next look.
+- When Veil moves files, names that differ only in capital letters no longer meet in one folder, because Windows and macOS cannot hold both.
+- In Scan, the names of the pages were squeezed on narrow phones with large text.
+<!-- FIXED -->
+
+### For people who write addons
+- SDK 1.4 adds `shortcuts`, the places of your addon that the search finds, and `short_name` for the bar of a phone. Everything from before works the same way.
+
+### Good to know
+- **/** used to go to the search field of the open page. Now it opens the search over everything. Press it once more for the field of the page.
+- Messages of a browser only arrive while Veil is open in the background. Phones often stop such pages.
+- Reading text needs macOS 15 or newer on a Mac.
+<!-- KNOW -->
+
 ## 1.3.0 — Your own Veil
 
 ### Added

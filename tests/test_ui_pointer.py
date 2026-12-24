@@ -202,9 +202,12 @@ def test_what_was_held_hears_that_the_pointer_is_gone(open_page: OpenPage) -> No
     assert page.evaluate("heard") == ["pointercancel", "lostpointercapture"]
 
 
+BAR_ROWS = "ol.order[aria-label='Tools in the bar'] li"
+
+
 def test_things_are_dragged_to_another_place(open_page: OpenPage, veil: Application) -> None:
-    page, pad = with_pad(open_page, "#/settings/general", "ol.order li")
-    rows = page.locator("ol.order li")
+    page, pad = with_pad(open_page, "#/settings/bar", BAR_ROWS)
+    rows = page.locator(BAR_ROWS)
     names = rows.locator(".grow").all_inner_texts()
     rows.first.scroll_into_view_if_needed()
     pad.press("SELECT")
@@ -321,9 +324,9 @@ def test_a_button_gets_another_job(open_page: OpenPage) -> None:
     page.goto(page.url.split("#")[0] + "#/gallery")
     expect(page.locator(".tile").first).to_be_visible()
     pad.press("Y")
-    expect(page.get_by_role("searchbox")).not_to_be_focused()
+    expect(page.get_by_role("dialog")).to_have_count(0)
     pad.press("R3")
-    expect(page.get_by_role("searchbox")).to_be_focused()
+    expect(page.get_by_role("searchbox", name="Search in Veil")).to_be_visible()
     expect(page.locator(".prompts")).to_contain_text("RS")
 
 

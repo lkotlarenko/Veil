@@ -66,6 +66,7 @@ function drawShell() {
   bar = createBar({ list: () => list, current: () => current });
   document.body.prepend(h('a', { class: 'button primary skip', href: '#main', on: { click: (/** @type {Event} */ event) => { event.preventDefault(); main.focus(); } } }, 'Skip to the page'),
     h('div', { class: 'shell' }, bar.element, main));
+  bar.update(); // It measures its room, so it has to be on the page.
 }
 
 /** The choices about the homepage that hold everywhere. */

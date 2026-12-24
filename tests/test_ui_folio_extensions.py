@@ -249,7 +249,7 @@ def test_everything_with_a_gamepad(open_page: OpenPage, folio: FolioAddon, site:
     pad.type("repo.example")
     pad.press("START")
     expect(page.locator(".fo-offer")).to_have_count(3)
-    pad.press("Y", "A")
+    pad.press("Y", "Y")  # The search of everything, and then the one of the page.
     pad.type("test")
     pad.press("START")
     expect(page.locator(".fo-offer")).to_have_count(1)
@@ -277,7 +277,7 @@ def test_everything_with_a_gamepad(open_page: OpenPage, folio: FolioAddon, site:
     pad.walk_to("Search")
     pad.press("A")
     expect(page.get_by_role("button", name="Filters (1)")).to_be_visible()
-    pad.press("Y", "A")
+    pad.press("Y", "Y")  # The search of everything, and then the one of the page.
     pad.type("garden 3")
     pad.press("START")
     expect(page.locator(".tile")).to_have_count(1)

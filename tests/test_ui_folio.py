@@ -336,7 +336,7 @@ def test_everything_with_a_gamepad(open_page: OpenPage, folio: FolioAddon) -> No
     page.reload()
     expect(page.locator(".tile img.ready")).to_have_count(3)
     pad = Pad(page)
-    pad.press("Y", "A")
+    pad.press("Y", "Y")  # The search of everything, and then the one of the page.
     pad.type("moon")
     pad.press("START")
     expect(page.locator(".tile")).to_have_count(1)
@@ -363,7 +363,7 @@ def test_everything_with_a_gamepad(open_page: OpenPage, folio: FolioAddon) -> No
     page.evaluate("() => { testPad.axes = [0, 0, 0, 0]; }")
     pad.press("LT", "LT", "LT", "LT")
     pad.press("START")  # The display panel.
-    pad.go_to("Sepia", ("DOWN", "RIGHT"))
+    pad.walk_to("Sepia")
     pad.press("A")
     expect(page.locator(".fo-stage")).to_have_attribute("data-paper", "sepia")
     pad.press("B")
