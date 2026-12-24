@@ -369,7 +369,7 @@ def test_a_snoozed_note_comes_back(desk: Desk) -> None:
     assert len(desk.screen.shown) == 3
 
 
-def test_done_reaches_the_addon_exactly_once(desk: Desk) -> None:
+def test_done_reaches_the_addon_exactly_once(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
     pills = desk.addon()
     pills.remind(dose(START, key="monday"))
     desk.settle()
@@ -378,6 +378,18 @@ def test_done_reaches_the_addon_exactly_once(desk: Desk) -> None:
     with pytest.raises(Problem):
         desk.center.act(note["id"], "explode")
     failures: list[Problem] = []
+    together, look = threading.Barrier(8, timeout=10), desk.center._store.get
+
+    def look_together(note_id: str) -> Any:
+        """All devices have read the note before the first one takes it."""
+        kept = look(note_id)
+        if not looked.__dict__.setdefault("before", False):
+            looked.before = True
+            together.wait()
+        return kept
+
+    looked = threading.local()
+    monkeypatch.setattr(desk.center._store, "get", look_together)
 
     def press() -> None:
         try:
@@ -500,6 +512,15 @@ def test_the_list_has_limits_and_forgets_what_is_old(desk: Desk) -> None:
     assert max(row["n"] for row in rows) <= MAX_LISTED_OF_ONE and sum(row["n"] for row in rows) == MAX_LISTED
     desk.clock.move(31 * 86400)
     assert desk.titles() == []
+
+
+def test_one_addon_alone_cannot_fill_the_list(desk: Desk) -> None:
+    pills = desk.addon()
+    for number in range(MAX_LISTED_OF_ONE + 10):
+        pills.notify(Note("dose", f"Note {number}"))
+        desk.clock.move(301)
+    titles = desk.titles()
+    assert len(titles) == MAX_LISTED_OF_ONE and titles[0] == f"Note {MAX_LISTED_OF_ONE + 9}"
 
 
 def test_a_new_note_is_kept_even_if_all_others_are_snoozed(desk: Desk) -> None:

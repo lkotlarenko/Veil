@@ -118,6 +118,20 @@ def test_the_list(open_page: OpenPage, on: Application, device: str) -> None:
     assert on.notifications.public()["notes"] == []
 
 
+@pytest.mark.parametrize("contrast", ["normal", "high"])
+def test_the_list_in_the_dark(open_page: OpenPage, on: Application, contrast: str) -> None:
+    say(on, "An automatic backup did not work", "Veil tries again.", "a-long-name-without-any-space-in-it-at-all-and-longer.tar.gz")  # fmt: skip
+    page = open_page(**PHONE, color_scheme="dark")
+    page.evaluate("look => localStorage.setItem('veil.prefs', JSON.stringify(look))", {"contrast": contrast, "textSize": 150})  # fmt: skip
+    page.reload()
+    bell(page).click()
+    dialog = page.get_by_role("dialog", name="Notifications")
+    dialog.get_by_role("button", name="Snooze: An automatic").click()
+    expect(dialog.get_by_role("button", name="10 minutes")).to_be_focused()
+    look(page, f"dark-{contrast}")
+    assert page.evaluate(CHECK_DESIGN) == []
+
+
 def test_the_focus_goes_on_to_the_next_one(open_page: OpenPage, on: Application) -> None:
     for number in range(3):
         say(on, f"Note {number}")
