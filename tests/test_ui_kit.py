@@ -110,7 +110,8 @@ def test_a_sign_that_changed_while_the_page_slept(open_page: OpenPage, able: str
 
 def test_a_late_list_does_not_bring_an_old_sign_back(open_page: OpenPage, able: str) -> None:
     page, other = open_page(f"#/{able}"), open_page("#/", **PHONE)
-    sign, waiting = other.locator(f'.addon-card[data-addon="{able}"]'), []
+    sign = other.locator(f'.addon-card[data-addon="{able}"]')
+    waiting: list[tuple[Any, Any]] = []
     expect(sign).to_be_visible()
     other.wait_for_timeout(500)
     other.route(
