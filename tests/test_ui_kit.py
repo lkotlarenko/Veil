@@ -96,6 +96,37 @@ def test_a_sign_shows_up_everywhere_at_once(open_page: OpenPage, able: str) -> N
     expect(other.locator(f'.addon-card [data-sign="{able}"]')).to_be_hidden()
 
 
+def test_a_sign_that_changed_while_the_page_slept(open_page: OpenPage, able: str) -> None:
+    page, other = open_page(f"#/{able}"), open_page("#/", **PHONE)
+    sign = other.locator(f'.addon-card[data-addon="{able}"]')
+    expect(sign).to_be_visible()
+    other.evaluate("() => dispatchEvent(new Event('pagehide'))")
+    ready(page)("() => testHost.badge(12)")
+    expect(page.locator(".rail").get_by_role("link", name="Hello")).to_contain_text("12")
+    expect(sign).not_to_contain_text("12")
+    other.evaluate("() => dispatchEvent(new Event('pageshow'))")
+    expect(sign).to_contain_text("12")
+
+
+def test_a_late_list_does_not_bring_an_old_sign_back(open_page: OpenPage, able: str) -> None:
+    page, other = open_page(f"#/{able}"), open_page("#/", **PHONE)
+    sign, waiting = other.locator(f'.addon-card[data-addon="{able}"]'), []
+    expect(sign).to_be_visible()
+    other.wait_for_timeout(500)
+    other.route(
+        "**/api/addons",
+        lambda route: waiting.append((route, route.fetch())) if not waiting else route.continue_(),
+    )
+    other.evaluate("() => { dispatchEvent(new Event('pagehide')); dispatchEvent(new Event('pageshow')); }")
+    wait_for(lambda: other.evaluate("1") and waiting)
+    ready(page)("() => testHost.badge(12)")
+    expect(sign).to_contain_text("12")
+    route, answer = waiting[0]
+    route.fulfill(response=answer)
+    other.wait_for_timeout(500)
+    expect(sign).to_contain_text("12")
+
+
 def test_a_widget_shows_what_the_addon_said(open_page: OpenPage, able: str, browser: Browser) -> None:
     page = open_page(f"#/{able}")
     ready(page)("() => testHost.widget('today', { value: '5 words', text: 'since Monday', path: 'list/1', part: 0.5 })")  # fmt: skip

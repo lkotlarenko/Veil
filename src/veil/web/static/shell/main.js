@@ -12,6 +12,7 @@ import { closeAll, currentScope, emptyState, showLoading } from '../kit/dialog.j
 import { button, explain, fill, h, icon, loadStyle } from '../kit/dom.js';
 import { applyPrefs, reloadPrefs } from '../kit/prefs.js';
 import { onNews, startEvents } from '../kit/events.js';
+import { createLive } from '../kit/live.js';
 import { createBar, inBar } from './bar.js';
 import { guestPage } from './guest.js';
 import { homePage } from './home.js';
@@ -20,7 +21,7 @@ import { createHost } from './host.js';
 import { ensureSession } from './login.js';
 import { followMoves, takeAlong } from './moving.js';
 import { settingsPage } from './settings.js';
-import { watchSigns } from './sign.js';
+import { showSigns, watchSigns } from './sign.js';
 import { refreshTheme } from './themes.js';
 import { updateNotice } from './upkeep.js';
 
@@ -164,6 +165,7 @@ function useAddons(next) {
   // Pages that are open keep their addon, with the settings that they know.
   next.addons = next.addons.map(addon => { const known = list.addons.find(item => item.id === addon.id); return known ? Object.assign(known, addon) : addon; });
   list = next;
+  showSigns(list.addons);
   if (dressed) dress();
   // An addon by others got a new version.
   for (const id of renewed) closePage(id);
@@ -267,9 +269,12 @@ async function start() {
   drawShell();
   startEvents();
   followMoves();
-  const refresh = () => { api('/api/addons').then(useAddons).catch(() => {}); };
+  const { reload } = createLive({ load: () => api('/api/addons'), draw: useAddons, failed: () => {} });
+  let asked = 0;
+  const refresh = async () => { asked += 1; await reload(); asked -= 1; };
   onNews('addons', refresh);
-  watchSigns(() => list.addons);
+  // An answer that was on its way when a sign changed may still have the old one.
+  watchSigns(() => list.addons, () => { if (asked) void refresh(); });
   onNews('missed', refresh);
   const recolour = () => { refreshTheme().catch(() => {}); };
   onNews('themes', recolour);

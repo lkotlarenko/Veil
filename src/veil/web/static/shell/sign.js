@@ -10,11 +10,19 @@ import { onNews } from '../kit/events.js';
 /** @param {Signed} addon */
 export const signOf = addon => h('b', { class: 'sign', data: { sign: addon.id }, hidden: !addon.badge }, addon.badge || '');
 
-/** Keep all signs right. @param {() => Signed[]} addons */
-export function watchSigns(addons) {
+/** Show what the list says, for example after a page was asleep. @param {Signed[]} addons */
+export function showSigns(addons) {
+  for (const { id, badge = '' } of addons) {
+    for (const sign of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(`[data-sign="${CSS.escape(id)}"]`))) { sign.textContent = badge; sign.hidden = !badge; }
+  }
+}
+
+/** Keep all signs right. @param {() => Signed[]} addons @param {() => void} changed called after each change */
+export function watchSigns(addons, changed) {
   onNews('badge', ({ addon: id, badge }) => {
     const known = addons().find(addon => addon.id === id);
     if (known) known.badge = badge;
-    for (const sign of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(`[data-sign="${CSS.escape(id)}"]`))) { sign.textContent = badge; sign.hidden = !badge; }
+    showSigns([{ id, badge }]);
+    changed();
   });
 }

@@ -966,15 +966,16 @@ Switching it off deletes the file. Without a window, messages go to `veil.log` i
 
 Measured on the same Linux computer with Python 3.14, as the median of 24 alternating starts and 30 idle seconds:
 
-| | 0.20.0 | 1.0.0 | 1.1.0 | Icon, measured with 0.16.0 |
+| | 1.1.0 | 1.2.0 | 1.3.0 | Icon, measured with 0.16.0 |
 |---|---|---|---|---|
-| Start until the first answer | 193 ms | 212 ms | 229 ms | 36 ms more, one start |
+| Start until the first answer | 251 ms | 266 ms | as 1.2.0 | 36 ms more, one start |
 | Idle CPU time | 0 ms | 0 ms | 0 ms | 0 ms |
 | Idle wake-ups | 0 | 0 | 0 | 0 |
-| Idle memory (RSS) | 44.9 MB | 46.4 MB | 48.2 MB | 27 MB more, 16 MB without shared parts |
+| Idle memory (RSS) | 48.2 MB | 49.9 MB | 50.0 MB | 27 MB more, 16 MB without shared parts |
 
 The numbers of a Gallery with 50,000 files are in the part about the Gallery. They were measured again with 1.0.0, and nothing got slower.
-The numbers of 1.1.0 are without automatic backups. With them, a timer wakes Veil a few times a day, see the part about backups.
+1.3.0 was started in turns with 1.2.0 on a busy computer: 391 and 395 ms, so there is no difference.
+All numbers are without automatic backups. With them, a timer wakes Veil a few times a day, see the part about backups.
 
 The parts of Cards and Folio are only loaded when somebody opens them. With 30,000 notes and 90,000 answers, an import takes
 8 seconds and an export 3. The next card, the decks and the search then answer within 25 ms.
