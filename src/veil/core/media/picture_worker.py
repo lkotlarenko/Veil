@@ -24,6 +24,7 @@ MAX_ANSWER = 256 * 1024**2
 MAX_PROFILE = 16 * 1024
 MAX_KEPT_PROFILE = 1024 * 1024
 SMALLEST_EDGE = 320
+EMPTY_FRAMES = 30  # So many at the beginning of a moving picture may show nothing.
 # Name, whether it can be see-through, and the longest side.
 WRITERS = {"jpg": ("JPEG", False, 65500), "png": ("PNG", True, 65500), "webp": ("WEBP", True, 16383),
            "avif": ("AVIF", True, 16383)}  # fmt: skip
@@ -51,6 +52,17 @@ def open_plain(path: str) -> BinaryIO:
     return os.fdopen(descriptor, "rb")
 
 
+def skip_empty_frames(image: Image.Image) -> None:
+    """Many moving pictures begin with nothing. Go to the first frame that shows something, if there is one soon."""
+    if image.format not in {"GIF", "PNG", "WEBP", "AVIF"} or not getattr(image, "is_animated", False):
+        return
+    for number in range(min(getattr(image, "n_frames", 1), EMPTY_FRAMES)):
+        image.seek(number)
+        if image.convert("RGBA").getchannel("A").getextrema()[1]:
+            return
+    image.seek(0)
+
+
 def shrink(source: BinaryIO, edge: int, square: bool) -> bytes:
     """Return a WebP. ``edge`` is the shorter side for tiles and the longer one for viewing."""
     with Image.open(source, formats=FORMATS) as image:
@@ -64,6 +76,7 @@ def shrink(source: BinaryIO, edge: int, square: bool) -> bytes:
         image.draft("RGB", (size[0] * 2, size[1] * 2))  # JPEG can be opened smaller, which is much faster.
         if image.size[0] * image.size[1] > MAX_PIXELS:
             raise ValueError("too large")
+        skip_empty_frames(image)
         profile = image.info.get("icc_profile") or b""
         turned = ImageOps.exif_transpose(image)
         if turned.size != image.size and turned.size == image.size[::-1]:

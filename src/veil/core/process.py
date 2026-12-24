@@ -20,6 +20,7 @@ KILL_GRACE = 2.0
 MAX_WORK = 600  # Seconds of processor time for a program that answers questions.
 MAX_OUTPUT = 1024 * 1024
 MAX_ARGUMENTS = 256
+NEWS = 0xFFFFFFFF  # No answer is ever this long.
 # Everything else, such as API keys in variables, stays hidden from other programs.
 _PASSED_ON = (
     "SYSTEMROOT",
@@ -178,10 +179,11 @@ class RunningProcess:
         assert self._process.stdout is not None  # noqa: S101
         return self._process.stdout
 
-    def ask(self, question: bytes, limit: int, timeout: float) -> bytes:
+    def ask(self, question: bytes, limit: int, timeout: float, hear: Callable[[float], None] | None = None) -> bytes:  # fmt: skip
         """Send one question and read one answer: four bytes for its length, then the answer.
 
-        A program that needs longer is stopped, which raises an OSError here.
+        A program that needs longer is stopped, which raises an OSError here. With ``hear``, it may say in between how
+        far it is: ``NEWS`` in place of the length, and then four bytes from 0 to 1000.
         """
         assert self._process.stdin is not None and self._process.stdout is not None  # noqa: S101
         guard = threading.Timer(max(0.0, timeout), self.stop)
@@ -194,7 +196,8 @@ class RunningProcess:
             except OSError as exc:
                 raise exc if self._heard else NotHeard(f"The program ended with {self.wait(1.0)}.") from exc
             self._heard = True
-            size = int.from_bytes(self._read(4), "big")
+            while (size := int.from_bytes(self._read(4), "big")) == NEWS and hear is not None:
+                hear(min(1.0, int.from_bytes(self._read(4), "big") / 1000))
             if size > limit:
                 raise ValueError("The answer is too long.")
             return self._read(size)

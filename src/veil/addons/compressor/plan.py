@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from veil.core.errors import Problem
+from veil.core.media.animated import Moving
 from veil.core.media.ffmpeg import Info, Picture
 
 MEGABYTE = 1_000_000
@@ -34,6 +35,43 @@ PRESETS = {
     "balanced": Preset(25, 1080, 60, 128_000, 3200, 80, 0.06),
     "high": Preset(21, 0, 120, 192_000, 0, 88, 0.1),
 }
+
+
+@dataclass(frozen=True)
+class Motion:
+    """How a moving picture becomes smaller."""
+
+    scale: float  # Of the longer side.
+    edge: int  # The longest that side may be. 0 has no limit.
+    shortest: int  # Milliseconds for each frame. Some of a faster picture are left out.
+    colours: int  # Of a GIF.
+    quality: int  # Of a WebP.
+    dither: str = "pattern"
+
+    def longer_side(self, found: Moving) -> int:
+        longer = max(found.width, found.height)
+        return max(MIN_EDGE, round(min(longer * self.scale, self.edge or longer)))
+
+    def guess(self, found: Moving) -> int:
+        """The size of the result, roughly. How much frames differ from each other is not known here."""
+        scale = min(1.0, self.longer_side(found) / max(found.width, found.height))
+        kept = min(1.0, found.length / found.frames / self.shortest)
+        colours = {256: 0.95, 128: 0.8, 64: 0.65}.get(self.colours, 0.5)
+        share = colours if found.kind == "gif" else 0.25 if found.kind == "png" else 0.5 + self.quality / 200
+        return int(found.size * scale**1.8 * kept**0.8 * share)
+
+
+MIN_EDGE = 64
+MOTIONS = {
+    "small": Motion(1, 480, 66, 64, 60),
+    "balanced": Motion(1, 800, 40, 128, 75),
+    "high": Motion(1, 0, 20, 256, 86),
+}
+# For a certain size, one after the other until the file is small enough.
+STEPS = (
+    MOTIONS["high"], Motion(1, 0, 40, 128, 78), Motion(0.8, 0, 50, 128, 72), Motion(0.65, 0, 66, 64, 68),
+    Motion(0.5, 0, 66, 64, 60), Motion(0.4, 0, 80, 64, 55), Motion(0.3, 0, 100, 32, 50), Motion(0.2, 0, 125, 32, 45),
+)  # fmt: skip
 
 
 @dataclass(frozen=True)

@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Shows one picture or video after the other, full screen.
 
+import { CAN_MOVE, createAnimatedPlayer, lookForMotion } from '../components/animated-player.js';
 import { createSubtitles } from '../components/subtitles.js';
 import { onAction } from '../input/actions.js';
 import { focusables, focusElement } from '../input/focus.js';
@@ -13,7 +14,7 @@ import { createZoom } from './zoom.js';
 /**
  * ``sources`` are tried in order until one works. ``ready`` returns a promise if
  * an item must be loaded first. ``actions`` are more buttons, such as for putting an item somewhere else.
- * With ``ref``, Veil looks for subtitles of a video. Without ``save``, there is no star.
+ * With ``ref``, Veil looks for subtitles of a video, and helps to play a picture that moves. Without ``save``, there is no star.
  * @typedef {{ name: string, sources: { url: string, kind: string }[], saved?: boolean, ref?: string, download?: string, link?: string }} ViewerItem
  * @typedef {{ count: () => number, item: (index: number) => ViewerItem, need?: (index: number) => void, ready?: (index: number) => Promise<void> | undefined,
  *   save?: (index: number) => Promise<void>, actions?: { label: string, icon: string, run: (index: number) => unknown }[], details?: (index: number, close: () => void, redraw: () => void) => import('./dom.js').Child[] }} ViewerList
@@ -38,7 +39,7 @@ function clock(seconds) {
  */
 export async function openViewer(list, start) {
   let index = start;
-  /** @type {HTMLImageElement | HTMLVideoElement | null} */
+  /** @type {HTMLImageElement | HTMLVideoElement | HTMLCanvasElement | null} */
   let media = null;
   let hideTimer = 0;
   let slideTimer = 0;
@@ -66,6 +67,9 @@ export async function openViewer(list, start) {
   const seek = h('input', { type: 'range', class: 'range', min: 0, max: 1000, value: 0, 'aria-label': 'Position', on: { input: () => { if (media instanceof HTMLVideoElement && media.duration) media.currentTime = (Number(seek.value) / 1000) * media.duration; } } });
   const volume = h('input', { type: 'range', class: 'range volume', min: 0, max: 100, step: 5, value: prefs.volume * 100, 'aria-label': 'Volume', on: { input: () => { setPrefs({ volume: Number(volume.value) / 100, muted: false }); applyVideo(); } } });
   const videoRow = h('div', { class: 'stage-video', hidden: true }, playButton, subtitleButton, time, seek, loopButton, muteButton, volume);
+  const playerRow = h('div', { class: 'stage-player' });
+  /** A picture that moves. @type {ReturnType<typeof createAnimatedPlayer> | null} */
+  let player = null;
 
   // A phone has less room, and there two taps or two fingers zoom.
   const zoomButtons = [tool('Zoom out', 'zoom-out', () => zoom(1 / 1.4)), tool('Zoom in', 'zoom-in', () => zoom(1.4))];
@@ -75,7 +79,7 @@ export async function openViewer(list, start) {
     h('button', { type: 'button', class: 'button icon-only stage-step previous', tabIndex: -1, 'aria-label': 'Previous', on: { click: () => go(-1) } }, icon('chevron-left')),
     h('button', { type: 'button', class: 'button icon-only stage-step next', tabIndex: -1, 'aria-label': 'Next', on: { click: () => go(1) } }, icon('chevron-right')),
     h('div', { class: 'stage-bar top' }, title, position, blurButton, button({ label: 'Close', icon: 'x', iconOnly: true, onClick: () => dialog.close() })),
-    h('div', { class: 'stage-bar' }, videoRow, h('div', { class: 'stage-buttons' },
+    h('div', { class: 'stage-bar' }, videoRow, playerRow, h('div', { class: 'stage-buttons' },
       tool('Previous', 'chevron-left', () => go(-1)), list.save && saveButton, (list.actions || []).map(action => tool(action.label, action.icon, () => action.run(index))), list.details && detailsButton, slideButton,
       zoomButtons, downloadLink, postLink, document.fullscreenEnabled && fullButton, tool('Next', 'chevron-right', () => go(1)))));
   const dialog = h('dialog', { class: 'viewer', 'aria-label': 'Viewer', data: { prompts: 'viewer' } }, stage);
@@ -87,12 +91,18 @@ export async function openViewer(list, start) {
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => {
       const busy = stage.querySelector('.stage-bar :focus, .stage-panel') || stage.querySelector('.stage-bar:hover');
-      if (!busy && media && !(media instanceof HTMLVideoElement && media.paused)) stage.classList.add('quiet');
+      if (!busy && media && !(media instanceof HTMLVideoElement && media.paused) && (!player || player.isPlaying())) stage.classList.add('quiet');
     }, HIDE_AFTER);
   };
 
+  /** Ends the search for motion in a picture that is not shown any more. */
+  let looking = new AbortController();
   const drop = () => {
     if (media instanceof HTMLVideoElement) { media.pause(); media.removeAttribute('src'); media.load(); }
+    player?.close();
+    player = null;
+    fill(playerRow);
+    looking.abort();
     media?.remove();
     media = null;
     subtitles.close();
@@ -151,10 +161,10 @@ export async function openViewer(list, start) {
     const ready = () => {
       if (media !== element) return;
       area.querySelector('.empty')?.remove();
-      if (sliding && element instanceof HTMLImageElement) slideTimer = setTimeout(() => go(1), prefs.slideSeconds * 1000);
+      if (sliding && !(element instanceof HTMLVideoElement)) slideTimer = setTimeout(() => go(1), prefs.slideSeconds * 1000);
       prepareNext();
     };
-    /** @type {HTMLImageElement | HTMLVideoElement} */
+    /** @type {HTMLImageElement | HTMLVideoElement | HTMLCanvasElement} */
     let element;
     if (plays) {
       const video = h('video', { class: 'private', playsInline: true, preload: 'auto', src: source.url, 'aria-label': item.name, on: {
@@ -168,8 +178,31 @@ export async function openViewer(list, start) {
       // Browsers refuse sound before the first click, but never a silent video.
       video.play().catch(() => { if (media === video && !video.error) { video.muted = true; video.play().catch(() => {}); } });
     } else {
-      element = h('img', { class: 'private', alt: item.name, draggable: false, on: { error: failed, load: ready }, src: source.url });
-      media = element;
+      const image = h('img', { class: 'private', alt: item.name, draggable: false, on: { error: failed }, src: source.url });
+      element = image;
+      media = image;
+      looking = new AbortController();
+      const { signal } = looking;
+      const loaded = new Promise(resolve => image.addEventListener('load', resolve));
+      if (!CAN_MOVE.test(item.name) && !CAN_MOVE.test(source.url)) void loaded.then(ready);
+      else {
+        image.hidden = true; // It would begin to move before anybody knows whether it may.
+        void lookForMotion({ url: source.url, name: item.name, ref: item.ref }, signal).catch(() => null).then(motion => {
+          if (signal.aborted) return;
+          const still = () => { image.hidden = false; void loaded.then(ready); };
+          if (!motion) { still(); return; }
+          player = createAnimatedPlayer({ url: source.url, name: item.name, ref: item.ref, motion, ready: () => ready(), changed: () => wake(), failed: () => {
+            if (signal.aborted) return;
+            player?.element.replaceWith(image);
+            fill(playerRow);
+            [player, media, element] = [null, image, image];
+            still();
+          } });
+          image.replaceWith(player.element);
+          [media, element] = [player.element, player.element];
+          fill(playerRow, player.controls);
+        });
+      }
     }
     fill(area, h('div', { class: 'empty' }, icon('loader-circle', 'spinner')));
     area.append(element);
@@ -209,6 +242,7 @@ export async function openViewer(list, start) {
     if (media.duration) seek.value = String((media.currentTime / media.duration) * 1000);
   };
   const togglePlay = () => {
+    if (player) { player.toggle(); return; }
     if (!(media instanceof HTMLVideoElement)) return;
     if (media.paused) media.play().catch(() => {}); else media.pause();
   };
@@ -237,7 +271,7 @@ export async function openViewer(list, start) {
     slideButton.setAttribute('aria-pressed', String(on));
     clearTimeout(slideTimer);
     applyVideo();
-    if (on) { toast(`Slideshow: every ${prefs.slideSeconds} seconds.`); if (media instanceof HTMLImageElement || !media) slideTimer = setTimeout(() => go(1), prefs.slideSeconds * 1000); }
+    if (on) { toast(`Slideshow: every ${prefs.slideSeconds} seconds.`); if (!(media instanceof HTMLVideoElement)) slideTimer = setTimeout(() => go(1), prefs.slideSeconds * 1000); }
   };
   const blur = () => { setPrefs({ blur: !prefs.blur }); blurButton.setAttribute('aria-pressed', String(prefs.blur)); };
   const toggleFullScreen = async () => {
@@ -293,7 +327,7 @@ export async function openViewer(list, start) {
       return;
     }
     lastTap = event.timeStamp;
-    if (event.pointerType === 'mouse' && media instanceof HTMLVideoElement) togglePlay();
+    if (event.pointerType === 'mouse' && (player || media instanceof HTMLVideoElement)) togglePlay();
     else if (stage.classList.contains('quiet')) wake();
     else { clearTimeout(hideTimer); stage.classList.add('quiet'); }
   } });
@@ -314,14 +348,14 @@ export async function openViewer(list, start) {
     if (!onStage) {
       if (action !== 'up' || panel.contains(document.activeElement)) return false;
       const active = document.activeElement;
-      if (active === seek || videoRow.hidden) { area.focus(); return true; }
-      if (videoRow.contains(active)) { area.focus(); return true; }
+      if (active === seek || (videoRow.hidden && !player)) { area.focus(); return true; }
+      if (videoRow.contains(active) || playerRow.contains(active)) { area.focus(); return true; }
       return false;
     }
-    if (action === 'confirm') { if (isVideo) togglePlay(); else if (scale() > 1) zoom(0); else zoom(2.5); return true; }
+    if (action === 'confirm') { if (isVideo || player) togglePlay(); else if (scale() > 1) zoom(0); else zoom(2.5); return true; }
     if (action === 'left' || action === 'right') { go(action === 'right' ? 1 : -1); return true; }
     if (action === 'down' || action === 'up') {
-      const target = panel.isConnected ? focusables(panel)[0] : action === 'down' ? (isVideo ? playButton : list.save ? saveButton : downloadLink) : null;
+      const target = panel.isConnected ? focusables(panel)[0] : action === 'down' ? (player ? playerRow.querySelectorAll('button')[1] : isVideo ? playButton : list.save ? saveButton : downloadLink) : null;
       if (target) focusElement(target);
       return true;
     }
@@ -333,8 +367,9 @@ export async function openViewer(list, start) {
     const key = event.key.toLowerCase();
     const actions = /** @type {Record<string, () => void>} */ ({ s: () => { void save(); }, i: () => togglePanel('details'), c: () => { if (!videoRow.hidden) subtitles.toggle(); }, b: blur, f: () => { void toggleFullScreen(); }, m: mute });
     if (actions[key] && !event.repeat) actions[key]();
+    else if (player && (key === ',' || key === '.')) player.step(key === ',' ? -1 : 1);
     else if (target !== area) return;
-    else if (key === ' ' || key === 'enter') { if (media instanceof HTMLVideoElement) togglePlay(); else if (key === ' ') slide(!sliding); else zoom(scale() > 1 ? 0 : 2.5); }
+    else if (key === ' ' || key === 'enter') { if (player || media instanceof HTMLVideoElement) togglePlay(); else if (key === ' ') slide(!sliding); else zoom(scale() > 1 ? 0 : 2.5); }
     else if (key === 'home') show(0);
     else return;
     event.preventDefault();

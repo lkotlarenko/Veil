@@ -4,6 +4,7 @@
 
 A helper reads one line of JSON for each task and answers with four bytes for
 the length and then the result. An empty result means that the task is impossible.
+Long work may say in between how far it is, see ``RunningProcess.ask``.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ IDLE_SECONDS = 20.0
 MAX_TASKS = 500  # Then a new process starts, so that memory cannot grow forever.
 MAX_WAIT = 30.0
 OnStop = Callable[[Callable[[], None]], Callable[[], None]]
+Hear = Callable[[float], None]
 
 
 def _nothing() -> None:
@@ -39,10 +41,10 @@ class _Worker:
         self._process = RunningProcess(command, script.parent, passed_environment(), talk=True, memory=memory)
         self.tasks = 0
 
-    def ask(self, task: dict[str, Any], timeout: float, limit: int) -> bytes:
+    def ask(self, task: dict[str, Any], timeout: float, limit: int, hear: Hear | None) -> bytes:
         self.tasks += 1
         try:
-            return self._process.ask(json.dumps(task).encode() + b"\n", limit, timeout)
+            return self._process.ask(json.dumps(task).encode() + b"\n", limit, timeout, hear)
         except (OSError, ValueError) as exc:
             raise WorkerCrash from exc
 
@@ -65,12 +67,12 @@ class WorkerPool:
         self._timer: threading.Timer | None = None
         self._closed = False
 
-    def ask(
-        self, task: dict[str, Any], *, timeout: float, limit: int, on_stop: OnStop = lambda stop: _nothing
-    ) -> bytes:
+    def ask(self, task: dict[str, Any], *, timeout: float, limit: int, on_stop: OnStop = lambda stop: _nothing,
+            hear: Hear | None = None) -> bytes:  # fmt: skip
         """Return the answer of a helper. Raises WorkerCrash if this task broke it.
 
-        ``on_stop`` is ``Job.on_stop``. It lets a job end the helper in the middle of its work.
+        ``on_stop`` is ``Job.on_stop``. It lets a job end the helper in the middle of its work. ``hear`` learns how
+        much of the work is done, from 0 to 1.
         """
         if not self._places.acquire(timeout=MAX_WAIT):
             raise Problem("Veil is busy. Please try again.", status=503)
@@ -87,7 +89,7 @@ class WorkerPool:
             good = False
             withdraw = on_stop(worker.stop)
             try:
-                answer = worker.ask(task, timeout, limit)
+                answer = worker.ask(task, timeout, limit, hear)
                 good = True
                 return answer
             finally:

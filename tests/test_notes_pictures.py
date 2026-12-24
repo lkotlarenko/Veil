@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from PIL import ExifTags, Image
 
+from tests.animations import DELAYS, difference, drawn, gif, gif_frame, moving, pictures_in
 from tests.helpers import Browser
 from veil.addons.notes import images
 from veil.addons.notes.addon import NotesAddon
@@ -123,12 +124,79 @@ def test_what_is_no_picture_is_refused(desk: Desk, data: bytes) -> None:
     assert desk.there() == set() and desk.clips() == [] and list(desk.addon.arrivals.folder.iterdir()) == []
 
 
-def test_moving_pictures_are_refused_with_a_reason(desk: Desk) -> None:
-    frames = [Image.new("RGB", (20, 20), color) for color in ("red", "blue")]
-    file = io.BytesIO()
-    frames[0].save(file, "GIF", save_all=True, append_images=frames[1:])
-    reply = desk.send(file.getvalue())
-    assert reply.status == 400 and "still pictures" in reply.json["error"] and desk.there() == set()
+@pytest.mark.parametrize(
+    ("form", "ending"), [("GIF", ".gif"), ("WEBP", ".webp"), ("PNG", ".png"), ("AVIF", ".webp")]
+)
+def test_moving_pictures_keep_moving(desk: Desk, form: str, ending: str) -> None:
+    data = moving(form, plays=0 if form == "AVIF" else 3) + (b"<script>" if form == "GIF" else b"")
+    image = desk.add(data, "name=Ball.gif&share=1")
+    assert (image["moving"], image["file"], image["width"], image["height"]) == (
+        True,
+        f"Ball{ending}",
+        121,
+        80,
+    )
+    reply = desk.browser.get(image["full"])
+    assert reply.headers["Content-Type"] == f"image/{ending[1:]}" and b"<script>" not in reply.body
+    frames, times = pictures_in(reply.body)
+    assert tuple(times) == DELAYS and (form == "AVIF" or difference(frames, drawn()) < 90)
+    assert len(pictures_in(desk.browser.get(image["small"]).body)[0]) == 1
+    assert desk.clips()[0]["image"]["moving"] is True and desk.add()["moving"] is False
+    # Another tool gets the same file.
+    reply = desk.browser.post("/api/addons/converter/look", {"files": [f"notes:image-{image['id']}"]})
+    assert reply.json["moving"] == [f"notes:image-{image['id']}"]
+
+
+def test_nothing_hidden_stays_in_a_moving_picture(desk: Desk) -> None:
+    exif = Image.Exif()
+    exif[ExifTags.Base.Model] = "Secret Phone"
+    for data in (
+        moving("WEBP", exif=exif, xmp=b"Secret Place"),
+        moving("PNG", exif=exif),
+        moving("GIF", comment=b"Secret"),
+    ):
+        assert b"Secret" in data
+        image = desk.add(data)
+        for path in (desk.addon.images._folder / image["id"]).iterdir():
+            assert b"Secret" not in path.read_bytes()
+
+
+def test_a_long_moving_picture_becomes_smaller_or_is_explained(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with monkeypatch.context() as patch:
+        patch.setattr(images, "MOVING_POINTS", 121 * 80 * 10 // 4)
+        image = desk.add(moving("GIF"))
+        assert (image["width"], image["height"]) == (60, 40)
+    with monkeypatch.context() as patch:
+        noise = [Image.effect_noise((200, 160), 90).convert("RGBA") for _ in range(3)]
+        usual = desk.add(moving("WEBP", noise, [50] * 3))
+        size = desk.addon.images.file(desk.addon.images.get(usual["id"])).stat().st_size
+        patch.setattr(images, "MAX_KEPT", size - 1)
+        image = desk.add(moving("WEBP", noise, [50] * 3))
+        assert (image["width"], image["height"]) == (120, 96) and usual["width"] == 200
+        patch.setattr(images, "MAX_KEPT", 100)
+        reply = desk.send(moving("GIF"))
+        assert reply.status == 400 and "too large for Notes" in reply.json["error"]
+    with monkeypatch.context() as patch:
+        patch.setattr(images, "MOVING_SOURCE", 1000)
+        assert "too large for Notes" in desk.send(moving("GIF")).json["error"]
+    assert len(desk.there()) == 3
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        gif(65535, 65535, [gif_frame()] * 3),
+        gif(8, 8, [gif_frame()] * 6000),
+        moving("GIF")[:-150],
+        moving("WEBP")[:-100],
+    ],
+)
+def test_bad_moving_pictures_leave_nothing(desk: Desk, data: bytes) -> None:
+    reply = desk.send(data, "name=a.gif&share=1")
+    assert reply.status == 400 and "moving picture" in reply.json["error"]
+    assert desk.there() == set() and desk.clips() == [] and list(desk.addon.arrivals.folder.iterdir()) == []
 
 
 def test_a_huge_picture_becomes_smaller(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -348,7 +416,8 @@ def test_leftovers_are_removed_at_the_start(desk: Desk) -> None:
     (folder / ("b" * 32)).mkdir()
     (folder / "notes.txt").write_text("mine")
     (folder / "Holiday").mkdir()
-    images.ImageStore(desk.veil.database, folder, desk.addon.workers)
+    (folder / "new-abc").mkdir()
+    images.ImageStore(desk.veil.database, folder, desk.addon.workers, desk.addon.animated)
     assert {entry.name for entry in folder.iterdir()} == {image["id"], "notes.txt", "Holiday"}
 
 

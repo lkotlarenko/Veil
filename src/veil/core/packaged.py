@@ -15,6 +15,7 @@ PARTS = (
     "veil.core.community.sql_worker",
     "veil.core.media.picture_worker",
     "veil.core.media.text_worker",
+    "veil.core.media.animated_worker",
     "veil.addons.editor.edit_worker",
     "veil.addons.cards.reader",
     "veil.addons.folio.book_worker",

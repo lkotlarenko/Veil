@@ -102,6 +102,18 @@ def get_cues(exchange: Exchange) -> dict[str, Any]:
     return {"cues": exchange.app.subtitles.cues(exchange.text("ref"), exchange.text("track", 16))}
 
 
+def get_animated(exchange: Exchange) -> dict[str, Any]:
+    """Tell whether a picture moves, and how a page can play it."""
+    return exchange.app.playback.look(exchange.text("ref"))
+
+
+def get_animated_sheet(exchange: Exchange) -> FileReply:
+    edge, number = (int(text) if text.isdecimal() and text.isascii() else -1
+                    for text in (exchange.text("edge", 5), exchange.text("number", 5)))  # fmt: skip
+    path = exchange.app.playback.sheet(exchange.text("ref"), exchange.text("version", 16), edge, number)
+    return FileReply(path, "image/webp", immutable=True)
+
+
 class _Upload:
     def __init__(self, exchange: Exchange, length: int) -> None:
         self._inputs = exchange.app.addons.inputs
@@ -357,6 +369,8 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("POST", "/api/files/save", post_save_files),
     Endpoint("GET", "/api/subtitles", get_subtitles),
     Endpoint("GET", "/api/subtitles/cues", get_cues),
+    Endpoint("GET", "/api/animated", get_animated),
+    Endpoint("GET", "/api/animated/sheet", get_animated_sheet),
     Endpoint("GET", "/api/network", get_network),
     Endpoint("POST", "/api/network", post_network),
     Endpoint("POST", "/api/port", post_port),

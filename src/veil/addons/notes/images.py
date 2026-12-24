@@ -6,6 +6,8 @@ Nothing that a browser sends is kept as it is. A separate process reads every pi
 the picture itself is left. A note names a picture by its id: ``![Name](image:0123…)``. A picture that nothing shows any
 more is deleted: at once if its last note or shared text was deleted, and after a day if somebody took it out of a note,
 because they may put it back.
+
+Pictures that move keep moving. They have a helper of their own, so that nobody waits for them with an ordinary picture.
 """
 
 from __future__ import annotations
@@ -14,16 +16,21 @@ import json
 import re
 import secrets
 import shutil
+import sqlite3
 import threading
 import time
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from veil.addons.notes.texts import line
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.filing import has_room
+from veil.core.media.animated import AnimatedPictures, Moving, Options
+from veil.core.media.ffmpeg import TooLarge
+from veil.core.media.frame_plan import Shape
 from veil.core.media.pictures import ask_for_picture
 from veil.core.media_types import EXTENSIONS, picture_type
 from veil.core.workers import WorkerPool
@@ -37,15 +44,23 @@ MIGRATION: Migration = (
     "CREATE INDEX notes_shown_by_image ON notes_shown (image)",
     "ALTER TABLE notes_clips ADD COLUMN image TEXT NOT NULL DEFAULT ''",
 )
+MOVING: Migration = ("ALTER TABLE notes_images ADD COLUMN moving INTEGER NOT NULL DEFAULT 0",)
 MAX_IMAGES = 5000
 MAX_ALL = 4 * 1024**3
 MAX_KEPT = 30 * 1000**2  # A larger picture becomes a JPG.
 EDGE = 5000  # The longest side. Phones could not open larger ones.
 SMALL = 640
+# Somebody waits for a moving picture, so its result is limited: all frames together have at most so many points.
+MOVING_POINTS = 60_000_000
+MOVING_SOURCE = 600_000_000  # And the frames that have to be read for it.
+MOVING_TIME = 45.0  # Seconds for one attempt.
+_FORMS = {"gif": "gif", "webp": "webp", "png": "apng", "avif": "webp"}
 GRACE = 86400.0
 _ID = re.compile(r"[0-9a-f]{32}")
 _SHOWN = re.compile(r"\]\(image:([0-9a-f]{32})\)")
-_PROBLEMS = {b"?moving": "Notes keeps still pictures only. Pass on moving pictures with Drop."}
+_PROBLEMS = {b"?moving": "This moving picture could not be read. It may be damaged."}
+_TOO_MUCH = "This moving picture is too large for Notes. Make it smaller first, or pass it on with Drop."
+_COLUMNS = "id, name, ending, size, width, height, moving"
 _USED = "(EXISTS (SELECT 1 FROM notes_shown WHERE image = notes_images.id) OR EXISTS (SELECT 1 FROM notes_clips WHERE image = notes_images.id))"
 
 
@@ -57,10 +72,15 @@ class Image:
     size: int
     width: int
     height: int
+    moving: bool = False
 
     @property
     def file_name(self) -> str:
         return f"{self.name}{self.ending}"
+
+
+def _image(row: sqlite3.Row) -> Image:
+    return Image(**{**dict(row), "moving": bool(row["moving"])})
 
 
 def shown_in(body: str) -> set[str]:
@@ -71,24 +91,27 @@ def shown_in(body: str) -> set[str]:
 class ImageStore:
     """All methods may be called by any thread. Each picture has a folder of its own with two files."""
 
-    def __init__(self, database: Database, folder: Path, workers: WorkerPool) -> None:
+    def __init__(self, database: Database, folder: Path, workers: WorkerPool, animated: AnimatedPictures) -> None:  # fmt: skip
         self._database = database
         self._folder = private_folder(folder)
         self._workers = workers
+        self._animated = animated
         self._lock = threading.RLock()
         self.tidy()
         known = {row["id"] for row in database.read("SELECT id FROM notes_images")}
         for entry in self._folder.iterdir():  # What an interrupted change left behind.
-            if entry.name not in known and _ID.fullmatch(entry.name) and not entry.is_symlink():
+            ours = _ID.fullmatch(entry.name) or entry.name.startswith("new-")
+            if entry.name not in known and ours and not entry.is_symlink():
                 shutil.rmtree(entry, ignore_errors=True)
 
     # --- Reading ---
 
     def find(self, image_id: str) -> Image | None:
         rows = self._database.read(
-            "SELECT id, name, ending, size, width, height FROM notes_images WHERE id = ?", image_id
+            f"SELECT {_COLUMNS} FROM notes_images WHERE id = ?",  # noqa: S608 - fixed text
+            image_id,
         )
-        return Image(**dict(rows[0])) if rows else None
+        return _image(rows[0]) if rows else None
 
     def get(self, image_id: str) -> Image:
         image = self.find(image_id)
@@ -106,9 +129,9 @@ class ImageStore:
         """The newest first. Only pictures that a note or a shared text shows."""
         words = search.casefold().split()[:10]
         rows = self._database.read(
-            f"SELECT id, name, ending, size, width, height FROM notes_images WHERE {_USED} ORDER BY created DESC, id"  # noqa: S608 - fixed text
+            f"SELECT {_COLUMNS} FROM notes_images WHERE {_USED} ORDER BY created DESC, id"  # noqa: S608 - fixed text
         )
-        found = [Image(**dict(row)) for row in rows if all(word in row["name"].casefold() for word in words)]
+        found = [_image(row) for row in rows if all(word in row["name"].casefold() for word in words)]
         return found[start : start + limit], len(found)
 
     # --- Adding ---
@@ -124,13 +147,8 @@ class ImageStore:
                 raise Problem(
                     "There is no more room for pictures in Notes. Delete some of them first.", status=507
                 )
-        with path.open("rb") as file:
-            kind = picture_type(file.read(64))
-        # Screenshots stay sharp, see-through pictures stay see-through, and photos stay small.
-        form = {"image/png": "png", "image/bmp": "png", "image/webp": "webp"}.get(kind, "jpg")
-        full = self._write(path, form)
-        if len(full) > MAX_KEPT and form != "jpg":
-            form, full = "jpg", self._write(path, "jpg")
+        moving = self._animated.look(path)
+        form, full = self._still(path) if moving is None else self._moving(path, moving)
         small = ask_for_picture(self._workers, {"path": str(path), "edge": SMALL, "square": False})
         size = len(full) + len(small)
         if not has_room(self._folder, 2 * size):
@@ -145,15 +163,45 @@ class ImageStore:
             )
             width, height = int(found["width"]), int(found["height"])
             now = time.time()
-            image = Image(image_id, _name(name), f".{form}", size, width, height)
+            image = Image(image_id, _name(name), f".{form}", size, width, height, moving is not None)
             self._database.write(
-                "INSERT INTO notes_images (id, name, ending, size, width, height, created, loose) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                image.id, image.name, image.ending, size, width, height, now, now,
+                "INSERT INTO notes_images (id, name, ending, size, width, height, created, loose, moving) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                image.id, image.name, image.ending, size, width, height, now, now, image.moving,
             )  # fmt: skip
         except BaseException:
             shutil.rmtree(folder, ignore_errors=True)
             raise
         return image
+
+    def _still(self, path: Path) -> tuple[str, bytes]:
+        with path.open("rb") as file:
+            kind = picture_type(file.read(64))
+        # Screenshots stay sharp, see-through pictures stay see-through, and photos stay small.
+        form = {"image/png": "png", "image/bmp": "png", "image/webp": "webp"}.get(kind, "jpg")
+        full = self._write(path, form)
+        if len(full) > MAX_KEPT and form != "jpg":
+            form, full = "jpg", self._write(path, "jpg")
+        return form, full
+
+    def _moving(self, path: Path, found: Moving) -> tuple[str, bytes]:
+        """Write every frame again. If that would be too large, all of them become smaller."""
+        points = found.width * found.height * found.frames
+        if points > MOVING_SOURCE:
+            raise Problem(_TOO_MUCH)
+        longer = max(found.width, found.height)
+        most = min(EDGE, longer * min(1.0, (MOVING_POINTS / points) ** 0.5))
+        for part in (1.0, 0.6, 0.35):
+            plan = replace(found.plan(), shape=Shape(edge=max(16, int(most * part))))
+            with TemporaryDirectory(dir=self._folder, prefix="new-") as folder:
+                try:
+                    options = Options(_FORMS[found.kind], limit=MAX_KEPT)
+                    made = self._animated.write(
+                        None, [path], plan, options, Path(folder), timeout=MOVING_TIME
+                    )
+                    return made.suffix.removeprefix("."), made.read_bytes()
+                except TooLarge:
+                    continue
+        raise Problem(_TOO_MUCH)
 
     def _write(self, path: Path, form: str) -> bytes:
         task = {

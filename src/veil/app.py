@@ -44,6 +44,7 @@ from veil.core.events import EventBus
 from veil.core.folders import Folders
 from veil.core.home import Home
 from veil.core.jobs import JobEngine
+from veil.core.media.playback import Playback
 from veil.core.navigation import Navigation
 from veil.core.notifications import host as host_notes
 from veil.core.notifications import store as notes
@@ -307,6 +308,7 @@ class Application:
             contents.copiers["community/databases"] = self.community.places.databases.copy_file
             self.community.load()
             self.subtitles = Subtitles(self.addons.inputs)
+            self.playback = Playback(self.addons.inputs, folders.cache / "frames")
             self.notes = before.import_into(self)
         except BaseException:
             self.database.close()
@@ -493,5 +495,6 @@ class Application:
         self.jobs.close()
         self.notifications.close()
         self.addons.close()
+        self.playback.close()
         self.community.close()
         self.database.close()

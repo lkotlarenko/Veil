@@ -26,7 +26,7 @@ export default function start(host) {
       other.element.hidden = true;
       const sizes = h('div', { class: 'stack fill', hidden: true }, choiceField({ label: 'Largest size of each file', options: SIZES, value: size, onChange: value => { size = value; other.element.hidden = !!value; changed(); } }), other.element);
       return {
-        element: h('div', { class: 'stack fill' }, presetCards({ label: 'How small?', presets: PRESETS, value: preset, onChange: id => { preset = id; sizes.hidden = id !== 'target'; changed(); } }), sizes),
+        element: h('div', { class: 'stack fill' }, presetCards({ label: 'How small?', presets: PRESETS, value: preset, onChange: id => { preset = id; sizes.hidden = id !== 'target'; changed(); } }), sizes, h('p', { class: 'soft small' }, 'Pictures that move still move afterwards.')),
         read: () => {
           if (preset !== 'target') return { preset };
           const target = Number(size || other.input.value);

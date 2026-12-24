@@ -94,6 +94,6 @@ export function fileTool(host, { kinds, inside, action, reason, options, estimat
       if (running && !work.dataset.job) follow(running);
       else update();
     },
-    receive: given => { if (work.dataset.job) return; files.set(given.filter(file => kinds.includes(file.kind))); host.focusElement(start.disabled ? /** @type {HTMLElement} */ (chosen.element.querySelector('button')) : start); },
+    receive: given => { if (work.dataset.job) return; files.set(given.filter(file => kinds.includes(file.kind))); host.focusElement(start.disabled ? /** @type {HTMLElement} */ (chosen.element.querySelector('button') || files.element.querySelector('button')) : start); },
   };
 }
