@@ -5,7 +5,6 @@
 import { h } from '../kit/dom.js';
 import { choiceField, switchField } from '../kit/form.js';
 import { prefs, setPrefs, TEXT_SIZES } from '../kit/prefs.js';
-import { barSection } from './settings-bar.js';
 import { section } from './settings-parts.js';
 import { themeStudio } from './themes.js';
 
@@ -29,12 +28,8 @@ function pictures() {
     h('p', { class: 'soft small' }, 'These choices apply only to this device.'));
 }
 
-/** @param {() => import('./settings-addons.js').AddonList} list @param {(list: import('./settings-addons.js').AddonList) => void} use */
-export function appearancePart(list, use) {
+/** The cards about how Veil looks. ``shape`` holds on all devices, the others on this one. @param {HTMLElement} shape */
+export function lookCards(shape) {
   const themes = themeStudio();
-  const bar = barSection(list, use);
-  return {
-    element: h('div', { class: 'settings-part' }, themes.element, bar.element, comfort(), pictures()), stop: themes.stop, show: bar.draw,
-    open: () => { bar.element.scrollIntoView({ block: 'start' }); /** @type {HTMLElement | null} */ (bar.element.querySelector('button'))?.focus({ preventScroll: true }); },
-  };
+  return { elements: [themes.element, comfort(), shape, pictures()], stop: themes.stop };
 }

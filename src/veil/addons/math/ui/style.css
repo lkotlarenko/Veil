@@ -11,8 +11,6 @@
   .mt-fields > .field, .mt-tool > .field { max-width: none; }
   .mt-boxes { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: var(--space-3) var(--space-2); }
   .mt-arrow { display: grid; place-items: center; height: var(--tap); color: var(--text-soft); }
-  .mt-boxes > .field { align-self: start; }
-  .mt-boxes > .mt-arrow { align-self: start; margin-top: calc(var(--space-5) + var(--space-1)); }
   .mt-boxes .input { font-size: var(--text-large); font-variant-numeric: tabular-nums; }
   .mt-boxes .input:placeholder-shown { border-style: dashed; border-color: var(--accent); }
 
@@ -37,9 +35,8 @@
   .mt-title > .field { flex: 1 1 0; }
   .mt-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: var(--space-3); }
 
-  .mt-value-unit { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3); }
+  .mt-value-unit { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
   .mt-value-unit > .field { flex: 1 1 12rem; width: auto; }
-  .mt-value-unit > .button { margin-top: calc(var(--space-5) + var(--space-1)); }
   .mt-units { display: grid; }
   .mt-units > li, .mt-order > li { display: flex; align-items: center; gap: var(--space-2); border-bottom: var(--hairline) solid var(--line); }
   .mt-unit, .mt-past { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-4); min-width: 0; min-height: var(--tap); padding: var(--space-2); border: 0; border-radius: var(--radius-1); background: transparent; color: var(--text); text-align: start; font-variant-numeric: tabular-nums; }

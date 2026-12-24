@@ -59,12 +59,12 @@ CHECK_STRUCTURE = """() => {
 }"""
 
 SCREENS = [
-    "", "settings/program", "settings/addons", "settings/appearance", "settings/home", "settings/gamepad", "settings/services", "settings/backup", "settings/security",
+    "", "settings", "settings/general", "settings/navigation", "settings/addons", "settings/services", "settings/backup", "settings/gamepad", "settings/security", "settings/advanced",
     "settings/studio", "settings/studio/build", "settings/studio/look",
     "gallery", "gallery/albums", "gallery/saved", "booru", "drop", "text",
     "folio", "folio/discover", "folio/history", "folio/marks", "cards", "cards/browse", "cards/stats", "cards/add", "cards/study/1",
     "kana", "kana/chart", "kana/words", "kana/learn/h-a", "kana/practise/read", "math", "math/calculator", "math/three", "math/percent", "math/statistics", "math/units",
-    "compressor", "converter", "editor", "downloader", "x-hello", "nowhere",
+    "notes", "scan", "pdf", "fetch", "compressor", "converter", "editor", "downloader", "x-hello", "nowhere",
 ]  # fmt: skip
 DESKTOP, FULL, WINDOW = [{"viewport": {"width": w, "height": h}} for w, h in ((1366, 768), (1920, 1080), (1024, 768))]  # fmt: skip
 PHONE, SMALL = [{"viewport": {"width": w, "height": 740}, "has_touch": True, "is_mobile": True} for w in (390, 320)]  # fmt: skip
@@ -120,12 +120,15 @@ def test_every_screen_fits(open_page: OpenPage, lived_in: Application, name: str
     for screen in SCREENS:
         page.evaluate("place => { location.hash = `#/${place}`; }", screen)
         page.wait_for_timeout(120)
-        page.wait_for_function("() => !document.querySelector('main .spinner')")
+        page.wait_for_function("() => !document.querySelector('main .spinner')", timeout=30_000)
         page.evaluate("() => { document.querySelectorAll('main details').forEach(item => { item.open = true; }); scrollTo(0, 0); }")  # fmt: skip
         page.wait_for_timeout(80)
         if folder := os.environ.get("SHOTS"):
             page.screenshot(path=Path(folder) / f"{name}--{screen.replace('/', '-') or 'home'}.png")
-        found = [*page.evaluate(CHECK_DESIGN), *(page.evaluate(CHECK_STRUCTURE))]
+        found = [
+            *page.evaluate(CHECK_DESIGN),
+            *page.evaluate(CHECK_STRUCTURE),
+        ]
         problems += [f"{screen or 'home'}: {' '.join(text.split())}" for text in dict.fromkeys(found)]
     assert problems == [], json.dumps(problems, indent=1, ensure_ascii=False)
 

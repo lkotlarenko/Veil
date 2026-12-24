@@ -110,9 +110,8 @@ async function show() {
         leave = () => { settings?.stop(); settings = null; };
         fill(main, settings.element);
       }
-      settings?.show(path);
-      // Links from outside lead to one place, which takes the focus itself.
-      if (['updates', 'connect', 'uninstall', 'bar'].includes(path)) { settling = false; return; }
+      // An address of one place takes the focus there.
+      if (settings?.show(path)) { settling = false; return; }
     } else if (id) {
       fill(main, emptyState({ page: true, icon: 'compass', title: 'There is nothing at this address', text: 'Perhaps the addon that belongs here was switched off. You can switch it on again in the settings.', action: { label: 'Go to the homepage', run: () => { location.hash = '#/'; } } }));
     } else if (isNew) await showHome();
@@ -237,7 +236,7 @@ function switchTab(step) {
 }
 
 function back() {
-  if (current === 'settings') location.hash = route().path.startsWith('studio') ? '#/settings/program' : '#/';
+  if (current === 'settings') location.hash = settings?.up() || '#/';
   else if (route().path) location.hash = `#/${current}`;
   else if (current) location.hash = '#/';
 }

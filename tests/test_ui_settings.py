@@ -79,10 +79,9 @@ def test_every_open_page_follows_to_another_port(
     other = open_page("#/gallery", **size)
     browser.cookie = own
     expect(other.locator(".tile img.ready").first).to_be_visible()
-    page = open_page("#/settings/appearance", expect="400", **size)
+    page = open_page("#/settings/general", expect="400", **size)
     page.get_by_role("button", name="Dark", exact=True).click()
-    page.get_by_role("link", name="Program").click()
-    page.get_by_text("Advanced").click()
+    page.evaluate("location.hash = '#/settings/advanced'")
     page.get_by_label("Port").fill("6666")
     page.get_by_role("button", name="Change port").click()
     page.get_by_role("button", name="Move").click()
@@ -93,7 +92,7 @@ def test_every_open_page_follows_to_another_port(
     page.get_by_role("button", name="Move").click()
     here = re.compile(rf"^http://127\.0\.0\.1:{new}/#/")
     expect(page).to_have_url(here)
-    expect(page.get_by_role("heading", name="Settings")).to_be_visible()
+    expect(page.get_by_role("heading", name="Address of Veil")).to_be_visible()
     expect(page.locator("html")).to_have_attribute("data-theme", "dark")
     expect(other).to_have_url(re.compile(rf":{new}/#/gallery"))
     expect(other.locator(".tile img.ready").first).to_be_visible()
@@ -102,8 +101,7 @@ def test_every_open_page_follows_to_another_port(
 
 def test_a_taken_port_is_explained_and_a_free_one_is_named(open_page: OpenPage, filled: Application) -> None:
     wanted = free_port()
-    page = open_page("#/settings", expect="409")
-    page.get_by_text("Advanced").click()
+    page = open_page("#/settings/advanced", expect="409")
     page.get_by_label("Port").fill(str(wanted))
     with socket.create_server(("127.0.0.1", wanted)):
         page.get_by_role("button", name="Change port").click()
@@ -142,13 +140,114 @@ def test_the_settings_work_with_a_gamepad_alone(chromium: Any, filled: Applicati
         pad.press("A")
         expect(page.get_by_role("switch", name="Cards")).not_to_be_checked()
         wait_for(lambda: "cards" not in filled.addons.addons)
-        pad.walk_to("Program")
-        pad.press("A")
-        pad.walk_to("Advanced")
-        pad.press("A")
+        # The list at the side stays in view, so one step to the left is enough.
+        pad.go_to("What is in Advanced", ways=("LEFT", "DOWN"))
+        pad.press("LEFT", "A")
         pad.walk_to("Port")
         expect(page.get_by_label("Port")).to_be_focused()
         pad.press("B")
         expect(page.get_by_role("heading", name="What would you like to do?")).to_be_visible()
     finally:
         context.close()
+
+
+READ_MAP = "import('/shell/settings-map.js').then(map => map.SECTIONS.map(part => ({ id: part.id, name: part.name, cards: part.cards.map(card => ({ slug: map.slug(card.title), title: card.title, options: (card.options || []).map(map.slug) })) })))"
+# Every card on the page, and every name that something in it has.
+READ_PAGE = """() => import('/shell/settings-map.js').then(({ slug }) => [...document.querySelectorAll('.settings-place [data-card]')].map(card => ({ slug: card.dataset.card,
+  names: [...card.querySelectorAll('.label, .switch .text > span:first-child, .slider-head > .grow, label, button, a, summary')].map(item => slug(item.textContent)) })))"""
+# They only appear while somebody does something, or in some copies of Veil.
+SOMETIMES = {"show-the-icon-next-to-the-clock"}
+
+
+def test_the_map_of_the_settings_is_true(open_page: OpenPage, filled: Application) -> None:
+    """The search leads to places. All of them exist, and no card is missing in it."""
+    page = open_page("#/settings/general")
+    known = page.evaluate(READ_MAP)
+    for part in known:
+        page.evaluate("id => { location.hash = `#/settings/${id}`; }", part["id"])
+        wanted = {card["slug"]: set(card["options"]) - SOMETIMES for card in part["cards"]}
+
+        def shown(wanted: dict[str, set[str]] = wanted) -> bool:
+            found = {card["slug"]: set(card["names"]) for card in page.evaluate(READ_PAGE)}
+            return found.keys() == wanted.keys() and all(wanted[slug] <= found[slug] for slug in wanted)
+
+        try:
+            wait_for(shown)
+        except AssertionError:
+            raise AssertionError(f"{part['id']}: {wanted} is not {page.evaluate(READ_PAGE)}") from None
+
+
+@pytest.mark.parametrize("size", [{}, PHONE], ids=["desktop", "phone"])
+def test_a_setting_is_found_by_its_name(open_page: OpenPage, size: dict[str, Any]) -> None:
+    page = open_page("#/settings", **size)
+    search = page.get_by_role("searchbox", name="Search the settings")
+    parts = page.get_by_role("navigation", name="Parts of the settings")
+    for text, title, control in (
+        ("font", "Size of text and buttons", None), ("sync", None, None), ("wifi", "Devices", None), ("contrast", "Contrast", ("button", "Like this device")),
+        ("dead zone", "Sticks", None), ("rest area", "Rest area", ("slider", "Rest area")), ("uninstall", "Remove Veil", None), ("time of day", None, None),
+        ("Kana", "Kana", ("switch", "Kana")),
+    ):  # fmt: skip
+        search.fill(text)
+        if title is None:
+            expect(parts.get_by_text("Nothing has this name.")).to_be_visible()
+            continue
+        if text == "font":  # Another word for a card also finds it.
+            expect(parts.get_by_role("link", name="Easier to see and use")).to_be_visible()
+            continue
+        assert page.evaluate(CHECK_DESIGN) == []
+        parts.get_by_role("link", name=title).first.click()
+        if control:
+            expect(page.get_by_role(control[0], name=control[1]).and_(page.locator(":focus"))).to_be_visible()
+        else:
+            expect(page.locator(".settings-place .card:focus h2")).to_have_text(title)
+        page.evaluate("location.hash = '#/settings'")
+        expect(search).to_be_visible()
+
+
+def test_a_phone_shows_parts_first_and_goes_back(open_page: OpenPage) -> None:
+    page = open_page("#/settings", **PHONE)
+    parts = page.get_by_role("navigation", name="Parts of the settings")
+    expect(parts.get_by_role("link")).to_have_count(
+        page.evaluate("import('/shell/settings-map.js').then(map => map.SECTIONS.length)")
+    )
+    expect(page.locator(".settings-place")).to_be_empty()
+    parts.get_by_role("link", name="Privacy & Security").click()
+    expect(page.get_by_role("heading", name="Privacy & Security")).to_be_visible()
+    expect(parts).to_be_hidden()
+    page.keyboard.press("Escape")
+    expect(parts).to_be_visible()
+    parts.get_by_role("link", name="Backup & Restore").click()
+    page.get_by_role("link", name="All settings").click()
+    expect(parts).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("heading", name="What would you like to do?")).to_be_visible()
+    # A window that grows gets the list at the side, and stays where it was.
+    page.evaluate("location.hash = '#/settings/gamepad'")
+    page.set_viewport_size({"width": 1200, "height": 800})
+    expect(parts).to_be_visible()
+    expect(parts.locator("[aria-current=page]")).to_contain_text("Gamepad & Input")
+
+
+@pytest.mark.parametrize(("old", "part"), [
+    ("program", "General & Appearance"), ("appearance", "General & Appearance"), ("home", "Navigation & Home"), ("bar", "Navigation & Home"),
+    ("updates", "General & Appearance"), ("nothing-like-this", "General & Appearance"), ("backup/nothing", "Backup & Restore"),
+])  # fmt: skip
+def test_old_addresses_still_lead_to_their_place(open_page: OpenPage, old: str, part: str) -> None:
+    page = open_page(f"#/settings/{old}")
+    expect(page.locator(".settings-rail [aria-current=page]")).to_contain_text(part)
+    if old == "bar":
+        expect(page.locator(".card:focus h2")).to_have_text("Navigation bar")
+
+
+def test_the_parts_open_and_close_with_a_gamepad(open_page: OpenPage) -> None:
+    page = open_page("#/settings", viewport={"width": 1280, "height": 800})
+    page.context.add_init_script(FAKE_PAD)
+    page.reload()
+    expect(page.get_by_role("heading", name="Theme", exact=True)).to_be_visible()
+    pad = Pad(page)
+    pad.press("DOWN")
+    pad.walk_to("What is in Gamepad & Input")
+    pad.press("A")
+    pad.walk_to("Sticks")
+    pad.press("A")
+    expect(page.locator(".settings-place .card:focus h2")).to_have_text("Sticks")

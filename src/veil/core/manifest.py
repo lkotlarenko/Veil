@@ -22,7 +22,7 @@ from veil.core.media_types import FILE_KINDS, kind_of
 from veil.core.settings import Setting
 
 SDK_VERSION = 1
-SDK = "1.3"  # What addons read as ``host.sdk``. The second number grows with each addition.
+SDK = "1.4"  # What addons read as ``host.sdk``. The second number grows with each addition.
 FILE = "veil-addon.json"
 MAX_MANIFEST = 64 * 1024
 MAX_SETTINGS = 30
@@ -52,7 +52,7 @@ _PART = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,99}")
 _FIELDS = {
     "sdk_version", "id", "name", "version", "author", "license", "homepage", "description", "category", "icon",
     "entry_frontend", "entry_backend", "permissions", "accepts", "settings_schema", "widgets",
-    "migrations", "gamepad_actions",
+    "migrations", "gamepad_actions", "short_name",
 }  # fmt: skip
 # The rights of addons by other people. The second line came with version 1.3 of the kit.
 _PERMISSIONS = {"network", "storage", "input_files", "study_cards"} | {
@@ -158,6 +158,7 @@ class Manifest:
     icon: str
     homepage: str = ""
     category: str = "browse"
+    short_name: str = ""  # Where there is little room, such as in the navigation of a phone.
     entry_frontend: str = "ui/index.js"
     entry_backend: str = ""
     capabilities: Capabilities = Capabilities()
@@ -418,7 +419,7 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
     return Manifest(
         id=addon_id, name=_text(item, "name", 40), version=version, author=_text(item, "author", 80),
         license=_text(item, "license", 60), description=_text(item, "description", 200), icon=icon,
-        homepage=homepage, category=category, entry_frontend=frontend, entry_backend=backend,
+        homepage=homepage, category=category, short_name=_text(item, "short_name", 14, needed=False), entry_frontend=frontend, entry_backend=backend,
         capabilities=capabilities, accepts=accepts, accepts_links=links, settings=settings,
         widgets=_widgets(item.get("widgets", [])),
         migrations=_migrations(item.get("migrations", []), capabilities.database),

@@ -48,7 +48,7 @@
   .studio-preview pre { max-height: 24rem; }
 
   .studio-tokens { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: var(--space-1); }
-  .studio-token { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--tap); padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-1); background: transparent; color: var(--text); text-align: start; }
+  .studio-token { display: flex; align-items: center; gap: var(--space-3); width: 100%; height: 100%; min-height: var(--tap); padding: var(--space-1) var(--space-2); border: 0; border-radius: var(--radius-1); background: transparent; color: var(--text); text-align: start; }
   .studio-token:hover { background: var(--surface-hover); }
   .studio-size { flex: none; }
   .studio-size.space { width: var(--size); height: var(--space-4); background: var(--accent); }

@@ -40,10 +40,10 @@ def install_file(page: Any, file: Path) -> None:
 
 
 def test_the_way_to_the_studio_and_back(open_page: OpenPage) -> None:
-    page = open_page("#/settings/program")
+    page = open_page("#/settings/advanced")
     loaded: list[str] = []
     page.on("request", lambda request: loaded.append(request.url) if "/studio/" in request.url else None)
-    page.locator("summary", has_text="Advanced").click()
+    expect(page.get_by_role("link", name="Build an addon")).to_be_visible()
     assert not loaded  # Nothing of it costs anything before.
     page.get_by_role("link", name="Build an addon").click()
     expect(page.get_by_role("heading", name="Build an addon")).to_be_visible()
@@ -57,8 +57,8 @@ def test_the_way_to_the_studio_and_back(open_page: OpenPage) -> None:
     assert page.locator(".studio-lines path.on").count() == 3
     page.get_by_role("link", name="Plan yours").click()
     page.keyboard.press("Escape")
-    expect(page.locator("summary", has_text="Advanced")).to_be_visible()
-    assert page.evaluate("location.hash") == "#/settings/program"
+    expect(page.get_by_role("heading", name="Your own tool")).to_be_visible()
+    assert page.evaluate("location.hash") == "#/settings/advanced"
 
 
 def test_from_a_plan_to_an_addon_that_works(open_page: OpenPage, veil: Application, tmp_path: Path) -> None:
@@ -229,7 +229,7 @@ def test_the_studio_works_with_a_gamepad(open_page: OpenPage) -> None:
     pad.press("A")
     expect(page.get_by_label("Your name")).to_be_visible()
     pad.press("B")
-    wait_for(lambda: page.evaluate("location.hash") == "#/settings/program")
+    wait_for(lambda: page.evaluate("location.hash") == "#/settings/advanced")
 
 
 def test_a_late_answer_never_replaces_a_newer_one(open_page: OpenPage) -> None:

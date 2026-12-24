@@ -7,7 +7,7 @@
   html { background: var(--surface); scroll-padding: var(--space-6) 0 calc(var(--bar) + var(--space-6)); -webkit-text-size-adjust: 100%; }
   body { margin: 0; color: var(--text); font: var(--text-body)/1.5 var(--font); -webkit-tap-highlight-color: transparent; }
   h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
-  h1 { font-size: var(--text-display); font-weight: var(--weight-strong); letter-spacing: -0.02em; line-height: 1.15; text-wrap: balance; }
+  h1 { min-height: var(--tap); align-content: center; font-size: var(--text-display); font-weight: var(--weight-strong); letter-spacing: -0.02em; line-height: 1.15; text-wrap: balance; }
   h2 { font-size: var(--text-large); font-weight: var(--weight-strong); line-height: 1.3; }
   h3 { font-size: var(--text-body); font-weight: var(--weight-strong); }
   ul, ol { list-style: none; }
@@ -58,6 +58,7 @@
   :is(h1, h2, h3).row { flex-wrap: nowrap; }
   :is(h1, h2, h3).row > .icon { flex: none; }
   .row-apart { justify-content: space-between; width: 100%; }
+  .row-apart:has(> .stack > h1) { align-items: flex-start; } /* Buttons stand next to the title, not next to the text below it. */
   .grow { flex: 1 1 0; min-width: 0; }
   .soft { color: var(--text-soft); }
   .small { font-size: var(--text-small); }
@@ -73,6 +74,7 @@
     border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-1);
     background: var(--surface-raised); color: var(--text);
   }
+  .input:placeholder-shown { text-overflow: ellipsis; }
   .input::placeholder { color: var(--text-soft); opacity: 1; }
   textarea.input { min-height: calc(var(--tap) * 2.5); resize: vertical; }
   .search { position: relative; display: block; }
@@ -86,7 +88,7 @@
   .stack-none { gap: 0; }
   .folder:hover { background: var(--surface-hover); }
   .choice { display: flex; flex-wrap: wrap; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-1); background: var(--surface-sunken); width: fit-content; max-width: 100%; }
-  .choice > button, .choice > a { min-height: var(--tap); min-width: var(--tap); padding: var(--space-1) var(--space-4); border: var(--hairline) solid transparent; border-radius: var(--radius-1); background: transparent; color: var(--text-soft); font-weight: var(--weight-medium); text-align: start; }
+  .choice > button, .choice > a { flex: 1 1 auto; justify-content: center; min-height: var(--tap); min-width: var(--tap); padding: var(--space-1) var(--space-4); border: var(--hairline) solid transparent; border-radius: var(--radius-1); background: transparent; color: var(--text-soft); font-weight: var(--weight-medium); text-align: center; }
   .choice > a { display: inline-flex; align-items: center; text-decoration: none; }
   .choice > :is(button, a):hover { color: var(--text); }
   .choice > [aria-pressed="true"], .choice > [aria-current="page"] { background: var(--surface-raised); border-color: var(--line-strong); color: var(--text); }
@@ -130,7 +132,9 @@
   .list > li + li { border-top: var(--hairline) solid var(--line); }
   .list { width: 100%; }
   .order > li[draggable="true"] { cursor: grab; }
-  .order-buttons { flex: none; gap: 0; }
+  .order > li { flex-wrap: wrap; }
+  .order > li > .grow { flex-basis: 8rem; }
+  .order-buttons { flex: none; gap: 0; margin-inline-start: auto; }
   .order .cut { white-space: normal; overflow-wrap: anywhere; }
   .drop-here { outline: var(--focus-width) solid var(--accent); outline-offset: calc(-1 * var(--focus-width)); border-radius: var(--radius-1); }
 
@@ -208,7 +212,7 @@
   .tile img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--calm); }
   .tile img.ready { opacity: 1; }
   .tile .name { position: absolute; inset: auto 0 0; padding: var(--space-1) var(--space-2); font-size: var(--text-small); text-align: start; }
-  .tile .kind { position: absolute; inset: 0; margin: auto; }
+  .tile .kind { position: absolute; inset: 0; display: grid; place-items: center; }
   .tile.loaded .name, .tile.loaded .kind { display: none; }
   .tile .badges { position: absolute; inset: var(--space-1) var(--space-1) auto auto; display: flex; gap: var(--space-1); }
   .tile .badge { display: grid; place-items: center; width: var(--space-5); height: var(--space-5); border-radius: var(--radius-round); background: var(--stage-panel); color: var(--stage-text); }

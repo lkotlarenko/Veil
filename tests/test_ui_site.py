@@ -241,7 +241,7 @@ def test_the_bar_can_be_arranged_in_the_demo(visit: Open) -> None:
 
 
 def test_own_themes_can_be_made_and_stay(visit: Open) -> None:
-    page = visit("#/settings/appearance")
+    page = visit("#/settings/general")
     page.get_by_role("button", name="Make your own theme").click()
     page.get_by_role("textbox", name="Name").fill("Mine")
     page.get_by_role("button", name="Save", exact=True).or_(page.get_by_role("button", name="Save theme")).first.click()  # fmt: skip
@@ -298,7 +298,7 @@ def test_an_unknown_address_has_a_way_back(visit: Open) -> None:
     expect(page.locator(".addon-card").first).to_be_visible()
 
 
-@pytest.mark.parametrize("place", ["", "#/cards", "#/math", "#/kana", "#/settings/security", "#/settings/home", "#/settings/gamepad", "#/settings/studio", "#/settings/studio/look", "download/"])  # fmt: skip
+@pytest.mark.parametrize("place", ["", "#/cards", "#/math", "#/kana", "#/settings/security", "#/settings/navigation", "#/settings/gamepad", "#/settings/studio", "#/settings/studio/look", "download/"])  # fmt: skip
 @pytest.mark.parametrize("theme", ["light", "dark"])
 @pytest.mark.parametrize("width", [320, 390, 1024, 1366, 1920])
 def test_every_page_fits_and_can_be_read(visit: Open, place: str, theme: str, width: int) -> None:
@@ -352,7 +352,7 @@ def test_a_scan_works_in_the_demo(visit: Open) -> None:
 
 
 def test_the_homepage_of_the_demo_is_arranged_too(visit: Open) -> None:
-    page = visit("#/settings/home")
+    page = visit("#/settings/navigation")
     page.get_by_role("switch", name="Cards that are due").click()
     page.get_by_role("group", name="Greeting").get_by_role("button", name="Time of day").click()
     page.get_by_role("group", name="Tools").get_by_role("button", name="Small cards").click()

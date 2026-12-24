@@ -1,7 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
-// The navigation: at the side of large windows, at the bottom of small ones. At the bottom it shows as many tools as
-// fit with whole names. "More" leads to all others.
+// The navigation: at the side of large windows, at the bottom of small ones. Every name has one line, so that all icons
+// stand in one row. At the bottom, all places have the same width. "More" leads to the tools that do not fit.
 
 import { openDialog } from '../kit/dialog.js';
 import { fill, h, icon } from '../kit/dom.js';
@@ -13,7 +13,8 @@ import { signOf } from './sign.js';
 /** @typedef {{ mode: 'fixed' | 'smart', order: string[], hidden: string[], pinned: string[] }} BarChoices */
 
 export const ARRANGE = '#/settings/bar';
-const AIR = 4; // Pixels that every tool gets in addition to its name.
+const PLACE = 4.6; // How wide a place at the bottom is, measured in letters. Most names fit.
+const LEAST = 3;
 
 /** The addons in the bar, in order. @param {AddonList} list */
 export function inBar({ addons, bar }) {
@@ -21,8 +22,8 @@ export function inBar({ addons, bar }) {
   return addons.filter(addon => addon.has_page && !bar.hidden.includes(addon.id)).sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
 }
 
-/** @param {string} id @param {string} name @param {string} iconName @param {string} [extra] */
-const link = (id, name, iconName, extra = '') => h('a', { class: `nav-item ${extra}`, href: `#/${id}`, data: { place: id } }, icon(iconName), h('span', {}, name));
+/** @param {string} id @param {string} name @param {string} iconName @param {{ extra?: string, short?: string }} [more] */
+const link = (id, name, iconName, { extra = '', short = name } = {}) => h('a', { class: `nav-item ${extra}`, href: `#/${id}`, 'aria-label': short === name ? null : name, data: { place: id, name } }, icon(iconName), h('span', { class: 'cut' }, short));
 
 /** @param {{ list: () => AddonList, current: () => string }} shell */
 export function createBar({ list, current }) {
@@ -30,13 +31,13 @@ export function createBar({ list, current }) {
   const home = link('', 'Home', 'house');
   const tools = h('div', { class: 'rail-tools' });
   const jobs = jobsButton();
-  const more = h('button', { type: 'button', class: 'nav-item phone', on: { click: () => openMore() } }, icon('ellipsis'), h('span', {}, 'More'));
-  const settings = link('settings', 'Settings', 'settings', 'desktop');
+  const more = h('button', { type: 'button', class: 'nav-item phone', on: { click: () => openMore() } }, icon('ellipsis'), h('span', { class: 'cut' }, 'More'));
+  const settings = link('settings', 'Settings', 'settings', { extra: 'desktop' });
   const small = (/** @type {string} */ label, /** @type {string} */ sign, /** @type {() => void} */ run) => h('button', { type: 'button', class: 'button quiet icon-only', 'aria-label': label, title: label, on: { click: run } }, icon(sign));
   const { demo } = list();
   const names = small('Show or hide names', 'panel-left', () => setPrefs({ wideRail: !prefs.wideRail }));
   const element = h('nav', { class: 'rail', 'aria-label': 'Main', data: { region: 'nav' } }, home, tools,
-    h('div', { class: 'rail-end' }, demo && h('a', { class: 'nav-item desktop', href: demo.href }, icon('download'), h('span', {}, 'Download')), jobs, more, settings,
+    h('div', { class: 'rail-end' }, demo && h('a', { class: 'nav-item desktop', href: demo.href }, icon('download'), h('span', { class: 'cut' }, 'Download')), jobs, more, settings,
       h('div', { class: 'rail-row desktop' }, names, small('Arrange the bar', 'sliders-horizontal', () => { location.hash = ARRANGE; }))));
 
   const mark = () => {
@@ -53,18 +54,19 @@ export function createBar({ list, current }) {
     const links = /** @type {HTMLElement[]} */ ([...tools.children]);
     links.forEach(item => { item.hidden = false; });
     if (bottom.matches) {
-      element.classList.add('measuring');
-      const need = (/** @type {HTMLElement} */ item) => (item.hidden ? 0 : item.getBoundingClientRect().width + AIR);
       const { paddingLeft, paddingRight } = getComputedStyle(element);
-      let left = element.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - need(home) - need(jobs) - need(more);
-      const widths = links.map(need);
-      element.classList.remove('measuring');
-      let full = false;
-      links.forEach((item, at) => { left -= widths[at]; full ||= left < 0; item.hidden = full; });
+      const room = element.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+      const letter = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      const places = Math.max(LEAST, Math.floor(room / (PLACE * letter))) - [home, jobs, more].filter(item => !item.hidden).length;
+      links.forEach((item, at) => { item.hidden = at >= places; });
     }
-    // Without names next to the icons, the pointer shows them.
+    // The pointer shows names that are not there, or not whole.
     const quiet = document.documentElement.dataset.rail === 'icons';
-    for (const item of /** @type {NodeListOf<HTMLElement>} */ (element.querySelectorAll('.nav-item'))) item.title = quiet ? item.textContent || '' : '';
+    for (const item of /** @type {NodeListOf<HTMLElement>} */ (element.querySelectorAll('.nav-item'))) {
+      const label = item.querySelector('span');
+      const whole = item.dataset.name || label?.textContent || '';
+      item.title = quiet || label?.textContent !== whole || label.scrollWidth > label.clientWidth ? whole : '';
+    }
     mark();
   };
   let frame = 0;
@@ -89,7 +91,7 @@ export function createBar({ list, current }) {
 
   const update = () => {
     const focused = tools.contains(document.activeElement) ? /** @type {HTMLElement} */ (document.activeElement).dataset.place : undefined;
-    fill(tools, inBar(list()).map(addon => { const item = link(addon.id, addon.name, addon.icon); item.append(signOf(addon)); return item; }));
+    fill(tools, inBar(list()).map(addon => { const item = link(addon.id, addon.name, addon.icon, { short: addon.short_name }); item.append(signOf(addon)); return item; }));
     fit();
     if (focused) /** @type {HTMLElement} */ (tools.querySelector(`[data-place="${focused}"]`) || home).focus();
   };

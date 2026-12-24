@@ -80,7 +80,8 @@ export function updatesSection() {
   const follow = async id => {
     const card = jobCard(jobs.get(id) || (await api(`/api/jobs/${id}`)).job, now => {
       if (now.state !== 'succeeded') return jobProblem(now, { label: 'Try again', run: () => { void attempt(install); } });
-      queueMicrotask(() => { void attempt(load); });
+      // The button that had the focus is gone. The next step gets it.
+      queueMicrotask(() => { void attempt(async () => { await load(); if (document.activeElement === document.body) area.querySelector('button')?.focus(); }); });
       return [h('p', { class: 'row' }, icon('circle-check'), 'Ready.')];
     });
     fill(area, card.element);
@@ -129,14 +130,16 @@ export function updatesSection() {
   return { element: area, load };
 }
 
+/** @param {Update} update */
+export const whyNotRemoved = update => (update.installed ? 'Veil can only be removed at the computer where it is installed. Open this page there.'
+  : 'This copy of Veil was not installed with an installer. Quit it and delete its folder.');
+
 /** Ask what happens to the data, and remove Veil. */
 export async function openUninstall() {
   /** @type {Update} */
   const update = await api('/api/update');
   if (!update.can_remove) {
-    openDialog({ title: 'Uninstall Veil', content: [h('p', {}, update.installed
-      ? 'Veil can only be removed at the computer where it is installed. Open this page there.'
-      : 'This copy of Veil was not installed with an installer. Quit it and delete its folder.')] });
+    openDialog({ title: 'Uninstall Veil', content: [h('p', {}, whyNotRemoved(update))] });
     return;
   }
   /** @param {boolean} deleteData */

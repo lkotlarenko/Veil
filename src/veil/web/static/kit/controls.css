@@ -32,7 +32,7 @@
   :is(input[type="checkbox"], input[type="radio"]):not([role="switch"])::before, :is(input[type="checkbox"], input[type="radio"]):not([role="switch"])::after { content: ""; position: absolute; inset: 0; margin: auto; }
   :is(input[type="checkbox"], input[type="radio"]):not([role="switch"])::before { width: var(--space-5); height: var(--space-5); border: calc(2 * var(--hairline)) solid var(--line-strong); border-radius: var(--space-1); background: var(--surface-raised); }
   input[type="checkbox"]:not([role="switch"])::after { width: 0.4rem; height: 0.8rem; border: solid transparent; border-width: 0 0.15rem 0.15rem 0; transform: translateY(-0.1rem) rotate(45deg); }
-  input[type="radio"]:not([role="switch"])::before { border-radius: var(--radius-round); }
+  input[type="radio"]:not([role="switch"]), input[type="radio"]:not([role="switch"])::before { border-radius: var(--radius-round); }
   input[type="radio"]:not([role="switch"])::after { width: 0.625rem; height: 0.625rem; border-radius: var(--radius-round); }
   :is(input[type="checkbox"], input[type="radio"]):not([role="switch"]):hover:not(:disabled)::before { border-color: var(--accent); }
   :is(input[type="checkbox"], input[type="radio"]):not([role="switch"]):is(:checked, :indeterminate)::before { border-color: var(--accent); background: var(--accent); }
@@ -61,6 +61,7 @@
   input[type="color"] { width: var(--space-7); height: var(--tap); padding: var(--space-1); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-1); background: var(--surface-raised); cursor: pointer; }
   ::-webkit-color-swatch-wrapper { padding: 0; }
   ::-webkit-color-swatch { border: 0; border-radius: var(--space-1); }
+  input[type="file"] { min-width: 0; max-width: 100%; min-height: var(--tap); }
   ::file-selector-button { min-height: var(--tap); margin-inline-end: var(--space-3); padding: var(--space-1) var(--space-4); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-1); background: var(--surface-raised); color: var(--text); font: inherit; font-weight: var(--weight-medium); cursor: pointer; }
   ::file-selector-button:hover { background: var(--surface-hover); }
   select { min-height: var(--tap); padding: var(--space-2) var(--space-3); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-1); background-color: var(--surface-raised); color: var(--text); font: inherit; }
@@ -72,6 +73,10 @@
   ::-webkit-progress-bar { background: var(--surface-sunken); }
   ::-webkit-progress-value { background: var(--accent); }
   ::-moz-progress-bar { background: var(--accent); }
+  /* A label without a class, as people write it first: its text above a field, or in one line with a box to tick. */
+  label:not([class]):has(> :is(input, select, textarea)) { display: grid; justify-items: start; gap: var(--space-1); max-width: var(--reading); font-weight: var(--weight-medium); }
+  label:not([class]) > :is(input, select, textarea) { font-weight: normal; }
+  label:not([class]):has(> :is(input[type="checkbox"], input[type="radio"])) { display: flex; align-items: center; gap: var(--space-2); width: fit-content; max-width: 100%; min-height: var(--tap); font-weight: normal; }
   mark { background: var(--accent-soft); color: var(--text); }
   hr { width: 100%; margin: 0; border: 0; border-top: var(--hairline) solid var(--line); }
 }

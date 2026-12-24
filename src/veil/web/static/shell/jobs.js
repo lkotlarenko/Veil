@@ -35,7 +35,7 @@ export function openJobs() {
 
 /** The button in the navigation. It is only there if there is something to see. */
 export function jobsButton() {
-  const label = h('span', {});
+  const label = h('span', { class: 'cut' });
   const element = h('button', { type: 'button', class: 'nav-item', on: { click: openJobs } });
   const draw = () => {
     const active = [...jobs.values()].filter(job => !isFinished(job)).length;

@@ -289,7 +289,7 @@ export default function start(host) {
   const leaving = event => { if (sender.active()) event.preventDefault(); };
   addEventListener('beforeunload', leaving);
 
-  const settings = button({ label: 'Drop settings', icon: 'settings', iconOnly: true, onClick: () => { void host.openSettings().then(saved => (saved ? load() : undefined)).catch(() => {}); } });
+  const settings = button({ label: 'Drop settings', icon: 'settings', iconOnly: true, kind: 'quiet', onClick: () => { void host.openSettings().then(saved => (saved ? load() : undefined)).catch(() => {}); } });
   fill(host.root, h('div', { class: 'tool' }, h('div', { class: 'row row-apart' }, h('div', { class: 'grow stack stack-tight' }, h('h1', { tabIndex: -1 }, host.addon.name), h('p', { class: 'soft' }, host.addon.description)), settings),
     zone, sending, h('section', { class: 'stack stack-tight fill', 'aria-label': 'Room' }, h('div', { class: 'row' }, usage, badge), meter, tight, elsewhere, problem), files));
 

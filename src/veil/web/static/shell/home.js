@@ -114,7 +114,7 @@ function arranging(shell, done) {
     choiceField({ label: 'Tools', options: LAYOUTS, value: home.layout, onChange: layout => { void change({ layout }); } }),
     !shell.list().demo && switchField({ label: 'In groups', help: 'Otherwise all tools are in one list, in your own order.', checked: home.grouped, onChange: grouped => { void change({ grouped }); } }).element,
     h('p', { class: 'soft small' }, 'Move the tools with the arrows, or drag them with a mouse. Tools with a pin come first.'), tools.element,
-    h('div', {}, h('a', { class: 'button', href: '#/settings/home' }, icon('sliders-horizontal'), 'Greeting, summaries and more')));
+    h('div', {}, h('a', { class: 'button', href: '#/settings/navigation' }, icon('sliders-horizontal'), 'Greeting, summaries and more')));
   return { element, draw: tools.draw };
 }
 

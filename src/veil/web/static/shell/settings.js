@@ -3,24 +3,26 @@
 // The settings page with its parts.
 
 import { emptyState } from '../kit/dialog.js';
-import { explain, fill, h, loadStyle } from '../kit/dom.js';
+import { button, explain, fill, h, icon, loadStyle } from '../kit/dom.js';
 import { addonsPart } from './settings-addons.js';
-import { appearancePart } from './settings-appearance.js';
+import { lookCards } from './settings-appearance.js';
 import { backupPart } from './settings-backup.js';
 import { gamepadPart } from './settings-gamepad.js';
-import { homePart } from './settings-home.js';
-import { programPart } from './settings-program.js';
+import { navigationPart, shapeCard } from './settings-home.js';
+import { findSettings, MOVED, SECTIONS, slug } from './settings-map.js';
+import { advancedPart, programCards } from './settings-program.js';
 import { securityPart } from './settings-security.js';
 import { servicesPart } from './settings-services.js';
 
 /** @typedef {import('./settings-addons.js').AddonList} AddonList */
 /** @typedef {{ element: HTMLElement, open?: (place: string) => void, stop?: () => void, show?: (list: AddonList) => void }} Part */
 
-const PARTS = [['program', 'Program'], ['addons', 'Addons'], ['appearance', 'Appearance'], ['home', 'Home'], ['gamepad', 'Gamepad & Input'], ['services', 'Services'], ['backup', 'Backup'], ['security', 'Security']];
 /** A page of its own below a part. It is too much for the list, and most people never need it. */
 const STUDIO = 'studio';
-/** Places that something links to, such as the icon next to the clock. @type {Record<string, string>} */
-const PLACES = { updates: 'program', uninstall: 'program', connect: 'security', bar: 'appearance' };
+/** Places outside that ask for something to be opened, and the part that does it. @type {Record<string, string>} */
+const ORDERS = { connect: 'security', uninstall: 'advanced' };
+/** From this width on, measured in letters, the list has room at the side. */
+const WIDE = 48;
 
 /** @type {(list: AddonList) => HTMLElement} */
 const awayPart = ({ demo }) => h('div', { class: 'stack fill' }, emptyState({ icon: 'monitor', title: 'This is part of the desktop app', text: 'There you connect your phone, set a password, install updates and add tools by other people. In this demo you can change how Veil looks.',
@@ -43,35 +45,125 @@ function studioPart({ demo, version }) {
   return { element, open: path => { wanted = path.split('/')[1] || ''; void page?.open(wanted); }, stop: () => { over = true; page?.stop(); } };
 }
 
+/** The list of all parts, with a search. @param {() => AddonList} list */
+function createRail(list) {
+  const input = h('input', { class: 'input', type: 'search', placeholder: 'Search the settings', 'aria-label': 'Search the settings', autocomplete: 'off', spellcheck: false, on: { input: () => draw() } });
+  const found = h('div', { class: 'stack stack-tight fill', role: 'status' });
+  const items = SECTIONS.map(({ id, name, icon: sign, text, cards }) => {
+    const inner = h('ul', { id: `cards-${id}`, hidden: true }, cards.map(({ title }) => h('li', {}, h('a', { class: 'rail-card', href: `#/settings/${id}/${slug(title)}` }, title))));
+    const toggle = button({ label: `What is in ${name}`, icon: 'chevron-down', iconOnly: true, kind: 'quiet', onClick: () => open(!inner.hidden) });
+    const open = (/** @type {boolean} */ closed) => { inner.hidden = closed; toggle.setAttribute('aria-expanded', String(!closed)); };
+    toggle.setAttribute('aria-controls', inner.id);
+    open(true);
+    const link = h('a', { class: 'rail-part', href: `#/settings/${id}`, 'aria-label': name, 'aria-describedby': `about-${id}` }, icon(sign), h('span', { class: 'grow' }, h('span', { class: 'name' }, name), h('span', { class: 'soft small about', id: `about-${id}` }, text)));
+    return { id, open, link, element: h('li', {}, h('div', { class: 'rail-line' }, link, toggle), inner) };
+  });
+  const parts = h('ul', { class: 'rail-parts' }, items.map(item => item.element));
+  const draw = () => {
+    const query = input.value.trim();
+    parts.hidden = !!query;
+    const places = findSettings(list(), query);
+    fill(found, !query ? null : places.length ? h('ul', { class: 'rail-parts' }, places.map(place => h('li', {}, h('a', { class: 'rail-part found', href: `#/settings/${place.path}`, on: { click: () => { input.value = ''; draw(); } } }, icon(place.icon), h('span', { class: 'grow' }, h('span', { class: 'name' }, place.title), h('span', { class: 'soft small about' }, place.where))))))
+      : h('p', { class: 'soft' }, 'Nothing has this name. Try another word.'));
+  };
+  return {
+    element: h('nav', { class: 'settings-rail', 'aria-label': 'Parts of the settings', data: { region: 'parts' } }, h('div', { class: 'search' }, icon('search'), input), found, parts),
+    /** @param {string} id */
+    mark: id => { for (const item of items) { const here = item.id === id; if (here) { item.link.setAttribute('aria-current', 'page'); item.link.dataset.first = ''; } else { item.link.removeAttribute('aria-current'); delete item.link.dataset.first; } item.open(!here); } },
+  };
+}
+
+/** Bring a card, or one thing in it, into view and select it. It may still be loading. @param {HTMLElement} place @param {string[]} path */
+function reveal(place, [card, ...rest]) {
+  const look = () => {
+    const found = /** @type {HTMLElement | null} */ (place.querySelector(`[data-card="${CSS.escape(card)}"]`));
+    if (!found) return false;
+    let target = found;
+    for (const step of rest) {
+      const inside = /** @type {HTMLElement | null} */ (target.querySelector(`[data-option="${CSS.escape(step)}"]`))
+        || /** @type {HTMLElement[]} */ ([...target.querySelectorAll('.label, .switch .text > span:first-child, .slider-head > .grow, label, button, a, summary')]).find(item => slug(item.textContent || '') === step);
+      if (!inside) return false;
+      target = inside;
+    }
+    for (let item = /** @type {HTMLElement | null} */ (target); item && item !== place; item = item.parentElement) if (item instanceof HTMLDetailsElement) item.open = true;
+    const area = target === found || target.dataset.option ? target : /** @type {HTMLElement} */ (target.closest('.field, .switch, .slider') || target);
+    const control = target !== found && /** @type {HTMLElement | null} */ (area.matches('button, a, summary') ? area : area.querySelector('[aria-pressed="true"], input, select, textarea') || area.querySelector('button'));
+    if (!control) area.tabIndex = -1;
+    (control || area).focus({ preventScroll: true });
+    area.scrollIntoView({ block: target === found ? 'start' : 'center' });
+    return true;
+  };
+  if (look()) return () => {};
+  const watcher = new MutationObserver(() => { if (look()) stop(); });
+  watcher.observe(place, { childList: true, subtree: true });
+  const late = setTimeout(() => { stop(); if (rest.length) reveal(place, [card]); }, 4000);
+  const stop = () => { watcher.disconnect(); clearTimeout(late); };
+  return stop;
+}
+
 /**
  * @param {() => AddonList} list
  * @param {{ changed: (addon: import('./host.js').AddonInfo) => void, use: (list: AddonList) => void }} shell
  */
 export function settingsPage(list, shell) {
+  const homeShell = { list, use: shell.use };
+  const generalPart = () => {
+    const look = lookCards(shapeCard(homeShell));
+    return { element: h('div', { class: 'settings-part' }, look.elements, !list().demo && programCards(list().version)), stop: look.stop };
+  };
   /** @type {Record<string, () => Part>} */
   const make = {
-    program: () => programPart(list().version), addons: () => addonsPart(list(), shell),
-    appearance: () => appearancePart(list, shell.use), security: securityPart, services: servicesPart, backup: backupPart, gamepad: gamepadPart, home: () => homePart({ list, use: shell.use }),
-    [STUDIO]: () => studioPart(list()),
+    general: generalPart, navigation: () => navigationPart(homeShell), addons: () => addonsPart(list(), shell), services: servicesPart,
+    backup: backupPart, gamepad: gamepadPart, security: securityPart, advanced: advancedPart, [STUDIO]: () => studioPart(list()),
   };
   let current = '';
+  let wide = true;
+  let path = '';
+  let stopLooking = () => {};
   /** @type {Part | null} */
   let part = null;
-  const tabs = h('nav', { class: 'choice', 'aria-label': 'Parts of the settings' }, PARTS.map(([name, label]) => h('a', { href: `#/settings/${name}` }, label)));
-  const place = h('div');
-  const element = h('div', { class: 'settings' }, h('h1', { tabIndex: -1 }, 'Settings'), tabs, place);
+  const rail = createRail(list);
+  const title = h('h1', { tabIndex: -1 }, 'Settings');
+  const back = h('a', { class: 'button quiet icon-only', href: '#/settings', 'aria-label': 'All settings', title: 'All settings' }, icon('arrow-left'));
+  const place = h('div', { class: 'settings-place', data: { region: 'part' } });
+  const element = h('div', { class: 'settings' }, h('div', { class: 'row settings-head' }, back, title), h('div', { class: 'settings-body' }, rail.element, place));
 
-  /** @param {string} path */
-  const show = path => {
-    const name = PLACES[path] || (path.split('/')[0] === STUDIO ? STUDIO : path in make ? path : 'program');
+  const measure = () => { const now = element.clientWidth >= WIDE * parseFloat(getComputedStyle(document.documentElement).fontSize); const changed = now !== wide; wide = now; return changed; };
+  const size = new ResizeObserver(() => { if (element.isConnected && measure()) draw(); });
+
+  const draw = () => {
+    const [first, ...rest] = path.split('/');
+    const name = first in make ? first : wide ? 'general' : '';
+    const section = SECTIONS.find(item => item.id === (name === STUDIO ? 'advanced' : name));
+    element.toggleAttribute('data-wide', wide);
+    rail.element.hidden = !wide && !!name;
+    back.hidden = wide || !name;
+    title.textContent = wide || !section ? 'Settings' : section.name;
+    rail.mark(section?.id || '');
+    stopLooking();
     if (name !== current) {
       part?.stop?.();
       current = name;
-      part = list().demo && !['appearance', 'home', 'gamepad', STUDIO].includes(name) ? { element: awayPart(list()) } : make[name]();
-      fill(place, part.element);
-      [...tabs.children].forEach((tab, index) => { if (PARTS[index][0] === (name === STUDIO ? 'program' : name)) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current'); });
+      part = !name ? null : list().demo && !['general', 'navigation', 'gamepad', STUDIO].includes(name) ? { element: awayPart(list()) } : make[name]();
+      fill(place, part?.element);
     }
-    if (path in PLACES || name === STUDIO) part?.open?.(path);
+    if (name === STUDIO) part?.open?.(path);
+    else if (rest.length && first in make) stopLooking = reveal(place, rest);
   };
-  return { element, show, stop: () => part?.stop?.(), refresh: () => part?.show?.(list()) };
+  /**
+   * Show the place of an address. The answer says whether that place takes the focus itself.
+   * @param {string} wanted
+   */
+  const show = wanted => {
+    const order = ORDERS[wanted];
+    path = order || MOVED[wanted] || wanted;
+    measure();
+    draw();
+    size.observe(element);
+    if (order) part?.open?.(wanted);
+    return !!order || (current !== STUDIO && path.includes('/'));
+  };
+  return { element, show, stop: () => { size.disconnect(); stopLooking(); part?.stop?.(); }, refresh: () => part?.show?.(list()),
+    /** Where the way back leads from here. */
+    up: () => (current === STUDIO ? '#/settings/advanced' : !wide && current ? '#/settings' : '#/') };
 }

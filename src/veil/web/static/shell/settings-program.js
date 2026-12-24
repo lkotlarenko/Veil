@@ -1,14 +1,15 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
-// The program itself: updates, how it starts and ends, and its port.
+// The program itself: how it starts and ends, updates, its address, and how to remove it.
 
+import { programsSection } from '../components/programs.js';
 import { api } from '../kit/api.js';
 import { ask } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { switchField, textField } from '../kit/form.js';
 import { moveTo } from './moving.js';
 import { attempt, section } from './settings-parts.js';
-import { openUninstall, updatesSection } from './upkeep.js';
+import { openUninstall, updatesSection, whyNotRemoved } from './upkeep.js';
 
 const STARTUP = {
   on: 'Veil starts when you log in to this computer.',
@@ -34,22 +35,18 @@ function background() {
     }).element;
     fill(area, element, state === 'other' && h('div', {}, button({ label: 'Remove the other one', onClick: () => { void attempt(async () => show(await api('/api/startup', { enabled: false }))); } })), iconSwitch);
   };
-  const uninstall = h('div', {});
   void attempt(async () => show(await api('/api/startup')));
-  void attempt(async () => {
-    if ((await api('/api/update')).can_remove) fill(uninstall, button({ label: 'Uninstall Veil', icon: 'trash', kind: 'danger', onClick: () => { void attempt(openUninstall); } }));
-  });
   return section('This computer', 'power', area,
     h('div', { class: 'stack stack-tight' }, h('p', { class: 'soft small' }, 'Closing this page does not end Veil.'),
       button({ label: 'Quit Veil', icon: 'power', kind: 'danger', onClick: () => { void attempt(async () => {
         if (!await ask({ title: 'Quit Veil?', text: 'All devices lose the connection until Veil is opened again on the computer.', confirm: 'Quit' })) return;
         await api('/api/quit', {});
         fill(document.body, h('div', { class: 'empty' }, icon('power'), h('h1', {}, 'Veil has ended'), h('p', { class: 'soft' }, 'You can close this page.')));
-      }); } })), uninstall);
+      }); } })));
 }
 
 /** Another port, for people whose usual one is taken or blocked. */
-function advanced() {
+function address() {
   const area = h('div', { class: 'stack fill' });
   /** @param {import('./connect.js').Network} network */
   const show = network => {
@@ -68,25 +65,30 @@ function advanced() {
       h('form', { class: 'stack fill', noValidate: true, on: { submit: save } }, field.element, problem, network.can_change_port && h('div', {}, button({ label: 'Change port', type: 'submit' }))));
   };
   void attempt(async () => show(await api('/api/network')));
-  return h('details', { class: 'card' }, h('summary', {}, 'Advanced'), area,
-    h('div', { class: 'stack stack-tight' }, h('h3', {}, 'Your own tool'), h('p', { class: 'soft small' }, 'Can you write some JavaScript? Then you can make an addon of your own. The studio shows how, and gives you the first files.'), h('a', { class: 'button', href: '#/settings/studio' }, icon('hammer'), 'Build an addon')));
+  return section('Address of Veil', 'link', area);
 }
 
-/** @param {string} version */
-export function programPart(version) {
+/** The cards about the program. @param {string} version */
+export function programCards(version) {
   const updates = updatesSection();
-  const card = section('Updates', 'refresh-cw', updates.element);
   void attempt(updates.load);
-  const element = h('div', { class: 'settings-part' }, background(), card, advanced(),
+  return [background(), section('Updates', 'refresh-cw', updates.element),
     section('About', 'info', h('p', {}, `Veil ${version}`), h('p', { class: 'soft' }, 'Free software by Elly and contributors, under the AGPL-3.0. ',
-      h('a', { href: 'https://github.com/lkotlarenko/Veil', target: '_blank', rel: 'noopener noreferrer' }, 'Source code'))));
-  /** @param {string} place */
-  const open = place => {
-    if (place === 'updates') {
-      card.tabIndex = -1;
-      card.focus();
-      card.scrollIntoView({ block: 'start' });
-    } else if (place === 'uninstall') void attempt(openUninstall);
-  };
-  return { element, open };
+      h('a', { href: 'https://github.com/lkotlarenko/Veil', target: '_blank', rel: 'noopener noreferrer' }, 'Source code')))];
+}
+
+/** What most people never need. @returns {import('./settings.js').Part} */
+export function advancedPart() {
+  const programs = programsSection();
+  void attempt(programs.load);
+  const removal = h('div', { class: 'stack fill' });
+  void attempt(async () => {
+    const update = await api('/api/update');
+    fill(removal, update.can_remove ? [h('p', { class: 'soft' }, 'Veil asks first what should happen to your settings and saved items. Your folders with pictures and videos are never touched.'),
+      h('div', {}, button({ label: 'Uninstall Veil', icon: 'trash', kind: 'danger', onClick: () => { void attempt(openUninstall); } }))] : h('p', { class: 'soft' }, whyNotRemoved(update)));
+  });
+  return { element: h('div', { class: 'settings-part' }, address(), section('Helper programs', 'wrench', programs.element),
+    section('Your own tool', 'hammer', h('p', { class: 'soft' }, 'Can you write some JavaScript? Then you can make an addon of your own. The studio shows how, and gives you the first files.'), h('div', {}, h('a', { class: 'button', href: '#/settings/studio' }, icon('hammer'), 'Build an addon'))),
+    section('Remove Veil', 'trash', removal)),
+  open: place => { if (place === 'uninstall') void attempt(openUninstall); } };
 }

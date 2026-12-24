@@ -12,7 +12,7 @@ export default function start(host) {
   const links = createLinks(host, () => { void queue.load().then(() => { host.focusElement(/** @type {HTMLElement} */ (queue.element.querySelector('button:not([hidden])'))); }); });
   fill(host.root, h('div', { class: 'tool' },
     h('div', { class: 'row row-apart' }, h('div', { class: 'grow stack stack-tight' }, h('h1', { tabIndex: -1 }, host.addon.name), h('p', { class: 'soft' }, host.addon.description)),
-      button({ label: 'Settings', icon: 'settings', onClick: () => { void host.openSettings(); } })),
+      button({ label: 'Settings of Fetch', icon: 'settings', iconOnly: true, kind: 'quiet', onClick: () => { void host.openSettings(); } })),
     links.element, queue.element));
   return {
     show: () => { links.resume(); return queue.load(); },

@@ -12,8 +12,8 @@
   .tx-places { flex: 1 1 14rem; }
   .tx-skip { display: block; margin-block: var(--space-2); padding: var(--space-1) var(--space-2); border-block: var(--hairline) dashed var(--line-strong); color: var(--text-soft); font: var(--text-small) var(--font); }
 
-  .tx-bar { display: flex; align-items: center; gap: var(--space-2); }
-  .tx-bar > .button { flex: none; }
+  .tx-bar { display: flex; align-items: flex-start; gap: var(--space-2); }
+  .tx-bar > .button { flex: none; margin-top: var(--space-1); }
   .tx-tabs { position: relative; flex: 1 1 0; flex-wrap: nowrap; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; }
   .tx-tabs > button { display: flex; flex: none; align-items: center; gap: var(--space-2); padding-inline: var(--space-3); }
   .tx-pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-2); }

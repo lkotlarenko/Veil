@@ -203,7 +203,7 @@ def test_what_was_held_hears_that_the_pointer_is_gone(open_page: OpenPage) -> No
 
 
 def test_things_are_dragged_to_another_place(open_page: OpenPage, veil: Application) -> None:
-    page, pad = with_pad(open_page, "#/settings/appearance", "ol.order li")
+    page, pad = with_pad(open_page, "#/settings/general", "ol.order li")
     rows = page.locator("ol.order li")
     names = rows.locator(".grow").all_inner_texts()
     rows.first.scroll_into_view_if_needed()

@@ -409,6 +409,7 @@ class Addon:
     version: ClassVar[str] = ""
     author: ClassVar[str] = ""
     category: ClassVar[str] = "browse"
+    short_name: ClassVar[str] = ""  # For the navigation, where there is little room.
     accepts: ClassVar[Accepts | None] = None
     accepts_links: ClassVar[AcceptsLinks | None] = None
     offers_files: ClassVar[bool] = False
@@ -440,6 +441,7 @@ class Addon:
             manifest.icon,
         )
         cls.version, cls.author, cls.category = manifest.version, manifest.author, manifest.category
+        cls.short_name = manifest.short_name or manifest.name
         cls.accepts, cls.accepts_links, cls.capabilities, cls.settings_schema = (
             manifest.accepts,
             manifest.accepts_links,

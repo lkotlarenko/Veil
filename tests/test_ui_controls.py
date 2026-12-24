@@ -5,12 +5,14 @@
 from __future__ import annotations
 
 import io
+import itertools
 from typing import Any
 
 import pytest
 from PIL import Image
 
 from tests.browser import (  # type: ignore[attr-defined]
+    CHECK_DESIGN,
     FAKE_PAD,
     OpenPage,
     Pad,
@@ -202,3 +204,37 @@ def test_a_mouse_gets_a_scrollbar_of_the_theme(chromium: Any, browser: Browser, 
         wait_for(lambda: token(page, "--text-soft") in colours(page, "#scroll"))
     finally:
         other.close()
+
+
+@pytest.mark.parametrize("width", [320, 390, 683, 1280])
+@pytest.mark.parametrize("theme", ["light", "contrast-dark"])
+def test_plain_controls_stand_in_order(open_page: OpenPage, theme: str, width: int) -> None:
+    """Somebody who writes an addon begins with a label and a control in it, without any class."""
+    page = show(open_page, theme, viewport={"width": width, "height": 900})
+    problems = [
+        text for text in page.evaluate(CHECK_DESIGN) if not text.startswith("on top of each other: long")
+    ]
+    assert problems == []
+    boxes = page.evaluate("""() => Object.fromEntries([...document.querySelectorAll('main label')].map(label => {
+      const range = document.createRange(); range.selectNodeContents(label.firstChild); const text = range.getBoundingClientRect(); const control = label.lastElementChild.getBoundingClientRect(); const all = label.getBoundingClientRect();
+      return [label.firstChild.textContent.trim(), { text: [text.left, text.top, text.right, text.bottom], control: [control.left, control.top, control.right, control.bottom], all: [all.left, all.top, all.right, all.bottom] }]; }))""")
+    for name in ("Slide", "Count", "Pick", "Day", "Time", "Find", "File", "Colour"):
+        found = boxes[name]
+        assert found["text"][3] <= found["control"][1] + 1, f"the name of {name} is above it"
+        assert abs(found["text"][0] - found["control"][0]) <= 1, f"{name} begins below its name"
+        assert found["control"][2] <= width, name
+    # No two of them share a line, and none covers the next one.
+    order = [found["all"] for found in boxes.values()]
+    assert all(one[3] <= two[1] + 0.5 for one, two in itertools.pairwise(order))
+
+
+def test_round_choices_are_round(open_page: OpenPage) -> None:
+    page = show(open_page, "light")
+    for place in ("#radio", "#other"):
+        page.locator(place).focus()
+        for part in ("", "::before", "::after"):
+            round_, width, height = page.evaluate(
+                "([place, part]) => { const style = getComputedStyle(document.querySelector(place), part || null); return [parseFloat(style.borderTopLeftRadius), parseFloat(style.width), parseFloat(style.height)]; }",
+                [place, part],
+            )
+            assert width == height and round_ >= width / 2, f"{place}{part}"

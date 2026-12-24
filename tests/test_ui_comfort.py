@@ -15,7 +15,7 @@ from tests.helpers import FakeWeb, wait_for
 from veil.app import Application
 
 expect = playwright.expect
-APPEARANCE = "#/settings/appearance"
+APPEARANCE = "#/settings/general"
 STYLE = "name => getComputedStyle(document.documentElement).getPropertyValue(name)"
 
 

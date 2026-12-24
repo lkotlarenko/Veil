@@ -2,14 +2,13 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // All addons: switch them on and off and change their settings.
 
-import { programsSection } from '../components/programs.js';
 import { api } from '../kit/api.js';
 import { ask, toast } from '../kit/dialog.js';
 import { fill, h, icon } from '../kit/dom.js';
 import { isFinished, jobs } from '../kit/events.js';
 import { settingsForm, switchField } from '../kit/form.js';
 import { communitySection } from './settings-community.js';
-import { attempt, section } from './settings-parts.js';
+import { attempt } from './settings-parts.js';
 
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
 /** @typedef {{ id: string, name: string, description: string, icon: string, category: string, enabled: boolean, by_others: boolean }} AddonOverview */
@@ -24,7 +23,6 @@ import { attempt, section } from './settings-parts.js';
  */
 export function addonsPart(list, shell) {
   const place = h('ul', { class: 'stack fill' });
-  const programs = programsSection();
   let busy = false;
   let current = list;
   const reload = async () => { shell.use(await api('/api/addons')); };
@@ -42,7 +40,7 @@ export function addonsPart(list, shell) {
       toast(enabled ? `${item.name} is on.` : `${item.name} is off. Its settings and data stay.`);
     }); } });
     control.input.dataset.addon = item.id;
-    return h('li', { class: 'card stack fill' }, h('div', { class: 'row' }, icon(item.icon), h('div', { class: 'grow' }, control.element)), h('p', { class: 'small' }, h('span', { class: 'badge' }, 'Built-in')),
+    return h('li', { class: 'card stack fill', data: { option: item.id } }, h('div', { class: 'row' }, icon(item.icon), h('div', { class: 'grow' }, control.element)), h('p', { class: 'small' }, h('span', { class: 'badge' }, 'Built-in')),
       addon && addon.settings.length > 0 && h('details', { data: { addon: item.id } }, h('summary', {}, `Settings of ${item.name}`),
         settingsForm({ settings: addon.settings, values: addon.values, save: async values => {
           addon.values = (await api('/api/settings', { addon: addon.id, values })).values;
@@ -59,11 +57,10 @@ export function addonsPart(list, shell) {
     fill(place, next.all.filter(item => !item.by_others).map(item => row(item, next.addons.find(addon => addon.id === item.id))));
     for (const item of place.querySelectorAll('details')) item.open = open.includes(item.dataset.addon);
     if (focused) /** @type {HTMLElement | null} */ (place.querySelector(`input[data-addon="${focused}"]`))?.focus();
-    void attempt(programs.load);
     void attempt(community.load);
   };
   show(list);
   const element = h('div', { class: 'settings-part' }, h('p', { class: 'soft' }, 'An addon that is off disappears from the homepage and the menus and does nothing. Its settings and data stay on this computer.'),
-    community.element, h('h2', {}, 'Built-in addons'), place, section('Helper programs', 'wrench', programs.element));
+    h('section', { class: 'stack fill', data: { card: 'built-in-addons' } }, h('h2', {}, 'Built-in addons'), place), community.element);
   return { element, show };
 }

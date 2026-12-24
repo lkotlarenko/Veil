@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 
 from tests.files import picture
+from tests.geometry import CHECK_ALIGNMENT
 from tests.helpers import Answer, Browser, FakeWeb, Seen, open_api_page, wait_for
 from veil.app import Application
 
@@ -116,14 +117,14 @@ def open_page(chromium: Any, filled: Application, browser: Browser) -> Iterator[
 
         def note(text: str) -> None:
             # The rule for frames that not every browser knows yet, see ``frame_policy``.
-            unknown_rule = text == "Unrecognized Content-Security-Policy directive 'webrtc'."
+            unknown_rule = text.startswith("Unrecognized Content-Security-Policy directive 'webrtc'.")
             if not unknown_rule and not attacks and (not expect or expect not in text):
                 problems.append(text)
 
         def console(item: Any) -> None:
             # A picture without a preview is an answer like any other, but browsers report it.
             if item.type in {"error", "warning"} and "/gallery/tile/" not in item.location["url"]:
-                note(item.text)
+                note(f"{item.text} {item.location['url']}")
 
         page.on("console", console)
         page.on("pageerror", lambda error: note(str(error)))
@@ -273,7 +274,7 @@ class Pad:
 
 
 # Finds text that is too small or too pale, and buttons that are too small to touch.
-CHECK_DESIGN = """() => {
+CHECK_COLOURS_AND_SIZES = """() => {
   const problems = [];
   const parse = text => { const n = text.match(/[\\d.]+/g).map(Number); return n.length < 4 ? [...n, 1] : n; };
   const over = (top, below) => [0, 1, 2].map(i => top[i] * top[3] + below[i] * (1 - top[3])).concat(1);
@@ -308,6 +309,8 @@ CHECK_DESIGN = """() => {
   if (document.documentElement.scrollWidth > room + 1) problems.push(`wider than the screen by ${document.documentElement.scrollWidth - room}`);
   return problems;
 }"""
+# Everything together. The tests use it for every page and dialog that they open.
+CHECK_DESIGN = f"() => [...({CHECK_COLOURS_AND_SIZES})(), ...({CHECK_ALIGNMENT})()]"
 
 
 class SlowAnswer:

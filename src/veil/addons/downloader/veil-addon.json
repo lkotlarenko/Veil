@@ -2,6 +2,7 @@
   "sdk_version": 1,
   "id": "downloader",
   "name": "Video Downloader",
+  "short_name": "Downloader",
   "version": "1.0.0",
   "author": "Elly (lkotlarenko)",
   "license": "AGPL-3.0-or-later",

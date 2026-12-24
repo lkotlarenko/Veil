@@ -346,7 +346,7 @@ export default function start(host) {
   const work = h('div', { class: 'tx-work' },
     h('section', { class: 'stack stack-tight fill', 'aria-label': 'Text' },
       h('div', { class: 'row' }, button({ label: 'Paste', icon: 'clipboard-paste', onClick: () => { void paste(); } }), button({ label: 'Copy', icon: 'copy', onClick: () => { void copy(); } }),
-        button({ label: 'Open', icon: 'folder-open', onClick: () => { void open().then(openFile); } }), button({ label: 'Save', icon: 'save', onClick: () => { void save(); } }), undo, redo),
+        button({ label: 'Open', icon: 'folder-open', onClick: () => { void open().then(openFile); } }), button({ label: 'Save', icon: 'save', onClick: () => { void save(); } }), h('div', { class: 'row' }, undo, redo)),
       area, reveal.element, h('div', { class: 'row row-apart' }, h('div', { class: 'grow' }, counters), pill), status),
     h('section', { class: 'stack fill tx-panel', 'aria-label': 'Tools for the text' }, h('div', { class: 'tx-bar' }, all, tabs), title, body));
   reveal.element.hidden = true;
