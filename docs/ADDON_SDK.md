@@ -203,7 +203,7 @@ The bar above your page belongs to Veil. It names you and says that the addon is
 
 | Function | What it does |
 |---|---|
-| `markdown(text, { check, copy })` | An element that shows a text with the signs of Markdown. It never runs or loads anything in the text. `check(line, done)` is called when somebody ticks a box, and `copy(code)` adds a button to code |
+| `markdown(text, { check, copy, top })` | An element that shows a text with the signs of Markdown. It never runs or loads anything in the text. `check(line, done)` is called when somebody ticks a box, and `copy(code)` adds a button to code. `top` is the level of the largest heading, usually 3 |
 | `setCheck(text, line, done)` | The text with that box ticked or not |
 | `plainText(text)` | The text without the signs of Markdown |
 | `linked(text)` | A text for `fill` or `h` in which addresses can be opened |

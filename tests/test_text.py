@@ -5,12 +5,14 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from tests.helpers import Browser
 from veil.addons.drop.addon import DropAddon
 from veil.addons.text.addon import MAX_FILE, TextAddon
+from veil.addons.text.memory import MAX_OPTION, MAX_PINNED, MAX_RECIPES, MAX_STEPS
 from veil.app import Application
 
 API = "/api/addons/text"
@@ -97,3 +99,70 @@ def test_it_declares_only_what_it_needs() -> None:
     assert capabilities.input_files
     assert not (capabilities.network or capabilities.storage or capabilities.folders)
     assert not (capabilities.shared_folders or capabilities.required_binaries)
+
+
+# --- Pinned tools and recipes ---
+
+STEP = {"do": "wrap", "with": {"columns": 40, "x": "y", "z": True}}
+WRONG_OPTIONS: list[dict[str, Any]] = [
+    {"x": None}, {"x": [1]}, {"x": {}}, {"x": 1.5}, {"x": 10**9}, {"x": "y" * (MAX_OPTION + 1)}, {"X y": 1},
+    {f"n{number}": 1 for number in range(9)},
+]  # fmt: skip
+RECIPE = {"id": "r1", "name": "Short lines", "steps": [STEP, {"do": "trim"}]}
+
+
+def kept(browser: Browser) -> dict[str, Any]:
+    reply = browser.get(f"{API}/state")
+    assert reply.status == 200
+    return {name: value for name, value in reply.json.items() if name != "ok"}
+
+
+def test_pinned_tools_and_recipes_are_kept(browser: Browser) -> None:
+    assert kept(browser) == {"pinned": None, "recipes": []}
+    reply = browser.post(f"{API}/prefs", {"prefs": {"recipes": [RECIPE]}})
+    assert reply.status == 200 and reply.json["recipes"] == [RECIPE]
+    browser.post(f"{API}/prefs", {"prefs": {"pinned": ["data", "hidden"]}})
+    assert kept(browser) == {"pinned": ["data", "hidden"], "recipes": [RECIPE]}
+    browser.post(f"{API}/prefs", {"prefs": {"pinned": [], "recipes": []}})
+    assert kept(browser) == {"pinned": [], "recipes": []}
+
+
+@pytest.mark.parametrize(
+    "prefs",
+    [
+        None, [], {}, "x", {"other": 1}, {"pinned": None}, {"pinned": "hidden"}, {"pinned": ["A b"]}, {"pinned": [1]},
+        {"pinned": ["a", "a"]}, {"pinned": [f"t{number}" for number in range(MAX_PINNED + 1)]}, {"pinned": ["a" * 41]},
+        {"recipes": {}}, {"recipes": [1]}, {"recipes": [RECIPE, RECIPE]}, {"recipes": [RECIPE | {"more": 1}]},
+        {"recipes": [RECIPE | {"id": f"r{number}"} for number in range(MAX_RECIPES + 1)]},
+        *({"recipes": [RECIPE | {"id": id}]} for id in ("", "../x", 5, None, "é")),
+        *({"recipes": [RECIPE | {"name": name}]} for name in ("", "  ", "x" * 61, 5, "a\nb", "a\u202eb")),
+        *({"recipes": [RECIPE | {"steps": steps}]} for steps in (
+            [], {}, "trim", [1], ["trim"], [{"with": {}}], [{"do": "a b"}], [{"do": 1}], [{"do": "trim", "more": 1}],
+            [{"do": "trim"}] * (MAX_STEPS + 1), [{"do": "trim", "with": []}],
+            *([{"do": "trim", "with": wrong}] for wrong in WRONG_OPTIONS),
+        )),
+    ],
+)  # fmt: skip
+def test_wrong_pins_and_recipes_are_refused_and_change_nothing(browser: Browser, prefs: Any) -> None:
+    browser.post(f"{API}/prefs", {"prefs": {"recipes": [RECIPE], "pinned": ["hidden"]}})
+    reply = browser.post(f"{API}/prefs", {"prefs": prefs})
+    assert reply.status == 400 and reply.json["error"]
+    assert kept(browser) == {"pinned": ["hidden"], "recipes": [RECIPE]}
+
+
+def test_damaged_entries_of_a_backup_do_not_break_the_page(browser: Browser, veil: Application) -> None:
+    database = veil.addons.addons["text"].context.database
+    browser.post(f"{API}/prefs", {"prefs": {"recipes": [RECIPE], "pinned": ["hidden"]}})
+    for value in ("{", '"x"', '[{"id": "a"}]', "[" * 100_000):
+        database.write("UPDATE text_prefs SET value = ? WHERE name = 'recipes'", value)
+        assert kept(browser) == {"pinned": ["hidden"], "recipes": []}
+    database.write("INSERT INTO text_prefs VALUES ('other', '1')")
+    assert "other" not in kept(browser)
+
+
+def test_all_devices_hear_about_a_new_recipe(browser: Browser, veil: Application) -> None:
+    heard: list[Any] = []
+    context = veil.addons.addons["text"].context
+    context.tell_pages = lambda *_: heard.append(True)  # type: ignore[method-assign]
+    browser.post(f"{API}/prefs", {"prefs": {"pinned": ["data"]}})
+    assert heard == [True]

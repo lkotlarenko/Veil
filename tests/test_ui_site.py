@@ -127,6 +127,21 @@ def test_text_works(visit: Open) -> None:
     expect(page.locator("main")).to_contain_text("1")
 
 
+def test_the_tools_of_text_work_and_recipes_stay(visit: Open) -> None:
+    page = visit("#/text")
+    page.get_by_role("button", name="All tools").click()
+    page.get_by_role("button", name="Pin: Recipes").click()
+    page.locator("[data-tool='recipes']").click()
+    page.get_by_role("button", name="Make an own one from: Make a clean list").click()
+    page.get_by_role("textbox", name="Name").fill("My list")
+    page.get_by_role("button", name="Save", exact=True).last.click()
+    page.reload()
+    page.locator(".tx-tabs [data-key='recipes']").click()
+    page.get_by_role("textbox", name="Your text").fill("2. b\n1. a\n")
+    page.get_by_role("button", name="My list").first.click()
+    expect(page.get_by_role("textbox", name="Your text")).to_have_value("a\nb")
+
+
 def test_math_calculates_and_remembers(visit: Open) -> None:
     page = visit("#/math/calculator")
     field = page.locator("main input").first

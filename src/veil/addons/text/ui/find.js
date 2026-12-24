@@ -8,16 +8,16 @@ export const MAX_PATTERN = 1000;
 const MAX_SHOWN = 200;
 const AROUND = 40;
 
-/** @typedef {{ find: string, replace: string, pattern: boolean, exact: boolean, words: boolean }} Search */
+/** With ``dot``, a dot in a pattern also means a new line. @typedef {{ find: string, replace: string, pattern: boolean, exact: boolean, words: boolean, dot?: boolean }} Search */
 
 /** @param {string} text */
 const escape = text => text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
 
 /** @param {Search} search */
-function expression({ find, pattern, exact, words }) {
+export function expression({ find, pattern, exact, words, dot = false }) {
   if (find.length > MAX_PATTERN) throw new TextProblem(`What you look for can have up to ${MAX_PATTERN.toLocaleString()} characters.`);
   const source = pattern ? find : escape(find);
-  const flags = `gmu${exact ? '' : 'i'}`;
+  const flags = `gmu${exact ? '' : 'i'}${dot ? 's' : ''}`;
   try { return new RegExp(words ? `(?<![\\p{L}\\p{N}_])(?:${source})(?![\\p{L}\\p{N}_])` : source, flags); } catch {
     throw new TextProblem('Veil does not understand this pattern. Check that every bracket is closed. A sign such as “?” or “(” needs a “\\” before it if you mean the sign itself.');
   }
@@ -33,7 +33,7 @@ const filled = (text, match) => text.replace(/\$(?:(\$)|(&)|<([^>]{1,50})>|(\d{1
 });
 
 /** Go through all matches. An empty one never stands still. @param {string} text @param {Search} search @param {(match: RegExpExecArray) => void} each */
-function matches(text, search, each) {
+export function matches(text, search, each) {
   const wanted = expression(search);
   let count = 0;
   for (let match = wanted.exec(text); match; match = wanted.exec(text)) {

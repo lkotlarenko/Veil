@@ -3,12 +3,7 @@
 // Tidies up text: spaces, lines, quotes, HTML, capital letters and names for files or code.
 
 import { decodeEntities } from './convert.js';
-
-/** @param {string} text @param {(lines: string[]) => string[]} step */
-const lines = (text, step) => {
-  const end = text.endsWith('\n'); // The last line break is not an empty line.
-  return step((end ? text.slice(0, -1) : text).split('\n')).join('\n') + (end ? '\n' : '');
-};
+import { lines } from './lines.js';
 
 /** @param {string} text @param {(a: string, b: string) => number} compare */
 const sorted = (text, compare) => lines(text, all => all.sort(compare));

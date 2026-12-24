@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "Elly (lkotlarenko)",
   "license": "AGPL-3.0-or-later",
-  "description": "Find hidden characters, and clean up, change and compare text.",
+  "description": "Find hidden characters, clean up and change text, and turn data into other formats.",
   "category": "words",
   "icon": "file-text",
   "entry_frontend": "ui/index.js",

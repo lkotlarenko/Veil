@@ -10,11 +10,12 @@ import { math } from './math.js';
 import { keepNotes, notes } from './notes.js';
 import { scan } from './scan.js';
 import { keep, notHere } from './store.js';
+import { text } from './text.js';
 
 /** @typedef {(path: string, query: URLSearchParams, data: any) => any} Tool */
 
 /** @type {Record<string, Tool>} */
-const TOOLS = { cards, kana, math, notes, scan };
+const TOOLS = { cards, kana, math, notes, scan, text };
 /** @type {Promise<any> | null} */
 let list = null;
 const themes = keep('themes', () => /** @type {{ id: string, theme: any }[]} */ ([]));

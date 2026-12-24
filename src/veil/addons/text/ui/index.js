@@ -2,6 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The page of Text. The text stays in this page: all work happens in workers of the browser.
 
+import { CATALOG, USUAL } from './catalog.js';
+import { createChooser } from './chooser.js';
 import { MAX_TEXT } from './convert.js';
 import { createDifference } from './difference.js';
 import { OPTIONAL } from './hidden.js';
@@ -11,7 +13,7 @@ import { compareSection, convertSection, findSection, formatSection, hiddenSecti
 import { createVersions, decode, TOO_MUCH } from './versions.js';
 
 /**
- * @typedef {import('./sections.js').Section} Section
+ * @typedef {import('./catalog.js').Tool} Tool
  * @typedef {import('../../../web/static/components/send-to.js').InputFile} InputFile
  */
 
@@ -20,6 +22,7 @@ const TYPING = 700; // After this pause, typing becomes a step that can be undon
 const PATIENCE = 8000;
 const PATTERN_PATIENCE = 2000;
 const SHOWN_CHARACTERS = 200;
+const ALL = 'all';
 
 /** @param {number} minutes */
 const reading = minutes => (minutes < 1 ? 'less than a minute' : `${some(Math.round(minutes), 'minute', 'minutes')}`);
@@ -50,7 +53,7 @@ export default function start(host) {
   const undo = button({ label: 'Undo', icon: 'undo-2', iconOnly: true, disabled: true, onClick: () => go(-1) });
   const redo = button({ label: 'Redo', icon: 'redo-2', iconOnly: true, disabled: true, onClick: () => go(1) });
   const counters = h('p', { class: 'small soft tx-counters' });
-  const pill = button({ label: '', kind: 'tx-warn', onClick: () => { choose('hidden'); setReveal(true); } });
+  const pill = button({ label: '', kind: 'tx-warn', onClick: () => { void choose('hidden'); setReveal(true); } });
   pill.hidden = true;
 
   const reveal = createReveal(host, { close: () => { setReveal(false); area.focus(); } });
@@ -128,8 +131,8 @@ export default function start(host) {
       pill.hidden = !warn;
       fill(pill, icon('triangle-exclamation-point'), `${warn.toLocaleString()} hidden`);
       pill.setAttribute('aria-label', `${some(warn, 'hidden character', 'hidden characters')}. Show them`);
-      sections[current].section.update(reply.groups);
       groups = reply.groups;
+      tools.get(current)?.update(groups);
       if (revealed) reveal.show(text, reply.finds, reply.hidden);
     } catch (error) { tell(error); }
   };
@@ -248,12 +251,25 @@ export default function start(host) {
     host.focusElement(own);
   };
 
-  // --- The sections ---
+  // --- The tools ---
 
-  const difference = createDifference(host);
-  const find = findSection(host, {
-    look: search => { if (patterns.busy()) patterns.stop(); return patterns.run('find', area.value, search); },
-    replace: search => { void change(part => patterns.run('replace', part, search), result => result.text, ({ count }) => `Replaced ${some(count, 'time', 'times')}.`, true); },
+  /** What Veil keeps: the pinned tools and the recipes. Without an answer, the usual ones are there. @type {import('./desk.js').Prefs} */
+  let prefs = { pinned: null, recipes: [] };
+  /** @type {import('./desk.js').Desk} */
+  const desk = {
+    host, tasks, patterns, say, tell, set: (text, message) => { set(text); say(message); }, text: () => area.value,
+    part: () => { const [from, to] = range(); return area.value.slice(from, to); },
+    change: (work, done, whole) => change(work, result => result.text, (_result, before, after) => {
+      const [was, is] = [before, after].map(text => text.split('\n').length);
+      return `${done}${was !== is ? ` ${some(is, 'line', 'lines')} instead of ${was.toLocaleString()}.` : ''}`;
+    }, whole),
+    insert: (text, message) => {
+      const [from, to] = revealed ? [area.value.length, area.value.length] : [area.selectionStart, area.selectionEnd];
+      const next = area.value.slice(0, from) + text + area.value.slice(to);
+      if (next.length > MAX_TEXT) { toast(TOO_MUCH, { problem: true }); return; }
+      set(next, from, from + text.length);
+      say(message);
+    },
     jump: (at, length) => {
       if (revealed) setReveal(false);
       area.focus();
@@ -261,33 +277,69 @@ export default function start(host) {
       const lines = area.value.slice(0, at).split('\n').length - 1; // Browsers do not scroll to a marked part.
       area.scrollTop = (area.scrollHeight * lines) / Math.max(1, area.value.split('\n').length) - area.clientHeight / 2;
     },
+    prefs: () => prefs,
+    prefer: async next => { prefs = await host.api('prefs', { prefs: next }); drawTabs(); return true; },
+  };
+  const pinned = () => (prefs.pinned || USUAL).filter(id => CATALOG.some(entry => entry.id === id));
+
+  const difference = createDifference(host);
+  const find = findSection(host, {
+    look: search => { if (patterns.busy()) patterns.stop(); return patterns.run('find', area.value, search); },
+    replace: search => { void change(part => patterns.run('replace', part, search), result => result.text, ({ count }) => `Replaced ${some(count, 'time', 'times')}.`, true); },
+    jump: desk.jump,
   });
-  /** @type {Record<string, { label: string, sign: string, section: Section }>} */
-  const sections = {
-    hidden: { label: 'Hidden', sign: 'scan-text', section: hiddenSection(host, { clean: keep => { void clean(keep); }, reveal: () => setReveal(true) }) },
-    format: { label: 'Clean up', sign: 'eraser', section: formatSection(host, simple('change')) },
-    letters: { label: 'Letters', sign: 'case-sensitive', section: lettersSection(host, simple('change')) },
-    find: { label: 'Find', sign: 'search', section: find },
-    compare: { label: 'Compare', sign: 'columns-2', section: compareSection(host, {
+  /** What is open or was open. @type {Map<string, Tool>} */
+  const tools = new Map(/** @type {[string, Tool][]} */ ([
+    ['hidden', hiddenSection(host, { clean: keep => { void clean(keep); }, reveal: () => setReveal(true) })],
+    ['format', formatSection(host, simple('change'))],
+    ['letters', lettersSection(host, simple('change'))],
+    ['find', find],
+    ['compare', compareSection(host, {
       open: async () => (await read(await open()))?.text ?? null, paste: readClipboard, now: () => area.value,
       compare: (other, loose) => { tasks.run('compare', other, area.value, loose).then(difference.show, tell); },
-    }) },
-    convert: { label: 'Convert', sign: 'binary', section: convertSection(host, { convert: simple('convert'), characters: show => { const [from, to] = range(); tasks.run('characters', area.value.slice(from, to), SHOWN_CHARACTERS).then(({ list }) => show(list), tell); } }) },
-  };
+    })],
+    ['convert', convertSection(host, { convert: simple('convert'), characters: show => { const [from, to] = range(); tasks.run('characters', area.value.slice(from, to), SHOWN_CHARACTERS).then(({ list }) => show(list), tell); } })],
+  ]));
   let current = 'hidden';
-  const tabs = h('div', { class: 'choice tx-tabs', role: 'group', 'aria-label': 'Tools' }, Object.entries(sections).map(([key, { label, sign }]) => h('button', { type: 'button', 'aria-pressed': String(key === current), data: { key }, on: { click: () => choose(key) } }, icon(sign), label)));
-  const body = h('div', { class: 'stack fill' }, sections[current].section.element);
-  /** @param {string} key */
-  const choose = key => {
-    current = key;
-    find.stop();
-    for (const item of /** @type {Iterable<HTMLElement>} */ (tabs.children)) {
-      item.setAttribute('aria-pressed', String(item.dataset.key === key));
-      if (item.dataset.key === key) tabs.scrollLeft = item.offsetLeft - (tabs.clientWidth - item.offsetWidth) / 2;
-    }
-    fill(body, sections[key].section.element);
-    if (info) sections[key].section.update(groups);
+  const chooser = createChooser(desk, { open: id => { void choose(id).then(() => { if (current === id) host.focusElement(title); }); }, pinned });
+  const all = button({ label: 'All tools', icon: 'layout-grid', iconOnly: true, pressed: false, onClick: () => { void choose(current === ALL ? before : ALL); } });
+  let before = 'hidden';
+  const tabs = h('div', { class: 'choice tx-tabs', role: 'group', 'aria-label': 'Tools' });
+  const title = h('h2', { tabIndex: -1, class: 'tx-title' });
+  const body = h('div', { class: 'stack fill' });
+  /** The pinned tools, and the open one. */
+  const shown = () => { const ids = pinned(); const open = current === ALL ? before : current; return ids.includes(open) ? ids : [...ids, open]; };
+  const drawTabs = () => {
+    const focused = tabs.contains(document.activeElement);
+    fill(tabs, shown().map(id => { const { label, sign } = /** @type {import('./catalog.js').Entry} */ (CATALOG.find(entry => entry.id === id)); return h('button', { type: 'button', 'aria-pressed': String(id === current), data: { key: id }, on: { click: () => { void choose(id); } } }, icon(sign), label); }));
+    all.setAttribute('aria-pressed', String(current === ALL));
+    const item = /** @type {HTMLElement | null} */ (tabs.querySelector('[aria-pressed="true"]'));
+    if (item) tabs.scrollLeft = item.offsetLeft - (tabs.clientWidth - item.offsetWidth) / 2;
+    if (focused) item?.focus({ preventScroll: true });
   };
+  let choice = 0;
+  /** @param {string} id */
+  const choose = async id => {
+    const mine = choice += 1;
+    const entry = CATALOG.find(item => item.id === id);
+    if (!entry && id !== ALL) return;
+    let tool = tools.get(id);
+    if (entry?.load && !tool) {
+      try { tool = (await entry.load())(desk); } catch (error) { tell(error); return; }
+      if (mine !== choice) return;
+      tools.set(id, tool);
+    }
+    tools.get(current)?.stop?.();
+    if (id === ALL && current !== ALL) before = current;
+    current = id;
+    drawTabs();
+    fill(title, entry?.label || 'All tools');
+    if (id === ALL) chooser.show();
+    fill(body, id === ALL ? chooser.element : tool?.element);
+    if (info) tool?.update(groups);
+  };
+  void choose(current);
+  const load = host.live(() => host.api('state'), value => { prefs = value; drawTabs(); if (current === ALL) chooser.draw(); });
 
   // --- The page ---
 
@@ -296,16 +348,16 @@ export default function start(host) {
       h('div', { class: 'row' }, button({ label: 'Paste', icon: 'clipboard-paste', onClick: () => { void paste(); } }), button({ label: 'Copy', icon: 'copy', onClick: () => { void copy(); } }),
         button({ label: 'Open', icon: 'folder-open', onClick: () => { void open().then(openFile); } }), button({ label: 'Save', icon: 'save', onClick: () => { void save(); } }), undo, redo),
       area, reveal.element, h('div', { class: 'row row-apart' }, h('div', { class: 'grow' }, counters), pill), status),
-    h('section', { class: 'stack fill tx-panel', 'aria-label': 'Tools for the text' }, tabs, body));
+    h('section', { class: 'stack fill tx-panel', 'aria-label': 'Tools for the text' }, h('div', { class: 'tx-bar' }, all, tabs), title, body));
   reveal.element.hidden = true;
   fill(host.root, h('div', { class: 'stack fill' }, h('div', { class: 'stack stack-tight' }, h('h1', { tabIndex: -1 }, host.addon.name), h('p', { class: 'soft' }, 'Nothing that you write or paste here leaves this device, unless you save it.')), work, difference.element));
 
   host.onAction(work, ({ action, y }) => {
     const active = document.activeElement;
     if (action === 'prevTab' || action === 'nextTab') {
-      const keys = Object.keys(sections);
-      choose(keys[(keys.indexOf(current) + (action === 'nextTab' ? 1 : -1) + keys.length) % keys.length]);
-      host.focusElement(/** @type {HTMLElement} */ (tabs.querySelector('[aria-pressed="true"]')));
+      const keys = shown();
+      const from = current === ALL ? before : current;
+      void choose(keys[(keys.indexOf(from) + (action === 'nextTab' ? 1 : -1) + keys.length) % keys.length]).then(() => { const item = /** @type {HTMLElement | null} */ (tabs.querySelector('[aria-pressed="true"]')); if (item) host.focusElement(item); });
       return true;
     }
     if (action === 'extra') { setReveal(!revealed); return true; }
@@ -314,7 +366,7 @@ export default function start(host) {
       active.scrollBy({ top: action === 'pan' ? y * 24 : (action === 'zoomIn' ? 0.8 : -0.8) * active.clientHeight });
       return true;
     }
-    if (action === 'search') { choose('find'); host.focusElement(/** @type {HTMLElement} */ (find.element.querySelector('input'))); return true; }
+    if (action === 'search') { void choose('find'); host.focusElement(/** @type {HTMLElement} */ (find.element.querySelector('input'))); return true; }
     return false;
   });
   host.showPrompts(work, [[['south'], 'Select or write'], [['east'], 'Back'], [['l1', 'r1'], 'Next tool'], [['l2', 'r2'], 'Scroll'], [['west'], 'Show hidden'], [['north'], 'Find']]);
@@ -335,8 +387,8 @@ export default function start(host) {
   addEventListener('beforeunload', event => { if (area.value && area.value !== safe) event.preventDefault(); });
 
   return {
-    show: () => { if (!info) void look(); },
-    hide: () => { commit(); find.stop(); tasks.stop(); patterns.stop(); },
+    show: path => { void load.reload().catch(() => {}); if (path) void choose(path); if (!info) void look(); },
+    hide: () => { commit(); tools.get(current)?.stop?.(); tasks.stop(); patterns.stop(); },
     receive: files => { if (files.length > 1) toast('One file can be open at a time. This is the first one.'); void openFile(files[0]); },
   };
 }

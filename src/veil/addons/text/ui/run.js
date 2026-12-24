@@ -41,7 +41,7 @@ export function createRunner(patience, reason) {
   return {
     /**
      * @template {keyof Tasks} T
-     * @param {T} task @param {Parameters<Tasks[T]>} args @returns {Promise<ReturnType<Tasks[T]>>}
+     * @param {T} task @param {Parameters<Tasks[T]>} args @returns {Promise<Awaited<ReturnType<Tasks[T]>>>}
      */
     run: (task, ...args) => new Promise((resolve, reject) => {
       const id = last += 1;

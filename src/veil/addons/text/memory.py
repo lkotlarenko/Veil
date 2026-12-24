@@ -1,0 +1,108 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""What Text remembers: which tools are pinned, and the recipes. Never a text that somebody works with."""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import re
+from typing import Any
+
+from veil.core.database import Database, Migration
+from veil.core.errors import Problem
+
+MIGRATIONS: tuple[Migration, ...] = (
+    ("CREATE TABLE text_prefs (name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID",),
+)
+MAX_PINNED = 50
+MAX_RECIPES = 50
+MAX_STEPS = 20
+MAX_NAME = 60
+MAX_OPTIONS = 8
+MAX_OPTION = 1000  # Characters.
+MAX_NUMBER = 1_000_000
+ID = re.compile(r"[a-z0-9][a-z0-9-]{0,39}", re.ASCII)
+PREFS: dict[str, Any] = {"pinned": None, "recipes": []}
+
+
+class Memory:
+    def __init__(self, database: Database) -> None:
+        self._database = database
+
+    def state(self) -> dict[str, Any]:
+        prefs = dict(PREFS)
+        for row in self._database.read("SELECT * FROM text_prefs"):
+            # A restored backup may have brought something else.
+            with contextlib.suppress(ValueError, RecursionError):
+                value = json.loads(row["value"])
+                _check({row["name"]: value})
+                prefs[row["name"]] = value
+        return prefs
+
+    def set_prefs(self, values: object) -> None:
+        checked = _check(values)
+        with self._database.transaction():
+            for name, value in checked.items():
+                self._database.write(
+                    "INSERT OR REPLACE INTO text_prefs VALUES (?, ?)", name, json.dumps(value)
+                )
+
+
+def _check(values: object) -> dict[str, Any]:
+    if not isinstance(values, dict) or not values or not values.keys() <= PREFS.keys():
+        raise Problem("Veil could not read this choice.")
+    if "pinned" in values and not _are_ids(values["pinned"], MAX_PINNED):
+        raise Problem("Veil could not read this choice.")
+    if "recipes" in values:
+        _check_recipes(values["recipes"])
+    return values
+
+
+def _is_id(value: object) -> bool:
+    return isinstance(value, str) and bool(ID.fullmatch(value))
+
+
+def _are_ids(value: object, most: int) -> bool:
+    return (
+        isinstance(value, list)
+        and len(value) <= most
+        and all(map(_is_id, value))
+        and len(set(value)) == len(value)
+    )
+
+
+def _is_option(name: object, value: object) -> bool:
+    if isinstance(value, str):
+        fits = len(value) <= MAX_OPTION
+    else:
+        fits = isinstance(value, bool) or (type(value) is int and abs(value) <= MAX_NUMBER)
+    return _is_id(name) and fits
+
+
+def _is_step(step: object) -> bool:
+    if not isinstance(step, dict) or not step.keys() <= {"do", "with"} or not _is_id(step.get("do")):
+        return False
+    options = step.get("with", {})
+    return (
+        isinstance(options, dict)
+        and len(options) <= MAX_OPTIONS
+        and all(_is_option(*item) for item in options.items())
+    )
+
+
+def _check_recipes(recipes: object) -> None:
+    if not isinstance(recipes, list) or not all(
+        isinstance(item, dict) and item.keys() == {"id", "name", "steps"} for item in recipes
+    ):
+        raise Problem("Veil could not read these recipes.")
+    if len(recipes) > MAX_RECIPES:
+        raise Problem(f"Veil keeps up to {MAX_RECIPES} recipes. Delete one first.")
+    if not _are_ids([item["id"] for item in recipes], MAX_RECIPES):
+        raise Problem("Veil could not read these recipes.")
+    for item in recipes:
+        name, steps = item["name"], item["steps"]
+        if not isinstance(name, str) or not name.strip() or len(name) > MAX_NAME or not name.isprintable():
+            raise Problem(f"A recipe needs a name with up to {MAX_NAME} characters.")
+        if not isinstance(steps, list) or not 0 < len(steps) <= MAX_STEPS or not all(map(_is_step, steps)):
+            raise Problem(f"A recipe needs between one and {MAX_STEPS} steps.")

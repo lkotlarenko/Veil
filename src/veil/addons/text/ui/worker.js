@@ -5,10 +5,15 @@
 
 import { CONVERSIONS, MAX_TEXT, TOO_LONG, TextProblem } from './convert.js';
 import { characters, count } from './count.js';
+import { convertData, previewData } from './data.js';
 import { compare } from './diff.js';
 import { look, replaceAll } from './find.js';
+import { checksums } from './hash.js';
 import { clean, scan, sum } from './hidden.js';
+import { apply } from './ops.js';
+import { extract, test } from './patterns.js';
 import { ACTIONS } from './tidy.js';
+import { statistics } from './writing.js';
 
 const MAX_FINDS = 300;
 
@@ -25,11 +30,11 @@ const TASKS = {
   /** @param {string} text @param {string} name */
   convert: (text, name) => fitting(CONVERSIONS[name](text)),
   characters: (/** @type {string} */ text, /** @type {number} */ most) => ({ list: characters(text, most) }),
-  find: look, replace: replaceAll, compare,
+  find: look, replace: replaceAll, compare, apply, test, extract, statistics, checksums, data: convertData, table: previewData,
 };
 /** @typedef {typeof TASKS} Tasks */
 
-addEventListener('message', ({ origin, data: { id, task, args } }) => {
+addEventListener('message', async ({ origin, data: { id, task, args } }) => {
   if (origin !== '') return; // Only the page that started this can write here, and such messages have no origin.
-  try { postMessage({ id, result: /** @type {any} */ (TASKS)[task](...args) }); } catch (error) { postMessage({ id, problem: error instanceof TextProblem ? error.message : 'This did not work with this text.' }); }
+  try { postMessage({ id, result: await /** @type {any} */ (TASKS)[task](...args) }); } catch (error) { postMessage({ id, problem: error instanceof TextProblem ? error.message : 'This did not work with this text.' }); }
 });

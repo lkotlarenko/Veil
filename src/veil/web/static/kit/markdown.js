@@ -10,7 +10,8 @@ import { button, h } from './dom.js';
  * ``check`` gets the line of a box and whether it is ticked now. Without it, boxes cannot be changed.
  * ``copy`` adds a button to every piece of code.
  * ``picture`` returns what to show for the picture with an id.
- * @typedef {{ check?: (line: number, done: boolean) => void, copy?: (text: string) => void, picture?: (id: string, name: string) => Child }} Options
+ * @typedef {{ check?: (line: number, done: boolean) => void, copy?: (text: string) => void, picture?: (id: string, name: string) => Child, top?: number }} Options
+ *   ``top`` is the level of the largest heading. It is 3 usually, because the page and what is shown have titles above it.
  * @typedef {import('./dom.js').Child} Child
  */
 
@@ -160,7 +161,7 @@ function blocks(lines, depth, options) {
     }
     const heading = HEADING.exec(line);
     if (heading) {
-      const level = /** @type {'h3' | 'h4' | 'h5' | 'h6'} */ (`h${Math.min(6, heading[1].length + 2)}`); // The title of the note is above.
+      const level = /** @type {'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'} */ (`h${Math.min(6, heading[1].length + (options.top ?? 3) - 1)}`);
       made.push(h(level, {}, inline((heading[2] || '').replace(/(?:^|[ \t])#+[ \t]*$/, '').trim(), options)));
       at += 1;
       continue;

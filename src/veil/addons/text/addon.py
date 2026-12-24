@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Works with text. Everything happens in the browser: Veil only opens and saves text files."""
+"""Works with text. Everything happens in the browser: Veil only opens and saves text files, and keeps recipes."""
 
 from __future__ import annotations
 
@@ -8,7 +8,8 @@ import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
-from veil.core.contract import Addon, Call, FileReply, Reply, Route
+from veil.addons.text.memory import MIGRATIONS, Memory
+from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
 from veil.core.errors import Problem
 from veil.core.media_types import kind_of
 from veil.security.files import private_folder
@@ -19,11 +20,19 @@ MAX_REQUEST = 13_000_000  # Some characters need six bytes in JSON.
 
 
 class TextAddon(Addon):
+    migrations = MIGRATIONS
+
+    def __init__(self, context: AddonContext) -> None:
+        super().__init__(context)
+        self.memory = Memory(context.database)
+
     @property
     def routes(self) -> Sequence[Route]:
         return (
             Route("GET", "file", self.file),
             Route("POST", "save", self.save, max_body=MAX_REQUEST),
+            Route("GET", "state", lambda call: self.memory.state()),
+            Route("POST", "prefs", self.prefs),
         )
 
     def file(self, call: Call) -> Reply:
@@ -32,6 +41,12 @@ class TextAddon(Addon):
         if file.size > MAX_FILE:
             raise Problem("This file is too large. Text can have up to 2,000,000 characters.", status=413)
         return FileReply(file.path, "application/octet-stream", download_name=file.name)
+
+    def prefs(self, call: Call) -> Reply:
+        """Keep the pinned tools or the recipes."""
+        self.memory.set_prefs(call.data.get("prefs"))
+        self.context.tell_pages()
+        return self.memory.state()
 
     def save(self, call: Call) -> Reply:
         """Give a new text file to another addon."""
