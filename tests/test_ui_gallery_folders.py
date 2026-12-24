@@ -91,6 +91,7 @@ def test_folders_open_one_by_one(open_page: OpenPage, media: Path, size: dict[st
 def test_a_search_says_where_it_looks(open_page: OpenPage, media: Path) -> None:
     page = open_page("#/gallery/folders", **DESKTOP)
     folder(page, "Trips").click()
+    expect(folder(page, "Portugal 2024")).to_be_visible()  # Opening a folder clears the search.
     page.get_by_role("searchbox").fill("png")
     expect(page.get_by_text("4 files in “Trips” and the folders inside it", exact=True)).to_be_visible()
     page.get_by_role("searchbox").fill("e.png")

@@ -256,7 +256,10 @@ def test_names_that_lead_elsewhere_or_break_a_system_are_refused(
     browser: Browser, gallery: GalleryAddon, media: Path, name: Any
 ) -> None:
     before = tree(media.parent)
-    assert new(browser, place(gallery, "Trips"), name).status == 400
+    reply = new(browser, place(gallery, "Trips"), name)
+    assert reply.status == 400
+    if isinstance(name, str) and name.strip():
+        assert reply.json["error"] == explorer.BAD_NAME, "people learn what is wrong with the name"
     assert tree(media.parent) == before
 
 
@@ -270,11 +273,22 @@ def test_the_strict_check_stands_alone(tmp_path: Path, name: str) -> None:
 
 
 @pytest.mark.parametrize("name", ["Trips", "trips", "TRIPS", "A.PNG", "CAFE\u0301"])
-def test_a_name_that_some_system_takes_for_another_is_refused(browser: Browser, gallery: GalleryAddon, media: Path, name: str) -> None:  # fmt: skip
+def test_a_name_that_some_system_takes_for_another_is_refused(
+    browser: Browser, gallery: GalleryAddon, media: Path, name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     (media / "caf\u00e9").mkdir()
+    made: list[Path] = []
+    real = Path.mkdir
+
+    def mkdir(self: Path, *args: Any, **options: Any) -> None:
+        made.append(self)
+        real(self, *args, **options)
+
+    monkeypatch.setattr(Path, "mkdir", mkdir)
     before = tree(media)
     reply = new(browser, place(gallery, ""), name)
     assert (reply.status, reply.json["error"]) == (400, explorer.TAKEN) and tree(media) == before
+    assert media / name not in made, "not even for a moment"
 
 
 @pytest.mark.parametrize("at", ["../x", "Trips", "/etc", "\\\\server\\x", None, 0, -1, 10**8, 2**70, [1]])
@@ -378,6 +392,19 @@ def test_a_link_that_appears_while_files_move(browser: Browser, gallery: Gallery
     job = move(browser, gallery, [number(gallery, "a.png")], place(gallery, "Trips/Oslo"))
     assert job.state == FAILED and "changed in the meantime" in job.error
     assert (media / "a.png").exists() and not list((media.parent / "outside").iterdir())
+
+
+@needs_links
+@pytest.mark.parametrize("inside", ["", "New"])
+def test_a_link_that_appears_before_a_task_begins(
+    gallery: GalleryAddon, media: Path, swap: Swap, inside: str
+) -> None:
+    """The request was checked, but the task had to wait."""
+    oslo = place(gallery, "Trips/Oslo")
+    swap()
+    with pytest.raises(Problem, match="no longer exists"):
+        gallery.changes.target(oslo, inside)
+    assert not list((media.parent / "outside").iterdir())
 
 
 def test_a_full_disk_gets_no_folder(browser: Browser, gallery: GalleryAddon, media: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
