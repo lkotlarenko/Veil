@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from veil.web import account, appearance, backup, community, services, studio, system, upkeep
+from veil.web import account, appearance, backup, community, notifications, services, studio, system, upkeep
 from veil.web.exchange import Endpoint
 
 if TYPE_CHECKING:
@@ -21,6 +21,7 @@ def all_endpoints(app: Application) -> list[Endpoint]:
         *appearance.ENDPOINTS,
         *services.ENDPOINTS,
         *backup.ENDPOINTS,
+        *notifications.ENDPOINTS,
         *community.ENDPOINTS,
         *studio.ENDPOINTS,
         *system.addon_endpoints(app),

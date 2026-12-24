@@ -31,6 +31,9 @@ from veil.core.manifest import (
     own_manifest,
 )
 from veil.core.media_types import FILE_KINDS, KINDS
+from veil.core.notifications.center import OWNER as NOTIFICATIONS
+from veil.core.notifications.center import VEIL, Notifications, Sender
+from veil.core.notifications.notes import Note, NoteError, Reminder, Topic, check_topics
 from veil.core.packaged import part_command
 from veil.core.picker import FolderPicker
 from veil.core.process import ProcessResult, RunningProcess, conversation, run
@@ -44,7 +47,7 @@ from veil.security.secrets import SecretStore
 
 SWITCHES = "addons"  # Whose settings tell which addons are on.
 # Names that already belong to a part of Veil.
-RESERVED = frozenset({OWNER, SWITCHES, UPLOADS, "community"})
+RESERVED = frozenset({OWNER, SWITCHES, UPLOADS, "community", NOTIFICATIONS, VEIL})
 MAX_BODY = 64 * 1024
 # Where programs look for the files of a person. They get an empty folder instead.
 _HOMES = ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "TMPDIR", "DENO_DIR")
@@ -195,8 +198,9 @@ class AddonContext:
     def __init__(self, addon: type[Addon], database: Database, secrets: SecretStore, jobs: JobEngine,
                  outbound: OutboundClient, picker: FolderPicker, shared: SharedFolders,
                  inputs: InputFiles, learning: Learning, binaries: Binaries, events: EventBus, storage: Path,
-                 services: Services) -> None:  # fmt: skip
+                 services: Services, notifications: Notifications) -> None:  # fmt: skip
         self._addon = addon
+        self._sender = Sender(notifications, addon.id)
         self._events = events
         self._storage = storage / addon.id
         self._shared = shared
@@ -242,6 +246,30 @@ class AddonContext:
     def tell_badge(self, text: str) -> None:
         """Say that the sign next to the name of this addon has changed."""
         self._events.publish("badge", {"addon": self._addon.id, "badge": text})
+
+    def _may_say(self, note: Note | None = None) -> Sender:
+        known = {topic.id for topic in self._addon.notifies}
+        if not known or (note is not None and note.topic not in known):
+            raise ContractError(f"{self._addon.id} did not declare this notification.")
+        return self._sender
+
+    def notify(self, note: Note) -> bool:
+        """Say something now. Return whether the owner wants to hear about it. A note with the same key is replaced."""
+        return self._may_say(note).notify(note)
+
+    def remind(self, reminder: Reminder) -> bool:
+        """Say something at a certain moment. At that moment, ``reminder_due`` decides what it says.
+
+        While the owner does not want it, nothing is planned. ``plan_reminders`` is called when that changes.
+        """
+        return self._may_say(reminder).remind(reminder)
+
+    def cancel_reminder(self, key: str) -> None:
+        self._may_say().cancel(key)
+
+    def withdraw_note(self, key: str) -> None:
+        """Remove a notification that is not true any more. What is planned stays."""
+        self._may_say().withdraw(key)
 
     def folders(self, name: str) -> list[Path]:
         """Return the folders the user chose, as far as they can be used now."""
@@ -401,6 +429,7 @@ class Addon:
     ``keeps_files``, it takes new files from other addons in ``keep_file``, and with ``keeps_cards``
     cards for learning in ``keep_cards``. ``own_files`` may go into a backup. ``stays_here`` names tables that are never
     part of one, because they are about things that only this computer has, and which rows stay after a restore.
+    ``notifies`` lists what the owner can hear about in notifications, see ``core/notifications/notes.py``.
     """
 
     id: ClassVar[str]
@@ -424,6 +453,7 @@ class Addon:
     migrations: ClassVar[tuple[Migration, ...]] = ()
     own_files: ClassVar[tuple[OwnFiles, ...]] = ()
     stays_here: ClassVar[Mapping[str, str]] = {}
+    notifies: ClassVar[tuple[Topic, ...]] = ()
     frame: ClassVar[Frame | None] = None  # Only addons by other people have one.
     service_place: ClassVar[str] = ""  # The name of its folder at a service, if it is not the usual one.
 
@@ -496,6 +526,19 @@ class Addon:
         """Return what fits a search over all of Veil, the best first. It has to be quick, and every path has to open it."""
         return ()
 
+    def plan_reminders(self, now: float) -> None:
+        """Plan everything that is to come with ``context.remind``. Doing it twice must do no harm.
+
+        Called after Veil started, after the owner wants to hear about it, and after somebody set the clock back.
+        """
+
+    def reminder_due(self, reminder: Reminder) -> Note | None:
+        """Return what to say now that a reminder is due, or nothing. This is the place to plan the next one. It has to be quick."""
+        return reminder
+
+    def note_action(self, key: str, action: str) -> None:
+        """Somebody pressed a button of the notification with this key, such as "done". A Problem brings it back."""
+
     @property
     def badge(self) -> str:
         """A short sign next to the name in the navigation, such as a number."""
@@ -536,5 +579,9 @@ class Addon:
         settings = {setting.name: setting.kind for setting in cls.settings_schema}
         if len(settings) != len(cls.settings_schema):
             raise ContractError(f"{cls.id} has two settings with the same name.")
+        try:
+            check_topics(cls.notifies, set(settings))
+        except NoteError as exc:
+            raise ContractError(f"{cls.id}: {exc}") from exc
         if any(settings.get(name) != "folders" for name in cls.capabilities.folders):
             raise ContractError(f"{cls.id} declares a folder without a folder setting.")

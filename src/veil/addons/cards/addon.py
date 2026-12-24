@@ -7,6 +7,7 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -18,6 +19,8 @@ from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.jobs import JobHandler
 from veil.core.learning import KeptCards, StudyCard
+from veil.core.notifications.notes import Note, Reminder, Topic
+from veil.core.times import next_time, read_time
 
 if TYPE_CHECKING:
     from veil.addons.cards.browse import CardBrowser
@@ -32,11 +35,20 @@ if TYPE_CHECKING:
 
 MAX_NOTE_BODY = 1024 * 1024
 MAX_FILES = 20  # For one card at once.
+DAILY = "daily"  # The topic of the reminder, and its key.
 
 
 class CardsAddon(Addon):
     migrations = MIGRATIONS
     own_files = (OwnFiles("media", "Pictures and sounds of cards"),)
+    notifies = (
+        Topic(
+            DAILY,
+            "Daily reminder",
+            "Once a day, if cards are waiting to be learned.",
+            settings=("remind_at",),
+        ),
+    )
 
     @classmethod
     def restored(cls, database: Database, storage: Path) -> None:
@@ -50,6 +62,8 @@ class CardsAddon(Addon):
         self._clock = clock
         self._lock = threading.Lock()
         self._desk: Desk | None = None
+        context.settings.checks["remind_at"] = _check_time
+        context.settings.on_change.append(self._setting_changed)
 
     def _parts(self) -> Desk:
         """Load everything at the first use. The parts have locks of their own, so there is only one of each."""
@@ -92,10 +106,13 @@ class CardsAddon(Addon):
     def exporter(self) -> Exporter:
         return self._parts().exporter
 
+    def _waiting(self) -> int:
+        due = self.study.due()
+        return due.new + due.learning + due.review
+
     def glance(self, name: str) -> Glance | None:
         """The cards that are waiting now."""
-        due = self.study.due()
-        count = due.new + due.learning + due.review
+        count = self._waiting()
         if not count:
             return Glance("All done", "Nothing to learn right now")
         return Glance(f"{count} card{'' if count == 1 else 's'}", "Ready to learn")
@@ -114,6 +131,24 @@ class CardsAddon(Addon):
             for row in self.browser.find({"search": " ".join(query.words)}, 0)["items"]
         }
         return [*best_first(decks, query)[:3], *best_first(cards.values(), query)]
+
+    # --- The daily reminder ---
+
+    def _setting_changed(self, name: str) -> None:
+        if name == "remind_at":
+            self.plan_reminders(self._clock())
+
+    def plan_reminders(self, now: float) -> None:
+        at = read_time(self.context.settings.get("remind_at")) or (19, 0)
+        self.context.remind(Reminder(DAILY, "Time to learn", "Cards are waiting.", key=DAILY, at=next_time(now, at)))  # fmt: skip
+
+    def reminder_due(self, reminder: Reminder) -> Note | None:
+        """The cards are only counted now. If there are none, nobody is disturbed."""
+        self.plan_reminders(self._clock())
+        count = self._waiting()
+        if not count:
+            return None
+        return replace(reminder, text=f"{count:,} card{' is' if count == 1 else 's are'} waiting.")
 
     @property
     def routes(self) -> Sequence[Route]:
@@ -169,7 +204,10 @@ class CardsAddon(Addon):
     # --- Learning ---
 
     def _next(self, call: Call) -> Reply:
-        return self.study.next(_id(call.params), max(0, call.number("card", 0)))
+        reply = self.study.next(_id(call.params), max(0, call.number("card", 0)))
+        if reply["card"] is None and not self._waiting():
+            self.context.withdraw_note(DAILY)
+        return reply
 
     def _answer(self, call: Call) -> Reply:
         return self.study.answer(
@@ -267,6 +305,11 @@ class CardsAddon(Addon):
             "to": call.text("to", 50),
         }  # fmt: skip
         return {"job": self.context.submit("export", params, title=f"Export {name[:100]}").snapshot()}
+
+
+def _check_time(value: str) -> None:
+    if read_time(value) is None:
+        raise Problem("Enter a time such as 19:00.")
 
 
 def _id(data: Mapping[str, Any], name: str = "id") -> int:

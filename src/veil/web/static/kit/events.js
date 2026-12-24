@@ -1,6 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
-// Live news from Veil. Only connected while the page is visible.
+// Live news from Veil. Only connected while the page is visible. If messages of this browser are on, one page stays
+// connected in the background, never all of them.
 
 import { api, isAlone } from './api.js';
 
@@ -16,7 +17,7 @@ const changes = new EventTarget();
 let source = null;
 
 /**
- * Run a function whenever something changes: "jobs", "paired", "addons", "badge", "themes", "moved", "job:<id>" or "addon:<id>".
+ * Run a function whenever something changes: "jobs", "paired", "addons", "badge", "themes", "moved", "notifications", "note", "job:<id>" or "addon:<id>".
  * After "missed", everything may have changed, because the page was not connected for a while.
  * @param {string} kind
  * @param {(detail: any) => void} handler
@@ -58,7 +59,7 @@ async function loadJobs() {
 }
 
 function connect() {
-  if (source || document.hidden || isAlone()) return;
+  if (source || (document.hidden && !background) || isAlone()) return;
   source = new EventSource('/api/events');
   source.addEventListener('hello', event => { 
     const { complete, port } = JSON.parse(event.data);
@@ -68,7 +69,8 @@ function connect() {
   source.addEventListener('moved', event => tell('moved', JSON.parse(event.data).port));
   source.addEventListener('addons', () => tell('addons'));
   source.addEventListener('themes', () => tell('themes'));
-  for (const kind of ['services', 'backup']) source.addEventListener(kind, () => tell(kind));
+  source.addEventListener('note', event => tell('note', JSON.parse(event.data)));
+  for (const kind of ['services', 'backup', 'notifications']) source.addEventListener(kind, () => tell(kind));
   source.addEventListener('job', event => noteJob(JSON.parse(event.data)));
   source.addEventListener('job-removed', event => { jobs.delete(JSON.parse(event.data).id); tell('jobs'); });
   source.addEventListener('addon', event => { const { addon, data } = JSON.parse(event.data); tell(`addon:${addon}`, data); });
@@ -85,9 +87,45 @@ function disconnect() {
   source = null;
 }
 
+const STAY = 'veil.background';
+/** Every page that can be seen holds this lock. */
+export const WATCHED = 'veil-watched';
+const TURN = 'veil-background';
+/** Whether this is the page that stays connected in the background. */
+let background = false;
+/** Ends what this page holds or waits for. */
+let over = new AbortController();
+
+/** This belongs to the address of Veil, like the permission of the browser. It never moves to another one. */
+export function staysConnected() { try { return localStorage.getItem(STAY) === 'on'; } catch { return false; } }
+
+/** @param {boolean} on */
+export function stayConnected(on) {
+  try { if (on) localStorage.setItem(STAY, 'on'); else localStorage.removeItem(STAY); } catch { /* Then it ends with this page. */ }
+  settle();
+}
+
+/** Connect or not, depending on who can see this page. */
+function settle() {
+  over.abort();
+  over = new AbortController();
+  const { signal } = over;
+  const until = () => new Promise(resolve => { signal.addEventListener('abort', resolve, { once: true }); });
+  const wanted = staysConnected() && 'locks' in navigator;
+  background = false;
+  if (!document.hidden) {
+    connect();
+    if (wanted) navigator.locks.request(WATCHED, { mode: 'shared', signal }, until).catch(() => {});
+    return;
+  }
+  disconnect();
+  if (wanted) navigator.locks.request(TURN, { signal }, () => { background = true; connect(); return until(); }).catch(() => {});
+}
+
 export function startEvents() {
-  document.addEventListener('visibilitychange', () => { if (document.hidden) disconnect(); else connect(); });
+  document.addEventListener('visibilitychange', settle);
   addEventListener('pagehide', disconnect);
-  addEventListener('pageshow', connect);
-  connect();
+  addEventListener('pageshow', settle);
+  addEventListener('storage', event => { if (event.key === STAY) settle(); });
+  settle();
 }

@@ -20,11 +20,13 @@ STAYS_HERE: Mapping[str, str] = {
     "vault": EVERY_ROW, "installation": EVERY_ROW, "backup_state": EVERY_ROW,
     # Nobody confirmed the programs of a backup, so addons by other people are never brought by one.
     "community_addons": EVERY_ROW,
+    # What happened on this computer, and what is planned on it. Addons plan their reminders again after a restore.
+    "notifications": EVERY_ROW, "notification_plans": EVERY_ROW,
 }  # fmt: skip
 EMPTIED = ("jobs", "secrets")  # Secrets go into an encrypted backup in their own way.
 # Rows of other tables that stay as they are here: a backup opens this computer to nobody.
 OWN_ROWS: Mapping[str, str] = {
-    "settings": "(owner = 'veil' AND name = 'network') OR owner = 'community'",
+    "settings": "(owner = 'veil' AND name = 'network') OR owner = 'community' OR (owner = 'notifications' AND name = 'disturb')",
     "secrets": "name LIKE 'tls/%'",
 }
 PRIVATE_SECRETS = ("tls/",)  # Private keys never leave the computer, not even encrypted.

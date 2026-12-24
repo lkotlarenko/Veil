@@ -9,7 +9,7 @@ import sqlite3
 import threading
 import time
 from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -54,6 +54,11 @@ class Database:
             raise DatabaseError(
                 f"Veil's database is damaged. Restore a copy from {self._backup_folder}."
             ) from exc
+
+    @property
+    def lock(self) -> AbstractContextManager[Any]:
+        """For parts that are also called inside of a transaction. A second lock of their own could wait for this one forever."""
+        return self._lock
 
     @property
     def _backup_folder(self) -> Path:

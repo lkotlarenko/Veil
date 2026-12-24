@@ -25,6 +25,11 @@ export const SECTIONS = [
   { id: 'addons', name: 'Addons', icon: 'blocks', text: 'Switch tools off and on, and set them up', cards: [
     { title: 'Built-in addons', words: 'tools apps enable disable' },
     { title: 'Addons by other people', options: ['Allow addons by other people'], words: 'install repository store extensions plugins' }] },
+  { id: 'notifications', name: 'Notifications', icon: 'bell', text: 'What Veil may tell you, where and when', cards: [
+    { title: 'Notifications', words: 'alerts messages bell' },
+    { title: 'Where', options: ['Messages of this browser', 'Messages of the computer that runs Veil', 'Show details', 'Send a test notification'], words: 'push desktop popup' },
+    { title: 'What', words: 'reminder tasks backups' },
+    { title: 'Quiet times', options: ['Do not disturb', 'Quiet hours'], words: 'night silence mute sleep' }] },
   { id: 'services', name: 'Services & Cloud', icon: 'cloud', text: 'Storage that you already have', cards: [
     { title: 'Services', options: ['Connect a service'], words: 'cloud s3 webdav nas nextcloud storage account' }] },
   { id: 'backup', name: 'Backup & Restore', icon: 'archive', text: 'Keep everything safe and bring it back', cards: [

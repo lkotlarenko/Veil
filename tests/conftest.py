@@ -21,6 +21,7 @@ from veil.addons.booru.addon import BooruAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 from veil.core import packaged
+from veil.core.errors import Problem
 from veil.core.folders import Folders
 
 # One browser for all files with tests of the page.
@@ -98,6 +99,29 @@ def _block_network(monkeypatch: pytest.MonkeyPatch) -> None:
 def _private_key_store(monkeypatch: pytest.MonkeyPatch) -> None:
     """Never touch the real key store of the person who runs the tests."""
     monkeypatch.setenv("VEIL_KEY_STORE", "file")
+
+
+class Screen:
+    """Stands for the screen of this computer. No test shows a message to the person who runs it."""
+
+    def __init__(self) -> None:
+        self.shown: list[tuple[str, str]] = []
+        self.problem = ""
+
+    def works(self) -> bool:
+        return True
+
+    def show(self, title: str, text: str) -> None:
+        if self.problem:
+            raise Problem(self.problem)
+        self.shown.append((title, text))
+
+
+@pytest.fixture(autouse=True)
+def screen(monkeypatch: pytest.MonkeyPatch) -> Screen:
+    found = Screen()
+    monkeypatch.setattr("veil.core.notifications.host.for_this_system", lambda: found)
+    return found
 
 
 @pytest.fixture(autouse=True)

@@ -17,6 +17,7 @@ from tests.helpers import Browser, FakeWeb
 from tests.test_ui_cards import Cards
 from tests.test_ui_folio import folio  # noqa: F401 - a fixture
 from veil.app import Application
+from veil.core.notifications.notes import Note
 
 expect = playwright.expect
 
@@ -59,7 +60,7 @@ CHECK_STRUCTURE = """() => {
 }"""
 
 SCREENS = [
-    "", "settings", "settings/general", "settings/navigation", "settings/addons", "settings/services", "settings/backup", "settings/gamepad", "settings/security", "settings/advanced",
+    "", "settings", "settings/general", "settings/navigation", "settings/addons", "settings/notifications", "settings/services", "settings/backup", "settings/gamepad", "settings/security", "settings/advanced",
     "settings/studio", "settings/studio/build", "settings/studio/look",
     "gallery", "gallery/albums", "gallery/saved", "booru", "drop", "text",
     "folio", "folio/discover", "folio/history", "folio/marks", "cards", "cards/browse", "cards/stats", "cards/add", "cards/study/1",
@@ -97,6 +98,10 @@ def lived_in(filled: Application, browser: Browser, web: FakeWeb, folio: Any) ->
     allow(filled)
     Repository(web).offer(manifest())
     install(filled)
+    filled.notifications.change({"on": True, "quiet": True})
+    for source in filled.notifications.options()["sources"]:
+        filled.notifications.choose(source["id"], "", True)
+    filled.notifications.notify("fetch", Note("downloads", "Downloads finished", "3 downloads finished.", "a-long-name-without-any-space-in-it-at-all.tar.gz"))  # fmt: skip
     return filled
 
 

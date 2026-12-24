@@ -10,6 +10,7 @@ import { backupPart } from './settings-backup.js';
 import { gamepadPart } from './settings-gamepad.js';
 import { navigationPart, shapeCard } from './settings-home.js';
 import { findSettings, MOVED, SECTIONS, slug } from './settings-map.js';
+import { notificationsPart } from './settings-notifications.js';
 import { advancedPart, programCards } from './settings-program.js';
 import { securityPart } from './settings-security.js';
 import { servicesPart } from './settings-services.js';
@@ -113,7 +114,8 @@ export function settingsPage(list, shell) {
   };
   /** @type {Record<string, () => Part>} */
   const make = {
-    general: generalPart, navigation: () => navigationPart(homeShell), addons: () => addonsPart(list(), shell), services: servicesPart,
+    general: generalPart, navigation: () => navigationPart(homeShell), addons: () => addonsPart(list(), shell),
+    notifications: () => notificationsPart(list, shell.changed), services: servicesPart,
     backup: backupPart, gamepad: gamepadPart, security: securityPart, advanced: advancedPart, [STUDIO]: () => studioPart(list()),
   };
   let current = '';
