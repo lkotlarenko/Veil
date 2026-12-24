@@ -41,8 +41,11 @@ export function createPast(host, marks) {
       marks && button({ label: `Change the note for ${title}, ${place}`, icon: 'pencil', iconOnly: true, kind: 'quiet', onClick: () => { void host.askText({ title: 'Note', label: 'What is on this page?', value: note, confirm: 'Save' }, text => host.api('mark', { id: chapter.id, page: mark, note: text })).then(saved => { if (saved) void load(); }); } }),
       button({ label: `Remove ${title}, ${chapterName(chapter)}`, icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { void remove(entry); } }));
   };
+  let run = 0;
   const load = async (start = 0) => {
+    const mine = run += 1;
     const { items } = await host.api(`${marks ? 'marks' : 'history'}?start=${start}`);
+    if (mine !== run) return; // A newer question is on its way, or was answered already.
     entries = start ? [...entries, ...items] : items;
     if (start) list.append(...items.map((/** @type {Entry} */ entry) => row(entry, 1))); else fill(list, entries.map(row));
     more.hidden = items.length < PART;

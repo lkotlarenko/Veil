@@ -15,6 +15,7 @@ from tests.browser import (  # type: ignore[attr-defined]
     FAKE_PAD,
     OpenPage,
     Pad,
+    SlowAnswer,
     playwright,
 )
 from tests.cards import png, wav, write_package
@@ -550,6 +551,29 @@ def test_two_devices_learn_together(open_page: OpenPage, cards: Cards) -> None:
     press(phone, "Take back the last answer")
     expect(face(phone)).to_contain_text("one")
     expect(computer.locator(".cd-count.new")).to_contain_text("3")
+
+
+def test_an_old_answer_never_replaces_a_newer_one(open_page: OpenPage, cards: Cards) -> None:
+    cards.deck("First")
+    page = open_page("")
+    slow = SlowAnswer(page, "**/api/addons/cards/overview")
+    page.evaluate("location.hash = '#/cards'")
+    slow.wait()
+    cards.deck("Second")
+    expect(page.get_by_role("button", name="Second").first).to_be_visible()
+    slow.arrive()
+    expect(page.get_by_role("button", name="Second").first).to_be_visible()
+
+    deck = cards.deck("Third")
+    cards.add(deck, "one", "1")
+    page.unroute_all()
+    slow = SlowAnswer(page, "**/api/addons/cards/stats?*")
+    page.evaluate("location.hash = '#/cards/stats'")
+    slow.wait()
+    cards.add(deck, "two", "2")
+    expect(page.get_by_text("of 2 cards")).to_be_visible()
+    slow.arrive()
+    expect(page.get_by_text("of 2 cards")).to_be_visible()
 
 
 def test_nothing_happens_while_nobody_does_anything(open_page: OpenPage, cards: Cards) -> None:

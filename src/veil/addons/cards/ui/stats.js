@@ -93,11 +93,14 @@ export function createStats(host) {
     })), cards.suspended > 0 && h('p', { class: 'small soft' }, `${some(cards.suspended, 'card is', 'cards are')} paused.`));
   };
 
+  let run = 0;
   const load = async () => {
+    const mine = run += 1;
     fill(deckName, deck.id ? deck.name.replaceAll('::', ' › ') : 'All decks');
     pill.classList.toggle('on', !!deck.id);
     /** @type {Numbers} */
     const numbers = await host.api(`stats?deck=${deck.id}`);
+    if (mine !== run) return; // Another deck was chosen meanwhile.
     const { retention } = numbers;
     fill(body, h('div', { class: 'cd-tiles' },
       tile('Days in a row', numbers.streak.toLocaleString(), `Longest: ${some(numbers.longest, 'day')}`),

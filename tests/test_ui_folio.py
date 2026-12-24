@@ -15,6 +15,7 @@ from tests.browser import (  # type: ignore[attr-defined]
     FAKE_PAD,
     OpenPage,
     Pad,
+    SlowAnswer,
     playwright,
 )
 from tests.comics import UPRIGHT, WIDE, cbz, chapters, choose, folio_of, info, pdf, works
@@ -238,6 +239,21 @@ def test_bookmarks_and_history(open_page: OpenPage, folio: FolioAddon) -> None:
     page.get_by_role("button", name="Clear the history").click()
     page.get_by_role("button", name="Clear", exact=True).click()
     expect(page.get_by_text("Nothing read yet")).to_be_visible()
+
+
+def test_an_old_answer_never_brings_a_bookmark_back(open_page: OpenPage, folio: FolioAddon) -> None:
+    """Two devices, or a reader that closes, make the list load again while the first answer is on its way."""
+    chapter = chapters(folio, "Manual")[0]
+    folio.desk.library.mark(chapter["id"], 1, "Old")
+    page = open_page("")
+    slow = SlowAnswer(page, "**/api/addons/folio/marks?*")
+    page.evaluate("location.hash = '#/folio/marks'")
+    slow.wait()
+    folio.desk.library.mark(chapter["id"], 1, None)
+    folio.context.tell_pages()
+    expect(page.get_by_text("No bookmarks yet")).to_be_visible()
+    slow.arrive()
+    expect(page.get_by_text("No bookmarks yet")).to_be_visible()
 
 
 def test_a_damaged_page_and_a_missing_file_are_explained(

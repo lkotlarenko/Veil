@@ -84,8 +84,12 @@ export function createDecks(host) {
     const [key, value] = Object.entries(active || {}).find(([name]) => name !== 'first') || [];
     if (key) /** @type {HTMLElement | null} */ (list.querySelector(`[data-${key}="${value}"]`))?.focus({ preventScroll: true });
   };
+  let run = 0;
   const load = async () => {
-    state = await host.api('overview');
+    const mine = run += 1;
+    const now = await host.api('overview');
+    if (mine !== run) return;
+    state = now;
     const lost = nothing.contains(document.activeElement); // This button goes away with the first deck.
     draw();
     if (lost && nothing.hidden) /** @type {HTMLElement | null} */ (list.querySelector('.cd-open'))?.focus();

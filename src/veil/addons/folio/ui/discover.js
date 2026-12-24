@@ -67,9 +67,12 @@ export function createDiscover(host) {
         h('button', { type: 'button', class: 'fo-open', data: { key: `site-${extension.id}` }, on: { click: () => host.go(`site/${encodeURIComponent(extension.id)}`) } }, signOf(host, extension), h('span', { class: 'fo-text' }, h('strong', { class: 'any-name' }, extension.name), h('span', { class: 'soft small cut' }, languageNames(extension.languages)))),
         button({ label: `More for ${extension.name}`, icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: () => { void siteMenu(extension); } })))));
   };
+  let run = 0;
   const load = async () => {
+    const mine = run += 1;
     /** @type {[{ items: Feed[] }, import('./extensions.js').Overview]} */
     const [{ items: feeds }, overview] = await Promise.all([host.api('feeds'), host.api('extensions')]);
+    if (mine !== run) return;
     const active = document.activeElement;
     const key = active === document.body ? 'first' : active instanceof HTMLElement && element.contains(active) ? active.dataset.key || 'first' : '';
     if (!feeds.length && overview.items.length) {

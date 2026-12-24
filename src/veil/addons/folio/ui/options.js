@@ -40,7 +40,12 @@ export async function openOptions(host, site) {
   let items = [];
   const body = h('div', { class: 'stack fill' });
 
-  const load = async () => { items = (await host.api(`options?${new URLSearchParams({ id: site.id })}`)).items; draw(); };
+  let run = 0;
+  const load = async () => {
+    const mine = run += 1;
+    const now = await host.api(`options?${new URLSearchParams({ id: site.id })}`);
+    if (mine === run) { items = now.items; draw(); }
+  };
   /** @param {string} key @param {unknown} value */
   const change = (key, value) => host.attempt(async () => { await host.api('option', { id: site.id, key, value }); changed = true; await load(); });
 

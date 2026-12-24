@@ -276,3 +276,30 @@ CHECK_DESIGN = """() => {
   if (document.documentElement.scrollWidth > room + 1) problems.push(`wider than the screen by ${document.documentElement.scrollWidth - room}`);
   return problems;
 }"""
+
+
+class SlowAnswer:
+    """Holds back the first answer to a question, which already says what was true before."""
+
+    def __init__(self, page: Any, address: str) -> None:
+        self._page = page
+        self._held: list[tuple[Any, Any]] = []
+        page.route(address, self._answer)
+
+    def _answer(self, route: Any) -> None:
+        if self._held:
+            route.continue_()
+        else:
+            self._held.append((route, route.fetch()))
+
+    def wait(self) -> None:
+        for _ in range(500):
+            if self._held:
+                return
+            self._page.wait_for_timeout(20)
+        raise AssertionError("Nobody asked.")
+
+    def arrive(self) -> None:
+        route, answer = self._held[0]
+        route.fulfill(response=answer)
+        self._page.wait_for_timeout(300)
