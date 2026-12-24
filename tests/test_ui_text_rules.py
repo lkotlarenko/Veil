@@ -20,6 +20,7 @@ from typing import Any
 
 import pytest
 
+import tests.browser  # noqa: F401 - where there is no browser, this skips the whole file.
 import veil.addons.text
 
 PLACE = Path(veil.addons.text.__file__).parent / "ui"
