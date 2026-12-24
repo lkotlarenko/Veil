@@ -145,9 +145,10 @@ export function createHost(addon, root, shell) {
     shareFile: file => shareFile(file, { addons: shell.addons(), self: addon.id, open: shell.open }),
     /**
      * A card that sets up the programs this addon needs, or null if they are there. ``ready`` runs afterwards.
-     * @param {string} reason @param {() => void} ready
+     * An addon that needs some programs only for a part of its work names those in ``programs``.
+     * @param {string} reason @param {() => void} ready @param {string[]} [programs]
      */
-    setupCard: (reason, ready) => setupCard({ programs: addon.programs, reason, ready }),
+    setupCard: (reason, ready, programs = addon.programs) => setupCard({ programs, reason, ready }),
     /** Put the finished file of an own job into another addon. The addon needs the route ``keep``. @param {{ id: string }} job */
     keepJob: job => keepJob(base, job),
     /** Follow a job. @param {import('../kit/events.js').Job} job @param {(job: import('../kit/events.js').Job) => void} [changed] */

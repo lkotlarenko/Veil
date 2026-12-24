@@ -24,6 +24,7 @@ from tests.tools import FOLDER, needs_tesseract, use_tools
 from veil.app import Application
 from veil.core import recognition
 from veil.core.binary_catalog import PACKAGES, Source
+from veil.core.contract import ContractError
 from veil.core.errors import Problem
 from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job, JobHandler
 from veil.core.media.pictures import picture_workers
@@ -444,3 +445,9 @@ def test_strange_numbers_do_not_get_through(number: Any) -> None:
     except (ValueError, TypeError, KeyError, OverflowError):
         return  # The caller treats exactly these as an unreadable page.
     assert all(0 <= value <= 100 for line in checked for found in line[3] for value in found[:4])
+
+
+def test_only_an_addon_that_declared_it_gets_the_reader(veil: Application) -> None:
+    assert veil.addons.addons["scan"].context.text_reader.languages() == []
+    with pytest.raises(ContractError, match="did not declare"):
+        _ = veil.addons.addons["drop"].context.text_reader

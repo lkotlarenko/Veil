@@ -101,7 +101,7 @@ export function createText(host, { state, searchable, fileName }) {
   const openStart = async () => {
     const now = state();
     if (!now) return;
-    const setup = await host.setupCard(REASON, () => { dialog.close(); void host.attempt(openStart); });
+    const setup = await host.setupCard(REASON, () => { dialog.close(); void host.attempt(openStart); }, ['tesseract']);
     const dialog = host.openDialog({ title: 'Recognise text', content: [setup || h('p', { class: 'soft' }, 'Loading …')] });
     dialog.body.classList.add('fill');
     if (setup) return;

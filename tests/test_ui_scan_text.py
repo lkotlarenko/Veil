@@ -8,6 +8,7 @@ import base64
 import io
 import math
 import re
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -61,6 +62,15 @@ def make(page: Any, *pages: list[Any] | None) -> bytes:
 def text_of(data: bytes, page: int = 0) -> str:
     with pypdfium2.PdfDocument(data) as pdf:
         return str(pdf[page].get_textpage().get_text_range()).replace("\r\n", "\n").strip()
+
+
+def streams(data: bytes) -> list[str]:
+    """What the packed parts of a PDF say, without its pictures."""
+    found = []
+    for head in re.finditer(rb"/FlateDecode /Length (\d+) >>\nstream\n", data):
+        found.append(zlib.decompress(data[head.end() : head.end() + int(head[1])]).decode("latin-1"))
+    assert found
+    return found
 
 
 def place_of(data: bytes, wanted: str) -> tuple[float, float, float, float]:
@@ -129,6 +139,11 @@ def test_no_text_can_become_a_command(open_page: OpenPage, text: str) -> None:
     found = text_of(data)
     assert found.endswith("after") and len(data) < 60_000
     assert place_of(data, "after") == pytest.approx((100, 300, 300, 340), abs=9)
+    (table,) = [item for item in streams(data) if "begincmap" in item]
+    meanings = re.findall(r"^<[0-9A-F]{4}> <([0-9A-F]+)>$", table, re.M)
+    assert meanings
+    for meaning in meanings:  # Neither a control sign nor half a sign.
+        assert bytes.fromhex(meaning).decode("utf-16-be") >= " "
     for start in re.finditer(rb"stream\n", data):
         assert data[: start.start()].endswith((b">>\n", b"end"))
     if text.isascii() and text.isprintable():
@@ -138,8 +153,13 @@ def test_no_text_can_become_a_command(open_page: OpenPage, text: str) -> None:
 def test_broken_places_do_not_break_the_file(open_page: OpenPage) -> None:
     page = open_page("#/scan")
     lines = [[0, 0, [5, 5, 5, 5], [[0, 0, 0, 0, 0, "a"], [900, 900, 1, 1, 0, "b"]]],
-             [0, 2, [0, 0, 0, 0], [[0, 0, 0, 0, 0, "日"], [0, 0, 0, 0, 0, "本"]]]]  # fmt: skip
-    with pypdfium2.PdfDocument(make(page, lines)) as pdf:
+             [0, 2, [0, 0, 0, 0], [[0, 0, 0, 0, 0, "日"], [0, 0, 0, 0, 0, "本"]]],
+             [0, 0, [math.nan, 5, math.inf, 5], [[math.nan, 10, 50, 20, 0, "c"], [60, -math.inf, math.inf, 20, 0, "d"]]]]  # fmt: skip
+    data = make(page, lines)
+    content = next(item for item in streams(data) if item.startswith("BT"))
+    allowed = r"BT|ET|3 Tr|/F1 [\d.]+ Tf|(-?\d+\.\d+ ){6}Tm \d+\.\d+ Tz <([0-9A-F]{4})+> Tj"
+    assert all(re.fullmatch(allowed, row) for row in content.splitlines()), content
+    with pypdfium2.PdfDocument(data) as pdf:
         assert pdf[0].render(scale=0.2).to_pil().size
 
 

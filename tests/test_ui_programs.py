@@ -117,3 +117,14 @@ def test_what_cannot_be_set_up_is_explained(open_page: OpenPage, words: Any, fil
     expect(section.get_by_role("button", name="Set up")).to_have_count(0)
     text = json.dumps(filled.binaries.public({}))
     assert str(filled.binaries._folder) not in text
+
+
+def test_a_page_can_ask_for_some_of_its_programs(open_page: OpenPage, words: Any) -> None:
+    """Editing a video does not have to wait for a program that only writes down speech."""
+    page = open_page("#/")
+    ask = """async programs => {
+      const { setupCard } = await import('/components/programs.js');
+      return (await setupCard({ programs, reason: 'Why', ready: () => {} }))?.textContent || '';
+    }"""
+    assert "Reader" in page.evaluate(ask, ["reader"])
+    assert page.evaluate(ask, ["another"]) == "" == page.evaluate(ask, [])
