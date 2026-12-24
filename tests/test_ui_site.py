@@ -383,3 +383,26 @@ def test_the_drawing_of_an_addon_is_in_the_demo(visit: Open) -> None:
     expect(page.locator("body")).to_contain_text("--surface-raised")
     page.get_by_role("link", name="Plan yours").click()
     expect(page.locator("main")).to_contain_text("This is part of the desktop app")
+
+
+def test_the_demo_can_be_searched(visit: Open) -> None:
+    page = visit("")
+    for words, group, name in (("lisbon", "Cards", "Portugal"), ("ka", "Kana", "か"), ("install", "Notes", "Welcome"),
+                               ("percent", "Tools", "Percentages"), ("high contrast", "Settings", "Easier to see")):  # fmt: skip
+        page.wait_for_load_state("networkidle")
+        expect(page.locator("main h1").first).to_be_visible()
+        page.keyboard.press("Control+k")
+        page.keyboard.type(words)
+        found = page.get_by_role("region", name=group).get_by_role("link", name=name)
+        expect(found.first).to_be_visible()
+        if group != "Settings":
+            place = found.first.get_attribute("href")
+            found.first.click()
+            page.wait_for_url(f"**/{place}")
+            if group == "Kana":  # Opens the window of this character.
+                expect(page.get_by_role("dialog")).to_be_visible()
+                page.keyboard.press("Escape")
+                expect(page.get_by_role("dialog")).to_have_count(0)
+        else:
+            assert page.evaluate(CHECK_DESIGN) == []
+            page.keyboard.press("Escape")
