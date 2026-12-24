@@ -112,6 +112,7 @@ def test_a_line_is_corrected_or_left_out(speech: Desk, monkeypatch: pytest.Monke
     correct(0, "One & two", "<b>a</b> 00:00:01,000 --> 00:00:09,000 {\\an8}")
     (cue, _) = parse(text(speech, "srt", part(ref, 0, 6)).json["text"].encode(), ".srt")
     assert (cue.start, cue.end, cue.top) == (200, 1200, False) and "<" not in cue.text
+    assert text(speech, "srt", *[part(ref, 0, 6)] * 501).status == 400
     monkeypatch.setattr(speech_desk, "MAX_TEXT", 60)
     assert correct(1, "Drei –->", "x" * 60) == 400
 
