@@ -404,6 +404,16 @@ def test_a_sound_that_is_too_long_is_refused(pretend: Any, plain: Any, monkeypat
 
 
 @needs_tools
+def test_a_long_file_is_refused_before_any_work(pretend: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    bench = pretend("tell({})")
+    path = film(tmp_path / "long.mkv", seconds=6)
+    assert bench.listening.check_speech(path, path.name) == pytest.approx(6, abs=0.2)
+    monkeypatch.setattr(transcription, "LONGEST", 5)
+    with pytest.raises(Problem, match="longer than"):
+        bench.listening.check_speech(path, path.name)
+
+
+@needs_tools
 def test_a_file_that_hides_its_length_is_still_refused(pretend: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
     bench = pretend("tell({'segments': [[0, 500, 'Hello.']], 'language': 'en'})")
     path = tmp_path / "long.wav"

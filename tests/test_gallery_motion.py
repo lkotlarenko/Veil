@@ -14,7 +14,7 @@ from PIL import Image
 
 from tests.animations import gif, gif_frame, moving, pictures_in, webp, webp_frame
 from tests.files import picture
-from tests.helpers import Browser, finish
+from tests.helpers import Answer, Browser, FakeWeb, finish
 from tests.test_gallery import BASE, add, media, open_gallery, scan  # noqa: F401 - fixture
 from veil.addons.gallery import motion
 from veil.addons.gallery.addon import GalleryAddon
@@ -123,10 +123,18 @@ def test_a_preview_moves_and_is_small(veil: Application, browser: Browser, media
 
 def test_a_preview_has_few_frames_and_ends() -> None:
     quick = excerpt(FramePlan(tuple(Step(0, at, 20) for at in range(3000)), 3))
-    assert quick.plays == 0 and len(quick.steps) <= motion.MOST_FRAMES
+    assert quick.plays == 0 and len(quick.steps) <= 90
     assert all(step.delay >= motion.SHORTEST for step in quick.steps)
     slow = excerpt(FramePlan(tuple(Step(0, at, 4000) for at in range(10)), 0))
     assert len(slow.steps) == 1
+
+
+def test_links_to_the_web_are_never_opened(veil: Application, browser: Browser, media: Path, web: FakeWeb) -> None:  # fmt: skip
+    web.pages["pictures.example"] = lambda seen: Answer(headers={"Content-Type": "image/gif"}, body=moving("GIF"))  # fmt: skip
+    reply = browser.post(f"{BASE}links/add", {"address": "https://pictures.example/party.gif"})
+    look(browser, reply.json["id"])
+    (row,) = veil.database.read("SELECT moving FROM gallery_media WHERE id = ?", reply.json["id"])
+    assert row["moving"] == 0, "nobody knows, so nobody says that it stands still"
 
 
 @pytest.mark.parametrize("ids", [None, [], "1", ["1"], [True], [1.5], [None], list(range(51))])

@@ -26,8 +26,7 @@ MOST_AT_ONCE = 50  # Files that one request looks at.
 STORED_AT_ONCE = 50
 EDGE = 480
 SHORTEST = 66  # Milliseconds of a frame in a preview.
-MOST_FRAMES = 90
-MOST_LENGTH = 6000  # Milliseconds.
+MOST_LENGTH = 6000  # Milliseconds, so there are up to 90 frames.
 QUALITY = 60
 TIMEOUT = 30.0
 _CAN = ", ".join(f"'{mime}'" for mime in MAY_MOVE)
@@ -41,7 +40,7 @@ def excerpt(plan: FramePlan) -> FramePlan:
     plan = limit_rate(plan, SHORTEST)
     steps: list[Step] = []
     length = 0
-    for step in plan.steps[:MOST_FRAMES]:
+    for step in plan.steps:
         if steps and length + step.delay > MOST_LENGTH:
             break
         steps.append(step)

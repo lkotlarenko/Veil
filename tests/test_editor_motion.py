@@ -18,9 +18,11 @@ from tests.test_media_tools import Desk, desk, digest, studio  # noqa: F401 - fi
 from tests.tools import film, needs_tools
 from veil.addons.editor import motion_worker
 from veil.addons.editor.motion_desk import SCRIPT, plan_of
+from veil.addons.editor.motion_worker import Studio
 from veil.core.errors import Problem
 from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job
 from veil.core.media.ffmpeg import FFmpeg
+from veil.core.media.picture_worker import Refused
 from veil.core.packaged import PARTS
 
 BASE = "/api/addons/editor/motion"
@@ -89,6 +91,21 @@ def test_frames_are_shown_with_their_edits(table: Desk) -> None:
 def test_impossible_frames_are_refused(table: Desk, data: dict[str, Any]) -> None:
     reply = show(table, "party.gif", **data)
     assert reply.status == 400 and "Traceback" not in reply.json["error"]
+
+
+def test_a_photo_has_only_one_frame(table: Desk) -> None:
+    for wrong in ({"first": 1}, {"count": 2}):
+        reply = show(table, "photo.png", **wrong)
+        assert (reply.status, reply.json["error"]) == (400, "This frame does not exist.")
+
+
+def test_the_helper_never_makes_a_picture_that_is_too_high(table: Desk) -> None:
+    path = table.media / "high.webp"
+    path.write_bytes(moving("WEBP", flat(*COLOURS * 3, size=(20, 2000)), [100] * 9))
+    task = {"do": "show", "path": str(path), "first": 0, "edge": 2400, "recipe": {}, "stamp": ""}
+    assert Studio().do({**task, "count": 8})
+    with pytest.raises(Refused):
+        Studio().do({**task, "count": 9})
 
 
 # --- Results ---
@@ -222,6 +239,18 @@ def test_a_frame_that_does_not_exist_is_not_saved(table: Desk) -> None:
     assert not (table.media / "Edited").exists() or not list((table.media / "Edited").iterdir())
 
 
+@pytest.mark.parametrize("wrong", [{"format": "gif"}, {"format": "../x"}, {"at": -1}, {"at": 5000}, {"folder": "nope"}])  # fmt: skip
+def test_a_frame_is_only_saved_in_known_ways(table: Desk, wrong: dict[str, Any]) -> None:
+    data = {"file": table.refs("three.webp")[0], "at": 0, "format": "png", "folder": table.folder, **wrong}
+    assert table.browser.post(f"{BASE}/still", data).status in (400, 404)
+    assert not table.tasks()
+
+
+def test_only_videos_become_frames(table: Desk) -> None:
+    reply = table.browser.post(f"{BASE}/reel", {"file": table.refs("party.gif")[0], "from": 0, "to": 1})
+    assert reply.status == 400 and not table.tasks()
+
+
 # --- What nobody should be able to do ---
 
 
@@ -229,13 +258,13 @@ def test_a_frame_that_does_not_exist_is_not_saved(table: Desk) -> None:
     {"steps": []}, {"steps": None}, {"steps": [[0, 0]]}, {"steps": [[0, 0, 0]]}, {"steps": [[0, 0, 10**9]]},
     {"steps": [[-1, 0, 100]]}, {"steps": [[0, -1, 100]]}, {"steps": [[1, 0, 100]]}, {"steps": [[0, True, 100]]},
     {"steps": [[0, 0.5, 100]]}, {"steps": [["0", 0, 100]]}, {"steps": [[0, 0, 100]] * 5001},
-    {"plays": -1}, {"plays": 1001}, {"plays": "1"}, {"format": "exe"}, {"format": "../gif"}, {"dither": "none;x"},
+    {"folder": "nope"}, {"plays": -1}, {"plays": 1001}, {"plays": "1"}, {"format": "exe"}, {"format": "../gif"}, {"dither": "none;x"},
     {"dither": ["fine"]}, {"format": ["gif"]}, {"colours": "all"}, {"quality": None}, {"every": "2"}, {"recipe": {"path": "/etc/passwd"}},
     {"recipe": {"mark": {"kind": "picture", "ref": "gallery:999", "name": "x", "place": "top-left", "size": 10, "opacity": 50}}},
 ])  # fmt: skip
 def test_wrong_wishes_never_become_a_job(table: Desk, wrong: dict[str, Any]) -> None:
     reply = start(table, ["party.gif"], **wrong)
-    assert reply.status == 400, reply.json
+    assert reply.status in (400, 404), reply.json
     assert not table.tasks()
 
 
