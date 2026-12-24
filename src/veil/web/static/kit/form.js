@@ -35,7 +35,7 @@ function stepButton(input, about, way) {
 export function textField({ label, help, first, multiline, steps, ...options }) {
   const { id, note } = helpText(help);
   const input = h(multiline ? 'textarea' : 'input', { class: 'input', id, 'aria-describedby': note && `${id}-help`, autocomplete: 'off', spellcheck: false, autocapitalize: 'none', data: first ? { first: '' } : {}, ...options });
-  return { input, element: h('div', { class: 'field' }, h('label', { class: 'label', htmlFor: id }, label), steps && input instanceof HTMLInputElement ? h('div', { class: 'steps' }, input, stepButton(input, label, -1), stepButton(input, label, 1)) : input, note) };
+  return { input, element: h('div', { class: 'field' }, h('label', { class: 'label', htmlFor: id }, label), steps && input instanceof HTMLInputElement ? h('div', { class: 'stepper' }, input, stepButton(input, label, -1), stepButton(input, label, 1)) : input, note) };
 }
 
 /**

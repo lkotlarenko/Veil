@@ -147,6 +147,10 @@ def test_a_number_has_buttons_for_less_and_more(open_page: OpenPage, filled: App
           window.heard = 0; input.addEventListener('input', () => { window.heard += 1; }); document.querySelector('main').append(element); }"""
     )
     field = page.get_by_role("spinbutton", name="Pieces")
+    places = (
+        "item => [...item.parentElement.children].map(part => Math.round(part.getBoundingClientRect().y))"
+    )
+    assert len(set(field.evaluate(places))) == 1, "The buttons stand beside the number."
     for name, value in (("More", "3"), ("More", "3"), ("Less", "2"), ("Less", "1"), ("Less", "1")):
         page.get_by_role("button", name=f"{name}: Pieces").click()
         assert field.input_value() == value

@@ -94,8 +94,8 @@
   [role="switch"]:checked::before { background: var(--on-accent); transform: translateX(calc(var(--space-4) + var(--space-1) / 2)); }
 
   /* A number with buttons for less and more. */
-  .steps { display: flex; gap: var(--space-1); }
-  .steps > .input { flex: 1 1 0; min-width: 0; }
+  .stepper { display: flex; gap: var(--space-1); }
+  .stepper > .input { flex: 1 1 0; min-width: 0; }
 
   /* The colours of Windows and others for people who need them. They replace every background, so the state needs its own. */
   @media (forced-colors: active) {
