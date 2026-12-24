@@ -1,0 +1,86 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+@layer addon {
+  .ca-page { max-width: var(--page); --hour: calc(var(--tap) * 1.25); }
+  .ca-bar-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+  .ca-bar-row > .choice { margin-inline-start: auto; }
+  .ca-turn { flex-wrap: nowrap; min-width: 0; }
+  @media (max-width: 30rem) {
+    .ca-turn { flex: 1 1 0; justify-content: space-between; }
+    .ca-bar-row > .choice { width: 100%; }
+    .ca-bar-row > .choice > button { padding-inline: var(--space-1); }
+  }
+  .ca-period { min-width: 0; text-align: center; font-size: var(--text-large); }
+
+  /* Lists of events. */
+  .list.ca-list > li { padding: 0; }
+  .ca-link { display: flex; align-items: center; gap: var(--space-3); flex: 1 1 0; min-width: 0; min-height: var(--tap); padding: var(--space-2) 0; color: var(--text); text-decoration: none; }
+  .ca-link:hover strong { text-decoration: underline; }
+  .ca-link > .icon { flex: none; color: var(--text-soft); }
+  .ca-bar { flex: none; align-self: stretch; width: var(--space-1); border-radius: var(--radius-round); background: var(--tint); }
+  .ca-today { color: var(--accent); }
+
+  /* A month. */
+  .ca-room { container-type: inline-size; }
+  .ca-split { display: grid; gap: var(--space-5); align-items: start; }
+  @container (min-width: 62rem) { .ca-split { grid-template-columns: minmax(0, 1fr) 19rem; } }
+  .ca-sheet, .ca-chosen { min-width: 0; }
+  .ca-names, .ca-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); width: max(100%, 7 * var(--tap)); margin-inline: min(0px, (100% - 7 * var(--tap)) / 2); }
+  .ca-names { padding-block: var(--space-1); text-align: center; }
+  .ca-names > span { overflow: hidden; }
+  .ca-month { border-block-start: var(--hairline) solid var(--line); border-inline-start: var(--hairline) solid var(--line); }
+  .ca-day { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); min-width: 0; min-height: calc(var(--tap) * 1.25); padding: var(--space-1); border: solid var(--line); border-width: 0 var(--hairline) var(--hairline) 0; background: var(--surface-raised); color: var(--text); text-align: start; }
+  .ca-day:hover { background: var(--surface-hover); }
+  .ca-day.other { background: var(--surface); color: var(--text-soft); }
+  .ca-number { display: grid; place-items: center; min-width: 2em; min-height: 2em; padding: 0 var(--space-1); border-radius: var(--radius-round); font-variant-numeric: tabular-nums; }
+  .ca-day[aria-current="date"] > .ca-number { background: var(--accent); color: var(--on-accent); font-weight: var(--weight-strong); }
+  .ca-day[aria-pressed="true"] { box-shadow: inset 0 0 0 calc(2 * var(--hairline)) var(--accent); }
+  .ca-dots { display: flex; justify-content: center; gap: 0.125rem; min-height: var(--space-2); }
+  .ca-dots > .dot { width: var(--space-2); height: var(--space-2); }
+  .ca-chips { display: none; }
+  @container (min-width: 44rem) {
+    .ca-day { align-items: stretch; min-height: calc(var(--tap) * 2.75); }
+    .ca-number { align-self: flex-start; }
+    .ca-dots { display: none; }
+    .ca-chips { display: grid; min-width: 0; }
+  }
+  .ca-chip { display: flex; align-items: center; gap: var(--space-1); min-width: 0; }
+  .ca-chip > .dot { width: var(--space-2); height: var(--space-2); }
+
+  /* The hours of a week or a day. */
+  .ca-hours { display: grid; grid-template-columns: 4.5rem repeat(7, minmax(0, 1fr)); gap: 0 var(--space-1); }
+  .ca-hours.single { grid-template-columns: 4.5rem minmax(0, 1fr); }
+  .ca-head { display: grid; justify-items: center; min-height: var(--tap); padding: var(--space-1); border: 0; border-radius: var(--radius-1); background: transparent; color: var(--text); }
+  .ca-head:hover { background: var(--surface-hover); }
+  .ca-head[aria-current="date"] { background: var(--accent-soft); }
+  .ca-side { align-self: center; }
+  .ca-whole { display: grid; align-content: start; gap: var(--space-1); min-width: 0; padding-block: var(--space-1); }
+  .ca-times { display: grid; grid-auto-rows: var(--hour); }
+  .ca-times > span { padding-inline-end: var(--space-1); transform: translateY(-0.6em); white-space: nowrap; }
+  .ca-times > span:first-child { transform: none; }
+  .ca-column { position: relative; min-width: 0; height: calc(var(--count) * var(--hour)); border-inline-start: var(--hairline) solid var(--line); background: repeating-linear-gradient(to bottom, var(--line) 0 var(--hairline), var(--surface-raised) var(--hairline) var(--hour)); cursor: cell; }
+  .ca-block { display: grid; align-content: start; min-width: 0; min-height: var(--tap); padding: var(--space-1); border: var(--hairline) solid var(--line-strong); border-inline-start: var(--space-1) solid var(--tint, var(--line-strong)); border-radius: var(--space-1); background: var(--surface-raised); color: var(--text); text-align: start; text-decoration: none; line-height: 1.25; }
+  .ca-block:is(:hover, :focus-visible) { background: var(--surface-hover); }
+  .ca-column > .ca-block { position: absolute; top: calc(var(--from) * var(--hour)); left: calc(var(--at) * 100%); width: calc(var(--share) * 100%); height: calc(var(--long) * var(--hour)); overflow: hidden; }
+  .ca-column > .ca-block:focus-visible { overflow: visible; z-index: 1; }
+  .ca-now { position: absolute; inset-inline: 0; top: calc(var(--from) * var(--hour)); border-top: calc(2 * var(--hairline)) solid var(--danger); pointer-events: none; }
+
+  /* One event and its form. */
+  .ca-note { white-space: pre-line; }
+  .ca-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-4); }
+  .ca-reminders > li { padding-block: var(--space-1); }
+
+  /* All calendars. */
+  .ca-calendars > li > .switch { flex: 1 1 0; width: auto; min-width: 0; }
+  .list > .ca-connection { flex-wrap: wrap; }
+  .ca-connection > .grow { flex-basis: 11rem; }
+  .ca-act { margin-inline-start: auto; }
+  .ca-help { display: grid; gap: var(--space-1); padding-block: var(--space-2); }
+  .ca-help > dd { margin: 0 0 var(--space-2); }
+
+  @media (forced-colors: active) {
+    .ca-bar { forced-color-adjust: none; }
+    .ca-day[aria-pressed="true"] { outline: calc(2 * var(--hairline)) solid Highlight; outline-offset: calc(-2 * var(--hairline)); }
+    .ca-day[aria-current="date"] > .ca-number { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  }
+}

@@ -119,7 +119,10 @@ class CalendarAddon(Addon):
             if read["failed"]:
                 failed.append(feed["name"])
             found += [_overlaid(item, feed, colour) for item in read["items"]]
-        return {"events": found, "more": more, "failed": failed, "today": self.book.now().date().isoformat()}
+        return {
+            "events": found, "more": more, "failed": failed, "today": self.book.now().date().isoformat(), "now": events.moment(self.book.now(), False),
+            "calendars": [calendar.public() for calendar in self.book.calendars()],
+        }  # fmt: skip
 
     def _event(self, call: Call) -> Reply:
         return {"event": self.book.detail(_id(call.params["id"]), call.text("at", 30))}

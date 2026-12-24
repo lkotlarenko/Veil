@@ -6,7 +6,7 @@
 export const ENDINGS = {
   image: ['.jpg', '.jpeg', '.png', '.apng', '.gif', '.webp', '.bmp', '.avif', '.heic', '.heif'], video: ['.mp4', '.m4v', '.mov', '.mkv', '.webm', '.avi'],
   audio: ['.mp3', '.m4a', '.aac', '.flac', '.wav', '.ogg', '.opus'], text: ['.txt', '.md', '.csv', '.json', '.log'], deck: ['.apkg', '.colpkg'],
-  book: ['.cbz', '.pdf'], backup: ['.aib'], subtitle: ['.srt', '.vtt', '.ass', '.ssa'], addon: ['.veiladdon'],
+  book: ['.cbz', '.pdf'], backup: ['.aib'], subtitle: ['.srt', '.vtt', '.ass', '.ssa'], addon: ['.veiladdon'], calendar: ['.ics', '.ical'],
 };
 
 /** The kind of a file, or an empty text. @param {string} name */

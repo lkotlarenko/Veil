@@ -15,7 +15,7 @@ import { sizeText } from './job-card.js';
 export const MAX_FILES = 100;
 const PAGE = 60;
 /** @type {Record<string, string>} */
-export const KIND_ICONS = { image: 'image', video: 'film', audio: 'file-music', text: 'file-text', deck: 'layers', book: 'book-open', backup: 'file-archive', extension: 'puzzle', subtitle: 'captions', addon: 'blocks' };
+export const KIND_ICONS = { image: 'image', video: 'film', audio: 'file-music', text: 'file-text', deck: 'layers', book: 'book-open', backup: 'file-archive', extension: 'puzzle', subtitle: 'captions', addon: 'blocks', calendar: 'calendar-days' };
 
 /** @param {InputFile} file */
 export function thumbnail(file) {
