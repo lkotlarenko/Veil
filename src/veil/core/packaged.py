@@ -18,6 +18,7 @@ PARTS = (
     "veil.core.media.text_worker",
     "veil.core.media.animated_worker",
     "veil.addons.editor.edit_worker",
+    "veil.addons.editor.motion_worker",
     "veil.addons.cards.reader",
     "veil.addons.folio.book_worker",
     "veil.addons.folio.backup_reader",

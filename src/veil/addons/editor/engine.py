@@ -24,7 +24,7 @@ PREVIEW_TIMEOUT = 45.0
 PREVIEW_MEMORY = 2 * 1024**3
 SAME = "same"
 _OWN_FORMATS = {".png": "png", ".webp": "webp", ".avif": "avif"}
-_PROBLEMS = {
+PROBLEMS = {
     b"?stamp": "The picture for the watermark could not be read. Choose another one.",
     b"?details": "These details are too long for a picture. Please make the texts shorter.",
     b"?letters": "This computer has no font with all letters of your watermark. Please change the text.",
@@ -72,7 +72,7 @@ class Engine:
     def preview(self, path: Path, recipe: dict[str, Any], edge: int, form: str) -> tuple[bytes, str]:
         """Return a small version of the result and its media type."""
         task = self._task("preview", path, recipe, edge=edge, format=form)
-        data = ask_for_picture(self._previews, task, timeout=PREVIEW_TIMEOUT, problems=_PROBLEMS)
+        data = ask_for_picture(self._previews, task, timeout=PREVIEW_TIMEOUT, problems=PROBLEMS)
         return data, "image/webp" if data[:4] == b"RIFF" else "image/jpeg"
 
     def export(self, job: Job, path: Path, recipe: dict[str, Any], form: str, keep: bool,
@@ -82,7 +82,7 @@ class Engine:
             "export", path, recipe, format=form, quality=PICTURE_FORMATS[form].quality, details=keep,
             tags=dict(tags),
         )  # fmt: skip
-        return ask_for_picture(self._exports, task, job, problems=_PROBLEMS)
+        return ask_for_picture(self._exports, task, job, problems=PROBLEMS)
 
     def inspect(self, path: Path) -> dict[str, Any]:
         """Return what a picture says about itself."""
@@ -95,7 +95,7 @@ class Engine:
             "do": "relabel", "path": str(path), "format": form, "quality": PICTURE_FORMATS[form].quality,
             "details": details.keep, "tags": dict(details.fields),
         }  # fmt: skip
-        data = ask_for_picture(self._exports, task, job, problems=_PROBLEMS)
+        data = ask_for_picture(self._exports, task, job, problems=PROBLEMS)
         return data[1:], data[:1] != b"="
 
     def close(self) -> None:

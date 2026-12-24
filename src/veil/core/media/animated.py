@@ -155,10 +155,13 @@ class AnimatedPictures:
 
     ``ffmpeg`` is needed for films. GIFs get better colours with it, but do not need it. ``script`` is a helper of an
     addon that calls ``make`` of animated_worker.py with an own function. It gets ``extra`` of ``write`` in its task.
+    It can have more tasks, see ``ask``, and ``problems`` are the texts for what it refuses.
     """
 
-    def __init__(self, ffmpeg: FFmpeg | None = None, *, parallel: int = 1, script: Path = SCRIPT) -> None:
+    def __init__(self, ffmpeg: FFmpeg | None = None, *, parallel: int = 1, script: Path = SCRIPT,
+                 problems: Mapping[bytes, str] = PROBLEMS) -> None:  # fmt: skip
         self._ffmpeg = ffmpeg
+        self._problems = problems
         self._pool = WorkerPool(script, parallel=parallel, memory=MEMORY)
         self._known: OrderedDict[tuple[str, int, int], Moving | None] = OrderedDict()
 
@@ -216,6 +219,10 @@ class AnimatedPictures:
         """Return some frames below each other as one WebP, for browsers that cannot take a file apart."""
         task = {"do": "sheet", "path": str(path), "first": first, "count": count, "edge": edge}
         return self._ask(task, None, FRAME_TIMEOUT)
+
+    def ask(self, task: dict[str, Any], job: Job | None = None) -> bytes:
+        """Give an own task to the helper of an addon."""
+        return self._ask(task, job, FRAME_TIMEOUT)
 
     # --- Making ---
 
@@ -319,7 +326,7 @@ class AnimatedPictures:
     # --- Parts of the work ---
 
     def _ask(self, task: dict[str, Any], job: Job | None, timeout: float, tell: Callable[[float], None] | None = None) -> bytes:  # fmt: skip
-        return ask_for_picture(self._pool, task, job, timeout, PROBLEMS, tell)
+        return ask_for_picture(self._pool, task, job, timeout, self._problems, tell)
 
     @staticmethod
     def _check_room(plan: FramePlan, looks: Sequence[Moving | None], folder: Path) -> None:

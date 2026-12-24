@@ -27,11 +27,11 @@ const KEPT = 'veil.editor.film';
 const SECTIONS = [['cut', 'Trim', 'scissors'], ['shape', 'Crop', 'crop'], ['sound', 'Sound', 'volume-2'], ['clean', 'Clean up', 'wand-sparkles'], ['speech', 'Speech', 'captions'], ['export', 'Export', 'download']];
 
 /**
- * ``add`` asks for more videos. ``named`` learns what is being edited.
+ * ``add`` asks for more videos. ``made`` gets a file with the frames of a part. ``named`` learns what is being edited.
  * @param {import('../../../web/static/shell/host.js').Host} host
- * @param {{ started: (job: import('../../../web/static/kit/events.js').Job) => void, add: () => void, lost: (ref: string) => void, named: (text: string) => void }} options
+ * @param {{ started: (job: import('../../../web/static/kit/events.js').Job) => void, add: () => void, lost: (ref: string) => void, named: (text: string) => void, made: (file: InputFile) => void }} options
  */
-export function createFilm(host, { started, add, lost, named }) {
+export function createFilm(host, { started, add, lost, named, made: framed }) {
   const { h, button, toast } = host;
   /** @type {InputFile[]} */
   let files = [];
@@ -156,7 +156,7 @@ export function createFilm(host, { started, add, lost, named }) {
     question: () => ({ parts: parts().map(cuts.toSend), look: look(), at: cuts.timeOf(parts(), spot) }),
   });
   const cleaning = [cleanSection(host, { change }), toneSection(host, { change, film: true })];
-  const output = filmExport(host, { now, started, changed: () => update() });
+  const output = filmExport(host, { now, made: framed, started, changed: () => update() });
   /** @type {Record<string, import('./film-panel.js').Section>} */
   const sections = {
     cut: cutSection(host, { split: splitHere, remove: removePart, trim, add, here: () => spot.at, move: way => { player.pause(); const next = cuts.move(parts(), spot.index, way); if (next === parts()) return; spot = { index: spot.index + way, at: spot.at }; set(next); timeline.reveal(spot.index); } }),

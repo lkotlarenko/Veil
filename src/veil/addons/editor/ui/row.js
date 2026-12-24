@@ -14,9 +14,9 @@ const PAUSE = 500;
 
 /**
  * @param {Host} host
- * @param {{ label: string, className: string, ask: (key: string) => { file: string, recipe: Recipe, format: string } | null, choose: (key: string) => void }} options
+ * @param {{ label: string, className: string, path?: string, ask: (key: string) => { file: string, recipe: Recipe, format: string, first?: number } | null, choose: (key: string) => void }} options
  */
-export function createRow(host, { label, className, ask, choose }) {
+export function createRow(host, { label, className, path = 'preview', ask, choose }) {
   const { h, icon } = host;
   const element = h('div', { class: className, role: 'group', 'aria-label': label });
   /** @type {Map<string, { button: HTMLButtonElement, name: string, canvas: HTMLCanvasElement, note: HTMLElement, drawn: string }>} */
@@ -46,7 +46,7 @@ export function createRow(host, { label, className, ask, choose }) {
       if (question === item.drawn) continue;
       item.drawn = question;
       try {
-        const bitmap = await host.picture('preview', data);
+        const bitmap = await host.picture(path, data);
         item.canvas.width = bitmap.width;
         item.canvas.height = bitmap.height;
         item.canvas.getContext('2d')?.drawImage(bitmap, 0, 0);

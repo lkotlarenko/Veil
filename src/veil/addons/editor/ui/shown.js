@@ -5,12 +5,12 @@
 const SLOW = 250;
 
 /**
- * ``painted`` is called after each new picture, ``slow`` when one takes a while, ``failed`` when there is none.
- * @typedef {{ file: string, recipe: import('./edits.js').Recipe, edge: number, format: string }} Question
+ * ``painted`` is called after each new picture, ``slow`` when one takes a while, ``failed`` when there is none. ``path`` is what draws them.
+ * @typedef {{ file: string, recipe: import('./edits.js').Recipe, edge: number, format: string, first?: number }} Question
  * @param {import('../../../web/static/shell/host.js').Host} host
- * @param {{ canvas: HTMLCanvasElement, most: number, painted: () => void, slow?: () => void, failed?: (error: unknown) => void }} options
+ * @param {{ canvas: HTMLCanvasElement, most: number, path?: string, painted: () => void, slow?: () => void, failed?: (error: unknown) => void }} options
  */
-export function createShown(host, { canvas, most, painted, slow = () => {}, failed = () => {} }) {
+export function createShown(host, { canvas, most, path = 'preview', painted, slow = () => {}, failed = () => {} }) {
   /** @type {Map<string, ImageBitmap>} */
   const kept = new Map();
   let drawn = '';
@@ -33,7 +33,7 @@ export function createShown(host, { canvas, most, painted, slow = () => {}, fail
       const key = wanted;
       const timer = setTimeout(slow, SLOW);
       try {
-        const bitmap = await host.picture('preview', JSON.parse(key));
+        const bitmap = await host.picture(path, JSON.parse(key));
         kept.set(key, bitmap);
         for (const [old, item] of kept) { if (kept.size <= most) break; item.close(); kept.delete(old); }
         // A picture on the way is better than none, unless it belongs to another file.

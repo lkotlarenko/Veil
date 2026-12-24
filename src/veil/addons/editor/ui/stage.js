@@ -8,11 +8,11 @@ import { createShown } from './shown.js';
 import { createSplit } from './split.js';
 
 /**
- * ``Cover`` lies exactly on the whole picture, for example the places to hide.
+ * ``frame`` is only given for a moving picture. ``Cover`` lies exactly on the whole picture, for example the places to hide.
  * @typedef {import('./edits.js').Recipe} Recipe
  * @typedef {import('./edits.js').Frame} Frame
  * @typedef {import('../../../web/static/shell/host.js').Host} Host
- * @typedef {{ ref: string, name: string, recipe: Recipe, format: string }} Shown
+ * @typedef {{ ref: string, name: string, recipe: Recipe, format: string, frame?: number }} Shown
  * @typedef {{ layer: HTMLElement, place: (width: number, height: number, scale: number) => void, release: () => void }} Cover
  */
 
@@ -22,9 +22,9 @@ const KEPT_BEFORE = 2;
 
 /**
  * @param {Host} host
- * @param {{ cropped: (frame: Frame) => void }} options
+ * @param {{ cropped: (frame: Frame) => void, path?: string }} options
  */
-export function createStage(host, { cropped }) {
+export function createStage(host, { cropped, path }) {
   const { h, icon } = host;
   const canvas = h('canvas', { class: 'private', hidden: true, width: 1, height: 1 });
   const original = h('canvas', { class: 'private unseen', hidden: true, width: 1, height: 1, 'aria-hidden': 'true' });
@@ -50,7 +50,7 @@ export function createStage(host, { cropped }) {
   let cover = null;
 
   const result = createShown(host, {
-    canvas, most: KEPT, painted: () => { host.fill(status); showFrame(); split.draw(); },
+    canvas, most: KEPT, path, painted: () => { host.fill(status); showFrame(); split.draw(); },
     slow: () => host.fill(status, icon('loader-circle', 'spinner')),
     failed: error => host.fill(status, icon('triangle-exclamation-point'), h('p', {}, host.explain(error))),
   });
@@ -65,7 +65,7 @@ export function createStage(host, { cropped }) {
     const seen = before ? PLAIN : { ...recipe, size: PLAIN.size, ...(mode ? { crop: null, ratio: null } : {}), ...(mode === 'cover' ? { angle: 0 } : {}) };
     const need = Math.max(element.clientWidth, element.clientHeight) * devicePixelRatio * Math.min(zoom.scale(), 3);
     const edge = EDGES.find(size => size >= need) || EDGES[EDGES.length - 1];
-    result.ask({ file: ref, recipe: seen, edge, format });
+    result.ask({ file: ref, recipe: seen, edge, format, ...(shown.frame !== undefined && { first: shown.frame }) });
     // The same part of the picture as in the result, so that both lie exactly on each other.
     if (showsSplit()) start.ask({ file: ref, recipe: { ...PLAIN, turn, mirror, angle, crop, ratio }, edge, format });
   };
@@ -94,6 +94,8 @@ export function createStage(host, { cropped }) {
 
   return {
     element, zoom,
+    /** Show another canvas in the same place, for example while a picture moves. @param {HTMLCanvasElement | null} next */
+    instead: next => { canvas.classList.toggle('unseen', !!next); if (next) picture.append(next); else picture.querySelector(':scope > .ed-moving')?.remove(); },
     /** Put something on top of the whole picture. @param {Cover} next */
     cover: next => { cover = next; picture.append(next.layer); },
     /** @param {Shown} next */

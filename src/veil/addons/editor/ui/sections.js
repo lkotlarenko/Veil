@@ -7,14 +7,14 @@ import { followsPreset, HUES, presetValues, same } from './edits.js';
 import { createRow } from './row.js';
 
 /**
- * ``set`` changes the pictures that are meant. ``name`` joins quick changes of the same kind into one step.
+ * ``set`` changes the pictures that are meant. ``moving`` tells which frame of a moving picture is shown. ``name`` joins quick changes of the same kind into one step.
  * @typedef {import('./edits.js').Recipe} Recipe
  * @typedef {import('./edits.js').Slider} Slider
  * @typedef {import('./edits.js').Mark} Mark
  * @typedef {import('./edits.js').Hue} Hue
  * @typedef {import('../../../web/static/shell/host.js').Host} Host
  * @typedef {{ id: string, name: string, recipe: Partial<Recipe>, own: boolean }} Preset
- * @typedef {{ host: Host, recipe: () => Recipe, file: () => string, format: () => string, set: (values: Partial<Recipe>, name?: string) => void }} Editor
+ * @typedef {{ host: Host, recipe: () => Recipe, file: () => string, format: () => string, moving?: () => number, set: (values: Partial<Recipe>, name?: string) => void }} Editor
  * @typedef {{ element: HTMLElement, update: (recipe: Recipe) => void }} Section
  */
 
@@ -107,7 +107,7 @@ export function adjustSection(editor) {
  * @param {{ turn: (way: 1 | -1) => void, flip: (upsideDown: boolean) => void, reset: () => void }} actions
  * @returns {Section}
  */
-export function cropSection({ host, set, recipe: now }, { turn, flip, reset }) {
+export function cropSection({ host, set, recipe: now, moving }, { turn, flip, reset }) {
   const { h, button } = host;
   const ratio = choices(host, { label: 'Shape', options: RATIOS.map(([key, text]) => [key, text]), choose: key => {
     const next = RATIOS.find(entry => entry[0] === key)?.[2] || null;
@@ -122,7 +122,7 @@ export function cropSection({ host, set, recipe: now }, { turn, flip, reset }) {
       h('div', { class: 'ed-pairs' },
         button({ label: 'Turn left', icon: 'rotate-ccw', onClick: () => turn(-1) }), button({ label: 'Turn right', icon: 'rotate-cw', onClick: () => turn(1) }),
         button({ label: 'Mirror', icon: 'arrow-left-right', onClick: () => flip(false) }), button({ label: 'Upside down', icon: 'arrow-up-down', onClick: () => flip(true) })),
-      h('p', { class: 'soft small' }, 'Drag the corners of the frame. With keys or a gamepad: choose a corner, press it, move it with the arrows, and press again. The frame always counts for this picture only.'),
+      h('p', { class: 'soft small' }, 'Drag the corners of the frame. With keys or a gamepad: choose a corner, press it, move it with the arrows, and press again. ' + (moving ? 'The crop counts for the whole moving picture.' : 'The frame always counts for this picture only.')),
       h('div', {}, button({ label: 'Reset this section', icon: 'rotate-ccw', kind: 'quiet', onClick: reset }))),
     update: ({ ratio: value, angle }) => {
       const lying = value && [value[1], value[0]];
@@ -193,14 +193,14 @@ function markPart({ host, set, recipe: now }) {
 
 /** @param {Editor} editor */
 function presetPart(editor) {
-  const { host, set, recipe: now, file, format } = editor;
+  const { host, set, recipe: now, file, format, moving } = editor;
   const { h, button } = host;
   /** @type {Preset[]} */
   let presets = [];
   const find = (/** @type {string} */ key) => presets.find(preset => preset.id === key);
   const row = createRow(host, {
-    label: 'Presets', className: 'ed-looks',
-    ask: key => { const preset = find(key); return preset && file() ? { file: file(), recipe: { ...now(), ...presetValues(preset.recipe) }, format: format() } : null; },
+    label: 'Presets', className: 'ed-looks', path: moving && 'motion/show',
+    ask: key => { const preset = find(key); return preset && file() ? { file: file(), recipe: { ...now(), ...presetValues(preset.recipe) }, format: format(), ...(moving && { first: moving() }) } : null; },
     choose: key => { const preset = find(key); if (preset) set(presetValues(preset.recipe)); },
   });
   const own = h('div', { class: 'row' });

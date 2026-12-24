@@ -153,6 +153,8 @@ export function createHost(addon, root, shell) {
     setupCard: (reason, ready, programs = addon.programs) => setupCard({ programs, reason, ready }),
     /** Put the finished file of an own job into another addon. The addon needs the route ``keep``. @param {{ id: string }} job */
     keepJob: job => keepJob(base, job),
+    /** The finished file of an own job, as if somebody had chosen it. @param {import('../kit/events.js').Job} job */
+    fileOf: job => finished(job)[0],
     /** Follow a job. @param {import('../kit/events.js').Job} job @param {(job: import('../kit/events.js').Job) => void} [changed] */
     watchJob: (job, changed) => {
       noteJob(job);

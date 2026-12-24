@@ -122,6 +122,19 @@
   .ed-part-picture { display: block; aspect-ratio: 16 / 9; border-radius: var(--radius-1); background: var(--stage); overflow: hidden; }
   .ed-part-picture > canvas { width: 100%; height: 100%; object-fit: contain; }
 
+  /* All frames of a moving picture. Those that are not near do not exist. */
+  .ed-screen-area { position: relative; }
+  .ed-reel { overflow-x: auto; overscroll-behavior-x: contain; border-radius: var(--radius-1); background: var(--surface-sunken); }
+  .ed-reel-long { position: relative; height: 6rem; }
+  .ed-cell-frame { position: absolute; inset-block: var(--space-1); display: grid; grid-template-rows: minmax(0, 1fr) auto; width: 4.75rem; padding: var(--space-1); border: var(--hairline) solid transparent; border-radius: var(--radius-1); background: transparent; color: var(--text); cursor: pointer; }
+  .ed-cell-frame:hover { background: var(--surface-hover); }
+  .ed-cell-frame[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .ed-cell-frame:focus-visible { outline-offset: calc(var(--focus-width) * -1); }
+  .ed-cell-picture { min-height: 0; border-radius: var(--radius-1); background: var(--stage); overflow: hidden; }
+  .ed-cell-frame.now > .ed-cell-picture { outline: calc(var(--hairline) * 2) solid var(--accent); }
+  .ed-cell-picture > canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .ed-cell-text { display: flex; justify-content: space-between; gap: var(--space-1); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
   .ed-play { display: flex; align-items: center; gap: var(--space-1); }
   .ed-others { gap: var(--space-1); padding-top: var(--space-3); border-top: var(--hairline) solid var(--line); }
   .ed-fold { border-top: var(--hairline) solid var(--line); }
@@ -171,8 +184,9 @@
 
   :is(.ed-film, .ed-sound) .ed-panel :is(button, input, summary) { scroll-margin-block: calc(28dvh + 10rem) var(--space-4); }
 
-  /* Six tools fit next to each other on the smallest phones if “Clean up” gets two lines. */
+  /* Six tools fit next to each other on the smallest phones if “Clean up” gets two lines and nothing is between them. */
   @media (max-width: 22rem) {
+    .ed-tabs { gap: 0; }
     .ed-tabs > button { align-content: start; padding: var(--space-2) 0 0; line-height: 1.15; white-space: normal; }
   }
 

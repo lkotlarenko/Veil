@@ -12,6 +12,7 @@ from typing import Any
 from veil.addons.editor.details_desk import DetailsDesk
 from veil.addons.editor.engine import EDGES, SAME, Engine, form_for
 from veil.addons.editor.film_desk import FilmDesk
+from veil.addons.editor.motion_desk import MotionDesk
 from veil.addons.editor.presets import MIGRATIONS, Presets
 from veil.addons.editor.recipe import clean
 from veil.addons.editor.sound_desk import SoundDesk
@@ -39,6 +40,7 @@ class EditorAddon(Addon):
         self.speech = SpeechDesk(context)
         self.films = FilmDesk(context, self.speech.subtitles)
         self.sounds = SoundDesk(context)
+        self.motion = MotionDesk(context, self.engine)
         self.details = DetailsDesk(context, self.engine, self.sounds.ffmpeg)
 
     @property
@@ -55,6 +57,7 @@ class EditorAddon(Addon):
             *self.sounds.routes,
             *self.details.routes,
             *self.speech.routes,
+            *self.motion.routes,
         )
 
     @property
@@ -65,10 +68,12 @@ class EditorAddon(Addon):
             **self.sounds.job_handlers,
             **self.details.job_handlers,
             **self.speech.job_handlers,
+            **self.motion.job_handlers,
         }
 
     def close(self) -> None:
         self.engine.close()
+        self.motion.close()
 
     def _file(self, call: Call) -> InputFile:
         return self.context.inputs.open_all([call.text("file", 200)], KINDS)[0]

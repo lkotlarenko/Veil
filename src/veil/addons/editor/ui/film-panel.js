@@ -6,6 +6,7 @@ import { fold } from './bench.js';
 import { readTime, timeText, toSend, totalOf } from './cuts.js';
 import { createDetails } from './details.js';
 import { same } from './edits.js';
+import { reelPart } from './motion-panel.js';
 import { choices } from './sections.js';
 import { lookToSend } from './sound-look.js';
 
@@ -123,9 +124,9 @@ export function soundSection(host, { restyle, source }) {
 
 /**
  * @param {Host} host
- * @param {{ now: () => Now, started: (job: Job) => void, changed: () => void }} actions
+ * @param {{ now: () => Now, started: (job: Job) => void, changed: () => void, made: (file: import('../../../web/static/components/send-to.js').InputFile) => void }} actions ``made`` gets a file with the frames of a part
  */
-export function filmExport(host, { now, started, changed }) {
+export function filmExport(host, { now, started, changed, made }) {
   const { h, button } = host;
   let format = 'mp4';
   let side = '0';
@@ -202,7 +203,8 @@ export function filmExport(host, { now, started, changed }) {
     h('div', { class: 'field wide' }, h('span', { class: 'label' }, 'Where the results go'), folder.element),
     texts.element, more, details.element, guess, h('div', {}, go),
     h('p', { class: 'soft small' }, 'Your original files always stay as they are.'),
-    fold(host, 'Save a single picture', kind.element, h('div', {}, still)));
+    fold(host, 'Save a single picture', kind.element, h('div', {}, still)),
+    reelPart(host, { part: () => now().part, made }));
   return {
     element, load: folder.load, owner: folder.owner, together: () => together,
     /** Whether speech was written down, so that there can be subtitles. @param {boolean} some */
