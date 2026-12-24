@@ -34,7 +34,7 @@ export default function start(host) {
   const details = kind => {
     const values = motion[kind];
     const format = chosen[kind];
-    if (!MOVES.includes(format) && !(kind === 'moving' && FILMS.includes(format))) return [];
+    if (!values || (!MOVES.includes(format) && !(kind === 'moving' && FILMS.includes(format)))) return [];
     return [
       kind === 'video' && h('p', { class: 'soft' }, `Without sound. The first ${film.seconds} seconds are used.`),
       choiceField({ label: 'Longer side', options: numbers('As it is', [1280, 720, 480, 320], value => `${value} px`), value: String(values.edge), onChange: value => { values.edge = Number(value); } }),

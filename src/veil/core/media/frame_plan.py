@@ -11,9 +11,10 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from veil.core.media.animated_files import FOREVER, MAX_FRAMES, MAX_SIDE, TOO_SHORT, Animation
+from veil.core.media.animated_files import FOREVER, MAX_FRAMES, MAX_SIDE, TOO_SHORT
 
 LONGEST = 60_000  # Milliseconds that one frame may stay.
+STORED = 655_350  # And that a file of any kind can hold.
 SHORTEST = TOO_SHORT + 1  # Browsers show everything below for much longer.
 MAX_PLAYS = 1000
 MAX_SOURCES = 200
@@ -99,12 +100,6 @@ class FramePlan:
             "plays": self.plays,
             "shape": vars(self.shape) | {"crop": list(self.shape.crop)},
         }
-
-
-def of_animation(animation: Animation, source: int = 0) -> FramePlan:
-    """Everything as it is."""
-    steps = tuple(Step(source, number, frame.delay) for number, frame in enumerate(animation.frames))
-    return FramePlan(steps, animation.plays)
 
 
 def of_pictures(count: int, delay: int = 500) -> FramePlan:
@@ -243,6 +238,17 @@ def limit_rate(plan: FramePlan, shortest: int) -> FramePlan:
         last = steps.pop()
         steps[-1] = replace(steps[-1], delay=steps[-1].delay + last.delay)
     return _with(plan, steps)
+
+
+def storable(plan: FramePlan) -> FramePlan:
+    """Times over 65 seconds are only kept in hundredths, because PNG and GIF have two bytes for a time."""
+    return _with(
+        plan,
+        [
+            replace(step, delay=min(round(step.delay / 10) * 10, STORED)) if step.delay > 65535 else step
+            for step in plan.steps
+        ],
+    )
 
 
 def in_hundredths(plan: FramePlan) -> FramePlan:

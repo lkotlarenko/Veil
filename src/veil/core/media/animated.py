@@ -31,7 +31,7 @@ from veil.core.media.animated_files import (
 from veil.core.media.animated_files import Unusable as _Unusable
 from veil.core.media.encoding import FILM
 from veil.core.media.ffmpeg import Cut, FFmpeg, TooLarge, threads
-from veil.core.media.frame_plan import FramePlan, PlanError, Shape, Step, check, in_hundredths
+from veil.core.media.frame_plan import FramePlan, PlanError, Shape, Step, check, in_hundredths, storable
 from veil.core.media.pictures import PICTURE_FORMATS, ask_for_picture
 from veil.core.workers import WorkerPool
 
@@ -226,7 +226,7 @@ class AnimatedPictures:
         more than ``options.limit`` bytes.
         """
         options.check()
-        output = OUTPUTS[options.form]
+        output, plan = OUTPUTS[options.form], storable(plan)
         looks = [self.look(path, job) for path in sources]
         try:
             check(plan, [found.frames if found else 1 for found in looks])

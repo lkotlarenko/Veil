@@ -23,7 +23,6 @@ MAX_SIDE = 16383  # The longest that a WebP can have.
 MAX_POINTS = 1_500_000_000  # Width x height x frames, such as 720 frames in Full HD.
 MAX_LENGTH = 3600 * 1000  # Milliseconds for one round.
 MAX_STEPS = 2_000_000  # Blocks in a file. A GIF needs one for every 255 bytes.
-MAX_PROFILE = 1024 * 1024
 MAX_HEAD = 16 * 1024**2  # The part of an AVIF that says where everything is.
 # Browsers show pictures that ask for 10 milliseconds or less for 100. Everybody who makes them relies on that.
 TOO_SHORT, INSTEAD = 10, 100
@@ -64,7 +63,6 @@ class Animation:
     plays: int  # How often it is shown. 0 is for ever.
     see_through: bool  # Whether it can have see-through parts. Not sure without opening it.
     head: bytes = b""  # What every frame needs: the colours of a GIF, or the settings of a PNG.
-    profile: bytes = b""
 
     @property
     def length(self) -> int:
@@ -252,7 +250,7 @@ def _scan_png(reader: _Reader) -> Animation | None:
     reader.skip(8)
     frames: _Frames | None = None
     announced = plays = number = 0
-    head = colours = clear = profile = b""
+    head = colours = clear = b""
     waiting: Frame | None = None
     parts: list[tuple[int, int]] = []
 
@@ -288,8 +286,6 @@ def _scan_png(reader: _Reader) -> Animation | None:
             colours = data
         elif kind == b"tRNS":
             clear = data
-        elif kind == b"iCCP":
-            profile = _unpacked_profile(data)
         elif kind == b"fcTL" and frames is not None:
             finish()
             order, wide, high, x, y, above, below, after, blend = struct.unpack(">IIIIIHHBB", data)
@@ -319,14 +315,7 @@ def _scan_png(reader: _Reader) -> Animation | None:
     needed = head + b"".join(
         png_chunk(name, data) for name, data in ((b"PLTE", colours), (b"tRNS", clear)) if data
     )
-    return Animation("png", width, height, tuple(frames.found), plays, see_through, needed, profile)
-
-
-def _unpacked_profile(data: bytes) -> bytes:
-    _name, _, packed = data.partition(b"\0")
-    engine = zlib.decompressobj()
-    profile = engine.decompress(packed[1:], MAX_PROFILE)
-    return b"" if engine.unconsumed_tail or not engine.eof else profile
+    return Animation("png", width, height, tuple(frames.found), plays, see_through, needed)
 
 
 def png_chunk(kind: bytes, data: bytes) -> bytes:
@@ -359,7 +348,7 @@ def _scan_webp(reader: _Reader) -> Animation | None:
         raise Unusable("broken")
     width, height = (int.from_bytes(data[at : at + 3], "little") + 1 for at in (4, 7))
     reader.skip(size - 10 + (size & 1))
-    frames, plays, profile = _Frames(width, height), FOREVER, b""
+    frames, plays = _Frames(width, height), FOREVER
     while reader.at + 8 <= end:
         reader.step()
         kind, size = struct.unpack("<4sI", reader.take(8))
@@ -368,12 +357,10 @@ def _scan_webp(reader: _Reader) -> Animation | None:
             raise Unusable("broken")
         if kind == b"ANIM":
             plays = struct.unpack("<IH", reader.take(6))[1]
-        elif kind == b"ICCP" and size <= MAX_PROFILE:
-            profile = reader.take(size)
         elif kind == b"ANMF":
             frames.add(_webp_frame(reader, begin + size, width, height))
         reader.go(min(begin + size + (size & 1), reader.size))
-    return Animation("webp", width, height, tuple(frames.found), plays, bool(data[0] & 0x10), b"", profile)
+    return Animation("webp", width, height, tuple(frames.found), plays, bool(data[0] & 0x10))
 
 
 def _webp_frame(reader: _Reader, end: int, width: int, height: int) -> Frame:

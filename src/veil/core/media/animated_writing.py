@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import io
 import struct
-import zlib
 from typing import BinaryIO
 
 from veil.core.media.animated_files import (
@@ -80,8 +79,8 @@ class Writer:
     ``size`` counts what is written, so that nobody has to look at the disk.
     """
 
-    def __init__(self, file: BinaryIO, width: int, height: int, plays: int, profile: bytes = b"") -> None:
-        self.file, self.width, self.height, self.plays, self.profile = file, width, height, plays, profile
+    def __init__(self, file: BinaryIO, width: int, height: int, plays: int) -> None:
+        self.file, self.width, self.height, self.plays = file, width, height, plays
         self.count = self.size = 0
 
     def put(self, data: bytes) -> None:
@@ -148,9 +147,9 @@ class PngWriter(Writer):
             self.put(
                 PNG_START + png_chunk(b"IHDR", head) + png_chunk(b"acTL", struct.pack(">II", 1, self.plays))
             )
-            if self.profile:
-                self.put(png_chunk(b"iCCP", b"ICC profile\0\0" + zlib.compress(self.profile)))
-        self.put(png_chunk(b"fcTL", struct.pack(">I", self._order) + head[:8] + struct.pack(">IIHHBB", x, y, min(delay, 65535), 1000, after, 0)))  # fmt: skip
+        # A number has two bytes, so longer times are counted in hundredths of a second.
+        time, parts = (delay, 1000) if delay < 65536 else (min(delay // 10, 65535), 100)
+        self.put(png_chunk(b"fcTL", struct.pack(">I", self._order) + head[:8] + struct.pack(">IIHHBB", x, y, time, parts, after, 0)))  # fmt: skip
         self._order += 1
         for kind, content in chunks:
             if kind != b"IDAT":
@@ -175,8 +174,6 @@ class WebpWriter(Writer):
     def add(self, data: bytes, x: int, y: int, delay: int, after: int = KEEP) -> None:
         if not self.count:
             self.put(b"\0" * 30)  # The beginning follows at the end, when the size is known.
-            if self.profile:
-                self.put(riff(b"ICCP", self.profile))
             self.put(riff(b"ANIM", struct.pack("<IH", 0, min(self.plays, 65535))))
         parts, at = [], 12
         width = height = 0
@@ -196,7 +193,7 @@ class WebpWriter(Writer):
         self.count += 1
 
     def end(self) -> None:
-        flags = 2 | 0x10 * self._see_through | 0x20 * bool(self.profile)
+        flags = 2 | 0x10 * self._see_through
         head = bytes((flags, 0, 0, 0)) + three_bytes(self.width - 1) + three_bytes(self.height - 1)
         self.file.seek(0)
         self.file.write(b"RIFF" + (self.size - 8).to_bytes(4, "little") + b"WEBP" + riff(b"VP8X", head))

@@ -143,6 +143,17 @@ def test_every_frame_and_every_time_stays(engine: AnimatedPictures, tmp_path: Pa
 
 
 @pytest.mark.parametrize("form", ["gif", "webp", "apng"])
+def test_very_long_times_stay(engine: AnimatedPictures, tmp_path: Path, work: Path, form: str) -> None:
+    path = put(tmp_path, moving("WEBP", drawn(4), [65_535, 65_536, 700_003, 2_000]))
+    found = engine.look(path)
+    assert found and found.delays == (65_535, 65_536, 700_003, 2_000)
+    made = engine.look(write(engine, path, found.plan(), work, form=form))
+    assert made and all(
+        abs(a - b) <= 10 for a, b in zip(made.delays, (65_535, 65_536, 655_350, 2_000), strict=True)
+    )
+
+
+@pytest.mark.parametrize("form", ["gif", "webp", "apng"])
 def test_any_order_of_frames_can_be_written(engine: AnimatedPictures, tmp_path: Path, work: Path, form: str) -> None:  # fmt: skip
     path = put(tmp_path, moving("GIF"))
     order = [9, 0, 0, 5, 4, 3, 9]
@@ -259,6 +270,15 @@ def test_plans_can_be_changed_like_a_list() -> None:
     assert order(frame_plan.keep_every(plan, 2)) == [0, 2, 4]
     assert order(plan) == [0, 1, 2, 3, 4]  # Nothing changes the plan itself.
     assert order(frame_plan.join(plan, frame_plan.trim(plan, 0, 0))) == [0, 1, 2, 3, 4, 0]
+
+
+def test_pictures_become_a_plan() -> None:
+    plan = frame_plan.of_pictures(3, 250)
+    assert [(step.source, step.frame, step.delay) for step in plan.steps] == [
+        (0, 0, 250),
+        (1, 0, 250),
+        (2, 0, 250),
+    ]
 
 
 def test_times_can_be_changed() -> None:

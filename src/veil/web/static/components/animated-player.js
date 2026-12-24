@@ -174,6 +174,7 @@ export function createAnimatedPlayer({ url, name, ref, motion, ready = () => {},
   let speed = 1;
   let loop = true;
   let playing = false;
+  let wanted = !keepsStill(); // What somebody wants before there is anything to play.
   let seen = true; // Whether it is on the screen.
   let drawing = false;
   let timer = 0;
@@ -229,6 +230,7 @@ export function createAnimatedPlayer({ url, name, ref, motion, ready = () => {},
     plan();
   };
   const play = () => {
+    if (!frames) wanted = true;
     if (!frames || playing) return;
     playing = true;
     due = 0;
@@ -275,7 +277,7 @@ export function createAnimatedPlayer({ url, name, ref, motion, ready = () => {},
     document.addEventListener('veil:prefs', wishes);
     show();
     ready();
-    if (!keepsStill()) play();
+    if (wanted) play();
   };
   show();
   queueMicrotask(() => { void start(); }); // First the page puts the picture into its place.

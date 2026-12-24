@@ -279,6 +279,40 @@ def test_this_device_offers_moving_pictures(open_page: OpenPage) -> None:
     assert kinds == ["image", "image"]
 
 
+@pytest.mark.parametrize(
+    "prefs",
+    [{"textSize": 150}, {"contrast": "high"}, {"theme": "light", "textSize": 130, "strongFocus": True}],
+)
+def test_the_player_with_every_help_for_the_eyes(
+    open_page: OpenPage, browser: Browser, prefs: dict[str, Any]
+) -> None:
+    drop(browser, "flag.gif", moving("GIF", flags(120), [100] * 120))
+    page = open_page("#/drop", **SMALL_PHONE)
+    page.evaluate(
+        "prefs => localStorage.setItem('veil.prefs', JSON.stringify({ guideSeen: true, ...prefs }))", prefs
+    )
+    page.reload()
+    view(page)
+    page.keyboard.press(",")
+    expect(page.locator(".counter")).to_have_text("120 / 120")
+    assert page.evaluate(CHECK_DESIGN) == []
+    for item in page.locator(".player-row > *").all():
+        box = item.bounding_box()
+        assert box["x"] >= 0 and box["x"] + box["width"] <= 320, item.text_content()
+
+
+def test_still_pictures_can_become_webp(open_page: OpenPage) -> None:
+    page = open_page("#/converter")
+    page.locator("input[type=file]").first.set_input_files(
+        [{"name": "still.png", "mimeType": "image/png", "buffer": moving("PNG", flags(1), [100])}]
+    )
+    group = page.get_by_role("group", name="Pictures become", exact=True)
+    group.get_by_role("button", name=re.compile("^WebP")).click()
+    expect(page.get_by_role("group", name="Longer side")).to_have_count(0)
+    page.get_by_role("button", name="Convert", exact=True).click()
+    expect(page.get_by_role("heading", name="Finished")).to_be_visible(timeout=20_000)
+
+
 SHOTS = os.environ.get("SHOTS")
 
 
