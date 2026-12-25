@@ -18,6 +18,9 @@
 - Notes have a button that writes a day into the text, such as 2026-03-31 or 2026-03-31 14:30. Calendar can show it.
 - The homepage has a new group, **Everyday life**.
 
+### Fixed
+- With the largest text on a small phone, the list of helper programs in the settings was squeezed next to its buttons.
+
 ### For people who write addons
 - SDK 1.5 adds `tips`, short texts that the Guide shows next to your addon, the category `life`, and the kind of files `calendar`. Everything from before works the same way.
 
