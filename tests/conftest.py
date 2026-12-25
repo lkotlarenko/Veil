@@ -53,6 +53,21 @@ def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
         terminalreporter.write_line(f"SECOND START {line}")
 
 
+_ZONE = os.environ.get("TZ")
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_teardown() -> Iterator[None]:
+    """A time zone that a test leaves behind breaks others, much later and only in some orders."""
+    yield
+    if (left := os.environ.get("TZ")) != _ZONE:
+        if _ZONE is None:
+            del os.environ["TZ"]
+        else:
+            os.environ["TZ"] = _ZONE
+        raise AssertionError(f"This test left the time zone {left} behind.")
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _nobody_loses_their_old_settings() -> Iterator[None]:
     """A Veil that is started from this folder takes over an old sources.json in it, and removes the keys from it.

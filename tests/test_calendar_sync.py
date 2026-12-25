@@ -444,8 +444,8 @@ def test_every_request_checks_who_may_know_the_password(server: CalendarServer) 
 def test_a_change_is_never_sent_to_another_address(server: CalendarServer) -> None:
     server.answers = lambda method, path, body: (307, b"", {"Location": "/somewhere/else.ics"})
     remote = Remote(server.client(), f"https://{HOST}/", home=False, user="a", password="b")
-    for method in ("PUT", "DELETE"):
-        assert remote.ask(method, f"https://{HOST}{HOME}a.ics", body=b"x").status == 307
+    for method, body in (("PUT", b"x"), ("DELETE", b"")):
+        assert remote.ask(method, f"https://{HOST}{HOME}a.ics", body=body).status == 307
     assert {path for _, path, _ in server.log} == {f"{HOME}a.ics"}
 
 
