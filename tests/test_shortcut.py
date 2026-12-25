@@ -7,11 +7,14 @@ from __future__ import annotations
 import os
 import plistlib
 import re
+import runpy
+import shutil
 import sys
 from pathlib import Path
 
 import pytest
 
+import veil.__main__ as main
 from tests.helpers import Browser
 from veil.app import Application
 from veil.core import shortcut as module
@@ -116,6 +119,12 @@ def test_the_desktop_is_found_in_every_language(tmp_path: Path, monkeypatch: pyt
     assert found is not None and found.file.parent == tmp_path / "Escritorio"
     names.write_text('XDG_DESKTOP_DIR="$HOME/"\n')
     assert for_this_desktop(PICTURE, tmp_path, "") is None, "some switch it off like this"
+
+
+def test_an_installed_copy_finds_the_picture(tmp_path: Path) -> None:
+    """There, the file that starts Veil is not in the folder with the rest of it."""
+    started = shutil.copy(main.__file__, tmp_path / "__main__.py")
+    assert runpy.run_path(str(started), run_name="veil_program")["LOGO"].read_bytes() == PICTURE.read_bytes()
 
 
 def test_only_the_owner_has_the_button(veil: Application, browser: Browser, tmp_path: Path, desktop: Path) -> None:  # fmt: skip

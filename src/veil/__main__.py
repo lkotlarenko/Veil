@@ -24,6 +24,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import veil
 from veil import __version__
 from veil.core.backup.swap import TRYING
 from veil.core.browser import open_page
@@ -55,6 +56,8 @@ if TYPE_CHECKING:
     from veil.app import Application
 
 PORTS_TO_TRY = 10
+# Not next to this file: in an installed copy, the file that starts Veil is somewhere else.
+LOGO = Path(veil.__file__).with_name("web") / "static" / "favicon.svg"
 
 
 def parse_arguments() -> argparse.Namespace:
@@ -279,9 +282,8 @@ def run(
     background = BackgroundService(for_this_system(), command)
     # Up to 0.12.0, a file that no longer exists was registered.
     background.update([command[0], str(root / "app.py"), *command[3:]])
-    picture = Path(__file__).with_name("web") / "static" / "favicon.svg"
     page = f"http://127.0.0.1:{args.port or DEFAULT_PORT}/"
-    icon = DesktopIcon(for_this_desktop(picture, folders.data, page), opening_command(options))
+    icon = DesktopIcon(for_this_desktop(LOGO, folders.data, page), opening_command(options))
     versions = Versions.of_this_process()
     shows_pages = bool(args.open or args.background or control) and not args.headless
     try:
