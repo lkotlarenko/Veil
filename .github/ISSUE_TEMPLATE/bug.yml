@@ -5,7 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for helping. Remove passwords, API keys, private file names and explicit media before posting.
+        Thank you for helping. Veil can collect what helps under Settings, Advanced, Diagnostics and bug reports. Paste that report below.
+        Remove passwords, API keys, private file names and explicit media before posting.
         Is it a security problem? Then report it [privately](https://github.com/lkotlarenko/Veil/security/advisories/new).
   - type: textarea
     id: problem
@@ -26,7 +27,7 @@ body:
     id: version
     attributes:
       label: Veil version
-      description: You find it under Settings, Program.
+      description: You find it under Settings, General & Appearance, About.
     validations:
       required: true
   - type: dropdown
@@ -47,7 +48,7 @@ body:
     id: part
     attributes:
       label: Which part?
-      options: [Installing or updating, Login and connecting devices, Homepage and settings, Gallery, Booru Explorer, Folio, Drop, Text, Cards, Kana, Math, Compressor, Converter, Editor, Video Downloader, Addon by others, Something else]
+      options: [Installing or updating, Login and connecting devices, Homepage and settings, Users and sharing, Translation, Gallery, Boards, Folio, Drop, Notes, Scan, Meds, Calendar, Text, Cards, Kana, Math, Compressor, Converter, PDF, Editor, Fetch, Media Downloader, Guide, Statistics, Addon by others, Something else]
   - type: dropdown
     id: input
     attributes:

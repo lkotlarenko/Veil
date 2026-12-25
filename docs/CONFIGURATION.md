@@ -5,7 +5,7 @@ want the details. The settings have these parts:
 
 | Part | What is there |
 |---|---|
-| **General & Appearance** | Themes, your own themes, size of text, contrast, motion and other choices for this device. Start at login, the icon next to the clock, updates |
+| **General & Appearance** | Themes, your own themes, your language, size of text, contrast, motion and other choices for this device. Start at login, the icons on the desktop and next to the clock, Veil as an app, updates |
 | **Navigation & Home** | Look, order and summaries of the homepage, and the bar with your tools. The same on all devices |
 | **Addons** | Switch each addon on or off, its own settings, and addons by other people |
 | **Notifications** | What Veil may tell you, where, and when it stays quiet |
@@ -13,8 +13,8 @@ want the details. The settings have these parts:
 | **Services & Cloud** | Clouds and network drives that Veil may use |
 | **Backup & Restore** | Make, plan and restore backups |
 | **Gamepad & Input** | Buttons, sticks, pointer and a test for your gamepad, for this device. All keys of the keyboard |
-| **Privacy & Security** | Devices in your network, logged-in devices, password, certificate |
-| **Advanced** | The port, helper programs, help to build an addon, removing Veil |
+| **Privacy & Security** | Devices in your network, logged-in devices, password, certificate, security activity |
+| **Advanced** | Memory and speed, the port, helper programs, bug reports and safe mode, help to build an addon, removing Veil |
 
 Only the owner of Veil sees **Services & Cloud**, the other people under **Users** and what belongs to the computer, such as the network, updates and helper programs.
 

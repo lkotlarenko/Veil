@@ -64,6 +64,10 @@ removed, and the rest still works.
 | `core/workers.py` | Separate processes for risky work, ended after 20 idle seconds |
 | `core/startup.py` | Starting Veil with the user account |
 | `core/described.py`, `core/stands.py`, `core/lifecycle.py` | What is known about an addon without loading it, its place while it comes and goes, and when that happens |
+| `core/i18n.py`, `locales/` | The languages of Veil |
+| `core/sharing.py` | What people show each other on purpose |
+| `core/diagnostics/` | Notes about crashes, safe mode and the report for whoever repairs Veil |
+| `core/shortcut.py` | The icon on the desktop |
 | `core/governor.py`, `core/condition.py` | Whether the computer is busy, and what Veil uses itself |
 | `core/statistics.py`, `core/figures.py`, `web/statistics.py` | How one person uses Veil, and graphs of addons |
 | `core/updates.py`, `core/versions.py`, `core/snapshot.py` | Fetching new versions, which one runs, a copy of the data |
@@ -190,6 +194,30 @@ There are no other looks.
 
 On Windows and macOS, the processor does not count while Veil works itself, because the system does not tell both apart. While the computer is busy, tasks with `background=True` wait for up to 12 hours. Nobody asked for those, such as
 looking for new files. All others run one at a time, with a quarter of the cores and at most two. Messages stay in the list. A waiting task can always be started by hand. Names of programs are compared and forgotten.
+
+## Languages
+
+English stands in the code and is the key of every translation, so it loads nothing. `core/i18n.py` and `kit/i18n.js` follow the same rules for plurals, numbers and dates.
+
+- **Which one.** The choice of the person counts, then the cookie `veil_language` of the page for logging in, then what the browser asks for. `web/guard.py` sets it for one request, and a task or a reminder keeps the language of the person it belongs to.
+- **When.** Python marks texts that are written down early with `N`. Such a `Text` remembers its key and its values, and becomes a translation only on its way out. Messages of a `Problem` do the same by themselves.
+- **What is loaded.** A page gets the words of the shell part that it needs, and those of an addon together with the page of this addon. The server reads a catalog when somebody uses it for the first time.
+- **Addons by others** bring `words` in their manifest. Veil checks them like everything else from outside, and shows them as text only.
+
+`scripts/i18n_check.py` reads the code without running it and compares every marked text with every catalog. [docs/TRANSLATING.md](docs/TRANSLATING.md) explains the files.
+
+## When something goes wrong
+
+`core/diagnostics/crash.py` writes a small file when Veil starts and takes it away when Veil ends. If it is still there at the next start, something went wrong. The program behind the icon also sees the end of Veil at once, and starts it again.
+
+| Crashes within 10 minutes | What happens |
+|---|---|
+| 1 or 2 | Veil starts normally and tells the owner |
+| 3 or more | Safe mode: no addons by others, no automatic backups, no unfinished tasks. Reminders still come |
+| 6 | Veil stays closed, and a message of the system says so |
+
+The trail, the notes about crashes and the report only take what cannot be private: names of modules and functions, line numbers, kinds of errors and texts from the code of Veil. Nothing has to be cleaned afterwards. As a second lock,
+`report.py` searches the finished report for names, folders and addresses of this computer. Nothing is sent. The page shows the whole report first, and the owner copies it.
 
 ## Statistics and server health
 
@@ -1161,6 +1189,8 @@ the database, because both choices in it count from the first moment.
 the root, so that everything measured in `rem` grows with it. High contrast is worked out from the current theme. Without a choice, the
 wishes of the device count, also when they change. Pages react to `data-motion="less"` and never ask the device themselves.
 
+**As an app.** `worker.js` lets browsers install Veil. It keeps five files, which make one page for the time when Veil cannot be reached, and passes everything else on. It never sees or stores an answer of the API.
+
 **Loading.** The homepage loads the shell and nothing of the addons. `import()` fetches the page of an addon, the viewer, the settings, the search and the keyboard on the screen when somebody needs them.
 
 **Grid.** Only the tiles near the visible part exist, and four pictures load at a time.
@@ -1250,7 +1280,7 @@ stateDiagram-v2
 | Linux | `/usr/lib/veil/versions`, or inside the AppImage | `app` in the data folder |
 
 **Removing Veil** ends it, takes back the start at login and deletes only files that Veil made. The
-data goes only if the owner says so. The page offers this on the computer itself, never on a phone.
+data goes only if the owner says so. The page offers this on the computer itself, never on a phone, with a backup first.
 
 ## Running in the background
 
@@ -1321,6 +1351,8 @@ high-contrast themes. It finds small or pale text, small buttons, broken words, 
 `tests/test_sharing.py` lets one person share something of every kind, and tries to get more than that as the receiver and as a third person.
 `tests/test_household_attacks.py` puts something into every part of Veil for one person, and tries every route as another person, as a member and as a stranger. The other `test_household*.py` test
 folders, backups and the shared Drop, and `tests/test_ui_household.py` two people in one browser.
+
+`tests/test_ui_languages.py` opens every page with made-up words that are a third longer, and `tests/test_ui_translations.py` with the real translations. Both look for texts that lost their place on a small phone.
 
 `tests/test_signed_updates.py` attacks manifests, and `tests/test_launcher.py` starts versions that crash,
 hang or lie. `tests/installed.py` tries a finished installer on a real system: start, signed update,

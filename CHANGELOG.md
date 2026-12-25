@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.8.0 — In your language
+
+### Added
+- **Português and Español:** all of Veil, its tools, its messages and its search speak English, Brazilian Portuguese and Spanish. Veil begins with the language of your browser, and everybody can choose another one under **Settings, General & Appearance**.
+  Dates and numbers look as they do at home. [You can help with more languages](docs/TRANSLATING.md) without programming.
+- **A friendlier start:** the first page asks for your language, a look, your name and a password, and then shows good first steps: a picture, a phone, an icon on the desktop, or a backup from before.
+- **Share single things** with another person who uses your Veil: a note, an event, a file in Drop, a deck of cards, or an album or file of the Gallery. You choose whether they may only look, copy it or change it with you, and can take it back at any time.
+- **Your own name, picture and greeting** under **Settings, Users**, which was called Household before.
+- **Make your own theme** from one colour in a few clicks, with a sample to try. Whatever you choose stays easy to read. **Fine-tune** has every single colour.
+- **Veil as an app:** give it its own window and icon on a phone or computer, and put it on the desktop with one click.
+- **Security activity** shows who logged in, and who tried and failed.
+- **Diagnostics and bug reports:** if Veil stops by itself, it starts again and tells you calmly what happened. After several times in a row it starts in a **safe mode**. **Create a bug report** collects what helps to repair it, without passwords, names, addresses or
+  file names, and you read it before you give it to anybody.
+- **Notifications for each kind of news:** choose for every tool whether something pops up, only goes to the list, or stays away. New are reminders to practise Kana and news about finished downloads. While a game runs, you can let only reminders through.
+- **Get my favourite tools ready:** if you like, your three most used tools open at once after you log in.
+
+### Better
+- **Boards** is the new name of the Booru Explorer, and **Media Downloader** of the Video Downloader. Bookmarks, settings and everything you saved stay.
+- **Protection against guessing:** waiting times double with each wrong password, for the person as well as for the address. Nobody can lock you out of your own computer, or of a device that you used before. Passwords that everybody tries first are refused with a reason.
+- **Updates** show what is new before you install them, and need one click.
+- **Uninstall Veil** is only in **Settings, Advanced**, no longer in the menu of the icon. It offers a backup first and asks once more.
+- Every text was read again. Many are shorter and clearer.
+- The programs for Windows, macOS and Linux say who made them, in three languages.
+
+### Fixed
+- **Compare** in Text always said that two texts are very different and that only the first lines are shown. Now it only says so when it is true.
+
+### Good to know
+- The update changes nothing about your data. Your language stays English if your browser speaks English or a language that Veil does not know yet.
+- Addons by other people can bring their own translations since this version. Those that do not stay in English.
+- A shared thing stays in the data of whoever gave it. A copy that somebody made is theirs, also after you take the original back.
+- In safe mode, addons by other people, automatic backups and unfinished tasks wait. Reminders still come.
+
 ## 1.7.0 — Quiet and quick
 
 ### Added

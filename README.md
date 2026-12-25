@@ -30,13 +30,14 @@ on a phone, a tablet, a TV or the computer itself.
   A cloud is only used if you connect one of your own.
 - **Safe in your network.** Only this computer can connect until you allow your Wi-Fi. Then every device needs your password or a code
   from you, and the connection is encrypted.
-- **For everybody at home.** Everybody can have an own password and own things that nobody else sees. You decide which folders the others may look at.
+- **For everybody at home.** Everybody can have their own password and their own things that nobody else sees. Share a note, an album or a deck when you want to.
 - **Light.** 0 ms of processor time and no wake-ups while idle, and about 45 MB of memory for the server after the start. Tools load when you open them and rest when you do not need them.
 - **Out of the way.** While you play, record or work with something heavy, Veil uses less of the computer and nothing pops up.
 - **From the desk to the sofa.** Everything works by touch, mouse, keyboard, or with a gamepad alone, including typing.
 - **One app for many small jobs.** The tools work together: send files from the Gallery to a tool, and find the results in the Gallery.
 - **Nothing gets lost.** One encrypted file keeps everything of Veil, made by hand or by itself, and Veil brings it back with a few clicks.
 - **The way you like it.** Arrange the homepage and the bar, and choose what greets you. Ten themes or your own, large text, high contrast and less motion.
+- **In your language.** English, português and español, for each person. [More can follow](docs/TRANSLATING.md).
 - **Easy for everybody.** Installed, updated and removed with clicks.
 
 <div align="center">

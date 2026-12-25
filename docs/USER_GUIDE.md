@@ -5,6 +5,11 @@ in [CONFIGURATION.md](CONFIGURATION.md), and the installation is explained in th
 
 Most of this is also inside Veil: open **Guide** for tips about each tool, first steps that you can tick off, ways through several tools, and all keys and buttons as you set them.
 
+## Choose your language
+
+Veil speaks English, português and español. It begins with the language of your browser. Choose another one under **Settings**, **General & Appearance**, **Language**. The choice belongs to you
+and counts on all your devices. The icon next to the clock uses the language of the owner. Names of files and what people wrote stay as they are.
+
 ## Find anything
 
 The search on the homepage finds everything in Veil: tools and their parts, settings, notes and shared texts, events, medicines, decks and cards, books, files in Drop and
@@ -373,10 +378,10 @@ Open **Settings**, **Notifications** and switch them on. A bell called **Alerts*
 - **Where:** messages of the computer that runs Veil also appear while no browser is open. **Messages in this browser** are for the device in your hand: the
   browser asks for permission, and a page of Veil has to stay open in the background. Phones often stop such pages, so do not rely on them there. **Show details** decides
   whether messages outside of Veil say what happened. **Send a test notification** tries each way.
-- **What:** each tool has its own switch and is off at first. **Cards** reminds you once a day, only if cards are waiting. **Fetch** tells you when everything is
-  loaded. Veil itself tells you when an automatic backup did not work and, if you like, when a long task is done.
+- **What:** each tool has its own switch and is off at first. **Cards** reminds you once a day, only if cards are waiting, and **Kana** if you have not practised yet. **Fetch** tells you when everything is
+  loaded. Veil itself tells you when an automatic backup did not work and, if you like, when a long task is done. For each kind of news you can choose **Pop up** or **Only in the list**.
 - **Snooze** brings a notification back after 10 minutes, after an hour or tomorrow at 8:00.
-- **Quiet times:** during quiet hours and **Do not disturb**, notifications only go to the list.
+- **Quiet times:** during quiet hours and **Do not disturb**, notifications only go to the list. **While a game or a recording runs**, you can let only reminders appear on the computer, or nothing.
 
 What became due while the computer was off or asleep is shown once, when Veil runs again.
 
@@ -407,18 +412,18 @@ Move over a column, or press the arrow keys on it, to read its number. **Show as
 
 This is for the owner of Veil. Under **Settings**, **Memory and speed**:
 
-- **Put unused tools to rest** says how long a tool stays warm after you used it. It opens again when you need it, and reminders still come in time.
+- **Put unused tools to rest** says how long a tool stays awake after you used it. It opens again when you need it, and reminders still come in time.
 - **Step back while this computer is busy** says when Veil makes room for others. Then, what it does by itself waits, such as looking for new files, for up to 12 hours. Tasks that you start run
   one after the other and more slowly, and messages stay off the screen of the computer. The list of tasks says so, and **Start now** does not wait.
 - If Veil does not notice your game or recorder, write its name under **Programs that need the whole computer**.
 
-**Server health** shows memory, processor and disk right now, which tools are awake, who is connected, and the helper programs. Pin a tool if it should stay warm, or put all of them to rest.
+**Server health** shows memory, processor and disk right now, which tools are awake, who is connected, and the helper programs. Pin a tool if it should stay awake, or put all of them to rest.
 Veil only measures while this page is open.
 
 ```mermaid
 flowchart LR
-  cold["Cold<br>not loaded yet"] -->|"you open the tool"| warm["Warm<br>ready at once"]
-  warm -->|"nobody needs it"| rest["At rest<br>closed, data safe"]
+  cold["Cold<br>not loaded yet"] -->|"you open the tool"| warm["Awake<br>ready at once"]
+  warm -->|"nobody needs it"| rest["Hibernated<br>closed, data safe"]
   rest -->|"you, a reminder<br>or a task"| warm
 ```
 
@@ -501,6 +506,33 @@ Under **Settings**, **General & Appearance**, **Easier to see and use** you choo
 - **A stronger mark** around the button or field that is selected, for keyboard and gamepad.
 
 At first, Veil follows the settings of your device for contrast and motion. Every page has names and headings for screen readers.
+
+## Use Veil as an app
+
+- **On the desktop:** **Settings**, **General & Appearance**, **Put Veil on the desktop** makes an icon on the computer where Veil runs. It starts Veil if necessary. Delete the icon like any other file.
+- **As an app:** under **Veil as an app**, your browser gives Veil a window and an icon of its own, also on a phone. If this is not possible yet, the page says why. Mostly the device has to trust the certificate of Veil first.
+
+If Veil cannot be reached, the app says so. It never keeps your things on the device.
+
+## Update Veil
+
+**Settings**, **General & Appearance**, **Check for updates** looks for a new version, and with **Look for updates once a day** Veil does it by itself. **Update available** then shows what is new.
+**Update now** checks that the version is genuine, installs it and restarts Veil. If it does not work, Veil goes back by itself.
+
+## See who logged in
+
+**Settings**, **Privacy & Security**, **Security activity** shows when and from where somebody logged in with your profile, and who tried with a wrong password or code. You see only your own list. If something there was
+not you, change your password and choose **Log out all devices**.
+
+After wrong passwords, Veil waits longer each time. On the computer where Veil runs, and on devices that you used before, others cannot make you wait.
+
+## If something goes wrong
+
+If Veil stops by itself, it starts again, and the owner sees a short message about it. Your data is safe. After three times within ten minutes, Veil starts in **safe mode**: addons by other people, automatic backups and unfinished tasks wait, and reminders
+still come. Choose **Start normally** to go back.
+
+**Settings**, **Advanced**, **Diagnostics and bug reports** lists what happened. **Create a bug report** collects versions, the system, memory, the addons in use and where in the program it happened. It never
+contains passwords, names, addresses, folders or file names. You can read all of it, and then copy it, save it or open the form on GitHub. Nothing is sent by itself.
 
 ## Add tools by other people
 

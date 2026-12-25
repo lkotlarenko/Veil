@@ -72,6 +72,9 @@ from it. The owner password is only used by your own copy of Veil.
   passwords and keys, and one without encryption contains none. But it does contain your notes, searches and lists, so anyone who has the file can read them.
 - What you share with another person stays in your own data. They only see this one thing, after they accepted it, until you take it back. The list of what is shared is kept on the computer, with the title of each thing.
 - A backup of the owner contains the data of everybody who uses this Veil, one of somebody else only their own. Passwords for logging in are in neither.
+- **Security activity** keeps when somebody logged in or tried to, from which address in your network and with which browser, for 90 days and at most 200 lines for each person. Everybody sees only their own list and can clear it. What
+  somebody typed is never kept.
+- If Veil stops by itself, it notes when and where in the program that happened. These notes have no names, no addresses and no file names. **Create a bug report** shows you all of it, and nothing is sent.
 - After you restore a backup, the data from before stays on this computer for 14 days, so that you can go back.
 - **Uninstall Veil** asks whether to delete all of this. With **keep my data**, only
   Veil, its helper programs and the cache are removed.
@@ -87,6 +90,8 @@ until you close the tab, so that loading the page again loses nothing.
 What you write, paste or open in **Text** is only in the memory of the open page. It is never sent anywhere, stored or
 remembered: closing or loading the page again deletes it, so the browser asks first. Only **Save** writes it to a file. Passwords that Text makes are
 only on that page, too.
+
+The language is also in a cookie, so that the page for logging in can use it. If you use Veil as an app, the browser keeps one page that says that Veil cannot be reached, and nothing else.
 
 Lists that older versions kept in the browser
 are moved to your computer once.

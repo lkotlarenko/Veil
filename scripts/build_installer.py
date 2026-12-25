@@ -53,7 +53,7 @@ DESCRIPTION = """Your own gallery and media tools, in the browser
 # What macOS says when Veil wants to be seen by other devices.
 ASKS = {
     "en": "Veil shows itself to your phone and other devices at home, if you allow it.",
-    "es": "Veil se muestra a tu móvil y a otros dispositivos de casa, si lo permites.",
+    "es": "Veil se muestra a tu teléfono y a otros dispositivos de casa, si lo permites.",
     "pt-BR": "O Veil aparece para o seu celular e outros aparelhos da casa, se você permitir.",
 }
 

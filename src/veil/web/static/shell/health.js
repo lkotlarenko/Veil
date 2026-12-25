@@ -72,7 +72,7 @@ export function healthPage() {
     const freed = computer?.freed;
     lines.memory.push(mark(now.memory.veil, sizeText), freed ? t`At the last rest: ${sizeText(freed.before)}, then ${sizeText(freed.after)}` : now.memory.free === null ? '' : t`${sizeText(now.memory.free)} are free on this computer`);
     lines.disk.push(mark(now.disk.free, sizeText), t`of ${sizeText(now.disk.total)}. Veil always leaves ${sizeText(now.disk.floor)} free`);
-    const text = now.room.busy ? t`Host busy — throttling, because ${REASONS[now.room.why] || t('other programs need the computer')}` : t('Normal');
+    const text = now.room.busy ? t`The computer is busy. Veil slows down, because ${REASONS[now.room.why] || t('other programs need the computer')}` : t('Normal');
     if (text !== said) {
       said = text;
       fill(state, h('p', { class: 'row' }, icon(now.room.busy ? 'gauge' : 'circle-check'), h('strong', {}, text)), h('p', { class: 'soft small' }, now.room.busy ? t('Veil steps back. Work that nobody waits for starts later, and everything else runs one after the other.') : t('This computer has time, so Veil works as usual.')));
@@ -104,7 +104,7 @@ export function healthPage() {
     const active = document.activeElement instanceof HTMLElement && (tools.contains(document.activeElement) || people.contains(document.activeElement)) ? document.activeElement.getAttribute('aria-label') : '';
     fill(tools, next.addons.map(tool => h('li', { class: 'rest-row' }, icon(tool.icon), h('span', { class: 'grow stack stack-tight' }, h('strong', {}, tool.name), h('span', { class: 'row' }, stateText(tool))),
       h('span', { class: 'rest-buttons' }, button({ label: t('Hibernate now'), about: tool.name, disabled: tool.state !== 'warm', onClick: () => { void change('rest', { addon: tool.id }); } }),
-      button({ label: t('Pin warm'), about: tool.name, icon: 'pin', pressed: tool.pinned, onClick: () => { void change('pin', { addon: tool.id, pinned: !tool.pinned }); } })))));
+      button({ label: t('Keep awake'), about: tool.name, icon: 'pin', pressed: tool.pinned, onClick: () => { void change('pin', { addon: tool.id, pinned: !tool.pinned }); } })))));
     /** @param {string} id */
     const devices = id => { const found = next.devices.find(item => item.id === id)?.count || 0; return many(found, '{n} device is logged in', '{n} devices are logged in'); };
     const owner = next.devices.find(item => !next.people.some(person => person.id === item.id));
@@ -122,7 +122,7 @@ export function healthPage() {
     section(t('Right now'), 'heart-pulse', state, h('div', { class: 'live-lines' }, Object.values(lines).map(line => line.element)), numbers,
       h('div', {}, button({ label: t('Show the measurements as tables'), icon: 'table', onClick: showTable })), table,
       h('p', { class: 'soft small' }, t('Veil only measures while this page is open, and keeps nothing.'))),
-    section(t('Tools'), 'blocks', h('p', { class: 'soft' }, t('A tool is cold until you use it. When you have not needed it for a while, it hibernates: it closes and keeps nothing open. A pinned tool stays warm once it is.')), h('div', {}, all), tools),
+    section(t('Tools'), 'blocks', h('p', { class: 'soft' }, t('A tool is cold until you use it. When you have not needed it for a while, it hibernates: it closes and keeps nothing open. A pinned tool stays awake once you have opened it.')), h('div', {}, all), tools),
     section(t('People and devices'), 'users', h('p', { class: 'soft' }, t('The space of a person who is not there is closed, with all of its data. It opens again when that person comes back.')), people),
     section(t('Helper programs'), 'wrench', programs));
 

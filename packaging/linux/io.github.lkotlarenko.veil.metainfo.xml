@@ -14,7 +14,7 @@
   </developer>
   <description>
     <p>Veil is a small toolbox that runs on your own computer. You use it in the browser, also from your phone or tablet at home.</p>
-    <p xml:lang="es">Veil es una pequeña caja de herramientas que funciona en tu propio ordenador. La usas en el navegador, también desde tu móvil o tableta en casa.</p>
+    <p xml:lang="es">Veil es una pequeña caja de herramientas que funciona en tu propio equipo. La usas en el navegador, también desde tu teléfono o tableta en casa.</p>
     <p xml:lang="pt_BR">O Veil é uma pequena caixa de ferramentas que funciona no seu próprio computador. Você a usa no navegador, também do celular ou tablet em casa.</p>
     <ul>
       <li>Look at the pictures and videos in your folders</li>
@@ -30,11 +30,11 @@
       <li xml:lang="es">Ten tu calendario y tus medicinas en un solo lugar</li>
       <li xml:lang="pt_BR">Tenha o seu calendário e os seus remédios em um só lugar</li>
       <li>Send files between your phone and your computer</li>
-      <li xml:lang="es">Envía archivos entre tu móvil y tu ordenador</li>
+      <li xml:lang="es">Envía archivos entre tu teléfono y tu equipo</li>
       <li xml:lang="pt_BR">Envie arquivos entre o celular e o computador</li>
     </ul>
     <p>Your files stay on your computer. There is no account and no tracking.</p>
-    <p xml:lang="es">Tus archivos se quedan en tu ordenador. No hay cuentas ni rastreo.</p>
+    <p xml:lang="es">Tus archivos se quedan en tu equipo. No hay cuentas ni rastreo.</p>
     <p xml:lang="pt_BR">Os seus arquivos ficam no seu computador. Não há contas nem rastreamento.</p>
   </description>
   <branding>
