@@ -242,12 +242,12 @@ def test_guesses_for_many_people_share_one_limit() -> None:
 
 def test_a_right_password_does_not_forget_the_guesses_of_others() -> None:
     limiter = LoginLimiter(Clock())
-    for n in range(limiter.FREE_PER_PERSON):
+    for n in range(1, limiter.FREE_PER_PERSON):
         assert limiter.begin(f"10.0.0.{n}", "anna") == 0
-    assert limiter.begin("127.0.0.1", "anna") == 0
-    limiter.succeed("127.0.0.1", "anna")
+    assert limiter.begin("192.168.1.10", "anna") == 0, "her new phone"
+    limiter.succeed("192.168.1.10", "anna")
     allowed = sum(limiter.begin(f"10.0.1.{n}", "anna") == 0 for n in range(50))
-    assert allowed <= 1, "logging in does not open the door for the guesses of somebody else"
+    assert allowed == 1, "logging in does not open the door for the guesses of somebody else"
 
 
 def test_knowing_one_password_does_not_open_the_way_to_others() -> None:
