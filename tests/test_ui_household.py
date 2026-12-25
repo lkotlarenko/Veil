@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ import pytest
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad
 from tests.helpers import PASSWORD, Browser
 from tests.household import Person, invite, open_folders
+from tests.test_ui_screens import SCREENS
 from veil.app import Application
 
 
@@ -277,3 +279,38 @@ def test_somebody_who_may_only_look_gets_no_buttons_for_more(
     page.get_by_role("button", name="Details").click()
     page.get_by_role("button", name="Rename", exact=True).wait_for()
     assert page.get_by_role("button", name="Delete", exact=True).count() == 1
+
+
+def test_every_page_works_for_a_member(open_page: OpenPage, anna: Person) -> None:
+    """Pages must not ask for what only the owner gets. ``open_page`` fails for every refused request."""
+    page = open_page("#/", login=False, expect="401")
+    login_here(page, anna)
+    page.locator(".addon-card").first.wait_for()
+    for screen in SCREENS:
+        if screen in {"x-hello", "nowhere"} or re.search(r"/\d+$", screen):
+            continue  # They need something that Anna does not have.
+        page.evaluate("place => { location.hash = `#/${place}`; }", screen)
+        page.wait_for_timeout(150)
+        page.wait_for_function("() => !document.querySelector('main .spinner')", timeout=30_000)
+        assert page.evaluate(CHECK_DESIGN) == [], screen
+        assert page.get_by_text("Something went wrong").count() == 0, screen
+        assert page.get_by_role("button", name=re.compile("Choose (a |another )?folder")).count() == 0, screen
+
+
+def test_a_gamepad_is_enough_to_add_somebody(open_page: OpenPage, filled: Application) -> None:
+    page = open_page("#/settings/household")
+    page.context.add_init_script(FAKE_PAD)
+    page.reload()
+    page.get_by_role("button", name="Add a person").wait_for()
+    pad = Pad(page)
+    pad.press("DOWN")
+    pad.press("RIGHT", "RIGHT")  # Over the list of the settings into the page.
+    pad.walk_to("Add a person")
+    pad.press("A")
+    page.get_by_role("textbox", name="Name").wait_for()
+    pad.press("A")
+    pad.type("ben")
+    pad.press("START")
+    page.get_by_text("The code works once").wait_for()
+    check(page)
+    assert [profile.name.lower() for profile in filled.household.people.all()] == ["owner", "ben"]
