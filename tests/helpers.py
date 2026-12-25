@@ -10,15 +10,18 @@ import ipaddress
 import json
 import socket
 import ssl
+import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import closing
 from dataclasses import dataclass, field
 from email.message import Message
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
+
+import pytest
 
 from veil.addons.booru.client import SourceClient
 from veil.addons.booru.definition import SourceDefinition
@@ -259,3 +262,18 @@ def finish(engine: JobEngine, job_id: str, seconds: float = 15) -> Job:
 
     wait_for(lambda: current().state not in UNFINISHED and job_id not in engine._running, seconds)
     return current()
+
+
+@contextlib.contextmanager
+def living_in(zone: str) -> Iterator[None]:
+    """Move this computer to another time zone. Without a name, it stays where it is."""
+    if not zone:
+        yield
+        return
+    if sys.platform == "win32":
+        pytest.skip("Windows cannot change the zone of one program.")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("TZ", zone)
+        time.tzset()
+        yield
+    time.tzset()

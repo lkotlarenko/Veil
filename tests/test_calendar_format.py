@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-import sys
 import time
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
@@ -12,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from tests.helpers import living_in
 from veil.addons.calendar import ics, rules, zones
 from veil.core.errors import Problem
 
@@ -208,14 +208,15 @@ END:VCALENDAR"""
 
 
 @pytest.fixture
-def new_york(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    if sys.platform == "win32":
-        pytest.skip("Windows cannot change the zone of one program.")
-    with monkeypatch.context() as patch:
-        patch.setenv("TZ", "America/New_York")
-        time.tzset()
+def new_york() -> Iterator[None]:
+    with living_in("America/New_York"):
         yield
-    time.tzset()
+
+
+@pytest.fixture
+def tokyo() -> Iterator[None]:
+    with living_in("Asia/Tokyo"):
+        yield
 
 
 def test_a_described_zone_is_the_same_as_the_real_one() -> None:
@@ -291,10 +292,6 @@ def test_known_zones_are_described_for_others(name: str) -> None:
         at += timedelta(hours=1)
 
 
-def test_a_zone_without_changes_is_described_too(new_york: None, monkeypatch: pytest.MonkeyPatch) -> None:
-    if sys.platform == "win32":
-        return
-    monkeypatch.setenv("TZ", "Asia/Tokyo")
-    time.tzset()
+def test_a_zone_without_changes_is_described_too(tokyo: None) -> None:
     zone = zones.described(zones.describe("Mine", None, 2026))
     assert zone is not None and zone.utcoffset(datetime(2026, 7, 1)) == timedelta(hours=9)
