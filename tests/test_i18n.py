@@ -106,6 +106,16 @@ def test_numbers_and_days_look_like_at_home(words: None) -> None:
         assert number_text(1234.5) == "1.234,5"
 
 
+def test_a_sentence_that_nobody_marked_is_found() -> None:
+    script = """
+    toast(t('This is marked.')); toast(t`So is ${this}.`); toast('This one is not.'); many(n, 'One file is here.', '{n} files are here.');
+    h('p', {}, sum(x), `. Saved in “${folder} / ${inside}”.`); h('div', { class: 'row small' }); `M1 ${x} 5 6.5 Z`; t(x ? 'a' : 'b');
+    """
+    found = [text for text, _line in i18n_check.forgotten_texts(script)]
+    assert found == ["This one is not.", ". Saved in “{} / {}”."]
+    assert i18n_check.forgotten() == []
+
+
 @pytest.mark.parametrize(
     ("wishes", "found"),
     [("", "en"), ("es-MX,en;q=0.5", "es"), ("de, pt;q=0.8, en;q=0.9", "en"), ("PT-br", "pt-BR"), ("pt", "pt-BR"),

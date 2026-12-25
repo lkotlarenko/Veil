@@ -275,6 +275,7 @@
   },
   "{0} did not work": "{0} no funcionaron",
   "Finished": "Terminado",
+  "Saved in “{0} / {1}”.": "Guardado en “{0} / {1}”.",
   "Save in Veil": "Guardar en Veil",
   "Use in another tool": "Usar en otra herramienta",
   "Save in {0}": "Guardar en {0}",

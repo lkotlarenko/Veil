@@ -39,7 +39,8 @@ export function resultCard(job, { owner, back, keep, use, more }) {
     if (now.state !== 'succeeded') return jobProblem(now, { label: t('Back'), run: back });
     const place = owner();
     const next = now.file ? use?.(now) : undefined;
-    return [h('h2', { class: 'row' }, icon('circle-check'), t('Finished')), h('p', {}, summary(now), now.result.folder && now.result.files.some((/** @type {Result} */ file) => file.state === 'done') && `. Saved in “${now.result.folder} / ${now.result.inside}”.`),
+    return [h('h2', { class: 'row' }, icon('circle-check'), t('Finished')), h('p', {}, summary(now)),
+      now.result.folder && now.result.files.some((/** @type {Result} */ file) => file.state === 'done') && h('p', { class: 'soft' }, t`Saved in “${now.result.folder} / ${now.result.inside}”.`),
       h('div', { class: 'row' }, now.file && button({ label: t('Download'), icon: 'download', kind: 'primary', onClick: () => downloadJob(now) }),
         now.file && keep && button({ label: t('Save in Veil'), icon: 'inbox', onClick: () => { void keep(); } }),
         next && button({ label: t('Use in another tool'), icon: 'wrench', onClick: () => { void next(); } }),

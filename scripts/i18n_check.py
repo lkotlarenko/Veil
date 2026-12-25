@@ -273,6 +273,28 @@ def _shown(file: Path) -> str:
     return file.relative_to(ROOT).as_posix()
 
 
+_LETTERS = r"(?:[^\W\d_]|[’'“”{},/-])"
+_SENTENCE = re.compile(rf"(?:^|\. )[A-Z][a-z’']*(?: {_LETTERS}+){{2,}}[.!?](?= |$)")  # Drawings have numbers.
+
+
+def forgotten_texts(source: str) -> Iterator[tuple[str, int]]:
+    """Return what looks like a sentence for people, but is not marked."""
+    found, _ = tokens(source)
+    depth, many = 0, 0  # How deep the script is, and how deep in the texts about a number.
+    for index, token in enumerate(found):
+        before = found[index - 1].value if index else ""
+        if token.kind == "sign" and token.value in {"(", ")"}:
+            depth += 1 if token.value == "(" else -1
+            many = depth if before == "many" and not many else 0 if depth < many else many
+        if token.kind not in {"text", "template"} or before == "t" or many:
+            continue
+        if before == "(" and index > 1 and found[index - 2].value == "t":
+            continue
+        text = token.value if token.kind == "text" else "{}".join(token.value)
+        if _SENTENCE.search(text):
+            yield text, token.line
+
+
 def collect() -> list[Part]:
     """Return every text of Veil, in the part of the catalog it belongs to."""
     home, shell, program = (Part(VEIL / "locales", name) for name in ("home", "shell", "program"))
@@ -423,6 +445,16 @@ def check(parts: list[Part]) -> list[str]:
     return found
 
 
+def forgotten() -> list[str]:
+    """Return the sentences of the pages that nobody marked. What only developers read stays English."""
+    return [
+        f"{_shown(file)}:{line}: “{text}” is not marked, so nobody can translate it."
+        for file in sorted(VEIL.rglob("*.js"))
+        if not set(file.relative_to(VEIL).parts) & {*LEFT_OUT, "words", "guest", "studio", "community"}
+        for text, line in forgotten_texts(file.read_text("utf-8"))
+    ]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -438,7 +470,7 @@ def main() -> None:
         missing = {text: "" for part in parts for text in part.texts if text not in known}
         print(json.dumps(missing, ensure_ascii=False, indent=1))
         return
-    found = check(parts)
+    found = check(parts) + forgotten()
     print("\n".join(found[:200]))
     texts = sum(len(part.texts) for part in parts)
     print(f"{texts} texts, {len(languages())} other languages, {len(found)} problems.")
