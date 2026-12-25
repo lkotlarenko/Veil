@@ -58,11 +58,11 @@ export default function start(host) {
   const read = async (chapter, page) => {
     const mine = readers += 1;
     reading = true;
-    const work = await openReader(host, chapter, page);
+    const { work, chapter: last } = await openReader(host, chapter, page);
     if (mine !== readers) return;
     reading = false;
-    // The address changed already if somebody used the back button of the browser.
-    if (location.hash.startsWith(`#/${host.addon.id}/read/`)) location.replace(`#/${host.addon.id}/${path ?? (work ? `work/${work}` : '')}`);
+    // The address changed already if somebody used the back button of the browser, or opened something else.
+    if (`${location.hash}/`.startsWith(`#/${host.addon.id}/read/${last}/`)) location.replace(`#/${host.addon.id}/${path ?? (work ? `work/${work}` : '')}`);
   };
 
   return {

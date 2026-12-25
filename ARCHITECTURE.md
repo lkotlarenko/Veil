@@ -212,7 +212,8 @@ file `veil-addon.json` that both use.
 ```
 
 ```python
-class AboutNotes(Described):  # about.py: all that Veil loads at the start. Everything in veil-addon.json becomes an attribute.
+# about.py: all that Veil loads at the start. Everything in veil-addon.json becomes an attribute.
+class AboutNotes(Described):
     migrations = Later(1, _tables)  # _tables imports and returns the steps below.
 
     @classmethod

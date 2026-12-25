@@ -29,7 +29,7 @@ function savedLook(host) {
 
 /**
  * @param {import('./parts.js').Host} host @param {number} first the chapter @param {number} page -1 is where somebody stopped
- * @returns {Promise<number>} the work, when the reader closes
+ * @returns {Promise<{ work: number, chapter: number }>} the work and its last chapter, when the reader closes
  */
 export async function openReader(host, first, page) {
   const { h, fill, icon, button } = host;
@@ -39,6 +39,7 @@ export async function openReader(host, first, page) {
   let at = 0;
   let last = 0;
   let work = 0;
+  let chapter = first;
   let mode = 'ltr';
   let hideTimer = 0;
   let saveTimer = 0;
@@ -103,7 +104,7 @@ export async function openReader(host, first, page) {
       const found = await fetchBook(id);
       if (mine !== run || !dialog.open) return;
       book = found;
-      work = found.work;
+      work = found.work; chapter = found.id;
       // It is read again by the next one who opens it, so that the place is never an old one.
       books.delete(id);
       const count = found.sizes.length;
@@ -383,5 +384,5 @@ export async function openReader(host, first, page) {
   resized.disconnect();
   for (const timer of [hideTimer, saveTimer, tapTimer, slide]) clearTimeout(timer);
   clearWays();
-  return work;
+  return { work, chapter };
 }

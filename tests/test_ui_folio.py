@@ -256,6 +256,23 @@ def test_an_old_answer_never_brings_a_bookmark_back(open_page: OpenPage, folio: 
     expect(page.get_by_text("No bookmarks yet")).to_be_visible()
 
 
+def test_the_next_book_stays_open_if_the_reader_just_closed(open_page: OpenPage, folio: FolioAddon, tmp_path: Path) -> None:  # fmt: skip
+    shelf = tmp_path / "comics"
+    for name in ("One", "Two"):
+        cbz(shelf / name / "1.cbz", [UPRIGHT])
+    choose(folio, shelf)
+    one, two = (chapters(folio, name)[0]["id"] for name in ("One", "Two"))
+    page = open_page(f"#/folio/read/{one}")
+    expect(page.get_by_role("dialog")).to_be_visible()
+    page.evaluate(
+        "id => { document.querySelector('dialog[open]').close(); location.hash = `#/folio/read/${id}`; }", two
+    )
+    expect(page.get_by_role("dialog")).to_be_visible()
+    page.wait_for_timeout(300)
+    assert page.url.endswith(f"/read/{two}")
+    expect(page.get_by_role("dialog")).to_have_count(1)
+
+
 def test_a_damaged_page_and_a_missing_file_are_explained(
     open_page: OpenPage, folio: FolioAddon, tmp_path: Path
 ) -> None:
