@@ -253,7 +253,8 @@ def test_an_old_database_becomes_the_one_of_the_owner(folders: Folders, web: Fak
     for table in ("settings", "secrets", "services", "installation"):
         one.write(f"INSERT INTO main.{table} SELECT * FROM host.{table}")  # noqa: S608 - fixed names
     one.write("DETACH DATABASE host")
-    one.close(), two.close()
+    one.close()
+    two.close()
     (folders.household / NAME).unlink()
     app = start()
     try:

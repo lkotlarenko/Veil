@@ -138,9 +138,10 @@ def test_strange_addresses_are_refused(url: str) -> None:
 def test_endless_and_too_many_requests_are_refused(
     proxy: PublicProxy, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert b"400 Bad Request" in talk(
-        proxy, "GET http://site.example/film HTTP/1.1", f"X-Long: {'x' * 200_000}"
-    )
+    for _ in range(20):  # The reason always arrives, although nobody reads the rest of the request.
+        assert b"400 Bad Request" in talk(
+            proxy, "GET http://site.example/film HTTP/1.1", f"X-Long: {'x' * 200_000}"
+        )
     monkeypatch.setattr("veil.security.proxy.MAX_REQUESTS", 1)
     answers = [talk(proxy, "GET http://site.example/film HTTP/1.1") for _ in range(2)]
     assert b" 200 " in answers[0][:20] and b"429 Too Many Requests" in answers[1]

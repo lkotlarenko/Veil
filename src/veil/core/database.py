@@ -184,6 +184,12 @@ class Database:
             finally:
                 target.close()
 
+    def scrub(self) -> None:
+        """Leave nothing in the file of what was deleted. Usually, SQLite only marks such places as free."""
+        with self._lock:
+            self._connection.execute("VACUUM")
+            self._connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+
     def close(self) -> None:
         with self._lock:
             self._connection.close()

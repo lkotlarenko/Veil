@@ -43,11 +43,16 @@ class Group:
     kept: bool = False
 
 
+def _databases(said: dict[str, Any]) -> list[str]:
+    """What is swapped. Versions before 1.6.0 only had one database and did not write that down."""
+    return [str(name) for name in said.get("databases", [DATABASE])]
+
+
 class Swap:
     def __init__(self, data: Path) -> None:
         self._data = data
         self.folder = data / "backups" / "restore"
-        self.new, self._old, self._gone = self.folder / "new", self.folder / "old", self.folder / "gone"
+        self.new, self.old, self._gone = self.folder / "new", self.folder / "old", self.folder / "gone"
 
     def read(self) -> dict[str, Any]:
         try:
@@ -80,15 +85,19 @@ class Swap:
         else:
             shutil.rmtree(self.new, ignore_errors=True)
 
-    def ready(self, groups: Sequence[Group], about: dict[str, Any]) -> None:
-        for folder in (self._old, self._gone):
+    def ready(
+        self, groups: Sequence[Group], about: dict[str, Any], databases: Sequence[str] = (DATABASE,)
+    ) -> None:
+        """Everything is complete in ``new``. ``databases`` are their places below the data."""
+        for folder in (self.old, self._gone):
             shutil.rmtree(folder, ignore_errors=True)
-        self._write({"groups": [asdict(group) for group in groups], "about": about}, READY)
+        said = {"groups": [asdict(group) for group in groups], "about": about, "databases": list(databases)}
+        self._write(said, READY)
 
     def go(self) -> bool:
         """Use the new data at the next start."""
         said = self.read()
-        if said.get("state") != READY or not (self.new / DATABASE).is_file():
+        if said.get("state") != READY or not all((self.new / name).is_file() for name in _databases(said)):
             return False
         self._write(said, ASIDE)
         return True
@@ -96,10 +105,24 @@ class Swap:
     def go_back(self) -> bool:
         """Use the data from before at the next start."""
         said = self.read()
-        if said.get("state") != DONE or not (self._old / DATABASE).is_file():
+        if said.get("state") != DONE or not (self.old / DATABASE).is_file():
             return False
         self._write(said, CLEARING, UNDONE)
         return True
+
+    def leave_out(self, place: str, name: str) -> None:
+        """Forget what lies in this folder below the data, and that its owner ``name`` was in the backup."""
+        if not (said := self.read()):
+            return
+
+        def outside(path: object) -> bool:
+            return path != place and not str(path).startswith(f"{place}/")
+
+        about = said["about"]
+        said["databases"] = [path for path in _databases(said) if outside(path)]
+        said["groups"] = [group for group in said["groups"] if outside(group["place"])]
+        said["about"] = {**about, "profiles": [other for other in about.get("profiles", []) if other != name]}
+        write_private(self.folder / "state.json", json.dumps(said).encode())
 
     def forget(self) -> None:
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -129,7 +152,7 @@ class Swap:
     def _go_on(self, said: dict[str, Any]) -> None:
         if said["state"] == ASIDE:
             self._remember(said)
-            self._move(said, self._data, self._old)
+            self._move(said, self._data, self.old)
             said = self._write(said, PLACING)
         if said["state"] == PLACING:
             self._move(said, self.new, self._data)
@@ -139,8 +162,8 @@ class Swap:
             said = self._write(said, RETURNING)
         if said["state"] == RETURNING:
             self._bring_back(said)
-            self._move(said, self._old, self._data)
-            for folder in (self._gone, self.new, self._old):
+            self._move(said, self.old, self._data)
+            for folder in (self._gone, self.new, self.old):
                 shutil.rmtree(folder, ignore_errors=True)
             self._write(said, said["end"])
 
@@ -166,8 +189,9 @@ class Swap:
     def _move(self, said: dict[str, Any], source: Path, target: Path) -> None:
         # The log of the database first: applied to another database, it would destroy it.
         found = [
-            name for name in (f"{DATABASE}-wal", f"{DATABASE}-shm", DATABASE) if (source / name).is_file()
-        ]
+            f"{name}{ending}" for name in _databases(said) for ending in ("-wal", "-shm", "")
+            if (source / f"{name}{ending}").is_file()
+        ]  # fmt: skip
         for group in self._groups(said, kept=False):
             if (source / group.place).is_dir():
                 found += [
@@ -188,7 +212,7 @@ class Swap:
     def _remember(self, said: dict[str, Any]) -> None:
         """Give files that stay a second name, which needs no space. Not every disk can do that."""
         for name in self._files(said, self._data):
-            target = self._old / name
+            target = self.old / name
             private_folder(target.parent)
             try:
                 target.hardlink_to(self._data / name)
@@ -198,12 +222,12 @@ class Swap:
                 return
 
     def _bring_back(self, said: dict[str, Any]) -> None:
-        for name in list(self._files(said, self._old)):
+        for name in list(self._files(said, self.old)):
             if not (self._data / name).exists():
                 private_folder((self._data / name).parent)
-                replace(self._old / name, self._data / name)
+                replace(self.old / name, self._data / name)
 
     def size(self) -> int:
         """How much the data from before takes up."""
-        found = (path.lstat() for path in self._old.rglob("*") if path.is_file())
+        found = (path.lstat() for path in self.old.rglob("*") if path.is_file())
         return sum(file.st_size for file in found if file.st_nlink == 1)

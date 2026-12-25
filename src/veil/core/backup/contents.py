@@ -119,16 +119,19 @@ class Contents:
         ours = {table: rows for addon in self._addons for table, rows in addon.stays_here.items()}
         return {**STAYS_HERE, **ours, **dict.fromkeys(without, EVERY_ROW)}
 
-    def groups(self, brought: Collection[str]) -> list[Group]:
+    def groups(self, brought: Collection[str], below: str = "") -> list[Group]:
+        """The files that change places. ``below`` is where the data of a member is in the data of the owner."""
         return [
-            Group(name, (self._place / files.owner / files.own.folder).as_posix(), not files.own.folder, name not in brought)
+            Group(below + name, (Path(below) / self._place / files.owner / files.own.folder).as_posix(), not files.own.folder, name not in brought)
             for name, files in self.files.items()
         ]  # fmt: skip
 
-    def public(self, database: int) -> dict[str, Any]:
+    def public(self, database: int, others: Sequence[Contents] = ()) -> dict[str, Any]:
+        """Say what could go into a backup, together with the files of other people."""
         found = []
         for name, files in self.files.items():
-            count, size = files.measure()
+            sizes = [contents.files[name].measure() for contents in (self, *others)]
+            count, size = sum(one for one, _ in sizes), sum(one for _, one in sizes)
             found.append(
                 {"id": name, "addon": files.owner_name, "label": files.own.label, "large": files.own.large,
                  "count": count, "size": size}

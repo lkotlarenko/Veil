@@ -15,6 +15,7 @@ import secrets
 import select
 import socket
 import threading
+import time
 from collections.abc import Callable
 from types import TracebackType
 
@@ -22,6 +23,7 @@ from veil.security.outbound import OutboundClient, OutboundError, page_address
 
 CHUNK = 64 * 1024
 MAX_HEAD = 64 * 1024
+MAX_REST, LAST_WORDS = 1024 * 1024, 2.0  # What a refused request may still send, and how long.
 MAX_CONNECTIONS = 32
 MAX_REQUESTS = 50_000
 IDLE = 60.0
@@ -128,6 +130,7 @@ class PublicProxy:
                 client.sendall(
                     f"HTTP/1.1 {exc.status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".encode()
                 )
+                self._let_go(client)
             except OSError:
                 pass
         except OSError:
@@ -137,6 +140,18 @@ class PublicProxy:
                 if connection is not None:
                     self._drop(connection)
             self._places.release()
+
+    @staticmethod
+    def _let_go(client: socket.socket) -> None:
+        """Wait a moment for the rest of a refused request. The system throws an answer away if something is unread."""
+        client.shutdown(socket.SHUT_WR)
+        end, left = time.monotonic() + LAST_WORDS, MAX_REST
+        while left > 0 and (wait := end - time.monotonic()) > 0:
+            client.settimeout(wait)
+            data = client.recv(CHUNK)
+            if not data:
+                return
+            left -= len(data)
 
     @staticmethod
     def _read_head(client: socket.socket) -> tuple[bytes, list[bytes], bytes]:

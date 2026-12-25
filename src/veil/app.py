@@ -40,6 +40,7 @@ from veil.core.community import library as community
 from veil.core.contract import Addon
 from veil.core.errors import Problem
 from veil.core.folders import Folders
+from veil.core.household.copies import Copies
 from veil.core.household.host import open_host
 from veil.core.jobs import Lanes
 from veil.core.notifications import host as host_notes
@@ -267,7 +268,10 @@ class Application:
             )
             self.updates = Updates(versions, self.outbound, self.jobs, self.changed, keys=keys)
             self.household = Household(self, self.host_database, own)
-            own.furnish(self.outbound, self.binaries, self.services)
+            copies = self.household.copies = Copies(
+                self.host_database, self.host_secrets, self.household.people, folders, self.keepers, own.contents, own.steps,
+            )  # fmt: skip
+            own.furnish(self.outbound, self.binaries, self.services, copies)
             self.addons, self.backups, self.navigation, self.home = (
                 own.addons,
                 own.backups,
@@ -467,6 +471,8 @@ class Application:
         end = time.monotonic() + RESTORE_PATIENCE
         while time.monotonic() < end:
             if answers() and self.own.answers():
+                if not self.household.works():
+                    break
                 self.swap.confirm()
                 self.events.publish("backup", {})
                 return

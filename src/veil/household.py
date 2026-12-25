@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 from veil.core.backup.swap import TRYING, Swap
 from veil.core.database import Database, DatabaseError
 from veil.core.errors import Problem
+from veil.core.household.copies import Copies
 from veil.core.household.people import OWNER, People, Profile
 from veil.core.notifications.host import NoNotes
 from veil.core.services.registry import Services
@@ -48,6 +49,10 @@ class Household:
         # Opening and closing happen one after another, so nobody meets a space that is only half there.
         self.lock = threading.RLock()
         self._closed = False
+        self.copies: Copies  # How everybody gets into a backup of the owner. ``Application`` sets it.
+        said = own.swap.read()
+        # Whose data came from a backup that the owner tries now.
+        self._brought = set(said["about"].get("profiles", [])) if own.swap.state == TRYING else set()
 
     @property
     def people(self) -> People:
@@ -104,6 +109,7 @@ class Household:
         space = Space(
             profile, app.folders.of_member(profile.id), app.classes, keepers=app.keepers, lanes=app.lanes,
             rights=FolderRights(partial(self.grants, profile.id)), messages=NoNotes(),
+            restored=profile.id in self._brought,
         )  # fmt: skip
         try:
             client = ServiceClient(app.outbound, app.is_veil, may_stay_home=False)
@@ -126,6 +132,9 @@ class Household:
         """End the sessions and everything that runs for a member. The data stays."""
         self._app.end_session(None, profile_id)
         self._app.pairing.cancel(profile_id)
+        self._close_space(profile_id)
+
+    def _close_space(self, profile_id: str) -> None:
         space = self._spaces.get(profile_id)
         if space is None:
             return
@@ -135,10 +144,29 @@ class Household:
         space.close()
 
     def reopen(self, profile_id: str) -> None:
-        """Close a space and open it again, such as to put restored data in place."""
+        """Close a space and open it again, such as to put restored data in place. Nobody is logged out."""
         with self.lock:
-            self._close(profile_id)
+            self._close_space(profile_id)
             self.enter(profile_id)
+
+    def works(self) -> bool:
+        """Whether all people can use what the owner restored. It is asked once, before the data from before may go."""
+        for profile in self._people.all():
+            if profile.is_owner:
+                continue
+            try:
+                if profile.active:
+                    self.enter(profile.id)
+                elif profile.id in self._brought:
+                    space = self._build(profile)
+                    self._app.community.leave(space.guests)
+                    space.close()
+            except Exception as exc:
+                log.warning("The data of a profile does not work: %s", type(exc).__name__)
+                if profile.id in self._brought:
+                    return False
+        self._brought = set()
+        return True
 
     def start(self) -> None:
         """Open the spaces of all members, so that their reminders and tasks go on. Without members, nothing happens."""
@@ -263,6 +291,9 @@ class Household:
                 shutil.rmtree(folder, ignore_errors=True)
                 if folder.exists():
                     raise Problem("Some files of this profile are still in use. Nobody can log in to it any more. Delete it again in a moment.", status=409)  # fmt: skip
+            # Also what waits next to the present data after a restore, so that nothing of it can ever come back.
+            self._own.swap.leave_out(self.copies.place(profile_id), profile_id)
+            self.copies.forget(profile_id, self._own.swap.new, self._own.swap.old)
             self._people.delete(profile_id)
             self._trouble.pop(profile_id, None)
 

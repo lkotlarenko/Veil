@@ -3,7 +3,9 @@
 """The file of a backup: a ZIP file, which is encrypted as a whole if the owner wants that.
 
 It holds ``veil.db``, files of addons as ``files/<addon>/<folder>/...``, the secrets if it is encrypted, and in the end
-``manifest.json`` with the size and SHA-256 of all others. Whoever opens one treats it like a file of a stranger.
+``manifest.json`` with the size and SHA-256 of all others. If more people use Veil, the backup of the owner also has
+``household.json``, which says who they are, and the same three things of everybody as ``people/<profile>/...``.
+Whoever opens one treats it like a file of a stranger.
 """
 
 from __future__ import annotations
@@ -16,7 +18,7 @@ import struct
 import time
 import zipfile
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Any, BinaryIO
 
@@ -25,14 +27,18 @@ from veil.core.errors import Problem
 from veil.security.paths import new_file_flags
 from veil.security.sealed import SealedReader, SealedWriter, is_sealed
 
-FORMAT = 1
+FORMAT = 2
+ALONE = 1  # What a backup of one person says, so that versions before 1.6.0 know it.
 ENDING = ".veilbackup"
-DATABASE, SECRETS, MANIFEST = "veil.db", "secrets.json", "manifest.json"
+DATABASE, SECRETS, MANIFEST, HOUSEHOLD = "veil.db", "secrets.json", "manifest.json", "household.json"
 MAX_FILES = 200_000
 MAX_DATABASE = 8 * 1024**3
 MAX_TEXT = 32 * 1024**2  # Of the secrets.
 MAX_LIST = 96 * 1024**2  # Of the manifest, and of the table of contents of the ZIP file.
 CHUNK = 1024 * 1024
+MAX_PEOPLE = 64
+MAX_HOUSEHOLD = 1024**2
+_PERSON = re.compile(r"people/([0-9a-f]{32})/(.+)")
 _FILE = re.compile(r"files/([a-z][a-z0-9-]{1,30})/([a-z]+)((?:/[A-Za-z0-9][A-Za-z0-9._-]{0,99}){1,6})")
 _VERSION = re.compile(r"\d{1,4}\.\d{1,4}\.\d{1,4}")
 
@@ -49,7 +55,13 @@ class About:
     version: str
     created: float
     sealed: bool
+    member: bool  # Whether somebody made it who is not the owner of a Veil. It says nothing about a computer then.
     files: Mapping[str, tuple[int, str]]  # Size and SHA-256 by name.
+
+    @property
+    def people(self) -> list[str]:
+        """The profiles besides the one that the backup is about."""
+        return sorted({match[1] for name in self.files if (match := _PERSON.fullmatch(name))})
 
     @property
     def size(self) -> int:
@@ -58,14 +70,35 @@ class About:
     def public(self) -> dict[str, Any]:
         return {
             "version": self.version, "created": self.created, "encrypted": self.sealed, "size": self.size,
-            "media": sum(name.startswith("files/") for name in self.files),
+            "media": sum("files/" in name for name in self.files), "people": len(self.people), "member": self.member,
         }  # fmt: skip
 
 
-def write(target: Path, database: Path, files: Iterable[tuple[str, Path]], *, secrets: Mapping[str, str] | None,
-          passphrase: str, check: Callable[[int], None]) -> None:  # fmt: skip
+@dataclass(frozen=True)
+class Belongings:
+    """What one person has: a database, files with their names in the backup, and secrets."""
+
+    database: Path
+    files: Iterable[tuple[str, Path]] = ()
+    secrets: Mapping[str, str] | None = None
+
+
+@dataclass(frozen=True)
+class Others:
+    """Everybody else in the household. ``about`` says who they are."""
+
+    about: Mapping[str, Any] = field(default_factory=dict)
+    people: Mapping[str, Belongings] = field(default_factory=dict)
+
+
+def write(target: Path, own: Belongings, *, passphrase: str, check: Callable[[int], None],
+          others: Others | None = None, member: bool = False) -> None:  # fmt: skip
     """Write a new backup. ``check`` learns about every piece and may raise to stop. Secrets need a passphrase."""
-    if secrets is not None and not passphrase:
+    people = {
+        "": own,
+        **{f"people/{name}/": having for name, having in (others.people if others else {}).items()},
+    }
+    if not passphrase and any(having.secrets is not None for having in people.values()):
         raise ValueError("Secrets never go into a file that is not encrypted.")
     listed: dict[str, list[Any]] = {}
     with os.fdopen(os.open(target, new_file_flags(), 0o600), "wb") as raw:
@@ -85,24 +118,60 @@ def write(target: Path, database: Path, files: Iterable[tuple[str, Path]], *, se
                         size += len(data)
                 listed[name] = [size, digest.hexdigest()]
 
-            with database.open("rb") as source:
-                put(DATABASE, source, True)
-            for name, path in files:
-                try:
-                    source = path.open("rb")
-                except FileNotFoundError:
-                    continue  # Somebody deleted it just now.
-                with source:
-                    put(name, source, False)  # Pictures and sounds do not get smaller.
-            if secrets is not None:
-                archive.writestr(SECRETS, data := json.dumps(dict(secrets)).encode())
-                listed[SECRETS] = [len(data), hashlib.sha256(data).hexdigest()]
-            about = {"veil_backup": FORMAT, "version": __version__, "created": time.time(), "files": listed}
+            def put_text(name: str, value: Mapping[str, Any]) -> None:
+                archive.writestr(name, data := json.dumps(dict(value)).encode())
+                listed[name] = [len(data), hashlib.sha256(data).hexdigest()]
+
+            for start, having in people.items():
+                with having.database.open("rb") as source:
+                    put(start + DATABASE, source, True)
+                for name, path in having.files:
+                    try:
+                        source = path.open("rb")
+                    except FileNotFoundError:
+                        continue  # Somebody deleted it just now.
+                    with source:
+                        put(start + name, source, False)  # Pictures and sounds do not get smaller.
+                if having.secrets is not None:
+                    put_text(start + SECRETS, having.secrets)
+            if others:
+                put_text(HOUSEHOLD, others.about)
+            about: dict[str, Any] = {
+                "veil_backup": FORMAT if others else ALONE, "version": __version__, "created": time.time(),
+                "files": listed, **({"member": True} if member else {}),
+            }  # fmt: skip
             archive.writestr(MANIFEST, json.dumps(about))
         if isinstance(out, SealedWriter):
             out.finish()
         raw.flush()
         os.fsync(raw.fileno())
+
+
+def _split(name: str) -> tuple[str, str]:
+    """Return whose file this is, and its name there."""
+    match = _PERSON.fullmatch(name)
+    return (match[1], match[2]) if match else ("", name)
+
+
+def _is_known(name: str) -> bool:
+    person, inside = _split(name)
+    if inside in ({DATABASE, SECRETS} if person else {DATABASE, SECRETS, MANIFEST, HOUSEHOLD}):
+        return True
+    return _FILE.fullmatch(inside) is not None and ".." not in inside
+
+
+@dataclass(frozen=True)
+class Media:
+    """A file of an addon in a backup. ``path`` is its place in the folder of this kind."""
+
+    name: str
+    addon: str
+    kind: str
+    path: str
+
+    @property
+    def files(self) -> str:
+        return f"{self.addon}/{self.kind}"
 
 
 class Archive:
@@ -131,7 +200,7 @@ class Archive:
             name = entry.orig_filename
             kind = entry.external_attr >> 16 & 0o170000
             if (
-                name.casefold() in seen or not (name in {DATABASE, SECRETS, MANIFEST} or (_FILE.fullmatch(name) and ".." not in name))
+                name.casefold() in seen or not _is_known(name)
                 or entry.flag_bits & 0x1 or kind not in {0, 0o100000}
                 or entry.compress_type not in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}
             ):  # fmt: skip
@@ -181,27 +250,39 @@ class Archive:
             ):  # fmt: skip
                 raise Damaged
             listed[name] = (value[0], value[1])
+        member = said.get("member", False)
+        about = About(version, float(created), self.sealed, member is True, listed)
+        starts = ["", *(f"people/{person}/" for person in about.people)]
         if (
-            set(entries) - {MANIFEST} != set(listed)
-            or DATABASE not in listed
-            or listed[DATABASE][0] > MAX_DATABASE
-        ):
+            set(entries) - {MANIFEST} != set(listed) or not isinstance(member, bool)
+            or any(listed.get(start + DATABASE, (MAX_DATABASE + 1,))[0] > MAX_DATABASE for start in starts)
+            or len(about.people) > MAX_PEOPLE or (HOUSEHOLD in listed) != (said["veil_backup"] == FORMAT)
+            or (about.people and HOUSEHOLD not in listed)
+        ):  # fmt: skip
             raise Damaged
-        return About(version, float(created), self.sealed, listed)
+        return about
 
-    def secrets(self) -> dict[str, str]:
+    def household(self) -> Any:
+        """Return what the backup says about the people. Whoever uses it has to check all of it."""
+        return self._small(HOUSEHOLD, MAX_HOUSEHOLD) if HOUSEHOLD in self.about.files else None
+
+    def secrets(self, person: str = "") -> dict[str, str]:
         """Return the secrets. A file that is not encrypted has none, and Veil believes none in it."""
-        if not self.sealed or SECRETS not in self.about.files:
+        name = f"people/{person}/{SECRETS}" if person else SECRETS
+        if not self.sealed or name not in self.about.files:
             return {}
-        found = self._small(SECRETS, MAX_TEXT)
+        found = self._small(name, MAX_TEXT)
         if not isinstance(found, dict) or not all(isinstance(value, str) for value in found.values()):
             raise Damaged
         return found
 
-    def media(self) -> list[tuple[str, str, str]]:
-        """Return the files of addons: name, addon and folder."""
-        found = ((name, _FILE.fullmatch(name)) for name in self.about.files)
-        return [(name, match[1], match[2]) for name, match in found if match]
+    def media(self, person: str = "") -> list[Media]:
+        """Return the files of addons that belong to somebody."""
+        found = ((name, *_split(name)) for name in self.about.files)
+        return [
+            Media(name, match[1], match[2], match[3].removeprefix("/"))
+            for name, whose, inside in found if whose == person and (match := _FILE.fullmatch(inside))
+        ]  # fmt: skip
 
     def unpack(self, name: str, target: Path, check: Callable[[int], None]) -> None:
         """Write one file and compare it with what the manifest says."""
@@ -247,6 +328,6 @@ def _check_end(file: BinaryIO) -> None:
         if len(end) < 98 or end[:4] != b"PK\6\6":
             raise Damaged
         count, length = struct.unpack("<QQ", end[32:48])
-    if count > MAX_FILES + 3 or length > MAX_LIST:
+    if count > MAX_FILES + 3 + 2 * MAX_PEOPLE or length > MAX_LIST:
         raise Damaged
     file.seek(0)

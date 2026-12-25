@@ -26,6 +26,7 @@ from veil.core.events import EventBus
 from veil.core.folders import Folders
 from veil.core.home import Home
 from veil.core.household import people
+from veil.core.household.copies import Copies
 from veil.core.household.people import Profile
 from veil.core.jobs import JobEngine, Lanes
 from veil.core.media.playback import Playback
@@ -80,22 +81,26 @@ class Space:
     def __init__(
         self, profile: Profile | None, folders: Folders, addons: Sequence[type[Addon]], *,
         keepers: Callable[[Path], list[KeyKeeper]], lanes: Lanes, rights: FolderRights, messages: HostNotes,
+        restored: bool = False,
     ) -> None:  # fmt: skip
-        """Open the data. ``profile`` is only missing for the owner until the database of the computer is open."""
+        """Open the data. ``profile`` is only missing for the owner until the database of the computer is open.
+
+        ``restored`` says that the owner put data from a backup in place here, and is just trying it.
+        """
         self._profile = profile
         self.folders = folders.create()
         self.rights = rights
         self.event_streams = 0
         self._classes = addons
-        self._steps = steps(addons)
+        self.steps = steps(addons)
         # A backup changes places with the present data before anything is opened.
         self.swap = Swap(folders.data)
-        restoring = self.swap.apply() == TRYING
+        restoring = self.swap.apply() == TRYING or restored
         if profile is not None:
-            fit(folders.data / "veil.db", self._steps)
+            fit(folders.data / "veil.db", self.steps)
         self.database = Database(folders.data / "veil.db")
         try:
-            self.database.migrate(self._steps)
+            self.database.migrate(self.steps)
             if restoring:
                 for addon in addons:
                     addon.restored(self.database, folders.files / addon.id)
@@ -122,16 +127,30 @@ class Space:
     def is_owner(self) -> bool:
         return self.profile.is_owner
 
-    def furnish(self, outbound: OutboundClient, binaries: Binaries, services: Services) -> None:
-        """Start the addons and everything around them. If that fails, whoever called this closes the database."""
+    def contents(self, data: Path) -> Contents:
+        """Describe what belongs to a person whose data is in this folder."""
+        return Contents(self._classes, data, data / self.folders.files.relative_to(self.folders.data))
+
+    def furnish(
+        self,
+        outbound: OutboundClient,
+        binaries: Binaries,
+        services: Services,
+        everybody: Copies | None = None,
+    ) -> None:
+        """Start the addons and everything around them. If that fails, whoever called this closes the database.
+
+        ``everybody`` is what only the owner has: a way to put the whole household into a backup.
+        """
         folders, owner = self.folders, self.rights.chooses
         sender = self.notifications.take(
             Source(VEIL, "Veil", "house", (backup.TOPIC, tasks.TOPIC), usual=True, page=False, kind="veil")
         )
         self.jobs.on_end.append(tasks.TaskNews(sender, self._place_of))
-        contents = Contents(self._classes, folders.data, folders.files)
+        contents = self.contents(folders.data)
         self.backups = backup.Backups(
-            self.database, self.secrets, self.jobs, services, self.events, contents, self._steps, self.swap, sender,
+            self.database, self.secrets, self.jobs, services, self.events, contents, self.steps, self.swap, sender,
+            everybody,
         )  # fmt: skip
         self.addons = AddonRegistry(
             self._classes, self.database, self.secrets, self.jobs, outbound, self.picker, binaries, self.events,

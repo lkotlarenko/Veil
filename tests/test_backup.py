@@ -22,7 +22,7 @@ from tests.helpers import PASSWORD, Browser, FakeWeb, finish
 from veil.app import Application
 from veil.core.backup import archive, rebuild
 from veil.core.backup import swap as swap_module
-from veil.core.backup.archive import Archive, Damaged
+from veil.core.backup.archive import Archive, Belongings, Damaged
 from veil.core.backup.swap import DONE, FAILED, READY, TRYING, UNDONE, Swap
 from veil.core.database import Database
 from veil.core.errors import Problem
@@ -278,7 +278,10 @@ def test_secrets_never_go_into_an_open_file(tmp_path: Path) -> None:
     (tmp_path / "db").write_bytes(b"x")
     with pytest.raises(ValueError, match="not encrypted"):
         archive.write(
-            tmp_path / "out", tmp_path / "db", (), secrets={"a": "b"}, passphrase="", check=lambda count: None
+            tmp_path / "out",
+            Belongings(tmp_path / "db", (), {"a": "b"}),
+            passphrase="",
+            check=lambda count: None,
         )
     assert not (tmp_path / "out").exists()
 
@@ -480,7 +483,7 @@ def test_a_strange_backup_changes_nothing(
 
 def test_a_newer_backup_is_refused(full: Application, browser: Browser, plain: Path, tmp_path: Path) -> None:
     for number, change in enumerate(
-        (_manifest(veil_backup=2), _db("UPDATE migrations SET number = 99 WHERE component = 'settings';"))
+        (_manifest(veil_backup=3), _db("UPDATE migrations SET number = 99 WHERE component = 'settings';"))
     ):
         job = prepare(browser, full, rewrite(plain, tmp_path / f"new{number}", change), "")
         assert job.state == "failed" and "newer version of Veil" in job.error
@@ -528,7 +531,7 @@ def test_a_private_key_never_comes_from_a_backup(
         database = Path(file.extract("veil.db", tmp_path / "opened"))
     values = {"tls/authority": "evil", "tool/good": "kept"}
     archive.write(
-        tmp_path / "keys", database, [], secrets=values, passphrase=PHRASE, check=lambda count: None
+        tmp_path / "keys", Belongings(database, (), values), passphrase=PHRASE, check=lambda count: None
     )
     before = full.secrets.get("tls/authority")
     assert prepare(browser, full, tmp_path / "keys").state == "succeeded"
@@ -620,7 +623,7 @@ def test_a_strange_table_of_contents_is_refused(plain: Path, tmp_path: Path, fau
         path.write_bytes(data)
     if fault == "none":
         with Archive(path) as found:
-            assert found.media() == [(name, "cards", "media")]
+            assert [(entry.name, entry.files) for entry in found.media()] == [(name, "cards/media")]
         return
     with pytest.raises(Damaged):
         Archive(path)
@@ -629,7 +632,7 @@ def test_a_strange_table_of_contents_is_refused(plain: Path, tmp_path: Path, fau
 def test_many_names_are_refused_before_they_are_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "many"
     with zipfile.ZipFile(path, "w") as file:
-        for number in range(70):
+        for number in range(200):
             file.writestr(f"files/cards/media/a{number}", b"")
     monkeypatch.setattr(archive, "MAX_FILES", 60)
     monkeypatch.setattr(zipfile, "ZipFile", lambda *_: pytest.fail("It was opened."))
@@ -640,7 +643,7 @@ def test_many_names_are_refused_before_they_are_read(tmp_path: Path, monkeypatch
 def test_there_must_be_room(
     full: Application, browser: Browser, plain: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    for part in ("arriving", "center"):
+    for part in ("arriving", "packing"):
         monkeypatch.setattr(f"veil.core.backup.{part}.has_room", lambda folder, needed=0: False)
     assert upload(browser, plain.read_bytes()) == 507
     reply = browser.post(f"{API}/make", {"files": [], "encrypted": False, "passphrase": ""})
@@ -670,7 +673,7 @@ def test_a_backup_of_an_older_version(
     full: Application, browser: Browser, plain: Path, tmp_path: Path, again: Again
 ) -> None:
     """Before 1.1.0, there were no notes, no services and fewer columns in Drop."""
-    steps = dict(full.backups._steps)
+    steps = dict(full.own.steps)
     old = Database(tmp_path / "old" / "veil.db")
     old.migrate({
         name: found[:1] for name, found in steps.items()

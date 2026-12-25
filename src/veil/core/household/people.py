@@ -127,11 +127,15 @@ class People:
             raise Problem("This is not possible for the owner of this Veil.", status=409)
         return profile
 
+    def is_taken(self, name: str, but: str = "") -> bool:
+        """Whether somebody else has this name, or one that looks the same."""
+        return any(_folded(other.name) == _folded(name) for other in self.all() if other.id != but)
+
     # --- What the owner decides ---
 
     def _check(self, name: object, colour: object, but: str = "") -> tuple[str, str]:
         clean = clean_name(name)
-        if any(_folded(other.name) == _folded(clean) for other in self.all() if other.id != but):
+        if self.is_taken(clean, but):
             raise Problem("Somebody has this name already. Choose another one, so that nobody mixes them up.")
         if colour not in COLOURS:
             raise Problem("Choose one of the colours.")
@@ -144,6 +148,13 @@ class People:
             if len(self.all()) >= MAX_PEOPLE:
                 raise Problem(f"Veil can hold up to {MAX_PEOPLE} profiles. Delete one first.")
             return self.get(self._add(*clean, MEMBER))
+
+    def admit(self, profile_id: str, name: str, colour: str, active: bool) -> None:
+        """Add a member from a backup. Nobody can log in there before the owner makes a code."""
+        self._database.write(
+            "INSERT INTO profiles VALUES (?, ?, ?, ?, ?, '', ?)",
+            profile_id, name, colour, MEMBER, active, self._clock(),
+        )  # fmt: skip
 
     def change(self, profile_id: str, name: object, colour: object) -> None:
         with self._database.transaction():
@@ -158,6 +169,7 @@ class People:
 
     def delete(self, profile_id: str) -> None:
         self._database.write("DELETE FROM profiles WHERE id = ?", self._member(profile_id).id)
+        self._database.scrub()
 
     # --- Logging in ---
 
@@ -225,13 +237,14 @@ class People:
 
     def set_grants(self, profile_id: str, grants: Sequence[Grant]) -> None:
         """Open exactly these folders for a member, and take away all others."""
-        profile = self._member(profile_id)
+        self._member(profile_id)
         if len(grants) > MAX_GRANTS:
             raise Problem("These are too many folders for one profile.")
+        self.bring_grants(profile_id, [(grant.addon, str(grant.folder), grant.change) for grant in grants])
+
+    def bring_grants(self, profile_id: str, grants: Sequence[Sequence[Any]]) -> None:
+        """The same with grants from a backup, whose folders may be missing on this computer."""
         with self._database.transaction():
-            self._database.write("DELETE FROM grants WHERE profile = ?", profile.id)
+            self._database.write("DELETE FROM grants WHERE profile = ?", profile_id)
             for grant in grants:
-                self._database.write(
-                    "INSERT OR REPLACE INTO grants VALUES (?, ?, ?, ?)",
-                    profile.id, grant.addon, str(grant.folder), grant.change,
-                )  # fmt: skip
+                self._database.write("INSERT OR REPLACE INTO grants VALUES (?, ?, ?, ?)", profile_id, *grant)

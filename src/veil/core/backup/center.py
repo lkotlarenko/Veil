@@ -5,19 +5,19 @@
 from __future__ import annotations
 
 import logging
-import os
 import secrets as random
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime
-from pathlib import Path
 from typing import Any
 
-from veil.core.backup import archive, cloud, rebuild
-from veil.core.backup.archive import DATABASE, ENDING, Archive
+from veil.core.backup import cloud
+from veil.core.backup.archive import ENDING, Archive
 from veil.core.backup.arriving import MAX_FILE, NO_SPACE, Arriving
-from veil.core.backup.contents import OWN_ROWS, PRIVATE_SECRETS, Contents
+from veil.core.backup.contents import Contents
+from veil.core.backup.packing import Packer
+from veil.core.backup.preparing import Preparer
 from veil.core.backup.schedule import OFTEN, PAUSES, SOON, Alarm, following, is_time
 from veil.core.backup.swap import DONE, FAILED, READY, UNDONE, Swap
 from veil.core.calendar_feeds import DatedItem, Feed
@@ -25,14 +25,13 @@ from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.events import EventBus
 from veil.core.filing import has_room
+from veil.core.household.copies import Copies
 from veil.core.jobs import UNFINISHED, Job, JobEngine, JobHandler
 from veil.core.notifications.center import Sender
 from veil.core.notifications.notes import Note, Topic
 from veil.core.services.folder import ScopedFolder
 from veil.core.services.registry import Services
 from veil.core.settings import Setting, Settings
-from veil.security.files import private_folder
-from veil.security.paths import new_file_flags
 from veil.security.sealed import MAX_PASSPHRASE, check_passphrase
 from veil.security.secrets import SecretStore
 
@@ -66,7 +65,7 @@ class Backups:
 
     def __init__(self, database: Database, store: SecretStore, jobs: JobEngine, services: Services, events: EventBus,
                  contents: Contents, steps: Mapping[str, Sequence[Migration]], swap: Swap,
-                 sender: Sender, clock: Callable[[], float] = time.time) -> None:  # fmt: skip
+                 sender: Sender, everybody: Copies | None = None, clock: Callable[[], float] = time.time) -> None:  # fmt: skip
         self._database = database
         self._sender = sender
         self._secrets = store
@@ -74,8 +73,9 @@ class Backups:
         self._services = services
         self._events = events
         self._contents = contents
-        self._steps = steps
         self._swap = swap
+        self._packer = Packer(database, store, contents, everybody)
+        self._preparer = Preparer(database, store, contents, steps, swap, everybody)
         self._clock = clock
         self._lock = threading.Lock()
         self._closing = False
@@ -118,8 +118,7 @@ class Backups:
 
     def contents(self) -> dict[str, Any]:
         """Measure everything that could go into a backup."""
-        pages = self._database.read("PRAGMA page_count")[0][0] * self._database.read("PRAGMA page_size")[0][0]
-        return self._contents.public(int(pages))
+        return self._packer.measure()
 
     def _changed(self) -> None:
         self._events.publish("backup", {})
@@ -276,54 +275,9 @@ class Backups:
 
     def _make(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         name = f"Veil backup {datetime.fromtimestamp(self._clock()):%Y-%m-%d %H-%M}{ENDING}"
-        self._write(job, job.folder / name, params["files"], self._take_phrase(params["phrase"]))
+        self._packer.write(job, job.folder / name, params["files"], self._take_phrase(params["phrase"]))
         job.file = name
         return {"size": (job.folder / name).stat().st_size}
-
-    def _write(self, job: Job, target: Path, chosen: Sequence[str], phrase: str) -> None:
-        job.progress(current="Looking at what belongs to Veil")
-        listed = [entry for name in chosen for entry in self._whole(job, name)]
-        if len(listed) > archive.MAX_FILES:
-            raise Problem("There are too many files for one backup. Choose fewer.")
-        copy = job.folder / DATABASE
-        os.close(os.open(copy, new_file_flags(), 0o600))
-        self._database.copy_to(copy)
-        rebuild.strip(copy, self._contents.left_out())
-        size = copy.stat().st_size + sum(size for _, _, size in listed)
-        if copy.stat().st_size > archive.MAX_DATABASE:
-            raise Problem("The saved data is too large for a backup.")
-        if not has_room(job.folder, size):
-            raise Problem(NO_SPACE, status=507)
-        found = {}
-        if phrase:
-            names = [name for name in self._secrets.names() if not name.startswith(PRIVATE_SECRETS)]
-            found = {name: value for name in names if (value := self._secrets.get(name))}
-        done = 0
-
-        def check(count: int) -> None:
-            nonlocal done
-            done += count
-            job.check(count)
-            job.progress(part=done / max(1, size), current="Writing the backup")
-
-        archive.write(
-            target, copy, ((name, path) for name, path, _ in listed),
-            secrets=found if phrase else None, passphrase=phrase, check=check,
-        )  # fmt: skip
-        copy.unlink()
-
-    def _whole(self, job: Job, name: str) -> Iterator[tuple[str, Path, int]]:
-        """The files of one kind. Those that change while they are in use are copied first."""
-        copier = self._contents.copiers.get(name)
-        for number, (title, path, size) in enumerate(self._contents.files[name].walk()):
-            if copier:
-                job.check()
-                if not has_room(job.folder, size):
-                    raise Problem(NO_SPACE, status=507)
-                copy = job.folder / f"copy-{number}"
-                copier(path, copy)
-                path, size = copy, copy.stat().st_size
-            yield title, path, size
 
     # --- At a service ---
 
@@ -344,7 +298,7 @@ class Backups:
             folder, owner = self._folder(), self._services.installation
             name = cloud.new_name(owner, bool(files), encrypted, self._clock())
             path = job.folder / name
-            self._write(job, path, files, phrase)
+            self._packer.write(job, path, files, phrase)
             size, sent = path.stat().st_size, 0
             job.progress(part=0.0, current="Sending the backup")
 
@@ -438,51 +392,12 @@ class Backups:
             cloud.fetch(folder, params["name"], path, load)
         try:
             with Archive(path, phrase) as found:
-                about = self._prepare(job, found)
+                about = self._preparer.prepare(job, found)
         except BaseException:
             self._swap.abandon()
             raise
         path.unlink(missing_ok=True)
         self._changed()
-        return about
-
-    def _prepare(self, job: Job, found: Archive) -> dict[str, Any]:
-        """Build everything next to the present data, so that a restart only has to change places."""
-        about, new = found.about.public(), self._swap.begin()
-        media = [entry for entry in found.media() if f"{entry[1]}/{entry[2]}" in self._contents.files]
-        brought = {f"{addon}/{kind}" for _, addon, kind in media}
-        total = found.about.size
-        # The database is there three times for a moment.
-        if not has_room(new, total + 2 * found.about.files[DATABASE][0]):
-            raise Problem(NO_SPACE, status=507)
-        done = 0
-
-        def check(count: int) -> None:
-            nonlocal done
-            done += count
-            job.check(count)
-            job.progress(part=min(1.0, done / max(1, total)), current="Checking the backup")
-
-        source = job.folder / DATABASE
-        found.unpack(DATABASE, source, check)
-        rebuild.rebuild(job, source, new / DATABASE, self._steps, self._contents.left_out())
-        source.unlink()
-        sealed = {
-            name: self._secrets.seal(name, value) for name, value in found.secrets().items()
-            if value and not name.startswith(PRIVATE_SECRETS) and len(name) <= 200
-        }  # fmt: skip
-        rebuild.finish(new / DATABASE, self._database.path, self._contents.stays(brought), OWN_ROWS, sealed)
-        groups = self._contents.groups(brought)
-        places = {group.name: group for group in groups}
-        for name, addon, kind in media:
-            inside = name.removeprefix(f"files/{addon}/{kind}/")
-            if places[f"{addon}/{kind}"].flat and "/" in inside:
-                raise archive.Damaged
-            target = new / places[f"{addon}/{kind}"].place / inside
-            private_folder(target.parent)
-            found.unpack(name, target, check)
-        about = {**about, "brought": sorted(brought), "secrets": bool(sealed)}
-        self._swap.ready(groups, about)
         return about
 
     def apply(self) -> None:
