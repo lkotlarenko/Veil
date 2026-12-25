@@ -89,6 +89,7 @@ drawings are in [Security](SECURITY.md#where-the-walls-are), [Architecture](ARCH
 |---|---|
 | ![The Gallery with pictures in a grid](docs/images/gallery-light.png) | ![Math with the steps of a calculation](docs/images/math-light.png) |
 | ![Kana with the strokes of a character](docs/images/kana-dark.png) | ![Cards with a question and its answer](docs/images/cards-dark.png) |
+| ![Calendar with a month, appointments and the doses of a vitamin](docs/images/calendar-light.png) | ![Meds with what to take today](docs/images/meds-dark.png) |
 | ![A homepage with its own greeting, small cards and summaries](docs/images/own-home-light.png) | ![The map of an addon in the settings](docs/images/studio-light.png) |
 
 The [demo](https://lkotlarenko.github.io/Veil/) has the real pages of Notes, Scan, Meds, Calendar, Text, Cards, Kana, Math and Guide, the themes, the homepage and a map of how addons work. Nothing you type there leaves

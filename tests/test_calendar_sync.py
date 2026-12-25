@@ -323,6 +323,20 @@ def test_a_new_password_starts_the_updates_again(app: Application, addon: Calend
     )
 
 
+def test_a_restored_connection_without_its_address_says_what_to_do(app: Application, addon: CalendarAddon, server: CalendarServer) -> None:  # fmt: skip
+    """A backup without encryption contains no secrets."""
+    connect(app, every=15)
+    addon.context.set_secret("source/1", "")
+    asked = len(server.log)
+    job = update(app)
+    assert job.state == "failed" and "Remove it and add it again." in job.error
+    assert len(server.log) == asked and addon.sync.get(1).stopped and addon.sync.next_time() is None
+    with pytest.raises(Problem, match="Remove the connection and add it again"):
+        addon.sync.change(1, {"password": "another-test-value"})
+    addon.sync.remove(1)
+    assert addon.sync.all() == []
+
+
 @pytest.mark.parametrize(("first", "other", "same"), [
     ("caldav.example.org", "p12-caldav.example.org", True), ("a.example.org", "a.example.org", True), ("example.org", "evil.org", False), ("example.org", "example.org", True),
     ("caldav.example.org", "example.org", False), ("caldav.example.org", "caldav.example.org.evil.net", False), ("a.example.org", "x.y.example.org", False),
