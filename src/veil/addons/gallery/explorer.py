@@ -118,6 +118,13 @@ class Explorer:
             ]
         return found
 
+    def may_change(self, place: int) -> bool:
+        """Whether this person can put something into an open folder."""
+        if place in {TOP, FROM_WEB}:
+            return False
+        root = self._index.folders().get(self._places.find(place)[0])
+        return root is not None and self._context.rights.may_change(root)
+
     def trail(self, place: int) -> list[dict[str, Any]]:
         """Return the way to a folder, from the outside to the inside."""
         top = self._top()

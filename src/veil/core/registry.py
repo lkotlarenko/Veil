@@ -61,6 +61,7 @@ class AddonRegistry:
         self._jobs = jobs
         self._services = services
         self._notifications = notifications
+        self._is_owner = seat.is_owner
         self._known = {addon.id: addon for addon in addons}
         self._lock = threading.Lock()
         self._state_lock = threading.Lock()
@@ -233,6 +234,13 @@ class AddonRegistry:
                 memory[addon_id] = addon, state
         return state
 
+    def _offered(self, addon: Addon) -> list[Setting]:
+        """The settings that this person can change. Folders of this computer and services are up to the owner."""
+        if self._is_owner:
+            return list(addon.settings_schema)
+        hidden = {setting.name for setting in addon.settings_schema if setting.kind in {"folders", "service"}}
+        return [setting for setting in addon.settings_schema if not {setting.name, setting.needs} & hidden]
+
     def public(self) -> list[dict[str, Any]]:
         return [
             {
@@ -245,7 +253,7 @@ class AddonRegistry:
                 "links": _links_of(addon),
                 "shortcuts": [asdict(shortcut) for shortcut in addon.shortcuts],
                 "programs": self.binaries.packages_of(addon.capabilities.required_binaries),
-                "settings": [setting.public() for setting in addon.settings_schema],
+                "settings": [setting.public() for setting in self._offered(addon)],
                 "values": addon.context.settings.public(),
             }
             for addon in self.addons.values()

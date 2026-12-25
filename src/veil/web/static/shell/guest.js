@@ -19,6 +19,7 @@ import { jobs, noteJob, onNews } from '../kit/events.js';
 import { settingsForm } from '../kit/form.js';
 import { ENDINGS, fits } from '../kit/kinds.js';
 import { prefs } from '../kit/prefs.js';
+import { memory } from '../kit/memory.js';
 
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
 /** @typedef {import('../components/send-to.js').InputFile} InputFile */
@@ -38,10 +39,10 @@ const words = value => (Array.isArray(value) ? value : []).map(String).slice(0, 
 const DIRECTIONS = /** @type {const} */ (['up', 'down', 'left', 'right']);
 
 const opening = {
-  read: () => { try { return localStorage.getItem(OPENING); } catch { return null; } },
+  read: () => { try { return memory.getItem(OPENING); } catch { return null; } },
   /** @param {string} id */
-  note: id => { try { localStorage.setItem(OPENING, id); } catch { /* A private window may refuse. */ } },
-  clear: () => { try { localStorage.removeItem(OPENING); } catch { /* A private window may refuse. */ } },
+  note: id => { try { memory.setItem(OPENING, id); } catch { /* A private window may refuse. */ } },
+  clear: () => { try { memory.removeItem(OPENING); } catch { /* A private window may refuse. */ } },
 };
 
 const chosenPrefs = () => ({ theme: prefs.theme, look: prefs.look, shape: prefs.shape, textSize: prefs.textSize, contrast: prefs.contrast, motion: prefs.motion, strongFocus: prefs.strongFocus, keyboard: prefs.keyboard, blur: prefs.blur, blurLevel: prefs.blurLevel, pad: prefs.pad });
@@ -51,7 +52,7 @@ const inputKind = () => ({ kind: document.documentElement.dataset.input, pad: do
  * The frame only exists while somebody looks at it. So the addon does nothing in the background.
  * @param {AddonInfo} addon
  * @param {HTMLElement} root
- * @param {{ switchTab: (step: number) => void, back: () => void, search: () => void, addons: () => AddonInfo[], open: (id: string, files: InputFile[]) => void }} shell
+ * @param {{ switchTab: (step: number) => void, back: () => void, search: () => void, list: () => import('./settings-addons.js').AddonList, addons: () => AddonInfo[], open: (id: string, files: InputFile[]) => void }} shell
  * @returns {import('./host.js').Page & { end: () => void }}
  */
 export function guestPage(addon, root, shell) {
@@ -97,7 +98,7 @@ export function guestPage(addon, root, shell) {
     close();
     fill(place, h('div', { class: 'stack fill guest-notice' }, emptyState({ icon: 'triangle-exclamation-point', title: `“${addon.name}” could not be opened`, text: `${text} The rest of Veil is not affected.`,
       action: { label: 'Try again', run: () => { void open(path).catch(error => refuseFor(error, path)); } } }),
-    h('div', { class: 'row guest-choice' }, button({ label: 'Switch this addon off', onClick: async () => { try { await api('/api/community/block', { addon: addon.id }); } catch (error) { toast(explain(error), { problem: true }); } } })),
+    h('div', { class: 'row guest-choice' }, button({ label: 'Switch this addon off', onClick: async () => { try { await (shell.list().person.owner ? api('/api/community/block', { addon: addon.id }) : api('/api/addons/switch', { addon: addon.id, enabled: false })); } catch (error) { toast(explain(error), { problem: true }); } } })),
     detail && h('details', { class: 'guest-detail' }, h('summary', {}, 'Technical details'), h('p', { class: 'small any-name' }, detail.slice(0, 300)))));
   }
 

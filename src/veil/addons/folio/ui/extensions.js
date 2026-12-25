@@ -61,8 +61,8 @@ export function createExtensions(host) {
   /** What is being installed now. @type {Set<string>} */
   const busy = new Set();
   const choice = { words: '', language: '', level: '0' };
-  try { const saved = JSON.parse(localStorage.getItem(KEY) || '{}'); choice.language = String(saved.language || ''); if (LEVELS.some(([key]) => key === saved.level)) choice.level = saved.level; } catch { /* Then the usual choice stays. */ }
-  const remember = () => { try { localStorage.setItem(KEY, JSON.stringify({ language: choice.language, level: choice.level })); } catch { /* A private window may refuse. */ } };
+  try { const saved = JSON.parse(host.memory.getItem(KEY) || '{}'); choice.language = String(saved.language || ''); if (LEVELS.some(([key]) => key === saved.level)) choice.level = saved.level; } catch { /* Then the usual choice stays. */ }
+  const remember = () => { try { host.memory.setItem(KEY, JSON.stringify({ language: choice.language, level: choice.level })); } catch { /* A private window may refuse. */ } };
 
   const status = h('p', { class: 'soft small', role: 'status' });
   const top = h('div', { class: 'stack fill' });

@@ -9,7 +9,8 @@ import { lookCards } from './settings-appearance.js';
 import { backupPart } from './settings-backup.js';
 import { gamepadPart } from './settings-gamepad.js';
 import { navigationPart, shapeCard } from './settings-home.js';
-import { findSettings, MOVED, SECTIONS, slug } from './settings-map.js';
+import { householdPart } from './settings-household.js';
+import { findSettings, MOVED, sectionsFor, slug } from './settings-map.js';
 import { notificationsPart } from './settings-notifications.js';
 import { advancedPart, programCards } from './settings-program.js';
 import { securityPart } from './settings-security.js';
@@ -50,7 +51,7 @@ function studioPart({ demo, version }) {
 function createRail(list) {
   const input = h('input', { class: 'input', type: 'search', placeholder: 'Search the settings', 'aria-label': 'Search the settings', autocomplete: 'off', spellcheck: false, on: { input: () => draw() } });
   const found = h('div', { class: 'stack stack-tight fill', role: 'status' });
-  const items = SECTIONS.map(({ id, name, icon: sign, text, cards }) => {
+  const items = sectionsFor(list()).map(({ id, name, icon: sign, text, cards }) => {
     const inner = h('ul', { id: `cards-${id}`, hidden: true }, cards.map(({ title }) => h('li', {}, h('a', { class: 'rail-card', href: `#/settings/${id}/${slug(title)}` }, title))));
     const toggle = button({ label: `What is in ${name}`, icon: 'chevron-down', iconOnly: true, kind: 'quiet', onClick: () => open(!inner.hidden) });
     const open = (/** @type {boolean} */ closed) => { inner.hidden = closed; toggle.setAttribute('aria-expanded', String(!closed)); };
@@ -110,14 +111,15 @@ export function settingsPage(list, shell) {
   const homeShell = { list, use: shell.use };
   const generalPart = () => {
     const look = lookCards(shapeCard(homeShell));
-    return { element: h('div', { class: 'settings-part' }, look.elements, !list().demo && programCards(list().version)), stop: look.stop };
+    return { element: h('div', { class: 'settings-part' }, look.elements, ...(list().demo ? [] : programCards(list()))), stop: look.stop };
   };
   /** @type {Record<string, () => Part>} */
-  const make = {
-    general: generalPart, navigation: () => navigationPart(homeShell), addons: () => addonsPart(list(), shell),
+  const all = {
+    general: generalPart, household: householdPart, navigation: () => navigationPart(homeShell), addons: () => addonsPart(list(), shell),
     notifications: () => notificationsPart(list, shell.changed), services: servicesPart,
-    backup: backupPart, gamepad: gamepadPart, security: securityPart, advanced: advancedPart, [STUDIO]: () => studioPart(list()),
+    backup: () => backupPart(list()), gamepad: gamepadPart, security: () => securityPart(list()), advanced: advancedPart, [STUDIO]: () => studioPart(list()),
   };
+  const make = Object.fromEntries(Object.entries(all).filter(([name]) => (name === STUDIO ? list().person.owner : sectionsFor(list()).some(({ id }) => id === name))));
   let current = '';
   let wide = true;
   let path = '';
@@ -136,7 +138,7 @@ export function settingsPage(list, shell) {
   const draw = () => {
     const [first, ...rest] = path.split('/');
     const name = first in make ? first : wide ? 'general' : '';
-    const section = SECTIONS.find(item => item.id === (name === STUDIO ? 'advanced' : name));
+    const section = sectionsFor(list()).find(item => item.id === (name === STUDIO ? 'advanced' : name));
     element.toggleAttribute('data-wide', wide);
     rail.element.hidden = !wide && !!name;
     back.hidden = wide || !name;

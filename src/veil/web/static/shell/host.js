@@ -30,6 +30,7 @@ import { pickFolder } from '../kit/folders.js';
 import { settingsForm } from '../kit/form.js';
 import { kindOf } from '../kit/kinds.js';
 import { createLive } from '../kit/live.js';
+import { memory } from '../kit/memory.js';
 
 /**
  * @typedef {{ id: string, name: string, short_name: string, description: string, icon: string, category: string, has_page: boolean, has_style: boolean, badge: string,
@@ -72,6 +73,10 @@ export function createHost(addon, root, shell) {
   const next = job => (receivers(shell.addons(), finished(job), addon.id).length ? () => sendJob(job) : undefined);
   const host = {
     addon, root,
+    /** Whether the owner of this Veil is logged in. Only the owner chooses folders and services. */
+    get isOwner() { return shell.list().person.owner; },
+    /** What this browser remembers for the person who is logged in, like ``localStorage``. */
+    memory,
     /** Ask the own routes. With ``data`` it is a change. @param {string} path @param {Record<string, unknown>} [data] @returns {Promise<any>} */
     api: (path, data) => api(base + path, data),
     /** Ask an own route for a picture. @param {string} path @param {Record<string, unknown>} data */

@@ -4,6 +4,7 @@
 // connected in the background, never all of them.
 
 import { api, isAlone } from './api.js';
+import { memory } from './memory.js';
 
 /**
  * @typedef {{ id: string, addon: string, kind: string, title: string, state: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled',
@@ -70,7 +71,7 @@ function connect() {
   source.addEventListener('addons', () => tell('addons'));
   source.addEventListener('themes', () => tell('themes'));
   source.addEventListener('note', event => tell('note', JSON.parse(event.data)));
-  for (const kind of ['services', 'backup', 'notifications']) source.addEventListener(kind, () => tell(kind));
+  for (const kind of ['services', 'backup', 'notifications', 'household']) source.addEventListener(kind, () => tell(kind));
   source.addEventListener('job', event => noteJob(JSON.parse(event.data)));
   source.addEventListener('job-removed', event => { jobs.delete(JSON.parse(event.data).id); tell('jobs'); });
   source.addEventListener('addon', event => { const { addon, data } = JSON.parse(event.data); tell(`addon:${addon}`, data); });
@@ -97,11 +98,11 @@ let background = false;
 let over = new AbortController();
 
 /** This belongs to the address of Veil, like the permission of the browser. It never moves to another one. */
-export function staysConnected() { try { return localStorage.getItem(STAY) === 'on'; } catch { return false; } }
+export function staysConnected() { try { return memory.getItem(STAY) === 'on'; } catch { return false; } }
 
 /** @param {boolean} on */
 export function stayConnected(on) {
-  try { if (on) localStorage.setItem(STAY, 'on'); else localStorage.removeItem(STAY); } catch { /* Then it ends with this page. */ }
+  try { if (on) memory.setItem(STAY, 'on'); else memory.removeItem(STAY); } catch { /* Then it ends with this page. */ }
   settle();
 }
 
@@ -126,6 +127,6 @@ export function startEvents() {
   document.addEventListener('visibilitychange', settle);
   addEventListener('pagehide', disconnect);
   addEventListener('pageshow', settle);
-  addEventListener('storage', event => { if (event.key === STAY) settle(); });
+  addEventListener('storage', event => { if (event.key === memory.place(STAY)) settle(); });
   settle();
 }

@@ -423,6 +423,8 @@ class Application:
             found = self.sessions.end(session_id, profile_id)
         if space := self.household.find(profile_id):
             space.events.wake_all()
+            if not space.is_owner:
+                self.events.publish("household", {})  # The owner sees who is logged in.
         return found
 
     def wake_all(self) -> None:

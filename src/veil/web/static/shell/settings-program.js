@@ -68,11 +68,14 @@ function address() {
   return section('Address of Veil', 'link', area);
 }
 
-/** The cards about the program. @param {string} version */
-export function programCards(version) {
-  const updates = updatesSection();
-  void attempt(updates.load);
-  return [background(), section('Updates', 'refresh-cw', updates.element),
+/** The cards about the program. How it runs is up to the owner. @param {import('./settings-addons.js').AddonList} list */
+export function programCards({ version, person }) {
+  const forOwner = () => {
+    const updates = updatesSection();
+    void attempt(updates.load);
+    return [background(), section('Updates', 'refresh-cw', updates.element)];
+  };
+  return [...(person.owner ? forOwner() : []),
     section('About', 'info', h('p', {}, `Veil ${version}`), h('p', { class: 'soft' }, 'Free software by Elly and contributors, under the AGPL-3.0. ',
       h('a', { href: 'https://github.com/lkotlarenko/Veil', target: '_blank', rel: 'noopener noreferrer' }, 'Source code')))];
 }

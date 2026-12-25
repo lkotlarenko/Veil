@@ -32,7 +32,7 @@ import { updateNotice } from './upkeep.js';
 
 const main = h('main', { id: 'main', tabIndex: -1, data: { region: 'main' } });
 /** @type {AddonList} */
-let list = { version: '', categories: {}, addons: [], all: [], bar: { mode: 'fixed', order: [], hidden: [], pinned: [] },
+let list = { version: '', categories: {}, addons: [], all: [], person: { id: '', name: '', colour: 'teal', owner: true }, household: false, bar: { mode: 'fixed', order: [], hidden: [], pinned: [] },
   home: { layout: 'grid', greeting: 'question', title: '', subtitle: '', grouped: true, order: [], pinned: [], start: '', widgets: [], density: 'theme', corners: 'theme', pattern: 'none', sidebar: 'device' } };
 /** Files on their way to the page of an addon. @type {Map<string, import('../components/send-to.js').InputFile[]>} */
 const incoming = new Map();
@@ -143,13 +143,14 @@ async function show() {
 }
 
 async function showHome() {
-  const [network, update] = await Promise.all([api('/api/network'), api('/api/update')]);
+  // How Veil is updated is for the owner.
+  const [network, update] = await Promise.all([api('/api/network'), list.person.owner ? api('/api/update') : null]);
   if (current) return;
   leave();
   const page = homePage({ list: () => list, use: useAddons, search }, network, () => { void showHome(); });
   home = page;
   leave = () => { page.stop(); home = null; };
-  fill(main, updateNotice(update), page.element);
+  fill(main, update && updateNotice(update), page.element);
 }
 
 /** @param {string} id */

@@ -11,6 +11,7 @@ import { createLive } from '../kit/live.js';
 import { offerCertificateGuide, openConnect } from './connect.js';
 import { arrangeTools, createChanger, inOrder, LAYOUTS } from './home-choices.js';
 import { openJobs } from './jobs.js';
+import { personButton } from './person.js';
 import { searchBar } from './search.js';
 import { signOf } from './sign.js';
 
@@ -148,6 +149,7 @@ export function homePage(shell, network, refresh) {
   const element = h('div', { class: 'home' },
     h('header', { class: 'home-head' }, h('div', { class: 'home-title' }, title, subtitle), searchBar(shell.search),
       h('div', { class: 'status' },
+        personButton(list),
         !demo && [h('button', { type: 'button', class: `pill ${network.enabled ? 'on' : ''}`, on: { click: open } }, icon(network.enabled ? 'wifi' : 'monitor'), network.enabled ? 'Open to your Wi-Fi' : 'Only on this computer'),
           connect, h('a', { class: 'pill', href: '#/settings/addons' }, icon('blocks'), 'Manage addons')], arrange)),
     demo ? h('section', { class: 'card demo-note', 'aria-label': 'About this demo' }, h('div', { class: 'stack stack-tight' }, h('h2', {}, 'This is Veil in your browser'),

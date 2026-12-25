@@ -90,7 +90,7 @@ export default function start(host) {
   const places = createPlaces(host, { kind: () => filters.query().kind, made: id => { places.outdated(); void find(true, false, id).then(arrive); }, removed: () => { places.outdated(); void find(true); } });
   const filters = createFilters(host, { library: () => library, changed: () => { void find(); }, byFolder: () => !view && (byFolder || place !== TOP), tools: () => [
     { label: 'Look for new files', icon: 'refresh-cw', run: () => { void lookAgain(); } },
-    { label: 'Change folders', icon: 'folder', run: () => { void changeFolders(); } },
+    ...(host.isOwner ? [{ label: 'Change folders', icon: 'folder', run: () => { void changeFolders(); } }] : []),
     { label: 'Prepare all previews', icon: 'images', run: () => { void prepare(); } },
     { label: 'Recently deleted', icon: 'trash', run: () => { void changes.openDeleted(); } },
   ] });
@@ -149,11 +149,12 @@ export default function start(host) {
     else if (filtered && (state.total || view)) fill(message, host.emptyState({ icon: 'search', title: 'No file matches', text: everything ? `There is nothing like this${everything}.` : 'Try another word or another filter.', action: { label: 'Show all files', run: () => { search.value = ''; filters.clear(); } } }));
     else if (view === 'album') fill(message, host.emptyState({ icon: 'images', title: 'This album is empty', text: 'Go to all files, choose “Select”, and add some to this album.', action: { label: 'Show all files', icon: 'images', run: () => host.go('') } }));
     else if (view === 'saved') fill(message, host.emptyState({ icon: 'star', title: 'Nothing saved yet', text: 'Open a picture or video and choose the star to find it here.' }));
+    else if (!state.chosen && !host.isOwner) fill(message, host.emptyState({ icon: 'folder-open', title: 'No folder is open to you yet', text: 'The owner of this Veil can open folders with pictures and videos for you, in the settings under “Household”.' }));
     else if (!state.chosen) fill(message, host.emptyState({ icon: 'folder-open', title: 'Where are your pictures?', text: 'Choose a folder that the Gallery should show. Veil only changes your files when you ask it to.', action: { label: 'Choose folder', icon: 'folder', run: () => { void addFolder(); } } }));
     else if (!state.available) fill(message, host.emptyState({ icon: 'hard-drive', title: 'Your folders cannot be opened', text: 'Is the drive connected? Its files appear again as soon as it is there.', action: { label: 'Try again', icon: 'refresh-cw', run: () => { void find(); } } }));
     else if (scanning && !state.total) host.showLoading(message);
-    else if (open) fill(message, host.emptyState({ icon: 'folder-open', title: 'This folder is empty', text: 'To move files here, choose “Select” where they are, and then “More”.', action: byFolder ? { label: 'New folder', icon: 'folder-plus', run: () => { void places.makeFolder(); } } : undefined }));
-    else fill(message, host.emptyState({ icon: 'images', title: 'No files', text: 'There are no supported pictures or videos in your folders.', action: { label: 'Change folders', icon: 'folder', run: () => { void changeFolders(); } } }));
+    else if (open) fill(message, host.emptyState({ icon: 'folder-open', title: 'This folder is empty', text: places.free() ? 'To move files here, choose “Select” where they are, and then “More”.' : 'You can look at files here as soon as there are some.', action: byFolder && places.free() ? { label: 'New folder', icon: 'folder-plus', run: () => { void places.makeFolder(); } } : undefined }));
+    else fill(message, host.emptyState({ icon: 'images', title: 'No files', text: 'There are no supported pictures or videos in your folders.', action: host.isOwner ? { label: 'Change folders', icon: 'folder', run: () => { void changeFolders(); } } : undefined }));
   };
   /** The button that was pressed has gone. */
   const focusSoon = () => host.focusElement(/** @type {HTMLElement} */ (form.querySelector('button:not([hidden])')));
@@ -247,7 +248,7 @@ export default function start(host) {
   const openAdd = async () => {
     await latest();
     const chosen = await host.choose('Add to your Gallery', [
-      { value: 'folder', label: 'A folder of this computer', note: 'The Gallery shows its files. They stay where they are.', icon: 'folder' },
+      ...(host.isOwner ? [{ value: 'folder', label: 'A folder of this computer', note: 'The Gallery shows its files. They stay where they are.', icon: 'folder' }] : []),
       { value: 'web', label: 'From the web', note: 'Save a picture or video, or keep its link.', icon: 'globe' },
       { value: 'album', label: 'A new album', note: 'Collect files from all your folders.', icon: 'images' },
     ]);
@@ -363,9 +364,9 @@ export default function start(host) {
     const key = 'veil.saved.local.v1';
     /** @type {string[]} */
     let paths = [];
-    try { paths = JSON.parse(localStorage.getItem(key) || '[]').map((/** @type {any} */ item) => item?.relative).filter(Boolean); } catch { return; }
+    try { paths = JSON.parse(host.memory.getItem(key) || '[]').map((/** @type {any} */ item) => item?.relative).filter(Boolean); } catch { return; }
     if (paths.length) await host.api('saved/import', { paths: paths.reverse().slice(0, 1000) });
-    localStorage.removeItem(key);
+    host.memory.removeItem(key);
   };
 
   let started = false;

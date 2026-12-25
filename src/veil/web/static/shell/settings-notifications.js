@@ -68,7 +68,8 @@ export function notificationsPart(list, changed) {
       help: reason || 'Only for this device. They appear while Veil is open in the background, not while you look at it. Phones often stop pages in the background, so do not rely on it there.',
       onChange: next => { void attempt(async () => { try { await (next ? allowAlerts() : stopAlerts()); } finally { shown.delete(where); await load(); } }); } });
     return section('Where', 'monitor',
-      computer.works ? switchField({ label: 'Messages of the computer that runs Veil', help: 'They also appear while no browser is open.', checked: host, onChange: next => { void set({ host: next }); } }).element
+      !list().person.owner ? h('p', { class: 'soft' }, 'Your notifications are only for you. They never appear on the screen of the computer that runs Veil.')
+        : computer.works ? switchField({ label: 'Messages of the computer that runs Veil', help: 'They also appear while no browser is open.', checked: host, onChange: next => { void set({ host: next }); } }).element
         : h('p', { class: 'soft' }, 'The computer that runs Veil has no program that shows messages. The list and your browsers work all the same.'),
       browser.element,
       !isSecureContext && h('a', { class: 'button', href: '#/settings/connect' }, 'Connect this device properly'),
@@ -81,7 +82,7 @@ export function notificationsPart(list, changed) {
   /** Show an example everywhere, and say honestly what is known about it. */
   const test = async () => {
     const { computer, problem, quiet: silent } = await api(`${API}/test`, {});
-    const said = [{ shown: 'The computer that runs Veil accepted the message. If you do not see it there, its own quiet mode may be on.', problem, off: 'Messages of the computer are off.' }[/** @type {'shown' | 'problem' | 'off'} */ (computer)]];
+    const said = [{ shown: 'The computer that runs Veil accepted the message. If you do not see it there, its own quiet mode may be on.', problem, off: list().person.owner ? 'Messages of the computer are off.' : '' }[/** @type {'shown' | 'problem' | 'off'} */ (computer)]].filter(Boolean);
     if (alertsOn()) {
       await showAlert('test', 'settings/notifications', { title: 'Veil', text: 'This is a test: Notifications of Veil look like this.' });
       said.push('This browser got one, too.');

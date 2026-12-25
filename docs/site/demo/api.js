@@ -87,6 +87,8 @@ async function glances() {
   return { glances: found, all: WIDGETS };
 }
 
+/** In the demo, there is only one person. */
+const OWNER = { id: 'owner', name: 'Owner', colour: 'teal', owner: true };
 const ownThemes = () => ({ themes: themes.read(), format: 'veil-theme', format_version: 1 });
 
 /** @param {any} theme @param {string} [id] */
@@ -109,9 +111,9 @@ const PROGRAMS = [elsewhere('ffmpeg', 'FFmpeg', 'Reads and writes sound and vide
 
 /** @type {Record<string, (data: any, query: URLSearchParams) => any>} */
 const SHELL = {
-  session: () => ({ authenticated: true, csrf: '' }),
+  session: () => ({ authenticated: true, csrf: '', profile: OWNER }),
   handover: () => ({ items: {} }),
-  addons: async () => ({ ...await described(), ...await barNow(), ...await homeNow() }),
+  addons: async () => ({ ...await described(), ...await barNow(), ...await homeNow(), person: OWNER, household: false }),
   home: data => { home.write({ ...home.read(), ...data }); return homeNow(); },
   'home/reset': () => { home.write({}); return homeNow(); },
   'home/glances': glances,

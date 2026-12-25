@@ -20,7 +20,7 @@ const LAST = 'veil.calendar.view';
 export default function start(host) {
   const { h, fill, button, days } = host;
   let shown = 'month'; // The way in which time is shown.
-  try { const last = localStorage.getItem(LAST); if (VIEWS.some(([name]) => name === last)) shown = last || shown; } catch { /* Then it is the month. */ }
+  try { const last = host.memory.getItem(LAST); if (VIEWS.some(([name]) => name === last)) shown = last || shown; } catch { /* Then it is the month. */ }
   let current = '';
   let path = '';
   /** Where to go back from an inner page. */
@@ -128,7 +128,7 @@ export default function start(host) {
       }
       if (days.isDay(rest[0] || '')) shared.day = rest[0];
       shown = view;
-      try { localStorage.setItem(LAST, view); } catch { /* It is only more pleasant. */ }
+      try { host.memory.setItem(LAST, view); } catch { /* It is only more pleasant. */ }
       [...tabs.children].forEach((tab, index) => { if (VIEWS[index][0] === view) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current'); });
       fill(name, period(view).title(shared.day));
       if (period(view).element.parentElement !== place) fill(place, period(view).element);

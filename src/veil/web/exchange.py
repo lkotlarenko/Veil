@@ -185,6 +185,8 @@ def _part(file: BinaryIO, length: int) -> Callable[[int], bytes]:
 
 
 _KEEP = "private, max-age=31536000, immutable"
+# Several people may use one browser. What it keeps for one session is not an answer for another one.
+_PERSONAL = {"vary": "Cookie"}
 
 
 def file_response(reply: FileReply, byte_range: str) -> Response:
@@ -197,6 +199,7 @@ def file_response(reply: FileReply, byte_range: str) -> Response:
         "accept-ranges": "bytes",
         "last-modified": formatdate(info.st_mtime, usegmt=True),
         "cache-control": _KEEP if reply.immutable else "private, no-store",
+        **_PERSONAL,
     }
     try:
         wanted = requested_range(byte_range, size)
@@ -235,7 +238,7 @@ def remote_response(reply: RemoteReply, byte_range: str) -> Response:
 
 
 def stream_response(reply: StreamReply) -> Response:
-    headers = {"cache-control": _KEEP if reply.immutable else "private, no-store"}
+    headers = {"cache-control": _KEEP if reply.immutable else "private, no-store", **_PERSONAL}
     if reply.length is not None:
         headers["content-length"] = str(reply.length)
     if reply.content_range:

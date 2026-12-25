@@ -16,7 +16,7 @@ const COVER = 1.5;
 export function createLibrary(host) {
   const { h, fill, icon, button } = host;
   const choice = { search: '', status: '', shelf: 0, unread: false, sort: 'title' };
-  try { const { sort, unread } = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(choice, { sort: sort || 'title', unread: !!unread }); } catch { /* Start with the usual order. */ }
+  try { const { sort, unread } = JSON.parse(host.memory.getItem(KEY) || '{}'); Object.assign(choice, { sort: sort || 'title', unread: !!unread }); } catch { /* Start with the usual order. */ }
   /** @type {{ total: number, statuses: Record<string, number>, shelves: Shelf[], unfinished: (Work & { chapter: Chapter })[], chosen: boolean, available: boolean, online: number, scan: any } | null} */
   let state = null;
   let scanning = false;
@@ -84,7 +84,7 @@ export function createLibrary(host) {
     sortButton.focus();
   } });
   const unreadButton = button({ label: 'Unread', icon: 'eye', pressed: choice.unread, onClick: () => { choice.unread = !choice.unread; unreadButton.setAttribute('aria-pressed', String(choice.unread)); remember(); void load(); } });
-  const remember = () => { try { localStorage.setItem(KEY, JSON.stringify({ sort: choice.sort, unread: choice.unread })); } catch { /* A private window may refuse. */ } };
+  const remember = () => { try { host.memory.setItem(KEY, JSON.stringify({ sort: choice.sort, unread: choice.unread })); } catch { /* A private window may refuse. */ } };
 
   // --- Files ---
 
@@ -182,7 +182,11 @@ export function createLibrary(host) {
     const had = message.contains(document.activeElement);
     if (state.total || filtered) fill(message, h('p', { class: 'soft' }, 'Nothing matches. Try another word, or show everything.'));
     else if (scanning) host.showLoading(message);
-    else if (state.chosen) fill(message, host.emptyState({ icon: 'book-open', title: 'No comics or books yet', text: state.available ? 'There are no CBZ or PDF files and no folders with pictures in the folders you chose.' : 'The folders you chose cannot be opened now. Maybe a drive is not connected.', action: { label: 'Choose another folder', icon: 'folder-open', run: () => { void chooseFolders(); } } }));
+    else if (!host.isOwner) {
+      const nothing = host.emptyState({ icon: 'book-open', title: 'Read your comics and books', text: 'Add CBZ and PDF files from this device. Veil keeps a copy that only you see.', action: { label: 'Add files', icon: 'plus', run: () => { void addFiles(); } } });
+      nothing.append(h('div', { class: 'row' }, button({ label: 'Look on the internet', icon: 'compass', onClick: () => host.go('discover') }), button({ label: 'Restore a backup', icon: 'rotate-ccw-clock', onClick: () => { void restoreBackup(host).then(() => load(true)); } })));
+      fill(message, nothing);
+    } else if (state.chosen) fill(message, host.emptyState({ icon: 'book-open', title: 'No comics or books yet', text: state.available ? 'There are no CBZ or PDF files and no folders with pictures in the folders you chose.' : 'The folders you chose cannot be opened now. Maybe a drive is not connected.', action: { label: 'Choose another folder', icon: 'folder-open', run: () => { void chooseFolders(); } } }));
     else {
       const nothing = host.emptyState({ icon: 'book-open', title: 'Read your comics and books', text: 'Choose the folder in which they are. Veil only reads it and never changes anything. CBZ and PDF files and folders with pictures work.', action: { label: 'Choose a folder', icon: 'folder-open', run: () => { void chooseFolders(); } } });
       nothing.append(h('div', { class: 'row' }, button({ label: 'Add single files', icon: 'plus', onClick: () => { void addFiles(); } }), button({ label: 'Look on the internet', icon: 'compass', onClick: () => host.go('discover') }), button({ label: 'Restore a backup', icon: 'rotate-ccw-clock', onClick: () => { void restoreBackup(host).then(() => load(true)); } })));

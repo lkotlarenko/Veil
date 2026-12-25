@@ -43,7 +43,8 @@ def get_addons(exchange: Exchange) -> dict[str, Any]:
     exchange.app.notifications.look()
     return {
         "version": __version__, "categories": CATEGORIES, "addons": addons.public(), "all": addons.overview(),
-        "bar": exchange.app.navigation.public(), "home": exchange.app.home.public(),
+        "bar": exchange.app.navigation.public(), "home": exchange.app.home.public(), "person": exchange.app.profile.public(),
+        "household": sum(profile.active for profile in exchange.door.household.people.all()) > 1,
     }  # fmt: skip
 
 
@@ -206,7 +207,11 @@ def addon_call(exchange: Exchange, addon_id: str, data: dict[str, Any] | None = 
 def get_network(exchange: Exchange) -> dict[str, Any]:
     """Where Veil can be reached. Members need this to add a device, but they cannot change it."""
     network = exchange.door.network.public()
-    return network if exchange.app.is_owner else {**network, "can_change": False, "can_change_port": False}
+    return (
+        network
+        if exchange.app.is_owner
+        else {**network, "can_change": False, "can_change_port": False, "for_owner": True}
+    )
 
 
 def post_network(exchange: Exchange) -> dict[str, Any]:

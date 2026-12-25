@@ -10,7 +10,7 @@ import { createTree } from './tree.js';
  */
 export function placeFields(host, library, here) {
   const { h } = host;
-  const roots = library.folders.map(({ name, place }) => ({ id: place, name, inside: true }));
+  const roots = library.folders.filter(folder => folder.change).map(({ name, place }) => ({ id: place, name, inside: true }));
   let chosen = roots.some(root => root.id === here[0]) ? here : roots.slice(0, 1).map(root => root.id);
   const target = h('strong', { class: 'any-name' }, roots.find(root => root.id === chosen[0])?.name || '');
   const tree = createTree(host, { label: 'Folder', roots, open: folder => {

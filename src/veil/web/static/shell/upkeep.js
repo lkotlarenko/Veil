@@ -36,7 +36,8 @@ async function answers() {
 
 /** Restart Veil and come back to this page. @param {string} [path] of the request that lets Veil restart */
 export async function restart(path = '/api/restart') {
-  await api(path, {});
+  // A member only gets the own things opened again, while Veil runs on for everybody.
+  if ((await api(path, {})).restarts === false) { location.reload(); return; }
   farewell('loader-circle', 'Veil is restarting', 'This page comes back by itself. It usually takes a few seconds.');
   let gone = false;
   for (let count = 0; count < PATIENCE; count += 1) {

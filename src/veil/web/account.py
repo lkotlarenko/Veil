@@ -55,7 +55,9 @@ def _open_session(exchange: Exchange, profile: str, who: str = "") -> dict[str, 
     device = re.sub(r"[^\x20-\x7e]", "", exchange.headers.get("user-agent", ""))[:200]
     exchange.new_cookie, session = app.sessions.create(exchange.address, device, profile)
     exchange.session_or_none, exchange.space = session, space
-    return {"authenticated": True, "csrf": session.csrf}
+    if not space.is_owner:
+        app.events.publish("household", {})  # The owner sees who is logged in.
+    return {"authenticated": True, "csrf": session.csrf, "profile": space.profile.public()}
 
 
 def _check_not_set_up(exchange: Exchange) -> None:

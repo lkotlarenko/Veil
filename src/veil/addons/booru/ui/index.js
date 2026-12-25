@@ -129,7 +129,7 @@ export default function start(host) {
   // --- Choosing a source ---
 
   /** @returns {string[]} */
-  const lastSources = () => { try { return JSON.parse(localStorage.getItem(LAST_SOURCES) || '[]'); } catch { return []; } };
+  const lastSources = () => { try { return JSON.parse(host.memory.getItem(LAST_SOURCES) || '[]'); } catch { return []; } };
 
   const showChoice = () => {
     const last = lastSources();
@@ -162,7 +162,7 @@ export default function start(host) {
     randomButton.setAttribute('aria-pressed', 'false');
     fill(sourceButton, next.alias, host.icon('chevron-down'));
     sourceButton.setAttribute('aria-label', `Source: ${next.alias}. Choose another one`);
-    try { localStorage.setItem(LAST_SOURCES, JSON.stringify([next.id, ...lastSources().filter(id => id !== next.id)].slice(0, 20))); } catch { /* Only for the order. */ }
+    try { host.memory.setItem(LAST_SOURCES, JSON.stringify([next.id, ...lastSources().filter(id => id !== next.id)].slice(0, 20))); } catch { /* Only for the order. */ }
     /** @type {any} */
     let library;
     try { library = await host.api(`library?source=${encodeURIComponent(next.id)}`); } catch (error) {

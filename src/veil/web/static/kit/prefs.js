@@ -3,6 +3,7 @@
 // Preferences of this device only. They stay in this browser.
 
 import { PRESETS, isTheme, propertiesOf, shapeOf, tintOf } from './theme.js';
+import { memory } from './memory.js';
 
 /** @typedef {import('./theme.js').Theme} Theme */
 
@@ -48,7 +49,7 @@ const DEFAULTS = {
 /** @returns {Prefs} */
 function load() {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
+    return { ...DEFAULTS, ...JSON.parse(memory.getItem(KEY) || '{}') };
   } catch {
     return { ...DEFAULTS };
   }
@@ -63,7 +64,7 @@ export function reloadPrefs() { Object.assign(prefs, load()); applyPrefs(); }
 /** @param {Partial<Prefs>} changes */
 export function setPrefs(changes) {
   Object.assign(prefs, changes);
-  try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* A private window may refuse. */ }
+  try { memory.setItem(KEY, JSON.stringify(prefs)); } catch { /* A private window may refuse. */ }
   applyPrefs();
 }
 

@@ -117,10 +117,11 @@ export function describeItem(host, item, { changes, library, changed, redraw, cl
     part('File', facts, note),
     part('Folder', h('p', { class: 'any-name' }, item.place), !item.web && button({ label: 'Show this folder', icon: 'folder', onClick: () => { close(); showFolder(); } })),
     part('Change', h('div', { class: 'row' },
-      item.web ? library().folders.length > 0 && button({ label: 'Save to a folder', icon: 'folder-down', onClick: () => { void changes.download([item]); } }) : [
-        button({ label: 'Rename', icon: 'pencil', onClick: async () => { if (await changes.rename(item)) { changed(); redraw(); } } }),
-        button({ label: 'Move', icon: 'folder', onClick: () => { void leave(changes.move([item], false)); } }),
-        button({ label: 'Copy', icon: 'copy', onClick: () => { void changes.move([item], true); } })],
-      button({ label: item.web ? 'Forget this link' : 'Delete', icon: 'trash', onClick: () => { void leave(changes.remove([item])); } }))),
+      item.web ? changes.hasPlace() && button({ label: 'Save to a folder', icon: 'folder-down', onClick: () => { void changes.download([item]); } }) : [
+        item.change && button({ label: 'Rename', icon: 'pencil', onClick: async () => { if (await changes.rename(item)) { changed(); redraw(); } } }),
+        item.change && changes.hasPlace() && button({ label: 'Move', icon: 'folder', onClick: () => { void leave(changes.move([item], false)); } }),
+        changes.hasPlace() && button({ label: 'Copy', icon: 'copy', onClick: () => { void changes.move([item], true); } })],
+      !item.change && h('p', { class: 'soft small' }, 'In this folder, you can only look. The owner of this Veil decides about that.'),
+      item.change && button({ label: item.web ? 'Forget this link' : 'Delete', icon: 'trash', onClick: () => { void leave(changes.remove([item])); } }))),
   ];
 }

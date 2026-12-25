@@ -4,11 +4,12 @@
 
 /** @typedef {import('../../../web/static/shell/host.js').Host} Host */
 /** @typedef {import('../../../web/static/kit/events.js').Job} Job */
-/** @typedef {{ id: number, name: string, place: string, kind: 'image' | 'video' | 'audio', size: number, modified: number, saved: boolean, stars: number, web: boolean, motion: string | null, moving: string, folder: number, thumb: string, url: string, download_url: string }} GalleryItem */
+/** @typedef {{ id: number, name: string, place: string, kind: 'image' | 'video' | 'audio', size: number, modified: number, saved: boolean, stars: number, web: boolean, change: boolean, motion: string | null, moving: string, folder: number, thumb: string, url: string, download_url: string }} GalleryItem */
 /** ``motion`` of a file is its kind if it moves, '' if it does not, and null as long as nobody looked. */
 /** @typedef {{ id: number, name: string, count: number, cover: string }} Album */
 /** @typedef {{ id: number, name: string, inside: boolean, count?: number, covers?: string[] }} Folder ``inside`` tells whether there are folders in it. */
-/** @typedef {{ folders: { id: number, name: string, place: number }[], albums: Album[], tags: { tag: string, count: number }[], films: boolean, links: boolean, deleted: number }} Library */
+/** Where ``change`` is false, somebody may only look. The owner of Veil decides about that. */
+/** @typedef {{ folders: { id: number, name: string, place: number, change: boolean }[], albums: Album[], tags: { tag: string, count: number }[], films: boolean, links: boolean, deleted: number }} Library */
 
 /** As many files as can be changed at once. */
 export const MAX_CHANGED = 1000;

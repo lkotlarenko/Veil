@@ -86,8 +86,15 @@ class DropAddon(Addon):
         )  # fmt: skip
 
     def find_items(self, query: Query) -> Sequence[Found]:
-        files = (file for file in self.store.public()["files"] if query.fits(file["name"]))
-        return best_first((Found(file["name"], f"file/{file['id']}", size_text(file["size"])) for file in files), query)  # fmt: skip
+        """Search in the own Drop, and in the one of the household if there is one."""
+        places = [("", self.store), *([("household/", self.household.store)] if self.household.is_on else [])]
+        return best_first(
+            (
+                Found(file["name"], f"{place}file/{file['id']}", size_text(file["size"]))
+                for place, store in places for file in store.public()["files"] if query.fits(file["name"])
+            ),
+            query,
+        )  # fmt: skip
 
     def services_in_use(self) -> Collection[str]:
         return self.store.services()

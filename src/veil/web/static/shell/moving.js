@@ -4,6 +4,7 @@
 
 import { api } from '../kit/api.js';
 import { onNews } from '../kit/events.js';
+import { memory } from '../kit/memory.js';
 
 const OWN = 'veil.';
 let moving = false;
@@ -13,7 +14,7 @@ export async function moveTo(port) {
   if (moving || String(port) === location.port) return;
   moving = true;
   try {
-    await api('/api/handover', { items: Object.fromEntries(Object.entries(localStorage).filter(([key]) => key.startsWith(OWN))) });
+    await api('/api/handover', { items: memory.all() });
   } catch { /* Then this device starts with the usual choices. */ }
   location.assign(`${location.protocol}//${location.hostname}:${port}/${location.hash}`);
 }
@@ -21,10 +22,10 @@ export async function moveTo(port) {
 /** Take back what was remembered at the old address. Return whether there was something. */
 export async function takeAlong() {
   try {
-    if (Object.keys(localStorage).some(key => key.startsWith(OWN))) return false;
+    if (Object.keys(memory.all()).length) return false;
     const { items } = await api('/api/handover');
     const entries = Object.entries(items).filter(([key]) => key.startsWith(OWN));
-    for (const [key, value] of entries) localStorage.setItem(key, String(value));
+    for (const [key, value] of entries) memory.setItem(key, String(value));
     return entries.length > 0;
   } catch { return false; /* A private window may refuse. */ }
 }

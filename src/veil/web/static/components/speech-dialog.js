@@ -7,6 +7,7 @@ import { openDialog } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { manyField } from './many-field.js';
 import { setupCard } from './programs.js';
+import { memory } from '../kit/memory.js';
 
 /** @typedef {{ models: { id: string, name: string, help: string }[], languages: { id: string, name: string, usual: boolean }[] }} SpeechOptions what ``Transcriber.options`` in core/transcription.py returns */
 
@@ -16,7 +17,7 @@ const AUTOMATIC = 'auto';
 
 /** What was chosen the last time in this browser. @returns {{ model?: unknown, language?: unknown }} */
 function last() {
-  try { return Object(JSON.parse(localStorage.getItem(LAST) || '{}')); } catch { return {}; }
+  try { return Object(JSON.parse(memory.getItem(LAST) || '{}')); } catch { return {}; }
 }
 
 /**
@@ -57,7 +58,7 @@ export async function askSpeech(options) {
     fill(problem);
     try {
       await start({ model, language });
-      try { localStorage.setItem(LAST, JSON.stringify({ model, language })); } catch { /* This browser remembers nothing. */ }
+      try { memory.setItem(LAST, JSON.stringify({ model, language })); } catch { /* This browser remembers nothing. */ }
       dialog.close();
     } catch (error) { fill(problem, icon('triangle-exclamation-point'), ' ', explain(error)); go.disabled = false; go.focus(); }
   } });

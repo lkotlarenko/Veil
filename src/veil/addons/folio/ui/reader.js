@@ -20,10 +20,11 @@ const NEAR = 50;
 /** @typedef {import('./frames.js').Book} Book @typedef {import('./paged.js').Look} Look */
 
 /** @returns {Look} */
-function savedLook() {
+/** @param {import('./parts.js').Host} host */
+function savedLook(host) {
   /** @type {Look} */
   const usual = { fit: 'page', zoom: 100, spread: 'auto', alone: true, paper: 'black', original: false };
-  try { return { ...usual, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return usual; }
+  try { return { ...usual, ...JSON.parse(host.memory.getItem(KEY) || '{}') }; } catch { return usual; }
 }
 
 /**
@@ -32,7 +33,7 @@ function savedLook() {
  */
 export async function openReader(host, first, page) {
   const { h, fill, icon, button } = host;
-  const look = savedLook();
+  const look = savedLook(host);
   /** @type {Book | null} */
   let book = null;
   let at = 0;
@@ -250,7 +251,7 @@ export async function openReader(host, first, page) {
   const paint = () => { stage.dataset.paper = look.paper; };
   /** @param {boolean} pictures whether other pictures are needed */
   const changed = pictures => {
-    try { localStorage.setItem(KEY, JSON.stringify(look)); } catch { /* A private window may refuse. */ }
+    try { host.memory.setItem(KEY, JSON.stringify(look)); } catch { /* A private window may refuse. */ }
     paint();
     if (pictures) show(at); else way().layout();
   };

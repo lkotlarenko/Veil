@@ -46,9 +46,10 @@ async function keepAwake() {
 /**
  * ``changed`` is called whenever the list or one of its files changes.
  * @param {Host} host
+ * @param {string} base what the addresses of this Drop begin with
  * @param {(entry?: Sending) => void} changed
  */
-export function createSender(host, changed) {
+export function createSender(host, base, changed) {
   /** @type {Sending[]} */
   const entries = [];
   let working = false;
@@ -73,9 +74,9 @@ export function createSender(host, changed) {
     for (;;) {
       try {
         if (!entry.id) {
-          const started = await host.api('start', { name: file.name, size: file.size });
+          const started = await host.api(`${base}start`, { name: file.name, size: file.size });
           Object.assign(entry, { id: started.id, sent: 0, done: 0 });
-        } else entry.sent = (await host.api(`sent/${entry.id}`)).sent;
+        } else entry.sent = (await host.api(`${base}sent/${entry.id}`)).sent;
         while (entry.sent < file.size) {
           signal.throwIfAborted();
           const part = file.slice(entry.sent, entry.sent + PART);
@@ -84,14 +85,14 @@ export function createSender(host, changed) {
           try { data = await part.arrayBuffer(); } catch { throw new Error('This file can no longer be read. Choose it again.'); }
           const start = entry.sent;
           const query = { from: String(start), sum: await checksum(data) };
-          entry.sent = (await host.upload(`part/${entry.id}`, query, new Blob([data]), done => moved(start + done * part.size), signal)).sent;
+          entry.sent = (await host.upload(`${base}part/${entry.id}`, query, new Blob([data]), done => moved(start + done * part.size), signal)).sent;
           if (entry.state === 'lost') entry.state = 'sending';
           tries = 0;
           moved(entry.sent);
           changed(entry);
         }
         signal.throwIfAborted();
-        await host.api('finish', { id: entry.id });
+        await host.api(`${base}finish`, { id: entry.id });
         return;
       } catch (error) {
         signal.throwIfAborted();
@@ -109,7 +110,7 @@ export function createSender(host, changed) {
   };
 
   /** Let Veil delete what has arrived. It would also notice the silence. @param {Sending} entry */
-  const forget = entry => { if (entry.id) void host.api('cancel', { id: entry.id }).catch(() => {}); };
+  const forget = entry => { if (entry.id) void host.api(`${base}cancel`, { id: entry.id }).catch(() => {}); };
 
   /** @param {Sending} entry */
   const drop = entry => { const index = entries.indexOf(entry); if (index >= 0) entries.splice(index, 1); };
@@ -124,7 +125,7 @@ export function createSender(host, changed) {
       try {
         await send(entry);
         // Stopped while Veil was completing it.
-        if (entry.abort.signal.aborted) { void host.api('remove', { ids: [entry.id] }).catch(() => {}); continue; }
+        if (entry.abort.signal.aborted) { void host.api(`${base}remove`, { ids: [entry.id] }).catch(() => {}); continue; }
         drop(entry);
         changed();
       } catch (error) {

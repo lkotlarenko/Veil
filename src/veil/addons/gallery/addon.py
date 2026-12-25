@@ -95,7 +95,10 @@ class GalleryAddon(Addon):
         self._version_lock = threading.Lock()
         self.films = FFmpeg(context)
         self.index = MediaIndex(
-            context.database, lambda: context.folders("folders"), lambda: self.films.ready
+            context.database,
+            lambda: context.folders("folders"),
+            lambda: self.films.ready,
+            lambda folder: context.rights.may_change(folder),
         )
         self.marks = Marks(context.database)
         self.changes = Changes(context, self.index, self.marks)
@@ -267,7 +270,7 @@ class GalleryAddon(Addon):
         folders = self.explorer.inside(place) if shallow else []
         came_from, wanted = call.number("from", TOP), call.number("file", 0)
         return {
-            "place": {"id": place, "trail": self.explorer.trail(place)}, "deep": not shallow, "folders": len(folders),
+            "place": {"id": place, "trail": self.explorer.trail(place), "change": self.explorer.may_change(place)}, "deep": not shallow, "folders": len(folders),
             "at": folders.index(came_from) if came_from in folders else -1, "file": ids.index(wanted) if wanted in ids else -1, "list": call.state.add(ids), "count": len(ids), "scan": scan, "chosen": chosen,
             "available": bool(self.index.folders()), "total": self.index.count(),
             "version": version, "unread": len(self.library.unread()) if choice.needs_sizes else 0,

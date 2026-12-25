@@ -10,6 +10,7 @@ import { choiceField, switchField } from '../kit/form.js';
 import { prefs, setPrefs } from '../kit/prefs.js';
 import { pickOne } from './file-picker.js';
 import { sliderField } from './slider-field.js';
+import { memory } from '../kit/memory.js';
 
 /** @typedef {[start: number, end: number, text: string, top: number]} Cue times are thousandths of a second */
 /** @typedef {{ id: string, name: string, load: () => Promise<Cue[]>, cues?: Cue[], file?: { ref: string, name: string } }} Track */
@@ -39,7 +40,7 @@ function nameOf(label) {
 
 /** @returns {Record<string, Remembered>} */
 function remembered() {
-  try { const all = JSON.parse(localStorage.getItem(KEY) || '{}'); return all && typeof all === 'object' && !Array.isArray(all) ? all : {}; } catch { return {}; }
+  try { const all = JSON.parse(memory.getItem(KEY) || '{}'); return all && typeof all === 'object' && !Array.isArray(all) ? all : {}; } catch { return {}; }
 }
 
 /** @param {number} value @param {number} low @param {number} high */
@@ -108,7 +109,7 @@ export function createSubtitles({ changed, made }) {
     delete all[ref];
     if (track) all[ref] = { track: track.id, offset, ...(track.file && !track.file.ref.startsWith('upload:') && { file: track.file }) };
     const kept = Object.entries(all).slice(-MAX_REMEMBERED);
-    try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(kept))); } catch { /* A private window may refuse. */ }
+    try { memory.setItem(KEY, JSON.stringify(Object.fromEntries(kept))); } catch { /* A private window may refuse. */ }
   };
   /** @param {Track | null} next */
   const use = async next => {

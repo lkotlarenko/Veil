@@ -13,13 +13,13 @@ export default function start(host) {
   /** @typedef {ReturnType<typeof host.tools>['groups'][number]['tools'][number]} Tool */
 
   const readDone = () => {
-    try { const saved = JSON.parse(localStorage.getItem(KEY) || '[]'); return new Set(Array.isArray(saved) ? saved.filter(item => typeof item === 'string').slice(0, 100) : []); } catch { return new Set(); }
+    try { const saved = JSON.parse(host.memory.getItem(KEY) || '[]'); return new Set(Array.isArray(saved) ? saved.filter(item => typeof item === 'string').slice(0, 100) : []); } catch { return new Set(); }
   };
   const done = readDone();
   /** @param {string} id @param {boolean} now */
   const tick = (id, now) => {
     if (now) done.add(id); else done.delete(id);
-    try { localStorage.setItem(KEY, JSON.stringify([...done])); } catch { /* Then it lasts until the page is closed. */ }
+    try { host.memory.setItem(KEY, JSON.stringify([...done])); } catch { /* Then it lasts until the page is closed. */ }
   };
   const allTools = () => host.tools().groups.flatMap(group => group.tools);
   /** @param {string} name @param {string} [size] */

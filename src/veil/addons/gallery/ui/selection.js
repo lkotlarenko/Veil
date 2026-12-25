@@ -88,7 +88,8 @@ export function createSelection(host, { files, grid, list, album, library, chang
   const openMore = async () => {
     const items = [...selected?.values() || []];
     const own = items.some(item => !item.web);
-    const { tag, putIntoAlbum, rate, save, mark, move, download, remove } = changes();
+    const { tag, putIntoAlbum, rate, save, mark, move, download, remove, hasPlace } = changes();
+    const free = items.every(item => item.change);
     const chosen = await host.choose(items.length ? filesText(items.length) : 'Select', [
       { value: 'all', label: 'Select everything', icon: 'list-checks' },
       ...(items.length ? [
@@ -97,9 +98,10 @@ export function createSelection(host, { files, grid, list, album, library, chang
         { value: 'stars', label: 'Give stars', icon: 'star' },
         items.every(item => item.saved) ? { value: 'unsave', label: 'Remove from saved', icon: 'bookmark' } : { value: 'save', label: 'Add to saved', icon: 'bookmark' },
         ...(album() ? [{ value: 'out', label: 'Remove from this album', icon: 'x' }] : []),
-        ...(own ? [{ value: 'move', label: 'Move to a folder', icon: 'folder' }, { value: 'copy', label: 'Copy to a folder', icon: 'copy' }] : []),
-        ...(items.some(item => item.web) && library().folders.length ? [{ value: 'download', label: 'Save links to a folder', icon: 'folder-down' }] : []),
-        { value: 'delete', label: 'Delete', icon: 'trash', danger: true },
+        ...(own && hasPlace() && free ? [{ value: 'move', label: 'Move to a folder', icon: 'folder' }] : []),
+        ...(own && hasPlace() ? [{ value: 'copy', label: 'Copy to a folder', icon: 'copy' }] : []),
+        ...(items.some(item => item.web) && hasPlace() ? [{ value: 'download', label: 'Save links to a folder', icon: 'folder-down' }] : []),
+        ...(free ? [{ value: 'delete', label: 'Delete', icon: 'trash', danger: true }] : []),
       ] : []),
     ]);
     if (chosen === 'all') await selectAll();

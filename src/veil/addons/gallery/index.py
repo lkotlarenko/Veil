@@ -106,9 +106,17 @@ def _text(value: str) -> str:
 
 class MediaIndex:
     def __init__(
-        self, database: Database, folders: Callable[[], list[Path]], film_pictures: Callable[[], bool]
+        self,
+        database: Database,
+        folders: Callable[[], list[Path]],
+        film_pictures: Callable[[], bool],
+        may_change: Callable[[Path], bool] = lambda folder: True,
     ) -> None:
-        """``film_pictures`` tells whether there can be a small picture of a video."""
+        """``film_pictures`` tells whether there can be a small picture of a video.
+
+        ``may_change`` tells whether this person may do more than look in a folder.
+        """
+        self._may_change = may_change
         self._database = database
         self._folders = folders
         self._film_pictures = film_pictures
@@ -314,7 +322,13 @@ class MediaIndex:
         rows = self._database.read(f"{sql} WHERE m.id IN ({marks})", *ids)  # only question marks
         found = {row["id"]: row for row in rows}
         pictured = ("image/", "video/") if self._film_pictures() else ("image/",)
-        return [_public(found[number], pictured) if number in found else None for number in ids]
+        free = {path: self._may_change(Path(path)) for path in {row["path"] for row in rows if row["path"]}}
+        return [
+            {**_public(found[number], pictured), "change": free.get(found[number]["path"], True)}
+            if number in found
+            else None
+            for number in ids
+        ]
 
     def count(self) -> int:
         return int(self._database.read("SELECT COUNT(*) AS n FROM gallery_media")[0]["n"])

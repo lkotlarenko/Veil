@@ -79,7 +79,7 @@ export function createLinks(host, added) {
       places = [...reply.folders.map((/** @type {{ id: string, name: string }} */ item) => ({ kind: 'folder', ...item })), ...reply.keepers.map((/** @type {{ id: string, name: string }} */ item) => ({ kind: 'keeper', ...item })), HERE];
     };
     await attempt(loadPlaces);
-    const last = localStorage.getItem(LAST);
+    const last = host.memory.getItem(LAST);
     place = places.find(item => `${item.kind}:${item.name}` === last) || places[0];
 
     let filter = '';
@@ -98,8 +98,8 @@ export function createLinks(host, added) {
         button({ label: 'Change', about: 'Where the files go', icon: 'folder', onClick: async () => { await changePlace(); drawPlace(); count(); where.querySelector('button')?.focus(); } }));
     };
     const changePlace = async () => {
-      const add = { value: 'add', label: 'Add a folder…', icon: 'plus' };
-      const next = await choose('Where should the files go?', [...places.map((item, index) => ({ value: String(index), label: item.name, icon: { folder: 'folder', keeper: 'inbox', here: 'folder-down' }[item.kind] })), add], String(places.indexOf(place)));
+      const add = host.isOwner ? [{ value: 'add', label: 'Add a folder…', icon: 'plus' }] : [];
+      const next = await choose('Where should the files go?', [...places.map((item, index) => ({ value: String(index), label: item.name, icon: { folder: 'folder', keeper: 'inbox', here: 'folder-down' }[item.kind] })), ...add], String(places.indexOf(place)));
       if (next === undefined) return;
       if (next === 'add') {
         const known = new Set(places.map(item => item.id));
@@ -107,7 +107,7 @@ export function createLinks(host, added) {
         await attempt(loadPlaces);
         place = places.find(item => item.kind === 'folder' && !known.has(item.id)) || place;
       } else place = places[Number(next)];
-      localStorage.setItem(LAST, `${place.kind}:${place.name}`);
+      host.memory.setItem(LAST, `${place.kind}:${place.name}`);
     };
 
     const download = button({ label: 'Download', icon: 'download', kind: 'primary', onClick: () => { void add(true); } });

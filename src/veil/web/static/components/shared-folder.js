@@ -5,6 +5,7 @@
 import { api } from '../kit/api.js';
 import { openDialog, toast } from '../kit/dialog.js';
 import { h, icon } from '../kit/dom.js';
+import { memory } from '../kit/memory.js';
 
 /** @typedef {import('../kit/folders.js').Folder} Folder */
 
@@ -16,12 +17,12 @@ export async function sharedFolders() { return api('/api/shared-folders'); }
 /** The folder that was used last, or the only one. @param {Folder[]} folders */
 export function usualFolder(folders) {
   if (folders.length === 1) return folders[0];
-  const known = folders.filter(folder => folder.name === localStorage.getItem(LAST));
+  const known = folders.filter(folder => folder.name === memory.getItem(LAST));
   return known.length === 1 ? known[0] : null;
 }
 
 /** @param {Folder} folder */
-export function rememberFolder(folder) { localStorage.setItem(LAST, folder.name); }
+export function rememberFolder(folder) { memory.setItem(LAST, folder.name); }
 
 /** Explain that there is no folder yet. @param {{ id: string, name: string }[]} owners */
 export function askForFolders(owners) {

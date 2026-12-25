@@ -1,0 +1,159 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// The people who share this Veil: who may log in, which folders they may open, and what all of them share.
+
+import { colourField } from '../components/when-fields.js';
+import { api } from '../kit/api.js';
+import { copyText } from '../kit/clipboard.js';
+import { ask, openDialog, toast } from '../kit/dialog.js';
+import { button, explain, fill, h, icon } from '../kit/dom.js';
+import { onNews } from '../kit/events.js';
+import { choiceField, settingsForm, switchField, textField } from '../kit/form.js';
+import { forgetOthers } from '../kit/memory.js';
+import { qrPicture } from './connect.js';
+import { avatar } from './person.js';
+import { attempt, section } from './settings-parts.js';
+
+/** @typedef {{ id: string, name: string, addon: string, addon_name: string, open: boolean, change: boolean }} Folder */
+/** @typedef {import('./settings-addons.js').Person & { active: boolean, waiting: boolean, invited: boolean, trouble: string, devices: number, folders: Folder[] }} Profile */
+/** @typedef {{ addon: string, name: string, description: string, settings: import('../kit/form.js').Setting[], values: Record<string, any> }} Together */
+/** @typedef {{ profiles: Profile[], colours: string[], most: number, together: Together[] }} Household */
+/** @typedef {{ profile: import('./settings-addons.js').Person, code: string, hours: number, address: string, link: string, qr: { size: number, path: string } | '' }} Invitation */
+
+const API = '/api/household';
+
+/** What the owner has to know about somebody, in a few words. @param {Profile} profile */
+function stateOf({ owner, active, waiting, invited, trouble, devices, folders }) {
+  if (trouble) return trouble;
+  if (owner) return 'Owner · looks after this Veil';
+  if (!active) return 'Switched off · cannot log in';
+  if (waiting) return invited ? 'Has not chosen a password yet' : 'Needs a new code to log in';
+  const open = folders.filter(folder => folder.open).length;
+  return [devices ? `Logged in on ${devices} ${devices === 1 ? 'device' : 'devices'}` : 'Not logged in', open ? `${open} ${open === 1 ? 'folder' : 'folders'}` : 'No folders'].join(' · ');
+}
+
+/** The code for somebody's first login, or for a new password. It is shown only now. @param {Invitation} invitation */
+function showInvitation({ profile, code, hours, address, link, qr }) {
+  const copy = button({ label: 'Copy the link', icon: 'copy', onClick: () => { void attempt(async () => { await copyText(link); toast('Copied.'); }); } });
+  openDialog({ title: `A code for ${profile.name}`, content: [
+    qr ? h('div', { class: 'pairing' }, h('p', {}, `${profile.name} scans this with the camera of a phone in your Wi-Fi, and chooses a password.`), qrPicture(qr),
+      h('p', { class: 'soft' }, 'No camera? Open ', h('strong', {}, address), `, choose ${profile.name} and enter:`), h('p', { class: 'code' }, code), copy)
+      : h('div', { class: 'pairing' }, h('p', {}, `${profile.name} opens Veil on this computer, chooses the own name and enters this code:`), h('p', { class: 'code' }, code),
+        h('p', { class: 'soft' }, 'To let other devices in, switch on “Allow devices on my Wi-Fi” under “Privacy & Security”.'), copy),
+    h('p', { class: 'soft small' }, `The code works once and ends after ${hours} hours. Veil does not show it again, but you can always make a new one.`)] });
+}
+
+/** A name with a colour. @param {{ title: string, submit: string, name?: string, colour: string, save: (about: { name: string, colour: string }) => Promise<unknown> }} options */
+function openAbout({ title, submit, name = '', colour, save }) {
+  const field = textField({ label: 'Name', value: name, maxLength: 40, autocomplete: 'off', first: true, help: 'Everybody who opens the page for logging in sees this name.' });
+  const colours = colourField({ label: 'Colour', value: colour });
+  const problem = h('p', { class: 'problem', role: 'alert' });
+  const dialog = openDialog({ title, content: [h('form', { class: 'stack fill', noValidate: true, on: { submit: async (/** @type {Event} */ event) => {
+    event.preventDefault();
+    fill(problem);
+    try { await save({ name: field.input.value, colour: colours.read() }); dialog.close(); } catch (error) { fill(problem, explain(error)); field.input.focus(); }
+  } } }, field.element, colours.element, problem, h('div', { class: 'dialog-actions' }, button({ label: 'Cancel', onClick: () => dialog.close() }), button({ label: submit, type: 'submit', kind: 'primary' })))] });
+}
+
+/** @type {[string, string][]} */
+const RIGHTS = [['none', 'Closed'], ['read', 'Only look'], ['change', 'Look and change']];
+/** @param {Folder} folder */
+const rightOf = folder => (!folder.open ? 'none' : folder.change ? 'change' : 'read');
+
+/** Which folders of this computer somebody may open. @param {Profile} profile @param {(path: string, data: Record<string, unknown>) => Promise<unknown>} change */
+function openFolders(profile, change) {
+  const rights = new Map(profile.folders.map(folder => [folder.id, rightOf(folder)]));
+  const problem = h('p', { class: 'problem', role: 'alert' });
+  const save = async () => {
+    try {
+      await change('folders', { id: profile.id, folders: profile.folders.filter(({ id }) => rights.get(id) !== 'none').map(({ id, addon }) => ({ addon, folder: id, change: rights.get(id) === 'change' })) });
+      toast('Saved.');
+      dialog.close();
+    } catch (error) { fill(problem, explain(error)); }
+  };
+  const dialog = openDialog({ title: `Folders for ${profile.name}`, content: profile.folders.length ? [
+    h('p', { class: 'soft' }, `${profile.name} only sees what you open here. “Look and change” also allows adding, editing, moving and deleting files.`),
+    ...profile.folders.map(folder => h('section', { class: 'stack stack-tight fill' }, h('p', { class: 'row' }, icon('folder'), h('span', { class: 'grow cut' }, folder.name), h('span', { class: 'badge' }, folder.addon_name)),
+      choiceField({ label: `${profile.name} may`, options: RIGHTS, value: rightOf(folder), onChange: right => { rights.set(folder.id, right); } }))),
+    problem, h('div', { class: 'dialog-actions' }, button({ label: 'Cancel', onClick: () => dialog.close() }), button({ label: 'Save', kind: 'primary', onClick: () => { void save(); } }))]
+    : [h('p', {}, 'You have not chosen any folders yet. Add them in the settings of the Gallery first. Then you can open them for other people here.')] });
+}
+
+/** @returns {import('./settings.js').Part} */
+export function householdPart() {
+  const people = h('ul', { class: 'list' });
+  const add = button({ label: 'Add a person', icon: 'plus', kind: 'primary', onClick: () => { void addPerson(); } });
+  const full = h('p', { class: 'soft', hidden: true });
+  const shared = h('div', { class: 'stack fill' });
+  /** @type {Household | null} */
+  let state = null;
+  let known = '';
+
+  /** @param {string} path @param {Record<string, unknown>} data */
+  const change = async (path, data) => { const next = await api(`${API}/${path}`, data); show(next); return next; };
+
+  const addPerson = async () => {
+    const used = state?.profiles.map(profile => profile.colour) || [];
+    openAbout({ title: 'Add a person', submit: 'Add', colour: state?.colours.find(colour => !used.includes(colour)) || 'blue', save: async about => { const { invitation } = await change('create', about); queueMicrotask(() => showInvitation(invitation)); } });
+  };
+
+  /** Everything the owner can do for somebody. @param {Profile} profile */
+  const manage = profile => {
+    const { id, name, active, waiting } = profile;
+    /** The dialog ends first, so that the next one comes back to the list. @param {() => void | Promise<unknown>} action */
+    const then = action => () => { dialog.close(); void attempt(async () => { await dialog.closed; await action(); }); };
+    const dialog = openDialog({ title: name, content: [h('p', { class: 'soft' }, stateOf(profile)), h('div', { class: 'stack fill' },
+      active && button({ label: 'Folders', icon: 'folder', onClick: then(() => openFolders(profile, change)) }),
+      button({ label: 'Name and colour', icon: 'pencil', onClick: then(() => openAbout({ title: 'Name and colour', submit: 'Save', name, colour: profile.colour, save: about => change('change', { id, ...about }) })) }),
+      active && button({ label: waiting ? 'Show a new code' : 'New password', icon: 'key-round', onClick: then(async () => {
+        if (waiting || await ask({ title: `A new password for ${name}?`, text: `The old password stops working at once, and all devices of ${name} are logged out. You get a code with which ${name} chooses a new one.`, confirm: 'Make a code' })) showInvitation((await change('invite', { id })).invitation);
+      }) }),
+      button({ label: active ? 'Switch off' : 'Switch on again', icon: 'power', onClick: then(async () => {
+        if (!active || await ask({ title: `Switch off ${name}?`, text: `${name} is logged out everywhere and cannot log in until you switch this on again. Everything ${name} has in Veil stays.`, confirm: 'Switch off' })) await change('switch', { id, active: !active });
+      }) }),
+      button({ label: 'Delete', icon: 'trash', kind: 'danger', onClick: then(async () => {
+        if (await ask({ title: `Delete ${name}?`, text: `Everything ${name} has in Veil is deleted for good, such as notes, cards and saved items. Files in your own folders stay.`, confirm: 'Delete for good' })) await change('delete', { id });
+      }) }))] });
+  };
+
+  /** @param {Profile} profile */
+  const row = profile => h('li', { data: { person: profile.id } }, avatar(profile), h('div', { class: 'grow' }, h('p', { class: 'cut' }, profile.name), h('p', { class: `small ${profile.trouble ? 'problem' : 'soft'}` }, stateOf(profile))),
+    profile.owner ? button({ label: `Name and colour of ${profile.name}`, icon: 'pencil', iconOnly: true, kind: 'quiet', onClick: () => openAbout({ title: 'Name and colour', submit: 'Save', name: profile.name, colour: profile.colour, save: about => change('change', { id: profile.id, ...about }) }) })
+      : button({ label: `Manage ${profile.name}`, icon: 'settings', iconOnly: true, kind: 'quiet', onClick: () => manage(profile) }));
+
+  /** @param {Together} item */
+  const together = ({ addon, name, description, settings, values }) => {
+    const control = switchField({ label: name, help: description, checked: values.on, onChange: on => { void attempt(async () => {
+      try { await change('together', { addon, values: { on } }); } catch (error) { control.input.checked = !on; throw error; }
+    }); } });
+    control.input.dataset.together = addon;
+    return h('div', { class: 'stack fill' }, control.element, values.on && settingsForm({ settings, values, save: async next => { await change('together', { addon, values: next }); toast('Saved.'); } }));
+  };
+
+  /** @param {Household} next */
+  const show = next => {
+    const news = JSON.stringify(next);
+    if (news === known) return;
+    const [before, focus] = [state, /** @type {HTMLElement | null} */ (document.activeElement)];
+    const at = people.contains(focus) ? focus?.closest('li')?.dataset.person : '';
+    const from = shared.contains(focus) && focus?.dataset.together;
+    known = news;
+    state = next;
+    fill(people, next.profiles.map(row));
+    add.hidden = next.profiles.length >= next.most;
+    full.hidden = !add.hidden;
+    fill(full, `Veil can hold up to ${next.most} people.`);
+    // Somebody may be typing there.
+    if (JSON.stringify(before?.together) !== JSON.stringify(next.together)) fill(shared, next.together.map(together));
+    if (at) (/** @type {HTMLElement | null} */ (people.querySelector(`[data-person="${at}"] button`)) || add).focus();
+    if (from) /** @type {HTMLElement | null} */ (shared.querySelector(`[data-together="${from}"]`))?.focus();
+    forgetOthers(next.profiles.map(profile => profile.id));
+  };
+  const load = async () => { show(await api(API)); };
+  void attempt(load);
+  const stops = ['household', 'missed'].map(kind => onNews(kind, () => { load().catch(() => {}); }));
+  return { element: h('div', { class: 'settings-part' },
+    section('People', 'users', h('p', { class: 'soft' }, 'Everybody gets an own password and own notes, cards, books, looks and everything else. Nobody sees what belongs to somebody else. The person who looks after this computer can always reach the files on it.'), people, h('div', {}, add, full)),
+    section('Shared by everybody', 'inbox', shared)),
+  stop: () => stops.forEach(stop => stop()) };
+}

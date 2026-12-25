@@ -37,9 +37,11 @@ export function createPlaces(host, { kind, made, removed }) {
   let trail = [];
   let place = TOP;
   let byFolder = false;
+  /** Whether somebody may do more than look here. */
+  let free = false;
   /** The tree was loaded once. */
   let ready = false;
-  let treeOpen = localStorage.getItem(KEY) === 'open';
+  let treeOpen = host.memory.getItem(KEY) === 'open';
 
   // --- The way to this folder ---
 
@@ -111,7 +113,7 @@ export function createPlaces(host, { kind, made, removed }) {
   new ResizeObserver(() => { if (side.clientWidth && !ready) void follow(); }).observe(side);
   const treeButton = button({ label: 'Folder tree', icon: 'panel-left', iconOnly: true, pressed: treeOpen, onClick: () => {
     treeOpen = !treeOpen;
-    localStorage.setItem(KEY, treeOpen ? 'open' : 'closed');
+    host.memory.setItem(KEY, treeOpen ? 'open' : 'closed');
     treeButton.setAttribute('aria-pressed', String(treeOpen));
     side.hidden = !treeOpen;
     void follow();
@@ -148,12 +150,14 @@ export function createPlaces(host, { kind, made, removed }) {
     /** What contains the open folder. */
     parent: () => (trail.length > 1 ? trail[trail.length - 2].id : null),
     trail: () => trail,
-    /** Show what the server says about this place. @param {{ place: { id: number, trail: Crumb[] }, folders: number }} reply @param {boolean} view @param {boolean} stay */
+    /** Whether somebody may put files here. */
+    free: () => free,
+    /** Show what the server says about this place. @param {{ place: { id: number, trail: Crumb[], change: boolean }, folders: number }} reply @param {boolean} view @param {boolean} stay */
     show: (reply, view, stay) => {
-      ({ id: place, trail } = reply.place);
+      ({ id: place, trail, change: free } = reply.place);
       byFolder = view;
       way.hidden = !trail.length;
-      newButton.hidden = !byFolder || place <= TOP;
+      newButton.hidden = !byFolder || !free;
       drawTrail();
       goTo(place, byFolder);
       folders.reset(reply.folders);

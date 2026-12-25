@@ -19,6 +19,8 @@ export function createChanges(host, { library, learned, moved, here }) {
   const { h, button, toast, explain, fill } = host;
   const ids = (/** @type {GalleryItem[]} */ items) => items.map(item => item.id);
   const own = (/** @type {GalleryItem[]} */ items) => items.filter(item => !item.web);
+  /** Whether there is a folder for new files. */
+  const hasPlace = () => library().folders.some(folder => folder.change);
 
   /** @param {GalleryItem[]} items @param {Record<string, unknown>} change */
   const mark = async (items, change) => { learned(await host.api('mark', { ids: ids(items), ...change })); };
@@ -57,6 +59,7 @@ export function createChanges(host, { library, learned, moved, here }) {
   const move = async (items, copy) => {
     const files = own(items);
     if (!files.length) { toast('These are only links. Save them to a folder first.'); return false; }
+    if (!copy && files.some(item => !item.change)) { toast('Some of these files are in a folder in which you can only look. You can copy them.'); return false; }
     const place = placeFields(host, library(), here());
     return form(copy ? 'Copy to a folder' : 'Move to a folder', copy ? `Copy ${filesText(files.length)}` : `Move ${filesText(files.length)}`,
       [place.element, h('p', { class: 'soft small' }, 'Veil never replaces a file. If there is one with the same name, the new one gets a number.')], async () => {
@@ -73,7 +76,7 @@ export function createChanges(host, { library, learned, moved, here }) {
   });
 
   return {
-    mark, move,
+    mark, move, hasPlace,
     save: (/** @type {GalleryItem[]} */ items, /** @type {boolean} */ saved) => host.attempt(async () => {
       await host.api('saved/change', { ids: ids(items), saved });
       toast(saved ? 'Saved.' : 'Removed from saved.');
@@ -114,6 +117,7 @@ export function createChanges(host, { library, learned, moved, here }) {
     },
 
     remove: async (/** @type {GalleryItem[]} */ items) => {
+      if (items.some(item => !item.change)) { toast('Some of these files are in a folder in which you can only look.'); return false; }
       const files = own(items).length;
       const sure = await host.ask(files ? {
         title: `Delete ${filesText(items.length)}?`, confirm: 'Delete',
@@ -138,7 +142,7 @@ export function createChanges(host, { library, learned, moved, here }) {
 
     /** Add pictures and videos from the web. @param {number} album the album that is open */
     addFromWeb: async album => {
-      const folders = library().folders.length > 0;
+      const folders = hasPlace();
       let keep = folders ? 'file' : 'link';
       const field = host.textField({ label: 'Addresses', multiline: true, rows: 4, first: true, inputMode: 'url', placeholder: 'https://…', help: 'One address in each line. It has to lead to the picture or video itself, not to a page around it.' });
       const place = placeFields(host, library(), here());

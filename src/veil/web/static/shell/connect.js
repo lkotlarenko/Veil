@@ -9,7 +9,7 @@ import { choiceField, switchField } from '../kit/form.js';
 import { prefs, setPrefs } from '../kit/prefs.js';
 import { onNews } from '../kit/events.js';
 
-/** @typedef {{ enabled: boolean, can_change: boolean, address: string, port: number, usual_port: number, can_change_port: boolean }} Network */
+/** @typedef {{ enabled: boolean, can_change: boolean, address: string, port: number, usual_port: number, can_change_port: boolean, for_owner?: boolean }} Network ``for_owner`` means that somebody else decides. */
 /** @typedef {'iphone' | 'android' | 'windows' | 'mac' | 'other'} Device */
 
 /** @param {string} agent of a browser */
@@ -35,7 +35,7 @@ function thisDevice() {
 export function networkSwitch(network, changed) {
   const { input, element } = switchField({
     label: 'Allow devices on my Wi-Fi',
-    help: network.can_change ? 'Only devices that you connect or that know your password can use Veil.' : 'This was chosen when Veil was started and cannot be changed here.',
+    help: network.can_change ? 'Only devices that somebody connects or that know a password can use Veil.' : network.for_owner ? 'The owner of this Veil decides about this.' : 'This was chosen when Veil was started and cannot be changed here.',
     checked: network.enabled, disabled: !network.can_change,
     onChange: async enabled => {
       input.disabled = true;
@@ -49,7 +49,7 @@ export function networkSwitch(network, changed) {
 }
 
 /** @param {{ size: number, path: string }} qr */
-function qrPicture(qr) {
+export function qrPicture(qr) {
   const picture = svg('svg', { viewBox: `0 0 ${qr.size} ${qr.size}`, class: 'qr', role: 'img', 'aria-label': 'QR code to connect a device', 'shape-rendering': 'crispEdges' });
   picture.append(svg('path', { d: qr.path }));
   return picture;

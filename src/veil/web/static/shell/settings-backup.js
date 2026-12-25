@@ -12,7 +12,7 @@ import { attempt, section } from './settings-parts.js';
 import { restart } from './upkeep.js';
 
 /** @typedef {{ often: string, at: string, service: string, files: string[], encrypted: boolean, keep: number, has_passphrase: boolean }} Plan */
-/** @typedef {{ version: string, created: number, encrypted: boolean, size: number, media: number, brought: string[], secrets: boolean }} About */
+/** @typedef {{ version: string, created: number, encrypted: boolean, size: number, media: number, brought: string[], secrets: boolean, people: number }} About ``people`` is how many others are in it. */
 /** @typedef {{ plan: Plan, choices: { often: string[], keep: number[] }, last: number, next: number, problem: string, failures: number, restore: { state: string, about: About, at: number, size: number } }} State */
 /** @typedef {{ id: string, addon: string, label: string, large: boolean, count: number, size: number }} Files */
 /** @typedef {{ database: number, files: Files[] }} Contents */
@@ -46,10 +46,10 @@ function passphraseField(saved = '') {
     read: () => { if (one.input.value !== two.input.value) { two.input.focus(); throw new Error('The two passphrases are not the same.'); } return one.input.value; } };
 }
 
-const LEFT_OUT = 'Never part of a backup: the pictures and videos in your folders, files in Drop, temporary files, addons by other people, and the password and certificates of this computer.';
+const LEFT_OUT = 'Never part of a backup: the pictures and videos in your folders, files in Drop, temporary files, addons by other people, passwords for Veil itself, and the certificates of this computer.';
 
-/** @param {Contents} contents */
-function makeSection(contents) {
+/** @param {Contents} contents @param {AddonList} list */
+function makeSection(contents, { person: { owner }, household }) {
   let encrypted = true;
   const phrase = passphraseField();
   const size = h('p', { class: 'small' });
@@ -77,7 +77,8 @@ function makeSection(contents) {
       about, files.element, size, phrase.element, h('div', {}, button({ label: 'Make a backup', icon: 'archive', kind: 'primary', onClick: () => { void attempt(make); } })), h('p', { class: 'soft small' }, LEFT_OUT));
   };
   form();
-  return section('Make a backup', 'archive', h('p', { class: 'soft' }, 'One file with everything that belongs to Veil. Keep it on another drive, and use it if this computer breaks or you get a new one.'), area);
+  return section('Make a backup', 'archive', h('p', { class: 'soft' }, owner ? 'One file with everything that belongs to Veil. Keep it on another drive, and use it if this computer breaks or you get a new one.' : 'One file with everything that you have in Veil, and nothing of anybody else. Keep it on another drive or device.'),
+    owner && household && h('p', { class: 'row' }, icon('users'), h('span', { class: 'grow' }, 'It holds the things of everybody in your household. If it is not encrypted, whoever has the file can read all of them.')), area);
 }
 
 /** @param {State} state @param {Contents} contents @param {Service[]} services @param {(state: State) => void} saved */
@@ -188,23 +189,25 @@ function restoreSection(services, ready) {
     h('div', { class: 'row' }, button({ label: 'Choose a file…', icon: 'folder-open', onClick: () => input.click() }), services.map(service => button({ label: `Look at ${service.name}`, icon: 'cloud', disabled: !service.ready, onClick: () => { void look(service); } }))), input, list);
 }
 
-/** What happened with the last restore, and what the owner can do now. @param {State} state @param {() => void} reload */
-function restoreNotice({ restore }, reload) {
+/** What happened with the last restore, and what to do now. @param {State} state @param {() => void} reload @param {boolean} owner */
+function restoreNotice({ restore }, reload, owner) {
   const { state, about, at, size } = restore;
   if (!state) return null;
   const dismiss = () => attempt(async () => { await api('/api/backup/dismiss', {}); reload(); });
   if (state === 'ready') {
     return section('This backup is ready to be restored', 'circle-check',
       h('p', {}, `It is from ${moment(about.created)} and was made by Veil ${about.version}. ${about.encrypted ? '' : 'It has no passwords and keys, so you enter those of your services and sources again. '}`),
-      h('p', { class: 'soft' }, 'Veil restarts and then shows everything as it was at that time. If that does not work, it goes back by itself. The password of this computer stays the same. What you changed since the backup is not in it.'),
-      h('div', { class: 'row' }, button({ label: 'Restore and restart', kind: 'primary', first: true, onClick: () => { void attempt(() => restart('/api/backup/apply')); } }), button({ label: 'Cancel', onClick: () => { void dismiss(); } })));
+      h('p', { class: 'soft' }, owner ? 'Veil restarts and then shows everything as it was at that time. If that does not work, it goes back by itself. The password of this computer stays the same. What you changed since the backup is not in it.'
+        : 'Your things are then as they were at that time. If that does not work, Veil goes back by itself. Your password stays the same, and nothing changes for anybody else. What you changed since the backup is not in it.'),
+      owner && about.people > 0 && h('p', {}, `It also has the things of ${about.people} ${about.people === 1 ? 'other person' : 'other people'} in your household. People who are new on this computer need a code from you before they can log in.`),
+      h('div', { class: 'row' }, button({ label: owner ? 'Restore and restart' : 'Restore', kind: 'primary', first: true, onClick: () => { void attempt(() => restart('/api/backup/apply')); } }), button({ label: 'Cancel', onClick: () => { void dismiss(); } })));
   }
   if (state === 'done') {
     return section('The backup was restored', 'circle-check',
       h('p', {}, `Veil now has the data from ${moment(about.created)}. ${about.encrypted ? '' : 'Enter the passwords and keys of your services and sources again.'}`),
       h('p', { class: 'soft' }, `The data from before is kept until ${moment(at + 14 * 86400)}${size ? ` and takes up ${sizeText(size)}` : ''}.`),
       h('div', { class: 'row' },
-        button({ label: 'Go back to the data from before', icon: 'undo-2', onClick: () => { void attempt(async () => { if (await ask({ title: 'Go back?', text: 'Veil restarts with the data from before the restore. What you changed since then is lost.', confirm: 'Go back' })) await restart('/api/backup/back'); }); } }),
+        button({ label: 'Go back to the data from before', icon: 'undo-2', onClick: () => { void attempt(async () => { if (await ask({ title: 'Go back?', text: `${owner ? 'Veil restarts with' : 'You get'} the data from before the restore. What you changed since then is lost.`, confirm: 'Go back' })) await restart('/api/backup/back'); }); } }),
         button({ label: 'Delete the data from before', icon: 'trash', kind: 'quiet', onClick: () => { void attempt(async () => { if (await ask({ title: 'Delete the data from before?', text: 'Then you cannot go back any more.', confirm: 'Delete' })) await dismiss(); }); } })));
   }
   return section(state === 'failed' ? 'The backup was not restored' : 'Everything is as it was before', state === 'failed' ? 'triangle-exclamation-point' : 'circle-check',
@@ -214,7 +217,12 @@ function restoreNotice({ restore }, reload) {
 /** What this page shows of a service. @param {Service} service */
 const place = ({ id, name, ready }) => [id, name, ready];
 
-export function backupPart() {
+/** @typedef {import('./settings-addons.js').AddonList} AddonList */
+/** @param {AddonList} list */
+export function backupPart(list) {
+  const { owner } = list.person;
+  /** Only the owner has services. @returns {Promise<Service[]>} */
+  const loadServices = async () => (owner ? (await api('/api/services')).services : []);
   const element = h('div', { class: 'settings-part' });
   const [notice, make, plan, restore] = [0, 1, 2, 3].map(() => h('div', {}));
   let shown = '';
@@ -228,23 +236,23 @@ export function backupPart() {
     const news = JSON.stringify(state.restore);
     if (news !== shown) {
       shown = news;
-      fill(notice, restoreNotice(state, () => { void load(); }));
+      fill(notice, restoreNotice(state, () => { void load(); }, owner));
     }
-    if (!plan.contains(document.activeElement) || !plan.firstChild) fill(plan, planSection(state, contents, services, next => { fill(plan); show(next); }));
+    if (owner && (!plan.contains(document.activeElement) || !plan.firstChild)) fill(plan, planSection(state, contents, services, next => { fill(plan); show(next); }));
   };
   const load = () => attempt(async () => { show(await api('/api/backup')); });
   const ready = async () => { await load(); /** @type {HTMLElement | null} */ (notice.querySelector('button'))?.focus(); };
   const begin = () => attempt(async () => {
-    const [state, found, known] = await Promise.all([api('/api/backup'), api('/api/backup/contents'), api('/api/services')]);
-    [contents, services] = [found, known.services];
-    fill(make, makeSection(contents));
+    const [state, found, known] = await Promise.all([api('/api/backup'), api('/api/backup/contents'), loadServices()]);
+    [contents, services] = [found, known];
+    fill(make, makeSection(contents, list));
     fill(restore, restoreSection(services, ready));
     fill(plan);
     show(state);
   });
   /** Another service, but a form that somebody fills in stays. */
   const again = () => attempt(async () => {
-    const known = (await api('/api/services')).services;
+    const known = await loadServices();
     if (JSON.stringify(known.map(place)) === JSON.stringify(services.map(place))) return;
     services = known;
     fill(restore, restoreSection(services, ready));

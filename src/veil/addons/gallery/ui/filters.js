@@ -49,7 +49,7 @@ export function createFilters(host, { library, changed, byFolder, tools }) {
   /** @type {Choice} */
   const choice = { ...NOTHING };
   try { // Only the order and the type are kept for the next visit.
-    const { kind, sort } = JSON.parse(localStorage.getItem(KEY) || '{}');
+    const { kind, sort } = JSON.parse(host.memory.getItem(KEY) || '{}');
     choice.kind = KINDS.find(([key]) => key === kind)?.[0] || '';
     choice.sort = SORTS.find(([key]) => key === sort)?.[0] || 'newest';
   } catch { /* Start with the usual order. */ }
@@ -61,7 +61,7 @@ export function createFilters(host, { library, changed, byFolder, tools }) {
   /** @param {Partial<Choice>} change */
   const set = change => {
     Object.assign(choice, change);
-    if (!place) localStorage.setItem(KEY, JSON.stringify({ kind: choice.kind, sort: choice.sort }));
+    if (!place) host.memory.setItem(KEY, JSON.stringify({ kind: choice.kind, sort: choice.sort }));
     changed();
   };
 

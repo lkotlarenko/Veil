@@ -10,7 +10,8 @@ import { textField } from '../kit/form.js';
 import { deviceName, networkSwitch, openCertificateGuide, openConnect } from './connect.js';
 import { attempt, section } from './settings-parts.js';
 
-function devices() {
+/** @param {boolean} owner */
+function devices(owner) {
   const top = h('div', { class: 'stack fill' });
   const list = h('ul', { class: 'list' });
   const loadSessions = async () => {
@@ -25,7 +26,8 @@ function devices() {
       }); } }))));
   };
   /** @param {import('./connect.js').Network} network */
-  const showNetwork = network => fill(top, networkSwitch(network, showNetwork),
+  const showNetwork = network => fill(top, owner && networkSwitch(network, showNetwork),
+    !owner && !network.enabled && h('p', { class: 'soft' }, 'Veil can only be used at the computer where it runs. The owner can allow other devices.'),
     network.enabled && network.address && h('p', { class: 'soft' }, 'Address on your Wi-Fi: ', h('strong', {}, network.address)));
   void attempt(async () => { showNetwork(await api('/api/network')); await loadSessions(); });
   const element = section('Devices', 'smartphone', top,
@@ -79,11 +81,12 @@ function openOwnCertificate() {
   void send('/api/certificate/status');
 }
 
-export function securityPart() {
-  const device = devices();
+/** @param {import('./settings-addons.js').AddonList} list */
+export function securityPart({ person: { owner } }) {
+  const device = devices(owner);
   const element = h('div', { class: 'settings-part' }, device.element, section('Password and certificate', 'key-round', h('div', { class: 'row' },
     button({ label: 'Change password', onClick: () => { openPasswordDialog(); } }),
-    button({ label: 'Own certificate', kind: 'quiet', onClick: openOwnCertificate }),
+    owner && button({ label: 'Own certificate', kind: 'quiet', onClick: openOwnCertificate }),
     button({ label: 'Log out', icon: 'log-out', onClick: () => { void attempt(async () => { await api('/api/logout', {}); location.reload(); }); } }))));
   return { element, stop: device.stop, open: (/** @type {string} */ place) => { if (place === 'connect') device.connect(); } };
 }
