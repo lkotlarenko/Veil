@@ -22,7 +22,7 @@ const RANGES = [['7', t('7 days')], ['30', t('30 days')], ['365', t('A year')]];
 /** @param {string} name such as 2026-03-09 or 2026-03 */
 const dateText = name => (name.length > 7 ? new Date(`${name}T12:00`).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' }) : new Date(`${name}-15T12:00`).toLocaleDateString(LOCALE, { month: 'short', year: 'numeric' }));
 /** @param {[string, string][]} rows */
-export const facts = rows => h('dl', { class: 'facts' }, rows.map(([label, value]) => h('div', {}, h('dt', {}, label), h('dd', {}, value))));
+export const facts = rows => h('dl', { class: 'chart-facts' }, rows.map(([label, value]) => h('div', {}, h('dt', {}, label), h('dd', {}, value))));
 
 /** @param {string} label @param {Tool[]} tools @param {(count: number) => string} say */
 function toolBars(label, tools, say) {

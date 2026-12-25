@@ -32,10 +32,10 @@
   .bars-track { height: var(--space-2); overflow: hidden; border-radius: var(--radius-round); background: var(--surface-sunken); }
   .bars-track > span { display: block; width: calc(var(--part) * 100%); height: 100%; border-radius: var(--radius-round); background: var(--accent); }
 
-  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--space-3); width: 100%; margin: 0; }
-  .facts > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; min-width: 0; }
-  .facts dd { margin: 0; overflow-wrap: anywhere; font-size: var(--text-large); font-weight: var(--weight-strong); }
-  .facts dt { color: var(--text-soft); font-size: var(--text-small); }
+  .chart-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--space-3); width: 100%; margin: 0; }
+  .chart-facts > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; min-width: 0; }
+  .chart-facts dd { margin: 0; overflow-wrap: anywhere; font-size: var(--text-large); font-weight: var(--weight-strong); }
+  .chart-facts dt { color: var(--text-soft); font-size: var(--text-small); }
 
   .live-lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-5); width: 100%; }
   .chart.live figcaption { display: grid; }

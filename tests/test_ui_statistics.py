@@ -150,3 +150,13 @@ def test_a_member_has_own_statistics_and_no_server_health(
         page.wait_for_timeout(300)
         expect(page.get_by_text("Server health")).to_have_count(0)
     assert [url for url in asked if "/api/computer" in url] == []
+
+
+def test_the_look_of_the_statistics_stays_with_them(open_page: OpenPage) -> None:
+    look = "() => { const list = document.createElement('dl'); list.className = 'facts'; document.body.append(list); const { gridTemplateColumns, gap } = getComputedStyle(list); list.remove(); return [gridTemplateColumns, gap]; }"
+    page = open_page("#/settings")
+    page.get_by_role("heading", name="Settings", exact=True).wait_for()
+    before = page.evaluate(look)
+    page.evaluate("location.hash = '#/settings/statistics'")
+    page.get_by_text("Count how often I open my tools").wait_for()
+    assert page.evaluate(look) == before, "lists of facts on other pages keep their columns"

@@ -5,7 +5,7 @@
 @layer base {
   *, *::before, *::after { box-sizing: border-box; }
   html { background: var(--surface); scroll-padding: var(--space-6) 0 calc(var(--bar) + var(--space-6)); -webkit-text-size-adjust: 100%; }
-  body { margin: 0; color: var(--text); font: var(--text-body)/1.5 var(--font); -webkit-tap-highlight-color: transparent; }
+  body { overflow-wrap: break-word; margin: 0; color: var(--text); font: var(--text-body)/1.5 var(--font); -webkit-tap-highlight-color: transparent; }
   h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
   h1 { min-height: var(--tap); align-content: center; font-size: var(--text-display); font-weight: var(--weight-strong); letter-spacing: -0.02em; line-height: 1.15; text-wrap: balance; }
   h2 { font-size: var(--text-large); font-weight: var(--weight-strong); line-height: 1.3; }
