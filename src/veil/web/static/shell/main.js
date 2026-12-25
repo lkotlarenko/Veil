@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Starts the page, draws the navigation and shows one addon at a time.
 
-import { setPageActions, startKeyboardAndPointer } from '../input/actions.js';
+import { perform, setPageActions, startKeyboardAndPointer } from '../input/actions.js';
 import { focusFirst } from '../input/focus.js';
 import { gamepadLater, keepTyping, keyboardLater } from '../input/later.js';
 import { startPrompts } from '../input/prompts.js';
@@ -47,6 +47,7 @@ let settling = false;
 /** @type {typeof import('./search.js').openSearch | null} */
 let openSearch = null;
 let searching = false;
+let searchTwice = false;
 /** So many pages stay in memory behind the one that is open, if nothing would be lost without them. */
 const KEPT = 3;
 /** @type {() => void} */
@@ -272,7 +273,7 @@ function search() {
   if (!main.isConnected) return;
   const inside = { list: () => list, go: (/** @type {string} */ path) => { if (location.hash === `#/${path}`) void show(); else location.hash = `#/${path}`; } };
   if (openSearch) { openSearch(inside); return; }
-  if (searching) return;
+  if (searching) { searchTwice = true; return; }
   searching = true;
   const typing = keepTyping(); // Nobody waits for the field before they type.
   void attempt(async () => {
@@ -280,6 +281,9 @@ function search() {
       searching = false;
       const begun = typing.stop();
       openSearch?.(inside, begun);
+      // Pressed twice, the same button means the search of the page.
+      if (openSearch && searchTwice) perform('search');
+      searchTwice = false;
     }
   });
 }

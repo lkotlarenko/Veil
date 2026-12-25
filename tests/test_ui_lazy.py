@@ -116,3 +116,14 @@ def test_nothing_is_lost_that_somebody_types_while_the_search_is_loading(open_pa
     expect(page.get_by_role("searchbox", name="Search in Veil")).to_have_value("rule of")
     page.keyboard.press("Enter")
     expect(page.get_by_role("heading", name="Rule of three")).to_be_visible()
+
+
+def test_the_search_button_can_be_pressed_twice_while_the_search_is_loading(open_page: OpenPage) -> None:
+    page = open_page("#/notes")
+    own = page.locator("main [data-search]")
+    expect(own).to_be_visible()
+    page.route("**/shell/search.js", lambda route: (page.wait_for_timeout(400), route.continue_()))
+    page.keyboard.press("Control+k")
+    page.keyboard.press("Control+k")
+    expect(own).to_be_focused()
+    expect(page.get_by_role("dialog")).to_have_count(0)
