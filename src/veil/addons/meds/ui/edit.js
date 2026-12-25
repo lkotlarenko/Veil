@@ -96,7 +96,7 @@ export function createEdit(host, leave) {
     // --- The supply ---
     const stock = count({ label: 'How many you have', value: medicine?.stock ?? 0, max: 1000000, step: 1 });
     const low = count({ label: 'Tell me when so many are left', value: medicine?.low || 7, max: 1000000, step: 1 });
-    const supply = h('div', { class: 'md-pair' }, stock.element, low.element);
+    const supply = h('div', { class: 'md-pair even' }, stock.element, low.element);
     const counts = host.switchField({ label: 'Count what is left', help: 'Every dose that you tick is taken off.', checked: medicine ? medicine.stock !== null : false, onChange: on => { supply.hidden = !on; } });
     supply.hidden = !counts.input.checked;
 

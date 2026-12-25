@@ -235,7 +235,7 @@ class Pad:
         }"""
         # Somebody who does not see the button yet waits for it.
         wait_for(lambda: self.page.evaluate(find, name) != "WAIT", 15)
-        for _ in range(40):
+        for _ in range(80):  # The list of all addons is long.
             way = self.page.evaluate(find, name)
             if not way:
                 return
@@ -265,7 +265,7 @@ class Pad:
           if (target === document.activeElement) return '';
           return Math.abs(y - ay) > 10 ? (y > ay ? 'DOWN' : 'UP') : (x > ax ? 'RIGHT' : 'LEFT');
         }"""
-        for _ in range(40):
+        for _ in range(80):  # The list of all addons is long.
             way = self.page.evaluate(find, name)
             if not way:
                 self.press("A")
@@ -305,7 +305,7 @@ CHECK_COLOURS_AND_SIZES = """() => {
     const box = ((element.matches('[role=switch]') && element.closest('label')) || element.closest('.switch') || element).getBoundingClientRect();
     if (box.height < 43.5 || (box.width < 43.5 && !element.matches('.key'))) problems.push(`small target ${Math.round(box.width)}x${Math.round(box.height)}: ${element.getAttribute('aria-label') || element.textContent}`);
   }
-  for (const element of scope.querySelectorAll('button, .nav-item, .addon-card')) if (visible(element) && element.scrollWidth > element.clientWidth + 1) problems.push(`text wider than its place: ${element.textContent}`);
+  for (const element of scope.querySelectorAll('button, .nav-item, .addon-card, h1, h2, h3, p, label')) if (visible(element) && element.clientWidth && getComputedStyle(element).textOverflow !== 'ellipsis' && element.scrollWidth > element.clientWidth + 1) problems.push(`text wider than its place: ${element.textContent}`);
   // Phones zoom out if a page is too wide, and then say that everything fits.
   const room = Math.min(innerWidth, screen.width);
   if (document.documentElement.scrollWidth > room + 1) problems.push(`wider than the screen by ${document.documentElement.scrollWidth - room}`);

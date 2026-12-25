@@ -154,14 +154,14 @@ export function programsSection() {
     program.state === 'own' && button({ label: `Remove ${program.name}`, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => { void remove(program); } })];
   /** @param {Program} part */
   const partRow = part => h('li', { data: { program: part.id } }, h('div', { class: 'row row-apart' },
-    h('p', { class: 'grow' }, part.name, h('span', { class: 'soft small' }, ` · ${sizeText(part.size)}${part.state === 'missing' ? '' : ` · ${STATES[part.state]}`}${part.outdated ? ' · A newer version is ready' : ''}`)), actions(part, [])));
+    h('p', { class: 'grow roomy' }, part.name, h('span', { class: 'soft small' }, ` · ${sizeText(part.size)}${part.state === 'missing' ? '' : ` · ${STATES[part.state]}`}${part.outdated ? ' · A newer version is ready' : ''}`)), actions(part, [])));
   /** @param {Program} program @param {Program[]} parts */
   const row = (program, parts) => {
     const there = parts.filter(part => part.state !== 'missing');
     const more = parts.length > 0 && program.state !== 'missing' && h('details', { open: open.has(program.id), on: { toggle: () => { if (/** @type {HTMLDetailsElement} */ (more).open) open.add(program.id); else open.delete(program.id); } } },
       h('summary', {}, `${program.parts_name} (${there.length ? listed(there.map(part => part.name)) : 'none yet'})`), h('ul', { class: 'list' }, [...there, ...parts.filter(part => !there.includes(part))].map(partRow)));
     return h('li', { data: { program: program.id } }, h('div', { class: 'grow stack stack-tight fill' }, h('div', { class: 'row row-apart' },
-      h('div', { class: 'grow' }, h('p', {}, h('strong', {}, program.name), program.version && ` ${program.version}`), h('p', { class: 'soft small' }, program.purpose, ' ', facts(program)),
+      h('div', { class: 'grow roomy' }, h('p', {}, h('strong', {}, program.name), program.version && ` ${program.version}`), h('p', { class: 'soft small' }, program.purpose, ' ', facts(program)),
         h('p', { class: 'small' }, STATES[program.state], program.outdated && ` · Version ${program.newest} is ready`, program.needed_by.length > 0 && ` · Used by ${program.needed_by.join(', ')}`),
         program.state === 'missing' && !program.offered && h('p', { class: 'small' }, program.unavailable)), actions(program, parts)), versions(program), more));
   };

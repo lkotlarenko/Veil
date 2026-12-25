@@ -104,8 +104,9 @@
 
   /* Choosing a day or a time. */
   .when-field { justify-content: flex-start; width: 100%; max-width: 22rem; text-align: start; }
-  .when-month { text-align: center; }
-  .when-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1) 0; justify-items: stretch; width: max(100%, 7 * var(--tap)); max-width: none; margin-inline: min(0px, (100% - 7 * var(--tap)) / 2); text-align: center; }
+  .when-turn { flex-wrap: nowrap; }
+  .when-month { min-width: 0; text-align: center; font-size: min(var(--text-large), 5vw); }
+  .when-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1) 0; justify-items: stretch; width: max(100%, 7 * var(--tap-least)); max-width: none; margin-inline: min(0px, (100% - 7 * var(--tap-least)) / 2); text-align: center; }
   .when-hours { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-1) 0; }
   .when-day { display: grid; place-items: center; min-width: 0; min-height: var(--tap); padding: 0; border: var(--hairline) solid transparent; border-radius: var(--radius-1); background: transparent; color: var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
   @media (max-width: 26rem) { .when-hours { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

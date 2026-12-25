@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "Elly (lkotlarenko)",
   "license": "AGPL-3.0-or-later",
-  "description": "Your appointments, calendars from elsewhere, and dates of your other tools in one place.",
+  "description": "Your events, calendars from elsewhere, and dates of your other tools in one place.",
   "category": "life",
   "icon": "calendar-days",
   "entry_frontend": "ui/index.js",

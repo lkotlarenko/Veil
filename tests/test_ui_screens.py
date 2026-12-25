@@ -68,6 +68,8 @@ SCREENS = [
     "gallery", "gallery/albums", "gallery/saved", "gallery/folders", "gallery/folder/2", "gallery/all/2", "booru", "drop", "text",
     "folio", "folio/discover", "folio/history", "folio/marks", "cards", "cards/browse", "cards/stats", "cards/add", "cards/study/1",
     "kana", "kana/chart", "kana/words", "kana/learn/h-a", "kana/practise/read", "math", "math/calculator", "math/three", "math/percent", "math/statistics", "math/units",
+    "meds", "meds/medicines", "meds/medicine/1", "meds/edit/new", "meds/edit/1", "meds/history", "calendar", "calendar/week", "calendar/day", "calendar/agenda", "calendar/calendars",
+    "calendar/new", "calendar/event/1", "guide", "guide/start", "guide/phone", "guide/together", "guide/gamepad", "guide/keyboard", "guide/privacy",
     "notes", "scan", "scan/document/1", "pdf", "fetch", "compressor", "converter", "editor", "downloader", "x-hello", "nowhere",
 ]  # fmt: skip
 DESKTOP, FULL, WINDOW = [{"viewport": {"width": w, "height": h}} for w, h in ((1366, 768), (1920, 1080), (1024, 768))]  # fmt: skip
@@ -101,6 +103,23 @@ def scan(veil: Application, browser: Browser) -> None:
             addon.texts.keep(sent.json["page"]["id"], number, ["tesseract-deu"], PageText(9, 9, [], text))
 
 
+def plan(browser: Browser) -> None:
+    """A medicine and an event with long names, and the dates of all tools in the calendar."""
+    times = [{"at": "00:05", "amount": 1.5}, {"at": "23:55", "amount": 2}]
+    medicine = {"name": "Acetylsalicylsäurezubereitung", "strength": 0.125, "unit": "mg", "form": "tablet", "colour": "teal", "note": "With a glass of water and something to eat", "stock": 12, "low": 10,
+                "remind": True, "plan": {"kind": "times", "times": times, "days": {"kind": "all"}, "from": "2020-01-01", "until": ""}}  # fmt: skip
+    assert browser.post("/api/addons/meds/save", medicine).status == 200
+    needed = {"kind": "needed", "amount": 1, "gap": 6, "most": 3}
+    assert browser.post("/api/addons/meds/save", {**medicine, "name": "Nose spray", "form": "other", "plan": needed}).status == 200  # fmt: skip
+    base = "/api/addons/calendar"
+    state = browser.get(f"{base}/state").json
+    for overlay in state["overlays"]:
+        browser.post(f"{base}/overlay", {"source": overlay["source"], "feed": overlay["feed"], "colour": "orange"})  # fmt: skip
+    event = {"calendar": state["calendars"][0]["id"], "title": "Jahreshauptversammlungsvorbereitung", "place": "Donaudampfschifffahrtsgesellschaft", "note": "https://example.org/a/very/long/address/without/any/space",
+             "all_day": False, "start": f"{state['today']}T10:00", "finish": f"{state['today']}T10:45", "reminders": [10, 1440], "rule": {"freq": "daily"}}  # fmt: skip
+    assert browser.post(f"{base}/save", event).status == 200
+
+
 @pytest.fixture
 def lived_in(filled: Application, browser: Browser, web: FakeWeb, folio: Any) -> Application:  # noqa: F811
     """Veil after some weeks of use."""
@@ -111,6 +130,7 @@ def lived_in(filled: Application, browser: Browser, web: FakeWeb, folio: Any) ->
     cards.deck("A deck with a name that is quite a lot longer than usual")
     browser.send("POST", "/api/addons/drop/upload?name=notes.txt", b"text", {"Content-Type": "application/octet-stream"})  # fmt: skip
     scan(filled, browser)
+    plan(browser)
     allow(filled)
     Repository(web).offer(manifest())
     install(filled)

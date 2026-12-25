@@ -46,7 +46,7 @@ export async function askDay({ title, value, today, clear }) {
     return false; // Beyond the month are the buttons.
   });
   const dialog = openDialog({ title, content: [
-    h('div', { class: 'row row-apart' }, button({ label: 'Month before', icon: 'chevron-left', iconOnly: true, kind: 'quiet', onClick: () => turn(-1) }), name, button({ label: 'Next month', icon: 'chevron-right', iconOnly: true, kind: 'quiet', onClick: () => turn(1) })),
+    h('div', { class: 'row row-apart when-turn' }, button({ label: 'Month before', icon: 'chevron-left', iconOnly: true, kind: 'quiet', onClick: () => turn(-1) }), name, button({ label: 'Next month', icon: 'chevron-right', iconOnly: true, kind: 'quiet', onClick: () => turn(1) })),
     grid,
     h('div', { class: 'dialog-actions' }, clear && button({ label: clear, onClick: () => take('') }), button({ label: 'Today', onClick: () => take(today) })),
   ] });

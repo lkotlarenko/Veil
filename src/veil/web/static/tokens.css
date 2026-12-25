@@ -84,6 +84,7 @@
     --hairline: 1px;
     --focus-width: 3px;
     --tap: 2.75rem;
+    --tap-least: 44px; /* Does not grow with the text. For seven days in a row, which otherwise leave a small phone. */
     --icon: 1.25rem;
     --icon-large: 1.75rem;
     --rail: 6.75rem; /* Room for the longest name in a wide font, next to a scrollbar. */
