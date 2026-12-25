@@ -3,9 +3,11 @@
 Every tool works by touch, mouse, keyboard and gamepad. Large tools have a short help of their own. Settings, folders and limits are
 in [CONFIGURATION.md](CONFIGURATION.md), and the installation is explained in the [README](../README.md#install).
 
+Most of this is also inside Veil: open **Guide** for tips about each tool, first steps that you can tick off, ways through several tools, and all keys and buttons as you set them.
+
 ## Find anything
 
-The search on the homepage finds everything in Veil: tools and their parts, settings, notes and shared texts, decks and cards, books, files in Drop and
+The search on the homepage finds everything in Veil: tools and their parts, settings, notes and shared texts, events, medicines, decks and cards, books, files in Drop and
 Fetch, scanned documents, kana, and the files, folders, albums and tags of the Gallery.
 
 - Open it from any page with **/** or **Ctrl+K**, on a Mac with **⌘K**, or with the search button of a gamepad (usually Y).
@@ -119,6 +121,42 @@ Black and white makes the smallest files. The photo stays in Veil with its page,
   exactly the right one.
 - **Unpack archives** also puts the files of a ZIP or TAR file into a folder next to it.
 - Fetch has no logins. It cannot load what a website only gives to its members, and it does not get around any protection.
+
+## Meds: keep track of medicines
+
+Open **Meds** and choose **Add a medicine**. Its name is enough. If you like, add its dose, a colour, instructions such as “with food”, and a photo of the box. Then say when you take it: at fixed times on all or some days,
+every few hours, some days with it and some without, or only when you need it.
+
+- The list for today shows what is planned. Choose **Taken**. If it was at another time, choose **Taken at another time**. **Left out** is for what you skip on purpose, with a reason if you like. **Undo** takes back a mistake,
+  and with **Day before** you can correct an earlier day.
+- For what you take only when needed, you can write down how many hours should lie between two times and how many are the most in a day. Veil then reminds you of your own numbers.
+- **Count what is left** takes off every dose that you tick, and tells you when it is time to refill.
+- The history shows months, streaks and every single dose. What you leave out on purpose does not count as missed.
+- **Save or print** makes a page for your doctor, a table or a JSON file.
+- To be reminded, switch on **Notifications** in the settings. The message has a button that says you took it. Outside of Veil, it never names the medicine.
+
+A new schedule never changes the past. If you stop taking something, choose **Put away**: its history stays. Meds only repeats what you wrote down. It gives no medical advice and does not check
+whether medicines go together. Ask your doctor or pharmacist about that.
+
+## Calendar: plan your days
+
+Open **Calendar** and choose a day, or **New event**. You can look at a month, a week, a day or a list of what comes next. An event can take the whole day, repeat, and remind you up to five times. If you change or delete one that repeats,
+Veil asks whether you mean **Only this one**, **This and all later ones** or **All of them**.
+
+Everything else is under **Calendars**:
+
+- **New calendar** keeps things apart, for example work and family. Each one has a colour, and you can hide it.
+- **Add a file** takes over the events of an `.ics` file, such as one from an e-mail. **Save as file** makes one from a calendar.
+- **Follow an address** shows a calendar that somebody offers on the web, such as holidays or a sports club. Veil only reads it.
+- **Connect an account** is for calendars at a service or on your own server that speaks CalDAV. Changes go both ways. Many services want a password that is only for this, which you make in the security settings of your account there.
+  If the server is in your home, switch on **It is in my home network**. Its address has to begin with `https://`, and this computer has to trust its certificate.
+- Choose how often Veil updates a calendar from elsewhere, or **Update now** when you want.
+- Switch on the dates of your other tools: doses and refills, days and tasks in notes, cards that are due, and automatic backups. Click one to open its place.
+
+If the same event was changed in Veil and at the server, you find both versions and can delete one of them. Notifications outside of Veil only say that something is coming up, until you switch on **Show titles outside of Veil** in the settings of
+Calendar.
+
+A day in a note appears in the calendar if it is written like 2026-03-31 or 2026-03-31 14:30. The button for a day above the text writes it for you.
 
 ## Text: clean a text
 

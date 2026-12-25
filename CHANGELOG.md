@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.5.0 — Day by day
+
+### Added
+- **Meds**, a calm logbook for medicines and supplements. Plan fixed times, every few hours, some days of the week, days with a pause, or only when needed. Tick what you took, say
+  that it was later, or leave it out on purpose. See how well you kept your schedule, count what is left, and print a summary for your doctor or save it as a table. Reminders come at the time of a dose,
+  with a button that says you took it.
+- **Calendar** with a month, a week, a day and a list. Colours, reminders, and events that repeat in every way people use: change one of them, this and all later ones, or all. Move and copy
+  events with `.ics` files, follow the address of a calendar, or connect an account with **CalDAV**, for example a Nextcloud, also one at home.
+- **Dates of your tools in the calendar**, if you want them: doses and refills from **Meds**, days and tasks in **Notes**, cards that are due, and the next automatic backups. A click opens the place they come from.
+- **Guide:** what each of your tools does and how to begin, first steps to tick off, ways through several tools at once, all keys and buttons as you set them on your gamepad, and how Veil keeps your things
+  private. Tools by other people are explained there, too.
+- The search and the homepage know all three: the next event, the medicines of today, and every step of the Guide.
+- The demo on the website has **Meds**, **Calendar** and **Guide**.
+
+### Better
+- Notes have a button that writes a day into the text, such as 2026-03-31 or 2026-03-31 14:30. Calendar can show it.
+- The homepage has a new group, **Everyday life**.
+
+### For people who write addons
+- SDK 1.5 adds `tips`, short texts that the Guide shows next to your addon, the category `life`, and the kind of files `calendar`. Everything from before works the same way.
+
+### Good to know
+- Meds repeats what you wrote down. It gives no medical advice and does not check whether medicines go together. What you leave out on purpose neither helps nor hurts your numbers.
+- “Every 8 hours” follows the clock on the wall, so it moves by an hour when the clocks change.
+- Notifications outside of Veil never name a medicine. The titles of events are only shown there after you switch that on.
+- Veil only talks to calendars over an encrypted connection. One at home needs your permission, and a certificate that this computer trusts.
+- If an event was changed in Veil and at the server at the same time, both versions stay, next to each other.
+- Calendars elsewhere are only updated by themselves if you choose how often.
+- Days in notes are found when they are written like 2026-03-31.
+- What you tick off in the Guide belongs to the browser that you use.
+
 ## 1.4.0 — Find it, see it, hear it
 
 ### Added

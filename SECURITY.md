@@ -196,6 +196,14 @@ flowchart TB
 | Sounds in Notes that are something else | FFmpeg reads each one and writes a new file under a random name. They are only delivered after login, with a fixed type that a browser never runs |
 | A page that listens secretly | Only Veil's own page may ask for the microphone, and the browser asks you first. Pages of addons by others can never ask |
 | Recognised text that tries to be more than text | On cards, every sign with a meaning is written so that it only shows itself. In a PDF, words are only numbers. Pages never show it as HTML |
+| A calendar file made to do harm | Size, lines, parts, depth and events have limits while it is read. Rules that repeat for ever are never worked out as a whole: a month costs the same for every rule, and the search for the ends of rules stops after a fixed effort. Nothing in a file can name another file or address that Veil opens |
+| A calendar server that attacks Veil | Its XML may not define anything, so it cannot grow without end or read files. Answers have a limit of 20 MB after unpacking and a limit of time. Veil only uses addresses below the calendar that you connected, and only events that it asked for |
+| A calendar server that points Veil at your computer or your network | Each address is checked again, also after each redirect. Your computer, Veil itself, link-local addresses and those where clouds keep secrets are always refused. The home network needs your permission, and only for the one address that you typed in. A redirect never leads into it |
+| A calendar server that wants your password for somebody else | The password goes only to the server that you typed in, and to names next to it, such as `p12-caldav.example.org` for `caldav.example.org`. Everything is encrypted, without an exception. Changes never follow a redirect |
+| Titles and texts of events that are code | Pages show them as text only, and addresses in them are not opened by themselves |
+| An update that overwrites your change | Each event is only changed if the server still has the version that Veil knows. Otherwise both stay |
+| Somebody who reads your medicines or dates on a locked screen | Notifications outside of Veil say that it is time for something, but not what. Titles of events can be switched on |
+| A photo of a medicine that is something else | A separate process opens it and writes a new, small picture without details |
 | Files that only look like videos | FFmpeg may only read listed video and sound formats from the disk. Playlists and lists that would make it open other files or addresses are refused. Names never become options. It runs as a separate program with a time limit |
 | Secrets in logs | Passwords, keys and tokens are removed from log lines and error messages |
 

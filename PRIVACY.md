@@ -41,6 +41,10 @@ from it. The owner password is only used by your own copy of Veil.
 - **Cards** keeps your decks, your answers with their time, and pictures and sounds of cards on this computer. The
   import never loads anything from the internet: pictures that a package only links to are left out. An export
   contains what you learned only if you switch that on.
+- **Meds** keeps your medicines, their schedules, what you took and when, your reasons and a small photo of each box in the database and the data folder of this computer. The place, the time and the camera are removed from photos. Nothing of it goes
+  to a doctor, a company or a register. What you print or save as a file is up to you. A notification outside of Veil never names a medicine. A backup contains all of this, so choose one with encryption.
+- **Calendar** keeps your events in the database, also copies of those from calendars elsewhere. The address and the password of a connection are encrypted, and are never sent back to a browser. A notification outside of Veil only names an event if you switch that
+  on. Dates of your other tools are read when you look at them and are not copied.
 - **Kana** keeps how well you know each character and which ones you mix up. It only speaks with voices that are on your
   device, never with those that send the text to a company.
 - **Math** keeps your last 100 calculations, results that you gave a name, and how you arranged the tools. You can clear them.
@@ -68,7 +72,7 @@ from it. The owner password is only used by your own copy of Veil.
 ## What stays in your browser
 
 Theme, size of text, contrast, motion, blur, volume, the buttons of your gamepad, the look of subtitles and similar choices for this device, and which sources you used
-last. Clear the site's data to remove them. The Editor remembers your open pictures, videos and edits
+last. Clear the site's data to remove them. The steps that you ticked off in the Guide are kept there, too. The Editor remembers your open pictures, videos and edits
 until you close the tab, so that loading the page again loses nothing.
 
 What you write, paste or open in **Text** is only in the memory of the open page. It is never sent anywhere, stored or
@@ -116,6 +120,10 @@ whoever runs the service could read them. It does not learn their names: a file 
 database on your computer. The service also sees your IP address, when files come and go, and how large they are. A copy stays on
 your computer for an hour after a file was sent, and for a day after another tool needed it. When you delete a file in Drop, Veil deletes it at the service, too.
 Without a connection, this happens as soon as there is one. When you remove a service from Veil, what is stored there stays.
+
+Calendar contacts a server only if you connect an account or follow an address, and then when you choose **Update now**, after a change of yours, or as often as you chose. The server sees your IP address, the name “Veil”, the name of your
+account, and the events that you add or change in its calendars. It never learns about your other calendars or the dates of your other tools. Your password only goes to the server that you typed in,
+and to others of the same service. Pictures, links and attachments in events are never loaded.
 
 If you switch on automatic backups, the service that you choose gets a backup each time. With encryption, whoever runs it sees only the name of the file, its size,
 the version of Veil and the time. Without encryption, they can read everything in it, such as your notes, but no passwords or keys. Nothing is sent as long

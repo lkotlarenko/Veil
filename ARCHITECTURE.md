@@ -70,7 +70,8 @@ removed, and the rest still works.
 | `security/requests.py`, `security/auth.py` | Allowed `Host` and `Origin`, password, sessions |
 | `security/pairing.py`, `web/qr.py` | One-time codes for other devices, QR codes |
 | `security/outbound.py` | The only way to the internet |
-| `security/service_client.py` | The way to a storage service, which may be in the home network |
+| `security/service_client.py` | The way to a storage service or a calendar server, which may be in the home network |
+| `core/calendar_feeds.py` | Dates of addons that a calendar can show, without either knowing the other |
 | `core/services/` | Storage services: S3, WebDAV and the folder that a part of Veil has there |
 | `security/proxy.py` | The way to the internet for programs that Veil starts |
 | `core/media/` | FFmpeg, writing pictures, and jobs that make new files |
@@ -344,6 +345,17 @@ are fixed, and texts travel next to them.
 
 A hidden page usually ends its connection for live events. With messages of the browser on, exactly one hidden page of a browser stays connected. The service worker `shell/alerts-worker.js` exists only then. It opens Veil after
 a press and does nothing else: no cache and no requests.
+
+## Dates for the calendar
+
+`core/calendar_feeds.py` is the only thing that Calendar and the other addons share. Neither imports the other.
+
+- An addon lists `calendar_feeds = (Feed(id, label, help),)` and answers `dated_items(feed, first, last)` with `DatedItem`s: a title, a day, a time if there is one, and a path inside of the addon. It has to be quick.
+- An addon with the permission `calendar_feeds` reads them through `context.calendar_feeds`. Only Calendar has it. Addons by others can neither ask for it nor offer dates.
+- Veil itself offers one feed, the next automatic backups.
+
+Nothing is stored or worked out in advance. The dates come from the addon at the moment when somebody looks, for 400 days and 2,000 dates at most. As with the search, a path cannot lead out of the addon it comes from, and an addon that
+fails is only marked. Everything is asked through the context of an addon, so nothing here assumes that there is only one person.
 
 ## Backup and restore
 
@@ -678,6 +690,56 @@ without capitals and accents is there for the search. The PDF with invisible wor
 
 `host.shareFile` offers what can be done with a file that a page made. It uses the same upload as every other file.
 
+## Meds
+
+| Part | Task |
+|---|---|
+| `plans.py` | When something is to be taken. Knows neither storage nor the present time |
+| `cabinet.py` | Medicines and their schedules, now and before |
+| `log.py`, `numbers.py` | What was taken, and how well a schedule was kept |
+| `exporting.py`, `photos.py` | Table and JSON, photos of boxes |
+
+A dose that is planned is not stored. It is worked out from the schedule, and only gets an entry when somebody ticks it. A schedule is never changed: the old one ends and a new one begins, so the past stays as it was. All times are
+those of the clock on the wall.
+
+There is one reminder for all of Meds, the one for the next moment. It counts what is still open only when it is due. If no dose is planned or nobody wants to be reminded, nothing waits.
+
+| Limit | Value |
+|---|---|
+| Medicines | 200, each with up to 500 schedules and 24 times a day |
+| Entries | 500,000 |
+
+## Calendar
+
+| Part | Task |
+|---|---|
+| `ics.py`, `events.py` | Calendar files as a tree, and what an event is |
+| `rules.py`, `zones.py` | How something repeats, and time zones |
+| `book.py` | Calendars and events, and what a change of one repeat means |
+| `remote.py`, `dav.py`, `sync.py` | Asking servers, CalDAV, and changes in both directions |
+| `timer.py` | Waits for the next update, if somebody wants updates |
+
+**Repeats.** `rules.between` jumps to the first period that matters, so a month costs the same for a rule that began in 1950. A rule with a number of repeats gets its last day once, when it is saved. A repeat that differs from the others is an
+event of its own with the time that it replaces.
+
+**Files.** What Veil does not understand in an event stays with it and is written again, so a program that knows more loses nothing.
+
+**Servers.** Changes go first, then Veil fetches what is new. Each change names the version that Veil knows (`If-Match`). If the server has another one by then, its version stays and the one from here is added next to it. Every request, also after a redirect,
+goes through `security/service_client.py`, and is always encrypted. The address and the password lie in `security/secrets.py`, because the address alone often opens a calendar. A failed update is tried again after 15 minutes or later,
+and never after a wrong password.
+
+| Limit | Value |
+|---|---|
+| Calendars | 100 with up to 30,000 events each, 5 reminders for an event, 20 connections |
+| A file or an answer of a server | 20 MB |
+| Shown at once | 5,000 events within 400 days |
+| Updates | Every 15 minutes at most. Off at first. The thread for them only exists while a calendar is updated by itself |
+
+## Guide
+
+Guide has no program on the server. Its page reads the list of addons with their `description`, `shortcuts` and `tips`, so it explains every tool that is there, also those by others, and knows none of them by name. Only the ways through several
+tools name addons. If one is missing or off, the page says so. The pictures of keys and buttons in `components/controls.js` are the same as in the settings.
+
 ## Text
 
 The server only opens and saves files, and `memory.py` keeps the pinned tools and the recipes. Everything else is JavaScript in `ui`, in modules without any
@@ -984,7 +1046,7 @@ the browser. The list of addons names a `demo` there, so the shell shows addons 
 downloads. All addresses in the pages are relative, because the demo lives in a folder.
 
 The demo has its own small version of what the server does for Cards, Kana, Math and themes. A test compares its learning plan with
-`fsrs.py`. `notes.js` does the same for Notes, and `text.js` for the pins and recipes of Text. `scan.js` only keeps photos in the memory of the page. The homepage can be arranged like in the program. The other addons work with files, videos or other servers. The Editor is one of them, because Pillow on the server makes its pictures.
+`fsrs.py`. `notes.js` does the same for Notes, and `text.js` for the pins and recipes of Text. `scan.js` only keeps photos in the memory of the page. `meds.js`, `calendar.js` and `repeats.js` follow their Python files, and tests compare both with the same schedules, rules and changes. Calendars elsewhere are not part of the demo. The homepage can be arranged like in the program. The other addons work with files, videos or other servers. The Editor is one of them, because Pillow on the server makes its pictures.
 
 `.github/workflows/pages.yml` always builds the newest published release, so the website shows what people can download. The addresses and sizes of the
 files are written into the page then. The browser of a visitor asks no other site.

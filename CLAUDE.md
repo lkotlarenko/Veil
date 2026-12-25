@@ -45,7 +45,7 @@ Assume the user is not technical. These laws come first.
    connection pinned to the checked IP, every redirect rechecked, and streamed
    byte limits applied after decompression. Programs that Veil starts only reach the
    internet through `security/proxy.py`, which follows the same rules. One exception, ordered by the owner:
-   a storage service may be in the home network if its owner allows that for this one service. Those requests
+   a storage service or a calendar server may be in the home network if its owner allows that for this one service. Those requests
    go through `security/service_client.py`, which never follows redirects and never reaches this computer,
    link-local addresses or cloud metadata.
 7. Subprocesses go through `core/process.py`: argument lists, never a shell,
