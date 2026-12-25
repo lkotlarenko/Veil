@@ -15,7 +15,7 @@ from pathlib import Path
 from veil.core import settings
 from veil.core.community import tables as community
 from veil.core.database import Database, Migration, fit
-from veil.core.household import people
+from veil.core.household import activity, people
 from veil.core.services import registry as services
 from veil.security import secrets
 
@@ -26,6 +26,7 @@ STEPS: Mapping[str, Sequence[Migration]] = {
     "services": services.MIGRATIONS,
     "community": community.MIGRATIONS,
     "household": people.MIGRATIONS,
+    "activity": activity.MIGRATIONS,
 }
 # What moves, and which rows of it.
 HOSTS: Mapping[str, str] = {

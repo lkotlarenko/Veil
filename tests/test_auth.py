@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from veil.core.errors import Problem
 from veil.security.auth import (
     SETUP_CODE_LIFETIME,
     LoginLimiter,
@@ -61,7 +62,7 @@ def test_without_a_password_nobody_gets_in(tmp_path: Path) -> None:
 
 
 def test_new_passwords_need_eight_characters() -> None:
-    check_new_password("12345678")
+    check_new_password("mi gato!")
     for password in ("1234567", "x" * 5000):
         with pytest.raises(ValueError):
             check_new_password(password)
@@ -92,7 +93,7 @@ def test_one_address_is_slowed_down_but_never_locked_out() -> None:
         clock.now += 1
         allowed += limiter.begin("192.168.1.50") == 0
     assert allowed < 25, "an hour of guessing must give only a few guesses"
-    clock.now += limiter.MAX_ADDRESS_DELAY
+    clock.now += max(limiter.MAX_ADDRESS_DELAY, limiter.MAX_PERSON_DELAY)
     assert limiter.begin("192.168.1.50") == 0
 
 
@@ -209,3 +210,48 @@ def test_nobody_pushes_out_the_sessions_of_somebody_else() -> None:
         sessions.create("a", "", "anna")
     assert len(sessions.all("anna")) == sessions.MAX_SESSIONS
     assert sessions.use(first)[0] is not None
+
+
+def test_a_person_is_protected_against_guesses_from_many_addresses() -> None:
+    """With a new address for each guess, only the limit for the person is left."""
+    clock = Clock()
+    limiter = LoginLimiter(clock)
+    limiter.FREE_IN_TOTAL = 10**9
+    limiter.succeed("192.168.1.10", "anna")
+    allowed = 0
+    for second in range(24 * 3600):
+        clock.now += 1
+        allowed += limiter.begin(f"10.{second >> 16}.{second >> 8 & 255}.{second & 255}", "anna") == 0
+    assert allowed < 120, "a day of guessing must give only a few guesses"
+    assert limiter.begin("192.168.1.10", "anna") == 0, "her own device never waits for the guesses of others"
+    assert limiter.begin("127.0.0.1", "anna") == 0, "this computer"
+    assert limiter.begin("10.9.9.9", "ben") == 0, "other people"
+    wait = limiter.begin("10.9.9.10", "anna")
+    assert 0 < wait <= limiter.MAX_PERSON_DELAY
+    clock.now += wait
+    assert limiter.begin("10.9.9.10", "anna") == 0, "waiting always works"
+
+
+def test_knowing_one_password_does_not_open_the_way_to_others() -> None:
+    limiter = LoginLimiter(Clock())
+    limiter.succeed("192.168.1.10", "ben")
+    allowed = sum(limiter.begin(f"10.0.{n // 250}.{n % 250}", "anna") == 0 for n in range(1000))
+    assert allowed <= limiter.FREE_PER_PERSON
+    assert limiter.begin("192.168.1.10", "anna") > 0
+
+
+@pytest.mark.parametrize(
+    "password",
+    ["12345678", "87654321", "aaaaaaaa", "abcabcabc", "Password1!", "P4ssw0rd!!", "qwertyuiop", "Contraseña2024", "minhasenha123",
+     "Elly1234!", "euteamo123", "11112222", "corinthians", "20240131"],
+)  # fmt: skip
+def test_easy_passwords_are_refused(password: str) -> None:
+    with pytest.raises(Problem, match="easy to guess"):
+        check_new_password(password, ["Elly"])
+
+
+@pytest.mark.parametrize(
+    "password", ["correct horse battery", "tangerina voa alto", "mi gato come lunas", "Xk7#pq2Lw", "夏の夜空を見上げる猫"]
+)  # fmt: skip
+def test_good_passwords_are_accepted(password: str) -> None:
+    check_new_password(password, ["Elly"])

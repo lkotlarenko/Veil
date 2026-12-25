@@ -9,7 +9,7 @@ from typing import Any
 
 from veil.core.errors import Problem
 from veil.core.i18n import languages, t
-from veil.security.auth import check_new_password
+from veil.security.auth import LoginLimiter, check_new_password
 from veil.security.pairing import LIFETIME
 from veil.security.requests import is_loopback
 from veil.web.exchange import Endpoint, Exchange
@@ -47,15 +47,27 @@ def _count_attempt(exchange: Exchange, who: str = "") -> None:
         )  # fmt: skip
 
 
-def _open_session(exchange: Exchange, profile: str, who: str = "") -> dict[str, Any]:
-    """Log this browser in. ``who`` is the name under which its attempt was counted."""
+def _note(exchange: Exchange, profile: str, what: str) -> None:
+    """Write into the list of what happened at the door. Somebody who does not exist counts as the owner."""
+    people = exchange.door.household.people
+    known = profile if any(item.id == profile for item in people.all()) else people.owner.id
+    exchange.door.activity.note(known, what, exchange.address, _device(exchange))
+
+
+def _device(exchange: Exchange) -> str:
+    return re.sub(r"[^\x20-\x7e]", "", exchange.headers.get("user-agent", ""))[:200]
+
+
+def _open_session(exchange: Exchange, profile: str, what: str, who: str = "") -> dict[str, Any]:
+    """Log this browser in. ``who`` is the name under which its attempt was counted, and ``what`` how it got in."""
     app = exchange.door
     space = app.household.enter(profile)
     app.limiter.succeed(exchange.address, who)
     if exchange.session_or_none is not None:
         app.sessions.end(exchange.session_or_none.id)
-    device = re.sub(r"[^\x20-\x7e]", "", exchange.headers.get("user-agent", ""))[:200]
-    exchange.new_cookie, session = app.sessions.create(exchange.address, device, profile)
+    wrong = app.activity.failures_before(profile)
+    _note(exchange, profile, what)
+    exchange.new_cookie, session = app.sessions.create(exchange.address, _device(exchange), profile)
     exchange.session_or_none, exchange.space = session, space
     if not space.is_owner:
         app.events.publish("household", {})  # The owner sees who is logged in.
@@ -64,6 +76,7 @@ def _open_session(exchange: Exchange, profile: str, who: str = "") -> dict[str, 
         "csrf": session.csrf,
         "profile": space.profile.public(),
         "language": space.person.get("language"),
+        "wrong_before": wrong,
     }
 
 
@@ -92,7 +105,7 @@ def post_setup(exchange: Exchange) -> dict[str, Any]:
     if not exchange.door.setup_code.redeem(exchange.text("code", 100)):
         raise Problem("This setup link is too old.", status=401, code="wrong_code")
     exchange.door.owner.set(password)
-    reply = _open_session(exchange, exchange.door.household.people.owner.id)
+    reply = _open_session(exchange, exchange.door.household.people.owner.id, "setup")
     _keep_language(exchange)
     return {**reply, "language": exchange.app.person.get("language")}
 
@@ -108,17 +121,18 @@ def post_password(exchange: Exchange) -> dict[str, Any]:
     """Change the own password. All other devices of this person have to log in again."""
     app, profile = exchange.door, exchange.session.profile
     password, current = exchange.text("password", 5000), exchange.text("current", 5000)
-    check_new_password(password)
+    check_new_password(password, [exchange.app.profile.name])
     who = _counted_as(exchange, profile)
     _count_attempt(exchange, who)
     with app.household.lock:
         if not _fits(exchange, profile, current):
+            _note(exchange, profile, "wrong_password")
             raise Problem("The current password is wrong.", status=403, code="wrong_password")
         if exchange.app.is_owner:
             app.owner.set(password)
         else:
             app.household.people.set_password(profile, password)
-        return _log_in_again(exchange, profile, who)
+        return _log_in_again(exchange, profile, "password", who)
 
 
 def post_reset_link(exchange: Exchange) -> dict[str, Any]:
@@ -137,16 +151,17 @@ def post_reset(exchange: Exchange) -> dict[str, Any]:
     check_new_password(password)
     _count_attempt(exchange)
     if not exchange.door.owner.is_set or not exchange.door.setup_code.redeem(exchange.text("code", 100)):
+        _note(exchange, "", "wrong_code")
         raise Problem("This link is too old. Ask for a new one.", status=401, code="wrong_code")
     exchange.door.owner.set(password)
-    return _log_in_again(exchange, exchange.door.household.people.owner.id)
+    return _log_in_again(exchange, exchange.door.household.people.owner.id, "reset")
 
 
-def _log_in_again(exchange: Exchange, profile: str, who: str = "") -> dict[str, Any]:
+def _log_in_again(exchange: Exchange, profile: str, what: str, who: str = "") -> dict[str, Any]:
     exchange.door.pairing.cancel(profile)
     exchange.door.end_session(None, profile)
     exchange.session_or_none = None
-    return _open_session(exchange, profile, who)
+    return _open_session(exchange, profile, what, who)
 
 
 def _counted_as(exchange: Exchange, profile: str) -> str:
@@ -171,8 +186,9 @@ def post_login(exchange: Exchange) -> dict[str, Any]:
     # Nobody can take the password away between the check and the login.
     with household.lock:
         if not _fits(exchange, profile, exchange.text("password", 5000)):
+            _note(exchange, profile, "wrong_password")
             raise Problem("Wrong password.", status=401, code="wrong_password")
-        return _open_session(exchange, profile, who)
+        return _open_session(exchange, profile, "login", who)
 
 
 def post_join(exchange: Exchange) -> dict[str, Any]:
@@ -184,23 +200,25 @@ def post_join(exchange: Exchange) -> dict[str, Any]:
     _count_attempt(exchange, who)
     with household.lock:
         if not household.people.accept(profile, exchange.text("code", 100), password):
+            _note(exchange, profile, "wrong_code")
             raise Problem("This code is wrong or too old. Ask the owner of this Veil for a new one.", status=401, code="wrong_code")  # fmt: skip
-        reply = _log_in_again(exchange, profile, who)
+        reply = _log_in_again(exchange, profile, "joined", who)
         _keep_language(exchange)
         return {**reply, "language": exchange.app.person.get("language")}
 
 
 def post_pair(exchange: Exchange) -> dict[str, Any]:
     """Log in with the QR code or the short code of a pairing. It belongs to the profile that asked for it."""
-    _count_attempt(exchange, "pair")
+    _count_attempt(exchange, LoginLimiter.CODES)
     household = exchange.door.household
     with household.lock:
         profile = (
             exchange.door.pairing.redeem(exchange.text("code", 100)) if exchange.door.owner.is_set else None
         )
         if profile is None:
+            _note(exchange, "", "wrong_code")
             raise Problem("This code is wrong or too old. Ask for a new one.", status=401, code="wrong_code")
-        reply = _open_session(exchange, profile, "pair")
+        reply = _open_session(exchange, profile, "code", LoginLimiter.CODES)
     exchange.app.events.publish("paired", {"device": exchange.session.device})
     return reply
 
@@ -240,6 +258,7 @@ def post_logout(exchange: Exchange) -> dict[str, Any]:
 
 
 def post_logout_all(exchange: Exchange) -> dict[str, Any]:
+    _note(exchange, exchange.session.profile, "logout_all")
     exchange.door.end_session(None, exchange.session.profile)
     exchange.forget_cookie = True
     return {}
@@ -255,6 +274,24 @@ def get_sessions(exchange: Exchange) -> dict[str, Any]:
             for item in exchange.door.sessions.all(exchange.session.profile)
         ]
     }  # fmt: skip
+
+
+def get_activity(exchange: Exchange) -> dict[str, Any]:
+    """What happened at the door of this person. The owner also sees who tried to get in as somebody else."""
+    door, own = exchange.door, exchange.session.profile
+    items = door.activity.of(own)
+    names = {profile.id: profile.name for profile in door.household.people.all()}
+    others = [
+        {**item, "profile": names.get(item["profile"], "")}
+        for item in door.activity.failures()
+        if item["profile"] != own
+    ]
+    return {"items": items, "others": others if exchange.app.is_owner else []}  # fmt: skip
+
+
+def post_forget_activity(exchange: Exchange) -> dict[str, Any]:
+    exchange.door.activity.forget(exchange.session.profile)
+    return {}
 
 
 def post_end_session(exchange: Exchange) -> dict[str, Any]:
@@ -280,4 +317,6 @@ ENDPOINTS = (
     Endpoint("POST", "/api/logout-all", post_logout_all),
     Endpoint("GET", "/api/sessions", get_sessions),
     Endpoint("POST", "/api/sessions/end", post_end_session),
+    Endpoint("GET", "/api/activity", get_activity),
+    Endpoint("POST", "/api/activity/forget", post_forget_activity),
 )

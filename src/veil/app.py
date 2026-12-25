@@ -42,6 +42,7 @@ from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.governor import LIMITS, MAX_NAMES, Governor
 from veil.core.governor import USUAL as USUAL_ROOM
+from veil.core.household.activity import Activity
 from veil.core.household.copies import Copies
 from veil.core.household.host import open_host
 from veil.core.i18n import N, said, t
@@ -283,6 +284,7 @@ class Application:
             self.sessions = SessionStore[dict[str, Any]](dict)
             self.pairing = PairingStore()
             self.limiter = LoginLimiter()
+            self.activity = Activity(self.host_database)
             self.outbound = outbound or OutboundClient()
             self.binaries = Binaries(folders.data / "programs", self.outbound, self.jobs, keys=keys)
             self.services = services.Services(

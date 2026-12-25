@@ -14,7 +14,7 @@ import threading
 import time
 import unicodedata
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Generic, TypeVar
@@ -22,6 +22,7 @@ from typing import Any, Generic, TypeVar
 from veil.core.errors import Problem
 from veil.core.i18n import t
 from veil.security.files import private_folder, write_private
+from veil.security.passwords import is_easy
 
 Clock = Callable[[], float]
 T = TypeVar("T")
@@ -104,11 +105,14 @@ class OwnerPassword:
         return fits_password(self._record, password)
 
 
-def check_new_password(password: str) -> None:
+def check_new_password(password: str, names: Iterable[str] = ()) -> None:
+    """``names`` are those of the person, which others would try first."""
     if len(password) < MIN_PASSWORD_LENGTH:
         raise Problem(t("Use at least {least} characters.", least=MIN_PASSWORD_LENGTH))
     if len(_password_bytes(password)) > MAX_PASSWORD_BYTES:
         raise Problem("The password is too long.")
+    if is_easy(password, names):
+        raise Problem("This password is easy to guess. Three or four words after each other are better, and easy to remember.", code="easy_password")  # fmt: skip
 
 
 class SetupCode:
@@ -168,11 +172,12 @@ def _network(address: str) -> str:
 
 
 class LoginLimiter:
-    """Slows down guessing per address and for everyone together.
+    """Slows down guessing for each address, for each person and for everyone together.
 
-    Refused attempts do not count, so waiting always works and nobody can lock
-    the owner out for good. The shared limit does not apply to this computer or
-    to addresses that logged in before.
+    Every wait is twice as long as the one before, up to a limit. Refused attempts do not
+    count, so waiting always works and nobody can lock the owner out for good. The limits of a
+    person and of everyone do not apply to this computer or to addresses from which that
+    person logged in before. So somebody who guesses cannot keep anybody out of their own devices.
 
     ``who`` is the profile whose password is tried. Each one counts on its own, so
     nobody gets more guesses at the password of somebody else by logging in with the
@@ -180,18 +185,22 @@ class LoginLimiter:
     """
 
     FREE_PER_ADDRESS = 5
+    FREE_PER_PERSON = 10
     FREE_IN_TOTAL = 20
     MAX_ADDRESS_DELAY = 300.0
+    MAX_PERSON_DELAY = 900.0
     MAX_SHARED_DELAY = 30.0
     FORGET_AFTER = 1800.0
+    CODES = "pair"  # Whoever has a code instead of a password. It is the id of nobody.
     MAX_ADDRESSES = 1024
 
     def __init__(self, clock: Clock = time.monotonic) -> None:
         self._clock = clock
         self._lock = threading.Lock()
         self._failures: OrderedDict[tuple[str, str], tuple[int, float]] = OrderedDict()
+        self._people: OrderedDict[str, tuple[int, float]] = OrderedDict()
         self._shared = (0, 0.0)
-        self._known: OrderedDict[str, None] = OrderedDict()
+        self._known: OrderedDict[tuple[str, str], None] = OrderedDict()
 
     @staticmethod
     def _delay(count: int, free: int, maximum: float) -> float:
@@ -211,10 +220,18 @@ class LoginLimiter:
             count, last = self._current(self._failures.get((key, who), (0, 0.0)), now)
             wait = last + self._delay(count, self.FREE_PER_ADDRESS, self.MAX_ADDRESS_DELAY) - now
             shared_count, shared_last = self._current(self._shared, now)
-            exempt = key in self._known or key in {"127.0.0.1", "::1"}
+            person_count, person_last = self._current(self._people.get(who, (0, 0.0)), now)
+            exempt = (key, who) in self._known or key in {"127.0.0.1", "::1"}
+            if who == self.CODES:
+                person_count = (
+                    0  # A code ends by itself after a few wrong guesses. Nobody shall wait for the next one.
+                )
             if not exempt:
                 wait = max(
                     wait,
+                    person_last
+                    + self._delay(person_count, self.FREE_PER_PERSON, self.MAX_PERSON_DELAY)
+                    - now,
                     shared_last + self._delay(shared_count, self.FREE_IN_TOTAL, self.MAX_SHARED_DELAY) - now,
                 )
             if wait > 0:
@@ -225,16 +242,23 @@ class LoginLimiter:
                 self._failures.popitem(last=False)
             if not exempt:
                 self._shared = (shared_count + 1, now)
+                self._people[who] = (person_count + 1, now)
+                self._people.move_to_end(who)
+                while len(self._people) > self.MAX_ADDRESSES:
+                    self._people.popitem(last=False)
             return 0.0
 
     def succeed(self, address: str, who: str = "") -> None:
         key = _network(address)
         with self._lock:
             self._failures.pop((key, who), None)
-            if key not in self._known and key not in {"127.0.0.1", "::1"}:
+            if (key, who) not in self._known and key not in {"127.0.0.1", "::1"}:
                 self._shared = (max(0, self._shared[0] - 1), self._shared[1])
-            self._known[key] = None
-            self._known.move_to_end(key)
+                # The right password takes back only its own attempt. The guesses of others still count.
+                count, last = self._people.get(who, (0, 0.0))
+                self._people[who] = (max(0, count - 1), last)
+            self._known[key, who] = None
+            self._known.move_to_end((key, who))
             while len(self._known) > 256:
                 self._known.popitem(last=False)
 

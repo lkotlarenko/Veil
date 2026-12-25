@@ -3,11 +3,12 @@
 // First setup, login, and joining with a code. Nothing else is visible until then.
 
 import { apiWithoutLogin } from '../kit/api.js';
-import { showModal } from '../kit/dialog.js';
+import { showModal, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { textField } from '../kit/form.js';
-import { chosenLanguage, LANGUAGE, speak, t } from '../kit/i18n.js';
+import { chosenLanguage, LANGUAGE, many, speak, t } from '../kit/i18n.js';
 import { WHO } from '../kit/memory.js';
+import { newPassword } from './new-password.js';
 import { avatar } from './person.js';
 
 /** @typedef {import('./settings-addons.js').Person & { waiting: boolean }} Person ``waiting`` people have no password yet. */
@@ -48,7 +49,11 @@ export async function logIn(info, codes, before) {
     else begin(door);
     void showModal(dialog, { dismissible: false });
   });
-  return { csrf: reply.csrf, profile: reply.profile, language: reply.language, close: () => dialog.close() };
+  return { csrf: reply.csrf, profile: reply.profile, language: reply.language, close: () => {
+    dialog.close();
+    // Somebody else may have tried. Whoever just mistyped it a few times knows about it.
+    if (reply.wrong_before > 3) toast(many(reply.wrong_before, 'Somebody typed a wrong password {n} time since your last visit. The settings under “Privacy & Security” show when and where.', 'Somebody typed a wrong password {n} times since your last visit. The settings under “Privacy & Security” show when and where.'));
+  } };
 }
 
 /**
@@ -138,15 +143,11 @@ function draw(card, title, step, done) {
  */
 function askNewPassword(path, code, about = {}) {
   const typed = textField({ label: t('Code'), help: about.profile ? t('It looks like ABCDE-FGHJK and works once.') : t('It is shown in the window where Veil is running.'), first: !code, autocomplete: 'off', autocapitalize: about.profile ? 'characters' : 'off', spellcheck: false });
-  const password = textField({ label: t('Password'), type: 'password', autocomplete: 'new-password', help: t('At least 8 characters.'), first: !!code });
-  const repeat = textField({ label: t('Repeat the password'), type: 'password', autocomplete: 'new-password' });
+  const password = newPassword({ first: !!code });
   return {
     text: t('Choose a password. You need it to open Veil in a browser.'), submit: t('Save password'),
-    fields: code ? [password, repeat] : [typed, password, repeat],
-    run: async () => {
-      if (password.input.value !== repeat.input.value) throw new Error(t('The two passwords are different.'));
-      return apiWithoutLogin(path, { ...about, code: code || typed.input.value, password: password.input.value, language: chosenLanguage() });
-    },
+    fields: [...(code ? [] : [typed]), { element: password.elements[0], input: password.input }, { element: password.elements[1] }],
+    run: async () => apiWithoutLogin(path, { ...about, password: password.read(), code: code || typed.input.value, language: chosenLanguage() }),
   };
 }
 

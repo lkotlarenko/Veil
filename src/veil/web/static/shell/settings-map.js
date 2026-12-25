@@ -11,8 +11,9 @@ import { t } from '../kit/i18n.js';
 
 /** @type {Section[]} */
 export const SECTIONS = [
-  { id: 'general', name: t('General & Appearance'), icon: 'palette', text: t('Theme, size of text, start and updates'), member: t('Theme and size of text'), cards: [
+  { id: 'general', name: t('General & Appearance'), icon: 'palette', text: t('Theme, language, size of text, start and updates'), member: t('Theme, language and size of text'), cards: [
     { title: t('Theme'), options: [t('Make your own theme'), t('Open a theme file')], words: t('dark light night colour color mode look') },
+    { title: t('Language'), options: [t('Language of Veil')], words: 'idioma lengua língua language english español português' },
     { title: t('Easier to see and use'), options: [t('Size of text and buttons'), t('Contrast'), t('Motion'), t('Wide frame around the selected element')], words: t('accessibility high contrast reduced font zoom bigger larger animation focus') },
     { title: t('Shape of everything'), options: [t('Space between things'), t('Corners')], words: t('density compact rounded') },
     { title: t('Pictures'), options: [t('Blur pictures and videos'), t('Strength of the blur')], words: t('privacy hide') },
@@ -55,7 +56,8 @@ export const SECTIONS = [
     { title: t('Start over'), options: [t('Reset to defaults')], words: t('default') }] },
   { id: 'security', name: t('Privacy & Security'), icon: 'shield-check', text: t('Devices, password and certificate'), cards: [
     { title: t('Devices'), options: [t('Allow devices on my Wi-Fi'), t('Connect a phone'), t('Remove the browser warning'), t('Log out all devices')], hidden: [t('Allow devices on my Wi-Fi')], words: t('network lan pair qr code tablet sessions https wifi wi-fi') },
-    { title: t('Password and certificate'), options: [t('Change password'), t('Own certificate'), t('Log out')], hidden: [t('Own certificate')], words: t('login tls https key') }] },
+    { title: t('Password and certificate'), options: [t('Change password'), t('Own certificate'), t('Log out')], hidden: [t('Own certificate')], words: t('login tls https key') },
+    { title: t('Security activity'), options: [t('Clear this list')], words: t('activity log failed wrong password attempts history who security') }] },
   { id: 'advanced', name: t('Advanced'), icon: 'sliders-horizontal', owner: true, text: t('Memory, address, helper programs and removing Veil'), cards: [
     { title: t('Memory and speed'), options: [t('Put unused tools to rest'), t('Step back while this computer is busy'), t('Programs that need the whole computer'), t('Server health')], words: t('ram cpu hibernate performance game recording fast slow monitor uptime') },
     { title: t('Address of Veil'), options: [t('Port')], words: t('number network') },

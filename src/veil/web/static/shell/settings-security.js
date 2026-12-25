@@ -7,9 +7,13 @@ import { ask, openDialog, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { onNews } from '../kit/events.js';
 import { textField } from '../kit/form.js';
-import { LOCALE, t } from '../kit/i18n.js';
+import { LOCALE, many, t } from '../kit/i18n.js';
 import { deviceName, networkSwitch, openCertificateGuide, openConnect } from './connect.js';
+import { newPassword } from './new-password.js';
 import { attempt, section } from './settings-parts.js';
+
+/** @param {string} address */
+const placeName = address => (['127.0.0.1', '::1'].includes(address) ? t('this computer') : address);
 
 /** @param {boolean} owner */
 function devices(owner) {
@@ -20,7 +24,7 @@ function devices(owner) {
     fill(list, sessions.map((/** @type {any} */ session) => h('li', {},
       icon(/iPhone|iPad|Android/.test(session.device) ? 'smartphone' : 'monitor'),
       h('div', { class: 'grow' }, h('p', {}, `${deviceName(session.device)}${session.current ? ` (${t('this device')})` : ''}`),
-        h('p', { class: 'soft small' }, t`Since ${new Date(session.started_at * 1000).toLocaleString(LOCALE)} · ${session.address}`)),
+        h('p', { class: 'soft small' }, t`Since ${new Date(session.started_at * 1000).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' })} · ${placeName(session.address)}`)),
       button({ label: t`Log out ${deviceName(session.device)}`, icon: 'log-out', iconOnly: true, kind: 'quiet', onClick: () => { void attempt(async () => {
         await api('/api/sessions/end', { id: session.id });
         if (session.current) location.reload(); else await loadSessions();
@@ -41,19 +45,54 @@ function devices(owner) {
   return { element, connect: () => { void openConnect(showNetwork); }, stop: onNews('paired', () => { void attempt(loadSessions); }) };
 }
 
+/** @type {Record<string, [string, string]>} */
+const HAPPENED = {
+  login: ['log-in', t('Logged in with the password')], code: ['smartphone', t('Connected with a code')], setup: ['sparkles', t('Set up Veil')],
+  password: ['key-round', t('Changed the password')], reset: ['key-round', t('Chose a new password at the computer')], joined: ['users', t('Joined with an invitation')],
+  logout_all: ['log-out', t('Logged out all devices')], wrong_password: ['shield-exclamation-point', t('Wrong password')], wrong_code: ['shield-exclamation-point', t('Wrong code')],
+};
+const SHOWN_AT_FIRST = 5;
+
+/** Security activity: who got in, and who did not. */
+function activity() {
+  const list = h('ul', { class: 'list' });
+  const note = h('p', { class: 'soft' });
+  const more = button({ label: t('Show all'), kind: 'quiet', onClick: () => { all = true; draw(); } });
+  const clear = button({ label: t('Clear this list'), kind: 'quiet', onClick: () => { void attempt(async () => {
+    if (await ask({ title: t('Clear this list?'), text: t('Nobody is logged out. Only what happened until now is forgotten.'), confirm: t('Clear') })) { await api('/api/activity/forget', {}); await load(); }
+  }); } });
+  let all = false;
+  /** @type {{ what: string, address: string, device: string, last: number, times: number, failed: boolean, profile?: string }[]} */
+  let items = [];
+  const draw = () => {
+    more.hidden = all || items.length <= SHOWN_AT_FIRST;
+    clear.hidden = !items.length;
+    const failed = items.filter(item => item.failed).reduce((sum, item) => sum + item.times, 0);
+    fill(note, failed ? many(failed, '{n} wrong attempt in the last 90 days. After a few of them, whoever tries has to wait longer and longer.', '{n} wrong attempts in the last 90 days. After a few of them, whoever tries has to wait longer and longer.') : t('Nobody typed a wrong password in the last 90 days.'));
+    fill(list, items.slice(0, all ? items.length : SHOWN_AT_FIRST).map(({ what, address, device, last, times, failed: wrong, profile }) => h('li', { class: wrong ? 'warned' : '' }, icon(HAPPENED[what][0]),
+      h('div', { class: 'grow' }, h('p', {}, HAPPENED[what][1], times > 1 && ` · ${many(times, '{n} time', '{n} times')}`, profile && ` · ${profile}`),
+        h('p', { class: 'soft small' }, [new Date(last * 1000).toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' }), deviceName(device), placeName(address)].join(' · '))))));
+  };
+  const load = async () => {
+    const { items: own, others } = await api('/api/activity');
+    items = [...own, ...others].sort((a, b) => b.last - a.last);
+    draw();
+  };
+  void attempt(load);
+  return section(t('Security activity'), 'shield-check', note, list, h('div', { class: 'row' }, more, clear));
+}
+
 function openPasswordDialog() {
   const current = textField({ label: t('Current password'), type: 'password', autocomplete: 'current-password', first: true });
-  const next = textField({ label: t('New password'), type: 'password', autocomplete: 'new-password', help: t('At least 8 characters.') });
-  const repeat = textField({ label: t('Repeat the new password'), type: 'password', autocomplete: 'new-password' });
+  const next = newPassword({ label: t('New password'), repeat: t('Repeat the new password') });
   const problem = h('p', { class: 'problem', role: 'alert' });
   const dialog = openDialog({ title: t('Change password'), content: [h('form', { class: 'stack fill', noValidate: true, on: { submit: async (/** @type {Event} */ event) => {
     event.preventDefault();
     try {
-      if (next.input.value !== repeat.input.value) throw new Error(t('The two new passwords are different.'));
-      await api('/api/password', { current: current.input.value, password: next.input.value });
+      await api('/api/password', { password: next.read(), current: current.input.value });
       location.reload(); // The page needs the new session.
     } catch (error) { fill(problem, explain(error)); }
-  } } }, current.element, next.element, repeat.element, h('p', { class: 'soft small' }, t('All other devices are logged out.')), problem,
+  } } }, current.element, next.elements, h('p', { class: 'soft small' }, t('All other devices are logged out.')), problem,
   h('div', { class: 'dialog-actions' }, button({ label: t('Change password'), type: 'submit', kind: 'primary' })))] });
   return dialog;
 }
@@ -88,6 +127,6 @@ export function securityPart({ person: { owner } }) {
   const element = h('div', { class: 'settings-part' }, device.element, section(t('Password and certificate'), 'key-round', h('div', { class: 'row' },
     button({ label: t('Change password'), onClick: () => { openPasswordDialog(); } }),
     owner && button({ label: t('Own certificate'), kind: 'quiet', onClick: openOwnCertificate }),
-    button({ label: t('Log out'), icon: 'log-out', onClick: () => { void attempt(async () => { await api('/api/logout', {}); location.reload(); }); } }))));
+    button({ label: t('Log out'), icon: 'log-out', onClick: () => { void attempt(async () => { await api('/api/logout', {}); location.reload(); }); } }))), activity());
   return { element, stop: device.stop, open: (/** @type {string} */ place) => { if (place === 'connect') device.connect(); } };
 }
