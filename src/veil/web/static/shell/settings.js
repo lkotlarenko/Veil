@@ -19,8 +19,10 @@ import { servicesPart } from './settings-services.js';
 /** @typedef {import('./settings-addons.js').AddonList} AddonList */
 /** @typedef {{ element: HTMLElement, open?: (place: string) => void, stop?: () => void, show?: (list: AddonList) => void }} Part */
 
-/** A page of its own below a part. It is too much for the list, and most people never need it. */
+/** Pages of their own below a part. They are too much for the list, and most people never need them. */
 const STUDIO = 'studio';
+const HEALTH = 'health';
+const INNER = [STUDIO, HEALTH];
 /** Places outside that ask for something to be opened, and the part that does it. @type {Record<string, string>} */
 const ORDERS = { connect: 'security', uninstall: 'advanced' };
 /** From this width on, measured in letters, the list has room at the side. */
@@ -30,6 +32,17 @@ const WIDE = 48;
 const awayPart = ({ demo }) => h('div', { class: 'stack fill' }, emptyState({ icon: 'monitor', title: 'This is part of the desktop app', text: 'There you connect your phone, set a password, install updates and add tools by other people. In this demo you can change how Veil looks.',
   action: { label: 'Get Veil', icon: 'download', run: () => { location.assign(demo?.href || ''); } } }),
   h('p', { class: 'empty' }, h('a', { href: '#/settings/studio' }, 'See how addons are made')));
+
+/** A part with charts. Its files are only loaded now. @param {string} version @param {() => Promise<() => Part>} load @returns {Part} */
+function chartPart(version, load) {
+  const element = h('div', {}, h('p', { class: 'soft', role: 'status' }, 'One moment…'));
+  /** @type {Part | null} */
+  let part = null;
+  let over = false;
+  Promise.all([load(), loadStyle(`kit/chart.css?v=${version}`)]).then(([make]) => { if (!over) { part = make(); fill(element, part.element); } })
+    .catch(error => fill(element, h('p', { class: 'problem' }, explain(error))));
+  return { element, stop: () => { over = true; part?.stop?.(); } };
+}
 
 /** The studio for people who write addons. Its files are only loaded now. @param {AddonList} list @returns {Part} */
 function studioPart({ demo, version }) {
@@ -117,9 +130,11 @@ export function settingsPage(list, shell) {
   const all = {
     general: generalPart, household: householdPart, navigation: () => navigationPart(homeShell), addons: () => addonsPart(list(), shell),
     notifications: () => notificationsPart(list, shell.changed), services: servicesPart,
-    backup: () => backupPart(list()), gamepad: gamepadPart, security: () => securityPart(list()), advanced: advancedPart, [STUDIO]: () => studioPart(list()),
+    backup: () => backupPart(list()), gamepad: gamepadPart, security: () => securityPart(list()), advanced: advancedPart,
+    statistics: () => chartPart(list().version, async () => (await import('./statistics.js')).statisticsPart),
+    [HEALTH]: () => chartPart(list().version, async () => (await import('./health.js')).healthPage), [STUDIO]: () => studioPart(list()),
   };
-  const make = Object.fromEntries(Object.entries(all).filter(([name]) => (name === STUDIO ? list().person.owner : sectionsFor(list()).some(({ id }) => id === name))));
+  const make = Object.fromEntries(Object.entries(all).filter(([name]) => (INNER.includes(name) ? list().person.owner : sectionsFor(list()).some(({ id }) => id === name))));
   let current = '';
   let wide = true;
   let path = '';
@@ -138,17 +153,17 @@ export function settingsPage(list, shell) {
   const draw = () => {
     const [first, ...rest] = path.split('/');
     const name = first in make ? first : wide ? 'general' : '';
-    const section = sectionsFor(list()).find(item => item.id === (name === STUDIO ? 'advanced' : name));
+    const section = sectionsFor(list()).find(item => item.id === (INNER.includes(name) ? 'advanced' : name));
     element.toggleAttribute('data-wide', wide);
     rail.element.hidden = !wide && !!name;
     back.hidden = wide || !name;
-    title.textContent = wide || !section ? 'Settings' : section.name;
+    title.textContent = name === HEALTH ? 'Server health' : wide || !section ? 'Settings' : section.name;
     rail.mark(section?.id || '');
     stopLooking();
     if (name !== current) {
       part?.stop?.();
       current = name;
-      part = !name ? null : list().demo && !['general', 'navigation', 'gamepad', STUDIO].includes(name) ? { element: awayPart(list()) } : make[name]();
+      part = !name ? null : list().demo && !['general', 'navigation', 'gamepad', 'statistics', STUDIO].includes(name) ? { element: awayPart(list()) } : make[name]();
       fill(place, part?.element);
     }
     if (name === STUDIO) part?.open?.(path);
@@ -165,9 +180,9 @@ export function settingsPage(list, shell) {
     draw();
     size.observe(element);
     if (order) part?.open?.(wanted);
-    return !!order || (current !== STUDIO && path.includes('/'));
+    return !!order || (!INNER.includes(current) && path.includes('/'));
   };
   return { element, show, stop: () => { size.disconnect(); stopLooking(); part?.stop?.(); }, refresh: () => part?.show?.(list()),
     /** Where the way back leads from here. */
-    up: () => (current === STUDIO ? '#/settings/advanced' : !wide && current ? '#/settings' : '#/') };
+    up: () => (INNER.includes(current) ? '#/settings/advanced' : !wide && current ? '#/settings' : '#/') };
 }

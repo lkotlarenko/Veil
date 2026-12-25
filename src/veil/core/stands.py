@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from veil.core.calendar_feeds import DatedItem
     from veil.core.contract import Addon, AddonContext
     from veil.core.described import Described
+    from veil.core.figures import Figures
     from veil.core.finding import Found, Query
     from veil.core.glances import Glance
     from veil.core.inputs import FilePage, OfferedFile
@@ -297,6 +298,10 @@ class Stand:
     def glance(self, name: str) -> Glance | None:
         with self.using() as addon:
             return addon.glance(name)
+
+    def figures(self) -> Figures | None:
+        with self.using() as addon:
+            return addon.figures()
 
     def dated_items(self, feed: str, first: date, last: date) -> Sequence[DatedItem]:
         with self.using() as addon:

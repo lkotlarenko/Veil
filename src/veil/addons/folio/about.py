@@ -25,6 +25,7 @@ class AboutFolio(Described):
     own_files = (OwnFiles("books", "Books and downloaded chapters", large=True),)
     # Nobody confirmed the programs of a backup, so extensions are never brought by one.
     stays_here: ClassVar[Mapping[str, str]] = {"folio_extensions": "1"}
+    tells_figures = True
 
     @classmethod
     def load(cls) -> type[Addon]:

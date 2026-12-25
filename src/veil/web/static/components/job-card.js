@@ -21,7 +21,7 @@ export function sizeText(bytes) {
 
 /** @param {Job} job */
 export function jobStatus(job) {
-  return [STATES[job.state], job.total > 1 ? `${job.done} of ${job.total}` : '', job.part ? `${Math.floor(job.part * 100)} %` : '', job.file && job.size ? sizeText(job.size) : ''].filter(Boolean).join(' · ');
+  return [job.patient ? 'Waits until this computer has time' : STATES[job.state], job.slower ? 'slower, because this computer is busy' : '', job.total > 1 ? `${job.done} of ${job.total}` : '', job.part ? `${Math.floor(job.part * 100)} %` : '', job.file && job.size ? sizeText(job.size) : ''].filter(Boolean).join(' · ');
 }
 
 /** Show the progress in a bar of ``jobBar``. @param {HTMLProgressElement} bar @param {Job} job */
@@ -41,6 +41,11 @@ export function jobBar(job) {
 /** @param {Job} job */
 export async function stopJob(job) {
   try { await api('/api/jobs/cancel', { id: job.id }); } catch (error) { toast(explain(error), { problem: true }); }
+}
+
+/** Start waiting work, also while the computer is busy. @param {Job} job */
+export async function hurryJob(job) {
+  try { await api('/api/jobs/hurry', { id: job.id }); } catch (error) { toast(explain(error), { problem: true }); }
 }
 
 /** @param {Job} job */
@@ -65,13 +70,15 @@ export function jobCard(job, finished) {
   const current = h('p', { class: 'soft small cut' });
   const bar = jobBar(job);
   const stopButton = button({ label: 'Stop', icon: 'x', onClick: () => { stopButton.disabled = true; void stopJob(job).then(() => { stopButton.disabled = false; }); } });
+  const startButton = button({ label: 'Start now', icon: 'play', onClick: () => { stopButton.focus(); void hurryJob(job); } });
   const element = h('section', { class: 'card stack fill', 'aria-label': job.title },
-    h('div', { class: 'row row-apart' }, h('div', { class: 'grow' }, h('h2', {}, job.title), status), stopButton), bar, current);
+    h('div', { class: 'row row-apart' }, h('div', { class: 'grow' }, h('h2', {}, job.title), status), startButton, stopButton), bar, current);
   let stop = () => {};
   /** @param {Job} now */
   const draw = now => {
     if (!isFinished(now)) {
       fill(status, jobStatus(now));
+      startButton.hidden = !now.patient;
       fill(current, now.current);
       moveBar(bar, now);
       return;

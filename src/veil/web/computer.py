@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import time
 from collections.abc import Iterable
@@ -31,6 +32,7 @@ def get_now(exchange: Exchange) -> dict[str, Any]:
         "at": time.monotonic(),
         "processor": processor_times(),
         "veil": time.process_time(),
+        "cores": os.cpu_count() or 1,
         "memory": {"veil": own_memory(), "free": free_memory()},
         "disk": {"free": disk.free, "total": disk.total, "floor": DISK_RESERVE},
         "jobs": {"running": states.count(RUNNING), "waiting": sum(state in UNFINISHED for state in states) - states.count(RUNNING)},

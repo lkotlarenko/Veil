@@ -16,7 +16,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from veil.core import home, jobs, navigation, settings, stands, themes
+from veil.core import home, jobs, navigation, settings, stands, statistics, themes
 from veil.core.backup import center as backup
 from veil.core.backup.contents import Contents
 from veil.core.backup.swap import TRYING, Swap
@@ -70,6 +70,7 @@ def steps(addons: Sequence[type[Described]]) -> dict[str, Sequence[Migration]]:
         "backup": backup.MIGRATIONS,
         "notifications": notes.MIGRATIONS,
         "stands": stands.MIGRATIONS,
+        "statistics": statistics.MIGRATIONS,
         # Only the number: an older version must notice that the database of the computer is newer than it knows.
         "household": tuple(() for _ in people.MIGRATIONS),
         **AddonRegistry.migrations(addons),
@@ -84,6 +85,7 @@ class Space:
     guests: Guests
     navigation: Navigation
     home: Home
+    statistics: statistics.Statistics
 
     def __init__(
         self, profile: Profile | None, folders: Folders, addons: Sequence[type[Described]], *,
@@ -179,6 +181,8 @@ class Space:
             FeedSource(VEIL, "Veil", "house", (backup.FEED,), self.backups.dated_items, page=False, kind="veil")
         )  # fmt: skip
         self.navigation = Navigation(self.database, self.addons.known)
+        self.statistics = statistics.Statistics(self.database, folders, lambda: self.addons.stands)
+        self.jobs.on_end.append(self.statistics.job_ended)
         self.home = Home(self.database, self.addons, folders.data, self.jobs.active, computer=owner)
         self.guests = Guests(self.database, self.secrets, self.jobs, self.addons, folders.files)
         contents.copiers["community/databases"] = lambda *file: self.guests.places.databases.copy_file(*file)

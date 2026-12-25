@@ -49,7 +49,9 @@ def post_navigation(exchange: Exchange) -> dict[str, Any]:
 
 def post_opened(exchange: Exchange) -> dict[str, Any]:
     """The bar changes when a page asks for it the next time, never under somebody's finger."""
-    exchange.app.navigation.opened(exchange.text("addon", 64))
+    addon = exchange.text("addon", 64)
+    exchange.app.navigation.opened(addon)
+    exchange.app.statistics.opened(addon)
     return _bar(exchange, tell=False)
 
 

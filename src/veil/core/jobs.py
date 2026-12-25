@@ -124,6 +124,7 @@ class Job:
                 "result": self.result, "file": self.file, "size": self.size, "error": self.error,
                 "created": int(self.created), "expires": int(self.expires) if self.expires else None,
                 "patient": self.state == QUEUED and self.engine.is_patient(self),
+                "slower": self.state == RUNNING and self.engine.governor.busy,
             }  # fmt: skip
 
     # --- For handlers ---
@@ -508,6 +509,11 @@ class JobEngine:
                 self._threads.add(thread)
                 thread.start()
 
+    def _look(self, job: Job) -> None:
+        """Let the page say why a task takes longer than usual."""
+        if self.governor.look().busy and job.state == RUNNING:
+            self.announce(job)
+
     def _run(self, job: Job) -> None:
         state, error = SUCCEEDED, ""
         began = time.monotonic()
@@ -515,6 +521,7 @@ class JobEngine:
         timer.daemon = True
         timer.start()
         self.announce(job)
+        threading.Thread(target=self._look, args=(job,), daemon=True, name="look").start()
         try:
             params = json.loads(
                 self._database.read("SELECT params FROM jobs WHERE id = ?", job.id)[0]["params"]

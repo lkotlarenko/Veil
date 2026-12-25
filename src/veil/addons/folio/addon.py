@@ -24,6 +24,7 @@ from veil.core.contract import (
 )
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.figures import Figures, Media
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.inputs import FilePage, OfferedFile
@@ -103,6 +104,14 @@ class FolioAddon(AboutFolio, Addon):
         return best_first(
             (Found(work["title"], f"work/{work['id']}", ", ".join(work["people"])) for work in works), query
         )
+
+    def figures(self) -> Figures | None:
+        """Only how much there is in the folders of the user."""
+        rows = self.context.database.read(
+            "SELECT COUNT(*) AS files, COALESCE(SUM(size), 0) AS size FROM folio_chapters"
+            " WHERE gone = 0 AND file = '' AND work IN (SELECT id FROM folio_works WHERE origin = 'folder')"
+        )
+        return Figures(media=Media(rows[0]["files"], rows[0]["size"]))
 
     @property
     def routes(self) -> Sequence[Route]:

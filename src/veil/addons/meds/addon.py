@@ -23,6 +23,7 @@ from veil.core.calendar_feeds import DatedItem
 from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.figures import Columns, Figures, Number, Point
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.media.pictures import picture_workers
@@ -123,6 +124,21 @@ class MedsAddon(AboutMeds, Addon):
     def _numbers(self, call: Call) -> Reply:
         today = self.cabinet.now().date()
         return {**summary(self.log.between(first_day(today), today, self._chosen(call)), today), "today": today.isoformat()}  # fmt: skip
+
+    def figures(self) -> Figures | None:
+        """The names of medicines stay out of the statistics."""
+        today = self.cabinet.now().date()
+        found = summary(self.log.between(first_day(today), today, self.cabinet.all()), today)
+        if not any(month["rate"] is not None for month in found["months"]):
+            return None
+        rate = found["recent"]["rate"]
+        return Figures(
+            (
+                Number("Taken in the last 30 days", "Nothing was planned" if rate is None else f"{rate} %"),
+                Number("Days in a row without a missed dose", str(found["streak"])),
+            ),
+            Columns("Taken doses of each month", [Point(month["month"], month["rate"]) for month in found["months"]], "%", 100),
+        )  # fmt: skip
 
     def _sheet(self, call: Call) -> Reply:
         """Everything for one printed page: what is taken now, and how the last weeks went."""

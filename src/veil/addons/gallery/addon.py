@@ -37,6 +37,7 @@ from veil.core.contract import (
     Route,
 )
 from veil.core.errors import Problem
+from veil.core.figures import Figures, Media
 from veil.core.finding import Found, Query, best_first
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import UNFINISHED, Job, JobHandler
@@ -110,6 +111,13 @@ class GalleryAddon(AboutGallery, Addon):
         self._scan = ""  # The id of the last search for files.
         self._scanned = -RESCAN_AFTER
         context.settings.on_change.append(self._folders_changed)
+
+    def figures(self) -> Figures | None:
+        """Only how much there is in the folders of the user."""
+        rows = self.context.database.read(
+            "SELECT COUNT(*) AS files, COALESCE(SUM(size), 0) AS size FROM gallery_media"
+        )
+        return Figures(media=Media(rows[0]["files"], rows[0]["size"]))
 
     @property
     def routes(self) -> Sequence[Route]:

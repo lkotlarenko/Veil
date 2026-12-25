@@ -30,6 +30,11 @@ export const SECTIONS = [
     { title: 'Where', options: ['Messages of this browser', 'Messages of the computer that runs Veil', 'Show details', 'Send a test notification'], hidden: ['Messages of the computer that runs Veil'], words: 'push desktop popup' },
     { title: 'What', words: 'reminder tasks backups' },
     { title: 'Quiet times', options: ['Do not disturb', 'Quiet hours'], words: 'night silence mute sleep' }] },
+  { id: 'statistics', name: 'Statistics', icon: 'chart-column', text: 'How you use Veil, and how learning goes', cards: [
+    { title: 'How you use Veil', words: 'usage most used numbers chart' },
+    { title: 'Room of your things', words: 'storage space disk size backups' },
+    { title: 'Learning and habits', words: 'streak retention mastery adherence' },
+    { title: 'Your numbers', options: ['Count how often I open my tools', 'Reset my usage statistics'], words: 'privacy delete' }] },
   { id: 'household', name: 'Household', icon: 'users', owner: true, text: 'People who share this Veil', cards: [
     { title: 'People', options: ['Add a person'], words: 'profiles family members users accounts user account child children guest password folders permission' },
     { title: 'Shared by everybody', words: 'household family common together' }] },
@@ -49,7 +54,8 @@ export const SECTIONS = [
   { id: 'security', name: 'Privacy & Security', icon: 'shield-check', text: 'Devices, password and certificate', cards: [
     { title: 'Devices', options: ['Allow devices on my Wi-Fi', 'Connect a phone', 'Remove the browser warning', 'Log out all devices'], hidden: ['Allow devices on my Wi-Fi'], words: 'network lan pair qr code tablet sessions https wifi wi-fi' },
     { title: 'Password and certificate', options: ['Change password', 'Own certificate', 'Log out'], hidden: ['Own certificate'], words: 'login tls https key' }] },
-  { id: 'advanced', name: 'Advanced', icon: 'sliders-horizontal', owner: true, text: 'Address, helper programs and removing Veil', cards: [
+  { id: 'advanced', name: 'Advanced', icon: 'sliders-horizontal', owner: true, text: 'Memory, address, helper programs and removing Veil', cards: [
+    { title: 'Memory and speed', options: ['Put unused tools to rest', 'Step back while this computer is busy', 'Programs that need the whole computer', 'Server health'], words: 'ram cpu hibernate performance game recording fast slow monitor uptime' },
     { title: 'Address of Veil', options: ['Port'], words: 'number network' },
     { title: 'Helper programs', words: 'ffmpeg yt-dlp deno tesseract languages text recognition ocr set up download tools' },
     { title: 'Your own tool', options: ['Build an addon'], words: 'studio developer sdk javascript make' },

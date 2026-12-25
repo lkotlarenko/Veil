@@ -77,8 +77,9 @@ function dress() {
 
 /** @param {string} id */
 async function countUse(id) {
-  if (list.bar.mode !== 'smart') return;
-  try { nextBar = (await api('/api/navigation/opened', { addon: id })).bar; } catch { /* Only the order depends on it. */ }
+  const smart = list.bar.mode === 'smart';
+  if (!smart && !list.counts) return;
+  try { const { bar: next } = await api('/api/navigation/opened', { addon: id }); if (smart) nextBar = next; } catch { /* Only the order depends on it. */ }
 }
 
 function route() {

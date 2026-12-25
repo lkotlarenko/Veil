@@ -36,6 +36,7 @@ class AboutMeds(Described):
         Feed("doses", "Doses", "When to take something, and what you took."),
         Feed(REFILLS, "Refills", "The day on which a supply will run low, if you keep to your schedule."),
     )
+    tells_figures = True
 
     @classmethod
     def load(cls) -> type[Addon]:

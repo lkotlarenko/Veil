@@ -44,6 +44,7 @@ def get_addons(exchange: Exchange) -> dict[str, Any]:
     return {
         "version": __version__, "categories": CATEGORIES, "addons": addons.public(), "all": addons.overview(),
         "bar": exchange.app.navigation.public(), "home": exchange.app.home.public(), "person": exchange.app.profile.public(),
+        "counts": exchange.app.statistics.counts,
         "household": sum(profile.active for profile in exchange.door.household.people.all()) > 1,
     }  # fmt: skip
 

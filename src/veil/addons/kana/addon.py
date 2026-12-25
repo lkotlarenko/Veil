@@ -12,9 +12,10 @@ from dataclasses import asdict
 from typing import Any
 
 from veil.addons.kana.about import AboutKana
-from veil.addons.kana.progress import Progress
+from veil.addons.kana.progress import STRONG, Progress
 from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
+from veil.core.figures import Figures, Number, Part
 from veil.core.finding import Found, Query
 from veil.core.learning import MAX_PICTURE
 
@@ -43,6 +44,22 @@ class KanaAddon(AboutKana, Addon):
             if query.fits(word.kana, word.romaji, word.meaning)
         ]
         return [*signs, *sorted(words, key=lambda word: query.words[0] not in word.text.casefold().split())]
+
+    def figures(self) -> Figures | None:
+        from veil.addons.kana.content import HIRAGANA, KANA, KATAKANA
+
+        known = self.progress.all()
+        if not known:
+            return None
+        parts = []
+        for script, name in ((HIRAGANA, "Hiragana"), (KATAKANA, "Katakana")):
+            all_ = [kana for kana, info in KANA.items() if info.script == script]
+            strong = sum(kana in known and known[kana]["score"] >= STRONG for kana in all_)
+            parts.append(Part(name, strong / len(all_), f"{strong} of {len(all_)} mastered"))
+        seen, right = (sum(entry[name] for entry in known.values()) for name in ("seen", "correct"))
+        return Figures(
+            (Number("Answers in all", f"{seen:,}"), Number("Right answers", f"{100 * right // max(1, seen)} %")), parts=parts
+        )  # fmt: skip
 
     @property
     def routes(self) -> Sequence[Route]:

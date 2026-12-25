@@ -1,0 +1,55 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Charts, and tables with their numbers. */
+
+@layer components {
+  .chart { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); width: 100%; margin: 0; }
+  .chart-plot { position: relative; width: 100%; border-radius: var(--radius-1); touch-action: pan-y; }
+  .chart-drawing { display: block; width: 100%; overflow: visible; }
+  .chart-mark { fill: var(--accent); }
+  .chart-grid, .chart-base { stroke: var(--line); stroke-width: var(--hairline); }
+  .chart-base { stroke: var(--line-strong); }
+  .chart-stroke { fill: none; stroke: var(--accent); stroke-width: calc(var(--hairline) * 2); stroke-linejoin: round; }
+  .chart-wash { fill: var(--accent-soft); }
+  .chart-line { position: absolute; inset: 0 auto 0 0; width: var(--hairline); background: var(--text); pointer-events: none; }
+  .chart-tip { position: absolute; bottom: calc(100% + var(--space-1)); left: 0; z-index: 1; display: grid; max-width: 100%; padding: var(--space-2) var(--space-3); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-1); background: var(--surface-raised); color: var(--text); box-shadow: var(--shadow); font-size: var(--text-small); pointer-events: none; }
+  .chart-tip[hidden], .chart-line[hidden] { display: none; }
+  .chart-table > summary { display: flex; align-items: center; min-height: var(--tap); }
+  .chart-scroll { max-height: 20rem; overflow: auto; }
+  .chart-scroll table { width: 100%; border-collapse: collapse; font-size: var(--text-small); }
+  .chart-scroll :is(th, td) { padding: var(--space-2); border-top: var(--hairline) solid var(--line); font-weight: inherit; text-align: start; }
+  .chart-scroll td { text-align: end; font-variant-numeric: tabular-nums; }
+  .chart-scroll th:last-child { text-align: end; }
+  .chart-scroll thead th { border-top: 0; color: var(--text-soft); }
+
+  .bars { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); width: 100%; margin: 0; padding: 0; list-style: none; }
+  .bars > li, .bars a { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); }
+  .bars > li:not(:has(a)), .bars a { min-height: var(--tap); align-content: center; padding-block: var(--space-1); }
+  .bars a { border-radius: var(--radius-1); color: inherit; text-decoration: none; }
+  .bars a:hover { background: var(--surface-hover); }
+  .bars-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+  .bars-head > .grow { min-width: 0; overflow-wrap: anywhere; }
+  .bars-track { height: var(--space-2); overflow: hidden; border-radius: var(--radius-round); background: var(--surface-sunken); }
+  .bars-track > span { display: block; width: calc(var(--part) * 100%); height: 100%; border-radius: var(--radius-round); background: var(--accent); }
+
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: var(--space-3); width: 100%; margin: 0; }
+  .facts > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; min-width: 0; }
+  .facts dd { margin: 0; overflow-wrap: anywhere; font-size: var(--text-large); font-weight: var(--weight-strong); }
+  .facts dt { color: var(--text-soft); font-size: var(--text-small); }
+
+  .live-lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-5); width: 100%; }
+  .chart.live figcaption { display: grid; }
+  .chart-now { font-size: var(--text-large); font-variant-numeric: tabular-nums; }
+  .rest-row { flex-wrap: wrap; }
+  .rest-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .rest-state { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-soft); font-size: var(--text-small); }
+  .rest-state .icon { width: var(--space-4); height: var(--space-4); }
+  .rest-row > .grow { flex-basis: 10rem; }
+
+  @media (forced-colors: active) {
+    .chart-mark { fill: CanvasText; }
+    .chart-stroke { stroke: CanvasText; }
+    .bars-track { border: var(--hairline) solid CanvasText; }
+    .bars-track > span { background: CanvasText; forced-color-adjust: none; }
+  }
+}

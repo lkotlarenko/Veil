@@ -8,7 +8,7 @@ import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -18,6 +18,7 @@ from veil.core.calendar_feeds import DatedItem
 from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.figures import Columns, Figures, Number, Point
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.jobs import JobHandler
@@ -38,6 +39,7 @@ if TYPE_CHECKING:
 
 MAX_NOTE_BODY = 1024 * 1024
 MAX_FILES = 20  # For one card at once.
+DAYS = 30  # In the statistics.
 
 
 class CardsAddon(AboutCards, Addon):
@@ -100,6 +102,27 @@ class CardsAddon(AboutCards, Addon):
     def _waiting(self) -> int:
         due = self.study.due()
         return due.new + due.learning + due.review
+
+    def figures(self) -> Figures | None:
+        from veil.addons.cards.schedule import days_text
+
+        found = self.stats.read()
+        if not found["answers"]:
+            return None
+        retention = found["retention"]["all"]
+        last = date.fromisoformat(found["today"])
+        recent = found["days"][-DAYS:]
+        return Figures(
+            (
+                Number("Days in a row", str(found["streak"])),
+                Number("Longest time in a row", days_text(found["longest"])),
+                Number("Remembered in the last 30 days", "Nothing to say yet" if retention is None else f"{retention:.0f} %"),
+                Number("Answers in all", f"{found['answers']:,}"),
+            ),
+            Columns("Answers on each day", [
+                Point((last - timedelta(days=len(recent) - 1 - index)).isoformat(), count) for index, count in enumerate(recent)
+            ], "answers"),
+        )  # fmt: skip
 
     def glance(self, name: str) -> Glance | None:
         """The cards that are waiting now."""

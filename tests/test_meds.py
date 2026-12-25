@@ -319,6 +319,18 @@ def test_a_streak_ends_with_a_missed_dose_and_not_with_one_left_out(meds: MedsAd
     meds.log.write({"medicine": medicine.id, "slot": "2026-03-09T08:00", "state": "taken"})
     again = meds._numbers(_call())
     assert isinstance(again, dict) and again["streak"] == 4
+    figures = meds.figures()
+    assert figures and figures.columns
+    said = figures.public()
+    assert [number["value"] for number in said["numbers"]] == ["88 %", "4"]
+    assert (
+        said["columns"]["points"][-1] == {"name": "2026-03", "value": 88} and said["columns"]["most"] == 100
+    )
+    assert "Ibuprofen" not in str(said), "names of medicines stay in Meds"
+
+
+def test_without_a_plan_there_is_nothing_to_tell(meds: MedsAddon) -> None:
+    assert meds.figures() is None
 
 
 def test_the_printed_page_has_what_is_taken_now(meds: MedsAddon, clock: Clock) -> None:

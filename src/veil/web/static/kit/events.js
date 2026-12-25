@@ -8,7 +8,7 @@ import { memory } from './memory.js';
 
 /**
  * @typedef {{ id: string, addon: string, kind: string, title: string, state: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled',
- *   done: number, total: number, part: number, current: string, result: any, file: string, size: number, error: string, created: number, expires: number | null }} Job
+ *   done: number, total: number, part: number, current: string, result: any, file: string, size: number, error: string, created: number, expires: number | null, patient?: boolean, slower?: boolean }} Job ``patient`` work waits until the computer has time.
  */
 
 /** @type {Map<string, Job>} */

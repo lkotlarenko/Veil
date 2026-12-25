@@ -415,6 +415,9 @@ def test_statistics(cards: CardsAddon, deck: int, clock: Clock) -> None:
         "new": 1,
     }
     assert sum(found["forecast"]) == 2 and len(found["forecast"]) == 30
+    figures = cards.figures()
+    assert figures and figures.columns and len(figures.columns.points) == 30
+    assert [number.value for number in figures.numbers[1:]] == ["2 days", "50 %", "4"]
 
 
 def test_nothing_was_learned_yet(cards: CardsAddon) -> None:

@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The list of everything Veil is working on.
 
-import { downloadJob, jobBar, jobStatus, stopJob } from '../components/job-card.js';
+import { downloadJob, hurryJob, jobBar, jobStatus, stopJob } from '../components/job-card.js';
 import { openDialog, toast } from '../kit/dialog.js';
 import { button, fill, h, icon } from '../kit/dom.js';
 import { isFinished, jobs, onNews } from '../kit/events.js';
@@ -15,6 +15,7 @@ function row(job) {
     h('div', { class: 'row row-apart' },
       h('div', { class: 'grow' }, h('p', { class: 'cut' }, job.title), h('p', { class: 'soft small' }, jobStatus(job))),
       job.state === 'succeeded' && job.file && button({ label: 'Download', icon: 'download', onClick: () => downloadJob(job) }),
+      job.patient && button({ label: 'Start now', about: job.title, icon: 'play', onClick: () => { void hurryJob(job); } }),
       button({ label: isFinished(job) ? `Remove ${job.title}` : `Stop ${job.title}`, icon: isFinished(job) ? 'trash' : 'x', iconOnly: true, kind: 'quiet', onClick: () => { void stopJob(job); } })),
     !isFinished(job) && jobBar(job),
     job.error && h('p', { class: 'problem small' }, job.error)));
@@ -40,7 +41,7 @@ export function jobsButton() {
   const draw = () => {
     const active = [...jobs.values()].filter(job => !isFinished(job)).length;
     element.hidden = !jobs.size;
-    label.textContent = active ? `${active} running` : 'Tasks';
+    label.textContent = active ? `${active} ${[...jobs.values()].some(job => !isFinished(job) && !job.patient) ? 'running' : 'waiting'}` : 'Tasks';
     fill(element, icon(active ? 'loader-circle' : 'list-checks', active ? 'spinner' : ''), label);
   };
   draw();

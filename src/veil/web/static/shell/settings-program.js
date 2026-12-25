@@ -8,6 +8,7 @@ import { ask } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { switchField, textField } from '../kit/form.js';
 import { moveTo } from './moving.js';
+import { computerSection } from './settings-computer.js';
 import { attempt, section } from './settings-parts.js';
 import { openUninstall, updatesSection, whyNotRemoved } from './upkeep.js';
 
@@ -90,7 +91,7 @@ export function advancedPart() {
     fill(removal, update.can_remove ? [h('p', { class: 'soft' }, 'Veil asks first what should happen to your settings and saved items. Your folders with pictures and videos are never touched.'),
       h('div', {}, button({ label: 'Uninstall Veil', icon: 'trash', kind: 'danger', onClick: () => { void attempt(openUninstall); } }))] : h('p', { class: 'soft' }, whyNotRemoved(update)));
   });
-  return { element: h('div', { class: 'settings-part' }, address(), section('Helper programs', 'wrench', programs.element),
+  return { element: h('div', { class: 'settings-part' }, computerSection(), address(), section('Helper programs', 'wrench', programs.element),
     section('Your own tool', 'hammer', h('p', { class: 'soft' }, 'Can you write some JavaScript? Then you can make an addon of your own. The studio shows how, and gives you the first files.'), h('div', {}, h('a', { class: 'button', href: '#/settings/studio' }, icon('hammer'), 'Build an addon'))),
     section('Remove Veil', 'trash', removal)),
   open: place => { if (place === 'uninstall') void attempt(openUninstall); } };

@@ -28,6 +28,7 @@ class AboutGallery(Described):
         "gallery_deleted": "folder IN (SELECT old.id FROM here.gallery_folders old JOIN main.gallery_folders new"
         " ON new.id = old.id AND new.path = old.path)"
     }
+    tells_figures = True
 
     @classmethod
     def load(cls) -> type[Addon]:

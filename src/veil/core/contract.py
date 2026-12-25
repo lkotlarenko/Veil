@@ -18,6 +18,7 @@ from veil.core.database import Database
 from veil.core.described import ContractError, Described
 from veil.core.errors import Problem
 from veil.core.events import EventBus
+from veil.core.figures import Figures
 from veil.core.finding import Found, Query
 from veil.core.glances import Glance
 from veil.core.household.common import Common, Seat
@@ -497,6 +498,10 @@ class Addon(Described):
 
     def glance(self, name: str) -> Glance | None:
         """Return what a widget shows on the homepage, or nothing if there is nothing to say. It has to be quick."""
+        return None
+
+    def figures(self) -> Figures | None:
+        """Return numbers for the statistics of this person, see ``core/figures.py``. Called only while somebody looks at them."""
         return None
 
     def find_items(self, query: Query) -> Sequence[Found]:
