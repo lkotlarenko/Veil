@@ -79,10 +79,13 @@ class SourceClient:
         min_interval: float = 0.65,
         outbound: OutboundClient | None = None,
         credentials: Credentials = lambda: ("", ""),
+        environment: bool = False,
     ) -> None:
+        """``environment`` allows keys from environment variables. They belong to the owner of this computer."""
         self.definition = source
         self.adapter = adapter_for(source)
         self._credentials = credentials
+        self._environment = environment
         self.outbound = outbound or OutboundClient()
         requested_interval = max(0.0, float(min_interval))
         self.min_interval = max(
@@ -287,10 +290,11 @@ class SourceClient:
         return body
 
     def _api_credentials(self) -> tuple[str, str] | None:
-        """Return API credentials. VEIL_<ID>_USER_ID and VEIL_<ID>_API_KEY win over saved ones."""
+        """Return API credentials. For the owner, VEIL_<ID>_USER_ID and VEIL_<ID>_API_KEY win over saved ones."""
         prefix = "VEIL_" + re.sub(r"[^A-Z0-9]", "_", self.definition.id.upper())
-        env_user = os.environ.get(prefix + "_USER_ID", "").strip()
-        env_key = os.environ.get(prefix + "_API_KEY", "").strip()
+        environment = os.environ if self._environment else {}
+        env_user = environment.get(prefix + "_USER_ID", "").strip()
+        env_key = environment.get(prefix + "_API_KEY", "").strip()
         user_id, api_key = ("", "") if env_user and env_key else self._credentials()
         user_id, api_key = env_user or user_id, env_key or api_key
         if user_id.isdigit() and api_key and not api_key.lower().startswith("replace_with_your_"):

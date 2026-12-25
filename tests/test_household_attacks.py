@@ -18,8 +18,9 @@ from typing import Any
 import pytest
 
 from tests.files import picture
-from tests.helpers import Browser, finish
+from tests.helpers import Browser, definition, finish
 from tests.household import Person, invite, open_folders
+from veil.addons.booru.addon import BooruAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 from veil.space import Space
@@ -283,6 +284,23 @@ def test_files_of_jobs_and_uploads_belong_to_one_person(anna: Person, ben: Perso
         assert other.get(f"/api/jobs/{job.id}/file").status == 404
         assert other.post("/api/jobs/cancel", {"id": job.id}).status == 404
         assert other.get("/api/files").json.get("files", []) == [] or SECRET not in other.get("/api/files").body.decode()  # fmt: skip
+
+
+def test_keys_in_the_environment_are_only_for_the_owner(
+    veil: Application, anna: Person, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A member could add a source with the same name, whose address belongs to them, and would get the key sent there."""
+    monkeypatch.setenv("VEIL_KEYED_USER_ID", "42")
+    monkeypatch.setenv("VEIL_KEYED_API_KEY", "key of the owner")
+    found = {}
+    for space in (veil.own, anna.space):
+        addon = space.addons.addons["booru"]
+        assert isinstance(addon, BooruAddon)
+        if "keyed" not in addon.sources.clients:
+            addon.sources.add([definition("keyed")])
+        found[space.is_owner] = addon.sources.client("keyed")._api_credentials()
+    assert found[True] == ("42", "key of the owner")
+    assert "key of the owner" not in str(found[False])
 
 
 def test_devices_and_codes_belong_to_one_person(veil: Application, anna: Person, ben: Person) -> None:

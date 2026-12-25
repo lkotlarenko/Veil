@@ -87,7 +87,7 @@ class SourceStore:
                 if source_id not in self.clients:
                     self.clients[source_id] = SourceClient(
                         definition, self._min_interval, self._context.outbound,
-                        partial(self._credentials, source_id),
+                        partial(self._credentials, source_id), environment=self._context.seat.is_owner,
                     )  # fmt: skip
             ordered = {source_id: self.clients[source_id] for source_id in wanted}
             # Others hold on to this dictionary, so change it in place.

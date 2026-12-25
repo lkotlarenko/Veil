@@ -63,7 +63,8 @@ def definition(source_id: str) -> SourceDefinition:
 
 
 def make_client(source_id: str) -> SourceClient:
-    client = SourceClient(definition(source_id), min_interval=0, credentials=lambda: ("1234567", "test-key"))
+    client = SourceClient(definition(source_id), min_interval=0, credentials=lambda: ("1234567", "test-key"),
+                          environment=True)  # fmt: skip
     client.min_interval = 0
     return client
 
