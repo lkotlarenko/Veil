@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import threading
@@ -76,7 +77,8 @@ print(*sys.modules)
 app.close()
 """
     for _ in range(2):  # At the very first start, some addons say when they want to be woken.
-        done = subprocess.run([sys.executable, "-c", code, str(tmp_path / "new")], capture_output=True, text=True, check=True)  # fmt: skip
+        done = subprocess.run([sys.executable, "-c", code, str(tmp_path / "new")], capture_output=True, text=True, check=True,
+                              env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})  # fmt: skip
     loaded = set(done.stdout.split())
     addons = {name for name in loaded if name.startswith("veil.addons.") and name.count(".") > 2}
     assert addons == {f"veil.addons.{about.id}.about" for about in ADDONS}
