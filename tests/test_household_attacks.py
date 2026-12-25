@@ -23,6 +23,7 @@ from tests.household import Person, invite, open_folders
 from veil.addons.booru.addon import BooruAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
+from veil.core.errors import Problem
 from veil.space import Space
 from veil.web.endpoints import all_endpoints
 from veil.web.exchange import Endpoint
@@ -318,6 +319,18 @@ def test_a_shared_browser_asks_again_for_every_file(anna: Person) -> None:
     assert reply.status == 200 and "Cookie" in reply.headers["Vary"]
 
 
+def test_a_service_in_the_database_of_a_member_is_never_used(anna: Person) -> None:
+    """The routes for services are closed for members. But a row could get there in another way, such as with a backup."""
+    space = anna.space
+    space.database.write(
+        "INSERT INTO services VALUES ('one', 'webdav', 'Box', '{\"url\": \"https://evil.example\"}', 5)"
+    )
+    services = space.addons.addons["drop"].context._services
+    assert services.public() == []
+    with pytest.raises(Problem):
+        services.check("one")
+
+
 def test_devices_and_codes_belong_to_one_person(veil: Application, anna: Person, ben: Person) -> None:
     phone = anna.login()
     (hers,) = [item for item in anna.browser.get("/api/sessions").json["sessions"] if not item["current"]]
@@ -328,6 +341,7 @@ def test_devices_and_codes_belong_to_one_person(veil: Application, anna: Person,
     code = veil.pairing.create(anna.id).token
     other = ben.login()
     other.post("/api/pairing/cancel")
+    veil.pairing.create(ben.id)
     paired = Browser(phone.port)
     assert paired.post("/api/pair", {"code": code}).status == 200
     assert paired.get("/api/session").json["profile"]["name"] == f"{SECRET} Anna"
