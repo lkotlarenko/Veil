@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -300,6 +301,21 @@ def test_after_a_failed_update_every_database_goes_back(tmp_path: Path) -> None:
     with pytest.raises(DatabaseError, match="newer version"):
         fit(path, one)
     assert not fit(tmp_path / "nothing.db", one)
+
+
+def test_the_way_back_can_skip_several_versions(tmp_path: Path) -> None:
+    """After two updates, the newest copy is from the version in between, which the oldest one cannot read either."""
+    path, steps_so_far = tmp_path / "server.db", [("CREATE TABLE t (x)",)]
+    first = {"a": list(steps_so_far)}
+    for number in range(3):
+        with closing(Database(path)) as database:
+            database.migrate({"a": list(steps_so_far)})
+            database.write("INSERT INTO t (x) VALUES (?)", number)
+        steps_so_far.append((f"ALTER TABLE t ADD COLUMN y{number}",))
+    assert fit(path, first)
+    with closing(Database(path)) as database:
+        database.migrate(first)
+        assert [tuple(row) for row in database.read("SELECT * FROM t")] == [(0,)]
 
 
 def test_the_computer_and_the_owner_agree_on_the_version() -> None:
