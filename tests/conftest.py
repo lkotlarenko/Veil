@@ -11,6 +11,7 @@ import os
 import socket
 import threading
 from collections.abc import Callable, Iterator
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,7 @@ from veil.app import Application
 from veil.core import packaged
 from veil.core.errors import Problem
 from veil.core.folders import Folders
+from veil.core.governor import Governor, SystemSenses
 
 # One browser for all files with tests of the page.
 pytest_plugins = ["tests.browser"] if importlib.util.find_spec("playwright") else []
@@ -137,6 +139,27 @@ def screen(monkeypatch: pytest.MonkeyPatch) -> Screen:
     found = Screen()
     monkeypatch.setattr("veil.core.notifications.host.for_this_system", lambda: found)
     return found
+
+
+class CalmSenses(SystemSenses):
+    """The computer has time, however busy the tests keep it."""
+
+    def processor(self) -> None:
+        return None
+
+    def graphics(self) -> None:
+        return None
+
+    def memory(self) -> None:
+        return None
+
+    def full_screen(self) -> bool:
+        return False
+
+
+@pytest.fixture(autouse=True)
+def _calm_computer(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("veil.app.Governor", partial(Governor, senses=CalmSenses()))
 
 
 @pytest.fixture(autouse=True)

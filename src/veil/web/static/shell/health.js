@@ -121,7 +121,7 @@ export function healthPage() {
     section('Right now', 'heart-pulse', state, h('div', { class: 'live-lines' }, Object.values(lines).map(line => line.element)), numbers,
       h('div', {}, button({ label: 'Show the measurements as tables', icon: 'table', onClick: showTable })), table,
       h('p', { class: 'soft small' }, 'Veil only measures while this page is open, and keeps nothing.')),
-    section('Tools', 'blocks', h('p', { class: 'soft' }, 'A tool is cold until you use it. When you have not needed it for a while, it hibernates and gives its memory back. A pinned tool stays warm once it is.'), h('div', {}, all), tools),
+    section('Tools', 'blocks', h('p', { class: 'soft' }, 'A tool is cold until you use it. When you have not needed it for a while, it hibernates: it closes and keeps nothing open. A pinned tool stays warm once it is.'), h('div', {}, all), tools),
     section('People and devices', 'users', h('p', { class: 'soft' }, 'The space of a person who is not there is closed, with all of its data. It opens again when that person comes back.'), people),
     section('Helper programs', 'wrench', programs));
 

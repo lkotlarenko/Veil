@@ -305,7 +305,7 @@ def test_a_folder_that_became_a_link_is_never_used(
     browser: Browser, gallery: GalleryAddon, media: Path, to: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Also a link to another place in the same folder: what the page shows would not be where files go."""
-    monkeypatch.setattr(gallery, "start_scan", lambda: {})  # Nobody has noticed the change yet.
+    monkeypatch.setattr(gallery, "start_scan", lambda **_: {})  # Nobody has noticed the change yet.
     oslo = place(gallery, "Trips/Oslo")
     (media.parent / "outside").mkdir()
     (media / "Trips/Oslo").rename(media.parent / "old")

@@ -244,6 +244,8 @@ class Pad:
 
     def type(self, text: str) -> None:
         """Type with the on-screen keyboard, only by moving and pressing."""
+        # The first time, it has to be loaded.
+        self.page.locator(".key:visible").first.wait_for()
         for char in text:
             if char == " ":
                 self.press("Y")

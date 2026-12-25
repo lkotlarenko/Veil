@@ -72,13 +72,14 @@ export function jobCard(job, finished) {
   const stopButton = button({ label: 'Stop', icon: 'x', onClick: () => { stopButton.disabled = true; void stopJob(job).then(() => { stopButton.disabled = false; }); } });
   const startButton = button({ label: 'Start now', icon: 'play', onClick: () => { stopButton.focus(); void hurryJob(job); } });
   const element = h('section', { class: 'card stack fill', 'aria-label': job.title },
-    h('div', { class: 'row row-apart' }, h('div', { class: 'grow' }, h('h2', {}, job.title), status), startButton, stopButton), bar, current);
+    h('div', { class: 'row row-apart' }, h('div', { class: 'grow' }, h('h2', {}, job.title), status), stopButton), bar, current);
   let stop = () => {};
   /** @param {Job} now */
   const draw = now => {
     if (!isFinished(now)) {
       fill(status, jobStatus(now));
-      startButton.hidden = !now.patient;
+      // The first button gets the focus, so there must be no hidden one.
+      if (!now.patient) startButton.remove(); else if (!startButton.isConnected) stopButton.before(startButton);
       fill(current, now.current);
       moveBar(bar, now);
       return;

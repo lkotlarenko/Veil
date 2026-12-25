@@ -22,7 +22,7 @@ export function computerSection() {
     /** @param {string} rest @param {string} room */
     const explainChoices = (rest, room) => {
       const seconds = choices.rest[rest];
-      fill(restNote, seconds ? `A tool that nobody uses hibernates after about ${Math.round(seconds / 60)} minutes and gives its memory back. Veil learns how you use it, and waits longer if you often come back.` : 'A tool stays warm after its first use, until Veil is closed.');
+      fill(restNote, seconds ? `A tool that nobody uses hibernates after about ${Math.round(seconds / 60)} minutes: it closes and keeps nothing open. Veil learns how you use it, and waits longer if you often come back.` : 'A tool stays warm after its first use, until Veil is closed.');
       fill(roomNote, ROOM[room]);
     };
     let { rest, room } = settings;

@@ -140,11 +140,15 @@ def check_layout(library: Any) -> None:
 
 
 def be_modest(memory: int) -> None:
-    """Let the system end this process if it needs too much. Veil has already told it to let others go first."""
+    """Let the system end this process if it needs too much, and step back further than other helpers."""
     if sys.platform == "win32":  # Veil limits the memory from outside there.
         return
     import resource
 
+    try:
+        os.setpriority(os.PRIO_PROCESS, 0, 15)  # This work takes long and wants every core.
+    except OSError:
+        pass
     for kind, value in ((resource.RLIMIT_AS, memory), (resource.RLIMIT_FSIZE, 0), (resource.RLIMIT_CORE, 0)):
         try:
             resource.setrlimit(kind, (value, value))

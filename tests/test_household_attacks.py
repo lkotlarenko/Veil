@@ -37,6 +37,7 @@ OF_THE_COMPUTER = {
     "POST /api/folders", "POST /api/network", "POST /api/port", "POST /api/certificate/own", "POST /api/certificate/own/remove",
     *(f"POST /api/household/{name}" for name in ("create", "change", "invite", "switch", "folders", "together", "delete")), "GET /api/household",
     *(f"POST /api/programs/{name}" for name in ("install", "remove", "look", "previous")),
+    "GET /api/computer", "GET /api/computer/now", *(f"POST /api/computer/{name}" for name in ("settings", "rest", "pin")),
     "GET /api/update", *(f"POST /api/update/{name}" for name in ("look", "regularly", "install", "dismiss")),
     "GET /api/startup", "POST /api/startup", "POST /api/icon", "POST /api/quit", "POST /api/restart", "POST /api/uninstall",
     "GET /api/services", "POST /api/services", "POST /api/services/test", "POST /api/services/remove",

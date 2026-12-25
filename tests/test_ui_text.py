@@ -429,6 +429,11 @@ def test_the_text_never_leaves_the_browser(open_page: OpenPage) -> None:
         tool(page, name)
     press(page, "Text to Base64")
     expect(area(page)).to_have_value("bXkgc2VjcmV0IHRleHQ=")
+    # Only that the tool was opened is counted, for the statistics of this person.
+    opened = '/api/navigation/opened {"addon":"text"}'
+    sent = [
+        line for line in sent if not (line.startswith("POST http://127.0.0.1:") and line.endswith(opened))
+    ]
     assert not [line for line in sent if "secret" in line or not line.startswith("GET")]
     assert page.evaluate("() => JSON.stringify([localStorage, sessionStorage])") == kept
 
