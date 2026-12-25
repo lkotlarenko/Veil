@@ -187,7 +187,7 @@ def test_limits(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
     with monkeypatch.context() as patch:
         patch.setattr(desk.addon.sound_desk.arrivals, "most", 100)
         refused = desk.send(memo())
-        assert refused.status == 413 and "This sound is larger" in refused.json["error"]
+        assert refused.status == 413 and "is larger than" in refused.json["error"]
     assert desk.there() == set()
     desk.add()
     with monkeypatch.context() as patch:

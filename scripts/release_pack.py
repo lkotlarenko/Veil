@@ -46,7 +46,7 @@ ALLOWED_TREES = {
     "packaging": {"", ".desktop", ".iss", ".manifest", ".plist", ".xml"},
     "scripts": {".py"},
     # With the starter addon of the studio.
-    "src": {".css", ".html", ".js", ".json", ".py", ".svg", ".txt", ".webmanifest"},
+    "src": {".css", ".html", ".js", ".json", ".png", ".py", ".svg", ".txt", ".webmanifest"},
     # With the example extensions, their source code, and the program that they were made into.
     "tests": {".c", ".h", ".js", ".json", ".py", ".ts", ".wasm"},
 }

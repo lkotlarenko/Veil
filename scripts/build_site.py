@@ -149,7 +149,7 @@ def demo_page() -> str:
     changes = {
         '<meta charset="utf-8">': f'<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="{POLICY}">',
         'src="/shell/main.js"': 'src="demo/start.js"',
-        "Your own media toolbox": "Try Veil, a free toolbox for your own computer, right in your browser.",
+        "__VEIL_ABOUT__": "Try Veil, a free toolbox for your own computer, right in your browser.",
         "<title>Veil</title>": f"<title>Veil – Demo</title>\n{CARD}",
         "__VEIL_VERSION__": __version__,
         "__VEIL_LANGUAGE__": "en",

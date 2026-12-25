@@ -183,7 +183,7 @@ BOMB = '<?xml version="1.0"?><!DOCTYPE p [<!ENTITY a "aaaaaaaaaa">' + "".join(
     ("data", "part"),
     [
         (b"nothing", "damaged"),
-        (b"{}", "no backup"),
+        (b"{}", "not a backup"),
         (b'{"format": "veil-folio", "version": 9}', "newer"),
         (b'{"a":' * 200_000, "damaged"),
         (BOMB.encode(), "damaged"),
