@@ -22,6 +22,7 @@ def _tables() -> Sequence[Migration]:
 
 class AboutBooru(Described):
     migrations = Later(2, _tables)
+    can_search = True
 
     @classmethod
     def load(cls) -> type[Addon]:

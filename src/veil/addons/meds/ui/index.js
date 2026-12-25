@@ -23,11 +23,21 @@ export default function start(host) {
   let from = '';
   const leave = () => host.go(from || INNER[current]?.[1] || 'today');
 
+  /** A photo from another addon that belongs to the medicine that is being added. */
+  let photo = '';
+  /** @param {number} id */
+  const usePhoto = async id => {
+    if (!photo) return;
+    const file = photo;
+    photo = '';
+    await host.attempt(() => host.api('photo', { id, file })); // The medicine is saved in any case.
+  };
+
   /** @param {string} name */
   const view = name => {
     const known = views.get(name);
     if (known) return known;
-    const made = name === 'medicines' ? createMedicines(host) : name === 'medicine' ? createMedicine(host) : name === 'edit' ? createEdit(host, leave) : name === 'history' ? createHistory(host) : name === 'summary' ? createSummary(host) : createToday(host);
+    const made = name === 'medicines' ? createMedicines(host) : name === 'medicine' ? createMedicine(host) : name === 'edit' ? createEdit(host, leave, usePhoto) : name === 'history' ? createHistory(host) : name === 'summary' ? createSummary(host) : createToday(host);
     views.set(name, made);
     return made;
   };
@@ -49,6 +59,7 @@ export default function start(host) {
     if (INNER[name] && !INNER[current]) from = path || 'today';
     else if (name === 'edit' && current === 'medicine') from = path;
     else if (name === 'medicine' && current === 'edit') from = 'medicines';
+    if (name !== 'edit') photo = '';
     current = name;
     path = next;
     const now = view(name);
@@ -58,5 +69,18 @@ export default function start(host) {
     [...tabs.children].forEach((tab, index) => { if (TABS[index][0] === name) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current'); });
     if (now.element.parentElement !== place) fill(place, now.element);
     await now.show(rest.join('/'));
+  }, receive: async files => {
+    if (current === 'edit' && !await host.ask({ title: 'Use this photo?', text: 'What you wrote about the medicine and did not save is lost.', confirm: 'Go on' })) return;
+    if (files.length > 1) host.toast('A medicine has one photo. This is the first one.');
+    await host.attempt(async () => {
+      /** @type {import('./parts.js').Medicine[]} */
+      const medicines = (await host.api('medicines')).medicines;
+      const id = await host.choose('Whose photo is this?', [{ value: 0, label: 'A new medicine', icon: 'plus' }, ...medicines.filter(item => !item.archived).map(item => ({ value: item.id, label: `${item.name} ${item.dose}`.trim(), note: item.photo ? 'Its photo is replaced' : undefined }))]);
+      if (id === undefined) return;
+      if (id) { await host.api('photo', { id, file: files[0].ref }); host.go(`medicine/${id}`); return; }
+      host.go('edit/new');
+      photo = files[0].ref;
+      host.toast('Fill in the medicine. The photo is added when you save it.');
+    });
   } };
 }

@@ -29,6 +29,7 @@ class AboutGallery(Described):
         " ON new.id = old.id AND new.path = old.path)"
     }
     tells_figures = True
+    can_search = True
 
     @classmethod
     def load(cls) -> type[Addon]:

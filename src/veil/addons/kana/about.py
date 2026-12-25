@@ -23,6 +23,7 @@ def _tables() -> Sequence[Migration]:
 class AboutKana(Described):
     migrations = Later(1, _tables)
     tells_figures = True
+    can_search = True
 
     @classmethod
     def load(cls) -> type[Addon]:

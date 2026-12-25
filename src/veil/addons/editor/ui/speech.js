@@ -11,7 +11,7 @@ import { timeText } from './cuts.js';
  * @typedef {import('../../../web/static/shell/host.js').Host} Host
  * @typedef {import('../../../web/static/kit/events.js').Job} Job
  * @typedef {[start: number, end: number, text: string]} Line times are thousandths of a second
- * @typedef {{ lines: Line[] | null, cues: import('../../../web/static/components/subtitles.js').Cue[] }} Said
+ * @typedef {{ lines: Line[] | null, beside?: boolean, cues: import('../../../web/static/components/subtitles.js').Cue[] }} Said
  */
 
 const PAGE = 20;
@@ -85,6 +85,12 @@ export function createSpeech(host, { film, shown, files, here, seek, parts, chan
     const { text, name } = await result(kind);
     await host.shareFile({ name, kind: type, content: new Blob([text], { type: 'text/plain' }) });
   });
+  /** The subtitles of the whole original, next to it. The original stays as it is. */
+  const saveBeside = () => host.attempt(async () => {
+    beside.disabled = true;
+    try { host.toast(`Saved as “${(await host.api('speech/beside', { file: shown(), form })).name}”, next to the video.`); } finally { beside.disabled = false; }
+  });
+  const beside = button({ label: 'Save next to the video', icon: 'folder-down', onClick: () => { void saveBeside(); } });
   /** @param {number} number */
   const correct = async number => {
     const ref = shown();
@@ -152,8 +158,8 @@ export function createSpeech(host, { film, shown, files, here, seek, parts, chan
   const rest = h('div', { class: 'stack stack-tight', hidden: true }, h('p', { class: 'small' }, 'Some files were not written down yet.'), h('div', {}, button({ label: 'Write down all files', icon: 'captions', onClick: () => { void begin(); } })));
   const use = h('div', { class: 'stack fill', hidden: true }, rest, nothing, list, pages,
     h('div', { class: 'ed-pairs' }, button({ label: 'Copy text', icon: 'copy', onClick: () => { void copy(); } }), button({ label: 'Use text', icon: 'send', onClick: () => { void pass('txt', 'text'); } })),
-    film && h('div', { class: 'stack fill' }, kinds.element, h('div', {}, button({ label: 'Save subtitles', icon: 'captions', onClick: () => { void pass(form, 'subtitle'); } }))),
-    h('p', { class: 'soft small' }, film ? 'Both follow your cuts and speeds. “Export” can put the subtitles next to the finished video.' : 'The text follows your cuts. It stays here until Veil is closed.'),
+    film && h('div', { class: 'stack fill' }, kinds.element, h('div', { class: 'row' }, button({ label: 'Save subtitles', icon: 'captions', onClick: () => { void pass(form, 'subtitle'); } }), beside)),
+    h('p', { class: 'soft small' }, film ? 'Both follow your cuts and speeds. “Save next to the video” is for the original without cuts, and “Export” can put them next to the finished video.' : 'The text follows your cuts. It stays here until Veil is closed.'),
     fold(host, 'Try again', h('p', { class: 'small' }, 'Another model or language can give a better text. Your corrections are lost.'), h('div', {}, button({ label: 'Write it down again', icon: 'rotate-ccw', onClick: () => { void begin(); } }))));
 
   const draw = () => {
@@ -173,6 +179,7 @@ export function createSpeech(host, { film, shown, files, here, seek, parts, chan
     const ref = shown();
     const lines = known.get(ref)?.lines;
     nothing.hidden = !!lines;
+    beside.hidden = !lines?.length || !known.get(ref)?.beside;
     if (listed !== ref) {
       // Begin where the video is now.
       const next = (lines || []).findIndex(([, end]) => end > here() * 1000);

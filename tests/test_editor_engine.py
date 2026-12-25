@@ -53,6 +53,9 @@ class Shelf:
         path = self.folder / f"{item_id}.png"
         return OfferedFile(path, path.name) if item_id.isalnum() and path.is_file() else None
 
+    def add_beside(self, *_: Any) -> str:
+        raise NotImplementedError
+
 
 @pytest.fixture
 def engine(tmp_path: Path) -> Iterator[Engine]:

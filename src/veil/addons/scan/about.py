@@ -25,6 +25,7 @@ class AboutScan(Described):
     own_files = (
         OwnFiles("pages", "Scanned pages", "pages", tables=("scan_documents", "scan_pages", "scan_texts")),
     )
+    can_search = True
 
     @classmethod
     def load(cls) -> type[Addon]:

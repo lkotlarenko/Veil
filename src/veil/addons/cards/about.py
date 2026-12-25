@@ -37,6 +37,7 @@ class AboutCards(Described):
     )
     calendar_feeds = (Feed("due", "Cards that are due", "How many cards come back on each day."),)
     tells_figures = True
+    can_search = True
 
     @classmethod
     def load(cls) -> type[Addon]:

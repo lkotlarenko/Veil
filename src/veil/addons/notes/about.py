@@ -32,6 +32,7 @@ class AboutNotes(Described):
         Feed("tasks", "Things to tick off", "Lines of a list to tick off that have a day."),
     )
     own_times = True
+    can_search = True
 
     @classmethod
     def load(cls) -> type[Addon]:

@@ -118,6 +118,32 @@ def test_a_line_is_corrected_or_left_out(speech: Desk, monkeypatch: pytest.Monke
 
 
 @needs_tools
+def test_subtitles_go_next_to_the_original_and_replace_nothing(speech: Desk) -> None:
+    source = film(speech.media / "talk.mp4", *H264, seconds=6)
+    before = digest(source)
+    (speech.media / "Talk.srt").write_text("my own", encoding="utf-8")
+    (ref,) = speech.refs("talk.mp4")
+
+    def save(**more: Any) -> Any:
+        return speech.browser.post(f"{BASE}/beside", {"file": ref, "form": "srt", **more})
+
+    assert save().status == 404  # Nothing was written down yet.
+    write_down(speech, ref)
+    assert speech.browser.post(f"{BASE}/lines", {"file": ref}).json["beside"] is True
+    assert [save().json["name"], save().json["name"], save(form="vtt").json["name"]] == [
+        "talk.2.srt",
+        "talk.3.srt",
+        "talk.vtt",
+    ]
+    assert parse((speech.media / "talk.2.srt").read_bytes(), ".srt") == list(WORDS)
+    assert len(neighbours(source, speech.media)) == 4
+    assert (speech.media / "Talk.srt").read_text(encoding="utf-8") == "my own"
+    for wrong in ("txt", "exe", "../", ""):
+        assert save(form=wrong).status == 400
+    assert digest(source) == before and speech.leftovers() == []
+
+
+@needs_tools
 def test_a_changed_file_needs_a_new_text(speech: Desk) -> None:
     path = film(speech.media / "talk.mp4", *H264, seconds=6)
     (ref,) = speech.refs("talk.mp4")

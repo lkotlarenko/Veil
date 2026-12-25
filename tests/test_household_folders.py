@@ -204,3 +204,21 @@ def test_two_people_in_one_folder(
     assert anna.browser.post(f"{BASE}rename", {"id": number(anna.gallery, "works.png"), "name": "new"}).status == 200  # fmt: skip
     scan(gallery)
     assert number(gallery, "new.png") and place(gallery, "Trips")
+
+
+def test_nothing_is_put_next_to_a_file_that_somebody_may_only_look_at(
+    anna: Person, looks: Path, works: Path
+) -> None:
+    inputs = anna.space.addons.inputs
+    items = anna.browser.get("/api/files?source=gallery&limit=60").json["items"]
+    results = []
+    for item in items:
+        path = inputs.open(item["ref"]).path
+        try:
+            results.append((path.is_relative_to(works), inputs.add_beside(item["ref"], ".srt", b"text")))
+        except Problem as exc:
+            assert path.is_relative_to(looks), exc
+    assert results and all(allowed for allowed, _name in results)
+    assert not list(looks.rglob("*.srt")) and list(works.rglob("*.srt"))
+    with pytest.raises(Problem):
+        inputs.add_beside(items[0]["ref"], ".sh", b"text")

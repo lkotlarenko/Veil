@@ -488,6 +488,10 @@ class Addon(Described):
         """Find and check an offered file. ``item_id`` comes from a browser."""
         return None
 
+    def add_beside(self, item_id: str, ending: str, data: bytes) -> str:
+        """Put a new file next to an offered one, such as its subtitles, and return its name. Nothing is ever replaced."""
+        raise Problem("Nothing can be saved next to this file.")
+
     def keep_file(self, name: str, path: Path) -> str:
         """Take a copy of a finished file from another addon. Return the name for people."""
         raise NotImplementedError

@@ -26,6 +26,7 @@ class AboutFolio(Described):
     # Nobody confirmed the programs of a backup, so extensions are never brought by one.
     stays_here: ClassVar[Mapping[str, str]] = {"folio_extensions": "1"}
     tells_figures = True
+    can_search = True
 
     @classmethod
     def load(cls) -> type[Addon]:

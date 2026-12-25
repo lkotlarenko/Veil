@@ -13,6 +13,12 @@
     "input_files": true,
     "storage": true
   },
+  "accepts": {
+    "action": "Use as the photo of a medicine",
+    "kinds": [
+      "image"
+    ]
+  },
   "widgets": [
     {
       "id": "today",

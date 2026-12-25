@@ -197,6 +197,27 @@ def test_the_page_of_a_medicine(open_page: OpenPage, meds: MedsAddon, tmp_path: 
     assert all(medicine.id != number for medicine in meds.cabinet.all())
 
 
+def test_a_picture_of_the_gallery_becomes_the_photo(open_page: OpenPage, meds: MedsAddon) -> None:
+    add(meds)
+    page = open_page("#/gallery", **DESKTOP)
+
+    def send() -> None:
+        page.get_by_role("button", name="Select", exact=True).click()
+        page.locator(".tile[data-kind='image'], .tile").first.click()
+        page.get_by_role("button", name="Use in another tool").click()
+        page.get_by_role("dialog").get_by_role("button", name="Use as the photo of a medicine").click()
+
+    send()
+    page.get_by_role("dialog").get_by_role("button", name="Ibuprofen 400 mg").click()
+    expect(page.get_by_role("img", name="Photo of Ibuprofen")).to_be_visible()
+    page.evaluate("location.hash = '#/gallery'")
+    send()
+    page.get_by_role("dialog").get_by_role("button", name="A new medicine").click()
+    page.get_by_label("Name", exact=True).fill("Vitamin D")
+    page.get_by_role("button", name="Save", exact=True).click()
+    wait_for(lambda: any(medicine.name == "Vitamin D" and medicine.photo for medicine in meds.cabinet.all()))
+
+
 def test_a_name_is_never_read_as_a_page(open_page: OpenPage, meds: MedsAddon) -> None:
     attack = "<img src=x onerror=alert(1)>"
     first = add(meds, attack, note=f"{attack}\nmore", unit="<b>")

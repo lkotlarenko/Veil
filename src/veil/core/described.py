@@ -119,6 +119,7 @@ class Described:
     ``notifies`` lists what the owner can hear about in notifications, see ``core/notifications/notes.py``.
     ``calendar_feeds`` lists dates that a calendar may show, see ``core/calendar_feeds.py``. ``own_times`` says that the addon
     does something by itself at certain moments, see ``AddonContext.wake_at``. With ``tells_figures``, it has ``figures`` for the statistics.
+    With ``can_search``, it has ``find_items``. The search wakes no other addon.
     """
 
     id: ClassVar[str]
@@ -148,6 +149,7 @@ class Described:
     calendar_feeds: ClassVar[tuple[Feed, ...]] = ()
     own_times: ClassVar[bool] = False
     tells_figures: ClassVar[bool] = False
+    can_search: ClassVar[bool] = False
     # Whether files that others put into its folders can be seen in it. Then it has ``files_added``.
     shows_new_files: ClassVar[bool] = False
     frame: ClassVar[Frame | None] = None  # Only addons by other people have one.

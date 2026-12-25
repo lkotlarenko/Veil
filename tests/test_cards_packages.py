@@ -46,6 +46,9 @@ class Source:
         path = self.folder / item_id
         return OfferedFile(path, item_id) if path.is_file() else None
 
+    def add_beside(self, *_: Any) -> str:
+        raise NotImplementedError
+
     def keep_file(self, name: str, path: Path) -> str:
         (self.folder / name).write_bytes(path.read_bytes())
         return name

@@ -37,6 +37,7 @@ class AboutMeds(Described):
         Feed(REFILLS, "Refills", "The day on which a supply will run low, if you keep to your schedule."),
     )
     tells_figures = True
+    can_search = True
 
     @classmethod
     def load(cls) -> type[Addon]:

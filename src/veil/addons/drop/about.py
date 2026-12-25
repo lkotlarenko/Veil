@@ -49,6 +49,7 @@ class AboutDrop(Described):
     stays_here: ClassVar[Mapping[str, str]] = {"drop_files": "1"}  # They are only passing through.
     together = TOGETHER
     own_times = True
+    can_search = True
 
     @classmethod
     def load(cls) -> type[Addon]:

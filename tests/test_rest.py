@@ -386,3 +386,20 @@ def test_a_real_wait_ends_at_the_right_moment() -> None:
     assert 0 <= at[0] < 5
     wait_for(lambda: not life.waits)
     life.close()
+
+
+def test_the_search_only_wakes_addons_that_have_something_to_find(
+    fresh: tuple[Application, Browser],
+) -> None:
+    app, browser = fresh
+    before = awake(app)  # Those with times of their own look at them once.
+    assert browser.get("/api/search?q=anything").status == 200
+    assert awake(app) - before == {addon.id for addon in ADDONS if addon.can_search} - before
+
+
+def test_every_addon_says_what_it_can_be_asked_for(veil: Application) -> None:
+    """Otherwise the search or the statistics would leave it out without a word."""
+    for described in ADDONS:
+        addon = described.load()
+        assert described.can_search == (addon.find_items is not Addon.find_items), described.id
+        assert described.tells_figures == (addon.figures is not Addon.figures), described.id

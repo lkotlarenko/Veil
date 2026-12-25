@@ -125,6 +125,27 @@ class Changes:
             self._marks.moved(folder, relative, new_folder, place)
             self._index.moved(media_id, new_folder, place)
 
+    # --- Something next to a file ---
+
+    def add_beside(self, media_id: int, ending: str, data: bytes) -> str:
+        """Write subtitles next to a video: clip.srt, or clip.2.srt if that is there already."""
+        path, root, folder, _relative = self._find(media_id)
+        self._context.rights.check_change(path)
+        if not has_room(path.parent, len(data)):
+            raise Problem("There is not enough free disk space.", status=507)
+        target = Target.at(folder, root, path.parent)
+        for number in range(1, MAX_NUMBER + 1):
+            name = f"{path.stem}{'' if number == 1 else f'.{number}'}{ending}"
+            if folded(name) in target.taken:
+                continue
+            target.check()
+            try:
+                if save_new(path.parent, name, lambda file: file.write(data)):
+                    return name
+            except OSError:
+                raise Problem(REFUSED) from None
+        raise Problem(TOO_MANY)
+
     # --- Rename ---
 
     def rename(self, media_id: int, text: str) -> str:

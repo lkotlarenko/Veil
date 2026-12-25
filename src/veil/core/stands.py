@@ -279,6 +279,10 @@ class Stand:
         with self.using() as addon:
             return addon.locate_file(item_id)
 
+    def add_beside(self, item_id: str, ending: str, data: bytes) -> str:
+        with self.using() as addon:
+            return addon.add_beside(item_id, ending, data)
+
     def keep_file(self, name: str, path: Path) -> str:
         with self.using() as addon:
             return addon.keep_file(name, path)
@@ -292,6 +296,8 @@ class Stand:
             addon.files_added(folder, files)
 
     def find_items(self, query: Query) -> Sequence[Found]:
+        if not self.about.can_search:
+            return ()
         with self.using() as addon:
             return addon.find_items(query)
 

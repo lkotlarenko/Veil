@@ -31,6 +31,7 @@ class AboutFetch(Described):
     # They are about files on this computer, and links may hold something private.
     stays_here: ClassVar[Mapping[str, str]] = {"fetch_packages": "1", "fetch_items": "1"}
     notifies = (TOPIC,)
+    can_search = True
 
     @classmethod
     def load(cls) -> type[Addon]:

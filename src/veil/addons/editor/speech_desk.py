@@ -93,6 +93,7 @@ class SpeechDesk:
             Route("POST", "speech/start", self.start),
             Route("POST", "speech/correct", self.correct),
             Route("POST", "speech/file", self.file, max_body=MAX_BODY),
+            Route("POST", "speech/beside", self.beside),
         )
 
     @property
@@ -132,10 +133,12 @@ class SpeechDesk:
 
     def lines(self, call: Call) -> Reply:
         """What is said in a file, with the times of the file, and the same as subtitles. ``lines`` is None if it is unknown."""
-        said = self.said(self._file(call))
+        file = self._file(call)
+        said = self.said(file)
         if said is None:
-            return {"lines": None, "cues": []}
+            return {"lines": None, "cues": [], "beside": False}
         return {
+            "beside": file.root is not None,
             "lines": [[cue.start, cue.end, cue.text] for cue in said.segments],
             "cues": [[cue.start, cue.end, cue.text, 0] for cue in said.cues],
         }
@@ -216,6 +219,19 @@ class SpeechDesk:
             raise Problem("Nothing is said in these parts.")
         text = Transcript(tuple(cues), "").text if form == "txt" else write(cues, f".{form}")
         return {"text": text, "name": f"{Path(files[refs[0]].name).stem}.{form}"}
+
+    def beside(self, call: Call) -> Reply:
+        """Save the subtitles of a whole original video next to it, so that the Gallery and players find them."""
+        file, form = self._file(call), call.text("form", 3)
+        if form not in FORMS[:2] or file.kind != "video":
+            raise wrong_edits()
+        said = self.said(file)
+        if said is None:
+            raise Problem(_GONE, status=404)
+        if not said.cues:
+            raise Problem("Nothing is said in this video.")
+        text = write(list(said.cues), f".{form}")
+        return {"name": self.context.inputs.add_beside(file.ref, f".{form}", text.encode())}
 
     def subtitles(self, pieces: Iterable[tuple[InputFile, float, float, float]], form: str) -> str:
         """Return subtitles for a finished video, or nothing if nobody speaks in it."""

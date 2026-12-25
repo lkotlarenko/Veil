@@ -21,7 +21,7 @@ from typing import Any, BinaryIO, Protocol
 
 from veil.core.errors import Problem
 from veil.core.jobs import DISK_RESERVE
-from veil.core.media_types import FILE_KINDS, KINDS, kind_of
+from veil.core.media_types import FILE_KINDS, KINDS, SUBTITLES, kind_of
 from veil.core.zipping import safe_name
 from veil.security.files import private_folder
 from veil.security.paths import new_file_flags, resolve_inside
@@ -33,6 +33,7 @@ MAX_PAGE = 60
 MAX_UPLOAD = 4 * 1024**3
 MAX_UPLOADS = 200
 MAX_ALL_UPLOADS = 8 * 1024**3
+MAX_BESIDE = 8 * 1024**2  # Subtitles of many hours.
 KEEP_UPLOADS = 24 * 3600.0
 _UPLOAD_ID = re.compile(r"[0-9a-f]{32}")
 
@@ -77,6 +78,8 @@ class FileSource(Protocol):
     def find_files(self, search: str, kinds: Sequence[str], start: int, limit: int) -> FilePage: ...
 
     def locate_file(self, item_id: str) -> OfferedFile | None: ...
+
+    def add_beside(self, item_id: str, ending: str, data: bytes) -> str: ...
 
 
 class FileKeeper(Protocol):
@@ -198,6 +201,14 @@ class InputFiles:
             raise Problem("One of the files is not there any more. Please choose it again.")
         size = found.path.stat().st_size
         return InputFile(ref, found.name, kind_of(found.name) or "", size, found.path, found.root)
+
+    def add_beside(self, ref: str, ending: str, data: bytes) -> str:
+        """Put subtitles next to a file, where its owner allows that. Return the name of the new file."""
+        source_id, _, item_id = ref.partition(":")
+        offered = self._sources.get(source_id)
+        if offered is None or ending not in SUBTITLES or not 0 < len(data) <= MAX_BESIDE:
+            raise Problem("Nothing can be saved next to this file.")
+        return offered[1].add_beside(item_id, ending, data)
 
     def open_all(self, refs: object, kinds: Sequence[str]) -> list[InputFile]:
         """Check what a page sent: a list of references to files of the right kinds."""

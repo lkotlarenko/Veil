@@ -27,6 +27,7 @@ class AboutCalendar(Described):
     migrations = Later(1, _tables)
     notifies = (Topic(SOON, "Something is coming up", "At the time that you chose for an event.", settings=("titles",)),)  # fmt: skip
     own_times = True
+    can_search = True
 
     @classmethod
     def load(cls) -> type[Addon]:

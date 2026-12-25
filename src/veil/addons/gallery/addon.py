@@ -191,6 +191,11 @@ class GalleryAddon(AboutGallery, Addon):
             OfferedFile(found[0], found[0].name, self.index.root_of(item_id)) if found is not None else None
         )
 
+    def add_beside(self, item_id: str, ending: str, data: bytes) -> str:
+        if self.locate_file(item_id) is None:
+            raise Problem("The file no longer exists.", status=404)
+        return self.changes.add_beside(int(item_id), ending, data)
+
     def _list_changed(self) -> None:
         """Pages that stay open compare this number to see whether their list is old."""
         with self._version_lock:

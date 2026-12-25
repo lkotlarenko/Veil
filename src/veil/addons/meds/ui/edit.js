@@ -8,8 +8,8 @@ const UNITS = ['mg', 'mcg', 'g', 'mL', 'IU', '%', 'pill', 'drop'];
 const OTHER = 'other';
 const MOST_TIMES = 24;
 
-/** @param {import('./parts.js').Host} host @param {() => void} leave @returns {import('./parts.js').View} */
-export function createEdit(host, leave) {
+/** @param {import('./parts.js').Host} host @param {() => void} leave @param {(id: number) => Promise<unknown>} saved @returns {import('./parts.js').View} */
+export function createEdit(host, leave, saved) {
   const { h, fill, button } = host;
   const element = h('div', { class: 'stack fill' });
 
@@ -115,7 +115,7 @@ export function createEdit(host, leave) {
       event.preventDefault();
       fill(problem);
       save.disabled = true;
-      try { await host.api('save', read()); host.toast('Saved.'); leave(); } catch (error) { fill(problem, host.explain(error)); } finally { save.disabled = false; }
+      try { const { medicine: made } = await host.api('save', read()); await saved(made.id); host.toast('Saved.'); leave(); } catch (error) { fill(problem, host.explain(error)); } finally { save.disabled = false; }
     } } },
     part('The medicine', name.element, h('div', { class: 'md-pair' }, strength.element, ownUnit.element), units, forms, colour.element, note.element),
     part('When', kinds, fixed, hours, need, range, remind.element),
