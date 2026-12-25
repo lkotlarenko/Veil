@@ -122,6 +122,9 @@ def test_a_copy_out_of_a_folder_is_looking_but_a_move_is_changing(
 def test_the_page_knows_where_something_can_be_changed(anna: Person, looks: Path, works: Path) -> None:
     said = {item["name"]: item["change"] for item in anna.browser.get(f"{BASE}library").json["folders"]}
     assert said == {"media": False, "works": True}
+    shown = anna.browser.post(f"{BASE}browse", {}).json["list"]
+    files = anna.browser.get(f"{BASE}items?list={shown}").json["items"]
+    assert {item["place"].split("/")[0]: item["change"] for item in files} == said
     offered = [item["name"] for item in anna.browser.get("/api/shared-folders").json["folders"]]
     assert offered == ["works"], "other addons only offer folders in which they can save"
 
@@ -131,6 +134,7 @@ def test_a_folder_that_is_closed_meanwhile(anna: Person, browser: Browser, works
     kept = anna.browser.post(f"{BASE}delete", {"ids": [number(anna.gallery, "works.png")]}).json["ids"]
     open_folders(browser, anna, {works: False})
     before = tree(works)
+    assert anna.browser.get(f"{BASE}deleted").json["files"] == []
     for forever in (False, True):
         reply = anna.browser.post(f"{BASE}deleted/change", {"ids": kept, "forever": forever})
         assert reply.status != 200 or reply.json["count"] == 0
@@ -175,6 +179,15 @@ def test_the_closest_folder_decides(tmp_path: Path) -> None:
     assert not twice.may_change(tmp_path / "a" / "x.png")
     assert not rights(Grant("gallery", tmp_path / "a", True)).may_change(tmp_path / "ab" / "x.png")
     assert not rights().may_change(tmp_path) and FolderRights().may_change(tmp_path)
+    # A link in an open folder counts as the place that it leads to.
+    inner.mkdir(parents=True)
+    link = tmp_path / "a" / "link"
+    try:
+        link.symlink_to(inner, target_is_directory=True)
+    except OSError:
+        pass  # Windows only allows links to some people.
+    else:
+        assert not outside.may_change(link / "x.png") and inside.may_change(link / "x.png")
     with pytest.raises(Problem) as caught:
         inside.check_change(inner / "x.png", tmp_path / "a" / "x.png")
     assert (caught.value.status, caught.value.code) == (403, "read_only")

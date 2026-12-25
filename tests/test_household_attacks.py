@@ -18,12 +18,14 @@ from typing import Any
 import pytest
 
 from tests.files import picture
-from tests.helpers import Browser, definition, finish
+from tests.helpers import Browser, FakeWeb, definition, finish
 from tests.household import Person, invite, open_folders
 from veil.addons.booru.addon import BooruAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 from veil.core.errors import Problem
+from veil.security.outbound import OutboundError
+from veil.security.service_client import service_address
 from veil.space import Space
 from veil.web.endpoints import all_endpoints
 from veil.web.exchange import Endpoint
@@ -394,3 +396,31 @@ def test_folders_of_others_are_closed(
     open_folders(browser, anna, {})
     for way in ("media", "download", "tile", "view", "about", "link"):
         assert anna.browser.get(f"/api/addons/gallery/{way}/{row['id']}").status == 404, way
+
+
+def test_only_the_owner_reaches_the_network_at_home(veil: Application, web: FakeWeb, anna: Person) -> None:
+    web.addresses["box.example"] = [["192.168.1.9"]]
+    place = service_address("https://box.example", home=True)
+    for space, allowed in ((veil.own, True), (anna.space, False)):
+        before = len(web.connections)
+        client = space.addons.addons["calendar"].context.own_servers
+        try:
+            client.open(place, "GET", "/", headers={}, max_bytes=1000, total_timeout=5).close()
+        except OutboundError as exc:
+            assert ("Only the owner" in str(exc)) is not allowed
+        assert (len(web.connections) > before) is allowed
+
+
+def test_settings_with_folders_and_services_are_only_offered_to_the_owner(
+    browser: Browser, anna: Person
+) -> None:
+    kinds = [
+        {
+            setting["kind"]
+            for addon in person.get("/api/addons").json["addons"]
+            for setting in addon["settings"]
+        }
+        for person in (browser, anna.browser)
+    ]
+    assert {"folders", "service"} <= kinds[0]
+    assert kinds[1] and not {"folders", "service"} & kinds[1]

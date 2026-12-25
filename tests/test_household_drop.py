@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import hashlib
+import sqlite3
 from typing import Any
 
 import pytest
@@ -142,7 +143,10 @@ def test_switching_it_off_closes_it_and_keeps_the_files(
 ) -> None:
     anna, _ = people
     file_id = put(anna.browser, "one.txt")
+    database = veil.household.commons._open["drop"].database
     assert switch(browser, on=False).status == 200
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        database.read("SELECT 1")
     assert anna.browser.get(f"{SHARED}/download/{file_id}").status == 404
     assert anna.browser.get(f"{OWN}/files").json["household"] is False
     assert not veil.household.commons._open, "nothing of it is open or waits for anything"
