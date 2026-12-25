@@ -16,8 +16,7 @@ from tests.test_recognition import ENGLISH, PORTUGUESE, Bench, bench, pretend, s
 from tests.test_scan import RECIPE, Desk, desk, photo  # noqa: F401 - fixtures
 from tests.tools import needs_tesseract, use_tools
 from veil.addons.scan import texts
-from veil.addons.scan.store import MIGRATION
-from veil.addons.scan.texts import TEXTS
+from veil.addons.scan.schema import MIGRATIONS
 from veil.core.database import Database
 from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job
 
@@ -205,10 +204,10 @@ def test_a_backup_brings_the_text_only_with_its_page(desk: Desk, pretend: Any) -
 
 def test_documents_of_the_version_before_get_the_new_tables(tmp_path: Path) -> None:
     database = Database(tmp_path / "veil.db")
-    database.migrate({"tool/scan": (MIGRATION,)})
+    database.migrate({"tool/scan": MIGRATIONS[:1]})
     database.write("INSERT INTO scan_documents (name, created, changed) VALUES ('Old', 1, 1)")
     database.write("INSERT INTO scan_pages (document, place, version, recipe, size, created) VALUES (1, 1, 2, '', 9, 1)")  # fmt: skip
-    database.migrate({"tool/scan": (MIGRATION, TEXTS)})
+    database.migrate({"tool/scan": MIGRATIONS})
     assert database.read("SELECT name FROM scan_documents")[0]["name"] == "Old"
     assert database.read("SELECT COUNT(*) AS n FROM scan_texts")[0]["n"] == 0
     database.close()

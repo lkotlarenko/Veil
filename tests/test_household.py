@@ -339,10 +339,10 @@ def test_members_come_back_after_a_restart(folders: Folders, web: FakeWeb, serve
     owner = serve(app)
     app.start()
     try:
-        wait_for(lambda: app.household.find(anna.id))
+        assert app.household.find(anna.id) is None, "Nothing goes on there, so nobody opens it."
         anna = Person(anna.id, owner, anna.password, app)
-        assert anna.space.notifications.on and not app.notifications.on
         assert anna.login().get("/api/session").json["profile"]["name"] == "Anna"
+        assert anna.space.notifications.on and not app.notifications.on
     finally:
         app.server.stop()
         app.close()

@@ -442,7 +442,7 @@ def test_a_cancelled_upload_leaves_nothing(browser: Browser, store: DropStore) -
 
 
 def test_an_abandoned_upload_is_deleted_by_itself(
-    browser: Browser, store: DropStore, monkeypatch: pytest.MonkeyPatch
+    veil: Application, browser: Browser, store: DropStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     keep = put(browser, "keep.txt")
     monkeypatch.setattr(store_module, "SILENCE", 1.0)
@@ -451,7 +451,7 @@ def test_an_abandoned_upload_is_deleted_by_itself(
     assert len(on_disk(store)) == 2
     wait_for(lambda: on_disk(store) == [keep], 8)  # Nobody asks for anything meanwhile.
     assert browser.get(f"{API}/sent/{file_id}").json["code"] == "gone"
-    assert store._timer is None, "nothing runs while nothing is expected"
+    wait_for(lambda: veil.addons.alarms.of("drop") is None)  # Nothing wakes Drop while nothing is expected.
 
 
 # --- Restarts ---
@@ -541,15 +541,18 @@ def test_files_disappear_when_the_owner_wants_that(
     def keep(value: str) -> None:
         assert browser.post("/api/settings", {"addon": "drop", "values": {"keep": value}}).status == 200
 
+    def alarm() -> float | None:
+        return veil.addons.alarms.of("drop")
+
     old = put(browser, "old.txt")
     store._database.write("UPDATE drop_files SET created = 1 WHERE id = ?", old)
-    assert store._timer is None
+    assert alarm() is None
     keep("24 hours")
     (file,) = listed(browser)["files"]
     assert 86000 < file["expires"] - time.time() <= 86400, "an old file gets the whole new time"
-    assert store._timer is not None
+    assert alarm() is not None
     keep("Until I delete them")
-    assert listed(browser)["files"][0]["expires"] is None and store._timer is None
+    assert listed(browser)["files"][0]["expires"] is None and alarm() is None
     keep("7 days")
     store._database.write("UPDATE drop_files SET expires = ?", time.time() + 0.2)
     store._schedule()
@@ -650,7 +653,7 @@ def test_a_server_that_stops_ends_the_uploads(veil: Application, serve: Serve, s
     browser = serve(veil)
     browser.login()
     begin(browser, "a.bin", 100)
-    assert store._timer is not None
+    assert veil.addons.alarms.of("drop") is not None
     store.close()
     assert begin(browser, "b.bin", 1).status == 503
 

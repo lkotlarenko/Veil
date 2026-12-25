@@ -13,8 +13,6 @@ from veil.core.media_types import local_type
 
 GIGABYTE = 1000**3
 MAX_NAME = 1000
-DAY = 86400.0
-KEEP: dict[str, float | None] = {"Until I delete them": None, "24 hours": DAY, "7 days": 7 * DAY}
 
 
 def check_start(call: Call) -> int:

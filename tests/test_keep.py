@@ -17,7 +17,8 @@ from veil.addons.booru.addon import BooruAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 from veil.core import filing
-from veil.core.contract import Call, ContractError
+from veil.core.contract import Call
+from veil.core.described import ContractError
 from veil.core.errors import Problem
 from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job
 from veil.core.media_types import looks_like_media

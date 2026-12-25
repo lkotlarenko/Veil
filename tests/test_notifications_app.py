@@ -22,7 +22,8 @@ from tests.test_backup_cloud import DAY, Clock, clock, plan, ring, service, stor
 from tests.test_fetch import Desk as Loading
 from tests.test_fetch import Site, desk
 from veil.app import Application
-from veil.core.contract import Addon, ContractError
+from veil.core.contract import Addon
+from veil.core.described import ContractError
 from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.jobs import Job, JobHandler
@@ -373,7 +374,7 @@ def test_data_of_the_version_before_gets_the_new_tables(tmp_path: Path, web: Fak
     old.owner.set(PASSWORD)
     old.close()
     with sqlite3.connect(folders.data / "veil.db") as database:  # As 1.3.0 left it.
-        for table in ("notifications", "notification_plans", "notification_choices"):
+        for table in ("notifications", "notification_plans", "notification_choices", "notification_stamps"):
             database.execute(f"DROP TABLE {table}")
         database.execute("DELETE FROM migrations WHERE component = 'notifications'")
     database.close()

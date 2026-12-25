@@ -1,0 +1,57 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""What Veil knows about this addon before somebody opens it."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import TYPE_CHECKING, ClassVar
+
+from veil.core.database import Migration
+from veil.core.described import Described, Later
+from veil.core.household.common import Common, Part, Together
+from veil.core.settings import Setting
+
+if TYPE_CHECKING:
+    from veil.core.contract import Addon
+
+DAY = 86400.0
+KEEP: dict[str, float | None] = {"Until I delete them": None, "24 hours": DAY, "7 days": 7 * DAY}
+
+
+def _tables() -> Sequence[Migration]:
+    from veil.addons.drop.schema import MIGRATIONS
+
+    return MIGRATIONS
+
+
+def _begin(common: Common) -> Part:
+    from veil.addons.drop.together import begin
+
+    return begin(common)
+
+
+TOGETHER = Together(
+    "Household Drop",
+    "A second Drop that everybody in the household can use. Everyone sees all files in it. The own Drop of each person stays private.",
+    Later(3, _tables),
+    _begin,
+    (
+        Setting("capacity", "number", "Room for the files", default=5, minimum=1, maximum=10000, presets=(2, 5, 10, 50), unit="GB",
+                help="Veil always leaves at least 1 GB of the disk free, even if less fits then."),
+        Setting("keep", "choice", "Delete files", default="7 days", choices=tuple(KEEP)),
+    ),
+)  # fmt: skip
+
+
+class AboutDrop(Described):
+    migrations = Later(3, _tables)
+    stays_here: ClassVar[Mapping[str, str]] = {"drop_files": "1"}  # They are only passing through.
+    together = TOGETHER
+    own_times = True
+
+    @classmethod
+    def load(cls) -> type[Addon]:
+        from veil.addons.drop.addon import DropAddon
+
+        return DropAddon

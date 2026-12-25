@@ -8,6 +8,7 @@ import shutil
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from veil.addons.downloader.about import AboutDownloader
 from veil.addons.downloader.fetch import MAX_BYTES, Fetcher, check_address
 from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
@@ -23,7 +24,7 @@ IN_MP4 = {"h264", "hevc", "av1", "vp9"}
 IN_WEBM = {"vp8", "vp9", "av1"}
 
 
-class DownloaderAddon(Addon):
+class DownloaderAddon(AboutDownloader, Addon):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self.ffmpeg = FFmpeg(context)

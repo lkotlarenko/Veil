@@ -315,6 +315,7 @@ def test_a_running_film_can_be_stopped(studio: Desk, tool: str) -> None:
 def test_a_film_that_takes_too_long_is_stopped(studio: Desk) -> None:
     film(studio.media / "long.mkv", "-c:v", "mpeg4", seconds=60, size="1280x720")
     key = ("converter", "convert")
+    studio.veil.addons.stands[key[0]].wake()
     studio.veil.jobs._handlers[key] = replace(studio.veil.jobs._handlers[key], timeout=1.0)
     job = studio.run("converter", ["long.mkv"], formats={"video": "webm"})
     assert job.state == FAILED and "too long" in job.error and studio.leftovers() == []

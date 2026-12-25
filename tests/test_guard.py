@@ -111,7 +111,7 @@ def test_a_fault_never_tells_what_is_inside(
         raise RuntimeError("/somewhere/private and the key 12345")
 
     monkeypatch.setattr(
-        "veil.web.guard.all_endpoints", lambda space: [Endpoint("GET", "/api/broken", broken, public=True)]
+        "veil.web.guard.core_endpoints", lambda: [Endpoint("GET", "/api/broken", broken, public=True)]
     )
     guard = Guard(veil)
     guard.use(veil.own)

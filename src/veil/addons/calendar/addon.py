@@ -11,20 +11,19 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from veil.addons.calendar import events, ics
+from veil.addons.calendar.about import SOON, AboutCalendar
 from veil.addons.calendar.book import ALL, Book, Calendar, check_colour
 from veil.addons.calendar.events import Event
-from veil.addons.calendar.schema import COLOURS, MAX_DAYS, MAX_EVENTS, MIGRATIONS
+from veil.addons.calendar.schema import COLOURS, MAX_DAYS, MAX_EVENTS
 from veil.addons.calendar.sync import DAV, Source, Sync
-from veil.addons.calendar.timer import Timer
 from veil.core.calendar_feeds import MAX_DAYS as FEED_DAYS
 from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.jobs import UNFINISHED, Job, JobHandler
-from veil.core.notifications.notes import Note, Reminder, Topic
+from veil.core.notifications.notes import Note, Reminder
 
-SOON = "soon"
 NEXT = "next"  # The key of the one reminder that is planned.
 AHEAD = 400  # Days in which the next reminder is looked for.
 STALE = 3600.0  # After this, nobody needs to hear that something began.
@@ -32,24 +31,26 @@ MAX_BODY = 256 * 1024
 MAX_FOUND = 12
 
 
-class CalendarAddon(Addon):
-    migrations = MIGRATIONS
-    notifies = (Topic(SOON, "Something is coming up", "At the time that you chose for an event.", settings=("titles",)),)  # fmt: skip
-
+class CalendarAddon(AboutCalendar, Addon):
     def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:
         super().__init__(context)
         self._clock = clock
         self.book = Book(context.database, lambda: self._clock())
         self.sync = Sync(context, self.book, self._changed, lambda: self._clock())
-        self.timer = Timer(self.sync.next_time, self._update_due, lambda: self._clock())
         self._lock = threading.Lock()
         self._running: dict[int, str] = {}  # The task of each source.
         if not self.book.calendars():
             self.book.add_calendar("My calendar", "teal")
-        self.timer.look_again()
+        self._plan_update()
 
-    def close(self) -> None:
-        self.timer.close()
+    def _plan_update(self) -> None:
+        """Call this after every change of what is updated by itself."""
+        self.context.wake_at(self.sync.next_time())
+
+    def time_has_come(self) -> None:
+        for source in self.sync.due():
+            self._start(source, background=True)
+        self._plan_update()
 
     @property
     def job_handlers(self) -> Mapping[str, JobHandler]:
@@ -175,7 +176,7 @@ class CalendarAddon(Addon):
 
     def _connection(self, call: Call) -> Reply:
         source = self.sync.change(_id(call.data.get("id")), call.data)
-        self.timer.look_again()
+        self._plan_update()
         if call.data.get("password"):
             self._start(source)
         return {}
@@ -183,7 +184,7 @@ class CalendarAddon(Addon):
     def _disconnect(self, call: Call) -> Reply:
         source = self.sync.get(_id(call.data.get("id")))
         self.sync.remove(source.id)
-        self.timer.look_again()
+        self._plan_update()
         return {}
 
     def _update(self, call: Call) -> Reply:
@@ -193,13 +194,16 @@ class CalendarAddon(Addon):
         job = self.context.job(self._running.get(source_id, ""))
         return job.id if job and job.state in UNFINISHED else ""
 
-    def _start(self, source: Source, *, first: bool = False) -> Job:
+    def _start(self, source: Source, *, first: bool = False, background: bool = False) -> Job:
         """Update a source, unless that happens already."""
         with self._lock:
             if (busy := self._busy(source.id)) and (job := self.context.job(busy)):
-                return job
+                return job if background else self.context.hurry(job)
             job = self.context.submit(
-                "update", {"source": source.id, "first": first}, title=f"Update {source.name or source.host}"
+                "update",
+                {"source": source.id, "first": first},
+                title=f"Update {source.name or source.host}",
+                background=background,
             )
             self._running = {**self._running, source.id: job.id}
             return job
@@ -209,12 +213,8 @@ class CalendarAddon(Addon):
         try:
             result = self.sync.run(job, params["source"], first=params["first"])
         finally:
-            self.timer.look_again()
+            self._plan_update()
         return result
-
-    def _update_due(self) -> None:
-        for source in self.sync.due():
-            self._start(source)
 
     def _send_changes(self) -> None:
         """Tell the servers at once what was changed here. If that fails, the next update does it."""

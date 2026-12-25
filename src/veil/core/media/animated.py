@@ -30,7 +30,7 @@ from veil.core.media.animated_files import (
 )
 from veil.core.media.animated_files import Unusable as _Unusable
 from veil.core.media.encoding import FILM
-from veil.core.media.ffmpeg import Cut, FFmpeg, TooLarge, threads
+from veil.core.media.ffmpeg import Cut, FFmpeg, TooLarge
 from veil.core.media.frame_plan import FramePlan, PlanError, Shape, Step, check, in_hundredths, storable
 from veil.core.media.pictures import PICTURE_FORMATS, ask_for_picture
 from veil.core.workers import WorkerPool
@@ -318,7 +318,7 @@ class AnimatedPictures:
         self._ffmpeg.write(
             job, Cut(cut.path, cut.start, length), target,
             ["-map", "0:V:0", "-an", "-map_metadata", "-1", "-vf", ",".join(steps), "-c:v", "apng", "-pred", "up",
-             "-threads", threads(), "-plays", "0", "-f", "apng"],
+             "-threads", job.threads(), "-plays", "0", "-f", "apng"],
             duration=length, tell=tell,
         )  # fmt: skip
         return target
@@ -387,7 +387,7 @@ class AnimatedPictures:
         self._ffmpeg.draw(
             job, reel, target,
             ["-map", "0:v:0", "-an", *FILM[options.form], "-vf", colours, "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
-             "-color_range", "tv", "-fps_mode", "vfr", "-enc_time_base", "1:1000", "-map_metadata", "-1", "-threads", threads(), *extra],
+             "-color_range", "tv", "-fps_mode", "vfr", "-enc_time_base", "1:1000", "-map_metadata", "-1", "-threads", job.threads(), *extra],
             duration=plan.length / 1000, tell=tell, limit=options.limit,
         )  # fmt: skip
         self._ffmpeg.check_result(job, target, plan.length / 1000)

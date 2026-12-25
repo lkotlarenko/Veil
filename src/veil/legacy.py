@@ -11,9 +11,6 @@ import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from veil.addons.booru.addon import BooruAddon
-from veil.addons.booru.definition import SourceDefinition
-from veil.addons.gallery.addon import GalleryAddon
 from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.security.files import write_private
@@ -115,8 +112,8 @@ class OldInstallation:
         return next((line.strip() for line in lines if line.strip()), "")
 
     def _import_folder(self, app: Application, local: dict[str, Any]) -> list[str]:
-        gallery = app.addons.addons.get("gallery")
-        if not isinstance(gallery, GalleryAddon):
+        gallery = app.addons.stands.get("gallery")
+        if gallery is None:
             return []
         settings = gallery.context.settings
         folder = str(local.get("local_path") or "").strip() or self._first_line("local.path")
@@ -129,6 +126,10 @@ class OldInstallation:
 
     @staticmethod
     def _import_sources(app: Application, raw: dict[str, Any]) -> list[str]:
+        # Only somebody who comes from such an old version needs these.
+        from veil.addons.booru.addon import BooruAddon
+        from veil.addons.booru.definition import SourceDefinition
+
         booru = app.addons.addons.get("booru")
         if not isinstance(booru, BooruAddon):
             return []

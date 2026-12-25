@@ -16,11 +16,11 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
-from veil.core.contract import Addon
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.glances import Glance, one_line
 from veil.core.navigation import MAX_KNOWN, place_new
+from veil.core.stands import Stand
 
 log = logging.getLogger("veil")
 
@@ -50,7 +50,7 @@ class Tools(Protocol):
     """What the homepage needs to know about the addons."""
 
     @property
-    def addons(self) -> Mapping[str, Addon]: ...
+    def stands(self) -> Mapping[str, Stand]: ...
 
     def known(self) -> Sequence[str]: ...
 
@@ -87,7 +87,7 @@ class Home:
             **{name: choices[name] for name in USUAL},
             "order": place_new(choices["order"], known),
             "pinned": [name for name in choices["pinned"] if name in known],
-            "start": choices["start"] if choices["start"] in self._tools.addons else "",
+            "start": choices["start"] if choices["start"] in self._tools.stands else "",
             "widgets": [name for name in choices["widgets"] if name in there],
         }
 
@@ -99,7 +99,7 @@ class Home:
         ]
         if not self._computer:
             del found[0]
-        for addon in self._tools.addons.values():
+        for addon in (stand.about for stand in self._tools.stands.values()):
             found += [
                 {"id": f"{addon.id}/{widget.id}", "name": widget.name, "icon": addon.icon, "from": addon.name}
                 for widget in addon.widgets
@@ -144,7 +144,7 @@ class Home:
             owner, _, own_name = name.partition("/")
             try:
                 glance = (
-                    self._own(name, online) if owner == OWN else self._tools.addons[owner].glance(own_name)
+                    self._own(name, online) if owner == OWN else self._tools.stands[owner].glance(own_name)
                 )
             except Exception:
                 # One addon with a fault may not take the homepage away.

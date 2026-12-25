@@ -38,7 +38,9 @@ class _Worker:
     def __init__(self, script: Path, memory: int) -> None:
         # -I: no user packages, no variables, and nothing from the current folder.
         command = [*part_command(script, ["-I"]), str(memory)]
-        self._process = RunningProcess(command, script.parent, passed_environment(), talk=True, memory=memory)
+        self._process = RunningProcess(
+            command, script.parent, passed_environment(), talk=True, memory=memory, polite=True
+        )
         self.tasks = 0
 
     def ask(self, task: dict[str, Any], timeout: float, limit: int, hear: Hear | None) -> bytes:

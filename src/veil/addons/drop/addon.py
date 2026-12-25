@@ -6,13 +6,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any
 
-from veil.addons.drop import cloud
+from veil.addons.drop.about import KEEP, AboutDrop
 from veil.addons.drop.arriving import Part
-from veil.addons.drop.keeping import GIGABYTE, KEEP, MAX_NAME, check_ids, check_start, reply_with
-from veil.addons.drop.store import MIGRATION, WHO, DropStore
-from veil.addons.drop.together import MARK, TOGETHER, SharedShelf
+from veil.addons.drop.keeping import GIGABYTE, MAX_NAME, check_ids, check_start, reply_with
+from veil.addons.drop.store import DropStore
+from veil.addons.drop.together import MARK, SharedShelf
 from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
@@ -26,11 +26,7 @@ FETCH = "fetch"
 SMALL = 64 * 1000**2
 
 
-class DropAddon(Addon):
-    migrations = (MIGRATION, cloud.MIGRATION, WHO)
-    stays_here: ClassVar[Mapping[str, str]] = {"drop_files": "1"}  # They are only passing through.
-    together = TOGETHER
-
+class DropAddon(AboutDrop, Addon):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         settings = context.settings
@@ -43,6 +39,7 @@ class DropAddon(Addon):
             name_of=context.service_name,
             keep=lambda: KEEP[settings.get("keep")],
             changed=context.tell_pages,
+            wake_at=context.wake_at,
         )
         self.household = SharedShelf(context)
         settings.checks["capacity"] = self._check_capacity
@@ -98,6 +95,12 @@ class DropAddon(Addon):
 
     def services_in_use(self) -> Collection[str]:
         return self.store.services()
+
+    def time_has_come(self) -> None:
+        self.store.time_has_come()
+
+    def may_rest(self) -> bool:
+        return self.store.may_rest()
 
     def close(self) -> None:
         self.store.close()

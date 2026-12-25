@@ -13,8 +13,8 @@ import pytest
 from tests.files import picture
 from tests.helpers import Browser, Reply
 from tests.household import Person, invite
+from veil.addons.drop.about import TOGETHER
 from veil.addons.drop.addon import DropAddon
-from veil.addons.drop.together import TOGETHER
 from veil.app import Application
 from veil.core.household import common as common_module
 

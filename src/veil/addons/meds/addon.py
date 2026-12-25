@@ -12,24 +12,22 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from veil.addons.meds.about import DOSE, REFILLS, SUPPLY, AboutMeds
 from veil.addons.meds.cabinet import Cabinet, Medicine, number, wall
 from veil.addons.meds.exporting import as_json, as_table
 from veil.addons.meds.log import DUE, LATE, SKIPPED, STATES, TAKEN, Dose, Log
 from veil.addons.meds.numbers import counted, first_day, summary
 from veil.addons.meds.photos import ENDING, Photos
 from veil.addons.meds.plans import Slot
-from veil.addons.meds.schema import MIGRATIONS
-from veil.core.calendar_feeds import DatedItem, Feed
-from veil.core.contract import Addon, AddonContext, Call, FileReply, OwnFiles, Reply, Route
+from veil.core.calendar_feeds import DatedItem
+from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.media.pictures import picture_workers
-from veil.core.notifications.notes import Action, Note, Reminder, Topic
+from veil.core.notifications.notes import Action, Note, Reminder
 
-DOSE, SUPPLY = "dose", "supply"
-REFILLS = "refills"
 NEXT = "next"  # The key of the one reminder that is planned. What it says has the key of its time.
 TITLE = "Time for your medicine"
 GRACE = 3600.0  # Whoever answers a reminder later than this took the dose late.
@@ -43,18 +41,7 @@ FORM_ICONS = {
 }  # fmt: skip
 
 
-class MedsAddon(Addon):
-    migrations = MIGRATIONS
-    own_files = (OwnFiles("photos", "Photos of medicines", folder="photos"),)
-    notifies = (
-        Topic(DOSE, "Time to take something", "At the planned time, with a button to say that you took it. The names of medicines are only shown inside of Veil."),
-        Topic(SUPPLY, "Running low", "When the supply of a medicine falls to the number that you chose for it."),
-    )  # fmt: skip
-    calendar_feeds = (
-        Feed("doses", "Doses", "When to take something, and what you took."),
-        Feed(REFILLS, "Refills", "The day on which a supply will run low, if you keep to your schedule."),
-    )
-
+class MedsAddon(AboutMeds, Addon):
     def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:
         super().__init__(context)
         self._clock = clock

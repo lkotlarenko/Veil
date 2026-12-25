@@ -10,13 +10,12 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from veil.core.community.sources import MAX_PACKAGE
+from veil.core.community.tables import MAX_PACKAGE, MAX_UNPACKED
 from veil.core.errors import Problem
 from veil.core.manifest import FILE, MAX_MANIFEST, Manifest, parse_manifest
 from veil.security.unpack import BadArchive, unpack_zip
 
 MAX_FILES = 500
-MAX_UNPACKED = 40 * 1024**2
 MAX_BACKEND = 1024**2
 MAX_STEPS = 1024**2
 DAMAGED = "This file is damaged, or it is no addon for Veil."

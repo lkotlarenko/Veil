@@ -16,13 +16,14 @@ from collections.abc import Callable, Collection
 from dataclasses import replace
 from typing import Any
 
+from veil import __version__
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.events import EventBus
 from veil.core.notifications.host import HostNotes
 from veil.core.notifications.notes import Note, NoteError, Reminder, Source, check_key, clean
 from veil.core.notifications.quiet import disturb_until, in_hours, is_undisturbed, next_morning
-from veil.core.notifications.store import BATCH, MORE, Kept, Store, described
+from veil.core.notifications.store import BATCH, CLOCK_CHANGED, MORE, Kept, Store, described
 from veil.core.settings import Setting, Settings
 from veil.core.sleeper import Sleeper, make_sleeper
 from veil.core.times import read_time
@@ -48,8 +49,12 @@ SNOOZES = ("minutes", "hour", "morning")
 MAX_POPUPS = 20
 STOP_TIMEOUT = 3.0
 _AGAIN = 60.0  # A reminder that is planned while another one is due comes a minute later at the earliest.
-_CLOCK_CHANGED = 120.0
 _GONE = "This notification is not there any more."
+
+
+def _stamp() -> str:
+    """Reminders are planned again after an update, and if the computer is in another time zone."""
+    return f"{__version__} {time.timezone} {'/'.join(time.tzname)}"
 
 
 class _Budget:
@@ -92,7 +97,8 @@ class Sender:
 
 
 class Notifications:
-    """All methods may be called by any thread. ``busy`` may tell that nothing should pop up now, such as during a game."""
+    """All methods may be called by any thread. ``busy`` may tell that somebody needs the whole computer, such as
+    for a game. Then only reminders pop up on it, because somebody has planned those. Other devices hear about everything."""
 
     def __init__(self, database: Database, secrets: SecretStore, events: EventBus, host: HostNotes, *,
                  clock: Callable[[], float] = time.time, steady: Callable[[], float] = time.monotonic,
@@ -112,7 +118,7 @@ class Notifications:
         self._budgets: dict[tuple[str, bool], _Budget] = {}
         self._over: dict[str, int] = {}
         self._tests = _Budget(MOST_TESTS, steady)
-        self._popups: deque[tuple[str, str]] = deque(maxlen=MAX_POPUPS)
+        self._popups: deque[tuple[tuple[str, str], bool]] = deque(maxlen=MAX_POPUPS)
         self._to_plan: set[str] = set()
         self._asked = ""  # Whose reminder is due right now.
         self._thread: threading.Thread | None = None
@@ -212,7 +218,7 @@ class Notifications:
             else:
                 self._count(source, note, now)
                 return
-        self._alert(source, kept, loud=not note.silent, told=note.told)
+        self._alert(source, kept, loud=not note.silent, told=note.told, planned=kind[1])
 
     def _count(self, source: Source, note: Note, now: float) -> None:
         """Too much at once. The list still changes, but nothing pops up, and open pages hear about it less and less often."""
@@ -227,7 +233,7 @@ class Notifications:
         if over & (over - 1) == 0:
             self._changed()
 
-    def _alert(self, source: Source, kept: Kept, *, loud: bool, told: bool = False) -> None:
+    def _alert(self, source: Source, kept: Kept, *, loud: bool, told: bool = False, planned: bool = False) -> None:  # fmt: skip
         """Tell all open pages, and show it on this computer."""
         quiet = not loud or self.quiet()
         outside = self._outside(source, kept)
@@ -239,7 +245,7 @@ class Notifications:
         )  # fmt: skip
         if not quiet and self.settings.get("host"):
             with self._lock:
-                self._popups.append(outside)
+                self._popups.append((outside, planned))
                 self._wake()
 
     def _outside(self, source: Source, kept: Kept) -> tuple[str, str]:
@@ -254,9 +260,7 @@ class Notifications:
         if is_undisturbed(int(self.settings.get("disturb")), now):
             return True
         hours = str(self.settings.get("from")), str(self.settings.get("to"))
-        if self.settings.get("quiet") and in_hours(now, *hours):
-            return True
-        return self.busy is not None and self.busy()
+        return bool(self.settings.get("quiet")) and in_hours(now, *hours)
 
     def _changed(self) -> None:
         self._events.publish("notifications", {})
@@ -313,8 +317,9 @@ class Notifications:
                 self._check_clock()
                 popups = list(self._popups)
                 self._popups.clear()
-            for title, text in popups:
-                self._show(title, text)
+            for (title, text), planned in popups:
+                if planned or self.busy is None or not self.busy():
+                    self._show(title, text)
             more = self._deliver()
             with self._lock:
                 to_plan, self._to_plan = self._to_plan, set()
@@ -333,7 +338,7 @@ class Notifications:
     def _check_clock(self) -> None:
         """Somebody set the clock back. What was planned by the wrong time is planned again."""
         now = self._clock()
-        if now < self._latest - _CLOCK_CHANGED:
+        if now < self._latest - CLOCK_CHANGED:
             self._to_plan |= set(self._sources)
         self._latest = now
 
@@ -351,7 +356,7 @@ class Notifications:
         for kept in returned:
             source = self._sources.get(kept.owner)
             if source is not None:
-                self._alert(source, kept, loud=self.wants(kept.owner, kept.topic))
+                self._alert(source, kept, loud=self.wants(kept.owner, kept.topic), planned=True)
         return len(planned) == BATCH or len(returned) == BATCH
 
     def _ask(self, source: Source, reminder: Reminder) -> None:
@@ -375,6 +380,7 @@ class Notifications:
             return
         try:
             source.plan(self._clock())
+            self._store.stamp(owner, _stamp(), self._clock())
         except Exception:
             log.exception("%s could not plan its reminders", owner)
 
@@ -411,7 +417,7 @@ class Notifications:
     def look(self) -> None:
         """A page was opened. On a system without exact timers, the computer may have slept through a reminder."""
         at = self._next
-        if at is not None and (self._clock() >= at or self._clock() < self._latest - _CLOCK_CHANGED):
+        if at is not None and (self._clock() >= at or self._clock() < self._latest - CLOCK_CHANGED):
             with self._lock:
                 self._wake()
 
@@ -551,8 +557,20 @@ class Notifications:
                 self._store.rest()
                 return
             self._store.keep_plans_of(self._sources)
-            self._to_plan = {name for name, source in self._sources.items() if source.topics}
+            # Whoever planned under the same conditions does not have to do it again, and so nobody has to wake up for it.
+            known = self._store.planned_as(_stamp(), self._clock())
+            self._to_plan = {
+                name for name, source in self._sources.items() if source.topics and name not in known
+            }
             self._wake()
+
+    def forget_plans(self) -> None:
+        """The data is that of another time. Call this before ``start``."""
+        self._store.forget_stamps()
+
+    def next_time(self) -> float | None:
+        """When there is something to say."""
+        return self._store.next_time() if self.on else None
 
     @property
     def waits(self) -> bool:

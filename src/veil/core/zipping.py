@@ -6,17 +6,19 @@ from __future__ import annotations
 
 import re
 import time
-import zipfile
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from veil.core import batch
 from veil.core.batch import Batch
 from veil.core.errors import Problem
 from veil.security.paths import open_regular
+
+if TYPE_CHECKING:
+    import zipfile
 
 MAX_ITEMS = 1000
 _UNSAFE = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f]+')
@@ -62,6 +64,8 @@ class ZipExport(Batch):
 
     def add_files(self, items: Sequence[tuple[str, Callable[[], Path | None]]]) -> dict[str, Any]:
         """Add files of this computer, one after another."""
+
+        import zipfile
 
         def add(archive: zipfile.ZipFile, name: str, find: Callable[[], Path | None]) -> None:
             path = find()
@@ -116,6 +120,8 @@ class ZipExport(Batch):
         return self._build(len(items), fill)
 
     def _build(self, total: int, fill: Callable[[zipfile.ZipFile], None]) -> dict[str, Any]:
+        import zipfile
+
         self.job.progress(done=0, total=total)
         unfinished = self.job.folder / "unfinished.zip"
         with zipfile.ZipFile(unfinished, "x", zipfile.ZIP_STORED, allowZip64=True) as archive:

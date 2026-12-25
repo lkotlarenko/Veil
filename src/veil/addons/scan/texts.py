@@ -15,7 +15,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from veil.addons.scan.store import ScanStore
-from veil.core.database import Database, Migration
+from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, plain
 from veil.core.jobs import Job
@@ -24,11 +24,6 @@ from veil.core.learning import StudyCard
 from veil.core.recognition import PageText, TextReader, Unreadable
 from veil.core.workers import WorkerPool
 
-TEXTS: Migration = (
-    "CREATE TABLE scan_texts (page INTEGER PRIMARY KEY, version INTEGER NOT NULL, languages TEXT NOT NULL, width INTEGER NOT NULL,"
-    " height INTEGER NOT NULL, text TEXT NOT NULL, search TEXT NOT NULL, lines TEXT NOT NULL, size INTEGER NOT NULL, made REAL NOT NULL)",
-    "CREATE TABLE scan_languages (id TEXT PRIMARY KEY, place INTEGER NOT NULL)",
-)
 MAX_TOTAL = 500 * 1024**2  # Of all texts with their places.
 MAX_ANSWER = 1_000_000  # Characters of one answer. Pages ask for the rest.
 MAX_CARDS = 1000

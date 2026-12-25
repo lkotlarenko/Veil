@@ -184,6 +184,14 @@ class Database:
             finally:
                 target.close()
 
+    def relax(self) -> None:
+        """Give back the memory that only makes the next questions quicker, and tidy up what was written."""
+        with self._lock:
+            if self._connection.in_transaction:
+                return
+            for pragma in ("optimize", "wal_checkpoint(TRUNCATE)", "shrink_memory"):
+                self._connection.execute(f"PRAGMA {pragma}").fetchall()
+
     def scrub(self) -> None:
         """Leave nothing in the file of what was deleted. Usually, SQLite only marks such places as free."""
         with self._lock:

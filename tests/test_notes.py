@@ -37,6 +37,9 @@ class Desk:
     def titles(self, query: str = "") -> list[str]:
         return [note["title"] for note in self.get(f"list?{query}").json["notes"]]
 
+    def alarm(self) -> float | None:
+        return self.veil.addons.alarms.of("notes")
+
     def clips(self) -> list[str]:
         return [clip["text"] for clip in self.get("clips").json["clips"]]
 
@@ -196,22 +199,22 @@ def test_a_shared_text_reaches_every_device(desk: Desk, veil: Application) -> No
 
 def test_shared_texts_disappear_by_themselves(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
     desk.post("share", text="stays")
-    assert desk.addon.clips._timer is None, "Without a time, nothing waits."
+    assert desk.alarm() is None, "Without a time, nothing waits."
     desk.keep("1 hour")
     desk.post("share", text="goes")
     desk.post("pin", id=desk.get("clips").json["clips"][1]["id"], pinned=True)
-    timer = desk.addon.clips._timer
-    assert timer is not None and 3500 < timer.interval <= 3600
+    at = desk.alarm()
+    assert at is not None and 3500 < at - time.time() <= 3600
     now = time.time()
-    monkeypatch.setattr(clips.time, "time", lambda: now + 3601)
-    desk.addon.clips._tidy()
+    monkeypatch.setattr("veil.addons.notes.clips.time.time", lambda: now + 3601)
+    desk.addon.time_has_come()
     assert desk.clips() == ["stays"]
-    assert desk.addon.clips._timer is None
+    assert desk.alarm() is None
     # Gone means gone, not hidden.
     assert desk.addon.context.database.read("SELECT COUNT(*) AS n FROM notes_clips")[0]["n"] == 1
 
 
-def test_the_timer_really_deletes(desk: Desk) -> None:
+def test_the_alarm_really_deletes(desk: Desk) -> None:
     desk.keep("1 hour")
     desk.post("share", text="goes")
     desk.addon.context.database.write("UPDATE notes_clips SET expires = ?", time.time() + 0.2)

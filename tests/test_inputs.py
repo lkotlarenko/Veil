@@ -18,7 +18,8 @@ from veil.addons.gallery.addon import GalleryAddon
 from veil.addons.gallery.index import Choice
 from veil.app import Application
 from veil.core import inputs as inputs_module
-from veil.core.contract import Addon, ContractError
+from veil.core.contract import Addon
+from veil.core.described import ContractError
 from veil.core.errors import Problem
 from veil.core.inputs import InputFiles
 from veil.core.jobs import Job, JobHandler

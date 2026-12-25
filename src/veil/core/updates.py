@@ -21,7 +21,6 @@ from typing import Any
 from veil import __version__
 from veil.core.binaries import this_computer
 from veil.core.errors import Problem
-from veil.core.fetch import fetch_exactly, fetch_small
 from veil.core.jobs import DISK_RESERVE, UNFINISHED, Job, JobEngine, JobHandler
 from veil.core.process import ProcessError, run
 from veil.core.versions import PROGRAM, PROTOCOL, WARM_UP, Versions
@@ -116,6 +115,8 @@ class Updates:
 
     def look(self) -> None:
         """Ask GitHub for the newest version. Raises Problem if the answer cannot be trusted."""
+        from veil.core.fetch import fetch_small
+
         with self._lock:
             wait = self._last_try + PAUSE - time.monotonic()
             if wait > 0 and self._looked:
@@ -180,6 +181,8 @@ class Updates:
             return self._jobs.submit(OWNER, KIND, {}, title=f"Getting Veil {found.version}")
 
     def _install(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        from veil.core.fetch import fetch_exactly
+
         manifest, versions = self._found, self._versions
         if manifest is None or versions is None:
             raise Problem("Look for a new version first.")

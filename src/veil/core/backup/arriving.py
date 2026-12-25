@@ -14,6 +14,7 @@ from veil.core.filing import has_room
 from veil.security.files import private_folder
 from veil.security.paths import new_file_flags
 
+ENDING = ".veilbackup"
 MAX_FILE = 256 * 1024**3
 NO_SPACE = "The computer with Veil does not have enough free disk space."
 

@@ -219,3 +219,71 @@ if sys.platform == "win32":
                     table = ctypes.cast(instance, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p)))[0]
                     ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)(table[2])(instance)
             _ole32.CoUninitialize()
+
+    # --- How busy the computer is, see ``core/governor.py`` ---
+
+    BELOW_NORMAL = 0x4000
+    _IO_PRIORITY, _LOW = 33, 1
+    _ntdll.NtSetInformationProcess.argtypes = (
+        wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.ULONG,
+    )  # fmt: skip
+
+    def read_and_write_later(process: subprocess.Popen[bytes]) -> None:
+        """Let everybody else use the disk first. If this does not work, the program is only a little less polite."""
+        level = wintypes.ULONG(_LOW)
+        handle = int(process._handle)  # type: ignore[attr-defined]
+        _ntdll.NtSetInformationProcess(handle, _IO_PRIORITY, ctypes.byref(level), ctypes.sizeof(level))
+
+    _Time = ctypes.POINTER(ctypes.c_uint64)
+    _kernel32.GetSystemTimes.argtypes = (_Time, _Time, _Time)
+
+    def processor_times() -> tuple[int, int] | None:
+        """Return how long all processors have worked, and all time. Windows counts the idle time as time of the system."""
+        idle, system, user = ctypes.c_uint64(), ctypes.c_uint64(), ctypes.c_uint64()
+        if not _kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(system), ctypes.byref(user)):
+            return None
+        every = system.value + user.value
+        return every - idle.value, every
+
+    _SCREEN_IN_USE = {3, 4}  # A game that has the whole screen, and a presentation.
+
+    def is_full_screen() -> bool:
+        """Whether Windows itself would hold back messages now."""
+        state = ctypes.c_int()
+        shell = ctypes.WinDLL("shell32")
+        return shell.SHQueryUserNotificationState(ctypes.byref(state)) == 0 and state.value in _SCREEN_IN_USE
+
+    class _Program(ctypes.Structure):
+        _fields_ = (
+            ("Size", wintypes.DWORD),
+            ("Usage", wintypes.DWORD),
+            ("ProcessId", wintypes.DWORD),
+            ("DefaultHeap", ctypes.c_size_t),
+            ("ModuleId", wintypes.DWORD),
+            ("Threads", wintypes.DWORD),
+            ("ParentId", wintypes.DWORD),
+            ("Priority", wintypes.LONG),
+            ("Flags", wintypes.DWORD),
+            ("File", wintypes.WCHAR * 260),
+        )
+
+    _kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    _kernel32.CreateToolhelp32Snapshot.argtypes = (wintypes.DWORD, wintypes.DWORD)
+    for _step in (_kernel32.Process32FirstW, _kernel32.Process32NextW):
+        _step.argtypes = (wintypes.HANDLE, ctypes.POINTER(_Program))
+    _PROCESSES, _NO_HANDLE = 0x2, ctypes.c_void_p(-1).value
+
+    def program_names() -> set[str]:
+        found: set[str] = set()
+        snapshot = _kernel32.CreateToolhelp32Snapshot(_PROCESSES, 0)
+        if snapshot in {None, _NO_HANDLE}:
+            return found
+        try:
+            program = _Program(Size=ctypes.sizeof(_Program))
+            more = _kernel32.Process32FirstW(snapshot, ctypes.byref(program))
+            while more:
+                found.add(program.File)
+                more = _kernel32.Process32NextW(snapshot, ctypes.byref(program))
+        finally:
+            _kernel32.CloseHandle(snapshot)
+        return found

@@ -10,17 +10,16 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from veil.addons.notes.about import AboutNotes
 from veil.addons.notes.clips import MAX_CLIP, ClipStore
 from veil.addons.notes.dates import written
-from veil.addons.notes.images import MIGRATION as IMAGES
-from veil.addons.notes.images import MOVING, Image, ImageStore
+from veil.addons.notes.images import Image, ImageStore
 from veil.addons.notes.sound_desk import SOUND, SoundDesk
-from veil.addons.notes.sounds import MIGRATION as SOUNDS
 from veil.addons.notes.sounds import SoundStore
-from veil.addons.notes.store import MAX_BODY, MIGRATION, NoteStore
+from veil.addons.notes.store import MAX_BODY, NoteStore
 from veil.addons.notes.texts import decode, line, without_files
-from veil.core.calendar_feeds import MAX_ITEMS, DatedItem, Feed
-from veil.core.contract import Addon, AddonContext, Call, FileReply, OwnFiles, Receiver, Reply, Route
+from veil.core.calendar_feeds import MAX_ITEMS, DatedItem
+from veil.core.contract import Addon, AddonContext, Call, FileReply, Receiver, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
@@ -45,18 +44,7 @@ _PICTURE = "image-"  # In front of the ids of pictures that other addons see.
 _UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 
 
-class NotesAddon(Addon):
-    migrations = (MIGRATION, IMAGES, MOVING, SOUNDS)
-    own_files = (
-        OwnFiles("images", "Pictures in Notes", "images", tables=("notes_images",)),
-        OwnFiles("sounds", "Sounds in Notes", "sounds", tables=("notes_sounds",)),
-    )
-
-    calendar_feeds = (
-        Feed("notes", "Dates in notes", "Notes with a day in their title or text, such as 2026-03-31."),
-        Feed("tasks", "Things to tick off", "Lines of a list to tick off that have a day."),
-    )
-
+class NotesAddon(AboutNotes, Addon):
     @classmethod
     def restored(cls, database: Database, storage: Path) -> None:
         """A shared picture without its file would show nothing. A note says that its picture is missing."""
@@ -83,6 +71,7 @@ class NotesAddon(Addon):
             lambda: KEEP[context.settings.get("keep")],
             context.tell_pages,
             self._released,
+            context.wake_at,
         )
         self.sound_desk = SoundDesk(context, self.sounds, self.clips.add_sound, context.tell_pages)
         context.settings.on_change.append(lambda name: self.clips.keep_changed())
@@ -120,6 +109,9 @@ class NotesAddon(Addon):
             Route("GET", "picture/{id}", self.picture),
             *self.sound_desk.routes,
         )
+
+    def time_has_come(self) -> None:
+        self.clips.time_has_come()
 
     def close(self) -> None:
         self.clips.close()

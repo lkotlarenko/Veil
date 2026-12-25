@@ -59,6 +59,11 @@ class BooruSearch:
         self._center_pid = 0
         self._barren_pages = 0  # Pages in a row without anything to show.
 
+    def use(self, clients: Mapping[str, SourceClient]) -> None:
+        """Go on with these sources. The old ones ended when the addon went to rest."""
+        with self.lock:
+            self._clients = clients
+
     def _client(self) -> SourceClient:
         client = self._clients.get(self.remote_source)
         if client is None:

@@ -12,7 +12,6 @@ from veil.security.auth import check_new_password
 from veil.security.pairing import LIFETIME
 from veil.security.requests import is_loopback
 from veil.web.exchange import Endpoint, Exchange
-from veil.web.qr import qr_code
 
 
 def get_session(exchange: Exchange) -> dict[str, Any]:
@@ -184,6 +183,8 @@ def post_pair(exchange: Exchange) -> dict[str, Any]:
 
 def post_pairing(exchange: Exchange) -> dict[str, Any]:
     """Make a code for another device of the same person. Only a logged-in device gets here."""
+    from veil.web.qr import qr_code
+
     turn = exchange.data.get("turn", 0)
     if type(turn) is not int or turn < 0:
         raise Problem("This request is not valid.")

@@ -74,3 +74,5 @@ MOTION: Migration = (
     "ALTER TABLE gallery_media ADD COLUMN moving INTEGER NOT NULL DEFAULT 0",
     "CREATE INDEX gallery_moving ON gallery_media (folder, directory) WHERE moving = 1",
 )
+
+MIGRATIONS: tuple[Migration, ...] = (SAVED, INDEX, LIBRARY, PLACES, MOTION)

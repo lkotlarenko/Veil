@@ -20,6 +20,7 @@ KILL_GRACE = 2.0
 MAX_WORK = 600  # Seconds of processor time for a program that answers questions.
 MAX_OUTPUT = 1024 * 1024
 MAX_ARGUMENTS = 256
+POLITE = 10  # How far helpers step back on Linux and macOS, from 0 to 19.
 NEWS = 0xFFFFFFFF  # No answer is ever this long.
 # Everything else, such as API keys in variables, stays hidden from other programs.
 _PASSED_ON = (
@@ -112,6 +113,37 @@ class _Collector(threading.Thread):
             pass
 
 
+# Numbers of the system for ``ioprio_set``, which Python does not offer.
+_SET_DISK_PRIORITY = {"x86_64": 251, "aarch64": 30}
+_ONLY_WHEN_IDLE = 3 << 13
+
+
+def _step_back(process: subprocess.Popen[bytes]) -> None:
+    """Let everybody else use the processor and the disk first. Whatever the program starts later does the same."""
+    if sys.platform == "win32":
+        from veil.core import windows
+
+        windows.read_and_write_later(process)
+        return
+    ids = [process.pid]
+    if sys.platform == "linux":
+        # Here, every thread has its own priority, and the program may have started some already.
+        try:
+            ids = [int(entry.name) for entry in Path(f"/proc/{process.pid}/task").iterdir()]
+        except OSError:
+            return  # It has ended already.
+    for number in ids:
+        try:
+            os.setpriority(os.PRIO_PROCESS, number, POLITE)
+        except OSError:
+            continue
+    if sys.platform == "linux" and (call := _SET_DISK_PRIORITY.get(os.uname().machine)):
+        import ctypes
+
+        for number in ids:
+            ctypes.CDLL(None).syscall(call, 1, number, _ONLY_WHEN_IDLE)
+
+
 class RunningProcess:
     """A program together with every program it starts."""
 
@@ -126,14 +158,19 @@ class RunningProcess:
         talk: bool = False,
         memory: int = 0,
         watch: Callable[[bytes], None] | None = None,
+        polite: bool = False,
     ) -> None:
-        """Start the program. With ``talk`` it stays open for questions, see ``ask``."""
+        """Start the program. With ``talk`` it stays open for questions, see ``ask``. A ``polite`` one lets others go first."""
         options: dict[str, Any] = {}
         if sys.platform == "win32":
             from veil.core import windows
 
             # Start paused, so that no child can escape before the group exists.
-            options["creationflags"] = windows.CREATE_SUSPENDED | subprocess.CREATE_NO_WINDOW
+            options["creationflags"] = (
+                windows.CREATE_SUSPENDED
+                | subprocess.CREATE_NO_WINDOW
+                | (windows.BELOW_NORMAL if polite else 0)
+            )
         else:
             options["start_new_session"] = True
         try:
@@ -144,6 +181,8 @@ class RunningProcess:
             )  # fmt: skip
         except OSError as exc:
             raise ProcessError(f"{Path(command[0]).stem} could not be started.") from exc
+        if polite:
+            _step_back(self._process)
         self._stopping = threading.Lock()
         self._heard = False
         if sys.platform == "win32":
@@ -283,6 +322,7 @@ def run(
     on_start: Callable[[RunningProcess], None] | None = None,
     watch: Callable[[bytes], None] | None = None,
     memory: int = 0,
+    polite: bool = False,
 ) -> ProcessResult:
     """Run a program to its end.
 
@@ -290,11 +330,12 @@ def run(
     refused if the program could take them for options. ``on_start`` receives the
     process, so that another thread can stop it. ``watch`` gets the output while it arrives.
     ``memory`` is a limit that Windows enforces. Elsewhere, a program has to limit itself.
+    Every program that works for longer has to be ``polite``: it lets all others use the processor and the disk first.
     """
     command = _check(binary, options, values)
     passed = passed_environment({"PATH": str(binary.parent), **(environment or {})})
     process = RunningProcess(
-        command, folder, passed, max_output, data is not None, watch=watch, memory=memory
+        command, folder, passed, max_output, data is not None, watch=watch, memory=memory, polite=polite
     )
     try:
         if on_start is not None:
@@ -331,7 +372,7 @@ def conversation(
     """
     command = _check(binary, options, ())
     passed = passed_environment({"PATH": str(binary.parent), **environment})
-    process = RunningProcess(command, folder, passed, talk=True, memory=memory)
+    process = RunningProcess(command, folder, passed, talk=True, memory=memory, polite=True)
     try:
         process.limit_work(MAX_WORK)
         yield process

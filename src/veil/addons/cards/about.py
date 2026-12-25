@@ -1,0 +1,44 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""What Veil knows about this addon before somebody opens it."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import TYPE_CHECKING
+
+from veil.core.calendar_feeds import Feed
+from veil.core.database import Migration
+from veil.core.described import Described, Later, OwnFiles
+from veil.core.notifications.notes import Topic
+
+if TYPE_CHECKING:
+    from veil.core.contract import Addon
+
+DAILY = "daily"  # The topic of the reminder, and its key.
+
+
+def _tables() -> Sequence[Migration]:
+    from veil.addons.cards.schema import MIGRATIONS
+
+    return MIGRATIONS
+
+
+class AboutCards(Described):
+    migrations = Later(2, _tables)
+    own_files = (OwnFiles("media", "Pictures and sounds of cards"),)
+    notifies = (
+        Topic(
+            DAILY,
+            "Daily reminder",
+            "Once a day, if cards are waiting to be learned.",
+            settings=("remind_at",),
+        ),
+    )
+    calendar_feeds = (Feed("due", "Cards that are due", "How many cards come back on each day."),)
+
+    @classmethod
+    def load(cls) -> type[Addon]:
+        from veil.addons.cards.addon import CardsAddon
+
+        return CardsAddon

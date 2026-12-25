@@ -18,7 +18,7 @@ import pytest
 from tests.community import INDEX, SITE, Repository, allow, ask, install, manifest, package
 from tests.helpers import Answer, Browser, FakeWeb, Seen, finish, wait_for
 from veil.app import Application
-from veil.core.community import guest, guests, sources
+from veil.core.community import guest, sources
 from veil.core.community.guests import DAMAGED
 from veil.core.community.library import CRASHING
 from veil.core.community.sources import candidates, find_index, read_index
@@ -324,7 +324,7 @@ def test_a_new_version_that_does_not_start_changes_nothing(
             raise RuntimeError("broken on purpose")
         return real(package, *rest)
 
-    monkeypatch.setattr(guests, "make", broken)
+    monkeypatch.setattr(guest, "make", broken)
     shop.offer(manifest(version="2.0.0"))
     with pytest.raises(AssertionError, match="does not work here"):
         install(veil)
@@ -367,7 +367,7 @@ def test_a_broken_addon_never_stops_veil(
                 raise RuntimeError("broken on purpose")
             return real(package, *rest)
 
-        monkeypatch.setattr(guests, "make", make)
+        monkeypatch.setattr(guest, "make", make)
     app = restarted(folders, web)
     try:
         assert "x-hello" not in app.addons.addons

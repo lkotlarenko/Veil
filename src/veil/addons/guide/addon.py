@@ -9,8 +9,9 @@ remembered by the browser.
 
 from __future__ import annotations
 
+from veil.addons.guide.about import AboutGuide
 from veil.core.contract import Addon
 
 
-class GuideAddon(Addon):
+class GuideAddon(AboutGuide, Addon):
     pass

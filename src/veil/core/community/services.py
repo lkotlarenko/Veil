@@ -19,17 +19,13 @@ from urllib.parse import urlsplit
 
 from veil.core.community.extras import Extras, Places
 from veil.core.contract import AddonContext
-from veil.core.database import Database, Migration
+from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.jobs import Job
 from veil.core.learning import MAX_CARDS, StudyCard
 from veil.core.manifest import Manifest
 from veil.security.outbound import METHODS, OutboundError, page_address
 
-DATA: Migration = (
-    "CREATE TABLE community_data (addon TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL,"
-    " PRIMARY KEY (addon, key)) WITHOUT ROWID",
-)
 MAX_KEYS = 1000
 MAX_VALUE = 256 * 1024
 MAX_DATA = 5 * 1024**2

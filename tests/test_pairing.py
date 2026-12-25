@@ -10,7 +10,7 @@ from tests.helpers import PASSWORD, Browser
 from veil.app import Application
 from veil.security import pairing
 from veil.security.pairing import LIFETIME, MAX_WRONG, PairingStore
-from veil.web import account
+from veil.web import account, qr
 
 
 class Clock:
@@ -84,8 +84,8 @@ def test_a_phone_logs_in_with_the_code(veil: Application, browser: Browser) -> N
 @pytest.mark.usefixtures("allowed")
 def test_the_qr_code_holds_the_link(browser: Browser, monkeypatch: pytest.MonkeyPatch) -> None:
     links: list[str] = []
-    real = account.qr_code  # type: ignore[attr-defined]
-    monkeypatch.setattr(account, "qr_code", lambda text: links.append(text) or real(text))  # type: ignore[func-returns-value]
+    real = qr.qr_code
+    monkeypatch.setattr(qr, "qr_code", lambda text: links.append(text) or real(text))  # type: ignore[func-returns-value]
     offer = browser.post("/api/pairing").json
     address, _, token = links[0].partition("#pair=")
     assert address == "https://192.168.1.5:8765/"

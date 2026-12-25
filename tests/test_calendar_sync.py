@@ -7,7 +7,6 @@ from __future__ import annotations
 import gzip
 import json
 import logging
-import threading
 import time
 from collections.abc import Iterator
 from datetime import date
@@ -24,12 +23,10 @@ from veil.addons.calendar import dav, sync
 from veil.addons.calendar.addon import CalendarAddon
 from veil.addons.calendar.remote import Remote, RemoteProblem, clean_address, related
 from veil.addons.calendar.schema import MAX_SOURCES
-from veil.addons.calendar.timer import Timer
 from veil.app import Application
 from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.jobs import Job
-from veil.core.sleeper import PlainSleeper
 
 HOME, WORK = "/cal/me/home/", "/cal/me/work/"
 FEED = "https://dav.example.org/feed.ics?key=not-so-secret-1"
@@ -549,50 +546,27 @@ def test_colours_become_the_nearest_one() -> None:
 # --- When ---
 
 
-def test_there_is_no_thread_unless_somebody_wants_updates(app: Application, addon: CalendarAddon, server: CalendarServer) -> None:  # fmt: skip
-    def threads() -> list[str]:
-        return [thread.name for thread in threading.enumerate() if thread.name == "calendar-updates"]
+def test_nothing_waits_unless_somebody_wants_updates(app: Application, addon: CalendarAddon, server: CalendarServer) -> None:  # fmt: skip
+    def alarm() -> float | None:
+        return app.addons.alarms.of("calendar")
 
+    app.start()
     server.answers = lambda method, path, body: feed("A")
     connect(app, kind="ics", url=FEED)
-    assert threads() == []
+    assert alarm() is None
     addon.sync.change(1, {"every": 60})
-    addon.timer.look_again()
-    assert len(threads()) == 1
+    addon._plan_update()
+    assert (at := alarm()) is not None and 3500 < at - time.time() <= 3600
     asked = len(server.log)
     app.database.write("UPDATE calendar_sources SET tried = 0")
-    addon.timer.look_again()
+    addon._plan_update()
     wait_for(lambda: len(server.log) == asked + 1 and addon.sync.get(1).tried > 0)
+    wait_for(lambda: (at := alarm()) is not None and at > time.time() + 3500)
     addon.sync.change(1, {"every": 0})
-    addon.timer.look_again()
-    wait_for(lambda: threads() == [])
+    addon._plan_update()
+    assert alarm() is None
     with pytest.raises(Problem):
         addon.sync.change(1, {"every": 1})
-
-
-def test_the_timer_sleeps_once_until_the_moment() -> None:
-    slept: list[float] = []
-
-    class Sleeper(PlainSleeper):
-        def until(self, at: float) -> None:
-            slept.append(at)
-            now[0] = at
-
-    now, left = [100.0], [500.0, 900.0]
-    done: list[float] = []
-
-    def due() -> None:
-        done.append(now[0])
-        left.pop(0)
-
-    timer = Timer(lambda: left[0] if left else None, due, lambda: now[0], Sleeper)
-    timer.look_again()
-    wait_for(lambda: timer._thread is None)
-    assert slept == done == [500.0, 900.0]
-    timer.close()
-    left.append(1.0)
-    timer.look_again()
-    assert timer._thread is None
 
 
 def test_changes_are_sent_at_once(

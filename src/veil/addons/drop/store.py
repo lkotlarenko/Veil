@@ -26,7 +26,7 @@ from typing import Any
 from veil.addons.drop.arriving import Arrival, Part, too_long, wrong_place
 from veil.addons.drop.cloud import FETCHING, NOTHING, STORED, Cloud
 from veil.addons.drop.names import clean_name
-from veil.core.database import Database, Migration
+from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.inputs import OfferedFile
 from veil.core.jobs import DISK_RESERVE
@@ -38,19 +38,11 @@ from veil.security.paths import new_file_flags, open_for_changes, resolve_inside
 
 log = logging.getLogger("veil")
 
-WHO: Migration = (
-    "ALTER TABLE drop_files ADD COLUMN who TEXT NOT NULL DEFAULT ''",
-)  # In the Drop of a household.
-MIGRATION: Migration = (
-    "CREATE TABLE drop_files (id TEXT PRIMARY KEY, name TEXT NOT NULL, size INTEGER NOT NULL,"
-    " state TEXT NOT NULL, created REAL NOT NULL, expires REAL) WITHOUT ROWID",
-)
 ARRIVING, READY, LEAVING = "arriving", "ready", "leaving"
 MAX_FILES = 500
 PART = 8 * 1000**2  # Each part is checked and written to the disk before the next one.
 SILENCE = 300.0  # Seconds until an upload without news is given up.
 TRY_AGAIN = 60.0  # Windows cannot delete a file while somebody downloads it.
-LONGEST_WAIT = 86400.0  # A computer may sleep in between.
 ENDING = ".part"
 _ID = re.compile(r"[0-9a-f]{32}")
 
@@ -73,7 +65,9 @@ class DropStore:
         name_of: Callable[[str], str],
         keep: Callable[[], float | None],
         changed: Callable[[], None],
+        wake_at: Callable[[float | None], None],
     ) -> None:
+        """``wake_at`` is told when ``time_has_come`` should be called."""
         self._database = database
         self._folder = folder
         self._capacity = capacity
@@ -83,7 +77,7 @@ class DropStore:
         self._changed = changed
         self._lock = threading.RLock()
         self._arrivals: dict[str, Arrival] = {}
-        self._timer: threading.Timer | None = None
+        self._wake_at = wake_at
         self._closed = False
         self.cloud = Cloud(
             database,
@@ -101,8 +95,6 @@ class DropStore:
         with self._lock:
             self._closed = True
             self.cloud.close()
-            if self._timer is not None:
-                self._timer.cancel()
 
     # --- What is there ---
 
@@ -465,27 +457,28 @@ class DropStore:
         self._changed()
 
     def _schedule(self) -> None:
-        """Set one timer for whatever comes next. Without a reason, nothing runs."""
-        if self._timer is not None:
-            self._timer.cancel()
-            self._timer = None
-        waits = [SILENCE - (time.monotonic() - arrival.seen) for arrival in self._arrivals.values()]
+        """Say when to come back for whatever is next. Without a reason, nothing wakes this up."""
+        if self._closed:
+            return
+        now = time.time()
+        times = [now + SILENCE - (time.monotonic() - arrival.seen) for arrival in self._arrivals.values()]
         first = self._database.read(
             "SELECT MIN(expires) AS expires, MIN(until) AS until FROM drop_files WHERE state = ?", READY
         )[0]
-        waits += [first[name] - time.time() for name in ("expires", "until") if first[name] is not None]
+        times += [first[name] for name in ("expires", "until") if first[name] is not None]
         if self._rows("state = ? AND here = 1 LIMIT 1", LEAVING):
-            waits.append(TRY_AGAIN)
+            times.append(now + TRY_AGAIN)
         if (wait := self.cloud.wait()) is not None:
-            waits.append(wait)
-        if waits and not self._closed:
-            self._timer = threading.Timer(min(LONGEST_WAIT, max(1.0, min(waits))), self._wake)
-            self._timer.daemon = True
-            self._timer.start()
+            times.append(now + wait)
+        self._wake_at(max(now + 1.0, min(times)) if times else None)
 
-    def _wake(self) -> None:
+    def time_has_come(self) -> None:
         with self._lock:
             if not self._closed:
                 self.tidy()
                 self._schedule()
         self.cloud.wake()
+
+    def may_rest(self) -> bool:
+        """Uploads are not in the database, and a service may be in the middle of something."""
+        return not self._arrivals and not self.cloud.running

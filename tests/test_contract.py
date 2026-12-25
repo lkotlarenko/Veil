@@ -14,7 +14,8 @@ import pytest
 from tests.conftest import Serve
 from tests.helpers import PASSWORD, Browser, finish
 from veil.app import Application
-from veil.core.contract import Addon, AddonContext, Call, ContractError, FileReply, Reply, Route
+from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
+from veil.core.described import ContractError
 from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.jobs import FAILED, SUCCEEDED, Job, JobHandler
@@ -211,6 +212,12 @@ def test_invalid_addons_are_refused(folders: Folders) -> None:
         def routes(self) -> Sequence[Route]:
             return (Route("GET", "../secret", self.all),)
 
-    for addons in ([NoIcon], [BadId], [NoSetting], [BadRoute], [NotesAddon, NotesAddon]):
+    for addons in ([NoIcon], [BadId], [NoSetting], [NotesAddon, NotesAddon]):
         with pytest.raises(ContractError):
             Application(folders, addons=addons)
+    # Only the addon itself knows its addresses, so a wrong one is found when somebody needs it.
+    app = Application(folders, addons=[BadRoute])
+    with pytest.raises(ContractError):
+        app.addons.stands["notes"].wake()
+    assert app.addons.stands["notes"].present is None and ("notes", "count") not in app.jobs._handlers
+    app.close()

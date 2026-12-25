@@ -25,7 +25,8 @@ from tests.tools import FOLDER, film, needs_tools, needs_whisper, program, spoke
 from veil.app import Application
 from veil.core import memory, transcription
 from veil.core.binary_catalog import MODELS, PACKAGES, Source
-from veil.core.contract import Addon, AddonContext, ContractError
+from veil.core.contract import Addon, AddonContext
+from veil.core.described import ContractError
 from veil.core.errors import Problem
 from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job, JobHandler
 from veil.core.manifest import Capabilities

@@ -678,6 +678,7 @@ def test_a_full_disk_is_noticed_before_the_start(studio: Desk, monkeypatch: pyte
 @needs_tools
 def test_a_full_disk_ends_the_work(studio: Desk, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     tone(studio.media / "a.wav", source="anoisesrc=duration=600")
+    studio.veil.addons.stands["editor"].wake()
     handler = studio.veil.jobs._handlers[("editor", "sound")]
     monkeypatch.setitem(studio.veil.jobs._handlers, ("editor", "sound"),
                         type(handler)(run=handler.run, timeout=60, max_bytes=1_000_000))  # fmt: skip
@@ -689,6 +690,7 @@ def test_a_full_disk_ends_the_work(studio: Desk, monkeypatch: pytest.MonkeyPatch
 @needs_tools
 def test_unneeded_files_give_their_room_back(studio: Desk, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     tone(studio.media / "a.wav", source="sine=duration=60")
+    studio.veil.addons.stands["editor"].wake()
     handler, second = studio.veil.jobs._handlers[("editor", "sound")], 44100 * 3
     monkeypatch.setitem(studio.veil.jobs._handlers, ("editor", "sound"),
                         type(handler)(run=handler.run, timeout=60, max_bytes=int(60 * second * 2.4)))  # fmt: skip

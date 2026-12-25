@@ -8,7 +8,8 @@ import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
-from veil.addons.text.memory import MIGRATIONS, Memory
+from veil.addons.text.about import AboutText
+from veil.addons.text.memory import Memory
 from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
 from veil.core.errors import Problem
 from veil.core.media_types import kind_of
@@ -19,9 +20,7 @@ MAX_FILE = 8_000_000  # Bytes. The page works with up to 2,000,000 characters.
 MAX_REQUEST = 13_000_000  # Some characters need six bytes in JSON.
 
 
-class TextAddon(Addon):
-    migrations = MIGRATIONS
-
+class TextAddon(AboutText, Addon):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self.memory = Memory(context.database)

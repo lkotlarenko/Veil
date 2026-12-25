@@ -70,10 +70,10 @@ def post_retry(exchange: Exchange) -> dict[str, Any]:
 def post_block(exchange: Exchange) -> dict[str, Any]:
     """The page of an addon did not answer, and somebody wants to get rid of it for now. A member only ends the own copy."""
     if not exchange.app.is_owner:
-        addon = exchange.app.addons.addons.get(exchange.text("addon", 40))
-        if addon is None or addon.frame is None:
+        stand = exchange.app.addons.stands.get(exchange.text("addon", 40))
+        if stand is None or stand.about.frame is None:
             raise Problem("This addon does not exist any more.", status=404)
-        exchange.app.guests.stop(addon.id)
+        exchange.app.guests.stop(stand.id)
         return {}
     exchange.host.community.block(exchange.text("addon", 40), "Its page did not open.")
     return get_community(exchange)

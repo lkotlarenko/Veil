@@ -1,0 +1,44 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""What Veil knows about this addon before somebody opens it."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import TYPE_CHECKING
+
+from veil.core.calendar_feeds import Feed
+from veil.core.database import Migration
+from veil.core.described import Described, Later, OwnFiles
+from veil.core.notifications.notes import Topic
+
+if TYPE_CHECKING:
+    from veil.core.contract import Addon
+
+DOSE, SUPPLY = "dose", "supply"
+REFILLS = "refills"
+
+
+def _tables() -> Sequence[Migration]:
+    from veil.addons.meds.schema import MIGRATIONS
+
+    return MIGRATIONS
+
+
+class AboutMeds(Described):
+    migrations = Later(1, _tables)
+    own_files = (OwnFiles("photos", "Photos of medicines", folder="photos"),)
+    notifies = (
+        Topic(DOSE, "Time to take something", "At the planned time, with a button to say that you took it. The names of medicines are only shown inside of Veil."),
+        Topic(SUPPLY, "Running low", "When the supply of a medicine falls to the number that you chose for it."),
+    )  # fmt: skip
+    calendar_feeds = (
+        Feed("doses", "Doses", "When to take something, and what you took."),
+        Feed(REFILLS, "Refills", "The day on which a supply will run low, if you keep to your schedule."),
+    )
+
+    @classmethod
+    def load(cls) -> type[Addon]:
+        from veil.addons.meds.addon import MedsAddon
+
+        return MedsAddon

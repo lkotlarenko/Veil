@@ -16,13 +16,13 @@ from typing import TYPE_CHECKING, Any
 
 from veil.core.community.shelf import MAX_FILE, Databases, Library, Writing
 from veil.core.contract import AddonContext
-from veil.core.database import Database, Migration
+from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.glances import MAX_TEXT, MAX_VALUE, Glance, shorten
 from veil.core.jobs import Job
 from veil.core.manifest import GUEST_KINDS, Manifest
 from veil.core.media.checked import check_inputs, check_options, check_time
-from veil.core.media.ffmpeg import Cut, FFmpeg, threads
+from veil.core.media.ffmpeg import Cut, FFmpeg
 from veil.core.zipping import safe_name
 from veil.security.outbound import OutboundError
 
@@ -30,13 +30,6 @@ if TYPE_CHECKING:
     from veil.core.community.services import Data
     from veil.core.services.folder import ScopedFolder
 
-MORE: Migration = (
-    "CREATE TABLE community_files (addon TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL,"
-    " size INTEGER NOT NULL, created REAL NOT NULL, PRIMARY KEY (addon, id)) WITHOUT ROWID",
-    # The last thing that each addon wants to show on the homepage. The row without a name is its sign in the bar.
-    "CREATE TABLE community_shown (addon TEXT NOT NULL, name TEXT NOT NULL, value TEXT NOT NULL, text TEXT NOT NULL,"
-    " path TEXT NOT NULL, part REAL, PRIMARY KEY (addon, name)) WITHOUT ROWID",
-)
 MAX_BADGE = 4
 MAX_PIECE = 8 * 1024**2
 MAX_LISTED = 1000
@@ -348,7 +341,7 @@ class Extras:
         made = job.folder / f"made-{secrets.token_hex(8)}{ending}"
         try:
             self._ffmpeg.write(
-                job, sources, made, [*options, "-threads", threads()], duration=duration,
+                job, sources, made, [*options, "-threads", job.threads()], duration=duration,
                 tell=lambda part: job.progress(part=part),
             )  # fmt: skip
             if keep:

@@ -7,9 +7,10 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any
 from urllib.parse import urlsplit
 
+from veil.addons.fetch.about import AboutFetch
 from veil.addons.fetch.links import (
     MAX_LINKS,
     MAX_TEXT,
@@ -19,11 +20,10 @@ from veil.addons.fetch.links import (
     find_links,
     look_at,
 )
-from veil.addons.fetch.runner import TOPIC, Runner, checksum
+from veil.addons.fetch.runner import Runner, checksum
 from veil.addons.fetch.store import (
     DONE,
     FAILED,
-    MIGRATION,
     PAUSED,
     RIGHT,
     WAITING,
@@ -50,12 +50,7 @@ MAX_REQUEST = 4_000_000
 MAX_SPEED = 1_000_000  # KB per second.
 
 
-class FetchAddon(Addon):
-    migrations = (MIGRATION,)
-    # They are about files on this computer, and links may hold something private.
-    stays_here: ClassVar[Mapping[str, str]] = {"fetch_packages": "1", "fetch_items": "1"}
-    notifies = (TOPIC,)
-
+class FetchAddon(AboutFetch, Addon):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self._files = private_folder(context.storage / "files")

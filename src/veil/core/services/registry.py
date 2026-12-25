@@ -9,19 +9,16 @@ import re
 import secrets
 import time
 from collections.abc import Callable, Collection
+from functools import cached_property
 from typing import Any
 
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.services.base import Field, StorageService
 from veil.core.services.folder import ScopedFolder
-from veil.core.services.s3 import S3Storage
-from veil.core.services.webdav import WebDavStorage
 from veil.security.secrets import SecretStore
 from veil.security.service_client import ServiceClient
 
-# To add a kind of service, write its class and name it here. Nothing else changes.
-TYPES: tuple[type[StorageService], ...] = (S3Storage, WebDavStorage)
 MIGRATIONS: tuple[Migration, ...] = (
     (
         "CREATE TABLE services (id TEXT PRIMARY KEY, type TEXT NOT NULL, name TEXT NOT NULL, config TEXT NOT NULL,"
@@ -48,10 +45,17 @@ class Services:
         self._database = database
         self._secrets = store
         self.client = client
-        self._types = {service.type: service for service in TYPES}
         # Who uses services: a name for people, and a question for the ids of those in use.
         self._users: dict[str, tuple[str, Callable[[], Collection[str]]]] = {}
         self._open: dict[str, StorageService] = {}
+
+    @cached_property
+    def _types(self) -> dict[str, type[StorageService]]:
+        """To add a kind of service, write its class and name it here. Nothing else changes."""
+        from veil.core.services.s3 import S3Storage
+        from veil.core.services.webdav import WebDavStorage
+
+        return {service.type: service for service in (S3Storage, WebDavStorage)}
 
     # --- What there is ---
 
@@ -62,7 +66,7 @@ class Services:
                 "type": kind.type, "name": kind.name, "fields": [item.public() for item in kind.config_schema],
                 "presets": [preset.public() for preset in kind.presets],
             }
-            for kind in TYPES
+            for kind in self._types.values()
         ]  # fmt: skip
 
     def _rows(self) -> list[Any]:

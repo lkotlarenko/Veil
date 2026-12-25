@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from veil.addons.fetch.about import TOPIC
 from veil.addons.fetch.links import CHECKSUMS
 from veil.addons.fetch.loader import Download, Limiter
 from veil.addons.fetch.store import DONE, FAILED, RIGHT, WRONG, Goal, Item, Store
@@ -26,7 +27,7 @@ from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import MAX_NUMBER, has_room, move_new
 from veil.core.jobs import UNFINISHED, Job
-from veil.core.notifications.notes import Note, Topic
+from veil.core.notifications.notes import Note
 from veil.core.shared import SharedFolder
 from veil.core.unpacking import archive_ending, unpack
 from veil.security.files import private_folder
@@ -39,11 +40,6 @@ TELL_EVERY = 1.0
 STOP_TIMEOUT = 6.0
 MAX_TOLD = 5000  # Files of one archive that other addons learn about.
 _PREFIX, LOADING, UNPACKING = ".veil-fetch-", ".loading", ".unpacking"
-
-
-TOPIC = Topic(
-    "downloads", "Finished downloads", "When everything in the list is loaded, or something could not be."
-)
 
 
 class _Stopped(Exception):

@@ -14,7 +14,7 @@ from tests.cards import Clock, cards_of, png
 from tests.helpers import Browser
 from veil.addons.cards.addon import CardsAddon
 from veil.app import Application
-from veil.core.contract import ContractError
+from veil.core.described import ContractError
 from veil.core.errors import Problem
 from veil.core.learning import MAX_CARDS, KeptCards, StudyCard
 

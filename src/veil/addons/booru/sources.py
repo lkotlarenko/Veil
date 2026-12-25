@@ -13,14 +13,8 @@ from typing import Any
 from veil.addons.booru.client import SourceClient
 from veil.addons.booru.definition import SourceDefinition
 from veil.core.contract import AddonContext
-from veil.core.database import Migration
 from veil.core.errors import Problem
 
-MIGRATIONS: tuple[Migration, ...] = (
-    ("CREATE TABLE booru_sources (id TEXT PRIMARY KEY, alias TEXT NOT NULL, source_url TEXT NOT NULL,"
-     " source_img_path TEXT NOT NULL, api TEXT NOT NULL DEFAULT '', api_host TEXT NOT NULL DEFAULT '',"
-     " api_requires_key INTEGER NOT NULL DEFAULT 0, enabled INTEGER NOT NULL DEFAULT 1) WITHOUT ROWID",),
-)  # fmt: skip
 MAX_SOURCES = 500
 MAX_CREDENTIAL = 512
 

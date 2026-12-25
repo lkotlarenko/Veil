@@ -9,6 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from veil.addons.converter.about import AboutConverter
 from veil.addons.converter.formats import (
     BY_KIND,
     COLOURS,
@@ -40,7 +41,7 @@ FILM_EDGE, FILM_RATE = 480, 15  # A film as a moving picture gets very large wit
 FFMPEG_NEEDED = "Videos and sound need FFmpeg. Set it up first."
 
 
-class ConverterAddon(Addon):
+class ConverterAddon(AboutConverter, Addon):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self.ffmpeg = FFmpeg(context)
@@ -146,7 +147,7 @@ class ConverterAddon(Addon):
             return self._film_to_moving(job, file, folder, name, Motion(**options["motion"]["video"]), tell)
         path = folder / f"result.{name}"
         info = self.ffmpeg.look_at(file.path, job)
-        command, note = film_options(self.ffmpeg, info, name)
+        command, note = film_options(job, self.ffmpeg, info, name)
         details = ["-map_metadata", "0" if options["details"] else "-1"]
         self.ffmpeg.write(job, file.path, path, [*command, *details], duration=info.duration, tell=tell)
         self.ffmpeg.check_result(job, path, info.duration)

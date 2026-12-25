@@ -18,7 +18,7 @@ from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from veil.core.binaries import Binaries
 from veil.core.errors import Problem
@@ -27,7 +27,9 @@ from veil.core.letters import is_dense, visible
 from veil.core.memory import free_memory
 from veil.core.packaged import part_command
 from veil.core.process import RunningProcess, passed_environment
-from veil.core.subtitles import Cue, split_text
+
+if TYPE_CHECKING:
+    from veil.core.subtitles import Cue
 
 LIBRARY = "whisper"
 SCRIPT = Path(__file__).resolve().parent / "media" / "speech_worker.py"
@@ -94,6 +96,8 @@ class Transcript:
     @property
     def cues(self) -> list[Cue]:
         """The same as subtitles, each short enough to be read."""
+        from veil.core.subtitles import split_text
+
         return [cue for segment in self.segments for cue in split_text(segment)]
 
 
@@ -171,7 +175,7 @@ class Transcriber:
         if total > (LONGEST + 1) * RATE:
             raise Problem(_too_long())
         job.check()
-        threads = max(1, min(MAX_THREADS, (os.cpu_count() or 2) // 2))
+        threads = max(1, min(MAX_THREADS, (os.cpu_count() or 2) // 2, int(job.threads())))
         start = {"library": str(library), "model": str(file), "language": language, "threads": threads}
         with _Listening(job, start) as listening:
             return _Writing(listening, language).all(sound, total, tell)
@@ -194,7 +198,9 @@ class _Listening:
         command = [*part_command(SCRIPT, ["-I", "-S"]), str(MEMORY)]
         # Without the variable, the library would start a debugger when it gives up.
         environment = passed_environment({"GGML_NO_BACKTRACE": "1"})
-        self._process = RunningProcess(command, SCRIPT.parent, environment, talk=True, memory=MEMORY)
+        self._process = RunningProcess(
+            command, SCRIPT.parent, environment, talk=True, memory=MEMORY, polite=True
+        )
         self._withdraw = job.on_stop(self._process.stop)
         try:
             if self._ask(json.dumps(start).encode() + b"\n", OPEN_TIMEOUT) != {}:
@@ -275,6 +281,8 @@ class _Writing:
         return Transcript(tuple(self._segments), self._language)
 
     def _keep(self, found: Sequence[Cue], samples: bytes, begins: int) -> None:
+        from veil.core.subtitles import Cue
+
         for cue in found:
             text = cue.text
             if _silent(samples, cue) or not any(sign.isalnum() for sign in text):
@@ -289,6 +297,8 @@ class _Writing:
 
 def _checked(answer: Any, length: int) -> list[Cue]:
     """Build the segments anew: times inside the sound and in their order, and plain words."""
+    from veil.core.subtitles import Cue
+
     cues: list[Cue] = []
     before = 0
     if not isinstance(answer, list) or len(answer) > MAX_SEGMENTS:

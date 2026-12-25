@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from veil.core.backup.swap import Group
-from veil.core.contract import Addon, OwnFiles
+from veil.core.described import Described, OwnFiles
 from veil.core.errors import Problem
 
 EVERY_ROW = "1"
@@ -84,7 +84,7 @@ class Files:
 class Contents:
     """``storage`` is where addons keep their files. It is a part of ``data``."""
 
-    def __init__(self, addons: Sequence[type[Addon]], data: Path, storage: Path) -> None:
+    def __init__(self, addons: Sequence[type[Described]], data: Path, storage: Path) -> None:
         self._addons = addons
         self._place = storage.relative_to(data)
         kept = [(addon.id, addon.name, own) for addon in addons for own in addon.own_files]

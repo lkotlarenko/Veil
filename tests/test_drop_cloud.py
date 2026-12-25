@@ -161,20 +161,20 @@ def test_the_wait_grows_and_has_an_end(
 
 
 def test_nothing_runs_when_nothing_waits(
-    cloud: str, browser: Browser, store: DropStore, storage: Storage
+    veil: Application, cloud: str, browser: Browser, store: DropStore, storage: Storage
 ) -> None:
     send_away(browser, store, "a.txt", b"1")
     store._schedule()
-    assert store._timer is None and not store.cloud._running
+    assert veil.addons.alarms.of("drop") is None and not store.cloud._running
     asked = len(storage.log)
     files(browser)
     assert len(storage.log) == asked, "looking at the list does not ask the service"
 
 
-def test_the_copy_here_goes_after_its_time(cloud: str, browser: Browser, store: DropStore, storage: Storage, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+def test_the_copy_here_goes_after_its_time(veil: Application, cloud: str, browser: Browser, store: DropStore, storage: Storage, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
     monkeypatch.setattr(cloud_module, "KEEP_SENT", 0.0)
     put(browser, "a.txt", b"hello")
-    wait_for(lambda: on_disk(store) == [], 5)  # The timer does it, without any page.
+    wait_for(lambda: on_disk(store) == [], 5)  # It happens without any page.
     assert places(browser) == ["away"]
 
 

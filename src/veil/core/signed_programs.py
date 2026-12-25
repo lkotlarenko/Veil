@@ -19,7 +19,6 @@ from pathlib import Path
 
 from veil.core.binary_catalog import ANY, Package, Source
 from veil.core.errors import Problem
-from veil.core.fetch import fetch_small
 from veil.security.files import private_folder, write_private
 from veil.security.outbound import OutboundClient
 from veil.security.trusted_keys import YT_DLP, TrustedKey
@@ -85,6 +84,8 @@ class SignedProgram:
 
     def look(self) -> None:
         """Ask GitHub for the newest signed manifest. Raises Problem if it cannot be trusted."""
+        from veil.core.fetch import fetch_small
+
         listed = fetch_small(self._outbound, LIST, limit=MAX_LIST, allow=lambda url: url == LIST)
         try:
             names = [str(item["ref"]) for item in json.loads(listed or b"[]")]

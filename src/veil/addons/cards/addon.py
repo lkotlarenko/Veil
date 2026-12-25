@@ -12,16 +12,17 @@ from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from veil.addons.cards.schema import MAX_FIELDS, MIGRATIONS, TIMEOUT
-from veil.core.calendar_feeds import DatedItem, Feed
-from veil.core.contract import Addon, AddonContext, Call, FileReply, OwnFiles, Reply, Route
+from veil.addons.cards.about import DAILY, AboutCards
+from veil.addons.cards.schema import MAX_FIELDS, TIMEOUT
+from veil.core.calendar_feeds import DatedItem
+from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.jobs import JobHandler
 from veil.core.learning import KeptCards, StudyCard
-from veil.core.notifications.notes import Note, Reminder, Topic
+from veil.core.notifications.notes import Note, Reminder
 from veil.core.times import next_time, read_time
 
 if TYPE_CHECKING:
@@ -37,23 +38,9 @@ if TYPE_CHECKING:
 
 MAX_NOTE_BODY = 1024 * 1024
 MAX_FILES = 20  # For one card at once.
-DAILY = "daily"  # The topic of the reminder, and its key.
 
 
-class CardsAddon(Addon):
-    migrations = MIGRATIONS
-    own_files = (OwnFiles("media", "Pictures and sounds of cards"),)
-    notifies = (
-        Topic(
-            DAILY,
-            "Daily reminder",
-            "Once a day, if cards are waiting to be learned.",
-            settings=("remind_at",),
-        ),
-    )
-
-    calendar_feeds = (Feed("due", "Cards that are due", "How many cards come back on each day."),)
-
+class CardsAddon(AboutCards, Addon):
     @classmethod
     def restored(cls, database: Database, storage: Path) -> None:
         # Without its row, a missing picture can be added again.

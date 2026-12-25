@@ -10,6 +10,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from veil.addons.compressor.about import AboutCompressor
 from veil.addons.compressor.plan import (
     MAX_TARGET,
     MEGABYTE,
@@ -28,7 +29,7 @@ from veil.core.inputs import InputFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.media.animated import AnimatedPictures, Moving
 from veil.core.media.animated import Options as MovingOptions
-from veil.core.media.ffmpeg import FFmpeg, Info, TooLarge, threads
+from veil.core.media.ffmpeg import FFmpeg, Info, TooLarge
 from veil.core.media.frame_plan import Shape, limit_rate
 from veil.core.media.pictures import PictureOptions, picture_workers, write_picture
 from veil.core.media.work import FileTool, Made, NotNeeded
@@ -40,7 +41,7 @@ ATTEMPTS = 3
 SAMPLES = 4  # Pictures that are tried out for an estimate.
 
 
-class CompressorAddon(Addon):
+class CompressorAddon(AboutCompressor, Addon):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self.ffmpeg = FFmpeg(context)
@@ -152,7 +153,7 @@ class CompressorAddon(Addon):
                 self._to_target(job, file, info, path, options, limit, tell)
             else:
                 self.ffmpeg.write(
-                    job, file.path, path, self._film_options(info, options), duration=info.duration, tell=tell,
+                    job, file.path, path, self._film_options(job, info, options), duration=info.duration, tell=tell,
                     limit=limit,
                 )  # fmt: skip
         except TooLarge:
@@ -210,20 +211,20 @@ class CompressorAddon(Addon):
     # --- Films ---
 
     @staticmethod
-    def _common(options: dict[str, Any]) -> list[str]:
+    def _common(job: Job, options: dict[str, Any]) -> list[str]:
         return ["-map_metadata", "0" if options["details"] else "-1", "-map_chapters", "-1",
-                "-threads", threads(), "-movflags", "+faststart"]  # fmt: skip
+                "-threads", job.threads(), "-movflags", "+faststart"]  # fmt: skip
 
-    def _film_options(self, info: Info, options: dict[str, Any]) -> list[str]:
+    def _film_options(self, job: Job, info: Info, options: dict[str, Any]) -> list[str]:
         preset = PRESETS[options["preset"]]
         sound = ["-map", "0:a:0?", "-c:a", "aac", "-b:a", str(min(preset.sound_bits, max(info.sound_bits, 32_000))),
                  "-ac", "2"]  # fmt: skip
         if info.picture is None:
-            return [*sound, "-vn", *self._common(options)]
+            return [*sound, "-vn", *self._common(job, options)]
         size = shrink(info.picture, preset.short_side)
         return ["-map", "0:V:0", "-c:v", "libx264", "-preset", "medium", "-crf", str(preset.crf),
                 "-fpsmax", str(preset.max_rate), *self.ffmpeg.picture_filter(info, size.width, size.height), *sound,
-                *self._common(options)]  # fmt: skip
+                *self._common(job, options)]  # fmt: skip
 
     def _to_target(self, job: Job, file: InputFile, info: Info, path: Path, options: dict[str, Any], limit: int,
                    tell: Callable[[float], None]) -> None:  # fmt: skip
@@ -231,7 +232,7 @@ class CompressorAddon(Addon):
         plan = plan_target(info, limit)
         if plan.size is None:
             sound = ["-map", "0:a:0", "-vn", "-c:a", "aac", "-b:a", str(plan.sound_bits), "-ac", "2"]
-            self.ffmpeg.write(job, file.path, path, [*sound, *self._common(options)], duration=info.duration,
+            self.ffmpeg.write(job, file.path, path, [*sound, *self._common(job, options)], duration=info.duration,
                               tell=tell, limit=limit)  # fmt: skip
             return
         bits = plan.picture_bits
@@ -240,13 +241,13 @@ class CompressorAddon(Addon):
             film = ["-map", "0:V:0", "-c:v", "libx264", "-preset", "medium", "-b:v", str(bits), "-fpsmax", "30",
                     *self.ffmpeg.picture_filter(info, plan.size.width, plan.size.height), "-passlogfile", log]  # fmt: skip
             if attempt == 0:
-                self.ffmpeg.write(job, file.path, None, [*film, "-pass", "1", "-an", "-threads", threads()],
+                self.ffmpeg.write(job, file.path, None, [*film, "-pass", "1", "-an", "-threads", job.threads()],
                                   duration=info.duration, tell=lambda part: tell(part * 0.4))  # fmt: skip
             sound = ["-map", "0:a:0?", "-c:a", "aac", "-b:a", str(plan.sound_bits), "-ac", "2"]
             try:
                 self.ffmpeg.write(
                     job, file.path, path, [*film, "-pass", "2", *(sound if plan.sound_bits else ["-an"]),
-                                           *self._common(options)],
+                                           *self._common(job, options)],
                     duration=info.duration, tell=lambda part: tell(0.4 + part * 0.6), limit=limit,
                 )  # fmt: skip
                 return

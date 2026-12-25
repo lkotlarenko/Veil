@@ -17,7 +17,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from veil.addons.notes.attached import AttachedStore, clean_name
-from veil.core.database import Migration
 from veil.core.errors import Problem
 from veil.core.filing import has_room
 from veil.core.jobs import Job
@@ -27,14 +26,6 @@ from veil.core.media_types import AUDIO, EXTENSIONS
 from veil.security.files import private_folder
 from veil.security.paths import new_file_flags
 
-MIGRATION: Migration = (
-    "CREATE TABLE notes_sounds (id TEXT PRIMARY KEY, name TEXT NOT NULL, ending TEXT NOT NULL, size INTEGER NOT NULL,"
-    " seconds REAL NOT NULL, heard INTEGER NOT NULL, text TEXT NOT NULL, created REAL NOT NULL, loose REAL)",
-    "CREATE TABLE notes_heard (note INTEGER NOT NULL REFERENCES notes_notes (id) ON DELETE CASCADE, sound TEXT NOT NULL,"
-    " PRIMARY KEY (note, sound)) WITHOUT ROWID",
-    "CREATE INDEX notes_heard_by_sound ON notes_heard (sound)",
-    "ALTER TABLE notes_clips ADD COLUMN sound TEXT NOT NULL DEFAULT ''",
-)
 MAX_SOUNDS = 2000
 MAX_IN_NOTE = 100
 MAX_ALL = 4 * 1024**3

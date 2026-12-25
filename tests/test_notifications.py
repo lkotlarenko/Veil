@@ -602,15 +602,13 @@ def test_browsers_take_over_if_this_computer_does_not_show_anything(desk: Desk) 
     assert desk.center.options()["computer"] == {"works": True, "problem": "No."}
 
 
-@pytest.mark.parametrize("way", ["hours", "always", "busy", "silent"])
+@pytest.mark.parametrize("way", ["hours", "always", "silent"])
 def test_during_quiet_time_everything_is_collected_but_nothing_pops_up(desk: Desk, way: str) -> None:
     pills = desk.addon()
     if way == "hours":
         desk.center.change({"quiet": True, "from": "11:00", "to": "13:00"})
     elif way == "always":
         desk.center.disturb("always")
-    elif way == "busy":
-        desk.center.busy = lambda: True
     pills.remind(dose(START + 60, silent=False))
     if way == "silent":
         pills.cancel("a")
@@ -619,10 +617,21 @@ def test_during_quiet_time_everything_is_collected_but_nothing_pops_up(desk: Des
     assert len(desk.titles()) == 1 and desk.screen.shown == [] and desk.news("note")[-1]["quiet"] is True
     desk.center.change({"quiet": False})
     desk.center.disturb("off")
-    desk.center.busy = None
     pills.notify(Note("dose", "Loud"))
     desk.settle()
     assert desk.screen.shown == [("Pills", "Loud")]
+
+
+def test_during_a_game_only_planned_reminders_pop_up_on_this_computer(desk: Desk) -> None:
+    pills = desk.addon()
+    desk.center.busy = lambda: True
+    pills.notify(Note("dose", "News"))
+    desk.settle()
+    assert desk.screen.shown == [] and desk.titles() == ["News"]
+    assert desk.news("note")[-1]["quiet"] is False, "a phone is no game, so it hears about everything"
+    pills.remind(dose(START + 60, silent=False))
+    desk.pass_time(60)
+    assert len(desk.screen.shown) == 1 and len(desk.titles()) == 2
 
 
 def test_do_not_disturb_ends_by_itself(desk: Desk) -> None:

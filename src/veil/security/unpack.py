@@ -7,12 +7,15 @@ from __future__ import annotations
 import os
 import re
 import stat
-import zipfile
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING
 
 from veil.core.errors import Problem
 from veil.security.paths import new_file_flags
+
+if TYPE_CHECKING:
+    import zipfile
 
 MAX_FILES = 6000
 MAX_UNPACKED = 1024**3
@@ -45,6 +48,8 @@ def _checked(name: str) -> PurePosixPath:
 
 def _plan(archive: zipfile.ZipFile, most: int, room: int) -> list[tuple[zipfile.ZipInfo, PurePosixPath]]:
     """Check the whole table of contents. Return the files."""
+    import zipfile
+
     entries = archive.infolist()
     if not entries or len(entries) > most or sum(entry.file_size for entry in entries) > room:
         raise BadArchive
@@ -75,6 +80,8 @@ def unpack_zip(file: Path, folder: Path, check: Callable[[], None] = lambda: Non
 
     There may be ``most`` files with ``room`` bytes, or as many as an update has. Raises BadArchive, whose text is about updates.
     """
+    import zipfile
+
     folder.mkdir(mode=0o700)
     try:
         with zipfile.ZipFile(file) as archive:

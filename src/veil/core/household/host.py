@@ -13,7 +13,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from veil.core import settings
-from veil.core.community import library as community
+from veil.core.community import tables as community
 from veil.core.database import Database, Migration, fit
 from veil.core.household import people
 from veil.core.services import registry as services

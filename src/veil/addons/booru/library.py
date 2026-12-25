@@ -9,16 +9,9 @@ from collections.abc import Iterable
 from typing import Any
 
 from veil.addons.booru.definition import SourceDefinition, normalize_search_tags
-from veil.core.database import Database, Migration
+from veil.core.database import Database
 from veil.core.errors import Problem
 
-MIGRATION: Migration = (
-    "CREATE TABLE booru_saved (source TEXT NOT NULL, url TEXT NOT NULL, item TEXT NOT NULL,"
-    " created REAL NOT NULL, PRIMARY KEY (source, url)) WITHOUT ROWID",
-    "CREATE TABLE booru_pinned (source TEXT NOT NULL, tags TEXT NOT NULL, created REAL NOT NULL,"
-    " PRIMARY KEY (source, tags)) WITHOUT ROWID",
-    "CREATE TABLE booru_avoid (source TEXT PRIMARY KEY, tags TEXT NOT NULL) WITHOUT ROWID",
-)
 MAX_SAVED = 1000
 MAX_PINNED = 50
 MAX_TAGS = 200

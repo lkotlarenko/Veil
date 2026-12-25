@@ -7,7 +7,6 @@ from __future__ import annotations
 import os
 import sys
 import threading
-import webbrowser
 
 from veil.core.process import OwnProgram, ProcessError, find_binary, passed_environment, run
 
@@ -42,6 +41,8 @@ def screen_environment() -> dict[str, str]:
 
 def open_page(url: str) -> None:
     """Show an address that Veil made itself. It never comes from a website."""
+    import webbrowser
+
     if sys.platform == "linux" and (tool := find_binary("xdg-open")):
         # The browser must not get the libraries of an installed Veil, and it stays open after Veil.
         try:

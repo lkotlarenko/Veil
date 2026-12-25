@@ -20,16 +20,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from veil.core.database import Database, Migration
+from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.security.files import private_folder, replace, write_private
 
-MIGRATION: Migration = (
-    "CREATE TABLE scan_documents (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, created REAL NOT NULL, changed REAL NOT NULL)",
-    "CREATE TABLE scan_pages (id INTEGER PRIMARY KEY AUTOINCREMENT, document INTEGER NOT NULL, place INTEGER NOT NULL,"
-    " version INTEGER NOT NULL, recipe TEXT NOT NULL, size INTEGER NOT NULL, created REAL NOT NULL)",
-    "CREATE INDEX scan_by_document ON scan_pages (document, place)",
-)
 MAX_DOCUMENTS = 2000
 MAX_PAGES = 200  # Of one document.
 MAX_NAME = 120

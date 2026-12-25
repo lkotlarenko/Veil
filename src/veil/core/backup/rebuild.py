@@ -56,7 +56,7 @@ def _ask(job: Job, task: dict[str, Any]) -> dict[str, Any]:
     try:
         result = run(
             Path(program), options, timeout=TIMEOUT, folder=job.folder, data=json.dumps(task).encode() + b"\n",
-            memory=MEMORY, on_start=lambda process: withdraw.append(job.on_stop(process.stop)),
+            polite=True, memory=MEMORY, on_start=lambda process: withdraw.append(job.on_stop(process.stop)),
         )  # fmt: skip
         answer = json.loads(result.output)
     except (ProcessError, ValueError) as exc:

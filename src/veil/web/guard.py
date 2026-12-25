@@ -24,11 +24,12 @@ from starlette.responses import Response
 from starlette.routing import Match, Route
 from starlette.types import Message, Receive, Scope, Send
 
-from veil.core.contract import FileReply, Frame, Receiver, RemoteReply, Reply, StreamReply
+from veil.core.contract import FileReply, Receiver, RemoteReply, Reply, StreamReply
+from veil.core.described import Frame
 from veil.core.errors import Problem
 from veil.security.redact import redact
 from veil.security.requests import is_loopback
-from veil.web.endpoints import all_endpoints
+from veil.web.endpoints import core_endpoints
 from veil.web.exchange import (
     ACCEPTED,
     Endpoint,
@@ -40,16 +41,21 @@ from veil.web.exchange import (
     stream_response,
 )
 from veil.web.pages import NOTHING_ALLOWED, frame_response, page_response
+from veil.web.system import addon_endpoints
 
 if TYPE_CHECKING:
     from veil.app import Application
+    from veil.core.contract import Addon
+    from veil.core.stands import Stand
     from veil.space import Space
 
 log = logging.getLogger("veil")
 
 T = TypeVar("T")
 
+_ADDONS = "/api/addons/"
 MAX_THREADS = 24
+FILE = "application/octet-stream"
 COOKIE_AGE = 7 * 24 * 3600
 _HALF = re.compile(rb"\\u[dD][89a-fA-F]|\xed[\xa0-\xbf]")
 DATA_POLICY = "default-src 'none'; frame-ancestors 'none'"
@@ -69,16 +75,13 @@ def json_response(payload: dict[str, Any], status: int = 200) -> Response:
     return Response(body, status, {"cache-control": "no-store"}, media_type="application/json; charset=utf-8")
 
 
-class _Table:
-    """The addresses in one space. An addon that somebody switched off has none there, whoever else uses it."""
+class _Routes:
+    """Finds the endpoint of an address."""
 
-    def __init__(self, space: Space, endpoints: Sequence[Endpoint]) -> None:
+    def __init__(self, endpoints: Sequence[Endpoint]) -> None:
         paths = [(endpoint.method, endpoint.path) for endpoint in endpoints]
         if len(set(paths)) != len(paths):
             raise ValueError("Two routes have the same address.")
-        addons = list(space.addons.addons.values())
-        self.pages = {addon.id: addon.ui() for addon in addons if addon.frame is None}
-        self.frames = {addon.frame.token: addon.frame for addon in addons if addon.frame}
         self._routes = [
             (Route(endpoint.path, lambda request: Response(), methods=[endpoint.method]), endpoint)
             for endpoint in endpoints
@@ -92,6 +95,30 @@ class _Table:
         return None, {}
 
 
+class _Table:
+    """What there is in one space. An addon that somebody switched off has no page and no addresses there, whoever else uses it."""
+
+    def __init__(self, space: Space) -> None:
+        self._addons = space.addons
+        addons = [stand.about for stand in space.addons.stands.values()]
+        self.pages = {addon.id: addon.ui() for addon in addons if addon.frame is None}
+        self.frames = {addon.frame.token: addon.frame for addon in addons if addon.frame}
+
+    def stand(self, path: str) -> Stand | None:
+        """The addon to which an address belongs. Whether it has this address, only the addon itself knows."""
+        if not path.startswith(_ADDONS):
+            return None
+        return self._addons.stands.get(path[len(_ADDONS) :].partition("/")[0])
+
+
+def _routes_of(stand: Stand, addon: Addon) -> _Routes:
+    """The addresses of an addon. They are forgotten together with it."""
+    if stand.derived is None:
+        stand.derived = _Routes(addon_endpoints(addon))
+    routes: _Routes = stand.derived
+    return routes
+
+
 class Guard:
     """The ASGI application. A route is closed to strangers unless it says otherwise."""
 
@@ -99,11 +126,12 @@ class Guard:
         self._app = app
         self._threads = anyio.CapacityLimiter(MAX_THREADS)
         self._cookie_port = 0
+        self._routes = _Routes(core_endpoints())
         self._tables: dict[str, _Table] = {}
 
     def use(self, space: Space) -> None:
-        """Answer in this space from now on. Its addresses change when an addon is switched on or off."""
-        self._tables = {**self._tables, space.profile.id: _Table(space, all_endpoints(space))}
+        """Answer in this space from now on. Its pages change when an addon is switched on or off."""
+        self._tables = {**self._tables, space.profile.id: _Table(space)}
 
     def forget(self, space: Space) -> None:
         self._tables = {name: table for name, table in self._tables.items() if name != space.profile.id}
@@ -145,6 +173,11 @@ class Guard:
             if started:
                 raise
             await json_response({"ok": False, "error": _UNEXPECTED}, 500)(scope, receive, protected)
+        finally:
+            if exchange.stand is not None:
+                exchange.stand.leave()
+            if exchange.held is not None:
+                self._app.household.release(exchange.held)
 
     # --- Answers ---
 
@@ -239,11 +272,12 @@ class Guard:
         household = self._app.household
         if session := exchange.session_or_none:
             try:
-                space = household.find(session.profile)
-                if space is None:  # It was closed for a moment.
+                space = household.hold(session.profile)
+                if space is None:  # Nobody used it for a while, or it was closed for a moment.
                     space = await anyio.to_thread.run_sync(
-                        household.enter, session.profile, limiter=self._threads
+                        household.enter_and_hold, session.profile, limiter=self._threads
                     )
+                exchange.held = space
             except Problem:  # The page for logging in still has to work.
                 exchange.session_or_none = None
             else:
@@ -268,22 +302,31 @@ class Guard:
         exchange.session_or_none, exchange.new_cookie = self._app.sessions.use(
             self._cookie(headers, exchange.secure)
         )
-        endpoint, exchange.params = (await self._enter(exchange)).find(request.scope)
+        table = await self._enter(exchange)
+        endpoint, exchange.params = self._routes.find(request.scope)
+        # An addon may still have to be loaded. That only happens after all checks, see below.
+        stand = table.stand(exchange.path) if endpoint is None else None
         public = endpoint is not None and endpoint.public
         if exchange.method == "POST":
             if not self._app.policy.allows_origin(
                 headers.get("origin"), headers.get("host"), secure=exchange.secure
             ):
                 raise _foreign()
-            uploading = endpoint is not None and endpoint.upload is not None  # Checked in _receive.
-            if not uploading and _content_type(headers) != "application/json":
-                raise Problem("Veil could not read this request.", status=415)
+            # An address that takes a file, or may do so, is checked again below, for people who are logged in.
+            may_upload = endpoint.upload is not None if endpoint else stand is not None
+            if not may_upload:
+                self._check_type(headers, endpoint)
         if not public:
             session = exchange.session  # Raises if nobody is logged in.
             if exchange.method == "POST":
                 given = headers.get("x-veil-csrf", "").encode("utf-8", "replace")
                 if not secrets.compare_digest(given, session.csrf.encode("ascii")):
                     raise Problem("Please reload the page.", status=403, code="csrf")
+        if stand is not None:
+            routes = await self._wake(stand, exchange)
+            endpoint, exchange.params = routes.find(request.scope)
+        if exchange.method == "POST":
+            self._check_type(headers, endpoint)
         if endpoint is None:
             raise Problem("Not found.", status=404)
         if endpoint.owner and not exchange.app.is_owner:
@@ -299,6 +342,21 @@ class Guard:
             lambda: self._respond(handler(exchange), exchange), limiter=self._threads
         )
 
+    async def _wake(self, stand: Stand, exchange: Exchange) -> _Routes:
+        """Make sure that an addon is there, and that it stays until the answer has ended."""
+        addon = stand.enter_now()
+        if addon is None:  # Loading it takes a moment, in which others get their answers.
+            addon = await anyio.to_thread.run_sync(stand.enter, limiter=self._threads)
+        exchange.stand = stand
+        return _routes_of(stand, addon)
+
+    @staticmethod
+    def _check_type(headers: Headers, endpoint: Endpoint | None) -> None:
+        """Both types make a browser ask first before another website may send them."""
+        uploading = endpoint is not None and endpoint.upload is not None
+        if _content_type(headers) != (FILE if uploading else "application/json"):
+            raise Problem("Veil could not read this request.", status=415)
+
     async def _receive(
         self, request: Request, exchange: Exchange, start: Callable[[Exchange, int], Receiver]
     ) -> Response:
@@ -307,9 +365,6 @@ class Guard:
         async def work(action: Callable[[], T]) -> T:
             return await anyio.to_thread.run_sync(action, limiter=self._threads)
 
-        # Like JSON, this type makes a browser ask first before another website may send it.
-        if _content_type(request.headers) != "application/octet-stream":
-            raise Problem("Veil could not read this request.", status=415)
         length = self._length(request, 13)
         receiver = await work(lambda: start(exchange, length))
         try:

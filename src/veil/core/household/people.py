@@ -32,6 +32,10 @@ MIGRATIONS: tuple[Migration, ...] = (
      "CREATE TABLE grants (profile TEXT NOT NULL REFERENCES profiles (id) ON DELETE CASCADE, addon TEXT NOT NULL,"
      " path TEXT NOT NULL, may_change INTEGER NOT NULL CHECK (may_change IN (0, 1)),"
      " PRIMARY KEY (profile, addon, path)) WITHOUT ROWID"),
+    # Who rests, and when they have something to do again. Everybody else is opened when Veil starts.
+    ("CREATE TABLE resting (profile TEXT PRIMARY KEY REFERENCES profiles (id) ON DELETE CASCADE, at REAL) WITHOUT ROWID",
+     # When somebody has to look after what an addon keeps for everybody.
+     "CREATE TABLE common_times (addon TEXT PRIMARY KEY, at REAL NOT NULL) WITHOUT ROWID"),
 )  # fmt: skip
 OWNER, MEMBER = "owner", "member"
 # The names of colours in tokens.css, where each one is readable in every theme.

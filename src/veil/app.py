@@ -12,37 +12,40 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from veil.addons.booru.addon import BooruAddon
-from veil.addons.calendar.addon import CalendarAddon
-from veil.addons.cards.addon import CardsAddon
-from veil.addons.compressor.addon import CompressorAddon
-from veil.addons.converter.addon import ConverterAddon
-from veil.addons.downloader.addon import DownloaderAddon
-from veil.addons.drop.addon import DropAddon
-from veil.addons.editor.addon import EditorAddon
-from veil.addons.fetch.addon import FetchAddon
-from veil.addons.folio.addon import FolioAddon
-from veil.addons.gallery.addon import GalleryAddon
-from veil.addons.guide.addon import GuideAddon
-from veil.addons.kana.addon import KanaAddon
-from veil.addons.math.addon import MathAddon
-from veil.addons.meds.addon import MedsAddon
-from veil.addons.notes.addon import NotesAddon
-from veil.addons.pdf.addon import PdfAddon
-from veil.addons.scan.addon import ScanAddon
-from veil.addons.text.addon import TextAddon
+from veil.addons.booru.about import AboutBooru
+from veil.addons.calendar.about import AboutCalendar
+from veil.addons.cards.about import AboutCards
+from veil.addons.compressor.about import AboutCompressor
+from veil.addons.converter.about import AboutConverter
+from veil.addons.downloader.about import AboutDownloader
+from veil.addons.drop.about import AboutDrop
+from veil.addons.editor.about import AboutEditor
+from veil.addons.fetch.about import AboutFetch
+from veil.addons.folio.about import AboutFolio
+from veil.addons.gallery.about import AboutGallery
+from veil.addons.guide.about import AboutGuide
+from veil.addons.kana.about import AboutKana
+from veil.addons.math.about import AboutMath
+from veil.addons.meds.about import AboutMeds
+from veil.addons.notes.about import AboutNotes
+from veil.addons.pdf.about import AboutPdf
+from veil.addons.scan.about import AboutScan
+from veil.addons.text.about import AboutText
 from veil.core.addresses import network_addresses
 from veil.core.backup.swap import TRYING, Swap
 from veil.core.binaries import Binaries
 from veil.core.community import library as community
-from veil.core.contract import Addon
+from veil.core.described import Described
 from veil.core.errors import Problem
 from veil.core.folders import Folders
+from veil.core.governor import LIMITS, MAX_NAMES, Governor
+from veil.core.governor import USUAL as USUAL_ROOM
 from veil.core.household.copies import Copies
 from veil.core.household.host import open_host
 from veil.core.jobs import Lanes
+from veil.core.lifecycle import PATIENCE, USUAL, Lifecycle
 from veil.core.notifications import host as host_notes
 from veil.core.services import registry as services
 from veil.core.settings import Setting, Settings
@@ -66,33 +69,42 @@ from veil.space import Space
 from veil.web.guard import Guard
 from veil.web.server import PortTakenError, WebServer, open_socket
 
+if TYPE_CHECKING:
+    from veil.core.media.playback import Playback
+    from veil.core.subtitles import Subtitles
+
 log = logging.getLogger("veil")
 
 # To add an addon, write it and name it here. Nothing else changes.
-ADDONS: tuple[type[Addon], ...] = (
-    GalleryAddon,
-    BooruAddon,
-    DropAddon,
-    FetchAddon,
-    NotesAddon,
-    ScanAddon,
-    MedsAddon,
-    CalendarAddon,
-    FolioAddon,
-    TextAddon,
-    CardsAddon,
-    KanaAddon,
-    MathAddon,
-    CompressorAddon,
-    ConverterAddon,
-    EditorAddon,
-    PdfAddon,
-    DownloaderAddon,
-    GuideAddon,
+ADDONS: tuple[type[Described], ...] = (
+    AboutGallery,
+    AboutBooru,
+    AboutDrop,
+    AboutFetch,
+    AboutNotes,
+    AboutScan,
+    AboutMeds,
+    AboutCalendar,
+    AboutFolio,
+    AboutText,
+    AboutCards,
+    AboutKana,
+    AboutMath,
+    AboutCompressor,
+    AboutConverter,
+    AboutEditor,
+    AboutPdf,
+    AboutDownloader,
+    AboutGuide,
 )
 SETTINGS = (
     Setting("network", "switch", "Network access", default=False),
     Setting("look_for_updates", "switch", "Look for new versions once a day", default=False),
+    Setting("rest", "choice", "Put unused parts to rest", default=USUAL, choices=tuple(PATIENCE)),
+    Setting(
+        "room", "choice", "Step back while this computer is busy", default=USUAL_ROOM, choices=tuple(LIMITS)
+    ),
+    Setting("room_for", "text", "Programs that need the whole computer", default=""),
 )
 LOOPBACK, EVERYWHERE = "127.0.0.1", "0.0.0.0"  # noqa: S104 - used only after an opt-in
 SETUP_LINK_PAUSE = 5.0
@@ -210,7 +222,7 @@ class Application:
         folders: Folders,
         *,
         old: Path | None = None,
-        addons: Sequence[type[Addon]] = ADDONS,
+        addons: Sequence[type[Described]] = ADDONS,
         outbound: OutboundClient | None = None,
         keepers: list[KeyKeeper] | None = None,
         announce: Callable[[str], None] = print,
@@ -230,7 +242,10 @@ class Application:
         self.keepers: Callable[[Path], list[KeyKeeper]] = (
             secrets.system_keepers if keepers is None else lambda folder: keepers
         )
-        self.lanes = Lanes()
+        self.governor = Governor(lambda: LIMITS[self.settings.get("room")], lambda: self.settings.get("room_for").split(",")[:MAX_NAMES])  # fmt: skip
+        self.lanes = Lanes(governor=self.governor)
+        # Lets everything rest that nobody uses. It waits until ``start``.
+        self.lifecycle = Lifecycle(lambda: PATIENCE[self.settings.get("rest")])
         self.has_icon = False  # Whether a program with an icon next to the clock started Veil.
         # Whoever wants to know when the network, an update or the start at login changes.
         self.listeners: list[Callable[[], None]] = []
@@ -278,7 +293,6 @@ class Application:
                 own.navigation,
                 own.home,
             )
-            self.subtitles, self.playback = own.subtitles, own.playback
             self.community = community.Community(
                 self.host_database,
                 self.host_secrets,
@@ -307,8 +321,16 @@ class Application:
         """Open the space of the owner, in the folder where Veil always kept its data."""
         return Space(
             None, folders, self.classes, keepers=self.keepers, lanes=self.lanes, rights=FolderRights(),
-            messages=host_notes.for_this_system(),
+            messages=host_notes.for_this_system(), lifecycle=self.lifecycle,
         )  # fmt: skip
+
+    @property
+    def subtitles(self) -> Subtitles:
+        return self.own.subtitles
+
+    @property
+    def playback(self) -> Playback:
+        return self.own.playback
 
     # --- Web ---
 
@@ -499,9 +521,13 @@ class Application:
         self.updates.look_regularly(bool(self.settings.get("look_for_updates")))
         self.own.start()
         self.household.start()
+        self.lifecycle.join(self.household)
+        self.lifecycle.start()
 
     def close(self) -> None:
         self._end_streams()
+        self.governor.close()
+        self.lifecycle.close()
         self.updates.close()
         self.household.close()
         self.own.close()

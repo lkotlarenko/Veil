@@ -23,13 +23,13 @@ from pathlib import Path
 from typing import IO, Any, BinaryIO
 
 from veil import __version__
+from veil.core.backup.arriving import ENDING as ENDING
 from veil.core.errors import Problem
 from veil.security.paths import new_file_flags
 from veil.security.sealed import SealedReader, SealedWriter, is_sealed
 
 FORMAT = 2
 ALONE = 1  # What a backup of one person says, so that versions before 1.6.0 know it.
-ENDING = ".veilbackup"
 DATABASE, SECRETS, MANIFEST, HOUSEHOLD = "veil.db", "secrets.json", "manifest.json", "household.json"
 MAX_FILES = 200_000
 MAX_DATABASE = 8 * 1024**3

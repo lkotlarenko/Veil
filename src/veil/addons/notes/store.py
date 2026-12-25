@@ -13,17 +13,9 @@ from typing import Any
 
 from veil.addons.notes.attached import AttachedStore
 from veil.addons.notes.texts import excerpt, line, searchable, tidy, without_files
-from veil.core.database import Database, Migration
+from veil.core.database import Database
 from veil.core.errors import Problem
 
-MIGRATION: Migration = (
-    "CREATE TABLE notes_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, body TEXT NOT NULL,"
-    " folder TEXT NOT NULL, tags TEXT NOT NULL, pinned INTEGER NOT NULL, created REAL NOT NULL, changed REAL NOT NULL,"
-    " version INTEGER NOT NULL, words TEXT NOT NULL)",
-    "CREATE INDEX notes_by_change ON notes_notes (pinned, changed)",
-    "CREATE TABLE notes_clips (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, pinned INTEGER NOT NULL,"
-    " created REAL NOT NULL, expires REAL)",
-)
 MAX_NOTES = 10_000
 MAX_BODY = 400_000  # Characters.
 MAX_ALL = 200_000_000

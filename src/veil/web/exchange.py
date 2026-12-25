@@ -23,6 +23,7 @@ from veil.security.paths import open_regular
 
 if TYPE_CHECKING:
     from veil.app import Application
+    from veil.core.stands import Stand
     from veil.space import Space
 
 CHUNK = 256 * 1024
@@ -54,6 +55,8 @@ class Exchange:
     forget_cookie: bool = False
     data: dict[str, Any] = field(default_factory=dict)
     params: dict[str, str] = field(default_factory=dict)
+    held: Space | None = None  # It stays open until the answer has ended.
+    stand: Stand | None = None  # The addon that has to stay awake until the answer has ended.
 
     @property
     def session(self) -> BrowserSession:

@@ -15,11 +15,10 @@ from veil.core.errors import Problem
 
 MAX_CLIPS = 100
 MAX_CLIP = 100_000  # Characters.
-LONGEST_WAIT = 86400.0  # A computer may sleep in between.
 
 
 class ClipStore:
-    """All methods may be called by any thread. A timer only runs while there is something to delete later."""
+    """All methods may be called by any thread. Nothing runs while something waits to be deleted."""
 
     def __init__(
         self,
@@ -27,22 +26,21 @@ class ClipStore:
         keep: Callable[[], float | None],
         changed: Callable[[], None],
         released: Callable[[Iterable[str]], None],
+        wake_at: Callable[[float | None], None],
     ) -> None:
-        """``released`` learns which pictures and sounds belonged to deleted entries."""
+        """``released`` learns which pictures and sounds belonged to deleted entries, and ``wake_at`` when the next one is too old."""
         self._database = database
         self._keep = keep
         self._changed = changed
         self._released = released
         self._lock = threading.RLock()
-        self._timer: threading.Timer | None = None
+        self._wake_at = wake_at
         self._closed = False
-        self._tidy()
+        self.time_has_come()
 
     def close(self) -> None:
         with self._lock:
             self._closed = True
-            if self._timer is not None:
-                self._timer.cancel()
 
     def public(self) -> list[dict[str, Any]]:
         with self._lock:
@@ -142,17 +140,12 @@ class ClipStore:
 
     def _schedule(self) -> None:
         with self._lock:
-            if self._timer is not None:
-                self._timer.cancel()
-                self._timer = None
-            first = self._database.read("SELECT MIN(expires) AS first FROM notes_clips")[0]["first"]
-            if first is not None and not self._closed:
-                wait = min(LONGEST_WAIT, max(1.0, first - time.time()))
-                self._timer = threading.Timer(wait, self._tidy)
-                self._timer.daemon = True
-                self._timer.start()
+            if not self._closed:
+                self._wake_at(
+                    self._database.read("SELECT MIN(expires) AS first FROM notes_clips")[0]["first"]
+                )
 
-    def _tidy(self) -> None:
+    def time_has_come(self) -> None:
         with self._lock:
             if self._closed:
                 return

@@ -12,20 +12,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from veil.addons.fetch.loader import Parts, State
-from veil.core.database import Database, Migration
+from veil.core.database import Database
 from veil.core.errors import Problem
 
-MIGRATION: Migration = (
-    "CREATE TABLE fetch_packages (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, place INTEGER NOT NULL,"
-    " root TEXT NOT NULL, inside TEXT NOT NULL, keeper TEXT NOT NULL, created REAL NOT NULL)",
-    "CREATE TABLE fetch_items (id INTEGER PRIMARY KEY AUTOINCREMENT, place INTEGER NOT NULL, token TEXT NOT NULL UNIQUE,"
-    " package INTEGER NOT NULL REFERENCES fetch_packages (id) ON DELETE CASCADE, url TEXT NOT NULL, name TEXT NOT NULL,"
-    " size INTEGER NOT NULL, loaded INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',"
-    " tag TEXT NOT NULL DEFAULT '', parts TEXT NOT NULL DEFAULT '[]', checksum TEXT NOT NULL DEFAULT '',"
-    " checked TEXT NOT NULL DEFAULT '', unpack INTEGER NOT NULL DEFAULT 0, speed INTEGER NOT NULL DEFAULT 0,"
-    " file TEXT NOT NULL DEFAULT '', unpacked TEXT NOT NULL DEFAULT '', finished REAL)",
-    "CREATE INDEX fetch_items_by_package ON fetch_items (package, place)",
-)
 WAITING, PAUSED, DONE, FAILED = "waiting", "paused", "done", "failed"
 RIGHT, WRONG = "right", "wrong"
 MAX_ITEMS = 2000

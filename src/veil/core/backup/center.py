@@ -10,14 +10,11 @@ import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime
-from typing import Any
+from functools import cached_property
+from typing import TYPE_CHECKING, Any
 
-from veil.core.backup import cloud
-from veil.core.backup.archive import ENDING, Archive
-from veil.core.backup.arriving import MAX_FILE, NO_SPACE, Arriving
+from veil.core.backup.arriving import ENDING, MAX_FILE, NO_SPACE, Arriving
 from veil.core.backup.contents import Contents
-from veil.core.backup.packing import Packer
-from veil.core.backup.preparing import Preparer
 from veil.core.backup.schedule import OFTEN, PAUSES, SOON, Alarm, following, is_time
 from veil.core.backup.swap import DONE, FAILED, READY, UNDONE, Swap
 from veil.core.calendar_feeds import DatedItem, Feed
@@ -32,8 +29,12 @@ from veil.core.notifications.notes import Note, Topic
 from veil.core.services.folder import ScopedFolder
 from veil.core.services.registry import Services
 from veil.core.settings import Setting, Settings
-from veil.security.sealed import MAX_PASSPHRASE, check_passphrase
 from veil.security.secrets import SecretStore
+
+if TYPE_CHECKING:
+    from veil.core.backup import cloud
+    from veil.core.backup.packing import Packer
+    from veil.core.backup.preparing import Preparer
 
 log = logging.getLogger("veil")
 OWNER = "backup"
@@ -74,8 +75,8 @@ class Backups:
         self._events = events
         self._contents = contents
         self._swap = swap
-        self._packer = Packer(database, store, contents, everybody)
-        self._preparer = Preparer(database, store, contents, steps, swap, everybody)
+        self._steps = steps
+        self._everybody = everybody
         self._clock = clock
         self._lock = threading.Lock()
         self._closing = False
@@ -91,6 +92,20 @@ class Backups:
                 SEND: JobHandler(run=self._send, timeout=12 * 3600.0, max_bytes=MAX_FILE),
                 RESTORE: JobHandler(run=self._restore, timeout=12 * 3600.0, max_bytes=2 * MAX_FILE),
             },
+        )
+
+    @cached_property
+    def _packer(self) -> Packer:
+        from veil.core.backup.packing import Packer
+
+        return Packer(self._database, self._secrets, self._contents, self._everybody)
+
+    @cached_property
+    def _preparer(self) -> Preparer:
+        from veil.core.backup.preparing import Preparer
+
+        return Preparer(
+            self._database, self._secrets, self._contents, self._steps, self._swap, self._everybody
         )
 
     # --- For the page ---
@@ -149,6 +164,8 @@ class Backups:
 
     def save_plan(self, given: Any) -> None:
         """Change how automatic backups work. A new passphrase only counts for new backups."""
+        from veil.security.sealed import check_passphrase
+
         if not isinstance(given, dict) or set(given) != {
             "often",
             "at",
@@ -257,6 +274,8 @@ class Backups:
 
     def make(self, files: Any, encrypted: Any, phrase: Any) -> Job:
         """Make a backup that the owner can download."""
+        from veil.security.sealed import check_passphrase
+
         chosen = self._contents.check(files)
         if not isinstance(encrypted, bool) or not isinstance(phrase, str):
             raise Problem("Choose what kind of backup you want.")
@@ -271,7 +290,9 @@ class Backups:
         return self._submit_send(automatic=False)
 
     def _submit_send(self, automatic: bool) -> Job:
-        return self._jobs.submit(OWNER, SEND, {"automatic": automatic}, title="Backup to the cloud")
+        return self._jobs.submit(
+            OWNER, SEND, {"automatic": automatic}, title="Backup to the cloud", background=automatic
+        )
 
     def _make(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         name = f"Veil backup {datetime.fromtimestamp(self._clock()):%Y-%m-%d %H-%M}{ENDING}"
@@ -282,6 +303,8 @@ class Backups:
     # --- At a service ---
 
     def _folder(self, service: str = "") -> ScopedFolder:
+        from veil.core.backup import cloud
+
         service = service or str(self.settings.get("service"))
         if not service:
             raise Problem("Choose the service where the backups go.")
@@ -289,6 +312,8 @@ class Backups:
 
     def _send(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         """Store a new backup, and only then delete old ones."""
+        from veil.core.backup import cloud
+
         job.told = bool(params.get("automatic"))
         try:
             files, encrypted = self._automatic_files(), bool(self.settings.get("encrypted"))
@@ -343,11 +368,15 @@ class Backups:
         self._changed()
 
     def snapshots(self, service: str) -> list[dict[str, Any]]:
+        from veil.core.backup import cloud
+
         own = self._services.installation
         return [found.public(own) for found in cloud.snapshots(self._folder(service))]
 
     def open(self, service: str, name: str) -> tuple[ScopedFolder, cloud.Snapshot]:
         """Find one backup at a service."""
+        from veil.core.backup import cloud
+
         folder, entry = self._folder(service), None
         if cloud.read_name(name) and (entry := folder.stat(name)):
             found = cloud.read_name(name, entry.size)
@@ -362,6 +391,8 @@ class Backups:
 
     def restore(self, service: str, name: str, phrase: Any) -> Job:
         """Check a backup and prepare everything. Nothing changes before the owner says so in ``apply``."""
+        from veil.security.sealed import MAX_PASSPHRASE
+
         if not isinstance(phrase, str) or len(phrase) > MAX_PASSPHRASE:
             raise Problem("Enter the passphrase of this backup.")
         if any(job.kind == RESTORE and job.state in UNFINISHED for job in self._own_jobs()):
@@ -374,6 +405,9 @@ class Backups:
         return self._jobs.submit(OWNER, RESTORE, params, title="Checking a backup")
 
     def _restore(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        from veil.core.backup import cloud
+        from veil.core.backup.archive import Archive
+
         phrase, path = self._take_phrase(params["phrase"]), self._incoming
         if params["name"]:
             path = job.folder / f"backup{ENDING}"

@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from veil.core.database import Database, Migration
+from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.services.base import Download
 from veil.core.services.folder import ScopedFolder
@@ -31,12 +31,6 @@ from veil.security.paths import new_file_flags
 
 log = logging.getLogger("veil")
 
-MIGRATION: Migration = (
-    "ALTER TABLE drop_files ADD COLUMN service TEXT NOT NULL DEFAULT ''",
-    "ALTER TABLE drop_files ADD COLUMN stored INTEGER NOT NULL DEFAULT 0",
-    "ALTER TABLE drop_files ADD COLUMN here INTEGER NOT NULL DEFAULT 1",
-    "ALTER TABLE drop_files ADD COLUMN until REAL",
-)
 NOTHING, TRYING, STORED = 0, 1, 2  # Of a file at the service.
 READY, LEAVING = "ready", "leaving"
 FETCHING = ".fetch"
@@ -84,6 +78,10 @@ class Cloud:
 
     def close(self) -> None:
         self._closed = True
+
+    @property
+    def running(self) -> bool:
+        return self._running
 
     # --- What to do next ---
 

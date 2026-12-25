@@ -13,15 +13,11 @@ import threading
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from veil.core.community.extras import Places, Shown
-from veil.core.community.guest import make
-from veil.core.community.packages import Package
-from veil.core.community.runner import Runner
-from veil.core.community.services import Data
-from veil.core.community.shelf import Databases, Library
-from veil.core.community.sources import check_stranger
+from veil.core.community.tables import OWNER
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.jobs import JobEngine
@@ -29,9 +25,13 @@ from veil.core.registry import AddonRegistry
 from veil.core.settings import Settings
 from veil.security.secrets import SecretStore
 
+if TYPE_CHECKING:
+    from veil.core.community.extras import Places
+    from veil.core.community.packages import Package
+    from veil.core.community.runner import Runner
+
 log = logging.getLogger("veil")
 
-OWNER = "community"
 MAX_CRASHES = 5  # In a row.
 DAMAGED = "Its files were changed or are missing. Install it again."
 
@@ -54,17 +54,34 @@ class Guests:
         self._secrets = secret_store
         self._jobs = jobs
         self._registry = registry
-        self.places = Places(Data(database), Databases(storage / OWNER), Library(database, storage / OWNER), Shown(database))  # fmt: skip
+        self._folder = storage / OWNER
         self.on_crash: Callable[[str], None] = self.stop
-        self._runner = Runner()
         self._crashes: Counter[str] = Counter()
         # Its own lock: work that ends counts here while somebody with another one waits for its end.
         self._crash_lock = threading.Lock()
+
+    @cached_property
+    def places(self) -> Places:
+        """Where the copies keep things. Without any addon by other people, nobody needs this."""
+        from veil.core.community.extras import Places, Shown
+        from veil.core.community.services import Data
+        from veil.core.community.shelf import Databases, Library
+
+        return Places(Data(self._database), Databases(self._folder), Library(self._database, self._folder), Shown(self._database))  # fmt: skip
+
+    @cached_property
+    def _runner(self) -> Runner:
+        from veil.core.community.runner import Runner
+
+        return Runner()
 
     # --- Running copies ---
 
     def start(self, item: Installed, taken: Sequence[str]) -> str:
         """Start the copy of this person. Return an empty text, or why that did not work."""
+        from veil.core.community.guest import make
+        from veil.core.community.sources import check_stranger
+
         self.claim(item)
         try:
             if not item.package.is_complete():
@@ -127,7 +144,9 @@ class Guests:
         return self._jobs.folder.parent
 
     def clean_up(self) -> None:
-        self.places.library.clean_up()
+        if self._folder.is_dir():
+            self.places.library.clean_up()
 
     def close(self) -> None:
-        self.places.databases.close()
+        if "places" in self.__dict__:
+            self.places.databases.close()

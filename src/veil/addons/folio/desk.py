@@ -87,15 +87,17 @@ class Desk:
         self.folders.forget_except(self._context.settings.get("folders"))
         self._context.tell_pages()
 
-    def start_scan(self) -> dict[str, Any]:
+    def start_scan(self, *, background: bool = False) -> dict[str, Any]:
         """Look for new files. There is only one search at a time."""
         with self._lock:
             running = self._context.job(self._scan)
             if running is not None and running.state in UNFINISHED:
-                return running.snapshot()
+                return running.snapshot() if background else self._context.hurry(running).snapshot()
             if not self.folders.folders():
                 raise Problem("Choose the folders with your comics and books first.")
-            job = self._context.submit("scan", {}, title="Looking for comics and books")
+            job = self._context.submit(
+                "scan", {}, title="Looking for comics and books", background=background
+            )
             self._scan = job.id
             return job.snapshot()
 
@@ -104,7 +106,7 @@ class Desk:
         if not self._context.settings.get("folders") or time.monotonic() - self._scanned <= RESCAN_AFTER:
             return None
         try:
-            return self.start_scan()
+            return self.start_scan(background=True)
         except Problem:
             return None  # What is already known can still be shown.
 

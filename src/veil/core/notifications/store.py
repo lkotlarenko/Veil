@@ -28,12 +28,15 @@ MIGRATIONS: tuple[Migration, ...] = (
      # Without a topic, a row is about everything that this owner says.
      "CREATE TABLE notification_choices (owner TEXT NOT NULL, topic TEXT NOT NULL, enabled INTEGER NOT NULL,"
      " PRIMARY KEY (owner, topic)) WITHOUT ROWID"),
+    # For whom the plans are up to date. ``stamp`` says with which version and in which time zone they were made.
+    ("CREATE TABLE notification_stamps (owner TEXT PRIMARY KEY, stamp TEXT NOT NULL, made REAL NOT NULL) WITHOUT ROWID",),
 )  # fmt: skip
 MAX_LISTED = 200
 MAX_LISTED_OF_ONE = 50
 MAX_AGE = 30 * 86400.0
 MAX_PLANS = 2000  # Of one addon.
 BATCH = 100
+CLOCK_CHANGED = 120.0
 MORE = "+more"  # The note that stands for all others. No addon can use this key.
 
 
@@ -216,14 +219,36 @@ class Store:
 
     def keep_plans_of(self, owners: Collection[str]) -> None:
         """Forget what addons planned that are switched off or gone."""
-        for row in self._database.read("SELECT DISTINCT owner FROM notification_plans"):
+        rows = self._database.read(
+            "SELECT owner FROM notification_plans UNION SELECT owner FROM notification_stamps"
+        )
+        for row in rows:
             if row["owner"] not in owners:
                 self.drop_plans(row["owner"])
+                self._database.write("DELETE FROM notification_stamps WHERE owner = ?", row["owner"])
+
+    def planned_as(self, stamp: str, now: float) -> set[str]:
+        """Whose plans were made just like now. If the clock shows less than at that time, one of both was wrong."""
+        return {
+            row["owner"]
+            for row in self._database.read(
+                "SELECT owner FROM notification_stamps WHERE stamp = ? AND made <= ?",
+                stamp,
+                now + CLOCK_CHANGED,
+            )
+        }
+
+    def stamp(self, owner: str, stamp: str, now: float) -> None:
+        self._database.write("INSERT OR REPLACE INTO notification_stamps VALUES (?, ?, ?)", owner, stamp, now)
+
+    def forget_stamps(self) -> None:
+        self._database.write("DELETE FROM notification_stamps")
 
     def rest(self) -> None:
         """Nothing is planned any more."""
         with self._database.transaction():
             self._database.write("DELETE FROM notification_plans")
+            self.forget_stamps()
             self._database.write(
                 "UPDATE notifications SET returns = NULL, seen = 0 WHERE returns IS NOT NULL"
             )

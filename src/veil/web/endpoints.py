@@ -24,7 +24,8 @@ if TYPE_CHECKING:
     from veil.space import Space
 
 
-def all_endpoints(space: Space) -> list[Endpoint]:
+def core_endpoints() -> list[Endpoint]:
+    """The addresses of Veil itself. They are the same for everybody."""
     return [
         *system.ENDPOINTS,
         *account.ENDPOINTS,
@@ -36,5 +37,12 @@ def all_endpoints(space: Space) -> list[Endpoint]:
         *notifications.ENDPOINTS,
         *community.ENDPOINTS,
         *studio.ENDPOINTS,
-        *system.addon_endpoints(space.addons),
+    ]
+
+
+def all_endpoints(space: Space) -> list[Endpoint]:
+    """Every address in one space. This wakes all addons, so only the tests ask for it."""
+    return [
+        *core_endpoints(),
+        *(item for stand in space.addons.stands.values() for item in system.addon_endpoints(stand.wake())),
     ]

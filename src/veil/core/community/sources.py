@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urljoin, urlsplit
 
+from veil.core.community.tables import MAX_PACKAGE
 from veil.core.errors import Problem
 from veil.core.fetch import fetch_small
 from veil.core.manifest import FILE, Manifest, ManifestError, check_manifest, parse_json
@@ -20,7 +21,6 @@ INDEX = "addons.json"
 INDEX_VERSION = 1
 MAX_INDEX = 1024**2
 MAX_OFFERS = 200
-MAX_PACKAGE = 20 * 1024**2
 MAX_ADDRESS = 500
 MAX_ID = 28  # Veil puts two characters before it.
 NOTHING_THERE = "There are no addons for Veil at this address. Check it, or ask the author."

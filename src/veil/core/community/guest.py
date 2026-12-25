@@ -19,7 +19,8 @@ from veil.core.community.extras import Places
 from veil.core.community.packages import Package
 from veil.core.community.runner import Crash, Runner
 from veil.core.community.services import Services
-from veil.core.contract import Addon, AddonContext, Call, FileReply, Frame, Receiver, Reply, Route
+from veil.core.contract import Addon, AddonContext, Call, FileReply, Receiver, Reply, Route
+from veil.core.described import Frame
 from veil.core.errors import Problem
 from veil.core.glances import Glance
 from veil.core.inputs import FilePage, OfferedFile
@@ -196,9 +197,9 @@ class Guest(Addon):
     def glance(self, name: str) -> Glance | None:
         return self.places.shown.get(self.id, name)
 
-    @property
-    def badge(self) -> str:
-        found = self.places.shown.get(self.id, "") if self.capabilities.badge else None
+    @classmethod
+    def sign(cls) -> str:
+        found = cls.places.shown.get(cls.id, "") if cls.capabilities.badge else None
         return found.value if found else ""
 
     def close(self) -> None:

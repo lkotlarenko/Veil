@@ -24,7 +24,7 @@ from tests.tools import FOLDER, needs_tesseract, use_tools
 from veil.app import Application
 from veil.core import recognition
 from veil.core.binary_catalog import PACKAGES, Source
-from veil.core.contract import ContractError
+from veil.core.described import ContractError
 from veil.core.errors import Problem
 from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job, JobHandler
 from veil.core.media.pictures import picture_workers

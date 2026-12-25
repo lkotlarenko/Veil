@@ -14,6 +14,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from veil.addons.pdf.about import AboutPdf
 from veil.addons.pdf.paper import Layout, Papers, is_pdf
 from veil.core.contract import Addon, AddonContext, Call, Reply, Route, StreamReply
 from veil.core.errors import Problem
@@ -39,7 +40,7 @@ MARGINS = {"none": 0, "small": 14, "large": 42}  # Points: nothing, half and one
 INSIDE = "PDF"
 
 
-class PdfAddon(Addon):
+class PdfAddon(AboutPdf, Addon):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self.papers = Papers(context.cache)

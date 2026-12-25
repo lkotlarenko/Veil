@@ -12,9 +12,10 @@ from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any
 from urllib.parse import quote
 
+from veil.addons.gallery.about import AboutGallery
 from veil.addons.gallery.changes import Changes
 from veil.addons.gallery.desk import Desk
 from veil.addons.gallery.explorer import TOP, Explorer
@@ -25,7 +26,7 @@ from veil.addons.gallery.marks import Marks, check_ids, check_tags
 from veil.addons.gallery.motion import Motion
 from veil.addons.gallery.places import MOVING
 from veil.addons.gallery.previews import TILE, Previews
-from veil.addons.gallery.tables import INDEX, LIBRARY, MOTION, PLACES, SAVED, WEB
+from veil.addons.gallery.tables import WEB
 from veil.core.contract import (
     MAX_LIST_BODY,
     Addon,
@@ -80,15 +81,7 @@ def _moment(value: object) -> int:
     return value if type(value) is int and 0 < value < 10**11 else 0
 
 
-class GalleryAddon(Addon):
-    # FFmpeg only makes small pictures of videos and reads their size. The Gallery works without it.
-    migrations = (SAVED, INDEX, LIBRARY, PLACES, MOTION)
-    # The recycle bin of this computer, as far as the numbers of the folders still mean the same.
-    stays_here: ClassVar[Mapping[str, str]] = {
-        "gallery_deleted": "folder IN (SELECT old.id FROM here.gallery_folders old JOIN main.gallery_folders new"
-        " ON new.id = old.id AND new.path = old.path)"
-    }
-
+class GalleryAddon(AboutGallery, Addon):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self._version = 0
@@ -194,15 +187,15 @@ class GalleryAddon(Addon):
         self.index.forget_except(self.context.settings.get("folders"))
         self._list_changed()
 
-    def start_scan(self) -> dict[str, Any]:
+    def start_scan(self, *, background: bool = False) -> dict[str, Any]:
         """Look for new files. There is only one search at a time."""
         with self._scan_lock:
             running = self.context.job(self._scan)
             if running is not None and running.state in UNFINISHED:
-                return running.snapshot()
+                return running.snapshot() if background else self.context.hurry(running).snapshot()
             if not self.index.folders():
                 raise Problem("Choose the folders with your pictures and videos first.")
-            job = self.context.submit("scan", {}, title="Looking for new files")
+            job = self.context.submit("scan", {}, title="Looking for new files", background=background)
             self._scan = job.id
             return job.snapshot()
 
@@ -211,7 +204,7 @@ class GalleryAddon(Addon):
         if not self.context.settings.get("folders") or time.monotonic() - self._scanned <= RESCAN_AFTER:
             return None
         try:
-            return self.start_scan()
+            return self.start_scan(background=True)
         except Problem:
             return None  # The files that are already known can still be shown.
 

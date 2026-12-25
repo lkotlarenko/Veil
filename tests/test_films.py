@@ -465,6 +465,7 @@ def test_date_and_place_only_stay_if_wanted(studio: Desk) -> None:  # noqa: F811
 @needs_tools
 def test_the_job_ends_if_the_result_gets_too_large(studio: Desk, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     film(studio.media / "a.mp4", *H264, seconds=6, size="1280x720")
+    studio.veil.addons.stands["editor"].wake()
     handler = studio.veil.jobs._handlers[("editor", "film")]
     monkeypatch.setitem(studio.veil.jobs._handlers, ("editor", "film"),
                         type(handler)(run=handler.run, timeout=60, max_bytes=100_000))  # fmt: skip

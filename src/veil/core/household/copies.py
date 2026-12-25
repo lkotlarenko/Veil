@@ -17,7 +17,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from veil.core.backup.archive import Damaged
 from veil.core.backup.contents import Contents
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
@@ -175,6 +174,8 @@ class Copies:
 
 def _checked(said: Any) -> dict[str, Any]:
     """Believe nothing of what a backup says about people."""
+    from veil.core.backup.archive import Damaged
+
     try:
         owner, people = said["owner"], said["people"]
         if not isinstance(people, list) or len(people) >= MAX_PEOPLE:
@@ -204,6 +205,8 @@ def _checked(said: Any) -> dict[str, Any]:
 
 
 def _bring(database: Database, said: dict[str, Any], brought: Sequence[str]) -> None:
+    from veil.core.backup.archive import Damaged
+
     here = People(database)
     if not set(brought) <= {person["id"] for person in said["people"]}:
         raise Damaged

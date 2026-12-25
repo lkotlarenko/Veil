@@ -10,13 +10,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from veil.addons.math.memory import MIGRATIONS, Memory
+from veil.addons.math.about import AboutMath
+from veil.addons.math.memory import Memory
 from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 
 
-class MathAddon(Addon):
-    migrations = MIGRATIONS
-
+class MathAddon(AboutMath, Addon):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self.memory = Memory(context.database)

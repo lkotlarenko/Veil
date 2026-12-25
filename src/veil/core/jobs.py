@@ -20,6 +20,7 @@ from typing import Any
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.events import EventBus
+from veil.core.governor import Governor
 from veil.security.files import private_folder
 
 log = logging.getLogger("veil")
@@ -32,6 +33,7 @@ MIGRATIONS: tuple[Migration, ...] = (
      " created REAL NOT NULL, finished REAL, expires REAL)",
      "CREATE INDEX jobs_by_state ON jobs (state, created)"),
     ("ALTER TABLE jobs RENAME COLUMN tool TO addon",),
+    ("ALTER TABLE jobs ADD COLUMN background INTEGER NOT NULL DEFAULT 0",),
 )  # fmt: skip
 
 QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED = "queued", "running", "succeeded", "failed", "cancelled"
@@ -46,6 +48,7 @@ DISK_RESERVE = 1024**3
 SPACE_CHECK_INTERVAL = 32 * 1024**2
 EVENT_INTERVAL = 0.25
 STOP_TIMEOUT = 8.0
+PATIENCE = 12 * 3600.0  # For so long, work in the background waits for a computer with time.
 _CANCELLED, _TIMEOUT = "Cancelled.", "This took too long and was stopped."
 _CLOSING = "Veil was closed before this was finished. Please start it again."
 
@@ -92,6 +95,7 @@ class Job:
     file: str = ""
     size: int = 0
     error: str = ""
+    background: bool = False  # Nobody waits for it, so it only starts while the computer has time.
     told: bool = False  # Whoever runs the job tells people about its end himself.
     created: float = 0.0
     finished: float | None = None
@@ -109,6 +113,7 @@ class Job:
             folder=engine.folder / row["id"], handler=handler, engine=engine, done=row["done"],
             total=row["total"], result=json.loads(row["result"]), file=row["file"], size=row["size"],
             error=row["error"], created=row["created"], finished=row["finished"], expires=row["expires"],
+            background=bool(row["background"]),
         )  # fmt: skip
 
     def snapshot(self) -> dict[str, Any]:
@@ -118,6 +123,7 @@ class Job:
                 "state": self.state, "done": self.done, "total": self.total, "part": round(self.part, 3), "current": self.current,
                 "result": self.result, "file": self.file, "size": self.size, "error": self.error,
                 "created": int(self.created), "expires": int(self.expires) if self.expires else None,
+                "patient": self.state == QUEUED and self.engine.is_patient(self),
             }  # fmt: skip
 
     # --- For handlers ---
@@ -125,6 +131,10 @@ class Job:
     @property
     def stopping(self) -> bool:
         return self._stopping.is_set()
+
+    def threads(self) -> str:
+        """How many threads one helper may use, as an option for programs. Fewer while somebody needs the computer."""
+        return str(self.engine.governor.threads())
 
     @property
     def cancelled(self) -> bool:
@@ -205,10 +215,15 @@ class Job:
 
 
 class Lanes:
-    """How many jobs this computer runs at once, for all people together. Nobody can take all lanes from the others."""
+    """How many jobs this computer runs at once, for all people together. Nobody can take all lanes from the others.
 
-    def __init__(self, most: int = MAX_RUNNING_JOBS, left_over: int = 2) -> None:
+    While somebody needs the whole computer, there is only one.
+    """
+
+    def __init__(self, most: int = MAX_RUNNING_JOBS, left_over: int = 2, governor: Governor | None = None) -> None:  # fmt: skip
         self._most, self._left_over = most, left_over
+        self.governor = governor or Governor(lambda: 0)
+        self.governor.working = lambda: sum(self._used.values())
         self._lock = threading.Lock()
         self._used: dict[JobEngine, int] = {}
 
@@ -222,8 +237,9 @@ class Lanes:
 
     def take(self, engine: JobEngine) -> bool:
         with self._lock:
-            each = self._most if len(self._used) == 1 else self._most - self._left_over
-            if sum(self._used.values()) >= self._most or self._used.get(engine, each) >= each:
+            most = 1 if self.governor.busy else self._most
+            each = most if len(self._used) == 1 else max(1, most - self._left_over)
+            if sum(self._used.values()) >= most or self._used.get(engine, each) >= each:
                 return False
             self._used[engine] += 1
             return True
@@ -254,6 +270,7 @@ class JobEngine:
         self._database = database
         self._lanes = lanes or Lanes()
         self._lanes.join(self)
+        self.governor = self._lanes.governor
         self._events = events
         self.folder = private_folder(folder).resolve()
         self._free_space = free_space
@@ -264,12 +281,31 @@ class JobEngine:
         self._threads: set[threading.Thread] = set()
         self._timer: threading.Timer | None = None
         self._closed = False
+        # Loads an addon that has unfinished work, so that it can register how that is done.
+        self.wake: Callable[[str], None] = lambda addon: None
         # Whoever wants to know that a job has run to its end, and for how many seconds. Not for cancelled ones.
         self.on_end: list[Callable[[Job, float], None]] = []
 
     def register(self, addon: str, handlers: Mapping[str, JobHandler]) -> None:
         for kind, handler in handlers.items():
             self._handlers[addon, kind] = handler
+
+    def unregister(self, addon: str) -> None:
+        """The addon rests. Without unfinished work, nobody needs to know how it works."""
+        with self._lock:
+            for key in [key for key in self._handlers if key[0] == addon]:
+                del self._handlers[key]
+
+    def is_busy(self, addon: str = "") -> bool:
+        """Whether something waits or runs, of one addon or of all."""
+        return bool(self._database.read(
+            "SELECT 1 FROM jobs WHERE state IN (?, ?) AND ? IN ('', addon) LIMIT 1", *UNFINISHED, addon
+        ))  # fmt: skip
+
+    def next_time(self) -> float | None:
+        """When the first finished file expires."""
+        first = self._database.read("SELECT MIN(expires) AS first FROM jobs")[0]["first"]
+        return None if first is None else float(first)
 
     def withdraw(self, addon: str) -> None:
         """End the work of an addon that is switched off. Finished files stay until they expire."""
@@ -295,7 +331,9 @@ class JobEngine:
 
     # --- Requests ---
 
-    def submit(self, addon: str, kind: str, params: dict[str, Any], *, title: str, total: int = 0) -> Job:
+    def submit(self, addon: str, kind: str, params: dict[str, Any], *, title: str, total: int = 0,
+               background: bool = False) -> Job:  # fmt: skip
+        """Add work to the queue. With ``background``, nobody waits for it: it only starts while the computer has time."""
         handler = self._handlers.get((addon, kind))
         if handler is None:
             raise Problem("This addon is switched off.", status=409)
@@ -313,12 +351,13 @@ class JobEngine:
             job = Job(
                 id=secrets.token_hex(16), addon=addon, kind=kind, title=title[:200], folder=self.folder,
                 handler=handler, engine=self, total=total, created=self._clock(),
+                background=background,
             )  # fmt: skip
             job.folder = self.folder / job.id
             self._database.write(
-                "INSERT INTO jobs (id, addon, kind, title, state, params, total, created)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                job.id, addon, kind, job.title, QUEUED, text, total, job.created,
+                "INSERT INTO jobs (id, addon, kind, title, state, params, total, created, background)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                job.id, addon, kind, job.title, QUEUED, text, total, job.created, background,
             )  # fmt: skip
         self.announce(job)
         self.start_waiting()
@@ -358,6 +397,26 @@ class JobEngine:
         running.stop(_CANCELLED)
         return True
 
+    def hurry(self, job_id: str) -> bool:
+        """Somebody does not want to wait until the computer has time."""
+        with self._lock:
+            job = next(iter(self._jobs("id = ? AND state = ? AND background", job_id, QUEUED)), None)
+            if job is None:
+                return False
+            self._database.write("UPDATE jobs SET background = 0 WHERE id = ?", job_id)
+            job.background = False
+        self.announce(job)
+        self.start_waiting()
+        return True
+
+    def is_patient(self, job: Job) -> bool:
+        """Whether a job that could start waits until the computer has time."""
+        return job.background and self._clock() - job.created < PATIENCE and self.governor.holds
+
+    def _tell_patient(self) -> None:
+        for job in self._jobs("state = ? AND background", QUEUED):
+            self.announce(job)
+
     def announce(self, job: Job) -> None:
         self._events.publish("job", job.snapshot())
 
@@ -365,6 +424,8 @@ class JobEngine:
 
     def start(self) -> None:
         """Continue after a restart or a crash."""
+        for row in self._database.read("SELECT DISTINCT addon FROM jobs WHERE state IN (?, ?)", *UNFINISHED):
+            self.wake(row["addon"])
         with self._lock:
             for job in self._jobs("state = ?", RUNNING):
                 shutil.rmtree(job.folder, ignore_errors=True)
@@ -394,6 +455,7 @@ class JobEngine:
         deadline = time.monotonic() + STOP_TIMEOUT
         for thread in threads:
             thread.join(max(0.0, deadline - time.monotonic()))
+        self.governor.forget_waiting(self)
         self._lanes.leave(self)
 
     # --- Work. Methods below that change jobs need the lock. ---
@@ -426,6 +488,9 @@ class JobEngine:
             for job in self._jobs("state = ? ORDER BY created", QUEUED):
                 if (job.addon, job.kind) not in self._handlers:
                     self._finish(job, FAILED, "This feature is no longer part of Veil.")
+                    continue
+                if job.background and not self.governor.is_calm() and self._clock() - job.created < PATIENCE:
+                    self.governor.when_calm(self, self.start_waiting, self._tell_patient)
                     continue
                 same = sum(
                     (other.addon, other.kind) == (job.addon, job.kind) for other in self._running.values()
@@ -542,7 +607,7 @@ class JobEngine:
         if self._timer is not None:
             self._timer.cancel()
             self._timer = None
-        first = self._database.read("SELECT MIN(expires) AS first FROM jobs")[0]["first"]
+        first = self.next_time()
         if first is not None and not self._closed:
             # Look at least once a day: a computer may sleep in between.
             wait = min(86400.0, max(60.0, first - self._clock() + 1))

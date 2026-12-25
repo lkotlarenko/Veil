@@ -9,8 +9,6 @@ import hashlib
 from collections.abc import Iterable
 from typing import Any
 
-from veil.core.community.sources import check_stranger
-from veil.core.community.starter import pack, starter
 from veil.core.errors import Problem
 from veil.core.manifest import (
     CATEGORIES,
@@ -65,6 +63,9 @@ def get_studio(_exchange: Exchange) -> dict[str, Any]:
 
 def _sketch(exchange: Exchange) -> tuple[Manifest, dict[str, Any]]:
     """Check the planned addon like one that somebody wants to install, and say what people would see."""
+    from veil.core.community.sources import check_stranger
+    from veil.core.community.starter import pack, starter
+
     manifest = check_manifest(exchange.data.get("manifest"))
     check_stranger(manifest, exchange.host.community.taken)
     package = pack({name: text for name, text in starter(manifest).items() if not name.startswith(".")})
@@ -76,6 +77,8 @@ def _sketch(exchange: Exchange) -> tuple[Manifest, dict[str, Any]]:
 
 def post_check(exchange: Exchange) -> dict[str, Any]:
     """Say what people would see before they install the planned addon, or what is still wrong."""
+    from veil.core.community.starter import starter
+
     try:
         manifest, addon = _sketch(exchange)
     except Problem as exc:  # Usual while somebody is still writing.
@@ -86,6 +89,8 @@ def post_check(exchange: Exchange) -> dict[str, Any]:
 
 def post_starter(exchange: Exchange) -> dict[str, Any]:
     """Pack the first files of the planned addon."""
+    from veil.core.community.starter import pack, starter
+
     manifest, _ = _sketch(exchange)
     package = pack(starter(manifest), manifest.id)
     return {"name": f"{manifest.id}.zip", "data": base64.b64encode(package).decode("ascii")}

@@ -7,9 +7,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from veil.core.errors import Problem
+from veil.core.jobs import Job
 from veil.core.media.animated import OUTPUTS, Moving
 from veil.core.media.encoding import FILM, FILM_SOUND, SOUND, SOUND_BITS
-from veil.core.media.ffmpeg import FFmpeg, Info, threads
+from veil.core.media.ffmpeg import FFmpeg, Info
 from veil.core.media.pictures import PICTURE_FORMATS, PictureFormat
 
 COPIED = "Only the wrapping was changed, so nothing was lost."
@@ -96,7 +97,7 @@ def guess(info: Info, name: str) -> int:
     return int(info.size * 1.5)
 
 
-def film_options(ffmpeg: FFmpeg, info: Info, name: str) -> tuple[list[str], str]:
+def film_options(job: Job, ffmpeg: FFmpeg, info: Info, name: str) -> tuple[list[str], str]:
     """Return the options for FFmpeg and a note for the user."""
     if name in SOUND:
         if not info.sound:
@@ -107,7 +108,7 @@ def film_options(ffmpeg: FFmpeg, info: Info, name: str) -> tuple[list[str], str]
         raise Problem("This file has no picture.")
     if name == "mkv":
         return ["-map", "0:V", "-map", "0:a?", "-c", "copy"], COPIED
-    common = ["-map", "0:V:0", "-map", "0:a:0?", "-threads", threads()]
+    common = ["-map", "0:V:0", "-map", "0:a:0?", "-threads", job.threads()]
     # H.264 needs even numbers.
     shown = ffmpeg.picture_filter(info, max(2, picture.width // 2 * 2), max(2, picture.height // 2 * 2))
     if name == "webm":

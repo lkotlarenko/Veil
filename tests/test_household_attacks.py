@@ -245,7 +245,8 @@ def test_lists_and_searches_only_know_the_own_things(veil: Application, browser:
 
 def test_nobody_changes_anything_of_others(veil: Application, anna: Person, ben: Person) -> None:
     """Ben sends the ids of Anna's things to everything that changes something."""
-    ids = [value for value in known_ids(anna) if isinstance(value, str)][:60]
+    # A name with the secret would only come back because Ben has sent it himself.
+    ids = [value for value in known_ids(anna) if isinstance(value, str) and SECRET not in value][:60]
     names = ("id", "file", "ref", "job", "note", "deck", "card", "source", "medicine", "event", "calendar", "album", "work", "chapter", "list", "name",
              "key", "picture", "sound", "package", "address", "item")  # fmt: skip
     many = (

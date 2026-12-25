@@ -26,7 +26,7 @@ from veil.security.tls import MAX_PEM
 from veil.web.exchange import Endpoint, Exchange
 
 if TYPE_CHECKING:
-    from veil.core.registry import AddonRegistry
+    from veil.core.contract import Addon
 
 HEARTBEAT = 30.0
 MAX_EVENT_STREAMS = 32
@@ -57,15 +57,16 @@ def post_switch_addon(exchange: Exchange) -> dict[str, Any]:
 
 
 def post_settings(exchange: Exchange) -> dict[str, Any]:
-    addon = exchange.app.addons.addons.get(exchange.text("addon"))
+    stand = exchange.app.addons.stands.get(exchange.text("addon"))
     values = exchange.data.get("values")
-    if addon is None or not isinstance(values, dict):
+    if stand is None or not isinstance(values, dict):
         raise Problem("Unknown setting.")
-    for name, value in values.items():
-        addon.context.settings.set_from_page(str(name), value)
-    if exchange.app.is_owner and any(setting.shared for setting in addon.settings_schema):
+    with stand.using() as addon:  # It may check what somebody chooses, and act on it.
+        for name, value in values.items():
+            addon.context.settings.set_from_page(str(name), value)
+    if exchange.app.is_owner and any(setting.shared for setting in stand.about.settings_schema):
         exchange.host.household.folders_changed()
-    return {"values": addon.context.settings.public()}
+    return {"values": stand.context.settings.public()}
 
 
 def get_shared_folders(exchange: Exchange) -> dict[str, Any]:
@@ -93,7 +94,7 @@ def get_files(exchange: Exchange) -> dict[str, Any]:
 
 def get_search(exchange: Exchange) -> dict[str, Any]:
     """Look through everything that the addons know."""
-    return find_everywhere(exchange.app.addons.addons, exchange.text("text", MAX_QUERY + 1))
+    return find_everywhere(exchange.app.addons.stands, exchange.text("text", MAX_QUERY + 1))
 
 
 def get_subtitles(exchange: Exchange) -> dict[str, Any]:
@@ -174,8 +175,8 @@ def post_folders(exchange: Exchange) -> dict[str, Any]:
     return exchange.app.picker.open(exchange.text("id", 64))
 
 
-def addon_endpoints(addons: AddonRegistry) -> list[Endpoint]:
-    """Give every route of every addon an address. No addon is treated differently."""
+def addon_endpoints(addon: Addon) -> list[Endpoint]:
+    """Give every route of an addon an address. No addon is treated differently."""
 
     def endpoint(addon_id: str, route: AddonRoute) -> Endpoint:
         def handle(exchange: Exchange) -> Reply:
@@ -190,7 +191,7 @@ def addon_endpoints(addons: AddonRegistry) -> list[Endpoint]:
             upload=receive if route.upload else None,
         )  # fmt: skip
 
-    return [endpoint(addon.id, route) for addon in addons.addons.values() for route in addon.routes]
+    return [endpoint(addon.id, route) for route in addon.routes]
 
 
 def addon_call(exchange: Exchange, addon_id: str, data: dict[str, Any] | None = None) -> Call:
@@ -308,6 +309,12 @@ def post_cancel_job(exchange: Exchange) -> dict[str, Any]:
     return {}
 
 
+def post_hurry(exchange: Exchange) -> dict[str, Any]:
+    """Start a job at once that waits until this computer has time."""
+    exchange.app.jobs.hurry(exchange.text("id"))
+    return {}
+
+
 # --- Live events ---
 
 
@@ -396,5 +403,6 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/jobs/{id}", get_job),
     Endpoint("GET", "/api/jobs/{id}/file", get_job_file),
     Endpoint("POST", "/api/jobs/cancel", post_cancel_job),
+    Endpoint("POST", "/api/jobs/hurry", post_hurry),
     Endpoint("GET", "/api/events", get_events),
 )

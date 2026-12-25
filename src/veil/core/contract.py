@@ -5,46 +5,34 @@
 from __future__ import annotations
 
 import inspect
-import sys
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
-from typing import Any, ClassVar, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 
-from veil.core.binaries import OWNER, Binaries
-from veil.core.calendar_feeds import CalendarFeeds, DatedItem, Feed, FeedError, check_feeds
-from veil.core.database import Database, Migration
+from veil.core.binaries import Binaries
+from veil.core.calendar_feeds import CalendarFeeds, DatedItem
+from veil.core.database import Database
+from veil.core.described import ContractError, Described
 from veil.core.errors import Problem
 from veil.core.events import EventBus
-from veil.core.finding import Found, Query, Shortcut
-from veil.core.glances import Glance, Widget
-from veil.core.household.common import Common, Seat, Together
-from veil.core.inputs import UPLOADS, FilePage, InputFiles, OfferedFile
+from veil.core.finding import Found, Query
+from veil.core.glances import Glance
+from veil.core.household.common import Common, Seat
+from veil.core.inputs import FilePage, InputFiles, OfferedFile
 from veil.core.jobs import SUCCEEDED, Job, JobEngine, JobHandler
 from veil.core.learning import KeptCards, Learning, StudyCard
-from veil.core.manifest import (
-    ADDON_ID,
-    CATEGORIES,
-    Accepts,
-    AcceptsLinks,
-    Capabilities,
-    Manifest,
-    own_manifest,
-)
-from veil.core.media_types import FILE_KINDS, KINDS
-from veil.core.notifications.center import OWNER as NOTIFICATIONS
-from veil.core.notifications.center import VEIL, Notifications, Sender
-from veil.core.notifications.notes import Note, NoteError, Reminder, Topic, check_topics
-from veil.core.packaged import part_command
+from veil.core.notifications.center import Notifications, Sender
+from veil.core.notifications.notes import Note, Reminder
 from veil.core.picker import FolderPicker
 from veil.core.process import ProcessError, ProcessResult, RunningProcess, conversation, run
-from veil.core.recognition import LIBRARY, TextReader
 from veil.core.services.folder import ScopedFolder
 from veil.core.services.registry import Services
-from veil.core.settings import Setting, Settings
+from veil.core.settings import Settings
 from veil.core.shared import SharedFolders
+from veil.core.stands import Alarms
 from veil.core.transcription import LIBRARY as SPEECH
 from veil.core.transcription import Transcriber
 from veil.security.files import private_folder
@@ -53,17 +41,13 @@ from veil.security.paths import FolderRights
 from veil.security.secrets import SecretStore
 from veil.security.service_client import ServiceClient
 
-SWITCHES = "addons"  # Whose settings tell which addons are on.
-# Names that already belong to a part of Veil.
-RESERVED = frozenset({OWNER, SWITCHES, UPLOADS, "community", NOTIFICATIONS, VEIL})
+if TYPE_CHECKING:
+    from veil.core.recognition import TextReader
+
 MAX_BODY = 64 * 1024
 # Where programs look for the files of a person. They get an empty folder instead.
 _HOMES = ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "TMPDIR", "DENO_DIR")
 MAX_LIST_BODY = 4 * 1024 * 1024  # 1000 saved items with their tags.
-
-
-class ContractError(TypeError):
-    """An addon does not follow the contract. This is a programming mistake."""
 
 
 @dataclass(frozen=True)
@@ -113,37 +97,6 @@ class RemoteReply:
 
 
 Reply = dict[str, Any] | FileReply | StreamReply | RemoteReply
-
-
-@dataclass(frozen=True)
-class Frame:
-    """The page of an addon by other people. It lives at an address with a secret name and never reaches Veil's pages.
-
-    ``read`` returns one of its files with its type. ``entry`` is the name of the first one.
-    """
-
-    token: str
-    entry: str
-    read: Callable[[str], tuple[bytes, str] | None]
-    has_style: bool = False
-    pad_actions: tuple[
-        Mapping[str, str], ...
-    ] = ()  # What buttons of a gamepad do there: name, label and button.
-
-
-@dataclass(frozen=True)
-class OwnFiles:
-    """Files in the storage of an addon that may go into a backup of Veil.
-
-    Without a ``folder``, they lie in the storage itself, and folders next to them are not meant. ``large`` ones are only
-    part of a backup if the owner wants that. Without the files, the rows of ``tables`` would make no sense.
-    """
-
-    name: str
-    label: str
-    folder: str = ""
-    large: bool = False
-    tables: tuple[str, ...] = ()
 
 
 class Receiver(Protocol):
@@ -203,12 +156,13 @@ class Route:
 class AddonContext:
     """The services of one addon. It only offers what the addon declared."""
 
-    def __init__(self, addon: type[Addon], database: Database, secrets: SecretStore, jobs: JobEngine,
+    def __init__(self, addon: type[Described], database: Database, secrets: SecretStore, jobs: JobEngine,
                  outbound: OutboundClient, picker: FolderPicker, shared: SharedFolders,
                  inputs: InputFiles, learning: Learning, binaries: Binaries, events: EventBus, storage: Path,
                  services: Services, notifications: Notifications, transcriber: Transcriber,
-                 feeds: CalendarFeeds, rights: FolderRights, seat: Seat) -> None:  # fmt: skip
+                 feeds: CalendarFeeds, rights: FolderRights, seat: Seat, alarms: Alarms) -> None:  # fmt: skip
         self._addon = addon
+        self._alarms = alarms
         self._feeds = feeds
         self._transcriber = transcriber
         self._sender = Sender(notifications, addon.id)
@@ -273,6 +227,15 @@ class AddonContext:
     def tell_badge(self, text: str) -> None:
         """Say that the sign next to the name of this addon has changed."""
         self._events.publish("badge", {"addon": self._addon.id, "badge": text})
+
+    def wake_at(self, at: float | None) -> None:
+        """Call ``time_has_come`` at this moment, also if the addon rests by then or Veil was started again. ``None`` means never.
+
+        There is one such moment, and the last word counts.
+        """
+        if not self._addon.own_times:
+            raise ContractError(f"{self._addon.id} did not declare that it does something by itself.")
+        self._alarms.set(self._addon.id, at)
 
     def _may_say(self, note: Note | None = None) -> Sender:
         known = {topic.id for topic in self._addon.notifies}
@@ -364,6 +327,8 @@ class AddonContext:
     @property
     def text_reader(self) -> TextReader:
         """What reads the text in pictures."""
+        from veil.core.recognition import LIBRARY, TextReader
+
         if LIBRARY not in self._addon.capabilities.required_binaries:
             raise ContractError(f"{self._addon.id} did not declare the program {LIBRARY}.")
         return TextReader(self._binaries)
@@ -385,7 +350,7 @@ class AddonContext:
         if binary.stem not in self._addon.capabilities.required_binaries:
             raise ContractError(f"{self._addon.id} did not declare the program {binary.stem}.")
         if job is None:
-            return run(binary, options, values, timeout=timeout, watch=watch, on_start=on_start)
+            return run(binary, options, values, timeout=timeout, watch=watch, on_start=on_start, polite=True)
         return self._run_in(job, binary, options, values, timeout=timeout, watch=watch, on_start=on_start)
 
     @staticmethod
@@ -402,7 +367,7 @@ class AddonContext:
         try:
             result = run(
                 binary, options, values, timeout=timeout, folder=job.folder, watch=watch,
-                on_start=started, data=data, environment=environment, memory=memory,
+                on_start=started, data=data, environment=environment, memory=memory, polite=True,
             )  # fmt: skip
         except ProcessError:
             job.check()  # The job ended the program. Then nothing is wrong with the program or its file.
@@ -442,6 +407,8 @@ class AddonContext:
 
         It gets ``question`` as input, and an empty home folder inside the job's folder.
         """
+        from veil.core.packaged import part_command
+
         path = Path(inspect.getfile(self._addon)).with_name(script)
         home = str(private_folder(job.folder / "home"))
         # -I: no variables, no user packages, nothing from the current folder. -S: no installed packages.
@@ -449,8 +416,17 @@ class AddonContext:
         return self._run_in(job, Path(program), options, timeout=timeout, watch=watch, data=question,
                             environment=dict.fromkeys((*_HOMES, "PATH"), home), memory=memory)  # fmt: skip
 
-    def submit(self, kind: str, params: dict[str, Any], *, title: str, total: int = 0) -> Job:
-        return self._jobs.submit(self._addon.id, kind, params, title=title, total=total)
+    def submit(self, kind: str, params: dict[str, Any], *, title: str, total: int = 0,
+               background: bool = False) -> Job:  # fmt: skip
+        """Start work. ``background`` is for what Veil does by itself: it waits while somebody needs the whole computer."""
+        return self._jobs.submit(
+            self._addon.id, kind, params, title=title, total=total, background=background
+        )
+
+    def hurry(self, job: Job) -> Job:
+        """Somebody asks for work that may be waiting in the background."""
+        self._jobs.hurry(job.id)
+        return self.job(job.id) or job
 
     def job(self, job_id: str) -> Job | None:
         """Return the present state of an own job."""
@@ -474,74 +450,12 @@ class AddonContext:
         self._secrets.set(f"tool/{self._addon.id}/{name}", value)
 
 
-class Addon:
-    """Base class of all addons. What it says about itself comes from the file ``veil-addon.json`` next to its module.
-
-    ``icon`` is the name of a Lucide icon. The page of an addon is ``ui/index.js`` next to the module of the class.
-    ``category`` is a key of ``CATEGORIES``. With ``accepts``, other addons offer to
-    hand over files, which reach ``receive`` of the page. With ``offers_files``,
-    the addon answers ``find_files`` and ``locate_file`` for its ``offered_kinds``. With
-    ``keeps_files``, it takes new files from other addons in ``keep_file``, and with ``keeps_cards``
-    cards for learning in ``keep_cards``. ``own_files`` may go into a backup. ``together`` is what all people of a household share in it. ``stays_here`` names tables that are never
-    part of one, because they are about things that only this computer has, and which rows stay after a restore.
-    ``notifies`` lists what the owner can hear about in notifications, see ``core/notifications/notes.py``.
-    ``calendar_feeds`` lists dates that a calendar may show, see ``core/calendar_feeds.py``.
-    """
-
-    id: ClassVar[str]
-    name: ClassVar[str]
-    description: ClassVar[str]
-    icon: ClassVar[str]
-    version: ClassVar[str] = ""
-    author: ClassVar[str] = ""
-    category: ClassVar[str] = "browse"
-    short_name: ClassVar[str] = ""  # For the navigation, where there is little room.
-    accepts: ClassVar[Accepts | None] = None
-    accepts_links: ClassVar[AcceptsLinks | None] = None
-    offers_files: ClassVar[bool] = False
-    offered_kinds: ClassVar[tuple[str, ...]] = KINDS
-    keeps_files: ClassVar[bool] = False
-    keeps_cards: ClassVar[bool] = False
-    settings_schema: ClassVar[tuple[Setting, ...]] = ()
-    widgets: ClassVar[tuple[Widget, ...]] = ()
-    shortcuts: ClassVar[tuple[Shortcut, ...]] = ()  # What the search always finds.
-    tips: ClassVar[tuple[str, ...]] = ()
-    capabilities: ClassVar[Capabilities] = Capabilities()
-    migrations: ClassVar[tuple[Migration, ...]] = ()
-    own_files: ClassVar[tuple[OwnFiles, ...]] = ()
-    stays_here: ClassVar[Mapping[str, str]] = {}
-    together: ClassVar[Together | None] = None
-    notifies: ClassVar[tuple[Topic, ...]] = ()
-    calendar_feeds: ClassVar[tuple[Feed, ...]] = ()
-    frame: ClassVar[Frame | None] = None  # Only addons by other people have one.
-    service_place: ClassVar[str] = ""  # The name of its folder at a service, if it is not the usual one.
-
-    def __init_subclass__(cls, **options: Any) -> None:
-        super().__init_subclass__(**options)
-        module = getattr(sys.modules.get(cls.__module__), "__file__", None)
-        if "id" not in cls.__dict__ and module and (manifest := own_manifest(Path(module))):
-            cls.use(manifest)
+class Addon(Described):
+    """Base class of all addons. It is loaded when somebody uses it, and may be put to rest again, see ``core/lifecycle.py``."""
 
     @classmethod
-    def use(cls, manifest: Manifest) -> None:
-        """Take over what the description of the addon says."""
-        cls.id, cls.name, cls.description, cls.icon = (
-            manifest.id,
-            manifest.name,
-            manifest.description,
-            manifest.icon,
-        )
-        cls.version, cls.author, cls.category = manifest.version, manifest.author, manifest.category
-        cls.short_name = manifest.short_name or manifest.name
-        cls.accepts, cls.accepts_links, cls.capabilities, cls.settings_schema = (
-            manifest.accepts,
-            manifest.accepts_links,
-            manifest.capabilities,
-            manifest.settings,
-        )
-        cls.offers_files, cls.offered_kinds = bool(manifest.offered_kinds), manifest.offered_kinds or KINDS
-        cls.keeps_files, cls.keeps_cards = manifest.keeps_files, manifest.keeps_cards
-        cls.widgets, cls.shortcuts, cls.tips = manifest.widgets, manifest.shortcuts, manifest.tips
+    def load(cls) -> type[Addon]:
+        return cls
 
     def __init__(self, context: AddonContext) -> None:
         self.context = context
@@ -557,6 +471,10 @@ class Addon:
     def new_state(self) -> Any:
         """Return an empty memory for one browser."""
         return None
+
+    def same_state(self, state: Any) -> Any:
+        """Go on with the memory of a browser that was made before the addon rested."""
+        return state
 
     def files_added(self, folder: Path, files: Sequence[Path]) -> None:
         """Learn about new files in a folder that this addon shares."""
@@ -602,50 +520,23 @@ class Addon:
         """Return what one of the ``calendar_feeds`` has between two days, both included. It has to be quick."""
         return ()
 
-    @property
-    def badge(self) -> str:
-        """A short sign next to the name in the navigation, such as a number."""
-        return ""
-
     def services_in_use(self) -> Collection[str]:
         """The ids of services that still have something of this addon, besides those chosen in its settings."""
         return ()
 
+    def time_has_come(self) -> None:
+        """The moment is there that ``context.wake_at`` asked for. Say there when the next one is."""
+
+    def may_rest(self) -> bool:
+        """Whether nothing goes on that would be lost. Work of tasks and open answers is known without asking."""
+        return True
+
+    def carry_over(self) -> Any:
+        """Return what must not be forgotten while the addon rests, such as something that can still be undone. It has to be small."""
+        return None
+
+    def carry_on(self, kept: Any) -> None:
+        """Go on with what ``carry_over`` returned."""
+
     def close(self) -> None:
-        """Stop everything. Called once when Veil ends."""
-
-    @classmethod
-    def restored(cls, database: Database, storage: Path) -> None:
-        """Forget what a restored backup mentions but did not bring, such as files. Called before the addon starts."""
-
-    @classmethod
-    def ui(cls) -> Path:
-        """Return the folder with the page. Everything in it is public."""
-        return Path(str(sys.modules[cls.__module__].__file__)).resolve().parent / "ui"
-
-    @classmethod
-    def check(cls) -> None:
-        """Refuse an addon that does not follow the contract."""
-        for name in ("id", "name", "description", "icon"):
-            if not isinstance(getattr(cls, name, None), str) or not getattr(cls, name):
-                raise ContractError(f"{cls.__name__} has no {name}.")
-        if not ADDON_ID.fullmatch(cls.id) or cls.id in RESERVED:
-            raise ContractError(f"{cls.id!r} is not a valid addon id.")
-        if cls.category not in CATEGORIES:
-            raise ContractError(f"{cls.id} has the unknown category {cls.category}.")
-        if cls.accepts and (
-            not cls.capabilities.input_files
-            or not cls.accepts.kinds
-            or set(cls.accepts.kinds) - set(FILE_KINDS)
-        ):
-            raise ContractError(f"{cls.id} accepts files without declaring them correctly.")
-        settings = {setting.name: setting.kind for setting in cls.settings_schema}
-        if len(settings) != len(cls.settings_schema):
-            raise ContractError(f"{cls.id} has two settings with the same name.")
-        try:
-            check_topics(cls.notifies, set(settings))
-            check_feeds(cls.calendar_feeds)
-        except (NoteError, FeedError) as exc:
-            raise ContractError(f"{cls.id}: {exc}") from exc
-        if any(settings.get(name) != "folders" for name in cls.capabilities.folders):
-            raise ContractError(f"{cls.id} declares a folder without a folder setting.")
+        """Stop everything, and let go of helpers. Called when the addon goes to rest, is switched off, or when Veil ends."""

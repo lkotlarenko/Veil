@@ -25,7 +25,7 @@ from veil.core.errors import Problem
 from veil.core.inputs import InputFile
 from veil.core.jobs import Job
 from veil.core.media.encoding import FILM, FILM_SOUND, SOUND, SOUND_BITS
-from veil.core.media.ffmpeg import Cut, FFmpeg, Info, Picture, threads
+from veil.core.media.ffmpeg import Cut, FFmpeg, Info, Picture
 from veil.core.media.listening import Listening
 from veil.core.media.metadata import metadata_options, without_notes
 
@@ -221,7 +221,7 @@ def _make_part(
         frames = max(1, math.floor(length * plan.rate + 0.5))
         length = frames / plan.rate
         filters.append(_picture_filter(ffmpeg, source, plan, frames))
-        options += ["-map", "[v]", *FILM[form], "-threads", threads()]
+        options += ["-map", "[v]", *FILM[form], "-threads", job.threads()]
     if plan.sound:
         filters.append(_sound_filter(source, length))
         options += ["-map", "[a]", *_PLAIN_SOUND]

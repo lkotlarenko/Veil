@@ -10,18 +10,14 @@ from __future__ import annotations
 
 import hashlib
 import json
-import lzma
 import os
 import platform
 import re
 import secrets
 import shutil
 import sys
-import sysconfig
-import tarfile
 import threading
 import time
-import zipfile
 import zlib
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -30,7 +26,6 @@ from urllib.parse import urlsplit
 
 from veil.core.binary_catalog import ANY, PACKAGES, Package, Source
 from veil.core.errors import Problem
-from veil.core.fetch import CHUNK, fetch_exactly
 from veil.core.jobs import DISK_RESERVE, UNFINISHED, Job, JobEngine, JobHandler
 from veil.core.packaged import part_command
 from veil.core.process import ProcessError, find_binary, run
@@ -64,6 +59,8 @@ def this_process() -> str:
 
     A computer with ARM can run programs for x64, and Windows then still says that it has ARM.
     """
+    import sysconfig
+
     if sys.platform == "win32":
         return {"win-amd64": "windows-x64", "win-arm64": "windows-arm64"}.get(
             sysconfig.get_platform(), "windows-other"
@@ -390,6 +387,8 @@ class Binaries:
         return {"programs": params["programs"]}
 
     def _install(self, job: Job, package: Package) -> None:
+        from veil.core.fetch import fetch_exactly
+
         new = private_folder(self._folder / f".veil-{secrets.token_hex(8)}")
         sources = self._sources(package)
         received, size = 0, sum(source.size for source in sources)
@@ -421,6 +420,10 @@ class Binaries:
     @staticmethod
     def _unpack(job: Job, package: Package, source: Source, archive: Path, folder: Path) -> None:
         """Copy only the expected files. Paths inside the archive are never used as paths."""
+        import lzma
+        import tarfile
+        import zipfile
+
         missing = dict(source.members)
         try:
             if archive.name.endswith((".zip", ".whl")):
@@ -487,6 +490,8 @@ class Binaries:
 
 
 def _write(job: Job, content: IO[bytes], path: Path) -> None:
+    from veil.core.fetch import CHUNK
+
     written = 0
     with os.fdopen(os.open(path, new_file_flags(), 0o700), "wb") as file:
         while chunk := content.read(CHUNK):

@@ -13,7 +13,8 @@ import pytest
 from veil.app import Application
 from veil.core import calendar_feeds
 from veil.core.calendar_feeds import CalendarFeeds, DatedItem, Feed, FeedError, FeedSource, check_feeds
-from veil.core.contract import Addon, ContractError
+from veil.core.contract import Addon
+from veil.core.described import ContractError
 from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.manifest import Capabilities, ManifestError, check_manifest

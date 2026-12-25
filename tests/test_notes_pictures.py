@@ -289,7 +289,7 @@ def test_shared_pictures_disappear_with_their_time(desk: Desk) -> None:
     assert reply.status == 200
     desk.add(query="name=a.png&share=1")
     desk.veil.database.write("UPDATE notes_clips SET expires = 5")
-    desk.addon.clips._tidy()
+    desk.addon.clips.time_has_come()
     assert desk.clips() == [] and desk.there() == set()
 
 

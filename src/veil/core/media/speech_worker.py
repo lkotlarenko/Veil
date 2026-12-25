@@ -140,16 +140,11 @@ def check_layout(library: Any) -> None:
 
 
 def be_modest(memory: int) -> None:
-    """Leave the computer to others, and let the system end this process if it needs too much."""
+    """Let the system end this process if it needs too much. Veil has already told it to let others go first."""
     if sys.platform == "win32":  # Veil limits the memory from outside there.
-        kernel = ctypes.WinDLL("kernel32")
-        kernel.GetCurrentProcess.restype = _Thing
-        kernel.SetPriorityClass.argtypes = [_Thing, ctypes.c_ulong]
-        kernel.SetPriorityClass(kernel.GetCurrentProcess(), 0x4000)  # Below normal.
         return
     import resource
 
-    os.nice(15)
     for kind, value in ((resource.RLIMIT_AS, memory), (resource.RLIMIT_FSIZE, 0), (resource.RLIMIT_CORE, 0)):
         try:
             resource.setrlimit(kind, (value, value))

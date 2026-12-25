@@ -219,6 +219,7 @@ def test_removing_an_addon_ends_its_work(addon: str, browser: Browser, veil: App
 def test_a_file_cannot_grow_without_end(
     addon: str, browser: Browser, veil: Application, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    task(browser, addon, "silent")  # Loads the addon.
     handler = veil.jobs._handlers[addon, "task"]
     monkeypatch.setitem(veil.jobs._handlers, (addon, "task"), type(handler)(run=handler.run, max_bytes=10 * 1024**2))  # fmt: skip
     job = finish(veil.jobs, task(browser, addon, "large")["job"]["id"])

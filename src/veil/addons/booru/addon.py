@@ -10,15 +10,16 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from veil.addons.booru.about import AboutBooru
 from veil.addons.booru.adapters.base import RATING_FILTERS
 from veil.addons.booru.adding import add_handler, clean_urls
 from veil.addons.booru.client import SourceClient
 from veil.addons.booru.definition import SourceError, normalize_search_tags
 from veil.addons.booru.discovery import discover_booru_source
 from veil.addons.booru.downloads import to_folder, to_zip
-from veil.addons.booru.library import MAX_SAVED, MIGRATION, Library
+from veil.addons.booru.library import MAX_SAVED, Library
 from veil.addons.booru.search import BooruSearch
-from veil.addons.booru.sources import MIGRATIONS, SourceStore
+from veil.addons.booru.sources import SourceStore
 from veil.core.contract import (
     MAX_LIST_BODY,
     Addon,
@@ -37,8 +38,7 @@ from veil.core.zipping import check_count, safe_name, unique, zip_name
 _CONTENT_RANGE = re.compile(r"bytes (\d+-\d+|\*)/(\d+|\*)")
 
 
-class BooruAddon(Addon):
-    migrations = (*MIGRATIONS, MIGRATION)
+class BooruAddon(AboutBooru, Addon):
     min_interval = 0.65
 
     def __init__(self, context: AddonContext) -> None:
@@ -80,6 +80,10 @@ class BooruAddon(Addon):
 
     def new_state(self) -> BooruSearch:
         return BooruSearch(self.sources.clients)
+
+    def same_state(self, state: BooruSearch) -> BooruSearch:
+        state.use(self.sources.clients)
+        return state
 
     def find_items(self, query: Query) -> Sequence[Found]:
         sources = (Found(source.alias, source.id, "Source") for source in self.sources.definitions())

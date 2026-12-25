@@ -9,11 +9,12 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from veil.addons.editor.about import AboutEditor
 from veil.addons.editor.details_desk import DetailsDesk
 from veil.addons.editor.engine import EDGES, SAME, Engine, form_for
 from veil.addons.editor.film_desk import FilmDesk
 from veil.addons.editor.motion_desk import MotionDesk
-from veil.addons.editor.presets import MIGRATIONS, Presets
+from veil.addons.editor.presets import Presets
 from veil.addons.editor.recipe import clean
 from veil.addons.editor.sound_desk import SoundDesk
 from veil.addons.editor.speech_desk import SpeechDesk
@@ -29,9 +30,7 @@ KINDS = ("image",)
 MAX_BATCH_BODY = 512 * 1024  # The edits of 100 pictures.
 
 
-class EditorAddon(Addon):
-    migrations = MIGRATIONS
-
+class EditorAddon(AboutEditor, Addon):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self.engine = Engine(context.inputs)

@@ -20,7 +20,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from veil.addons.notes.attached import AttachedStore, clean_name
-from veil.core.database import Database, Migration
+from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.filing import has_room
 from veil.core.media.animated import AnimatedPictures, Moving, Options
@@ -31,15 +31,6 @@ from veil.core.media_types import EXTENSIONS, picture_type
 from veil.core.workers import WorkerPool
 from veil.security.files import private_folder, write_private
 
-MIGRATION: Migration = (
-    "CREATE TABLE notes_images (id TEXT PRIMARY KEY, name TEXT NOT NULL, ending TEXT NOT NULL, size INTEGER NOT NULL,"
-    " width INTEGER NOT NULL, height INTEGER NOT NULL, created REAL NOT NULL, loose REAL) WITHOUT ROWID",
-    "CREATE TABLE notes_shown (note INTEGER NOT NULL REFERENCES notes_notes (id) ON DELETE CASCADE, image TEXT NOT NULL,"
-    " PRIMARY KEY (note, image)) WITHOUT ROWID",
-    "CREATE INDEX notes_shown_by_image ON notes_shown (image)",
-    "ALTER TABLE notes_clips ADD COLUMN image TEXT NOT NULL DEFAULT ''",
-)
-MOVING: Migration = ("ALTER TABLE notes_images ADD COLUMN moving INTEGER NOT NULL DEFAULT 0",)
 MAX_IMAGES = 5000
 MAX_ALL = 4 * 1024**3
 MAX_KEPT = 30 * 1000**2  # A larger picture becomes a JPG.

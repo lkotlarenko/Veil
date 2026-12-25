@@ -9,19 +9,23 @@ What somebody else has does not exist in this space. What belongs to the compute
 
 from __future__ import annotations
 
+import threading
+import time
 from collections.abc import Callable, Sequence
+from functools import cached_property
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from veil.core import home, jobs, navigation, settings, themes
+from veil.core import home, jobs, navigation, settings, stands, themes
 from veil.core.backup import center as backup
 from veil.core.backup.contents import Contents
 from veil.core.backup.swap import TRYING, Swap
 from veil.core.binaries import Binaries
 from veil.core.calendar_feeds import FeedSource
-from veil.core.community import library as community
+from veil.core.community import tables as community
 from veil.core.community.guests import Guests
-from veil.core.contract import Addon
 from veil.core.database import Database, Migration, fit
+from veil.core.described import Described
 from veil.core.events import EventBus
 from veil.core.folders import Folders
 from veil.core.home import Home
@@ -30,7 +34,7 @@ from veil.core.household.common import Seat
 from veil.core.household.copies import Copies
 from veil.core.household.people import Profile
 from veil.core.jobs import JobEngine, Lanes
-from veil.core.media.playback import Playback
+from veil.core.lifecycle import Lifecycle, Rhythm
 from veil.core.navigation import Navigation
 from veil.core.notifications import store as notes
 from veil.core.notifications import tasks
@@ -41,15 +45,18 @@ from veil.core.picker import FolderPicker
 from veil.core.registry import AddonRegistry
 from veil.core.services import registry as services
 from veil.core.services.registry import Services
-from veil.core.subtitles import Subtitles
 from veil.core.themes import Themes
 from veil.security import secrets
 from veil.security.outbound import OutboundClient
 from veil.security.paths import FolderRights
 from veil.security.secrets import KeyKeeper, SecretStore
 
+if TYPE_CHECKING:
+    from veil.core.media.playback import Playback
+    from veil.core.subtitles import Subtitles
 
-def steps(addons: Sequence[type[Addon]]) -> dict[str, Sequence[Migration]]:
+
+def steps(addons: Sequence[type[Described]]) -> dict[str, Sequence[Migration]]:
     """Return everything that has to be in the database of a person."""
     return {
         "secrets": secrets.MIGRATIONS,
@@ -62,6 +69,7 @@ def steps(addons: Sequence[type[Addon]]) -> dict[str, Sequence[Migration]]:
         "community": community.MIGRATIONS,
         "backup": backup.MIGRATIONS,
         "notifications": notes.MIGRATIONS,
+        "stands": stands.MIGRATIONS,
         # Only the number: an older version must notice that the database of the computer is newer than it knows.
         "household": tuple(() for _ in people.MIGRATIONS),
         **AddonRegistry.migrations(addons),
@@ -76,13 +84,11 @@ class Space:
     guests: Guests
     navigation: Navigation
     home: Home
-    subtitles: Subtitles
-    playback: Playback
 
     def __init__(
-        self, profile: Profile | None, folders: Folders, addons: Sequence[type[Addon]], *,
+        self, profile: Profile | None, folders: Folders, addons: Sequence[type[Described]], *,
         keepers: Callable[[Path], list[KeyKeeper]], lanes: Lanes, rights: FolderRights, messages: HostNotes,
-        restored: bool = False,
+        lifecycle: Lifecycle, restored: bool = False,
     ) -> None:  # fmt: skip
         """Open the data. ``profile`` is only missing for the owner until the database of the computer is open.
 
@@ -91,8 +97,13 @@ class Space:
         self._profile = profile
         self.folders = folders.create()
         self.rights = rights
+        self.lifecycle = lifecycle
         self.event_streams = 0
         self.closed = False
+        self._guard = threading.Lock()  # For the three below. Nothing else is called while it is held.
+        self._users = 0
+        self._used = time.monotonic()
+        self._leaving = False
         self._classes = addons
         self.steps = steps(addons)
         # A backup changes places with the present data before anything is opened.
@@ -106,12 +117,15 @@ class Space:
             if restoring:
                 for addon in addons:
                     addon.restored(self.database, folders.files / addon.id)
+                stands.forget_times(self.database)
             self.secrets = SecretStore(self.database, keepers(folders.data))
             self.themes = Themes(self.database)
             self.events = EventBus()
             self.jobs = JobEngine(self.database, self.events, folders.cache / "jobs", lanes=lanes)
             self.picker = FolderPicker()
             self.notifications = Notifications(self.database, self.secrets, self.events, messages)
+            if restoring:
+                self.notifications.forget_plans()
         except BaseException:
             self.database.close()
             raise
@@ -157,7 +171,7 @@ class Space:
         )  # fmt: skip
         self.addons = AddonRegistry(
             self._classes, self.database, self.secrets, self.jobs, outbound, self.picker, binaries, self.events,
-            folders.files, services, self.notifications, self.rights, seat,
+            folders.files, services, self.notifications, self.rights, seat, self.lifecycle,
         )  # fmt: skip
         self.addons.calendar_feeds.take(
             FeedSource(VEIL, "Veil", "house", (backup.FEED,), self.backups.dated_items, page=False, kind="veil")
@@ -165,14 +179,24 @@ class Space:
         self.navigation = Navigation(self.database, self.addons.known)
         self.home = Home(self.database, self.addons, folders.data, self.jobs.active, computer=owner)
         self.guests = Guests(self.database, self.secrets, self.jobs, self.addons, folders.files)
-        contents.copiers["community/databases"] = self.guests.places.databases.copy_file
-        self.subtitles = Subtitles(self.addons.inputs)
-        self.playback = Playback(self.addons.inputs, folders.cache / "frames")
+        contents.copiers["community/databases"] = lambda *file: self.guests.places.databases.copy_file(*file)
+
+    @cached_property
+    def subtitles(self) -> Subtitles:
+        from veil.core.subtitles import Subtitles
+
+        return Subtitles(self.addons.inputs)
+
+    @cached_property
+    def playback(self) -> Playback:
+        from veil.core.media.playback import Playback
+
+        return Playback(self.addons.inputs, self.folders.cache / "frames")
 
     def _place_of(self, worker: str) -> tuple[str, str]:
         """The name of whoever runs a job, and where its page is."""
-        if addon := self.addons.addons.get(worker):
-            return addon.name, addon.id
+        if stand := self.addons.stands.get(worker):
+            return stand.name, stand.id
         return ("Backups", "settings/backup") if worker == backup.OWNER else ("Veil", "settings/program")
 
     def answers(self) -> bool:
@@ -183,15 +207,72 @@ class Space:
         self.guests.clean_up()
         self.jobs.start()
         self.backups.start()
+        self.addons.look_ahead()
         self.notifications.start()
+        self.lifecycle.join(self)
+
+    # --- Rest, see ``Lifecycle``. The space of the owner stays open, but its addons rest. ---
+
+    def hold(self) -> bool:
+        """Keep the space open, until ``release``. Return whether it is still open."""
+        with self._guard:
+            if self._leaving or self.closed:
+                return False
+            self._users += 1
+            return True
+
+    def release(self) -> None:
+        with self._guard:
+            self._users -= 1
+            self._used = time.monotonic()
+
+    def next_time(self, usual: float) -> float | None:
+        return self.addons.next_time(usual)
+
+    def work(self, usual: float) -> int:
+        return self.addons.work(usual)
+
+    def relax(self) -> None:
+        self.database.relax()
+
+    def rest_time(self, rhythm: Rhythm, usual: float) -> float | None:
+        """When all of this may be closed, if nobody comes until then."""
+        if self._users or not usual:
+            return None
+        times = [time.time() + self._used + rhythm.patience(usual) - time.monotonic()]
+        for stand in self.addons.awake:
+            if (at := stand.rest_time(usual)) is None:
+                return None
+            times.append(at + 1.0)  # Its addons go first.
+        return max(times)
+
+    def leave(self) -> bool:
+        """Let nobody in any more, if nobody is there and nothing goes on. ``close`` has to follow."""
+        busy = bool(self.addons.awake) or self.jobs.is_busy()
+        with self._guard:
+            if busy or self._users:
+                self._used = time.monotonic()  # Ask again later.
+                return False
+            self._leaving = True
+            return True
+
+    def next_moment(self) -> float | None:
+        """When something happens here by itself, so that the space has to be open."""
+        times = (
+            self.addons.alarms.next(self.addons.stands), self.notifications.next_time(), self.jobs.next_time(),
+            self.backups.alarm.at,
+        )  # fmt: skip
+        return min((at for at in times if at is not None), default=None)
 
     def close(self) -> None:
+        self.lifecycle.leave(self)
         self.closed = True
         self.events.close()
         self.backups.close()
         self.jobs.close()
         self.notifications.close()
         self.addons.close()
-        self.playback.close()
+        if "playback" in self.__dict__:
+            self.playback.close()
         self.guests.close()
         self.database.close()

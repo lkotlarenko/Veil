@@ -17,18 +17,13 @@ import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from veil.core.community.extras import MORE
-from veil.core.community.guest import PREFIX, read_steps
-from veil.core.community.guests import MAX_CRASHES, OWNER, Guests, Installed
-from veil.core.community.packages import MAX_UNPACKED, Package, open_package
-from veil.core.community.services import DATA
-from veil.core.community.sources import MAX_PACKAGE, Index, Offer, check_stranger, find_index
-from veil.core.contract import Addon
-from veil.core.database import Database, Migration
+from veil.core.community.guests import MAX_CRASHES, Guests, Installed
+from veil.core.community.tables import MAX_PACKAGE, MAX_UNPACKED, OWNER
+from veil.core.database import Database
+from veil.core.described import Described
 from veil.core.errors import Problem
-from veil.core.fetch import fetch_exactly
 from veil.core.jobs import UNFINISHED, Job, JobEngine, JobHandler
 from veil.core.manifest import Manifest, check_manifest, describe, version_number
 from veil.core.settings import Setting, Settings
@@ -36,19 +31,13 @@ from veil.security.files import private_folder
 from veil.security.outbound import OutboundClient
 from veil.security.secrets import SecretStore
 
+if TYPE_CHECKING:
+    from veil.core.community.packages import Package
+    from veil.core.community.sources import Index, Offer
+
 log = logging.getLogger("veil")
 
 KIND = "install"
-MIGRATIONS: tuple[Migration, ...] = (
-    ("CREATE TABLE community_repositories (url TEXT PRIMARY KEY, name TEXT NOT NULL, address TEXT NOT NULL, added REAL NOT NULL)",
-     # ``about`` is the description that the owner confirmed. ``source`` is the list that it came from, or nothing.
-     "CREATE TABLE community_addons (id TEXT PRIMARY KEY, source TEXT NOT NULL, sha256 TEXT NOT NULL, folder TEXT NOT NULL,"
-     " about TEXT NOT NULL, files TEXT NOT NULL, trouble TEXT NOT NULL, installed REAL NOT NULL)",
-     # To whom saved data belongs: the installed addons, and removed ones whose data the owner kept.
-     "CREATE TABLE community_kept (id TEXT PRIMARY KEY, name TEXT NOT NULL, source TEXT NOT NULL)",
-     *DATA),
-    MORE,
-)  # fmt: skip
 MAX_REPOSITORIES = 30
 MAX_ADDONS = 50
 MAX_ALL = 400 * 1024**2
@@ -60,7 +49,7 @@ CRASHING = f"It stopped working {MAX_CRASHES} times in a row, so Veil switched i
 class Community:
     def __init__(
         self, database: Database, secret_store: SecretStore, jobs: JobEngine, outbound: OutboundClient,
-        owner: Guests, folder: Path, own: Sequence[type[Addon]],
+        owner: Guests, folder: Path, own: Sequence[type[Described]],
         clock: Callable[[], float] = time.time,
     ) -> None:  # fmt: skip
         self._database = database
@@ -85,6 +74,8 @@ class Community:
 
     def _installed(self) -> list[Installed]:
         """Return all addons in the database. A row that cannot be read is no reason to fail."""
+        from veil.core.community.packages import Package
+
         found = []
         for row in self._database.read("SELECT * FROM community_addons ORDER BY installed"):
             try:
@@ -220,6 +211,8 @@ class Community:
         return [{"url": row["url"], "name": row["name"], "address": row["address"]} for row in rows]
 
     def add_repository(self, address: str) -> str:
+        from veil.core.community.sources import find_index
+
         self._need_permission()
         if len(self.repositories()) >= MAX_REPOSITORIES:
             raise Problem(f"Veil can remember up to {MAX_REPOSITORIES} repositories. Remove one first.")
@@ -243,6 +236,8 @@ class Community:
             self._known[index.url] = time.monotonic(), index
 
     def _index(self, url: str, *, fresh: bool = False) -> Index:
+        from veil.core.community.sources import find_index
+
         with self._lock:
             known = self._known.get(url)
         if known and not fresh and time.monotonic() - known[0] < KEEP_INDEX:
@@ -253,6 +248,8 @@ class Community:
 
     def offers(self, *, fresh: bool = False) -> dict[str, Any]:
         """Return what all repositories offer. Only called when the owner looks at the list."""
+        from veil.core.community.guest import PREFIX
+
         self._need_permission()
         found, problems = [], []
         installed = {item.id: item for item in self._installed()}
@@ -269,6 +266,8 @@ class Community:
     @staticmethod
     def facts(manifest: Manifest, before: Manifest | None = None) -> dict[str, Any]:
         """Everything about an addon that the owner sees before confirming it."""
+        from veil.core.community.guest import PREFIX
+
         return {
             "id": PREFIX + manifest.id, "name": manifest.name, "version": manifest.version, "author": manifest.author,
             "license": manifest.license, "homepage": manifest.homepage, "description": manifest.description, "icon": manifest.icon,
@@ -307,6 +306,8 @@ class Community:
 
     def _check_new(self, manifest: Manifest, source: str, *, again: bool = False) -> None:
         """Refuse what must not replace an installed addon or read the data of a removed one."""
+        from veil.core.community.guest import PREFIX
+
         addon_id = PREFIX + manifest.id
         items = self._installed()
         old = next((item for item in items if item.id == addon_id), None)
@@ -326,6 +327,8 @@ class Community:
 
     def install(self, repository: str, addon_id: str, sha256: str) -> Job:
         """Install or update exactly the package that the owner saw and confirmed."""
+        from veil.core.community.guest import PREFIX
+
         self._need_permission()
         if repository not in {row["url"] for row in self.repositories()}:
             raise Problem("This repository is not in the list any more.", status=404)
@@ -339,6 +342,10 @@ class Community:
 
     def look_at_file(self, path: Path) -> dict[str, Any]:
         """Read the package that the owner chose on this device. Nothing is installed yet."""
+        from veil.core.community.guest import PREFIX
+        from veil.core.community.packages import open_package
+        from veil.core.community.sources import check_stranger
+
         self._need_permission()
         folder = private_folder(self._jobs.folder.parent / OWNER) / secrets.token_hex(8)
         try:
@@ -354,6 +361,8 @@ class Community:
         }  # fmt: skip
 
     def install_file(self, path: Path, sha256: str) -> Job:
+        from veil.core.community.packages import open_package
+
         self._need_permission()
         found = self.look_at_file(path)
         if found["sha256"] != sha256:
@@ -375,6 +384,11 @@ class Community:
             )
 
     def _install(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        from veil.core.community.guest import PREFIX, read_steps
+        from veil.core.community.packages import open_package
+        from veil.core.community.sources import check_stranger
+        from veil.core.fetch import fetch_exactly
+
         file, source, sha256 = job.folder / "package", params["source"], params["sha256"]
         if params["package"]:
             received = 0
@@ -413,6 +427,9 @@ class Community:
 
     def _put(self, package: Package, source: str, sha256: str) -> Installed:
         """Replace an old version with a checked new one. If the new one does not start, the old one comes back."""
+        from veil.core.community.guest import PREFIX
+        from veil.core.community.packages import Package
+
         addon_id = PREFIX + package.manifest.id
         old = next((item for item in self._installed() if item.id == addon_id), None)
         others = sum(size for item in self._installed() if item.id != addon_id for size, _ in item.package.files.values())  # fmt: skip

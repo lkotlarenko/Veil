@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import re
 from collections import OrderedDict
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -405,8 +404,3 @@ class FFmpeg:
         made = self.look_at(target, job)
         if duration > 2 and made.duration < duration * 0.9 - 1:
             raise Problem("Only a part of this file could be read. It may be damaged.")
-
-
-def threads() -> str:
-    """Leave one core for the rest of the computer."""
-    return str(max(1, min(16, (os.cpu_count() or 2) - 1)))

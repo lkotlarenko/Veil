@@ -14,7 +14,7 @@ from pathlib import Path
 from starlette.responses import Response
 
 from veil import __version__
-from veil.core.contract import Frame
+from veil.core.described import Frame
 from veil.core.errors import Problem
 from veil.security.paths import resolve_inside
 

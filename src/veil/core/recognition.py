@@ -141,7 +141,9 @@ class Reading:
     def _open(self) -> None:
         command = [*part_command(SCRIPT, ["-I", "-S"]), str(MEMORY)]
         environment = passed_environment({"OMP_THREAD_LIMIT": "1"})  # One processor is enough for one page.
-        self._process = RunningProcess(command, SCRIPT.parent, environment, talk=True, memory=MEMORY)
+        self._process = RunningProcess(
+            command, SCRIPT.parent, environment, talk=True, memory=MEMORY, polite=True
+        )
         ready = self._ask(self._start, b"", OPEN_TIMEOUT)
         self._job.check()
         if ready != b"{}":

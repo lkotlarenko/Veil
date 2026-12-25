@@ -10,7 +10,6 @@ file, so removing it leaves nothing behind.
 from __future__ import annotations
 
 import os
-import plistlib
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
@@ -118,6 +117,8 @@ class MacStartup:
 
     @staticmethod
     def _plist(command: Sequence[str]) -> bytes:
+        import plistlib
+
         return plistlib.dumps({
             "Label": LABEL, "ProgramArguments": list(command), "RunAtLoad": True,
             "KeepAlive": {"SuccessfulExit": False},

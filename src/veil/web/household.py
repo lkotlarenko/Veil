@@ -10,7 +10,6 @@ from typing import Any
 from veil.core.errors import Problem
 from veil.core.household.people import COLOURS, INVITED, MAX_PEOPLE
 from veil.web.exchange import Endpoint, Exchange
-from veil.web.qr import qr_code
 
 
 def get_household(exchange: Exchange) -> dict[str, Any]:
@@ -27,6 +26,8 @@ def _changed(exchange: Exchange) -> dict[str, Any]:
 
 def _invitation(exchange: Exchange, profile_id: str, code: str) -> dict[str, Any]:
     """What the owner shows to a member: a QR code for a phone in the network, or a code to type."""
+    from veil.web.qr import qr_code
+
     host = exchange.host
     links = host.network.links()
     # The part after # is never sent over the network or written to a log.

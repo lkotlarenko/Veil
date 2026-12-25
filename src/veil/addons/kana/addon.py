@@ -11,7 +11,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import asdict
 from typing import Any
 
-from veil.addons.kana.progress import MIGRATIONS, Progress
+from veil.addons.kana.about import AboutKana
+from veil.addons.kana.progress import Progress
 from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query
@@ -21,9 +22,7 @@ MAX_SENT = 40  # Characters in one request. The page sends more in parts, so it 
 MAX_BODY = MAX_SENT * (MAX_PICTURE * 4 // 3 + 100) + 10_000
 
 
-class KanaAddon(Addon):
-    migrations = MIGRATIONS
-
+class KanaAddon(AboutKana, Addon):
     def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:
         super().__init__(context)
         self.progress = Progress(context.database, clock)

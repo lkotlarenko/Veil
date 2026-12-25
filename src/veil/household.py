@@ -1,12 +1,17 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Opens and closes the spaces of all people, and does what only the owner may do with the profiles."""
+"""Opens and closes the spaces of all people, and does what only the owner may do with the profiles.
+
+The space of a member is only open while somebody uses it or something goes on in it. Before it is closed, Veil writes down when
+something has to happen there again, such as a reminder, and opens it for that.
+"""
 
 from __future__ import annotations
 
 import logging
 import shutil
 import threading
+import time
 from collections.abc import Sequence
 from functools import partial
 from pathlib import Path
@@ -19,6 +24,7 @@ from veil.core.household.common import Commons, Seat
 from veil.core.household.copies import Copies
 from veil.core.household.keys import forget_key
 from veil.core.household.people import OWNER, People, Profile
+from veil.core.lifecycle import RETRY, Rhythm
 from veil.core.notifications.host import NoNotes
 from veil.core.services.registry import Services
 from veil.core.settings import Settings
@@ -37,11 +43,18 @@ NOT_OPEN = (
 
 
 class Household:
-    """The spaces that are open. The one of the owner always is, those of the others as long as they are switched on."""
+    """The spaces that are open. The one of the owner always is, those of the others while they are needed."""
 
     def __init__(self, app: Application, database: Database, own: Space) -> None:
         self._app = app
+        self._database = database
         self._people = People(database)
+        # Who rests, and when they have something to do again.
+        self._resting: dict[str, float | None] = {
+            row["profile"]: row["at"] for row in database.read("SELECT profile, at FROM resting")
+        }
+        self._rested: dict[str, float] = {}  # Since when, by the steady clock.
+        self._rhythms: dict[str, Rhythm] = {}
         own.profile = self._people.owner
         self._own = own
         self._spaces = {own.profile.id: own}
@@ -50,8 +63,9 @@ class Household:
         self.lock = threading.RLock()
         self._closed = False
         self.commons = Commons(
-            app.folders.household / "shared", database, app.host_secrets, app.classes, self._tell_about
-        )
+            app.folders.household / "shared", database, app.host_secrets, app.classes, self._tell_about,
+            app.lifecycle.look,
+        )  # fmt: skip
         self.copies: Copies  # How everybody gets into a backup of the owner. ``Application`` sets it.
         said = own.swap.read()
         # Whose data came from a backup that the owner tries now.
@@ -104,6 +118,8 @@ class Household:
                 self._trouble[profile_id] = str(exc) if isinstance(exc, DatabaseError) else NOT_OPEN
                 raise Problem(NOT_OPEN, status=503) from exc
             self._trouble.pop(profile_id, None)
+            self._database.write("DELETE FROM resting WHERE profile = ?", profile_id)
+            self._resting.pop(profile_id, None)
             self._spaces = {**self._spaces, profile_id: space}
         self._app.space_changed(space)
         return space
@@ -122,7 +138,7 @@ class Household:
         app = self._app
         space = Space(
             profile, app.folders.of_member(profile.id), app.classes, keepers=app.keepers, lanes=app.lanes,
-            rights=FolderRights(partial(self.grants, profile.id)), messages=NoNotes(),
+            rights=FolderRights(partial(self.grants, profile.id)), messages=NoNotes(), lifecycle=app.lifecycle,
             restored=profile.id in self._brought,
         )  # fmt: skip
         try:
@@ -182,8 +198,11 @@ class Household:
         return True
 
     def start(self) -> None:
-        """Open the spaces of all members, so that their reminders and tasks go on. Without members, nothing happens."""
-        waiting = [profile.id for profile in self._people.all() if profile.active and profile.role != OWNER]
+        """Open the spaces in which something may have to go on, such as after a crash. All others rest until they are needed."""
+        waiting = [
+            profile.id for profile in self._people.all()
+            if profile.active and profile.role != OWNER and profile.id not in self._resting
+        ]  # fmt: skip
         if waiting:
             threading.Thread(target=self._open_all, args=(waiting,), daemon=True, name="household").start()
 
@@ -194,12 +213,93 @@ class Household:
             except Problem:
                 continue
 
+    # --- Rest, see ``Lifecycle`` ---
+
+    def hold(self, profile_id: str) -> Space | None:
+        """Return an open space that stays open until ``release``. This never waits."""
+        space = self._spaces.get(profile_id)
+        return space if space is not None and space.hold() else None
+
+    def enter_and_hold(self, profile_id: str) -> Space:
+        """Open the space of somebody who came back."""
+        while True:
+            with self.lock:
+                space = self.enter(profile_id)
+                if rested := self._rested.pop(profile_id, 0.0):
+                    self._rhythm(profile_id).woken_after(
+                        time.monotonic() - rested, self._app.lifecycle.usual or 1.0
+                    )
+                if space.hold():
+                    return space
+
+    def release(self, space: Space) -> None:
+        space.release()
+        if not space.is_owner and (at := self._rest_time(space, self._app.lifecycle.usual)) is not None:
+            self._app.lifecycle.look(at)
+
+    def _rhythm(self, profile_id: str) -> Rhythm:
+        return self._rhythms.setdefault(profile_id, Rhythm())
+
+    def _rest_time(self, space: Space, usual: float) -> float | None:
+        return space.rest_time(self._rhythm(space.profile.id), usual)
+
+    @property
+    def _members(self) -> list[Space]:
+        return [space for space in self.open_spaces if space is not self._own]
+
+    def next_time(self, usual: float) -> float | None:
+        times = [at for at in list(self._resting.values()) if at is not None]
+        times += [at for space in self._members if (at := self._rest_time(space, usual)) is not None]
+        if (common := self.commons.next_time()) is not None:
+            times.append(common)
+        return min(times, default=None)
+
+    def work(self, usual: float, *, everything: bool = False) -> int:
+        """Open the spaces in which something has to happen now, and close those that nobody uses any more."""
+        now, rested = time.time(), 0
+        for profile_id, at in list(self._resting.items()):
+            if at is not None and at <= now:
+                try:
+                    self.enter(profile_id)
+                except Problem:  # The owner sees the reason in the settings.
+                    self._resting[profile_id] = now + RETRY
+        for space in self._members:
+            at = self._rest_time(space, usual)
+            if everything or (at is not None and at <= now):
+                rested += self._rest(space)
+        self.commons.work(now)
+        return rested + self.commons.rest(self._is_awake)
+
+    def _is_awake(self, addon_id: str) -> bool:
+        """Whether an addon is loaded for anybody."""
+        return any(stand.id == addon_id for space in self.open_spaces for stand in space.addons.awake)
+
+    def _rest(self, space: Space) -> bool:
+        with self.lock:
+            profile_id = space.profile.id
+            if self._spaces.get(profile_id) is not space or not space.leave():
+                return False
+            self._write_down(space)
+            self._rested[profile_id] = time.monotonic()
+            self._close_space(profile_id)
+            return True
+
+    def _write_down(self, space: Space) -> None:
+        """Remember when this space has to be open again."""
+        at = self._resting[space.profile.id] = space.next_moment()
+        self._database.write("INSERT OR REPLACE INTO resting VALUES (?, ?)", space.profile.id, at)
+
+    def relax(self) -> None:
+        self._database.relax()
+
     def close(self) -> None:
         """Close the spaces of all members. The one of the owner ends together with Veil."""
         with self.lock:
             self._closed = True
-            for profile_id in [name for name in self._spaces if name != self._own.profile.id]:
-                self._close(profile_id)
+            for space in self._members:
+                if not space.jobs.is_busy():
+                    self._write_down(space)
+                self._close(space.profile.id)
             self.commons.close()
 
     # --- Folders ---
@@ -309,4 +409,6 @@ class Household:
             self._own.swap.leave_out(self.copies.place(profile_id), profile_id)
             self.copies.forget(profile_id, self._own.swap.new, self._own.swap.old)
             self._people.delete(profile_id)
+            for kept in (self._resting, self._rested, self._rhythms):
+                kept.pop(profile_id, None)
             self._trouble.pop(profile_id, None)

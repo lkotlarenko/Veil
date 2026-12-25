@@ -9,15 +9,15 @@ import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any
 
-from veil.addons.folio.schema import MAX_NAME, MAX_NOTE, MAX_NOTES, MAX_SHELVES, MAX_WORK_CHAPTERS, MIGRATIONS
+from veil.addons.folio.about import AboutFolio
+from veil.addons.folio.schema import MAX_NAME, MAX_NOTE, MAX_NOTES, MAX_SHELVES, MAX_WORK_CHAPTERS
 from veil.core.contract import (
     Addon,
     AddonContext,
     Call,
     FileReply,
-    OwnFiles,
     Reply,
     Route,
     StreamReply,
@@ -40,12 +40,7 @@ GIGABYTE = 1000**3
 NOT_BROUGHT = "The backup did not include this file. Add it to Folio again."
 
 
-class FolioAddon(Addon):
-    migrations = MIGRATIONS
-    own_files = (OwnFiles("books", "Books and downloaded chapters", large=True),)
-    # Nobody confirmed the programs of a backup, so extensions are never brought by one.
-    stays_here: ClassVar[Mapping[str, str]] = {"folio_extensions": "1"}
-
+class FolioAddon(AboutFolio, Addon):
     @classmethod
     def restored(cls, database: Database, storage: Path) -> None:
         for row in database.read("SELECT id FROM folio_files"):
