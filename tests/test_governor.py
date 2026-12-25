@@ -30,14 +30,17 @@ class Computer:
     tells_apart = True
 
     def __init__(self) -> None:
-        self.load, self.graphic, self.free = 5, 0, 8 * 1024**3
+        self.work, self.graphic, self.free = 5, 0, 8 * 1024**3
         self.screen, self.names = False, {"systemd", "shell"}
         self.now, self.looks, self._used, self._all = 1000.0, 0, 0, 0
 
     def processor(self) -> tuple[int, int] | None:
         self.looks += 1
-        self._used, self._all = self._used + self.load, self._all + 100
+        self._used, self._all = self._used + self.work, self._all + 100
         return self._used, self._all
+
+    def load(self) -> float | None:
+        return None
 
     def graphics(self) -> int | None:
         return self.graphic
@@ -63,7 +66,7 @@ def govern(computer: Computer, limit: str = "Balanced", names: str = "") -> Gove
 
 @pytest.mark.parametrize(
     ("change", "why"),
-    [({}, ""), ({"load": 90}, "processor"), ({"load": 64}, ""), ({"graphic": 95}, "graphics"), ({"free": 100}, "memory"),
+    [({}, ""), ({"work": 90}, "processor"), ({"work": 64}, ""), ({"graphic": 95}, "graphics"), ({"free": 100}, "memory"),
      ({"screen": True}, "screen"), ({"names": {"mygame"}}, "program"), ({"names": {"mygame2"}}, "")],
 )  # fmt: skip
 def test_one_look_shows_whether_somebody_needs_the_computer(
@@ -75,9 +78,9 @@ def test_one_look_shows_whether_somebody_needs_the_computer(
 
 
 def test_the_owner_decides_when_veil_steps_back(computer: Computer) -> None:
-    computer.load = 50
+    computer.work = 50
     assert govern(computer, "Early").look().busy and not govern(computer, "Late").look().busy
-    computer.load = 100
+    computer.work = 100
     never = govern(computer, "Never")
     looks = computer.looks
     assert not never.look().busy and never.is_calm() and computer.looks == looks
@@ -90,7 +93,7 @@ def test_one_look_is_enough_for_everybody_who_asks_soon(computer: Computer) -> N
     computer.now += governor.FRESH - 1
     assert not govern_it.look().busy and computer.looks == looks
     computer.now += 2
-    computer.load = 99
+    computer.work = 99
     assert govern_it.look().busy and computer.looks > looks
     assert govern_it.busy
     computer.now += governor.RECENT + 1
@@ -114,7 +117,7 @@ def test_helpers_use_fewer_threads_while_the_computer_is_busy(
 ) -> None:
     monkeypatch.setattr(os, "cpu_count", lambda: 16)
     assert govern(computer).threads() == 12
-    computer.load = 99
+    computer.work = 99
     assert govern(computer).threads() == 2
     monkeypatch.setattr(os, "cpu_count", lambda: 1)
     assert govern(computer).threads() == 1
@@ -141,12 +144,12 @@ def test_background_work_waits_for_a_calm_computer(
 ) -> None:
     monkeypatch.setattr(governor, "AGAIN", 0.02)
     engine.register("test", {"tidy": JobHandler(lambda job, params: {})})
-    computer.load = 99
+    computer.work = 99
     job = engine.submit("test", "tidy", {}, title="Tidy", background=True)
     wait_for(lambda: engine.governor.holds)
     found = engine.get(job.id)
     assert found and found.state == QUEUED and found.snapshot()["patient"] is True
-    computer.load, computer.now = 5, computer.now + 1000
+    computer.work, computer.now = 5, computer.now + 1000
     wait_for(lambda: (done := engine.get(job.id)) is not None and done.state == SUCCEEDED)
     wait_for(lambda: not engine.governor.holds)
     assert not [thread for thread in threading.enumerate() if thread.name == "governor"], "nothing goes on looking"  # fmt: skip
@@ -154,7 +157,7 @@ def test_background_work_waits_for_a_calm_computer(
 
 def test_what_somebody_asked_for_starts_at_once(engine: JobEngine, computer: Computer) -> None:
     engine.register("test", {"tidy": JobHandler(lambda job, params: {}, parallel=2)})
-    computer.load = 99
+    computer.work = 99
     waiting = engine.submit("test", "tidy", {}, title="By itself", background=True)
     wait_for(lambda: engine.governor.holds)
     asked = engine.submit("test", "tidy", {}, title="Asked for")
@@ -167,7 +170,7 @@ def test_what_somebody_asked_for_starts_at_once(engine: JobEngine, computer: Com
 def test_only_one_task_runs_while_the_computer_is_busy(engine: JobEngine, computer: Computer) -> None:
     go_on = threading.Event()
     engine.register("test", {"long": JobHandler(lambda job, params: {"done": go_on.wait(20)}, parallel=3)})
-    computer.load = 99
+    computer.work = 99
     assert engine.governor.look().busy
     jobs = [engine.submit("test", "long", {}, title=str(number)) for number in range(3)]
     states = [engine.get(job.id).state for job in jobs]  # type: ignore[union-attr]
@@ -182,7 +185,7 @@ def test_background_work_never_waits_forever(
 ) -> None:
     monkeypatch.setattr("veil.core.jobs.PATIENCE", 0.0)
     engine.register("test", {"tidy": JobHandler(lambda job, params: {})})
-    computer.load = 99
+    computer.work = 99
     job = engine.submit("test", "tidy", {}, title="Tidy", background=True)
     wait_for(lambda: engine.get(job.id).state == SUCCEEDED)  # type: ignore[union-attr]
 
@@ -201,28 +204,29 @@ def test_the_system_answers() -> None:
     assert (own := own_memory()) and 5 * 1024**2 < own < 8 * 1024**3
 
 
-def _priorities(process: RunningProcess) -> Any:
+def _priority(process: RunningProcess | None) -> Any:
+    """The priority of a helper, or of the tests themselves."""
     if sys.platform == "win32":
         import ctypes
 
         kernel = ctypes.WinDLL("kernel32")
+        kernel.GetCurrentProcess.restype = ctypes.c_void_p
         kernel.GetPriorityClass.argtypes = [ctypes.c_void_p]
-        return kernel.GetPriorityClass(int(process._process._handle))  # type: ignore[attr-defined]
-    return os.getpriority(os.PRIO_PROCESS, process._process.pid)
+        handle = int(process._process._handle) if process else kernel.GetCurrentProcess()  # type: ignore[attr-defined]
+        return kernel.GetPriorityClass(handle)
+    return os.getpriority(os.PRIO_PROCESS, process._process.pid if process else 0)
 
 
 @pytest.mark.parametrize("polite", [True, False])
 def test_heavy_helpers_let_others_go_first(polite: bool) -> None:
-    usual = 0
-    if sys.platform != "win32":
-        usual = os.getpriority(os.PRIO_PROCESS, 0)
+    usual = _priority(None)  # A helper inherits it, and the tests may run with a low one themselves.
     process = RunningProcess(
         [sys.executable, "-c", "input()"], None, passed_environment(), talk=True, polite=polite
     )
     try:
-        found = _priorities(process)
+        found = _priority(process)
         if sys.platform == "win32":
-            assert (found == 0x4000) is polite
+            assert found == (0x4000 if polite else usual)
         else:
             assert found == (max(10, usual) if polite else usual)
         if sys.platform == "linux" and os.uname().machine == "x86_64":
@@ -234,8 +238,21 @@ def test_heavy_helpers_let_others_go_first(polite: bool) -> None:
         process.close()
 
 
+@pytest.mark.parametrize(
+    ("load", "why", "percent"),
+    [(0.2, "", 20), (0.9, "processor", 90), (4.0, "processor", 100), (None, "", None)],
+)
+def test_the_load_of_the_last_minute_counts_where_there_are_no_counters(
+    computer: Computer, monkeypatch: pytest.MonkeyPatch, load: float | None, why: str, percent: int | None
+) -> None:
+    monkeypatch.setattr(computer, "processor", lambda: None)
+    monkeypatch.setattr(computer, "load", lambda: load)
+    look = govern(computer).look()
+    assert (look.why, look.processor) == (why, percent if percent is None else pytest.approx(percent))
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows sets this for the whole group")
 def test_what_a_helper_starts_is_as_polite_as_the_helper() -> None:
-    code = "import os,time; time.sleep(.3); print(os.popen('nice').read())"
+    code = "import subprocess,sys,time; time.sleep(.3); subprocess.run([sys.executable, '-c', 'import os; print(os.nice(0))'])"
     result = run(Path(sys.executable), ["-c", code], timeout=30, polite=True, environment={"PATH": os.defpath})  # fmt: skip
     assert int(result.output) >= 10

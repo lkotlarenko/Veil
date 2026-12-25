@@ -60,6 +60,9 @@ class Senses(Protocol):
     def processor(self) -> tuple[int, int] | None:
         """Return the time that programs of normal priority have used, and all time. Both only ever grow."""
 
+    def load(self) -> float | None:
+        """Return the load of the last minute as a part of all processors, for systems without such counters."""
+
     def graphics(self) -> int | None: ...
 
     def memory(self) -> int | None: ...
@@ -92,6 +95,9 @@ class SystemSenses:
             used = user + system + sum(more)
             return used, used + nice + idle + waiting
         return None
+
+    def load(self) -> float | None:
+        return quick_load() if sys.platform == "darwin" else None
 
     def graphics(self) -> int | None:
         if sys.platform != "linux":
@@ -207,7 +213,7 @@ class Governor:
             return None  # This would be the work of Veil itself.
         before = self._senses.processor()
         if before is None:
-            load = quick_load() if sys.platform == "darwin" else None
+            load = self._senses.load()
             return None if load is None else min(100.0, load * 100)
         self._pause(GLANCE)
         after = self._senses.processor()

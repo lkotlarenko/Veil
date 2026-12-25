@@ -147,6 +147,9 @@ class CalmSenses(SystemSenses):
     def processor(self) -> None:
         return None
 
+    def load(self) -> None:
+        return None
+
     def graphics(self) -> None:
         return None
 
