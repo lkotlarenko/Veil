@@ -1264,10 +1264,10 @@ Measured on the same Linux computer with Python 3.14, as the median of 24 altern
 
 | | 1.1.0 | 1.2.0 | 1.3.0 | 1.4.0 | 1.5.0 | 1.6.0 | 1.7.0 | Icon, measured with 0.16.0 |
 |---|---|---|---|---|---|---|---|---|
-| Start until the first answer | 251 ms | 266 ms | as 1.2.0 | a sixth more, see below | a tenth more, see below | a little more, see below | a fifth less, see below | 36 ms more, one start |
+| Start until the first answer | 251 ms | 266 ms | as 1.2.0 | a sixth more, see below | a tenth more, see below | a little more, see below | a third less, see below | 36 ms more, one start |
 | Idle CPU time | 0 ms | 0 ms | 0 ms | 0 ms | 0 ms | 0 ms | 0 ms | 0 ms |
 | Idle wake-ups | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| Idle memory (RSS) | 48.2 MB | 49.9 MB | 50.0 MB | 53.4 MB | 55.1 MB | 55.9 MB | 44.4 MB | 27 MB more, 16 MB without shared parts |
+| Idle memory (RSS) | 48.2 MB | 49.9 MB | 50.0 MB | 53.4 MB | 55.1 MB | 55.9 MB | 44.6 MB | 27 MB more, 16 MB without shared parts |
 
 The numbers of a Gallery with 50,000 files are in the part about the Gallery. They were measured again with 1.0.0, and nothing got slower.
 1.3.0 was started in turns with 1.2.0 on a busy computer: 391 and 395 ms, so there is no difference.
@@ -1276,7 +1276,19 @@ The numbers of a Gallery with 50,000 files are in the part about the Gallery. Th
 1.6.0 was started in turns with 1.5.0: 677 and 653 ms, for the household. Everybody who is logged in adds about 3 MB. With three people
 logged in, Veil also rests with 0 ms and 0 wake-ups.
 It also rests with 0 ms and 0 wake-ups while notifications are on and no reminder is waiting. The same goes for tools at rest.
-@@NEW@@
+1.7.0 was measured right after 1.6.0 on a quiet computer, with files that Python had prepared:
+
+| | 1.6.0 | 1.7.0 |
+|---|---|---|
+| Start until the first answer, median of 11 | 349 ms | 237 ms |
+| Memory (RSS) after the start | 55.6 MB | 44.6 MB |
+| Of that, only for Veil | 40.2 MB | 29.7 MB |
+| After 10 tools were open | 61.9 MB | 58.9 MB |
+| After they went to rest | They never do | 57.5 MB |
+| JavaScript of the homepage | 85 files, 647 KB | 30 files, 196 KB |
+| Homepage ready in the browser | 684 ms | 302 ms |
+| Idle for 60 seconds, before and after use | 0 ms, 0 wake-ups | 0 ms, 0 wake-ups |
+
 The starts of 1.4.0 to 1.6.0 were measured without files that Python had prepared, so they are slower than what people see. The differences are right.
 All numbers are without automatic backups. With them, a timer wakes Veil a few times a day, see the part about backups.
 

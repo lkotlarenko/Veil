@@ -12,7 +12,7 @@
 - **A photo as the picture of a medicine:** send it from the Gallery, Drop or Notes to Meds.
 
 ### Better
-- **Tools load when you need them.** Veil starts with much less, and so do the pages in your browser. The first opening of a tool loads its part.
+- **Tools load when you need them.** Veil starts a third faster and needs about 11 MB less memory after the start. The homepage loads less than a third of the code. The first opening of a tool loads its part.
 - **Tools hibernate.** What nobody used for a while closes, and so do the data of people who are not there. Reminders and automatic tasks still come in time. Veil learns how you use a tool, and waits longer if you often come back.
 - **Room for games and recordings.** While other programs need the computer, what Veil does by itself waits, such as looking for new files. Tasks that you start run one after the other with fewer processor cores, and messages do not pop up on the screen of the computer. The list of tasks says so, and **Start now** does not wait.
 - The search only wakes tools that have something to find.
