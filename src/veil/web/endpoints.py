@@ -11,6 +11,7 @@ from veil.web import (
     appearance,
     backup,
     community,
+    computer,
     household,
     notifications,
     services,
@@ -37,6 +38,7 @@ def core_endpoints() -> list[Endpoint]:
         *notifications.ENDPOINTS,
         *community.ENDPOINTS,
         *studio.ENDPOINTS,
+        *computer.ENDPOINTS,
     ]
 
 

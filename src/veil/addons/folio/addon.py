@@ -73,6 +73,14 @@ class FolioAddon(AboutFolio, Addon):
             if self._desk is not None:
                 self._desk.close()
 
+    def carry_over(self) -> Any:
+        return self._desk and (self.context.settings.get("folders"), self._desk.scanned)
+
+    def carry_on(self, kept: Any) -> None:
+        folders, scanned = kept
+        if folders == self.context.settings.get("folders"):
+            self.desk.scanned = scanned
+
     def _setting_changed(self, name: str) -> None:
         if name == "folders":
             self.desk.folders_changed()

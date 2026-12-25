@@ -273,6 +273,14 @@ class Changes:
                 self._undo.popitem(last=False)
         return job_id
 
+    def remembered(self) -> OrderedDict[str, list[Moved]]:
+        with self._lock:
+            return self._undo.copy()
+
+    def remember_again(self, undo: OrderedDict[str, list[Moved]]) -> None:
+        with self._lock:
+            self._undo = undo
+
     def take_back(self, job_id: str) -> list[Moved]:
         """Return what one task moved. Only the first who asks gets it."""
         with self._lock:

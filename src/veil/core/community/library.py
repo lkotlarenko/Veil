@@ -74,10 +74,13 @@ class Community:
 
     def _installed(self) -> list[Installed]:
         """Return all addons in the database. A row that cannot be read is no reason to fail."""
+        found: list[Installed] = []
+        rows = self._database.read("SELECT * FROM community_addons ORDER BY installed")
+        if not rows:
+            return found
         from veil.core.community.packages import Package
 
-        found = []
-        for row in self._database.read("SELECT * FROM community_addons ORDER BY installed"):
+        for row in rows:
             try:
                 files = {
                     name: (int(size), str(digest))

@@ -246,6 +246,7 @@ class Application:
         self.lanes = Lanes(governor=self.governor)
         # Lets everything rest that nobody uses. It waits until ``start``.
         self.lifecycle = Lifecycle(lambda: PATIENCE[self.settings.get("rest")])
+        self.started = time.monotonic()
         self.has_icon = False  # Whether a program with an icon next to the clock started Veil.
         # Whoever wants to know when the network, an update or the start at login changes.
         self.listeners: list[Callable[[], None]] = []
@@ -513,6 +514,13 @@ class Application:
     def look_for_updates(self, enabled: bool) -> None:
         self.settings.set("look_for_updates", enabled)
         self.updates.look_regularly(enabled)
+
+    def change_rest(self, values: Mapping[str, Any]) -> None:
+        """Change when parts of Veil rest, and when Veil steps back."""
+        for name, value in values.items():
+            self.settings.set_from_page(name, value)
+        self.governor.forget()
+        self.lifecycle.look()
 
     def start(self) -> None:
         self.binaries.clean_up()

@@ -151,6 +151,16 @@ class GalleryAddon(AboutGallery, Addon):
         self.motion.close()
         self.previews.close()
 
+    def carry_over(self) -> Any:
+        folders = self.context.settings.get("folders")
+        return self._version, folders, self._scanned, self.changes.remembered()
+
+    def carry_on(self, kept: Any) -> None:
+        self._version, folders, scanned, undo = kept
+        self.changes.remember_again(undo)
+        if folders == self.context.settings.get("folders"):
+            self._scanned = scanned
+
     # --- Files for other addons ---
 
     def find_files(self, search: str, kinds: Sequence[str], start: int, limit: int) -> FilePage:

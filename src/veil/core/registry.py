@@ -329,6 +329,17 @@ class AddonRegistry:
     def awake(self) -> list[Stand]:
         return [stand for stand in self.stands.values() if stand.present is not None]
 
+    def rests(self, usual: float) -> list[dict[str, Any]]:
+        """Describe for the owner which addons are awake, and when they may rest."""
+        now, found = self._clock(), []
+        for stand in self.stands.values():
+            at = stand.rest_time(usual)
+            found.append({
+                "id": stand.id, "name": stand.name, "icon": stand.icon, "state": stand.state, "pinned": stand.pinned, "wakes": stand.wakes,
+                "patience": round(stand.rhythm.patience(usual)) if usual else 0, "rests_in": None if at is None else max(0, round(at - now)),
+            })  # fmt: skip
+        return found
+
     def work(self, usual: float, *, everything: bool = False) -> int:
         """Wake whoever has to do something now, and let those rest that nobody uses any more. Return how many do that."""
         rested, now = 0, self._clock()

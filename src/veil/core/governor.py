@@ -158,7 +158,8 @@ class Governor:
         self._last: tuple[float, Load] | None = None
         self._waiting: dict[Hashable, tuple[Callable[[], None], Callable[[], None]]] = {}
         self._thread: threading.Thread | None = None
-        self._ended = threading.Event()
+        self._ended = False
+        self._again = threading.Event()
         # Whether waiting work has to wait longer, because the last look has shown no time for it.
         self.holds = False
         # How many jobs of Veil run at the moment.
@@ -216,6 +217,7 @@ class Governor:
         """The settings have changed, so the last look says nothing any more."""
         with self._looking:
             self._last = None
+        self._again.set()
 
     @property
     def last(self) -> Load | None:
@@ -247,7 +249,7 @@ class Governor:
     def when_calm(self, key: Hashable, tell: Callable[[], None], wait: Callable[[], None]) -> None:
         """Call ``tell`` from another thread as soon as the computer has time, and ``wait`` if it has none at first."""
         with self._lock:
-            if self._ended.is_set():
+            if self._ended:
                 return
             self._waiting[key] = tell, wait
             if self._thread is None:
@@ -262,7 +264,7 @@ class Governor:
         while True:
             calm = not self.look().busy
             with self._lock:
-                if not self._waiting or self._ended.is_set():
+                if not self._waiting or self._ended:
                     self._thread, self.holds = None, False
                     return
                 if calm:
@@ -277,11 +279,13 @@ class Governor:
                 except Exception:
                     log.exception("Waiting work could not start")
             if not calm:
-                self._ended.wait(AGAIN)
+                self._again.wait(AGAIN)
+                self._again.clear()
 
     def close(self) -> None:
         with self._lock:
             self._waiting.clear()
-        self._ended.set()
+            self._ended = True
+        self._again.set()
         if (thread := self._thread) is not None:
             thread.join(2.0)

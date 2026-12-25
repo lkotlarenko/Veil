@@ -229,8 +229,8 @@ class Space:
     def next_time(self, usual: float) -> float | None:
         return self.addons.next_time(usual)
 
-    def work(self, usual: float) -> int:
-        return self.addons.work(usual)
+    def work(self, usual: float, *, everything: bool = False) -> int:
+        return self.addons.work(usual, everything=everything)
 
     def relax(self) -> None:
         self.database.relax()

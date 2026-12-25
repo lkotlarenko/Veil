@@ -106,6 +106,15 @@ class SpeechDesk:
         stat = file.path.stat()
         return str(file.path), stat.st_mtime_ns, stat.st_size
 
+    def everything_said(self) -> OrderedDict[Key, Transcript]:
+        """What was written down so far. Listening again would take minutes."""
+        with self._lock:
+            return self._said.copy()
+
+    def say_again(self, said: OrderedDict[Key, Transcript]) -> None:
+        with self._lock:
+            self._said = said
+
     def said(self, file: InputFile) -> Transcript | None:
         with self._lock:
             return self._said.get(self._key(file))

@@ -49,7 +49,7 @@ class Desk:
         self.backup = Backup(context, self.library, self.folders.folders, self.repositories)
         self._lock = threading.Lock()
         self._scan = ""  # The id of the last search for files.
-        self._scanned = -RESCAN_AFTER
+        self.scanned = -RESCAN_AFTER
         self.store.tidy()
         self.extensions.tidy()
 
@@ -83,7 +83,7 @@ class Desk:
     # --- Looking for files ---
 
     def folders_changed(self) -> None:
-        self._scanned = -RESCAN_AFTER
+        self.scanned = -RESCAN_AFTER
         self.folders.forget_except(self._context.settings.get("folders"))
         self._context.tell_pages()
 
@@ -103,7 +103,7 @@ class Desk:
 
     def scan_if_old(self) -> dict[str, Any] | None:
         """Look for new files if the last search was a while ago. Nothing ever does this by itself."""
-        if not self._context.settings.get("folders") or time.monotonic() - self._scanned <= RESCAN_AFTER:
+        if not self._context.settings.get("folders") or time.monotonic() - self.scanned <= RESCAN_AFTER:
             return None
         try:
             return self.start_scan(background=True)
@@ -116,7 +116,7 @@ class Desk:
             job.check, lambda seen: job.progress(done=seen, current=f"{seen:,} chapters")
         )
         if self._context.settings.get("folders") == before:
-            self._scanned = time.monotonic()
+            self.scanned = time.monotonic()
         else:  # The user chose other folders in the meantime.
             self.folders.forget_except(self._context.settings.get("folders"))
         if result["changed"]:

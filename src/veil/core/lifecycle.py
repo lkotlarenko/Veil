@@ -21,6 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
+from veil.core.condition import own_memory
 from veil.core.sleeper import Sleeper, make_sleeper
 
 log = logging.getLogger("veil")
@@ -77,8 +78,8 @@ class Group(Protocol):
     def next_time(self, usual: float) -> float | None:
         """When something may rest or has to wake up. It has to be quick."""
 
-    def work(self, usual: float) -> int:
-        """Do what is due. Return how many things went to rest."""
+    def work(self, usual: float, *, everything: bool = False) -> int:
+        """Do what is due. Return how many things went to rest. With ``everything``, whatever nobody uses at the moment is due."""
 
     def relax(self) -> None:
         """Let go of memory that is only kept to be quicker next time."""
@@ -114,6 +115,8 @@ class Lifecycle:
         self._planned: float | None = None
         self._again = False
         self._started = self._closed = False
+        # The memory of Veil before and after something went to rest for the last time, in bytes.
+        self.freed: tuple[int, int] | None = None
 
     @property
     def usual(self) -> float:
@@ -187,19 +190,28 @@ class Lifecycle:
             sleeper.close()
 
     def _work(self) -> float | None:
-        usual, rested = self.usual, 0
+        self.rest()
+        if self._closed:
+            return None
+        at = self._next()
+        # Whatever is still due could not be done just now, so there is no hurry.
+        return at if at is None or at > self._clock() else self._clock() + PAUSE
+
+    def rest(self, *, everything: bool = False) -> int:
+        """Do what is due. With ``everything``, all that nobody uses right now goes to rest at once. Return how much did."""
+        usual, before, rested = self.usual, own_memory(), 0
         for group in self._groups:
             if self._closed:
-                return None
+                return rested
             try:
-                rested += group.work(usual)
+                rested += group.work(usual, everything=everything)
             except Exception:
                 log.exception("Something could not go to rest or wake up")
         if rested:
             self.relax()
-        at = self._next()
-        # Whatever is still due could not be done just now, so there is no hurry.
-        return at if at is None or at > self._clock() else self._clock() + PAUSE
+            if before is not None and (after := own_memory()) is not None:
+                self.freed = before, after
+        return rested
 
     def relax(self) -> None:
         """Give memory back to the computer, after something let go of it."""

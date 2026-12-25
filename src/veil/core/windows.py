@@ -245,6 +245,26 @@ if sys.platform == "win32":
         every = system.value + user.value
         return every - idle.value, every
 
+    class _Counters(ctypes.Structure):
+        _fields_ = (
+            ("Size", wintypes.DWORD),
+            ("Faults", wintypes.DWORD),
+            ("PeakWorkingSet", ctypes.c_size_t),
+            ("WorkingSet", ctypes.c_size_t),
+            ("Others", ctypes.c_size_t * 6),
+        )
+
+    _kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    _kernel32.K32GetProcessMemoryInfo.argtypes = (wintypes.HANDLE, ctypes.POINTER(_Counters), wintypes.DWORD)
+
+    def own_memory() -> int | None:
+        """Return the memory that this process holds."""
+        counters = _Counters(Size=ctypes.sizeof(_Counters))
+        done = _kernel32.K32GetProcessMemoryInfo(
+            _kernel32.GetCurrentProcess(), ctypes.byref(counters), ctypes.sizeof(counters)
+        )
+        return int(counters.WorkingSet) if done else None
+
     _SCREEN_IN_USE = {3, 4}  # A game that has the whole screen, and a presentation.
 
     def is_full_screen() -> bool:

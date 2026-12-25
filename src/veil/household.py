@@ -24,7 +24,7 @@ from veil.core.household.common import Commons, Seat
 from veil.core.household.copies import Copies
 from veil.core.household.keys import forget_key
 from veil.core.household.people import OWNER, People, Profile
-from veil.core.lifecycle import RETRY, Rhythm
+from veil.core.lifecycle import COLD, RESTING, RETRY, WARM, Rhythm
 from veil.core.notifications.host import NoNotes
 from veil.core.services.registry import Services
 from veil.core.settings import Settings
@@ -264,11 +264,42 @@ class Household:
                 except Problem:  # The owner sees the reason in the settings.
                     self._resting[profile_id] = now + RETRY
         for space in self._members:
+            if everything:
+                space.addons.work(usual, everything=True)
             at = self._rest_time(space, usual)
             if everything or (at is not None and at <= now):
                 rested += self._rest(space)
         self.commons.work(now)
         return rested + self.commons.rest(self._is_awake)
+
+    def rests(self) -> list[dict[str, Any]]:
+        """Which spaces of members are open. What somebody does in there is nobody else's business."""
+        found = []
+        for profile in self.people.all():
+            if profile.is_owner:
+                continue
+            space, state = self._spaces.get(profile.id), COLD
+            if space is not None:
+                state = WARM
+            elif profile.id in self._rested:
+                state = RESTING
+            at = self._rest_time(space, self._app.lifecycle.usual) if space else None
+            found.append(
+                {
+                    **profile.public(),
+                    "state": state,
+                    "rests_in": None if at is None else max(0, round(at - time.time())),
+                }
+            )
+        return found
+
+    def rest(self, profile_id: str) -> bool:
+        """Close the space of a member now, if nobody uses it."""
+        space = self._spaces.get(profile_id)
+        if space is None or space is self._own:
+            return False
+        space.addons.work(self._app.lifecycle.usual, everything=True)
+        return self._rest(space)
 
     def _is_awake(self, addon_id: str) -> bool:
         """Whether an addon is loaded for anybody."""

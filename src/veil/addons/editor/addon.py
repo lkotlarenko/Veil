@@ -74,6 +74,12 @@ class EditorAddon(AboutEditor, Addon):
         self.engine.close()
         self.motion.close()
 
+    def carry_over(self) -> Any:
+        return self.speech.everything_said()
+
+    def carry_on(self, kept: Any) -> None:
+        self.speech.say_again(kept)
+
     def _file(self, call: Call) -> InputFile:
         return self.context.inputs.open_all([call.text("file", 200)], KINDS)[0]
 
