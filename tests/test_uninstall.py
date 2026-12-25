@@ -24,7 +24,8 @@ def folders(tmp_path: Path) -> Folders:
     for name in ("veil.db", "auth.json", "vault.key", "holiday.jpg"):
         (made.data / name).write_text("x")
     (made.data / "programs").mkdir()
-    for folder in (made.files / "folio" / "books", made.files / "folio" / "extensions", made.cache / "folio"):
+    for folder in (made.files / "folio" / "books", made.files / "folio" / "extensions", made.cache / "folio",
+                   made.household / "profiles" / "a", made.household / "shared" / "drop"):  # fmt: skip
         folder.mkdir(parents=True)
         (folder / "one").write_text("x")
     return made
@@ -42,10 +43,11 @@ def test_a_file_in_use_does_not_stop_the_removal(folders: Folders, monkeypatch: 
     monkeypatch.setattr(Path, "unlink", unlink)
     uninstall.remove_data(folders)
     assert sorted(path.name for path in folders.data.iterdir()) == ["holiday.jpg", "veil.db"]
-    assert not folders.files.exists() and not folders.cache.exists()
+    assert not folders.files.exists() and not folders.household.exists() and not folders.cache.exists()
 
 
 def test_settings_stay_if_somebody_keeps_them(folders: Folders) -> None:
     uninstall.remove_program_files(folders)
     assert (folders.data / "veil.db").exists() and not (folders.data / "programs").exists()
     assert (folders.files / "folio" / "books" / "one").exists()
+    assert (folders.household / "profiles" / "a" / "one").exists()

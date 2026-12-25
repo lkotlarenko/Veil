@@ -20,7 +20,9 @@ from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.household import people
 from veil.core.household.host import NAME, STEPS
+from veil.core.household.keys import forget_all_keys
 from veil.core.jobs import Job, JobEngine, JobHandler, Lanes
+from veil.security.secrets import FileKeeper
 from veil.space import steps
 
 
@@ -377,3 +379,19 @@ def test_unknown_profiles_are_not_there(veil: Application) -> None:
     with pytest.raises(Problem) as caught:
         veil.household.enter("nobody")
     assert caught.value.status == 404
+
+
+def test_uninstalling_forgets_the_keys_of_everybody(browser: Browser, anna: Person, ben: Person) -> None:
+    app, forgotten = anna.app, []
+
+    class Store(FileKeeper):
+        def forget(self, vault: str) -> None:
+            forgotten.append(vault)
+
+    app.secrets.set("one", "of the owner")
+    anna.space.secrets.set("one", "of a member")
+    vaults = [space.database.read("SELECT id FROM vault")[0]["id"] for space in (app.own, anna.space)]
+    (app.folders.household / "profiles" / "damaged").mkdir()
+    (app.folders.household / "profiles" / "damaged" / "veil.db").write_bytes(b"no database" * 500)
+    forget_all_keys(app.folders, lambda folder: [Store(folder)])
+    assert sorted(forgotten) == sorted(vaults)

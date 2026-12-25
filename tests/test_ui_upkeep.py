@@ -145,3 +145,14 @@ def test_an_update_works_with_a_gamepad_alone(
     pad.press("A")
     expect(page.get_by_text(f"Veil {NEW} is ready.")).to_be_visible()
     expect(page.get_by_role("button", name="Restart now")).to_be_focused()
+
+
+def test_removing_veil_says_that_it_is_about_everybody(open_page: OpenPage, filled: Application, installed: Versions) -> None:  # fmt: skip
+    page = open_page("#/settings/uninstall")
+    dialog = page.get_by_role("dialog", name="Uninstall Veil")
+    dialog.get_by_role("button", name="Remove everything").wait_for()
+    assert dialog.get_by_text("everybody in your household").count() == 0
+    filled.household.create("Anna", "blue")
+    page.reload()
+    dialog.get_by_text("everybody in your household").wait_for()
+    assert page.evaluate(CHECK_DESIGN) == []

@@ -30,6 +30,7 @@ from veil.core.browser import open_page
 from veil.core.database import DatabaseError
 from veil.core.errors import Problem
 from veil.core.folders import Folders
+from veil.core.household.keys import forget_all_keys
 from veil.core.process import become
 from veil.core.start_options import DEFAULT_PORT, StartOptions
 from veil.core.startup import BackgroundService, for_this_system, own_command
@@ -43,6 +44,7 @@ from veil.security.auth import OwnerPassword, check_new_password
 from veil.security.files import write_private
 from veil.security.redact import configure_logging
 from veil.security.requests import is_loopback
+from veil.security.secrets import system_keepers
 
 if TYPE_CHECKING:
     from veil.app import Application
@@ -328,6 +330,7 @@ def remove(everything: bool, folders: Folders, versions: Versions | None) -> Non
         except Problem as exc:
             problem = str(exc)
     if everything:
+        forget_all_keys(folders, system_keepers)
         uninstall.remove_data(folders)
     else:
         uninstall.remove_program_files(folders)

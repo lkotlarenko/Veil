@@ -17,13 +17,12 @@ from veil.core.database import Database, DatabaseError
 from veil.core.errors import Problem
 from veil.core.household.common import Commons, Seat
 from veil.core.household.copies import Copies
+from veil.core.household.keys import forget_key
 from veil.core.household.people import OWNER, People, Profile
 from veil.core.notifications.host import NoNotes
 from veil.core.services.registry import Services
 from veil.core.settings import Settings
-from veil.security.files import private_folder
 from veil.security.paths import FolderRights, Grant
-from veil.security.secrets import SecretStore
 from veil.security.service_client import ServiceClient
 from veil.space import Space
 
@@ -301,7 +300,7 @@ class Household:
             self._people.switch(profile_id, False)
             self._close(profile_id)
             folders = self._app.folders.of_member(profile_id)
-            self._destroy_key(folders.data)
+            forget_key(folders.data, self._app.keepers)
             for folder in (folders.cache, folders.data):
                 shutil.rmtree(folder, ignore_errors=True)
                 if folder.exists():
@@ -311,17 +310,3 @@ class Household:
             self.copies.forget(profile_id, self._own.swap.new, self._own.swap.old)
             self._people.delete(profile_id)
             self._trouble.pop(profile_id, None)
-
-    def _destroy_key(self, data: Path) -> None:
-        if not (data / "veil.db").is_file():
-            return
-        try:
-            database = Database(data / "veil.db")
-        except (DatabaseError, OSError):
-            return  # Without its database, a key opens nothing.
-        try:
-            SecretStore(database, self._app.keepers(private_folder(data))).destroy_key()
-        except Exception as exc:
-            log.debug("A key could not be deleted: %s", type(exc).__name__)
-        finally:
-            database.close()
