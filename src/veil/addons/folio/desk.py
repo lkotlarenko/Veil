@@ -50,6 +50,7 @@ class Desk:
         self._lock = threading.Lock()
         self._scan = ""  # The id of the last search for files.
         self.scanned = -RESCAN_AFTER
+        self._awaited = False  # Somebody has just chosen folders, and wants to see what is in them.
         self.store.tidy()
         self.extensions.tidy()
 
@@ -84,6 +85,7 @@ class Desk:
 
     def folders_changed(self) -> None:
         self.scanned = -RESCAN_AFTER
+        self._awaited = True
         self.folders.forget_except(self._context.settings.get("folders"))
         self._context.tell_pages()
 
@@ -106,7 +108,7 @@ class Desk:
         if not self._context.settings.get("folders") or time.monotonic() - self.scanned <= RESCAN_AFTER:
             return None
         try:
-            return self.start_scan(background=True)
+            return self.start_scan(background=not self._awaited)
         except Problem:
             return None  # What is already known can still be shown.
 
@@ -117,6 +119,7 @@ class Desk:
         )
         if self._context.settings.get("folders") == before:
             self.scanned = time.monotonic()
+            self._awaited = False
         else:  # The user chose other folders in the meantime.
             self.folders.forget_except(self._context.settings.get("folders"))
         if result["changed"]:

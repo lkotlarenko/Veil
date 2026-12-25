@@ -16,14 +16,14 @@ from typing import Any
 import pytest
 
 from tests.files import picture
-from tests.helpers import PASSWORD, Browser, FakeWeb, wait_for
+from tests.helpers import PASSWORD, Browser, FakeWeb, finish, wait_for
 from tests.household import Person, invite
 from veil.addons.calendar.addon import CalendarAddon
 from veil.app import ADDONS, Application
 from veil.core.contract import Addon
 from veil.core.errors import Problem
 from veil.core.folders import Folders
-from veil.core.jobs import JobHandler
+from veil.core.jobs import SUCCEEDED, JobHandler
 from veil.core.lifecycle import COLD, RESTING, WARM, Lifecycle
 from veil.core.sleeper import make_sleeper
 from veil.core.stands import Stand
@@ -427,3 +427,24 @@ def test_every_addon_says_what_it_can_be_asked_for(veil: Application) -> None:
         addon = described.load()
         assert described.can_search == (addon.find_items is not Addon.find_items), described.id
         assert described.tells_figures == (addon.figures is not Addon.figures), described.id
+
+
+@pytest.mark.parametrize("name", ["gallery", "folio"])
+def test_new_folders_are_looked_through_at_once_even_on_a_busy_computer(
+    veil: Application, tmp_path: Path, name: str
+) -> None:
+    folder = tmp_path / "pictures"
+    folder.mkdir()
+    veil.governor._senses.full_screen = lambda: True  # type: ignore[method-assign]
+    addon: Any = veil.addons.addons[name]
+    look = addon._scan_if_old if name == "gallery" else addon.desk.scan_if_old
+    addon.context.settings.set("folders", [str(folder)])
+    assert finish(veil.jobs, look()["id"]).state == SUCCEEDED
+    # The next search is one that nobody waits for.
+    if name == "gallery":
+        addon._forget_scan()
+    else:
+        addon.desk.scanned -= 1_000_000
+    waiting = look()["id"]
+    wait_for(lambda: veil.governor.holds)
+    assert veil.jobs.get(waiting).snapshot()["patient"] is True  # type: ignore[union-attr]

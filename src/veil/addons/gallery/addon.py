@@ -110,6 +110,7 @@ class GalleryAddon(AboutGallery, Addon):
         self._scan_lock = threading.Lock()
         self._scan = ""  # The id of the last search for files.
         self._scanned = -RESCAN_AFTER
+        self._awaited = False  # Somebody has just chosen folders, and wants to see what is in them.
         context.settings.on_change.append(self._folders_changed)
 
     def figures(self) -> Figures | None:
@@ -207,6 +208,7 @@ class GalleryAddon(AboutGallery, Addon):
 
     def _folders_changed(self, name: str) -> None:
         self._forget_scan()
+        self._awaited = True
         self.index.forget_except(self.context.settings.get("folders"))
         self._list_changed()
 
@@ -227,7 +229,7 @@ class GalleryAddon(AboutGallery, Addon):
         if not self.context.settings.get("folders") or time.monotonic() - self._scanned <= RESCAN_AFTER:
             return None
         try:
-            return self.start_scan(background=True)
+            return self.start_scan(background=not self._awaited)
         except Problem:
             return None  # The files that are already known can still be shown.
 
@@ -242,6 +244,7 @@ class GalleryAddon(AboutGallery, Addon):
         result = self.index.scan(job.check, lambda seen: job.progress(done=seen, current=f"{seen:,} files"))
         if self.context.settings.get("folders") == before:
             self._scanned = time.monotonic()
+            self._awaited = False
         else:  # The user chose other folders in the meantime.
             self.index.forget_except(self.context.settings.get("folders"))
         if result["changed"] or result["folders"]:
