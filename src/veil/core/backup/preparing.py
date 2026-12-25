@@ -105,8 +105,8 @@ class Preparer:
                 target = places[person] / folders[entry.files] / entry.path
                 private_folder(target.parent)
                 found.unpack(entry.name, target, check)
-        about = {**about, "brought": sorted(brought), "secrets": sealed, "profiles": people}
-        self._swap.ready(groups, about, moved)
+        about |= {"brought": sorted(brought), "secrets": sealed}
+        self._swap.ready(groups, {**about, "profiles": people}, moved)
         return about
 
     def _media(self, found: Archive, person: str) -> list[archive.Media]:

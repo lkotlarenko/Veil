@@ -178,6 +178,9 @@ class Guard:
             if exc.retry_after:
                 response.headers["retry-after"] = str(max(1, round(exc.retry_after + 0.5)))
             return response
+        if exchange.space is not None and exchange.space.closed:
+            # Somebody was switched off, or put a backup in place, while this was still going on.
+            return json_response({"ok": False, "error": _CLOSED}, 503)
         if not isinstance(exc, ClientDisconnect):
             log.error("%s %s failed", exchange.method, exchange.path, exc_info=exc)
         return json_response({"ok": False, "error": _UNEXPECTED}, 500)
@@ -233,18 +236,22 @@ class Guard:
 
     async def _enter(self, exchange: Exchange) -> _Table:
         """Find the space that belongs to the session. Nothing else in a request has a say in this."""
-        session = exchange.session_or_none
         household = self._app.household
-        if session is None:
-            return self._tables[household.owner.profile.id]  # Only its public addresses are open.
-        space = household.find(session.profile)
-        if space is None:  # It is opened at the start of Veil, or was closed for a moment.
-            space = await anyio.to_thread.run_sync(household.enter, session.profile, limiter=self._threads)
-        exchange.space = space
-        table = self._tables.get(session.profile)
-        if table is None:
-            raise Problem("Please log in.", status=401, code="login_required")
-        return table
+        if session := exchange.session_or_none:
+            try:
+                space = household.find(session.profile)
+                if space is None:  # It was closed for a moment.
+                    space = await anyio.to_thread.run_sync(
+                        household.enter, session.profile, limiter=self._threads
+                    )
+            except Problem:  # The page for logging in still has to work.
+                exchange.session_or_none = None
+            else:
+                if table := self._tables.get(session.profile):
+                    exchange.space = space
+                    return table
+                exchange.session_or_none = None
+        return self._tables[household.owner.profile.id]  # Only its public addresses are open.
 
     def _pages(self) -> dict[str, Path]:
         """The files of the pages. They are parts of the program and the same for everybody."""
@@ -371,6 +378,7 @@ def _content_type(headers: Headers) -> str:
     return headers.get("content-type", "").split(";", 1)[0].strip().lower()
 
 
+_CLOSED = "Veil has just opened your data again. Please try once more."
 _UNEXPECTED = "Something went wrong in Veil. Please try again."
 
 

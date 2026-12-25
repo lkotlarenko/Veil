@@ -91,6 +91,7 @@ class Space:
         self.folders = folders.create()
         self.rights = rights
         self.event_streams = 0
+        self.closed = False
         self._classes = addons
         self.steps = steps(addons)
         # A backup changes places with the present data before anything is opened.
@@ -183,6 +184,7 @@ class Space:
         self.notifications.start()
 
     def close(self) -> None:
+        self.closed = True
         self.events.close()
         self.backups.close()
         self.jobs.close()

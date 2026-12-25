@@ -22,8 +22,19 @@ def _switch(exchange: Exchange) -> bool:
 # --- Other programs, such as FFmpeg ---
 
 
+ASK = "Only the owner of this Veil can set up helper programs. Ask them for it."
+_FOR_MEMBERS: dict[str, Any] = {
+    "offered": False, "unavailable": ASK, "job": "", "version": "", "outdated": False, "can_look": False,
+    "previous": "", "from": [],
+}  # fmt: skip
+
+
 def get_programs(exchange: Exchange) -> dict[str, Any]:
-    return {"programs": exchange.app.addons.programs()}
+    programs = exchange.app.addons.programs()
+    if not exchange.app.is_owner:
+        # Members learn what an addon needs, and nothing about this computer.
+        programs = [{**program, **_FOR_MEMBERS} for program in programs]
+    return {"programs": programs}
 
 
 def post_install_programs(exchange: Exchange) -> dict[str, Any]:

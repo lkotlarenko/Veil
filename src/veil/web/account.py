@@ -29,9 +29,10 @@ def get_session(exchange: Exchange) -> dict[str, Any]:
         "can_reset": not setup and app.opens_browser and is_loopback(exchange.address),
         "csrf": session.csrf if session else "",
         "profile": exchange.app.profile.public() if session else None,
+        "household": len(people) > 1,
         # As long as there is only the owner, nobody has to choose who they are.
         "profiles": [{**profile.public(), "waiting": not profile.is_owner and not profile.has_password} for profile in people]
-        if len(people) > 1 else [],
+        if len(people) > 1 and session is None else [],
     }  # fmt: skip
 
 
