@@ -10,6 +10,7 @@ from pathlib import Path
 
 import make_icons
 import pytest
+from PIL import Image
 
 from tests.helpers import Browser
 from veil import __version__
@@ -41,7 +42,10 @@ def test_the_description_has_everything_that_browsers_ask_for(browser: Browser) 
 def test_the_pictures_are_those_of_the_logo(name: str) -> None:
     size, margin = make_icons.WEB[name]
     drawn = logo.draw(size, margin=margin, full=margin > 0)
-    assert (STATIC / "icons" / f"{name}.png").read_bytes() == logo.png(size, drawn)
+    with Image.open(
+        STATIC / "icons" / f"{name}.png"
+    ) as picture:  # Every computer packs the same dots differently.
+        assert picture.size == (size, size) and picture.convert("RGBA").tobytes() == bytes(drawn)
     corner, middle = drawn[3], drawn[(size * (size // 2) + size // 2) * 4 + 3]
     assert middle == 255 and corner == (255 if margin else 0), "phones cut out their own shape"
 
