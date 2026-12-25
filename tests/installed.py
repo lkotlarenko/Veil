@@ -61,6 +61,8 @@ class Installed:
         environment = {**os.environ, "VEIL_KEY_STORE": "file"}
         for name in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV"):
             environment.pop(name, None)
+        # Some servers say in their settings that they have no desktop. This one has the usual folder.
+        environment["XDG_CONFIG_HOME"] = str(self._base / "config")
         options = ["--headless", "--port", str(PORT), "--data-dir", str(self.folders.data)]
         # Not the output of this program, or whoever reads that waits until Veil ends too.
         with (self._base / "output.txt").open("ab") as output:
