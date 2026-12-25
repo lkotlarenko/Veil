@@ -85,6 +85,7 @@ def test_somebody_makes_a_theme(open_page: OpenPage, filled: Application, size: 
     expect(page.get_by_label("Name", exact=True)).to_be_focused()
     expect(page.get_by_text("Everything is easy to read.")).to_be_visible()
     page.get_by_label("Name", exact=True).fill("Night train")
+    page.locator("summary", has_text="Fine-tune").click()
     for part, colour in (("Background", "#222233"), ("Cards", "#ffffff"), ("Text", "#333333")):
         page.locator("summary", has=page.locator("strong", has_text=part)).click()
         page.get_by_label(f"{part} as a number").fill(colour)
@@ -128,10 +129,75 @@ def test_somebody_makes_a_theme(open_page: OpenPage, filled: Application, size: 
     assert filled.themes.all() == []
 
 
+# Every base with many colours, tints and feelings. Nothing may be left to correct, and nothing hard to read.
+TRY_RECIPES = """async () => {
+  const { BASES, ACCENTS, fromRecipe, recipeOf } = await import('/kit/theme-recipe.js');
+  const { corrected, derive, isTheme, isDark } = await import('/kit/theme.js');
+  const colours = [...Object.values(ACCENTS), '#000000', '#ffffff', '#ffff00', '#00ff00', '#0000ff', '#ff00ff', '#777777'];
+  const bad = [];
+  for (const base of Object.keys(BASES)) for (const accent of colours) for (const tint of ['', ...colours]) for (const feel of ['soft', 'normal', 'strong']) {
+    const theme = fromRecipe({ base, accent, tint, corners: 100, feel }, 'x');
+    const { used, pairs, dark } = derive(theme);
+    const what = JSON.stringify([base, accent, tint, feel]);
+    if (!isTheme(theme) || corrected(theme, used).length) bad.push(`not settled ${what}`);
+    if (pairs.some(pair => pair.ratio < pair.needed - 0.01)) bad.push(`hard to read ${what}`);
+    if (dark !== (base === 'dark' || base === 'amoled')) bad.push(`wrong side ${what}`);
+    if (base === 'amoled' && theme.surface !== '#000000') bad.push(`not black ${what}`);
+    if (!tint && feel === 'normal' && recipeOf(theme).base !== base) bad.push(`not found again ${what}`);
+  }
+  return bad.slice(0, 5);
+}"""
+
+
+def test_the_easy_way_always_makes_a_readable_theme(open_page: OpenPage) -> None:
+    assert open_page().evaluate(TRY_RECIPES) == []
+
+
+@pytest.mark.parametrize("size", [{}, PHONE], ids=["desktop", "phone"])
+def test_the_easy_way_needs_two_clicks(
+    open_page: OpenPage, filled: Application, size: dict[str, Any]
+) -> None:
+    page = open_page("#/settings/general", color_scheme="light", **size)
+    page.get_by_role("button", name="Make your own theme").click()
+    editor = page.locator("section", has=page.get_by_role("heading", name="Your theme"))
+    page.get_by_label("Name", exact=True).fill("Evening")
+    expect(page.get_by_label("Accent as a number")).to_be_hidden()
+    editor.get_by_role("group", name="Start with").get_by_role("button", name="Black").click()
+    editor.get_by_role("group", name="Main colour", exact=True).get_by_role("button", name="Orange").click()
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    expect(page.get_by_text("Everything is easy to read.")).to_be_visible()
+    editor.get_by_role("group", name="A touch of colour").get_by_role("button", name="Blue").click()
+    editor.get_by_role("button", name="Very round").click()
+    # Everything in the sample can be tried, and none of it does anything.
+    sample = page.get_by_role("group", name="Try it out")
+    sample.get_by_role("button", name="Gallery").click()
+    expect(sample.get_by_role("button", name="Gallery")).to_have_attribute("aria-current", "page")
+    expect(sample.get_by_role("button", name="Home")).to_have_attribute("aria-current", "false")
+    sample.get_by_role("switch", name="A switch").click()
+    sample.get_by_role("button", name="Delete").click()
+    sample.get_by_label("A field").fill("Hello")
+    sample.get_by_label("A field").press("Enter")
+    expect(editor).to_be_visible()
+    assert filled.themes.all() == []
+    page.locator("summary", has_text="Fine-tune").click()
+    page.locator("summary", has=page.locator("strong", has_text="Text")).click()
+    expect(page.get_by_role("meter", name="Quiet text on cards")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    page.get_by_role("button", name="Save theme").click()
+    expect(page.get_by_role("button", name="Evening", exact=True)).to_have_attribute("aria-pressed", "true")
+    theme = filled.themes.all()[0]["theme"]
+    assert (theme["surface"], theme["roundness"]) == ("#000000", 180)
+    # Changing it later starts where it was left.
+    page.get_by_role("button", name="Change Evening").click()
+    expect(editor.get_by_role("button", name="Black")).to_have_attribute("aria-pressed", "true")
+    expect(editor.get_by_role("button", name="Very round")).to_have_attribute("aria-pressed", "true")
+
+
 def test_leaving_the_editor_changes_nothing(open_page: OpenPage, filled: Application) -> None:
     page = open_page("#/settings/general", color_scheme="light")
     for leave in ("Cancel", "Escape", "link"):
         page.get_by_role("button", name="Make your own theme").click()
+        page.locator("summary", has_text="Fine-tune").click()
         page.locator("summary", has=page.locator("strong", has_text="Background")).click()
         page.get_by_label("Background as a number").fill("000000")
         page.get_by_label("Background as a number").press("Tab")
@@ -204,12 +270,12 @@ def test_a_theme_is_made_with_a_gamepad_alone(chromium: Any, filled: Application
         pad.press("A")
         pad.type("Moss")
         pad.key("Close keyboard")
-        pad.go_to("Accent", ("DOWN",))
+        pad.go_to("Another main colour", ("DOWN",))
         pad.press("A", "DOWN", "RIGHT", "RIGHT")
-        expect(page.get_by_label("Accent as a number")).not_to_have_value("#93d3a2")
+        expect(page.get_by_label("Another main colour as a number")).not_to_have_value("#93d3a2")
         pad.walk_to("Save theme")
         pad.press("A")
         expect(page.get_by_role("button", name="Moss", exact=True)).to_have_attribute("aria-pressed", "true")
-        assert filled.themes.all()[0]["theme"]["surface"] == "#111b15"
+        assert filled.themes.all()[0]["theme"]["accent"] not in ("#93d3a2", "")
     finally:
         context.close()

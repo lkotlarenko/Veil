@@ -4,6 +4,7 @@
 
 import { onAction } from '../input/actions.js';
 import { focusElement } from '../input/focus.js';
+import { COLOUR_NAMES } from '../kit/colour-names.js';
 import { addDays, addMonths, dayText, isDay, monthDays, readTime, timeText } from '../kit/days.js';
 import { openDialog } from '../kit/dialog.js';
 import { button, fill, h, icon } from '../kit/dom.js';
@@ -133,7 +134,7 @@ export const timeField = ({ label, value, none = t('Choose a time'), onChange })
 
 /** One of the colours for people's own things. @param {{ label: string, value: string, onChange?: (name: string) => void }} options */
 export function colourField({ label, value, onChange }) {
-  const buttons = TAG_NAMES.map(name => h('button', { type: 'button', class: `colour-tag tag-${name}`, 'aria-label': name[0].toUpperCase() + name.slice(1), title: name[0].toUpperCase() + name.slice(1), 'aria-pressed': name === value, on: { click: () => {
+  const buttons = TAG_NAMES.map(name => h('button', { type: 'button', class: `colour-tag tag-${name}`, 'aria-label': COLOUR_NAMES[name], title: COLOUR_NAMES[name], 'aria-pressed': name === value, on: { click: () => {
     value = name;
     for (const [index, item] of buttons.entries()) item.setAttribute('aria-pressed', String(TAG_NAMES[index] === name));
     onChange?.(name);

@@ -125,8 +125,9 @@
   .tool { display: grid; gap: var(--space-5); width: 100%; max-width: 60rem; margin-inline: auto; }
   .tool > * { min-width: 0; }
 
-  .slider { display: grid; width: 100%; }
+  .slider { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; }
   .slider-head { display: flex; align-items: center; gap: var(--space-2); min-height: var(--tap); font-weight: var(--weight-medium); }
+  .slider-head > .grow { min-width: 0; overflow-wrap: anywhere; }
   .slider-head > output { font-variant-numeric: tabular-nums; color: var(--text-soft); }
   .unseen { visibility: hidden; }
 

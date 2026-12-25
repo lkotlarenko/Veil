@@ -25,9 +25,9 @@ PHONE = {"viewport": {"width": 360, "height": 740}, "has_touch": True, "is_mobil
 FREE = re.compile(
     r"[\W\d_]*|Veil|FFmpeg|Deno|Tesseract|yt-dlp|whisper\.cpp|Xbox|Nintendo|PlayStation|[LR][123]"
     r"|English|Español|Português \(Brasil\)|Owner|Gallery|Open API|Keyed API|picture \d+\.png"
-    r"|(Apache-2\.0|GPL-3\.0-or-later|MIT|Unlicense) ·|https://|[\d.,\s]*[kMGT]?B|[a-zA-Z]"
+    r"|(Apache-2\.0|GPL-3\.0-or-later|MIT|Unlicense) ·|https://|[\d.,\s]*[kKMGT]?B|[a-zA-Z]"
     r"|(lun|mar|mié|jue|vie|sáb|dom)|(\w+, \d+ de )?\w*(bre|ero|rzo|ril|ayo|nio|lio|sto)( de \d+)?"
-    r"|of"  # Between two numbers in one marked sentence.
+    r"|of|and a"  # Between two other parts of one marked sentence.
 )
 LOOK = r"""() => {
   const found = new Set();
@@ -84,14 +84,14 @@ SETTINGS = [
     "addons",
     "notifications",
     "statistics",
-    "household",
+    "users",
     "services",
     "backup",
     "gamepad",
     "security",
     "advanced",
 ]
-PLACES = ["", *(f"#/{addon.id}" for addon in ADDONS), "#/settings", *(f"#/settings/{name}" for name in SETTINGS)]  # fmt: skip
+PLACES = ["", *(f"#/{addon.id}" for addon in ADDONS), "#/shared", "#/settings", *(f"#/settings/{name}" for name in SETTINGS)]  # fmt: skip
 
 
 @pytest.mark.parametrize("place", PLACES)
@@ -107,5 +107,21 @@ def test_every_tool_has_room_for_longer_texts(spoken: Browser, open_page: OpenPa
     page = _start(open_page, place, **PHONE)
     if large:
         page.evaluate("import('/kit/prefs.js').then(({ setPrefs }) => setPrefs({ textSize: 150 }))")
+    wrong = page.evaluate(CHECK_DESIGN)
+    assert not wrong, "\n".join(wrong)
+
+
+@pytest.mark.parametrize("size", [100, 150])
+@pytest.mark.parametrize("screen", [PHONE, {}], ids=["phone", "desktop"])
+def test_a_theme_is_made_in_every_language(spoken: Browser, open_page: OpenPage, screen: dict[str, Any], size: int) -> None:  # fmt: skip
+    page = _start(open_page, "#/settings/general", **screen)
+    page.evaluate(
+        "size => import('/kit/prefs.js').then(({ setPrefs }) => setPrefs({ textSize: size }))", size
+    )
+    page.get_by_role("button", name="Make your own theme").click()
+    page.locator(".fine-tune > summary").click()
+    page.locator(".fine-tune .colour > summary").first.click()
+    left = _unmarked(page)
+    assert not left, "\n".join(left)
     wrong = page.evaluate(CHECK_DESIGN)
     assert not wrong, "\n".join(wrong)

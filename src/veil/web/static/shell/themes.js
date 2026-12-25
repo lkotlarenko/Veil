@@ -2,35 +2,21 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The themes in the settings: choose one, or make your own while Veil shows it at once.
 
-import { sliderField } from '../components/slider-field.js';
-import { onAction } from '../input/actions.js';
-import { focusElement } from '../input/focus.js';
 import { api } from '../kit/api.js';
-import { colourField } from '../kit/colour.js';
 import { ask, toast } from '../kit/dialog.js';
-import { button, explain, fill, h, icon } from '../kit/dom.js';
+import { button, fill, h, icon } from '../kit/dom.js';
 import { onNews } from '../kit/events.js';
-import { choiceField, switchField, textField } from '../kit/form.js';
-import { t, woven } from '../kit/i18n.js';
+import { t } from '../kit/i18n.js';
 import { OWN, prefs, setPrefs, tryTheme } from '../kit/prefs.js';
-import { PRESETS, corrected, derive, propertiesOf } from '../kit/theme.js';
+import { PRESETS } from '../kit/theme.js';
 import { attempt, section } from './settings-parts.js';
+import { paint, themeEditor } from './theme-editor.js';
 import { useOwn } from './theme-now.js';
 
 /** @typedef {import('../kit/theme.js').Theme} Theme */
 /** @typedef {{ id: string, theme: Theme }} OwnTheme */
 
 const MAX_FILE = 16 * 1024;
-const PARTS = /** @type {const} */ ([
-  ['accent', t('Accent'), t('Buttons, links and what is selected.')], ['surface', t('Background'), t('Behind everything. It also decides whether the theme is light or dark.')],
-  ['raised', t('Cards'), t('What lies on the background, such as cards and dialogs.')], ['text', t('Text'), t('Everything you read.')],
-]);
-
-/** Paint a small piece of the page with a theme. @param {HTMLElement} element @param {Theme} theme */
-function paint(element, theme) {
-  for (const [name, value] of Object.entries(propertiesOf(theme).values)) element.style.setProperty(name, value);
-}
-
 /** @param {string} key @param {string} name @param {Theme[]} looks one, or two for light and dark */
 function tile(key, name, looks) {
   const samples = looks.map(look => {
@@ -40,61 +26,6 @@ function tile(key, name, looks) {
   });
   return h('button', { type: 'button', class: 'theme-tile', 'aria-pressed': prefs.theme === key, data: { theme: key } },
     h('span', { class: 'theme-samples', 'aria-hidden': 'true' }, samples), h('span', { class: 'theme-name' }, icon('circle-check'), name));
-}
-
-/** Things to look at while the colours change. Nobody can press them. */
-function sample() {
-  const element = h('div', { class: 'card stack fill', 'aria-hidden': 'true' }, h('h3', {}, t('This is how it looks')), h('p', {}, woven(t('Normal text, {0} and a {1}.'), h('strong', {}, t('strong text')), h('a', { href: '#' }, t('link')))),
-    h('p', { class: 'soft' }, t('Quiet text for details.')), h('p', { class: 'problem' }, t('A problem looks like this.')),
-    h('div', { class: 'row' }, button({ label: t('Main button'), kind: 'primary' }), button({ label: t('Button') }), button({ label: t('Delete'), kind: 'danger' })),
-    h('div', { class: 'choice' }, h('button', { type: 'button', 'aria-pressed': 'true' }, t('Chosen')), h('button', { type: 'button' }, t('Other'))));
-  element.inert = true;
-  return element;
-}
-
-/**
- * @param {Theme} start
- * @param {{ save: (theme: Theme) => Promise<unknown>, cancel: () => void }} done
- */
-function editor(start, { save, cancel }) {
-  /** @type {Theme} */
-  const theme = { ...start };
-  const name = textField({ label: t('Name'), value: theme.name, maxLength: 40, first: true });
-  const facts = h('ul', { class: 'list' });
-  const verdict = h('p', { class: 'row', role: 'status' });
-  const note = h('div', { class: 'stack stack-tight fill' });
-  const problem = h('p', { class: 'problem', role: 'alert' });
-  let told = '';
-  const show = () => {
-    const { pairs, used } = derive(theme);
-    tryTheme(theme);
-    fill(facts, pairs.map(pair => h('li', {}, icon('circle-check'), h('span', { class: 'grow' }, pair.name), h('span', { class: 'soft' }, `${pair.ratio.toFixed(1)} : 1`))));
-    const changed = corrected(theme, used);
-    const state = changed.join();
-    if (state === told && told !== '') return; // The button stays where it is, so nobody loses the focus.
-    told = state;
-    fill(verdict, icon(changed.length ? 'info' : 'circle-check'), h('span', { class: 'grow' }, changed.length ? t`Some of your colours would be hard to read: ${PARTS.filter(([key]) => changed.includes(key)).map(([, label]) => label.toLowerCase()).join(', ')}. Veil shows them a little lighter or darker.` : t('Everything is easy to read.')));
-    fill(note, changed.length > 0 && h('div', {}, button({ label: t('Use the readable colours'), icon: 'wand-sparkles', onClick: () => {
-      const better = derive(theme).used;
-      for (const [key] of PARTS) { theme[key] = better[key]; fields[key].set(better[key]); }
-      show();
-      focusElement(name.input);
-    } })));
-  };
-  const fields = /** @type {Record<'accent' | 'surface' | 'raised' | 'text', ReturnType<typeof colourField>>} */ (Object.fromEntries(PARTS.map(([key, label, help]) => [key, colourField({ label, help, value: theme[key], changed: hex => { theme[key] = hex; show(); } })])));
-  const element = section(t('Your theme'), 'palette', h('form', { class: 'stack fill', noValidate: true, on: { submit: async (/** @type {Event} */ event) => {
-    event.preventDefault();
-    fill(problem);
-    try { await save({ ...theme, name: name.input.value.trim() }); } catch (error) { fill(problem, explain(error)); }
-  } } }, name.element, sample(), verdict, note, PARTS.map(([key]) => fields[key].element),
-  sliderField({ label: t('Round corners'), min: 0, max: 200, step: 5, value: theme.roundness, usual: 100, text: value => `${value} %`, changed: value => { theme.roundness = value; show(); } }).element,
-  choiceField({ label: t('Space between things'), options: [['comfortable', t('Comfortable')], ['compact', t('Compact')]], value: theme.density, onChange: value => { theme.density = value; show(); } }),
-  switchField({ label: t('Extra strong contrast'), help: t('Darker or lighter text and clear borders, for tired eyes and bright rooms.'), checked: theme.contrast === 'high', onChange: on => { theme.contrast = on ? 'high' : 'normal'; show(); } }).element,
-  h('details', {}, h('summary', {}, t('How readable is it?')), h('p', { class: 'soft small' }, t('Text needs at least 4.5 : 1, borders 3 : 1.')), facts),
-  problem, h('div', { class: 'row' }, button({ label: t('Save theme'), type: 'submit', kind: 'primary' }), button({ label: t('Cancel'), onClick: cancel }))));
-  onAction(element, ({ action }) => { if (action !== 'back') return false; cancel(); return true; });
-  show();
-  return element;
 }
 
 /** @param {Theme} theme @param {{ format: string, format_version: number }} about */
@@ -127,7 +58,7 @@ export function themeStudio() {
   const edit = (start, id = '') => {
     editing = true;
     const close = () => { editing = false; tryTheme(null); };
-    const element = editor(start, {
+    const element = themeEditor(start, {
       cancel: () => { close(); draw(); /** @type {HTMLElement | null} */ (place.querySelector('[aria-pressed="true"]'))?.focus(); },
       save: async theme => {
         const reply = await api('/api/themes', { theme, id });

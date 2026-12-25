@@ -478,6 +478,19 @@ flowchart TB
 **Restore** takes a file or a backup at a service. Veil first checks the backup, then asks you to restart. If the restored data does not work, Veil goes back by
 itself. For 14 days you can also choose to go back. What you changed since the backup is not in it, so make a new one first if in doubt.
 
+## Choose or make a theme
+
+Under **Settings**, **General & Appearance**, **Theme** you find ten themes. **Make your own theme** needs only a few clicks:
+
+1. Choose what to start with: **Light**, **Dark**, **Black** (dark pixels stay off on many phones) or **Sepia**.
+2. Choose a main colour. If you like, give the background a touch of another one.
+3. Choose the corners and how strong the contrast is, then **Save theme**.
+
+All of Veil shows your choice at once, and next to it is a small sample with a field, a switch and buttons that you can try. Veil makes sure that everything can be read.
+
+**Fine-tune** opens more: each colour for itself, with bars that show how well it can be read. If a colour would be hard to read, Veil says so and shows it a little lighter or darker.
+A theme can also be saved as a file and opened in another Veil.
+
 ## Make Veil easier to see and use
 
 Under **Settings**, **General & Appearance**, **Easier to see and use** you choose for each device:
