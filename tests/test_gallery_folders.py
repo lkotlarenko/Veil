@@ -301,8 +301,11 @@ def test_only_numbers_of_folders_are_understood(browser: Browser, gallery: Galle
 
 @needs_links
 @pytest.mark.parametrize("to", ["outside", "media/Later"])
-def test_a_folder_that_became_a_link_is_never_used(browser: Browser, gallery: GalleryAddon, media: Path, to: str) -> None:  # fmt: skip
+def test_a_folder_that_became_a_link_is_never_used(
+    browser: Browser, gallery: GalleryAddon, media: Path, to: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Also a link to another place in the same folder: what the page shows would not be where files go."""
+    monkeypatch.setattr(gallery, "start_scan", lambda: {})  # Nobody has noticed the change yet.
     oslo = place(gallery, "Trips/Oslo")
     (media.parent / "outside").mkdir()
     (media / "Trips/Oslo").rename(media.parent / "old")
