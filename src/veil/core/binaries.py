@@ -20,6 +20,7 @@ import threading
 import time
 import zlib
 from collections.abc import Mapping, Sequence
+from functools import cached_property
 from pathlib import Path
 from typing import IO, Any
 from urllib.parse import urlsplit
@@ -116,11 +117,16 @@ class Binaries:
         }
         self._computer = computer or this_computer()
         self._process = computer or this_process()
-        self._system = system_version() if system is None else system
+        self._known_system = system
         self._lock = threading.RLock()
         self._versions: dict[tuple[str, int, int], str | None] = {}
         self._asked: dict[str, list[str]] = {}  # What each unfinished job fetches.
         jobs.register(OWNER, {KIND: JobHandler(run=self._install_all, keep=3600.0, max_bytes=4 * 1024**3)})
+
+    @cached_property
+    def _system(self) -> tuple[int, ...]:
+        """Only asked for when somebody looks at the programs. On a Mac, Python loads a reader for XML to find out."""
+        return system_version() if self._known_system is None else self._known_system
 
     # --- Finding ---
 

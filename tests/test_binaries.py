@@ -30,6 +30,7 @@ from veil.core import binaries as binaries_module
 from veil.core.binaries import Binaries
 from veil.core.binary_catalog import PACKAGES, Package, Source
 from veil.core.errors import Problem
+from veil.core.folders import Folders
 from veil.core.jobs import CANCELLED, DISK_RESERVE, FAILED, SUCCEEDED, Job
 
 SITE = "programs.example"
@@ -471,6 +472,27 @@ def test_nothing_is_fetched_without_a_click(browser: Browser, web: FakeWeb) -> N
 
 
 # --- Catalogue ---
+
+
+def test_the_version_of_the_system_is_only_asked_for_when_it_matters(
+    folders: Folders, web: FakeWeb, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On a Mac, the answer needs a reader for XML. A start of Veil has no use for that."""
+    asked: list[bool] = []
+
+    def answer() -> tuple[int, ...]:
+        asked.append(True)
+        return (99,)
+
+    monkeypatch.setattr(binaries_module, "system_version", answer)
+    app = Application(folders, outbound=web.client(), announce=lambda code: None)
+    try:
+        assert not asked
+        app.binaries.public({})
+        app.binaries.public({})
+        assert len(asked) == 1
+    finally:
+        app.close()
 
 
 def test_every_download_is_pinned_for_every_kind_of_computer() -> None:

@@ -88,7 +88,7 @@ app.close()
     assert addons == {f"veil.addons.{about.id}.about" for about in ADDONS}
     heavy = {"veil.core.media", "veil.core.recognition", "veil.core.workers", "veil.core.services.s3", "veil.core.backup.packing",
              "veil.core.community.packages", "segno", "xml", "zipfile", "tarfile"}  # fmt: skip
-    assert not heavy & loaded
+    assert heavy & loaded == set()
 
 
 @pytest.mark.parametrize("about", ADDONS, ids=lambda about: about.id)
