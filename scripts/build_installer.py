@@ -155,7 +155,7 @@ def deb(target: Path) -> Path:
         paths = sorted(root.rglob("*"))
         size = sum(path.stat().st_size for path in paths if path.is_file() and not path.is_symlink())
         sums = b"".join(
-            f"{hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest()}  {path.relative_to(root)}\n".encode()
+            f"{hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest()}  {path.relative_to(root).as_posix()}\n".encode()
             for path in paths
             if path.is_file() and not path.is_symlink()
         )
@@ -172,7 +172,7 @@ def deb(target: Path) -> Path:
             yield "", root, 0o755
             for path in paths:
                 runs = path.is_symlink() or path.is_dir() or os.access(path, os.X_OK)
-                yield str(path.relative_to(root)), path, 0o755 if runs else 0o644
+                yield path.relative_to(root).as_posix(), path, 0o755 if runs else 0o644
 
         second = packed(files())
     package = target / file_name(".deb")
