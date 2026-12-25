@@ -62,6 +62,13 @@ jobs:
           python scripts/build_later.py later & second=$!
           wait $first && wait $second
       - run: python scripts/build_installer.py dist update deb appimage
+      - name: Check what software managers show
+        run: |
+          python scripts/check_build.py dist/*.deb
+          sudo apt-get install --yes --no-install-recommends desktop-file-utils appstream
+          mkdir shown && dpkg-deb --extract dist/*.deb shown
+          desktop-file-validate shown/usr/share/applications/*.desktop
+          appstreamcli validate --no-net shown/usr/share/metainfo/*.xml
       - name: Try the package
         run: |
           dpkg-deb --info dist/*.deb
@@ -155,6 +162,7 @@ jobs:
             $facts | Format-List ProductName, FileDescription, CompanyName, LegalCopyright, FileVersion, ProductVersion, OriginalFilename
             if ($facts.ProductName.Trim() -ne 'Veil' -or $facts.CompanyName.Trim() -ne 'Elly (lkotlarenko)' -or $facts.OriginalFilename.Trim() -ne $file.Name) { throw "$file does not say what it is" }
           }
+      - run: python scripts/check_build.py dist/*-setup.exe dist/Veil/Veil.exe dist/Veil/versions/*/veil-app.exe
       - name: Try the installer
         run: |
           installed="$LOCALAPPDATA/Programs/Veil"
@@ -272,6 +280,7 @@ jobs:
           cp -R "$RUNNER_TEMP/disk/Veil.app" /Applications/
           hdiutil detach "$RUNNER_TEMP/disk"
           plutil -p /Applications/Veil.app/Contents/Info.plist
+          python scripts/check_build.py /Applications/Veil.app
           codesign --verify --strict --verbose=2 /Applications/Veil.app
           PYTHONPATH=src "$RUNNER_TEMP/test/bin/python" -m tests.installed /Applications/Veil.app/Contents/MacOS/Veil later/*-update.zip --uninstall
           test ! -e /Applications/Veil.app

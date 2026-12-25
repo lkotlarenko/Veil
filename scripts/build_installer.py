@@ -9,8 +9,10 @@ VEIL_MAC_IDENTITY names a Developer ID in the keychain. The installer appears in
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import io
+import json
 import lzma
 import os
 import plistlib
@@ -26,6 +28,7 @@ import zipfile
 from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from xml.sax.saxutils import escape, quoteattr
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
@@ -45,6 +48,14 @@ RUNTIME_SHA256 = "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec26
 DESCRIPTION = """Your own gallery and media tools, in the browser
  Veil is a small toolbox that runs on your own computer. You use it in the
  browser, also from your phone or tablet at home. Your files stay with you."""
+
+
+# What macOS says when Veil wants to be seen by other devices.
+ASKS = {
+    "en": "Veil shows itself to your phone and other devices at home, if you allow it.",
+    "es": "Veil se muestra a tu móvil y a otros dispositivos de casa, si lo permites.",
+    "pt-BR": "O Veil aparece para o seu celular e outros aparelhos da casa, se você permitir.",
+}
 
 
 def tool(name: str, *places: str) -> str:
@@ -69,7 +80,16 @@ def release() -> str:
     """Describe this version for software managers. Its date is the one of the last change."""
     moment = datetime.fromtimestamp(int(os.environ.get("SOURCE_DATE_EPOCH") or time.time()), UTC)
     address = f"https://github.com/lkotlarenko/Veil/releases/tag/v{__version__}"
-    return f'<release version="{__version__}" date="{moment:%Y-%m-%d}"><url>{address}</url></release>'
+    news = json.loads((ROOT / "src/veil/whats_new.json").read_text(encoding="utf-8"))["notes"]
+    items = "".join(
+        f"<li{'' if language == 'en' else f' xml:lang={quoteattr(language.replace(chr(45), chr(95)))}'}>{escape(text)}</li>"
+        for texts in zip(*news.values(), strict=True)
+        for language, text in zip(news, texts, strict=True)
+    )
+    return (
+        f'<release version="{__version__}" date="{moment:%Y-%m-%d}"><description><ul>{items}</ul></description>'
+        f"<url>{address}</url></release>"
+    )
 
 
 def linux_tree(app: Path, root: Path) -> None:
@@ -80,7 +100,9 @@ def linux_tree(app: Path, root: Path) -> None:
         (share / folder).mkdir(parents=True)
     shutil.copy(PACKAGING / f"linux/{IDENTIFIER}.desktop", share / "applications")
     text = (PACKAGING / f"linux/{IDENTIFIER}.metainfo.xml").read_text(encoding="utf-8")
-    (share / f"metainfo/{IDENTIFIER}.metainfo.xml").write_text(text.replace("@RELEASES@", release()), "utf-8")
+    (share / f"metainfo/{IDENTIFIER}.metainfo.xml").write_text(
+        text.replace("@RELEASES@", release()).replace("@VERSION@", __version__), "utf-8"
+    )
     shutil.copy(
         ROOT / "src/veil/web/static/favicon.svg", share / f"icons/hicolor/scalable/apps/{IDENTIFIER}.svg"
     )
@@ -88,6 +110,8 @@ def linux_tree(app: Path, root: Path) -> None:
         icons = share / f"icons/hicolor/{size}x{size}/apps"
         icons.mkdir(parents=True)
         (icons / f"{IDENTIFIER}.png").write_bytes(logo.png(size, logo.draw(size)))
+    changes = (ROOT / "CHANGELOG.md").read_bytes()
+    (share / "doc/veil/changelog.gz").write_bytes(gzip.compress(changes, mtime=FIXED_TIME))
     (share / "doc/veil/copyright").write_text(
         "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/\n"
         "Upstream-Name: Veil\nSource: https://github.com/lkotlarenko/Veil\n\n"
@@ -236,18 +260,28 @@ def sign(path: Path, identity: str) -> None:
     call([*command, path])
 
 
-def dmg(target: Path) -> Path:
-    app, identity = target / "Veil.app", os.environ.get("VEIL_MAC_IDENTITY") or "-"
-    facts = app / "Contents/Info.plist"
-    facts.write_bytes(plistlib.dumps({
-        **plistlib.loads(facts.read_bytes()),
+def facts(oldest: str) -> dict[str, object]:
+    """What macOS shows about the app, and how it treats it."""
+    return {
         "CFBundleIdentifier": IDENTIFIER, "CFBundleName": "Veil", "CFBundleDisplayName": "Veil",
         "CFBundleShortVersionString": __version__, "CFBundleVersion": __version__,
-        "LSUIElement": True, "NSHighResolutionCapable": True, "LSMinimumSystemVersion": oldest_macos(app),
+        "CFBundlePackageType": "APPL", "CFBundleDevelopmentRegion": "en", "CFBundleLocalizations": [*ASKS],
+        "LSUIElement": True, "NSHighResolutionCapable": True, "LSMinimumSystemVersion": oldest,
         "LSApplicationCategoryType": "public.app-category.photography",
         "NSHumanReadableCopyright": "© 2026 Elly (lkotlarenko) and Veil contributors. AGPL-3.0-or-later",
-        "NSLocalNetworkUsageDescription": "Veil shows itself to your phone and other devices at home, if you allow it.",
-    }))  # fmt: skip
+        "NSLocalNetworkUsageDescription": ASKS["en"],
+    }  # fmt: skip
+
+
+def dmg(target: Path) -> Path:
+    app, identity = target / "Veil.app", os.environ.get("VEIL_MAC_IDENTITY") or "-"
+    facts_file = app / "Contents/Info.plist"
+    known = plistlib.loads(facts_file.read_bytes())
+    facts_file.write_bytes(plistlib.dumps({**known, **facts(oldest_macos(app))}))
+    for language, text in ASKS.items():
+        folder = app / f"Contents/Resources/{language}.lproj"
+        folder.mkdir(exist_ok=True)
+        (folder / "InfoPlist.strings").write_bytes(plistlib.dumps({"NSLocalNetworkUsageDescription": text}))
     for path in programs(app):
         sign(path, identity)
     sign(app, identity)

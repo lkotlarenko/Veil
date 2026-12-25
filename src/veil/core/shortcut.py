@@ -9,7 +9,6 @@ link to the app on macOS. Opening it starts Veil if necessary, and shows its pag
 from __future__ import annotations
 
 import os
-import plistlib
 import re
 import subprocess
 import sys
@@ -95,6 +94,11 @@ class MacShortcut:
     def _bundle(command: Sequence[str]) -> Path | None:
         return next((parent for parent in Path(command[0]).parents if parent.suffix == ".app"), None)
 
+    def _page(self) -> bytes:
+        import plistlib  # Only this needs it, and it is large.
+
+        return plistlib.dumps({"URL": self._address})
+
     def _use(self, command: Sequence[str]) -> Path | None:
         bundle = self._bundle(command)
         self.file = self._desktop / ("Veil" if bundle else "Veil.webloc")
@@ -106,13 +110,13 @@ class MacShortcut:
         if bundle:
             self.file.symlink_to(bundle)
         else:
-            self.file.write_bytes(plistlib.dumps({"URL": self._address}))
+            self.file.write_bytes(self._page())
 
     def matches(self, command: Sequence[str]) -> bool:
         bundle = self._use(command)
         if bundle:
             return self.file.readlink() == bundle
-        return self.file.read_bytes() == plistlib.dumps({"URL": self._address})
+        return self.file.read_bytes() == self._page()
 
 
 def _create_link(file: Path, target: str, arguments: str, folder: str) -> None:

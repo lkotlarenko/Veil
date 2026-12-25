@@ -232,9 +232,12 @@ def main(launcher: Path, update: Path, uninstall: bool) -> None:
             step("An icon on the desktop")
             if sys.platform == "linux":
                 (Path.home() / "Desktop").mkdir(exist_ok=True)
-            assert installed.browser.get("/api/desktop-icon").json["state"] == "off"
-            made = installed.browser.post("/api/desktop-icon", {"enabled": True})
-            assert made.status == 200 and made.json["state"] == "on", made.body
+            # The installer for Windows may have put one there.
+            for wanted in (False, True):
+                made = installed.browser.post("/api/desktop-icon", {"enabled": wanted})
+                assert made.status == 200 and made.json["state"] == ("on" if wanted else "off"), made.body
+                there = [path for path in (Path.home() / "Desktop").glob("*") if path.stem.lower() == "veil"]
+                assert bool(there) == wanted, there
 
             step("A package of cards")
             learn(installed.browser, base)
