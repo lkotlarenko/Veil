@@ -22,7 +22,7 @@ export const QUICK = [
   { id: 'ips', name: t('IP addresses'), find: String.raw`(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.])|(?<![\p{L}\p{N}:])(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}(?![\p{L}\p{N}:])|(?<![\p{L}\p{N}:])(?:[0-9a-f]{1,4}:){1,6}(?::[0-9a-f]{1,4}){1,6}(?![\p{L}\p{N}:])` },
   { id: 'dates', name: t('Dates'), find: String.raw`(?<!\d)(?:\d{4}-(?:0?[1-9]|1[0-2])-(?:3[01]|[12]\d|0?[1-9])|(?:3[01]|[12]\d|0?[1-9])[.\/](?:3[01]|[12]\d|0?[1-9])[.\/](?:\d{4}|\d{2}))(?!\d)` },
   { id: 'numbers', name: t('Numbers'), find: String.raw`(?<![\p{L}\p{N}_.,])[+\-\u2212]?(?:\d{1,3}(?:[ ,.\u00a0\u202f]\d{3}){1,8}(?:[.,]\d{1,15})?|\d{1,30}(?:[.,]\d{1,15})?)(?![\p{L}\p{N}_])` },
-  { id: 'times', name: t('Times'), find: String.raw`(?<![\d:])(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?![\d:])` },
+  { id: 'times', name: t('Times of day'), find: String.raw`(?<![\d:])(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?![\d:])` },
 ];
 
 /** The names of the groups in the order of their numbers, or nothing for one without a name. @param {string} source */

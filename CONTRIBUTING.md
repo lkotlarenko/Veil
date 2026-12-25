@@ -18,7 +18,7 @@ On Windows, activate with `.venv\Scripts\activate`.
 
 To start your working copy, use `python scripts/start.py`. To add an addon, read
 [How to add an addon](ARCHITECTURE.md#how-to-add-an-addon). You can also help without writing code: see
-[Help with testing](docs/TESTER_GUIDE.md).
+[Help with testing](docs/TESTER_GUIDE.md) and [Translating Veil](docs/TRANSLATING.md).
 
 ## Check your change
 
@@ -26,6 +26,7 @@ To start your working copy, use `python scripts/start.py`. To add an addon, read
 
 ```bash
 ruff check . && ruff format --check .
+python scripts/i18n_check.py
 mypy
 pytest
 npm --prefix tests/types ci --ignore-scripts && npm --prefix tests/types run check
@@ -58,6 +59,7 @@ release is explained in [docs/SIGNING_AND_RELEASES.md](docs/SIGNING_AND_RELEASES
 
 - Start a bug fix with a test that fails.
 - Test behaviour, not the text of the source code.
+- Mark every new text, and add it in English, Portuguese and Spanish. [Translating Veil](docs/TRANSLATING.md#texts-in-the-code) says how.
 - Tests may not contact other machines. The test setup blocks it.
 - Never include real sources, API keys, passwords, file names or local paths.
 

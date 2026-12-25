@@ -353,6 +353,8 @@ def test_seeing_what_is_different(open_page: OpenPage, size: dict[str, Any]) -> 
     expect(page.get_by_role("heading", name="What is different")).to_be_focused()
     expect(page.get_by_text("1 line is only in the other text (−), and 2 only in yours (+).")).to_be_visible()
     expect(page.locator(".tx-diff mark")).to_have_text(["old", "new"])
+    for never in ("They are very different", "The first 2,000 lines"):
+        expect(page.get_by_text(never, exact=False)).to_have_count(0)
     assert page.evaluate(CHECK_DESIGN) == []
     other = "One below the other" if size is DESKTOP else "Side by side"
     press(page, other)

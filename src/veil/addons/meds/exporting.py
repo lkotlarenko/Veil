@@ -25,7 +25,7 @@ HEADS = (
     N("Taken at"),
     N("Note"),
 )
-WORDS = {"taken": N("Taken"), "late": N("Taken late"), "skipped": N("Left out"), "missed": N("Missed"), "due": N("Open"), "open": N("Open")}  # fmt: skip
+WORDS = {"taken": N("Taken"), "late": N("Taken late"), "skipped": N("Left out"), "missed": N("Missed"), "due": N("Still open"), "open": N("Still open")}  # fmt: skip
 _FORMULA = ("=", "+", "-", "@", "\t", "\r")
 
 

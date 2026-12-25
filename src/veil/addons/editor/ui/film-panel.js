@@ -137,7 +137,7 @@ export function filmExport(host, { now, started, changed, made }) {
   /** @type {import('../../../web/static/components/preset-cards.js').Preset[]} */
   let sounds = [];
   const formats = h('div', { class: 'stack fill' });
-  const files = choices(host, { label: t('Make'), options: [['one', t('One video')], ['each', t('One file for each part')]], choose: key => { together = key === 'one'; changed(); } });
+  const files = choices(host, { label: t('Create'), options: [['one', t('One video')], ['each', t('One file for each part')]], choose: key => { together = key === 'one'; changed(); } });
   const size = choices(host, { label: t('Shorter side in pixels'), options: SIZES, choose: key => { side = key; changed(); } });
   const fast = host.switchField({ label: t('Quick cut in original quality'), help: t('Copies the picture instead of making it anew. Cuts can move a little, because they only fit at certain places.'), checked: false, onChange: on => { quick = on; changed(); } });
   let written = '';

@@ -4,7 +4,6 @@
 // no effects of their own on sliders, text fields and lists, so those are done here.
 
 import { currentScope } from '../kit/dialog.js';
-import { t } from '../kit/i18n.js';
 import { openFor, perform } from './actions.js';
 
 /**
@@ -15,7 +14,7 @@ import { openFor, perform } from './actions.js';
 const ID = 86_345; // No real pointer of a browser has such a high number.
 const FAR = 6; // Pixels until pressing becomes dragging.
 const TWICE = 400;
-const PRESSABLE = t('button, a[href], summary, label, input, select, textarea, [tabindex], [draggable="true"], [role="button"]');
+const PRESSABLE = 'button, a[href], summary, label, input, select, textarea, [tabindex], [draggable="true"], [role="button"]';
 /** Pages in a frame of their own get what happens above them. @type {Map<Element, (gesture: Gesture) => void>} */
 export const frames = new Map();
 

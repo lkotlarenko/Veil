@@ -128,7 +128,7 @@ export function picturesSection(host, { start }) {
   return {
     element: h('section', { class: 'card stack fill' }, h('h2', {}, t('To pictures')), which, pages.element,
       host.choiceField({ label: t('Format'), value: format, options: [['jpg', 'JPG'], ['png', 'PNG']], onChange: value => { format = value; } }),
-      host.choiceField({ label: t('Sharpness'), value: sharpness, options: [['100', t('Screen')], ['150', t('Normal')], ['200', t('Sharp')], ['300', t('Print')]], onChange: value => { sharpness = value; } }),
+      host.choiceField({ label: t('Sharpness'), value: sharpness, options: [['100', t('Screen')], ['150', t('Normal')], ['200', t('Very sharp')], ['300', t('Print')]], onChange: value => { sharpness = value; } }),
       h('h3', {}, t('Where the pictures go')), folder.element, go.element),
     /** @param {OpenFile[]} next */
     use: next => { files = next; if (!file || !next.includes(file)) file = next[0]; update(); },

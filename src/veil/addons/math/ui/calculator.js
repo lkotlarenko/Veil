@@ -30,7 +30,7 @@ const KEYS = [
 const MORE = [
   ['sin(', t('Sine'), 'sin'], ['cos(', t('Cosine'), 'cos'], ['tan(', t('Tangent'), 'tan'], ['ln(', t('Natural logarithm'), 'ln'], ['log(', t('Logarithm'), 'log'], ['π', 'Pi'],
   ['asin(', t('Arc sine'), 'asin'], ['acos(', t('Arc cosine'), 'acos'], ['atan(', t('Arc tangent'), 'atan'], ['exp(', t('E to the power of'), 'exp'], ['cbrt(', t('Cube root'), '³√'], ['e', 'E, 2.718…'],
-  ['!', t('Factorial')], [' mod ', t('Rest of a division'), 'mod'], ['abs(', t('Without the sign'), 'abs'], ['round(', t('Round'), 'round'], ['ncr(', t('Combinations'), 'nCr'], ['npr(', t('Permutations'), 'nPr'],
+  ['!', t('Factorial')], [' mod ', t('Rest of a division'), 'mod'], ['abs(', t('Without the sign'), 'abs'], ['round(', t('Round a number'), 'round'], ['ncr(', t('Combinations'), 'nCr'], ['npr(', t('Permutations'), 'nPr'],
 ];
 
 /** @param {import('./parts.js').Desk} desk @returns {import('./parts.js').Tool} */

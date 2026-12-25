@@ -157,7 +157,7 @@ export function createBrowser(host) {
     const ids = [item.id];
     const paused = item.state === 'suspended' || item.state === 'buried';
     const dialog = host.openDialog({ title: item.title.slice(0, 60) || t('Card'), className: 'large', content: [
-      h('div', { class: 'cd-sides' }, h('section', { class: 'cd-side', 'aria-label': t('Front') }, content.draw(sides.front, h('span', { class: 'soft small' }, t('Here you type the answer.'))).element), h('section', { class: 'cd-side', 'aria-label': t('Back') }, content.draw(sides.back).element)),
+      h('div', { class: 'cd-sides' }, h('section', { class: 'cd-side', 'aria-label': t('Front') }, content.draw(sides.front, h('span', { class: 'soft small' }, t('Here you type the answer.'))).element), h('section', { class: 'cd-side', 'aria-label': t('Back side') }, content.draw(sides.back).element)),
       h('p', { class: 'soft small' }, [item.when, item.deck.replaceAll('::', ' › '), item.lapses > 0 && t`Forgotten ${many(item.lapses, '{n} time', '{n} times')}`, ...item.tags].filter(Boolean).join(' · ')),
       h('div', { class: 'row' }, Object.assign(step(t('Edit'), 'pencil', () => host.go(`edit/${item.note}`), 'primary'), { autofocus: true }), step(t('Move'), 'layers', () => moveThem(ids)), step(t('Flag'), 'flag', () => flagThem(ids, item.flag)),
         paused ? step(t('Resume'), 'play', () => run('resume', {}, ids)) : step(t('Pause'), 'pause', () => run('suspend', {}, ids)), step(t('Start over'), 'rotate-ccw', () => reset(ids)), step(t('Delete'), 'trash', () => remove(ids), 'danger'))] });

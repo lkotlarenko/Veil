@@ -25,11 +25,11 @@ MAX_ARRIVING = 4
 class Arrivals:
     """How many files may arrive at the same time, and where. What an earlier start left behind is removed.
 
-    ``what`` is the word for one of them in a message, and ``most`` how large it can be instead of ``MAX_PHOTO``.
+    ``most`` is how large one can be instead of ``MAX_PHOTO``.
     """
 
-    def __init__(self, folder: Path, count: int = MAX_ARRIVING, *, what: str = "picture", most: int = 0) -> None:  # fmt: skip
-        self.what, self.most = what, most
+    def __init__(self, folder: Path, count: int = MAX_ARRIVING, *, most: int = 0) -> None:
+        self.most = most
         self.folder = private_folder(folder)
         self._free = threading.BoundedSemaphore(count)
         for old in self.folder.iterdir():
@@ -41,7 +41,7 @@ class Arrivals:
 
     def take_place(self) -> None:
         if not self._free.acquire(blocking=False):
-            raise Problem(t("Veil is busy with other {what}s. Please try again.", what=self.what), status=503)
+            raise Problem("Veil is busy with other files. Please try again.", status=503)
 
     def leave_place(self) -> None:
         self._free.release()
@@ -58,7 +58,7 @@ class Arrival:
         most = arrivals.most or MAX_PHOTO
         if not 0 < length <= most:
             raise Problem(
-                t("This {what} is larger than {most} MB.", what=arrivals.what, most=most // 1000**2),
+                t("This file is larger than {most} MB.", most=most // 1000**2),
                 status=413,
             )
         arrivals.take_place()
@@ -80,9 +80,7 @@ class Arrival:
     def finish(self) -> dict[str, Any]:
         self._file.close()
         if self._left:
-            raise Problem(
-                t("The {what} did not arrive completely. Please try again.", what=self._arrivals.what)
-            )
+            raise Problem("The file did not arrive completely. Please try again.")
         return self._done(self._path)
 
     def close(self) -> None:

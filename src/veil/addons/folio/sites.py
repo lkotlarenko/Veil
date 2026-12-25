@@ -432,4 +432,4 @@ class ExtensionSource:
         return ""  # Extensions always have single pages.
 
     def save(self, chapter: Any, path: Path, job: Job) -> None:
-        raise Problem("This chapter is no file.")
+        raise Problem("This chapter is not a file.")

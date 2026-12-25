@@ -34,7 +34,7 @@ class SoundDesk:
         self.context, self.sounds = context, sounds
         self._share, self._changed = share, changed
         self.ffmpeg = Listening(context)
-        self.arrivals = Arrivals(context.cache / "incoming-sounds", 2, what="sound", most=MAX_SOUND)
+        self.arrivals = Arrivals(context.cache / "incoming-sounds", 2, most=MAX_SOUND)
         self._waiting = private_folder(context.cache / "waiting-sounds")
         for old in self._waiting.iterdir():
             old.unlink(missing_ok=True)

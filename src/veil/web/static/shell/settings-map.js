@@ -31,12 +31,12 @@ export const SECTIONS = [
     { title: t('Addons by other people'), options: [t('Allow addons by other people')], hidden: [t('Allow addons by other people')], words: t('install repository store extensions plugins') }] },
   { id: 'notifications', name: t('Notifications'), icon: 'bell', text: t('What Veil may tell you, where and when'), cards: [
     { title: t('Notifications'), words: t('alerts messages bell') },
-    { title: t('Where'), options: [t('Messages of this browser'), t('Messages of the computer that runs Veil'), t('Show details'), t('Send a test notification')], hidden: [t('Messages of the computer that runs Veil')], words: t('push desktop popup') },
+    { title: t('Where'), options: [t('Messages in this browser'), t('Messages on the computer that runs Veil'), t('Show details'), t('Send a test notification')], hidden: [t('Messages on the computer that runs Veil')], words: t('push desktop popup') },
     { title: t('What'), words: t('reminder tasks backups') },
     { title: t('Quiet times'), options: [t('Do not disturb'), t('Quiet hours')], words: t('night silence mute sleep') }] },
   { id: 'statistics', name: t('Statistics'), icon: 'chart-column', text: t('How you use Veil, and how learning goes'), cards: [
     { title: t('How you use Veil'), words: t('usage most used numbers chart') },
-    { title: t('Room of your things'), words: t('storage space disk size backups') },
+    { title: t('Space used by your things'), words: t('storage space disk size backups') },
     { title: t('Learning and habits'), words: t('streak retention mastery adherence') },
     { title: t('Your numbers'), options: [t('Count how often I open my tools'), t('Reset my usage statistics')], words: t('privacy delete') }] },
   { id: 'users', name: t('Users'), icon: 'users', text: t('Your profile, and the people who use this Veil'), member: t('How the others see you'), cards: [

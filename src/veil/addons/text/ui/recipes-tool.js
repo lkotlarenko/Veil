@@ -86,7 +86,7 @@ export function recipesTool(desk) {
   } });
   const draw = () => {
     const own = desk.prefs().recipes;
-    fill(list, own.length > 0 && h('section', { class: 'stack stack-tight fill' }, h('h3', {}, t`Your ${many(own.length, '{n} recipe', '{n} recipes').replace(/^[\d.,\s]+/, '')}`), h('ul', { class: 'tx-tools' }, own.map(recipe => row(recipe, true)))),
+    fill(list, own.length > 0 && h('section', { class: 'stack stack-tight fill' }, h('h3', {}, many(own.length, 'Your recipe', 'Your recipes')), h('ul', { class: 'tx-tools' }, own.map(recipe => row(recipe, true)))),
       h('section', { class: 'stack stack-tight fill' }, h('h3', {}, t('Ready to use')), h('ul', { class: 'tx-tools' }, READY.map(recipe => row(recipe, false)))));
   };
   draw();

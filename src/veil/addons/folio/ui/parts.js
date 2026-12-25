@@ -28,7 +28,7 @@ export function chapterName({ title, number, volume }) {
 }
 
 /** @param {Chapter} chapter */
-export const progressText = chapter => (chapter.read ? t('Read') : chapter.page > 0 ? chapter.pages ? t`Page ${chapter.page + 1} of ${chapter.pages}` : t`Page ${chapter.page + 1}` : chapter.pages ? many(chapter.pages, '{n} page', '{n} pages') : '');
+export const progressText = chapter => (chapter.read ? t('Already read') : chapter.page > 0 ? chapter.pages ? t`Page ${chapter.page + 1} of ${chapter.pages}` : t`Page ${chapter.page + 1}` : chapter.pages ? many(chapter.pages, '{n} page', '{n} pages') : '');
 
 /** Whether a work comes from the internet. @param {{ origin: string }} work */
 export const isOnline = ({ origin }) => origin !== 'folder' && origin !== 'own';

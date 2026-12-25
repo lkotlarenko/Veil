@@ -21,7 +21,7 @@ const PAUSE = 2000;
 const POINTS = 45;
 const EVERY = 5; // So many measurements until the table is asked again.
 /** @type {Record<Tool['state'], [string, string]>} */
-const STATES = { cold: [t('Cold'), 'circle'], warm: [t('Warm'), 'zap'], resting: [t('Hibernated'), 'moon'] };
+const STATES = { cold: [t('Cold'), 'circle'], warm: [t('Awake'), 'zap'], resting: [t('Hibernated'), 'moon'] };
 /** @type {Record<string, string>} */
 const REASONS = { processor: t('other programs use most of the processor'), graphics: t('the graphics card is busy'), memory: t('little memory is free'), screen: t('something fills the whole screen'), program: t('a program that you chose is running') };
 
@@ -106,7 +106,7 @@ export function healthPage() {
       h('span', { class: 'rest-buttons' }, button({ label: t('Hibernate now'), about: tool.name, disabled: tool.state !== 'warm', onClick: () => { void change('rest', { addon: tool.id }); } }),
       button({ label: t('Pin warm'), about: tool.name, icon: 'pin', pressed: tool.pinned, onClick: () => { void change('pin', { addon: tool.id, pinned: !tool.pinned }); } })))));
     /** @param {string} id */
-    const devices = id => { const found = next.devices.find(item => item.id === id)?.count || 0; return t`${many(found, '{n} device is', '{n} devices are')} logged in`; };
+    const devices = id => { const found = next.devices.find(item => item.id === id)?.count || 0; return many(found, '{n} device is logged in', '{n} devices are logged in'); };
     const owner = next.devices.find(item => !next.people.some(person => person.id === item.id));
     fill(people, h('ul', { class: 'list' }, owner && h('li', { class: 'rest-row' }, icon('user'), h('span', { class: 'grow stack stack-tight' }, h('strong', {}, owner.name), h('span', { class: 'soft small' }, devices(owner.id))), h('span', { class: 'rest-state' }, t('Always open'))),
       next.people.map(person => h('li', { class: 'rest-row' }, icon('user'), h('span', { class: 'grow stack stack-tight' }, h('strong', {}, person.name), h('span', { class: 'row' }, stateText(person)), h('span', { class: 'soft small' }, devices(person.id))),

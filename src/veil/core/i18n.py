@@ -35,7 +35,6 @@ LOCALES = VEIL / "locales"
 MAX_CATALOG = 4 * 1024**2
 MAX_WISHES = 20
 CODE = re.compile(r"[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2}|-\d{3})?")
-RIGHT_TO_LEFT = frozenset({"ar", "fa", "he", "ur"})
 
 Words = str | dict[str, str]
 Catalogs = Mapping[str, Mapping[str, Words]]  # The words of an addon by other people, for each language.

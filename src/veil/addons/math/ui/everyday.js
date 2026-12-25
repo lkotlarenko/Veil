@@ -40,14 +40,14 @@ const MEDIA = [
     if (side === 'h') size.reverse();
     return { lines: [[t('New size'), `${tell.n(size[0])} × ${tell.n(size[1])}`], [t('Scale'), `${tell.n(multiply(divide(n, side === 'w' ? w : h), HUNDRED), 1)}%`]], steps: [`${side === 'w' ? t('Height') : t('Width')} = ${tell.n(n)} × ${tell.n(side === 'w' ? h : w)} / ${tell.n(side === 'w' ? w : h)} ${tell.is(other)}`], note: isWhole(other) ? undefined : t('Rounded to whole pixels.') };
   } },
-  { id: 'size', label: t('File size'), fields: [{ name: 'v', label: t('Video in Mbit per second'), start: '8' }, { name: 'a', label: t('Sound in kbit per second'), start: '192', optional: true }, { name: 'time', label: t('Length'), kind: 'text', start: '1:30:00', help: t('Hours, minutes and seconds, or only minutes.') }], solve: ({ v, a, time }, { tell, decimal }) => {
+  { id: 'size', label: t('File size'), fields: [{ name: 'v', label: t('Video in Mbit per second'), start: '8' }, { name: 'a', label: t('Sound in kbit per second'), start: '192', optional: true }, { name: 'time', label: t('Duration'), kind: 'text', start: '1:30:00', help: t('Hours, minutes and seconds, or only minutes.') }], solve: ({ v, a, time }, { tell, decimal }) => {
     const seconds = readTime(time, decimal());
     above(v, seconds);
     const rate = add(multiply(v, whole(1_000_000)), multiply(a ?? ZERO, whole(1000)));
     const bytes = divide(multiply(rate, seconds), whole(8));
     return { lines: [[t('File size'), t`${tell.n(divide(bytes, whole(1e9)), 2)} GB`], [t('In GiB'), tell.n(divide(bytes, whole(2 ** 30)), 2)], [t('In MB'), tell.n(divide(bytes, whole(1e6)), 1)]], steps: [t`Both together: ${tell.n(divide(rate, whole(1_000_000)))} Mbit per second`, t`Times ${tell.n(seconds)} seconds, divided by 8 because a byte has 8 bits`] };
   } },
-  { id: 'rate', label: t('Bitrate for a size'), fields: [{ name: 'mb', label: t('Size of the file in MB'), start: '25' }, { name: 'time', label: t('Length'), kind: 'text', start: '0:03:00', help: t('Hours, minutes and seconds, or only minutes.') }, { name: 'a', label: t('Sound in kbit per second'), start: '128', optional: true }], solve: ({ mb, time, a }, { tell, decimal }) => {
+  { id: 'rate', label: t('Bitrate for a size'), fields: [{ name: 'mb', label: t('Size of the file in MB'), start: '25' }, { name: 'time', label: t('Duration'), kind: 'text', start: '0:03:00', help: t('Hours, minutes and seconds, or only minutes.') }, { name: 'a', label: t('Sound in kbit per second'), start: '128', optional: true }], solve: ({ mb, time, a }, { tell, decimal }) => {
     const seconds = readTime(time, decimal());
     above(mb, seconds);
     const all = divide(multiply(mb, whole(8000)), seconds);

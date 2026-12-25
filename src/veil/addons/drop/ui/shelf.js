@@ -169,7 +169,7 @@ export function createShelf(host, { together, learned }) {
     problem.hidden = !state.problem;
     const words = state.problem && t`${state.problem} Until it works, the files wait on this computer.`;
     if (problemText.textContent !== words) fill(problemText, words);
-    fill(tight, t`The disk of the computer is almost full, so only ${sizeText(room)} more fit.`);
+    fill(tight, t`The disk of the computer is almost full, so there is only room for ${sizeText(room)} more.`);
     fill(count, all.length ? many(all.length, '{n} file', '{n} files') : t('Nothing here yet'));
     clear.hidden = !all.some(file => file.mine !== false);
     searchArea.hidden = all.length <= SEARCH_FROM && !search;

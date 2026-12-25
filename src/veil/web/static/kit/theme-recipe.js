@@ -22,7 +22,7 @@ export const BASES = {
 };
 /** Good first choices. Any other colour is possible too. @type {Record<string, string>} */
 export const ACCENTS = { teal: '#0c7a70', green: '#2b7743', blue: '#2866ab', purple: '#7549b3', pink: '#b02f7b', red: '#b3362b', orange: '#c46a12', yellow: '#c79a10', gray: '#5f6d6a' };
-export const CORNERS = /** @type {const} */ ([[0, t('Square')], [50, t('Slightly round')], [100, t('Round')], [180, t('Very round')]]);
+export const CORNERS = /** @type {const} */ ([[0, t('Sharp')], [50, t('Slightly round')], [100, t('Round')], [180, t('Very round')]]);
 
 /** @param {string} hex @param {number} most @returns {[number, number]} the two axes of its colour, but quiet */
 function quiet(hex, most) {

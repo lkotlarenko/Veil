@@ -73,7 +73,7 @@ export function statisticsPart() {
     const most = Math.max(1, ...found.items.map(item => item.size));
     if (!all && !found.media.length) { fill(room, h('p', { class: 'soft' }, t('There is nothing yet.'))); return; }
     fill(room, h('p', {}, woven(found.complete ? t('Your things in Veil need {0}.') : t('Your things in Veil need more than {0}.'), h('strong', {}, sizeText(all)))),
-      barList({ label: t('Room of your things'), rows: found.items.map(item => ({ name: item.name, text: sizeText(item.size), part: item.size / most, note: item.text, sign: icon(item.icon) })) }),
+      barList({ label: t('Space used by your things'), rows: found.items.map(item => ({ name: item.name, text: sizeText(item.size), part: item.size / most, note: item.text, sign: icon(item.icon) })) }),
       found.media.length > 0 && [h('h3', {}, t('In your own folders')), h('p', { class: 'soft small' }, t('These files are yours. Veil only shows them, so they do not count above.')),
         h('ul', { class: 'list' }, found.media.map(item => h('li', {}, icon(item.icon), h('span', { class: 'grow' }, item.name), h('span', {}, `${many(item.files, '{n} file', '{n} files')} · ${sizeText(item.size)}`))))].flat());
   };
@@ -85,11 +85,11 @@ export function statisticsPart() {
     parts.length > 0 && barList({ label: t`Progress in ${name}`, rows: parts.map(part => ({ name: part.label, text: part.value, part: part.part })) })))
     : h('p', { class: 'soft' }, t('As soon as you learn with Cards or Kana, or keep track of your medicines, you see here how it goes.')));
 
-  const range = choiceField({ label: t('Time'), options: RANGES, value: days, onChange: value => { days = value; void attempt(loadUse); } });
+  const range = choiceField({ label: t('Period'), options: RANGES, value: days, onChange: value => { days = value; void attempt(loadUse); } });
   /** @param {HTMLElement} place @param {() => Promise<void>} load */
   const start = (place, load) => { load().catch(() => fill(place, h('p', { class: 'problem' }, t('These numbers could not be read. Please open this page again.')))); };
   start(use, loadUse);
   start(room, async () => drawRoom(await api('/api/statistics/room')));
   start(habits, async () => drawHabits((await api('/api/statistics/habits')).habits));
-  return { element: h('div', { class: 'settings-part' }, section(t('How you use Veil'), 'chart-column', range, use), section(t('Room of your things'), 'hard-drive', room), section(t('Learning and habits'), 'graduation-cap', habits), section(t('Your numbers'), 'shield', choice)) };
+  return { element: h('div', { class: 'settings-part' }, section(t('How you use Veil'), 'chart-column', range, use), section(t('Space used by your things'), 'hard-drive', room), section(t('Learning and habits'), 'graduation-cap', habits), section(t('Your numbers'), 'shield', choice)) };
 }

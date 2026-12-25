@@ -470,7 +470,7 @@ def test_pictures_and_videos(page: Any) -> None:
     expect(line(page, "In GiB")).to_have_text(f"{size / 2**30:.2f}")
     choose(page, "Bitrate for a size")
     expect(line(page, "Video and sound")).to_have_text("1111 kbit/s")
-    write(page, "Length", "1:75:00")
+    write(page, "Duration", "1:75:00")
     expect(page.locator(".mt-answer:visible")).to_contain_text("go up to 59")
 
 

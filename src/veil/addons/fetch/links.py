@@ -66,7 +66,7 @@ def find_links(text: str) -> list[Link]:
 def checked_link(value: object) -> str:
     """Refuse everything that is no usual web address. The outbound client checks where it really leads."""
     if not isinstance(value, str) or not 0 < len(value) <= MAX_LINK:
-        raise Problem("This is no link that Veil can load.")
+        raise Problem("This is not a link that Veil can load.")
     try:
         parts = page_address(value)
     except OutboundError as exc:
@@ -81,7 +81,7 @@ def checked_sum(value: object) -> str:
     text = re.sub(r"\s", "", value).lower() if isinstance(value, str) and len(value) < 200 else "?"
     text = text.removeprefix("sha256:").removeprefix("md5:")
     if text and (len(text) not in CHECKSUMS or not re.fullmatch(r"[0-9a-f]+", text)):
-        raise Problem("This is no SHA-256 or MD5 checksum. It has 64 or 32 signs from 0 to 9 and a to f.")
+        raise Problem("This is not a SHA-256 or MD5 checksum. It has 64 or 32 signs from 0 to 9 and a to f.")
     return text
 
 

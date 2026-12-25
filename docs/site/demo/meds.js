@@ -230,7 +230,7 @@ const table = doses => {
   /** @param {string | number} text */
   const cell = text => { const safe = /^[=+\-@\t\r]/.test(String(text)) ? `'${text}` : String(text); return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe; };
   /** @type {Record<string, string>} */
-  const words = { taken: t('Taken'), late: t('Taken late'), skipped: t('Left out'), missed: t('Missed'), due: t('Open'), open: t('Open') };
+  const words = { taken: t('Taken'), late: t('Taken late'), skipped: t('Left out'), missed: t('Missed'), due: t('Still open'), open: t('Still open') };
   const rows = doses.map(({ medicine, slot, at, amount, state, note }) => [slot.slice(0, 10) || at.slice(0, 10), slot.slice(11), medicine.name, doseOf(medicine), amount, words[state], ['taken', 'late'].includes(state) ? at.replace('T', ' ') : '', note]);
   return `\ufeff${[[t('Day'), t('Planned'), t('Medicine'), t('Dose'), t('Amount'), t('What happened'), t('Taken at'), t('Note')], ...rows].map(row => `${row.map(cell).join(',')}\r\n`).join('')}`;
 };

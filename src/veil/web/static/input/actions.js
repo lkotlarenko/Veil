@@ -6,7 +6,6 @@
 // Whatever handles it calls preventDefault(). Otherwise the usual thing happens.
 
 import { currentScope, dismissTop } from '../kit/dialog.js';
-import { t } from '../kit/i18n.js';
 import { focusElement, moveFocus } from './focus.js';
 
 /**
@@ -27,7 +26,7 @@ export function isTextField(element) {
   return element instanceof HTMLTextAreaElement || (element instanceof HTMLInputElement && !NOT_TEXT.has(element.type));
 }
 
-const OWN_ARROWS = t('select, input:is([type="number"], [type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"], [type="radio"])');
+const OWN_ARROWS = 'select, input:is([type="number"], [type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"], [type="radio"])';
 
 /** A gamepad cannot open the list of a browser, so it goes from one choice to the next. @param {HTMLSelectElement} select @param {1 | -1} step */
 function nextChoice(select, step) {

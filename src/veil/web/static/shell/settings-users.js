@@ -40,7 +40,7 @@ function showInvitation({ profile, code, hours, address, link, qr }) {
   openDialog({ title: t`A code for ${profile.name}`, content: [
     qr ? h('div', { class: 'pairing' }, h('p', {}, t`${profile.name} scans this with the camera of a phone in your Wi-Fi, and chooses a password.`), qrPicture(qr),
       h('p', { class: 'soft' }, woven(t('No camera? Open {0}, choose {1} and enter:'), h('strong', {}, address), profile.name)), h('p', { class: 'code' }, code), copy)
-      : h('div', { class: 'pairing' }, h('p', {}, t`${profile.name} opens Veil on this computer, chooses the own name and enters this code:`), h('p', { class: 'code' }, code),
+      : h('div', { class: 'pairing' }, h('p', {}, t`${profile.name} opens Veil on this computer, chooses a name and enters this code:`), h('p', { class: 'code' }, code),
         h('p', { class: 'soft' }, t('To let other devices in, switch on “Allow devices on my Wi-Fi” under “Privacy & Security”.')), copy),
     h('p', { class: 'soft small' }, t`The code works once and ends after ${hours} hours. Veil does not show it again, but you can always make a new one.`)] });
 }
@@ -158,7 +158,7 @@ export function usersPart(shell) {
   void attempt(load);
   const stops = ['users', 'missed'].map(kind => onNews(kind, () => { load().catch(() => {}); }));
   return { element: h('div', { class: 'settings-part' }, you.element,
-    section(t('People'), 'users', h('p', { class: 'soft' }, t('Everybody gets an own password and own notes, cards, books, looks and everything else. Nobody sees what belongs to somebody else. The person who looks after this computer can always reach the files on it.')), people, h('div', {}, add, full)),
+    section(t('People'), 'users', h('p', { class: 'soft' }, t('Everybody gets their own password, and their own notes, cards, books, look and everything else. Nobody sees what belongs to somebody else. The person who looks after this computer can always reach the files on it.')), people, h('div', {}, add, full)),
     things,
     section(t('Shared by everybody'), 'inbox', shared)),
   show: you.draw,

@@ -116,7 +116,7 @@ export function openSearch({ list, go }, begun) {
       inside.map(group => section(group.name, group.items.map(item => ({ ...item, path: `${group.addon}/${item.path}` })))),
       settings.length > 0 && section(t('Settings'), settings), !!text && inPage());
     const waiting = text !== asked;
-    const said = !text ? '' : !count ? (waiting ? t('Searching…') : t`Nothing was found for “${text}”. Try another word, or fewer letters.`) : `${many(count, '{n} result', '{n} results')}${failed && !waiting ? t('. Not everything could be searched.') : ''}`;
+    const said = !text ? '' : !count ? (waiting ? t('Searching…') : t`Nothing was found for “${text}”. Try another word, or fewer letters.`) : `${many(count, '{n} result', '{n} results')}${failed && !waiting ? `. ${t('Not everything could be searched.')}` : ''}`;
     if (status.textContent !== said) status.textContent = said;
     status.classList.toggle('hidden-label', !!count && !(failed && !waiting));
     if (at) /** @type {HTMLElement} */ (results.querySelector(`[href="${CSS.escape(at)}"]`) || field).focus({ preventScroll: true });

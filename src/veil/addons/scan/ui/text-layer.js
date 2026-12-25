@@ -6,8 +6,6 @@
 // and a table that says which sign each one means. So no text can become a command, and every script works. The font has
 // one sign, a line without any thickness, because nobody ever sees it. Some programs skip signs that have no size.
 
-import { t } from '../../kit/i18n.js';
-
 /**
  * A line as the server gives it: [start, direction, [x1, y1, x2, y2], [[left, top, right, bottom, confidence, text], …]]
  * @typedef {[number, 0 | 1 | 2, number[], [number, number, number, number, number, string][]]} Line
@@ -89,7 +87,7 @@ function pageText({ width, height, lines }, [wide, high], code) {
         : direction === 1 ? [-cos, -sin, -sin, cos, start * across, y1 + (start * across - x1) * slope]
           : [cos, sin, -sin, cos, start * across, y1 + (start * across - x1) * slope];
       const stretch = Math.max(0.1, (length / cos / (signs.length * size * WIDE / 1000)) * 100);
-      content.push(t`${place.map(number).join(' ')} Tm ${number(stretch)} Tz <${signs.map(code).join('')}${next && !together ? code(' ') : ''}> Tj`);
+      content.push(`${place.map(number).join(' ')} Tm ${number(stretch)} Tz <${signs.map(code).join('')}${next && !together ? code(' ') : ''}> Tj`);
     });
   }
   return `${[...content, 'ET'].join('\n')}\n`;

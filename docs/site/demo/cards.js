@@ -15,7 +15,7 @@ import { keep, notHere } from './store.js';
  * @typedef {{ card: number, deck: number, at: number, rating: number, state: number, days: number, took: number, before: Card, buried: number[] }} Review
  */
 
-const KINDS = [{ id: 1, name: t('Basic') }, { id: 2, name: t('Basic and reversed') }, { id: 4, name: t('Type the answer') }].map(kind => ({ ...kind, gaps: false, fields: [t('Front'), t('Back')], own: true }));
+const KINDS = [{ id: 1, name: t('Basic') }, { id: 2, name: t('Basic and reversed') }, { id: 4, name: t('Type the answer') }].map(kind => ({ ...kind, gaps: false, fields: [t('Front'), t('Back side')], own: true }));
 const STATES = ['new', 'learning', 'review', 'learning'];
 const FRESH = { state: 0, due: 0, step: 0, days: 0, memory: null, last: null, reps: 0, lapses: 0, suspended: false, buried: 0 };
 const NEW_A_DAY = 20;

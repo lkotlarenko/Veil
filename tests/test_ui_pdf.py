@@ -81,7 +81,7 @@ def test_pages_are_sorted_turned_and_saved(open_page: OpenPage, theme: str, size
     assert order(page) == ["page 1 of one.pdf", "page 3 of one.pdf", "page 2 of one.pdf", "photo.jpg"]
     tile(page, 2).click()
     tile(page, 1).click()
-    page.get_by_role("button", name="Leave out").click()
+    page.get_by_role("button", name="Leave these out").click()
     expect(page.get_by_text("3 pages. Select some")).to_be_visible()
     page.get_by_role("button", name="Undo").click()
     expect(page.get_by_text("4 pages. Select some")).to_be_visible()

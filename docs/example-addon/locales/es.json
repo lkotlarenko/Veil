@@ -1,42 +1,42 @@
 {
-  "page": {
-    "Nothing counted yet.": "Todavía no se ha contado nada.",
-    "Save the numbers": "Guardar los números",
-    "Your text": "Tu texto",
-    "Count a text": "Contar un texto",
-    "Count": "Contar",
-    "Reading speed": "Velocidad de lectura",
-    "Count words": "Contar palabras",
-    "Search": "Buscar",
-    "Counted texts": "Textos contados",
-    "Counted before": "Contados antes",
-    "Remove": "Eliminar",
-    "No texts here.": "Aquí no hay textos.",
-    "Reports": "Informes",
-    "Download": "Descargar",
-    "No reports yet.": "Todavía no hay informes.",
-    "about {0} min to read": "unos {0} min de lectura",
-    "{n} words": {
-      "one": "{n} palabra",
-      "other": "{n} palabras"
-    },
-    "{n} letters": {
-      "one": "{n} letra",
-      "other": "{n} letras"
-    },
-    "{n} files": {
-      "one": "{n} archivo",
-      "other": "{n} archivos"
-    }
+ "page": {
+  "Nothing counted yet.": "Todavía no se ha contado nada.",
+  "Save the numbers": "Guardar los números",
+  "Your text": "Tu texto",
+  "Count a text": "Contar un texto",
+  "Count": "Contar",
+  "Reading speed": "Velocidad de lectura",
+  "Count words": "Contar palabras",
+  "Search": "Buscar",
+  "Counted texts": "Textos contados",
+  "Counted before": "Contados antes",
+  "Remove": "Quitar",
+  "No texts here.": "Aquí no hay textos.",
+  "Reports": "Informes",
+  "Download": "Descargar",
+  "No reports yet.": "Todavía no hay informes.",
+  "about {0} min to read": "unos {0} min de lectura",
+  "{n} words": {
+   "one": "{n} palabra",
+   "other": "{n} palabras"
   },
-  "program": {
-    "Word count": "Contador de palabras",
-    "Counts the words of texts, says how long they take to read, and remembers the results.": "Cuenta las palabras de los textos, dice cuánto se tarda en leerlos y recuerda los resultados.",
-    "Count words": "Contar palabras",
-    "Words counted": "Palabras contadas",
-    "Count": "Contar",
-    "Search": "Buscar",
-    "Words per minute": "Palabras por minuto",
-    "How fast you read. Most people read 200 to 250 words.": "Lo rápido que lees. La mayoría de las personas lee entre 200 y 250 palabras."
+  "{n} letters": {
+   "one": "{n} letra",
+   "other": "{n} letras"
+  },
+  "{n} files": {
+   "one": "{n} archivo",
+   "other": "{n} archivos"
   }
+ },
+ "program": {
+  "Word count": "Contador de palabras",
+  "Counts the words of texts, says how long they take to read, and remembers the results.": "Cuenta las palabras de los textos, dice cuánto se tarda en leerlos y recuerda los resultados.",
+  "Count words": "Contar palabras",
+  "Words counted": "Palabras contadas",
+  "Count": "Contar",
+  "Search": "Buscar",
+  "Words per minute": "Palabras por minuto",
+  "How fast you read. Most people read 200 to 250 words.": "Lo rápido que lees. La mayoría de las personas lee entre 200 y 250 palabras."
+ }
 }

@@ -23,7 +23,7 @@ async function loadPrograms() { return (await api('/api/programs')).programs; }
 
 /** @param {Program} program */
 function facts(program) {
-  return h('span', {}, `${program.licence} · `, h('a', { href: program.homepage, target: '_blank', rel: 'noopener noreferrer' }, t`About ${program.name}`));
+  return h('span', {}, `${program.licence} · `, h('a', { href: program.homepage, target: '_blank', rel: 'noopener noreferrer' }, t`Website of ${program.name}`));
 }
 
 /**

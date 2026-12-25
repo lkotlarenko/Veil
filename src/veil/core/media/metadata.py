@@ -46,7 +46,7 @@ _WORDS = {
     "encoded_by": N("Encoded by"), "language": N("Language"), "lyrics": N("Lyrics"), "make": N("Maker of the camera"),
     "model": N("Camera"), "software": N("Program"), "location": N("Place"), "location-eng": N("Place"), "publisher": N("Publisher"),
     "tsrc": N("Recording number"), "isrc": N("Recording number"), "handler_name": N("Name of the track"), "rating": N("Rating"),
-    "show": N("Show"), "episode_id": N("Episode"), "season_number": N("Season"), "major_brand": N("Kind of container"),
+    "show": N("Series"), "episode_id": N("Episode"), "season_number": N("Season"), "major_brand": N("Kind of container"),
     "minor_version": N("Version of the container"), "compatible_brands": N("Plays like"), "vendor_id": N("Maker of the program"),
     "lyrics-eng": N("Lyrics"), "bpm": N("Beats per minute"), "tbpm": N("Beats per minute"),
     "com.apple.quicktime.make": N("Maker of the camera"), "com.apple.quicktime.model": N("Camera"),

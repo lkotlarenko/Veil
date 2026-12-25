@@ -55,8 +55,8 @@ export function createEdit(host, leave, done) {
     const weekly = new Set(plain && rule?.freq === 'weekly' && rule.days.length ? rule.days.map(([, item]) => item) : [weekdayOf(host, day)]);
     const every = host.textField({ label: t('Every how many'), type: 'number', inputMode: 'numeric', steps: true, min: 1, max: 999, value: rule?.interval || 1 });
     const [short, long] = [weekdays(host, 'short'), weekdays(host, 'long')];
-    const week = h('div', { class: 'field' }, h('span', { class: 'label' }, t('On')));
-    const drawWeek = () => fill(week, h('span', { class: 'label' }, t('On')), h('div', { class: 'choice', role: 'group', 'aria-label': t('Days of the week') }, short.map((label, index) => h('button', { type: 'button', 'aria-pressed': weekly.has(index + 1), 'aria-label': long[index], on: { click: (/** @type {MouseEvent} */ press) => {
+    const week = h('div', { class: 'field' }, h('span', { class: 'label' }, t('On these days')));
+    const drawWeek = () => fill(week, h('span', { class: 'label' }, t('On these days')), h('div', { class: 'choice', role: 'group', 'aria-label': t('Days of the week') }, short.map((label, index) => h('button', { type: 'button', 'aria-pressed': weekly.has(index + 1), 'aria-label': long[index], on: { click: (/** @type {MouseEvent} */ press) => {
       if (weekly.has(index + 1)) weekly.delete(index + 1); else weekly.add(index + 1);
       /** @type {HTMLElement} */ (press.currentTarget).setAttribute('aria-pressed', String(weekly.has(index + 1)));
     } } }, label))));

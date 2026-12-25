@@ -54,7 +54,7 @@ export function createDifference(host) {
       rows = result.rows;
       const { less, more, rough, cut } = result;
       fill(summary, less + more ? t`${many(less, '{n} line is', '{n} lines are')} only in the other text (−), and ${more.toLocaleString(LOCALE)} only in yours (+).` : t('Both texts are the same.'),
-        rough && ' ', t('They are very different, so everything between their equal beginning and end is listed.'), cut && ' ', t('The first 2,000 lines are shown.'));
+        rough && ` ${t('They are very different, so everything between their equal beginning and end is listed.')}`, cut && ` ${t('The first 2,000 lines are shown.')}`);
       view.hidden = list.hidden = !(less + more);
       element.hidden = false;
       draw();

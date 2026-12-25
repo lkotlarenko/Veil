@@ -115,7 +115,7 @@ export function soundExport(host, { now, started, changed }) {
   let format = 'mp3';
   let together = true;
   const formats = h('div', { class: 'stack fill' });
-  const files = choices(host, { label: t('Make'), options: [['one', t('One sound')], ['each', t('One file for each part')]], choose: key => { together = key === 'one'; changed(); } });
+  const files = choices(host, { label: t('Create'), options: [['one', t('One sound')], ['each', t('One file for each part')]], choose: key => { together = key === 'one'; changed(); } });
   const folder = host.folderField({ inside: INSIDE });
   const details = createDetails(host, { first: () => now().parts[0]?.ref || '', files: () => [...new Set(now().parts.map(part => part.ref))], fits: name => format !== 'wav' || name !== 'author', remove: false, folder: () => folder.value()?.id || '', started, changed });
   const guess = h('div', { class: 'stack stack-tight', role: 'status' });

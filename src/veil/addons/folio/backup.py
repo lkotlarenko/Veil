@@ -48,7 +48,7 @@ MAX_KEY = 4000
 PROBLEMS = {
     "damaged": N("This backup is damaged. Try another one."),
     "large": N("This backup is too large."),
-    "other": N("This is no backup of Folio or Aidoku."),
+    "other": N("This is not a backup of Folio or Aidoku."),
     "newer": N("This backup was made by a newer version of Veil. Update Veil first."),
 }
 _ORIGIN = re.compile(r"own|folder|feed:[0-9a-f]{16}|ext:[\w.-]{1,100}")

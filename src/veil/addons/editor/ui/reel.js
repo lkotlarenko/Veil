@@ -58,7 +58,7 @@ export function createReel(host, { sheets, choose, go }) {
       const [ref, number, delay] = steps[place];
       item.button.setAttribute('aria-pressed', String(several ? chosen.has(place) : place === at));
       item.button.classList.toggle('now', place === at);
-      item.button.setAttribute('aria-label', t`Frame ${place + 1}, ${secondsText(delay)}${several && place === at ? ', shown' : ''}`);
+      item.button.setAttribute('aria-label', t`Frame ${place + 1}, ${secondsText(delay)}${several && place === at ? t(', shown') : ''}`);
       item.number.textContent = String(place + 1);
       item.time.textContent = secondsText(delay);
       const key = `${number} ${ref}`;

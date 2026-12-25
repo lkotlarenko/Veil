@@ -19,7 +19,6 @@ from pathlib import Path
 
 from veil.core.binary_catalog import ANY, Package, Source
 from veil.core.errors import Problem
-from veil.core.i18n import t
 from veil.security.files import private_folder, write_private
 from veil.security.outbound import OutboundClient
 from veil.security.trusted_keys import YT_DLP, TrustedKey
@@ -95,11 +94,7 @@ class SignedProgram:
         numbers = [int(match[1]) for name in names if (match := _TAG.fullmatch(name))]
         if not numbers:
             return  # Nothing was published since this version of Veil.
-        address = t(
-            "{veil_downloads}ytdlp-{numbers}/veil-ytdlp.json",
-            veil_downloads=VEIL_DOWNLOADS,
-            numbers=max(numbers),
-        )
+        address = f"{VEIL_DOWNLOADS}ytdlp-{max(numbers)}/veil-ytdlp.json"
         proof = f"{address}.sig"
         data = fetch_small(self._outbound, address, limit=MAX_MANIFEST, allow=only(address))
         signature = fetch_small(self._outbound, proof, limit=MAX_SIGNATURE, allow=only(proof))

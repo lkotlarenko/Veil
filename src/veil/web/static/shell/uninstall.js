@@ -29,7 +29,7 @@ export async function openUninstall() {
   /** @param {boolean} deleteData */
   const remove = deleteData => attempt(async () => {
     const sure = await ask(deleteData ? { title: t('Remove Veil and everything in it?'), confirm: t('Yes, remove everything'),
-      text: `${others ? t('The settings and saved items of everybody who uses this Veil are deleted.') : t('Your settings and saved items are deleted.')} ${saved ? t('Only your backup can bring them back. Check that its download has finished.') : t('You have not made a backup now. Without one, nobody can bring them back.')}` }
+      text: `${others ? t('The settings and saved items of everybody who uses this Veil are deleted.') : t('Your settings and saved items are deleted.')} ${saved ? t('Only your backup can bring them back. Check that its download has finished.') : t('You have not made a backup yet. Without one, nobody can bring them back.')}` }
       : { title: t('Remove Veil?'), confirm: t('Yes, remove Veil'), text: t('The program goes away. Your settings and saved items stay on this computer.') });
     if (!sure) return;
     await api('/api/uninstall', { delete_data: deleteData });
@@ -39,7 +39,7 @@ export async function openUninstall() {
 
   const backup = () => attempt(async () => {
     const contents = await api('/api/backup/contents');
-    fill(area, h('p', {}, t('Save the backup outside of Veil, best on another drive. Come back here when the download has finished.')),
+    fill(area, h('p', {}, t('Save the backup outside of Veil, ideally on another drive. Come back here when the download has finished.')),
       makeForm(contents, () => { saved = true; }), h('div', {}, button({ label: t('Back'), icon: 'arrow-left', kind: 'quiet', first: true, onClick: () => { choose(); area.querySelector('button')?.focus(); } })));
     area.querySelector('button')?.focus();
   });

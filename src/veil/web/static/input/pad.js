@@ -91,8 +91,8 @@ export function padFamily(id) {
 }
 /** What is written on the buttons. A generic one has nothing on its four large buttons that Veil could know. @type {Record<Exclude<Glyphs, 'auto'>, Record<string, string>>} */
 export const NAMES = {
-  xbox: { south: 'A', east: 'B', west: 'X', north: 'Y', l1: 'LB', r1: 'RB', l2: 'LT', r2: 'RT', select: t('View'), start: '☰', l3: 'LS', r3: 'RS', home: 'Xbox', l3stick: 'LS', r3stick: 'RS' },
-  playstation: { south: '✕', east: '○', west: '□', north: '△', l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', select: t('Create'), start: '☰', l3: 'L3', r3: 'R3', home: 'PS', l3stick: 'L', r3stick: 'R' },
+  xbox: { south: 'A', east: 'B', west: 'X', north: 'Y', l1: 'LB', r1: 'RB', l2: 'LT', r2: 'RT', select: 'View', start: '☰', l3: 'LS', r3: 'RS', home: 'Xbox', l3stick: 'LS', r3stick: 'RS' },
+  playstation: { south: '✕', east: '○', west: '□', north: '△', l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', select: 'Create', start: '☰', l3: 'L3', r3: 'R3', home: 'PS', l3stick: 'L', r3stick: 'R' },
   nintendo: { south: 'B', east: 'A', west: 'Y', north: 'X', l1: 'L', r1: 'R', l2: 'ZL', r2: 'ZR', select: '−', start: '+', l3: 'LS', r3: 'RS', home: 'Home', l3stick: 'LS', r3stick: 'RS' },
   generic: { l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', select: t('Select'), start: '☰', l3: 'L3', r3: 'R3', home: 'Home', l3stick: 'L', r3stick: 'R' },
 };

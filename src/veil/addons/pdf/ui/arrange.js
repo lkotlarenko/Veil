@@ -73,7 +73,7 @@ export function createArrange(host, { start }) {
     });
   } });
   const large = button({ label: t('Look closer'), icon: 'zoom-in', iconOnly: true, onClick: () => { void look(model.pages().findIndex(page => model.chosen().has(page))); } });
-  const remove = button({ label: t('Leave out'), icon: 'trash', onClick: () => { model.remove(); host.focusElement(all); } });
+  const remove = button({ label: t('Leave these out'), icon: 'trash', onClick: () => { model.remove(); host.focusElement(all); } });
   const undo = button({ label: t('Undo'), icon: 'undo-2', iconOnly: true, onClick: () => { model.undo(); if (undo.disabled) host.focusElement(all); } });
   const status = h('p', { class: 'soft small', role: 'status' });
   const bar = h('div', { class: 'pdf-bar', role: 'group', 'aria-label': t('Pages') }, all, left, right, earlier, later, place, large, remove, undo);

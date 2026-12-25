@@ -248,11 +248,11 @@ touch, mouse, keyboard and gamepad, all themes, WCAG 2.2 AA. From 1.8.0 on, ever
 
 Build these core upgrades first so every new addon in `v1.9.0`–`v1.11.0` inherits them natively:
 
-- [ ] **1.** **Multi-Language System (i18n Modulation SDK) & Full Copy Polish:**
-  - [ ] Build a clean, modular localization engine (`core/i18n.py` + lightweight frontend loader) supporting structured locale catalogs, variable interpolation, pluralization rules, localized dates/numbers/currencies, automatic fallback to English, RTL readiness, and SDK support so community addons ship their own translations cleanly.
-  - [ ] **Copy Audit:** While porting every existing Veil string into the English catalog (`en`), tighten and polish wording across the entire app so every label, helper text, error, and empty state sounds clear, natural, warm, and consistent.
-  - [ ] Ship complete, natural, carefully checked translations for **English (`en`)**, **Brazilian Portuguese (`pt-BR`)**, and **Spanish (`es`)**, selectable per user in Settings (and during first-run setup).
-  - [ ] Add automated CI validation (`scripts/i18n_check.py`: missing keys, broken placeholders, orphan keys, wide-string layout checks in `pt-BR`/`es`) and a clear **`docs/TRANSLATING.md`** guide so community contributors can add new languages effortlessly.
+- [x] **1.** **Multi-Language System (i18n Modulation SDK) & Full Copy Polish:**
+  - [x] Build a clean, modular localization engine (`core/i18n.py` + lightweight frontend loader) supporting structured locale catalogs, variable interpolation, pluralization rules, localized dates/numbers/currencies, automatic fallback to English, RTL readiness, and SDK support so community addons ship their own translations cleanly.
+  - [x] **Copy Audit:** While porting every existing Veil string into the English catalog (`en`), tighten and polish wording across the entire app so every label, helper text, error, and empty state sounds clear, natural, warm, and consistent.
+  - [x] Ship complete, natural, carefully checked translations for **English (`en`)**, **Brazilian Portuguese (`pt-BR`)**, and **Spanish (`es`)**, selectable per user in Settings (and during first-run setup).
+  - [x] Add automated CI validation (`scripts/i18n_check.py`: missing keys, broken placeholders, orphan keys, wide-string layout checks in `pt-BR`/`es`) and a clear **`docs/TRANSLATING.md`** guide so community contributors can add new languages effortlessly.
 - [x] **2.** **Security Hardening (Brute-Force & Attack Resistance):**
   - [x] Add robust **password brute-force protection**: per-IP and per-user progressive exponential backoff, rate limiting, constant-time password verification, bounded lockout with safe local-host owner recovery path (never permanently locking out the machine's own owner), and a clean **Security Activity Log** in Settings showing recent failed login attempts and active sessions.
   - [x] Audit session rotation, CSRF/Origin checks, password strength guidance, and token entropy across all endpoints.

@@ -35,7 +35,7 @@ THUMB = 320
 EDGES = (0, THUMB, 1200, 1800, 2200, 3200, 4400)
 PROBLEMS = {
     b"": N("This file could not be opened. It may be damaged."),
-    b"?broken": N("This file is damaged or no comic."),
+    b"?broken": N("This file is damaged or not a comic."),
     b"?locked": N("This file is protected with a password. Veil cannot open it."),
     b"?packed": N("This file is packed in a way that Veil does not know."),
     b"?crowded": N("This file has too many pages."),

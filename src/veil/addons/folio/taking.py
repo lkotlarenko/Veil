@@ -163,7 +163,7 @@ class Taker:
     def _take(self, job: Job, file: InputFile) -> int:
         kind = KINDS.get(Path(file.name).suffix.lower())
         if kind is None:
-            raise Problem(t("“{name}” is no comic that Folio can open.", name=file.name))
+            raise Problem(t("“{name}” is not a comic that Folio can open.", name=file.name))
         self._store.check_room(file.size)
         found = self._books.look(file.path, kind, job=job)
         name = parse(Path(file.name).stem)

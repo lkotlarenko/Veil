@@ -20,11 +20,11 @@ function describeFacts(facts) {
   const rows = [];
   if (facts.width) rows.push([t('Size in pixels'), `${facts.width.toLocaleString(LOCALE)} × ${facts.height.toLocaleString(LOCALE)}`]);
   if (facts.format) rows.push([t('Format'), `${String(facts.format).toUpperCase()}${facts.moving ? ', moving' : ''}`]);
-  if (facts.seconds) rows.push([t('Length'), clock(facts.seconds)]);
+  if (facts.seconds) rows.push([t('Duration'), clock(facts.seconds)]);
   if (facts.frames) rows.push([t('Movement'), t`${facts.frames.toLocaleString(LOCALE)} frames in ${(facts.milliseconds / 1000).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} seconds`]);
   if (facts.rate) rows.push([t('Pictures per second'), String(Math.round(facts.rate * 100) / 100)]);
   if (facts.sound === false) rows.push([t('Sound'), t('None')]);
-  if (facts.taken) rows.push([t('Taken'), String(facts.taken).replace(/^(\d+):(\d+):/, '$1-$2-')]);
+  if (facts.taken) rows.push([t('Taken on'), String(facts.taken).replace(/^(\d+):(\d+):/, '$1-$2-')]);
   const camera = [facts.camera?.startsWith(facts.maker) ? '' : facts.maker, facts.camera].filter(Boolean).join(' ');
   if (camera) rows.push([t('Camera'), camera]);
   if (facts.lens) rows.push([t('Lens'), facts.lens]);

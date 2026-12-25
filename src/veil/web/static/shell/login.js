@@ -87,7 +87,7 @@ function choosePerson(door) {
   const first = door.people.find(person => person.id === last) || door.people[0];
   const list = h('ul', { class: 'people', 'aria-label': t('People who use this Veil') }, door.people.map(person => h('li', {},
     h('button', { type: 'button', class: 'person-card', data: person === first ? { first: '' } : {}, on: { click: () => enter(door, person) } }, avatar(person), h('span', { class: 'cut' }, person.name)))));
-  return { text: t('Everybody has an own password and own things in Veil.'), fields: [{ element: list }],
+  return { text: t('Everybody has their own password and their own things in Veil.'), fields: [{ element: list }],
     extra: [{ label: t('Use a code from another device'), run: () => door.show(t('Connect with a code'), joinWithCode(door)) }] };
 }
 

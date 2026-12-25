@@ -28,7 +28,7 @@ export function statisticsTool(desk) {
       if (mine !== request) return;
       fill(facts, [[t('Words'), found.words.toLocaleString(LOCALE)], [t('Sentences'), found.sentences.toLocaleString(LOCALE)], [t('Paragraphs'), found.paragraphs.toLocaleString(LOCALE)], [t('To read'), found.words ? time(found.reading) : '\u2013'], [t('To say'), found.words ? time(found.speaking) : '\u2013'], [t('Words in a sentence'), round(found.perSentence)], [t('Letters in a word'), round(found.perWord)]].map(([name, value]) => h('div', {}, h('dt', {}, name), h('dd', {}, value))));
       fill(long, found.longest.words > 25 && [h('h3', {}, t('Longest sentence')), h('p', { class: 'small' }, `${many(found.longest.words, '{n} word', '{n} words')}: \u201c${found.longest.text}\u201d`)]);
-      fill(words, found.top.length ? table(host, t('The most frequent words'), [t('Word'), t('Times'), t('Of all words')], found.top.map(({ word, count }) => [word, count.toLocaleString(LOCALE), `${round((count / found.words) * 100)} %`])) : h('p', { class: 'soft' }, t('There are no words yet.')));
+      fill(words, found.top.length ? table(host, t('The most frequent words'), [t('Word'), t('How often'), t('Of all words')], found.top.map(({ word, count }) => [word, count.toLocaleString(LOCALE), `${round((count / found.words) * 100)} %`])) : h('p', { class: 'soft' }, t('There are no words yet.')));
     } catch (error) { desk.tell(error); }
   };
   void run();

@@ -38,7 +38,7 @@ function languageCard({ language, languages }) {
       await api('/api/language', { language: chosen });
       speak(chosen);
     }) }),
-    h('p', { class: 'soft small' }, t('This choice is for you, on all your devices. Everybody else in Veil has an own one.')));
+    h('p', { class: 'soft small' }, t('This choice is for you, on all your devices. Everybody else in Veil has their own.')));
 }
 
 /** The cards about how Veil looks. ``shape`` holds on all devices, the others on this one. @param {import('./settings-addons.js').AddonList} list @param {HTMLElement} shape */

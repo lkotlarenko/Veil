@@ -73,7 +73,7 @@ export function createWork(host) {
     const online = isOnline(work);
     const own = chapter.here && work.origin !== 'folder';
     const chosen = await host.choose(chapterName(chapter), [
-      { value: 'open', label: t('Read'), icon: 'book-open' },
+      { value: 'open', label: t('Start reading'), icon: 'book-open' },
       chapter.read ? { value: 'unread', label: t('Mark as unread'), icon: 'undo-2' } : { value: 'read', label: t('Mark as read'), icon: 'check' },
       ...(before.length > 1 ? [{ value: 'before', label: t('Mark everything up to here as read'), icon: 'list-checks' }] : []),
       ...(online && !chapter.here && !chapter.locked ? [{ value: 'download', label: t('Download'), icon: 'cloud-download' }] : []),

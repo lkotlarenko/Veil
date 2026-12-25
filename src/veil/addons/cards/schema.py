@@ -32,7 +32,10 @@ BUILT_IN: tuple[tuple[int, str, str, tuple[str, ...], tuple[tuple[str, str, str]
 OWN_MODELS = len(BUILT_IN)
 # What people read of them. The names above are also part of the templates, so they stay in the database as they are.
 _SAID: dict[str, str] = {text: text for text in (N("Basic"), N("Basic and reversed"), N("Fill in the gaps"), N("Type the answer"),
-                                 N("Front"), N("Back"), N("Text"), N("More"))}  # fmt: skip
+                                 N("Front"), N("Text"), N("More"))}  # fmt: skip
+_SAID["Back"] = N(
+    "Back side"
+)  # "Back" alone is also the button that leaves a page, which other languages say in another way.
 
 
 def _quoted(value: object) -> str:

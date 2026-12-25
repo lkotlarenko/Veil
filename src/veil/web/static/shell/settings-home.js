@@ -75,7 +75,7 @@ export function navigationPart(shell) {
   const side = h('div', { class: 'stack fill' });
   const drawSide = () => {
     const { home } = list();
-    fill(side, choiceField({ label: t('Navigation at the side'), options: [['device', t('Each device for itself')], ['names', t('Icons with names')], ['wide', t('Wide')], ['icons', t('Only icons')], ['auto', t('By size of the window')]], value: home.sidebar, onChange: sidebar => { void change({ sidebar }); } }),
+    fill(side, choiceField({ label: t('Navigation at the side'), options: [['device', t('Each device for itself')], ['names', t('Icons with names')], ['wide', t('Wide')], ['icons', t('Only icons')], ['auto', t('Depending on the size of the window')]], value: home.sidebar, onChange: sidebar => { void change({ sidebar }); } }),
       small(t('Small windows and phones always have the navigation at the bottom.')));
   };
   const drawWidgets = async () => {

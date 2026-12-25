@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
-// Messages of this browser. They are only for this device, and only appear while no page of Veil can be seen.
+// Messages in this browser. They are only for this device, and only appear while no page of Veil can be seen.
 
 import { WATCHED, stayConnected, staysConnected } from '../kit/events.js';
 import { t } from '../kit/i18n.js';

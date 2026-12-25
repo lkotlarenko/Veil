@@ -61,7 +61,7 @@ export async function shareDialog({ addon, kind, item, title }) {
   } });
   const rows = people.map(person => {
     const share = given.find(one => one.who.id === person.id);
-    const field = choiceField({ label: t`${person.name} may`, options: [/** @type {[string, string]} */ (['', t('Not see it')]), ...modes.map(mode => /** @type {[string, string]} */ ([mode, MODES[mode]]))], value: wanted.get(person.id) || '', onChange: mode => { wanted.set(person.id, /** @type {Mode | ''} */ (mode)); } });
+    const field = choiceField({ label: t`${person.name} may`, options: [/** @type {[string, string]} */ (['', t('No access')]), ...modes.map(mode => /** @type {[string, string]} */ ([mode, MODES[mode]]))], value: wanted.get(person.id) || '', onChange: mode => { wanted.set(person.id, /** @type {Mode | ''} */ (mode)); } });
     return h('li', {}, avatar(person), h('div', { class: 'grow stack stack-tight fill' }, field, share && !share.accepted && h('p', { class: 'soft small' }, t`${person.name} has not accepted it yet.`)));
   });
   const dialog = openDialog({ title: t`Share “${title}”`, content: people.length ? [

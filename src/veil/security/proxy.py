@@ -32,7 +32,7 @@ WAKE = 0.25
 _OWN_HEADERS = {b"proxy-authorization", b"proxy-connection", b"connection", b"keep-alive", b"host"}
 
 
-class _Refused(Exception):
+class _StatusLine(Exception):
     def __init__(self, status: str) -> None:
         super().__init__(status)
         self.status = status
@@ -118,14 +118,14 @@ class PublicProxy:
                 server, first = self._connect(*self._read_head(client))
             except OutboundError as exc:
                 self.refused = str(exc)
-                raise _Refused("403 Forbidden") from exc
+                raise _StatusLine("403 Forbidden") from exc
             self._keep(server)
             if first:
                 server.sendall(first)
             else:
                 client.sendall(b"HTTP/1.1 200 Connection established\r\n\r\n")
             self._relay(client, server)
-        except _Refused as exc:
+        except _StatusLine as exc:
             try:
                 client.sendall(
                     f"HTTP/1.1 {exc.status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".encode()
@@ -160,7 +160,7 @@ class PublicProxy:
             chunk = client.recv(CHUNK)
             data += chunk
             if not chunk or len(data) > MAX_HEAD:
-                raise _Refused("400 Bad Request")
+                raise _StatusLine("400 Bad Request")
         head, _, rest = data.partition(b"\r\n\r\n")
         first, *headers = head.split(b"\r\n")
         return first, headers, rest
@@ -170,22 +170,22 @@ class PublicProxy:
         fields = [(name.strip(), value.strip()) for name, _, value in (h.partition(b":") for h in headers)]
         login = next((value for name, value in fields if name.lower() == b"proxy-authorization"), b"")
         if not hmac.compare_digest(login, self._login):
-            raise _Refused("407 Proxy Authentication Required")
+            raise _StatusLine("407 Proxy Authentication Required")
         with self._lock:
             self._requests += 1
             if self._requests > MAX_REQUESTS:
-                raise _Refused("429 Too Many Requests")
+                raise _StatusLine("429 Too Many Requests")
         try:
             method, target, _version = first.decode("ascii").split(" ")
         except ValueError as exc:
-            raise _Refused("400 Bad Request") from exc
+            raise _StatusLine("400 Bad Request") from exc
         if method == "CONNECT":
             address = page_address(f"https://{target}")
             if rest or address.target != "/":
-                raise _Refused("400 Bad Request")
+                raise _StatusLine("400 Bad Request")
             return self._outbound.connect(address.host, address.port, IDLE), b""
         if method not in {"GET", "HEAD", "POST"} or not target.lower().startswith("http://"):
-            raise _Refused("405 Method Not Allowed")
+            raise _StatusLine("405 Method Not Allowed")
         address = page_address(target)
         lines = [f"{method} {address.target} HTTP/1.1".encode(), b"Host: " + address.name.encode()]
         lines += [name + b": " + value for name, value in fields if name.lower() not in _OWN_HEADERS]

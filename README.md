@@ -164,6 +164,7 @@ What was planned and what is still wanted is in the [roadmap](docs/ROADMAP.md).
 | [Settings, folders and limits](docs/CONFIGURATION.md) | [Architecture](ARCHITECTURE.md) |
 | [Security](SECURITY.md), and how to report a problem | [Signing and releases](docs/SIGNING_AND_RELEASES.md) |
 | [Privacy](PRIVACY.md) | [Roadmap](docs/ROADMAP.md) |
+| [Help with testing](docs/TESTER_GUIDE.md) | [Translate Veil](docs/TRANSLATING.md) |
 | [Changelog](CHANGELOG.md) | [Code of conduct](CODE_OF_CONDUCT.md) |
 
 ## Take part

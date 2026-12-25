@@ -82,11 +82,7 @@ class AttachedStore:
         now, before = self.shown_in(body), self.of_note(note)
         if self.most_in_note and len(now) > self.most_in_note and len(now) > len(before):
             raise Problem(
-                t(
-                    "A note can have up to {most_in_note} {word}s.",
-                    most_in_note=self.most_in_note,
-                    word=self.word,
-                ),
+                t("A note can have up to {most} sounds.", most=self.most_in_note),
                 status=413,
             )
         for file_id in now - before:

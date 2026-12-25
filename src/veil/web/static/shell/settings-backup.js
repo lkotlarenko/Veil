@@ -51,8 +51,8 @@ const LEFT_OUT = t('Never part of a backup: the pictures and videos in your fold
 
 /** @param {Contents} contents @param {AddonList} list */
 function makeSection(contents, { person: { owner }, household }) {
-  return section(t('Make a backup'), 'archive', h('p', { class: 'soft' }, owner ? t('One file with everything that belongs to Veil. Keep it on another drive, and use it if this computer breaks or you get a new one.') : t('One file with everything that you have in Veil, and nothing of anybody else. Keep it on another drive or device.')),
-    owner && household && h('p', { class: 'row' }, icon('users'), h('span', { class: 'grow' }, t('It holds the things of everybody who uses this Veil. If it is not encrypted, whoever has the file can read all of them.'))), makeForm(contents));
+  return section(t('Make a backup'), 'archive', h('p', { class: 'soft' }, owner ? t('One file with everything that belongs to Veil. Keep it on another drive, and use it if this computer breaks or you get a new one.') : t('One file with everything that you have in Veil, and nothing that belongs to others. Keep it on another drive or device.')),
+    owner && household && h('p', { class: 'row' }, icon('users'), h('span', { class: 'grow' }, t('It holds the things of everybody who uses this Veil. If it is not encrypted, anybody who has the file can read all of them.'))), makeForm(contents));
 }
 
 /**
@@ -216,7 +216,7 @@ function restoreNotice({ restore }, reload, owner) {
       h('p', {}, t`Veil now has the data from ${moment(about.created)}. ${about.encrypted ? '' : t('Enter the passwords and keys of your services and sources again.')}`),
       h('p', { class: 'soft' }, size ? t`The data from before is kept until ${moment(at + 14 * 86400)} and takes up ${sizeText(size)}.` : t`The data from before is kept until ${moment(at + 14 * 86400)}.`),
       h('div', { class: 'row' },
-        button({ label: t('Go back to the data from before'), icon: 'undo-2', onClick: () => { void attempt(async () => { if (await ask({ title: t('Go back?'), text: t`${owner ? t('Veil restarts with') : t('You get')} the data from before the restore. What you changed since then is lost.`, confirm: t('Go back') })) await restart('/api/backup/back'); }); } }),
+        button({ label: t('Go back to the data from before'), icon: 'undo-2', onClick: () => { void attempt(async () => { if (await ask({ title: t('Go back?'), text: `${owner ? t('Veil restarts with the data from before the restore.') : t('You get the data from before the restore.')} ${t('What you changed since then is lost.')}`, confirm: t('Go back') })) await restart('/api/backup/back'); }); } }),
         button({ label: t('Delete the data from before'), icon: 'trash', kind: 'quiet', onClick: () => { void attempt(async () => { if (await ask({ title: t('Delete the data from before?'), text: t('Then you cannot go back any more.'), confirm: t('Delete') })) await dismiss(); }); } })));
   }
   return section(state === 'failed' ? t('The backup was not restored') : t('Everything is as it was before'), state === 'failed' ? 'triangle-exclamation-point' : 'circle-check',

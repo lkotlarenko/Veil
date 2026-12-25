@@ -1,0 +1,34 @@
+{
+ "page": {
+  "Smaller for sharing": "Más pequeño para compartir",
+  "For messages and e-mail. Videos in 720p.": "Para mensajes y correo. Vídeos en 720p.",
+  "Looks good on every screen. Videos up to 1080p.": "Se ve bien en cualquier pantalla. Vídeos hasta 1080p.",
+  "High quality": "Alta calidad",
+  "Differences are hard to see. The size of the picture stays.": "Las diferencias apenas se ven. El tamaño de la imagen se mantiene.",
+  "A certain size": "Un tamaño concreto",
+  "Each file becomes at most as large as you say.": "Cada archivo queda como máximo del tamaño que digas.",
+  "Compressed": "Comprimido",
+  "Make smaller": "Reducir",
+  "Videos and sound need FFmpeg, a free program. Pictures work without it.": "Los vídeos y el sonido necesitan FFmpeg, un programa gratuito. Las imágenes funcionan sin él.",
+  "Size in MB": "Tamaño en MB",
+  "Largest size of each file": "Tamaño máximo de cada archivo",
+  "How small?": "¿Cómo de pequeño?",
+  "Pictures that move still move afterwards.": "Las imágenes animadas siguen moviéndose después.",
+  "Enter a whole number between 1 and 4000.": "Escribe un número entero entre 1 y 4000.",
+  "Roughly {0} instead of {1}.": "Unos {0} en vez de {1}."
+ },
+ "program": {
+  "It is small already, so the original stays.": "Ya es pequeño, así que se queda el original.",
+  "This file could not be made that small. Choose a larger size.": "Este archivo no se pudo hacer tan pequeño. Elige un tamaño mayor.",
+  "Compressing {what}": "Comprimiendo {what}",
+  "Choose how small the files should become.": "Elige lo pequeños que deben quedar los archivos.",
+  "Choose a size between {least} and {most} MB.": "Elige un tamaño entre {least} y {most} MB.",
+  "This file is too long for this size. It needs at least {smallest} MB.": "Este archivo es demasiado largo para este tamaño. Necesita al menos {smallest} MB.",
+  "The length of this file is unknown, so it cannot get a certain size.": "La duración de este archivo es desconocida, así que no puede tener un tamaño concreto.",
+  "Compressor": "Compresor",
+  "Make videos, pictures and sound smaller for sharing.": "Haz vídeos, imágenes y sonido más pequeños para compartir.",
+  "Type a size such as 10 MB, and Veil works out the rest.": "Escribe un tamaño, como 10 MB, y Veil calcula el resto.",
+  "Your own files never change. Every result is a new file.": "Tus propios archivos nunca cambian. Cada resultado es un archivo nuevo.",
+  "Make smaller": "Reducir"
+ }
+}

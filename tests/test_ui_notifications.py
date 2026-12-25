@@ -254,8 +254,8 @@ def test_the_settings(open_page: OpenPage, on: Application, screen: Screen, devi
     where = card(page, "Where")
     send = where.get_by_role("button", name="Send a test notification")
     send.click()
-    expect(where.get_by_role("status")).to_contain_text("Messages of the computer are off.")
-    where.get_by_role("switch", name="Messages of the computer that runs Veil").click()
+    expect(where.get_by_role("status")).to_contain_text("Messages on the computer are off.")
+    where.get_by_role("switch", name="Messages on the computer that runs Veil").click()
     wait_for(lambda: on.notifications.options()["host"])
     send.click()
     expect(where.get_by_role("status")).to_contain_text("accepted the message")
@@ -325,7 +325,7 @@ def test_everything_with_a_gamepad(open_page: OpenPage, filled: Application) -> 
 def allow(page: Any) -> None:
     page.context.add_init_script(SHOWS)
     page.reload()
-    switch = page.get_by_role("switch", name="Messages of this browser")
+    switch = page.get_by_role("switch", name="Messages in this browser")
     switch.click()
     expect(switch).to_be_checked()
     page.wait_for_function("async () => !!(await navigator.serviceWorker.getRegistration('/shell/alerts-worker.js'))?.active")  # fmt: skip
@@ -440,7 +440,7 @@ def test_switching_them_off_leaves_nothing(open_page: OpenPage, on: Application)
     page.get_by_role("button", name="Send a test notification").click()
     expect(page.get_by_text("This browser got one, too.")).to_be_visible()
     assert len(outside(page)) == 1
-    page.get_by_role("switch", name="Messages of this browser").click()
+    page.get_by_role("switch", name="Messages in this browser").click()
     wait_for(lambda: page.evaluate("navigator.serviceWorker.getRegistrations().then(all => all.length)") == 0)
     assert page.evaluate("localStorage.getItem('veil.background')") is None
 
@@ -450,7 +450,7 @@ def test_a_browser_that_refuses_says_so(open_page: OpenPage, on: Application) ->
     page.evaluate("() => { Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'denied' }); }")  # fmt: skip
     page.evaluate("location.hash = '#/settings/program'")
     page.evaluate("location.hash = '#/settings/notifications'")
-    switch = page.get_by_role("switch", name="Messages of this browser")
+    switch = page.get_by_role("switch", name="Messages in this browser")
     expect(switch).to_be_disabled()
     expect(page.get_by_text("This browser does not allow messages from Veil.")).to_be_visible()
 

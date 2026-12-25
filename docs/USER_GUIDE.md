@@ -370,7 +370,7 @@ Choose **Arrange the bar** at the bottom of the bar, or on a phone under **More*
 
 Open **Settings**, **Notifications** and switch them on. A bell called **Alerts** appears in the bar. Its list is the same on all your devices.
 
-- **Where:** messages of the computer that runs Veil also appear while no browser is open. **Messages of this browser** are for the device in your hand: the
+- **Where:** messages of the computer that runs Veil also appear while no browser is open. **Messages in this browser** are for the device in your hand: the
   browser asks for permission, and a page of Veil has to stay open in the background. Phones often stop such pages, so do not rely on them there. **Show details** decides
   whether messages outside of Veil say what happened. **Send a test notification** tries each way.
 - **What:** each tool has its own switch and is off at first. **Cards** reminds you once a day, only if cards are waiting. **Fetch** tells you when everything is
@@ -397,7 +397,7 @@ These choices belong to one device, so the TV and the computer can differ.
 Open **Settings**, then **Statistics**. Choose 7 days, 30 days or a year.
 
 - **How you use Veil** shows how often you opened your tools and what you finished with them.
-- **Room of your things** shows how much your tools keep, and how large your pictures and videos are.
+- **Space used by your things** shows how much your tools keep, and how large your pictures and videos are.
 - **Learning and habits** shows how it goes with Cards, Kana, Meds and the rest.
 
 Move over a column, or press the arrow keys on it, to read its number. **Show as a table** has all of them. Only you see your numbers. Counting can be switched off, and

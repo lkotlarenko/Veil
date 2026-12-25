@@ -3,7 +3,7 @@
 // Follows a task that makes files, and shows what became of each of them.
 
 import { button, h, icon } from '../kit/dom.js';
-import { t } from '../kit/i18n.js';
+import { many, t } from '../kit/i18n.js';
 import { downloadJob, jobCard, jobProblem, sizeText } from './job-card.js';
 
 /**
@@ -16,7 +16,7 @@ const RESULTS = { done: 'circle-check', kept: 'info', failed: 'triangle-exclamat
 /** @param {Result} result */
 function resultRow({ name, state, before, after, note }) {
   const change = state === 'done' && before ? Math.round((1 - after / before) * 100) : 0;
-  const sizes = state !== 'done' ? '' : before ? `${sizeText(before)} → ${sizeText(after)}${change > 0 ? t`, ${change} % smaller` : ''}` : sizeText(after);
+  const sizes = state !== 'done' ? '' : before ? `${sizeText(before)} → ${sizeText(after)}${change > 0 ? ` (${t`${change} % smaller`})` : ''}` : sizeText(after);
   return h('li', {}, icon(RESULTS[state]), h('div', { class: 'grow' }, h('p', { class: 'cut' }, name || t('A file')), sizes && h('p', { class: 'soft small' }, sizes), note && h('p', { class: `small ${state === 'failed' ? 'problem' : 'soft'}` }, note)));
 }
 
@@ -25,7 +25,7 @@ function summary(job) {
   /** @type {Result[]} */
   const files = job.result.files;
   const count = (/** @type {string} */ state) => files.filter(file => file.state === state).length;
-  return [count('done') && t`${count('done')} done`, count('kept') && t`${count('kept')} left as ${count('kept') === 1 ? t('it was') : t('they were')}`, count('failed') && t`${count('failed')} did not work`].filter(Boolean).join(', ');
+  return [count('done') && t`${count('done')} done`, count('kept') && many(count('kept'), '{n} left as it was', '{n} left as they were'), count('failed') && t`${count('failed')} did not work`].filter(Boolean).join(', ');
 }
 
 /**

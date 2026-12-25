@@ -34,7 +34,7 @@ export const GROUPS = [
     ['in2', t('Square inches'), '0.00064516'], ['ft2', t('Square feet'), '0.09290304'], ['ac', t('Acres'), '4046.8564224'], ['mi2', t('Square miles'), '2589988.110336']]) },
   { id: 'speed', name: t('Speed'), start: 'kmh', units: units([
     ['ms', t('Metres per second'), '1'], ['kmh', t('Kilometres per hour'), '5/18'], ['mph', t('Miles per hour'), '0.44704'], ['kn', t('Knots'), '463/900'], ['fts', t('Feet per second'), '0.3048']]) },
-  { id: 'time', name: t('Time'), start: 'h', units: units([
+  { id: 'time', name: t('Duration'), start: 'h', units: units([
     ['msec', t('Milliseconds'), '0.001'], ['s', t('Seconds'), '1'], ['min', t('Minutes'), '60'], ['h', t('Hours'), '3600'], ['d', t('Days'), '86400'], ['w', t('Weeks'), '604800'],
     ['mo', t('Months (average)'), '2629746'], ['y', t('Years (average)'), '31556952']]) },
   { id: 'data', name: t('Storage'), start: 'GB', units: units([

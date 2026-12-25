@@ -81,7 +81,7 @@ def test_the_owner_sees_how_the_server_is_doing(
     stand = filled.own.addons.stands["kana"]
     assert stand.state == WARM
     page.get_by_role("button", name="Pin warm: Kana").click()
-    expect(page.get_by_text("Warm, pinned")).to_be_visible()
+    expect(page.get_by_text("Awake, pinned")).to_be_visible()
     assert stand.pinned
     page.get_by_role("button", name="Pin warm: Kana").click()
     page.get_by_role("button", name="Hibernate now: Kana").click()
