@@ -63,6 +63,9 @@ removed, and the rest still works.
 | `core/picker.py` | Choosing folders without showing real paths |
 | `core/workers.py` | Separate processes for risky work, ended after 20 idle seconds |
 | `core/startup.py` | Starting Veil with the user account |
+| `core/described.py`, `core/stands.py`, `core/lifecycle.py` | What is known about an addon without loading it, its place while it comes and goes, and when that happens |
+| `core/governor.py`, `core/condition.py` | Whether the computer is busy, and what Veil uses itself |
+| `core/statistics.py`, `core/figures.py`, `web/statistics.py` | How one person uses Veil, and graphs of addons |
 | `core/updates.py`, `core/versions.py`, `core/snapshot.py` | Fetching new versions, which one runs, a copy of the data |
 | `security/updates.py`, `security/trusted_keys.py` | Which updates are genuine |
 | `security/unpack.py` | The only way to open an archive |
@@ -142,14 +145,60 @@ them. They only know these names. So nothing else would have been safe for peopl
 - Files are answered with `Vary: Cookie`, and `kit/memory.js` keeps what a browser remembers for each person. So two people can share a browser.
 - All people together share the threads, the processes and the limits for jobs. Only somebody who is switched on has an open space.
 
+## Cold, warm and at rest
+
+Nobody in Veil holds an addon. They hold its `Stand`, which knows its description and gets the addon when it is needed.
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> cold: Veil starts
+  cold --> warm: first request, task or search
+  warm --> rest: nobody uses it
+  rest --> warm: a request, a task or its own moment
+  state "Cold, only about.py is loaded" as cold
+  state "Warm" as warm
+  state "At rest, closed" as rest
+```
+
+- **Cold.** At the start, Veil loads only the descriptions. `Later` announces how many steps for the database an addon has. The addon is loaded for them only if one is new. `tests/test_rest.py` lists what may not be loaded.
+- **Warm.** `Stand.using()` and `enter()` count who uses the addon, also while an answer is still on its way or a task runs. It never rests before the last one is done.
+- **At rest.** `core/lifecycle.py` has one thread that sleeps until the next moment at which something may rest or has to wake up. If there is none, there is no thread. The same happens to the `Space` of a person
+  who is not there: its database closes. Only a session of this person or a reminder opens it again.
+- **Rhythm.** Veil remembers the usual pause between two uses, and waits longer for somebody who comes back soon. If something is needed again right after it went to rest, the patience doubles, at most four times. So nothing is
+  put away and fetched again all the time.
+- **What it brings.** Resting closes databases, helpers and lists. Python keeps the parts of a program that it has loaded once, so most of the gain is in what is never loaded, see [Cost](#cost).
+
+`web/guard.py` checks the origin, the session and its token before the waking. A stranger never makes Veil load anything.
+
+## Stepping back
+
+`core/governor.py` decides whether the computer has time. It looks once when a task starts or a message is about to pop up, and an answer counts for 20 seconds. Only while a task waits, it looks again every 5 minutes.
+There are no other looks.
+
+| System | What it can see |
+|---|---|
+| Linux | Processor without the helpers of Veil, load of AMD graphics cards, free memory, names of programs |
+| Windows | Processor, free memory, a program in full screen, names of programs |
+| macOS | Load of the processor, names of programs |
+
+On Windows and macOS, the processor does not count while Veil works itself, because the system does not tell both apart. While the computer is busy, tasks with `background=True` wait for up to 12 hours. Nobody asked for those, such as
+looking for new files. All others run one at a time, with a quarter of the cores and at most two. Messages stay in the list. A waiting task can always be started by hand. Names of programs are compared and forgotten.
+
+## Statistics and server health
+
+`core/statistics.py` writes one number for each day, tool and kind into the database of the person. Everything else is worked out when somebody looks: `figures()` of the addons that have some, and the size of files, for at most 2 seconds.
+Server health belongs to the owner. The page asks every few seconds while it is visible, and the server keeps nothing of it. `kit/chart.js` draws all graphs, with a table for each of them.
+
 ## How to add an addon
 
 This is about addons that are a part of Veil. [Write an addon](docs/ADDON_SDK.md) explains those by other people, and the
 file `veil-addon.json` that both use.
 
-1. Create `src/veil/addons/<id>/veil-addon.json`, which says what the addon is and what it needs, and `addon.py` with a subclass of `Addon`.
+1. Create `src/veil/addons/<id>/veil-addon.json`, which says what the addon is and what it needs, `about.py` with a subclass of
+   `Described`, and `addon.py` with a subclass of that and of `Addon`.
 2. Create `src/veil/addons/<id>/ui/index.js` with its page, and `style.css` if needed.
-3. Add the class to `ADDONS` in `src/veil/app.py`. Nothing else changes. The homepage,
+3. Add the class of `about.py` to `ADDONS` in `src/veil/app.py`. Nothing else changes. The homepage,
    navigation and settings show the addon by themselves.
 
 ```json
@@ -163,7 +212,17 @@ file `veil-addon.json` that both use.
 ```
 
 ```python
-class NotesAddon(Addon):  # Everything in veil-addon.json becomes an attribute, such as self.name.
+class AboutNotes(Described):  # about.py: all that Veil loads at the start. Everything in veil-addon.json becomes an attribute.
+    migrations = Later(1, _tables)  # _tables imports and returns the steps below.
+
+    @classmethod
+    def load(cls) -> type[Addon]:
+        from veil.addons.notes.addon import NotesAddon
+
+        return NotesAddon
+
+
+class NotesAddon(AboutNotes, Addon):  # addon.py: loaded when somebody needs it.
     migrations = (("CREATE TABLE notes (text TEXT NOT NULL)",),)
 
     @property
@@ -202,6 +261,9 @@ export default function start(host) {
   returns a card with one button if one is missing, or nothing. See [Other programs](#other-programs).
 - **Subtitles.** An addon that offers videos can offer files of the kind `subtitle`, too. `core/subtitles.py` finds the ones next to
   a video and turns them into times and plain text. The viewer asks for them if an item has a `ref`.
+- **Loading and resting.** `about.py` imports nothing heavy, and `tests/test_rest.py` watches over that. Whoever needs an addon goes through its `Stand`, see [Cold, warm and at rest](#cold-warm-and-at-rest). An addon
+  that holds something which must not be lost says so in `may_rest()`, or hands it over in `carry_over()` and `carry_on()`. One that does something by itself declares `own_times` and asks for one moment with `context.wake_at()`.
+- **Found and counted.** With `can_search`, the search asks `find_items`. With `tells_figures`, `figures()` returns graphs for the statistics, see `core/figures.py`.
 - **Off and on.** The owner can switch every addon off while Veil runs. `AddonRegistry` then closes it: its routes, jobs and offers are
   gone. Everything that runs beside requests must end in `close()`.
 - **Category** is a key of `CATEGORIES` in `core/manifest.py`. The homepage shows headings
@@ -211,7 +273,8 @@ export default function start(host) {
   answers `find_files` and `locate_file`. Between them only references travel, such as
   `gallery:12`. `context.inputs.open()` asks the owner of the file to find and check it
   again each time, so a reference is never a path. In the page, `host.sendTo()` hands files
-  over, and `receive` gets them.
+  over, and `receive` gets them. `context.inputs.add_beside()` asks the owner of a video to put subtitles next to it. The owner checks who may change the folder,
+  and never replaces a file.
 
   ```mermaid
   sequenceDiagram
@@ -249,6 +312,7 @@ export default function start(host) {
   is the page for it, and the addon only brings its options. See Compressor and Converter. An
   addon with a page of its own, such as the Editor, uses the same parts one by one.
 - **State** from `new_state()` belongs to one logged-in browser.
+- **A page that is not needed** leaves nothing behind: `host.signal` ends its listeners and requests, and `canClose()` says that nothing would be lost. The shell keeps a few hidden pages and closes the others.
 - **The page** gets everything from `host`: requests, dialogs, messages, a grid for lists of
   any length, the viewer, and settings. It imports nothing from the shell or other addons.
   Everything in `ui` can be read without a login, so it must not contain anything private.
@@ -388,7 +452,7 @@ all parts. `shell/point.js` leads to one entry of a list: an address such as `#/
 - `note_action(key, action)`: somebody pressed a button of the note, such as "Done". Only the first device gets through.
 
 While the owner does not want a topic, nothing is stored and nothing is planned. `Note.private` is only shown in the list. Tasks that ran longer than a minute are told by a listener of the jobs, and a task that tells its own end
-sets `job.told`. `Notifications.busy` can say that nothing may pop up now, which 1.5.0 will use while a game runs.
+sets `job.told`. `Notifications.busy` asks the governor whether nothing may pop up now, see [Stepping back](#stepping-back).
 
 The thread exists only while something is planned or about to be shown. It sleeps with an absolute timer of the system: `timerfd` on Linux, which also wakes when the clock is set, and a waitable timer on Windows. macOS has
 nothing that fits, so there it looks every 15 minutes while a reminder waits. `core/notifications/host.py` shows messages with programs of the system: `notify-send` or `gdbus`, `osascript`, and PowerShell. The scripts
@@ -1089,6 +1153,8 @@ the database, because both choices in it count from the first moment.
 **Easier to see.** `kit/prefs.js` keeps the choices of a device and puts them on the root of the page. The size of text changes the size of
 the root, so that everything measured in `rem` grows with it. High contrast is worked out from the current theme. Without a choice, the
 wishes of the device count, also when they change. Pages react to `data-motion="less"` and never ask the device themselves.
+
+**Loading.** The homepage loads the shell and nothing of the addons. `import()` fetches the page of an addon, the viewer, the settings, the search and the keyboard on the screen when somebody needs them.
 
 **Grid.** Only the tiles near the visible part exist, and four pictures load at a time.
 

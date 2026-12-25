@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.7.0 — Quiet and quick
+
+### Added
+- **Settings, Statistics:** which tools you open and what you finish with them, how much room your things take, and how it goes with Cards, Kana and Meds. Every graph is also a table. Everybody only sees their own numbers,
+  can switch counting off, and can delete what was counted.
+- **Settings, Server health** for the owner: memory, processor, disk and tasks right now, which tools are awake, who is connected, and the helper programs. It only measures while the page is open. You can put
+  tools to rest at once, or pin those that should stay warm.
+- **Settings, Memory and speed** for the owner: when unused tools go to rest, and when Veil steps back because the computer is busy. You can name programs that need the whole computer, such as a game or a recorder.
+- **Subtitles next to a video:** the Editor puts what it heard next to the video in your Gallery with one click. It never replaces a file that is there.
+- **A photo as the picture of a medicine:** send it from the Gallery, Drop or Notes to Meds.
+
+### Better
+- **Tools load when you need them.** Veil starts with much less, and so do the pages in your browser. The first opening of a tool loads its part.
+- **Tools hibernate.** What nobody used for a while closes, and so do the data of people who are not there. Reminders and automatic tasks still come in time. Veil learns how you use a tool, and waits longer if you often come back.
+- **Room for games and recordings.** While other programs need the computer, what Veil does by itself waits, such as looking for new files. Tasks that you start run one after the other with fewer processor cores, and messages do not pop up on the screen of the computer. The list of tasks says so, and **Start now** does not wait.
+- The search only wakes tools that have something to find.
+- The website shows all tools, has a demo of the statistics, and can remember the address of your own Veil in your browser.
+
+### Good to know
+- Statistics begin with this version. Only the day, the tool and how often are counted: no names, no words and no times of the day. Nothing leaves your computer.
+- Veil recognises a busy computer in different ways: on Linux also by the graphics card where the system tells its load, on Windows also by a program in full screen. For everything else, name the program in the settings.
+- Hibernating gives back the memory for what a tool had open. The parts of the program that were loaded once stay until Veil restarts, so the largest gain is in what is never loaded at all.
+
 ## 1.6.0 — A Veil for the household
 
 ### Added

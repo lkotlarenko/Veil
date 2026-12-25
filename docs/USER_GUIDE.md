@@ -149,6 +149,7 @@ every few hours, some days with it and some without, or only when you need it.
   and with **Day before** you can correct an earlier day.
 - For what you take only when needed, you can write down how many hours should lie between two times and how many are the most in a day. Veil then reminds you of your own numbers.
 - **Count what is left** takes off every dose that you tick, and tells you when it is time to refill.
+- If the photo of the box is in the Gallery, Drop or Notes already, choose **Use as the photo of a medicine** there.
 - The history shows months, streaks and every single dose. What you leave out on purpose does not count as missed.
 - **Save or print** makes a page for your doctor, a table or a JSON file.
 - To be reminded, switch on **Notifications** in the settings. The message has a button that says you took it. Outside of Veil, it never names the medicine.
@@ -381,6 +382,36 @@ Connect it and press any button. A direction moves, the lower button selects, an
 - **Test the buttons** shows everything that your gamepad sends.
 
 These choices belong to one device, so the TV and the computer can differ.
+
+## Statistics: see how you use Veil
+
+Open **Settings**, then **Statistics**. Choose 7 days, 30 days or a year.
+
+- **How you use Veil** shows how often you opened your tools and what you finished with them.
+- **Room of your things** shows how much your tools keep, and how large your pictures and videos are.
+- **Learning and habits** shows how it goes with Cards, Kana, Meds and the rest.
+
+Move over a column, or press the arrow keys on it, to read its number. **Show as a table** has all of them. Only you see your numbers. Counting can be switched off, and
+**Reset my usage statistics** deletes what was counted.
+
+## Memory and speed: keep the computer free
+
+This is for the owner of Veil. Under **Settings**, **Memory and speed**:
+
+- **Put unused tools to rest** says how long a tool stays warm after you used it. It opens again when you need it, and reminders still come in time.
+- **Step back while this computer is busy** says when Veil makes room for others. Then, what it does by itself waits, such as looking for new files, for up to 12 hours. Tasks that you start run
+  one after the other and more slowly, and messages stay off the screen of the computer. The list of tasks says so, and **Start now** does not wait.
+- If Veil does not notice your game or recorder, write its name under **Programs that need the whole computer**.
+
+**Server health** shows memory, processor and disk right now, which tools are awake, who is connected, and the helper programs. Pin a tool if it should stay warm, or put all of them to rest.
+Veil only measures while this page is open.
+
+```mermaid
+flowchart LR
+  cold["Cold<br>not loaded yet"] -->|"you open the tool"| warm["Warm<br>ready at once"]
+  warm -->|"nobody needs it"| rest["At rest<br>closed, data safe"]
+  rest -->|"you, a reminder<br>or a task"| warm
+```
 
 ## Services: connect a cloud or a network drive
 

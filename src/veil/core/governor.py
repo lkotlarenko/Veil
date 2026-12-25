@@ -139,9 +139,11 @@ class SystemSenses:
 
 def quick_load() -> float | None:
     """The load of macOS over the last minute, as a part of all processors. It costs nothing to ask."""
+    if sys.platform == "win32":
+        return None
     try:
         return os.getloadavg()[0] / (os.cpu_count() or 1)
-    except (OSError, AttributeError):
+    except OSError:
         return None
 
 

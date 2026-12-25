@@ -20,6 +20,7 @@ from tests.household import Person, invite
 from veil.addons.calendar.addon import CalendarAddon
 from veil.app import ADDONS, Application
 from veil.core.contract import Addon
+from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.jobs import JobHandler
 from veil.core.lifecycle import COLD, RESTING, WARM, Lifecycle
@@ -142,6 +143,15 @@ def test_an_addon_that_is_off_stays_away(browser: Browser, veil: Application) ->
     assert "math" not in veil.addons.stands
 
 
+def test_nobody_wakes_an_addon_that_was_just_switched_off(browser: Browser, veil: Application) -> None:
+    """A request or a reminder can still hold on to its stand at this moment."""
+    stand = veil.addons.stands["math"]
+    browser.post("/api/addons/switch", {"addon": "math", "enabled": False})
+    with pytest.raises(Problem, match="switched off"):
+        stand.enter()
+    assert stand.present is None
+
+
 # --- Resting ---
 
 
@@ -191,6 +201,17 @@ def test_work_keeps_it_awake(veil: Application) -> None:
     go_on.set()
     wait_for(lambda: not veil.jobs.is_busy("math"))
     assert stand.rest()
+
+
+def test_a_space_stays_open_while_a_task_runs(veil: Application, browser: Browser, anna: Person) -> None:
+    space, go_on = veil.household.enter(anna.id), threading.Event()
+    space.addons.work(600.0, everything=True)
+    space.jobs.register("math", {"long": JobHandler(lambda job, params: {"done": go_on.wait(20)})})
+    space.jobs.submit("math", "long", {}, title="Long")
+    assert not space.addons.awake and not space.leave()
+    go_on.set()
+    wait_for(lambda: not space.jobs.is_busy())
+    assert veil.household.rest(anna.id)
 
 
 def test_many_people_at_once_get_the_same_addon(veil: Application) -> None:

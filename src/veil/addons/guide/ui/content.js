@@ -25,6 +25,7 @@ export const WALKS = {
     { id: 'people', icon: 'users', title: 'Share Veil at home', text: 'Everybody gets an own password and own things. You choose which folders the others may see.', href: 'settings/household', go: 'Add a person', owner: true },
     { id: 'programs', icon: 'package', title: 'Set up the helpers', text: 'Some tools need free programs, such as FFmpeg for videos. Veil loads and checks them for you.', href: 'settings/advanced/helper-programs', go: 'See the helpers', owner: true },
     { id: 'notes', icon: 'bell', title: 'Let Veil tell you', text: 'Reminders and finished tasks. Everything is off until you choose it.', href: 'settings/notifications', go: 'Choose notifications' },
+    { id: 'room', icon: 'gauge', title: 'Keep room for games', text: 'Veil uses less of this computer while other programs need it. You choose how early.', href: 'settings/advanced/memory-and-speed', go: 'See the choices', owner: true },
     { id: 'backup', icon: 'archive', title: 'Make a first backup', text: 'One file with your settings and everything that you wrote. Keep it on another device.', href: 'settings/backup', go: 'Make a backup' },
   ] },
   phone: { intro: 'Do this on the computer that runs Veil. The phone, tablet or TV has to be in the same Wi-Fi.', steps: [
@@ -49,7 +50,7 @@ export const FLOWS = [
   { id: 'video', icon: 'captions', title: 'A video with clear sound and subtitles', text: 'For a talk, a birthday or a lesson.', parts: [
     { tool: 'editor', text: 'Open the video. Under “Clean up”, take away noise and make the voice evenly loud.' },
     { tool: 'editor', text: 'Under “Speech”, Veil writes the subtitles. Correct what was misheard.' },
-    { tool: 'gallery', text: 'Export into a folder of the Gallery, and watch it on the TV with the subtitles.' }] },
+    { tool: 'gallery', text: 'Choose “Save next to the video”, and watch it on the TV with the subtitles.' }] },
   { id: 'health', icon: 'pill', title: 'Never forget a dose', text: 'For medicines, vitamins, or those of somebody you care for.', parts: [
     { tool: 'meds', text: 'Write down what to take and when, and how much is left.' },
     { tool: 'calendar', text: 'Under “Calendars”, switch on the doses and refills. They stand next to your appointments.' },
@@ -68,7 +69,7 @@ export const FLOWS = [
 
 /** What people want to know before they trust a program. @type {Step[]} */
 export const PRIVACY = [
-  { id: 'place', icon: 'hard-drive', title: 'Everything stays on your computer', text: 'There is no account and no company behind it. Nobody counts what you do.' },
+  { id: 'place', icon: 'hard-drive', title: 'Everything stays on your computer', text: 'There is no account and no company behind it. Veil only counts which tools you open, for your own statistics. Nobody else sees them, and you can switch that off.', href: 'settings/statistics', go: 'See your statistics' },
   { id: 'closed', icon: 'lock', title: 'Closed until you open it', text: 'At first, no other device can reach Veil. If you allow it, each one needs your password or a code that works once.', href: 'settings/security/devices', go: 'See your devices' },
   { id: 'people', icon: 'users', title: 'Everybody has a place of their own', text: 'If several people use this Veil, nobody finds the things of somebody else in it. Only the person who looks after the computer can reach all files on it.' },
   { id: 'line', icon: 'shield-check', title: 'Encrypted in your home', text: 'What goes to your phone or tablet is encrypted, so that nobody in the same Wi-Fi can read it.' },

@@ -39,6 +39,8 @@ Choose what you would really use. Some ideas:
 - **Scan:** photograph a letter or a receipt with the phone, and look at the page on the computer. Did Veil find the paper?
 - **Notes:** copy an address on one device and use it on the other. Record a voice memo with the phone. Does the browser allow the microphone? Try **Transcribe**.
 - **Editor:** open a GIF and take out some frames, or let Veil make subtitles for a short video.
+- **Statistics**, in the settings: after a few days, do the graphs fit what you did? Can you read every number?
+- **While you play or record:** start a large task in the Compressor. Does the task say that it is slower, and does the game stay smooth? If not, name the program under **Memory and speed**.
 - **PDF:** join two files, or look at what a PDF tells about you.
 - **Backup & Restore**, in the settings: make one and look at what it says. If you have a cloud or a network drive, connect it under **Services & Cloud**. Were
   the words clear?

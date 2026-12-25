@@ -28,7 +28,7 @@ the [changelog](../CHANGELOG.md).
 | 1.4 Find, hear and read | 1.4.0 | A search over everything, straight rows and ordered settings, notifications, moving pictures everywhere, a stronger Editor, folders in the Gallery, text recognition in Scan, speech to text | Done |
 | 1.5 Day by day | 1.5.0 | A logbook for medicine, a calendar that can also show what other addons plan, and a guide inside Veil | Done |
 | 1.6 A Veil for the household | 1.6.0 | Own profiles with own passwords and completely separate data, an owner and members | Done |
-| 1.7 Quiet and quick | 1.7.0 | Graphs for addons and the computer, tools that rest while nobody needs them, room for games, new pages on the website | Planned |
+| 1.7 Quiet and quick | 1.7.0 | Graphs for addons and the computer, tools that rest while nobody needs them, room for games, new pages on the website | Done | Planned |
 
 ## What the principles mean for each milestone
 
@@ -230,6 +230,9 @@ installer still finds, saves and deletes everything. Sessions still only live in
 3. *Better together.* The ways between the addons get shorter where people really go them.
 4. *Website.* Its pages, the demo and the documents follow the new parts.
 5. *Attacks, speed and documents*, as for 1.0.0.
+
+In the end, most of the gain came from not loading things at all: Veil starts with fewer parts, and a page fetches a tool when somebody opens it. Going to rest closes databases, helpers and
+kept lists. It gives back little memory by itself, because Python keeps the parts of a program that it has loaded once. [ARCHITECTURE.md](../ARCHITECTURE.md#cost) has the numbers.
 
 ## Shared parts of the milestones before 1.0.0
 

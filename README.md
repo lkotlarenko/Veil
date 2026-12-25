@@ -26,12 +26,13 @@ on a phone, a tablet, a TV or the computer itself.
 
 ## Why Veil?
 
-- **It stays at home.** Your files stay in your folders, on your computer. No account, and Veil collects nothing about you.
+- **It stays at home.** Your files stay in your folders, on your computer. No account, and nobody else learns what you do with Veil.
   A cloud is only used if you connect one of your own.
 - **Safe in your network.** Only this computer can connect until you allow your Wi-Fi. Then every device needs your password or a code
   from you, and the connection is encrypted.
 - **For the whole household.** Everybody can have an own password and own things that nobody else sees. You decide which folders the others may look at.
-- **Light.** 0 ms of processor time and no wake-ups while idle, and about 55 MB of memory for the server.
+- **Light.** 0 ms of processor time and no wake-ups while idle, and about @@COLD@@ MB of memory for the server after the start. Tools load when you open them and rest when you do not need them.
+- **Out of the way.** While you play, record or work with something heavy, Veil uses less of the computer and nothing pops up.
 - **From the desk to the sofa.** Everything works by touch, mouse, keyboard, or with a gamepad alone, including typing.
 - **One app for many small jobs.** The tools work together: send files from the Gallery to a tool, and find the results in the Gallery.
 - **Nothing gets lost.** One encrypted file keeps everything of Veil, made by hand or by itself, and Veil brings it back with a few clicks.
@@ -91,6 +92,7 @@ drawings are in [Security](SECURITY.md#where-the-walls-are), [Architecture](ARCH
 | ![The Gallery with pictures in a grid](docs/images/gallery-light.png) | ![Math with the steps of a calculation](docs/images/math-light.png) |
 | ![Kana with the strokes of a character](docs/images/kana-dark.png) | ![Cards with a question and its answer](docs/images/cards-dark.png) |
 | ![Calendar with a month, appointments and the doses of a vitamin](docs/images/calendar-light.png) | ![Meds with what to take today](docs/images/meds-dark.png) |
+| ![Statistics with the tools that were opened in the last weeks](docs/images/statistics-light.png) | ![Server health with memory, processor and tools at rest](docs/images/health-dark.png) |
 | ![A homepage with its own greeting, small cards and summaries](docs/images/own-home-light.png) | ![The map of an addon in the settings](docs/images/studio-light.png) |
 
 The [demo](https://lkotlarenko.github.io/Veil/) has the real pages of Notes, Scan, Meds, Calendar, Text, Cards, Kana, Math and Guide, the themes, the homepage and a map of how addons work. Nothing you type there leaves

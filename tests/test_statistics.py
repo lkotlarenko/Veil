@@ -14,6 +14,7 @@ import pytest
 from tests.helpers import Browser, finish
 from tests.household import Person, invite
 from veil.app import Application
+from veil.core.errors import Problem
 from veil.core.jobs import JobHandler
 from veil.core.lifecycle import WARM
 from veil.core.statistics import KEPT_DAYS, PAUSE, Meter
@@ -99,6 +100,16 @@ def test_finished_tasks_count_and_failed_ones_do_not(veil: Application, browser:
         finish(veil.jobs, veil.jobs.submit("pdf", "try", {"fails": fails}, title="Try").id)
     found = browser.get("/api/statistics").json
     assert [(item["id"], item["times"]) for item in found["done"]] == [("pdf", 2)]
+    browser.post("/api/statistics/choice", {"counts": False})
+    finish(veil.jobs, veil.jobs.submit("pdf", "try", {"fails": False}, title="Try").id)
+    veil.jobs.close()  # Now everybody has heard about it.
+    assert veil.own.database.read("SELECT COUNT(*) AS n FROM statistics")[0]["n"] == 0
+
+
+def test_only_addons_that_exist_are_counted(veil: Application, browser: Browser) -> None:
+    with pytest.raises(Problem):
+        veil.own.statistics.opened("nothing")
+    assert used(browser) == {}
 
 
 def test_everybody_only_has_the_own_statistics(veil: Application, browser: Browser, anna: Person) -> None:

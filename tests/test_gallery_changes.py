@@ -17,6 +17,9 @@ from tests.helpers import Browser, finish
 from tests.test_gallery_marks import BASE, again, shown
 from veil.addons.gallery import changes
 from veil.addons.gallery.addon import GalleryAddon
+from veil.app import Application
+from veil.core import inputs as inputs_module
+from veil.core.errors import Problem
 from veil.core.jobs import FAILED, SUCCEEDED, Job
 from veil.security import paths
 
@@ -322,3 +325,21 @@ def test_a_file_that_changes_meanwhile_stays(
     job = move(browser, gallery, [ids["a.jpg"]], second, copy=copy)
     assert job.state == FAILED and "changed in the meantime" in job.error
     assert (media / "a.jpg").exists() and files(second) == {}
+
+
+def test_subtitles_go_next_to_their_video_and_replace_nothing(
+    veil: Application, ids: dict[str, int], media: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    inputs, ref = veil.addons.inputs, f"gallery:{ids['c.mp4']}"
+    before = files(media)
+    monkeypatch.setattr(inputs_module, "MAX_BESIDE", 4)
+    for ending, data in ((".srt", b""), (".srt", b"12345"), (".mp4", b"1234"), ("/../x.srt", b"1234")):
+        with pytest.raises(Problem):
+            inputs.add_beside(ref, ending, data)
+    with monkeypatch.context() as patch:
+        patch.setattr(changes, "has_room", lambda folder, needed=0: False)
+        with pytest.raises(Problem, match="disk space"):
+            inputs.add_beside(ref, ".srt", b"1234")
+    assert files(media) == before
+    assert [inputs.add_beside(ref, ".srt", b"1234") for _ in range(2)] == ["c.2.srt", "c.3.srt"]
+    assert files(media) == {**before, "media/sub/c.2.srt": b"1234", "media/sub/c.3.srt": b"1234"}

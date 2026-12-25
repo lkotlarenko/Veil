@@ -213,7 +213,9 @@ def _priorities(process: RunningProcess) -> Any:
 
 @pytest.mark.parametrize("polite", [True, False])
 def test_heavy_helpers_let_others_go_first(polite: bool) -> None:
-    usual = os.getpriority(os.PRIO_PROCESS, 0) if sys.platform != "win32" else None
+    usual = 0
+    if sys.platform != "win32":
+        usual = os.getpriority(os.PRIO_PROCESS, 0)
     process = RunningProcess(
         [sys.executable, "-c", "input()"], None, passed_environment(), talk=True, polite=polite
     )
@@ -222,7 +224,7 @@ def test_heavy_helpers_let_others_go_first(polite: bool) -> None:
         if sys.platform == "win32":
             assert (found == 0x4000) is polite
         else:
-            assert found == (max(10, usual or 0) if polite else usual)
+            assert found == (max(10, usual) if polite else usual)
         if sys.platform == "linux" and os.uname().machine == "x86_64":
             import ctypes
 

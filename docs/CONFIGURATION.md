@@ -161,6 +161,10 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Themes | 50 of your own |
 | Homepage | A greeting of 60 characters and a line of 140 below it. Summaries have up to 160 characters |
 | Search over everything | 100 characters and 8 words. 6 results from each tool. After 2 seconds, the tools that were not asked yet are left out |
+| Statistics | One number for each day, tool and kind, for 400 days. Up to 100,000 files or 2 seconds for the size of pictures and videos |
+| Tools at rest | After 3, 10 or 30 minutes, or never. Up to 4 hours for a tool that you often come back to |
+| Programs that need the whole computer | 10 names |
+| Subtitles next to a video | 8 MB for each file |
 | Notifications | 200 in the list, 50 from each tool, for 30 days. 12 notifications and 30 reminders from each tool in an hour. More of them become a single one that counts. 2,000 planned reminders for each tool |
 | Search in the Booru Explorer | 2 pages ahead, 10,000 pages in total, 20 pages in a row that your filters hide |
 | Saved items | 1000 files, and 1000 posts of each source |
