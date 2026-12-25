@@ -142,3 +142,23 @@ def test_the_search_finds_the_guide(open_page: OpenPage) -> None:
     expect(page.get_by_text("What the gamepad does")).to_be_visible()
     page.keyboard.press("Enter")
     expect(page).to_have_url(re.compile("#/guide/gamepad$"))
+
+
+def test_only_a_gamepad(open_page: OpenPage) -> None:
+    page = open_page("#/guide", **DESKTOP)
+    page.context.add_init_script(FAKE_PAD)
+    page.reload()
+    pad = Pad(page)
+    expect(page.get_by_role("link", name="Connect a phone")).to_be_visible()
+    pad.press("DOWN")
+    pad.go_to("Connect a phone", ways=("RIGHT",))
+    pad.press("A")
+    expect(page.locator(".gd [role=status]")).to_have_text("0 of 5 done")
+    pad.walk_to("Done: Scan the code")
+    pad.press("A")
+    expect(page.locator(".gd [role=status]")).to_have_text("1 of 5 done")
+    pad.press("B")
+    expect(page.get_by_role("link", name="Connect a phone")).to_contain_text("1 of 5 done")
+    pad.go_to("Open tool: Meds", ways=("DOWN",))
+    pad.press("A")
+    expect(page).to_have_url(re.compile("#/meds$"))
