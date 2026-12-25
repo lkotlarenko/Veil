@@ -394,8 +394,13 @@ def test_a_video_is_inspected_and_saved(loader: Loader, clip: bytes) -> None:
     assert found.state == SUCCEEDED, found.error
     assert found.result["title"] == "Holiday & sea" and found.result["url"] == url
     assert found.result["sizes"] and str(loader.media) not in json.dumps(found.result)
+    notes = loader.veil.notifications
+    notes.change({"on": True})
+    notes.choose("downloader", "", True)
     job = loader.save(url)
     assert (job.state, job.error) == (SUCCEEDED, "")
+    (note,) = notes.public()["notes"]
+    assert note["title"] == "A download is finished" and "Holiday" in note["private"] and "Holiday" not in note["text"]  # fmt: skip
     assert [path.name for path in loader.files()] == ["Holiday & sea.mp4"]
     items = loader.browser.get("/api/files?source=gallery&search=Holiday").json["items"]
     assert [item["name"] for item in items] == ["Holiday & sea.mp4"]

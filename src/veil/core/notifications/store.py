@@ -30,6 +30,8 @@ MIGRATIONS: tuple[Migration, ...] = (
      " PRIMARY KEY (owner, topic)) WITHOUT ROWID"),
     # For whom the plans are up to date. ``stamp`` says with which version and in which time zone they were made.
     ("CREATE TABLE notification_stamps (owner TEXT PRIMARY KEY, stamp TEXT NOT NULL, made REAL NOT NULL) WITHOUT ROWID",),
+    # What only goes to the list, and never pops up.
+    ("CREATE TABLE notification_calm (owner TEXT NOT NULL, topic TEXT NOT NULL, PRIMARY KEY (owner, topic)) WITHOUT ROWID",),
 )  # fmt: skip
 MAX_LISTED = 200
 MAX_LISTED_OF_ONE = 50
@@ -267,6 +269,18 @@ class Store:
             (row["owner"], row["topic"]): bool(row["enabled"])
             for row in self._database.read("SELECT * FROM notification_choices")
         }
+
+    def calm(self) -> set[tuple[str, str]]:
+        """The topics that never pop up."""
+        return {
+            (row["owner"], row["topic"]) for row in self._database.read("SELECT * FROM notification_calm")
+        }
+
+    def make_calm(self, owner: str, topic: str, calm: bool) -> None:
+        if calm:
+            self._database.write("INSERT OR IGNORE INTO notification_calm VALUES (?, ?)", owner, topic)
+        else:
+            self._database.write("DELETE FROM notification_calm WHERE owner = ? AND topic = ?", owner, topic)
 
     def choose(self, owner: str, topic: str, enabled: bool) -> None:
         self._database.write(

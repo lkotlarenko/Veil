@@ -25,7 +25,7 @@ from veil.core.i18n import many, t
 from veil.core.jobs import JobHandler
 from veil.core.learning import KeptCards, StudyCard
 from veil.core.notifications.notes import Note, Reminder
-from veil.core.times import next_time, read_time
+from veil.core.times import check_time, next_time, read_time
 
 if TYPE_CHECKING:
     from veil.addons.cards.browse import CardBrowser
@@ -56,7 +56,7 @@ class CardsAddon(AboutCards, Addon):
         self._clock = clock
         self._lock = threading.Lock()
         self._desk: Desk | None = None
-        context.settings.checks["remind_at"] = _check_time
+        context.settings.checks["remind_at"] = check_time
         context.settings.on_change.append(self._setting_changed)
 
     def _parts(self) -> Desk:
@@ -330,11 +330,6 @@ class CardsAddon(AboutCards, Addon):
         return {
             "job": self.context.submit("export", params, title=t("Export {name}", name=name[:100])).snapshot()
         }
-
-
-def _check_time(value: str) -> None:
-    if read_time(value) is None:
-        raise Problem("Enter a time such as 19:00.")
 
 
 def _id(data: Mapping[str, Any], name: str = "id") -> int:

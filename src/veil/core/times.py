@@ -7,6 +7,8 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta
 
+from veil.core.errors import Problem
+
 _TIME = re.compile(r"([01]\d|2[0-3]):([0-5]\d)")
 
 
@@ -14,6 +16,12 @@ def read_time(value: str) -> tuple[int, int] | None:
     """Read a time such as 19:30. Anything else is none."""
     match = _TIME.fullmatch(value)
     return (int(match[1]), int(match[2])) if match else None
+
+
+def check_time(value: str) -> None:
+    """For a setting that is a time of the day."""
+    if read_time(value) is None:
+        raise Problem("Enter a time such as 19:00.")
 
 
 def next_time(after: float, at: tuple[int, int]) -> float:

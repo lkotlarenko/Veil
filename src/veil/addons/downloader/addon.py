@@ -8,7 +8,7 @@ import shutil
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from veil.addons.downloader.about import AboutDownloader
+from veil.addons.downloader.about import TOPIC, AboutDownloader
 from veil.addons.downloader.fetch import MAX_BYTES, Fetcher, check_address
 from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
@@ -16,6 +16,7 @@ from veil.core.i18n import t
 from veil.core.jobs import Job, JobHandler
 from veil.core.media.ffmpeg import FFmpeg, Info
 from veil.core.media.work import Delivery
+from veil.core.notifications.notes import Note
 from veil.security.files import private_folder
 from veil.security.outbound import page_address
 
@@ -76,6 +77,22 @@ class DownloaderAddon(AboutDownloader, Addon):
         return self.fetcher.look(job, params["url"])
 
     def _load(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        """Save it, and tell whoever does not wait in front of it."""
+        job.told = True  # Not also by Veil itself, as one of the long tasks.
+        try:
+            result = self._save(job, params)
+        except Exception:
+            if not job.stopping:
+                self.context.notify(
+                    Note(TOPIC.id, t("A download did not work"), private=job.title, key=job.id)
+                )
+            raise
+        self.context.notify(
+            Note(TOPIC.id, t("A download is finished"), private=result["files"][0]["name"], key=job.id)
+        )
+        return result
+
+    def _save(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         delivery = Delivery.open(self.context, job, params["folder"], INSIDE)
         title, parts = self.fetcher.load(
             job, params["url"], params["height"], bool(params["sound"]),

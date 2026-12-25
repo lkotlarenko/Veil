@@ -6,17 +6,21 @@ from __future__ import annotations
 
 import base64
 import re
+import time
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from tests.cards import png
-from tests.helpers import Browser
+from tests.helpers import Browser, wait_for
 from veil.addons.kana import content
+from veil.addons.kana.about import STREAK
 from veil.addons.kana.addon import KanaAddon
 from veil.addons.kana.progress import MAX_WEAKEST
 from veil.app import Application
+from veil.core.notifications.notes import Reminder
 
 API = "/api/addons/kana"
 STROKES = Path(content.__file__).with_name("ui") / "strokes.js"
@@ -290,3 +294,53 @@ def test_without_cards_nothing_is_offered(veil: Application, browser: Browser) -
     veil.addons.switch("cards", False)
     assert browser.get(f"{API}/state").json["keepers"] == []
     assert send(browser, "h-a").status == 400
+
+
+# --- The daily reminder ---
+
+
+def test_days_in_a_row(kana: KanaAddon, monkeypatch: pytest.MonkeyPatch) -> None:
+    now = [datetime(2026, 3, 25, 20, 0).timestamp()]
+    monkeypatch.setattr(kana.progress, "_clock", lambda: now[0])
+    monkeypatch.setattr(kana, "_clock", lambda: now[0])
+    asked = Reminder(STREAK, "Time", "Five are enough", key=STREAK, at=now[0])
+    one = [{"id": "h-a", "skill": "read", "right": True, "other": None}]
+
+    def days(count: int) -> None:
+        """Counted by the calendar, so that a change of the clock is no day less."""
+        now[0] = (datetime.fromtimestamp(now[0]) + timedelta(days=count)).timestamp()
+
+    assert kana.progress.streak() == (0, False) and kana.reminder_due(asked) == asked
+    for _ in range(6):
+        kana.progress.answer(one)
+        assert kana.reminder_due(asked) is None, "nobody is asked twice on one day"
+        days(1)
+    assert kana.progress.streak() == (6, False), "today is not over yet"
+    note = kana.reminder_due(asked)
+    assert note is not None and "6 days in a row" in note.text
+    kana.progress.answer(one)
+    assert kana.progress.streak() == (7, True)
+    days(2)
+    assert kana.progress.streak() == (0, False)
+    kana.progress.reset()
+    assert kana.progress.streak() == (0, False)
+
+
+def test_the_reminder_comes_only_if_somebody_wants_it(kana: KanaAddon, veil: Application, browser: Browser) -> None:  # fmt: skip
+    def plans() -> list[str]:
+        return [
+            row["key"]
+            for row in veil.database.read("SELECT key FROM notification_plans WHERE owner = 'kana'")
+        ]
+
+    veil.notifications.change({"on": True})
+    kana.plan_reminders(time.time())
+    assert plans() == []
+    veil.notifications.choose("kana", "", True)
+    wait_for(lambda: plans() == [STREAK])
+    values = {"addon": "kana", "values": {"remind_at": "7 o'clock"}}
+    assert browser.post("/api/settings", values).status == 400
+    values["values"] = {"remind_at": "07:15"}
+    assert browser.post("/api/settings", values).status == 200
+    at = veil.database.read("SELECT at FROM notification_plans WHERE owner = 'kana'")[0]["at"]
+    assert (datetime.fromtimestamp(at).hour, datetime.fromtimestamp(at).minute) == (7, 15)

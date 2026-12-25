@@ -8,17 +8,19 @@ import base64
 import binascii
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from typing import Any
 
-from veil.addons.kana.about import AboutKana
+from veil.addons.kana.about import STREAK, AboutKana
 from veil.addons.kana.progress import STRONG, Progress
 from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
 from veil.core.figures import Figures, Number, Part
 from veil.core.finding import Found, Query
-from veil.core.i18n import t
+from veil.core.i18n import many, t
 from veil.core.learning import MAX_PICTURE
+from veil.core.notifications.notes import Note, Reminder
+from veil.core.times import check_time, next_time, read_time
 
 MAX_SENT = 40  # Characters in one request. The page sends more in parts, so it can show how far it is.
 MAX_BODY = MAX_SENT * (MAX_PICTURE * 4 // 3 + 100) + 10_000
@@ -27,7 +29,30 @@ MAX_BODY = MAX_SENT * (MAX_PICTURE * 4 // 3 + 100) + 10_000
 class KanaAddon(AboutKana, Addon):
     def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:
         super().__init__(context)
+        self._clock = clock
         self.progress = Progress(context.database, clock)
+        context.settings.checks["remind_at"] = check_time
+        context.settings.on_change.append(self._setting_changed)
+
+    # --- The daily reminder ---
+
+    def _setting_changed(self, name: str) -> None:
+        if name == "remind_at":
+            self.plan_reminders(self._clock())
+
+    def plan_reminders(self, now: float) -> None:
+        at = read_time(self.context.settings.get("remind_at")) or (19, 0)
+        self.context.remind(Reminder(STREAK, t("Time for a few characters"), t("Five are enough for today."), key=STREAK, at=next_time(now, at)))  # fmt: skip
+
+    def reminder_due(self, reminder: Reminder) -> Note | None:
+        """Whoever has practised today already is not disturbed."""
+        self.plan_reminders(self._clock())
+        days, done = self.progress.streak()
+        if done:
+            return None
+        if not days:
+            return reminder
+        return replace(reminder, text=many(days, "You practised yesterday. Five characters keep it going.", "You practised on {n} days in a row. Five characters keep it going."))  # fmt: skip
 
     def find_items(self, query: Query) -> Sequence[Found]:
         """A character by its sign or its sound, and words by their sound or meaning."""
@@ -91,6 +116,7 @@ class KanaAddon(AboutKana, Addon):
 
     def _answer(self, call: Call) -> Reply:
         self.progress.answer(call.data.get("answers"))
+        self.context.withdraw_note(STREAK)
         return self._changed()
 
     def _prefs(self, call: Call) -> Reply:

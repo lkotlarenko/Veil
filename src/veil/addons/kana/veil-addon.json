@@ -12,6 +12,15 @@
   "permissions": {
     "study_cards": true
   },
+  "settings_schema": [
+    {
+      "name": "remind_at",
+      "kind": "text",
+      "label": "Time of the practice reminder",
+      "default": "19:00",
+      "help": "Hours and minutes, for example 19:00. Switch the reminder on in the settings under Notifications."
+    }
+  ],
   "shortcuts": [
     {
       "title": "Kana chart",

@@ -33,16 +33,26 @@ from veil.security.secrets import SecretStore
 log = logging.getLogger("veil")
 OWNER = "notifications"
 VEIL = "veil"  # What Veil itself says, such as about its backups.
+# What pops up on this computer while a game or a recording needs all of it.
+PLANNED, NOTHING, ALL = "planned", "nothing", "all"
 SCHEMA = (
     Setting("on", "switch", N("Notifications"), default=False),
     Setting("host", "switch", N("Show them on this computer"), default=True),
+    Setting("inside", "switch", N("Show them inside Veil"), default=True),
+    Setting(
+        "gaming",
+        "choice",
+        N("While somebody plays or records"),
+        default=PLANNED,
+        choices=(PLANNED, NOTHING, ALL),
+    ),
     Setting("details", "switch", N("Show what it is about"), default=True),
     Setting("quiet", "switch", N("Quiet hours"), default=False),
     Setting("from", "text", N("From"), default="22:00"),
     Setting("to", "text", N("Until"), default="07:00"),
     Setting("disturb", "number", N("Do not disturb"), default=0, maximum=2**40),
 )
-CHANGES = frozenset({"on", "host", "details", "quiet", "from", "to"})
+CHANGES = frozenset({"on", "host", "inside", "gaming", "details", "quiet", "from", "to"})
 # What one part of Veil may say in an hour. Everything above becomes one single note that only counts.
 HOUR = 3600.0
 MOST_NOTES, MOST_REMINDERS, MOST_TESTS = 12, 30, 20
@@ -99,7 +109,7 @@ class Sender:
 
 class Notifications:
     """All methods may be called by any thread. ``busy`` may tell that somebody needs the whole computer, such as
-    for a game. Then only reminders pop up on it, because somebody has planned those. Other devices hear about everything."""
+    for a game. What pops up on it then is a choice, see ``PLANNED``. Other devices hear about everything."""
 
     def __init__(self, database: Database, secrets: SecretStore, events: EventBus, host: HostNotes, *,
                  clock: Callable[[], float] = time.time, steady: Callable[[], float] = time.monotonic,
@@ -237,13 +247,13 @@ class Notifications:
 
     def _alert(self, source: Source, kept: Kept, *, loud: bool, told: bool = False, planned: bool = False) -> None:  # fmt: skip
         """Tell all open pages, and show it on this computer."""
-        quiet = not loud or self.quiet()
+        quiet = not loud or (source.id, kept.topic) in self._store.calm() or self.quiet()
         outside = self._outside(source, kept)
         host = not quiet and bool(self.settings.get("host")) and self._host.works() and not self._problem
         self._events.publish(
             "note",
             {"note": self._public(kept, source), "quiet": quiet, "told": told, "host": host,
-             "outside": {"title": outside[0], "text": outside[1]}},
+             "inside": bool(self.settings.get("inside")), "outside": {"title": outside[0], "text": outside[1]}},
         )  # fmt: skip
         if not quiet and self.settings.get("host"):
             with self._lock:
@@ -324,7 +334,7 @@ class Notifications:
                 popups = list(self._popups)
                 self._popups.clear()
             for (title, text), planned in popups:
-                if planned or self.busy is None or not self.busy():
+                if self._may_show(planned):
                     self._show(title, text)
             more = self._deliver()
             with self._lock:
@@ -340,6 +350,13 @@ class Notifications:
                 elif self._next <= self._clock():
                     continue
                 return self._next
+
+    def _may_show(self, planned: bool) -> bool:
+        """Whether something may pop up on this computer now. Whoever plays sees their reminders, unless they want no message at all."""
+        choice = self.settings.get("gaming")
+        if choice == ALL or (planned and choice == PLANNED):
+            return True
+        return self.busy is None or not self.busy()
 
     def _check_clock(self) -> None:
         """Somebody set the clock back. What was planned by the wrong time is planned again."""
@@ -474,6 +491,7 @@ class Notifications:
 
     def options(self) -> dict[str, Any]:
         """Everything that the page with the settings shows."""
+        calm = self._store.calm()
         choices, until = self._store.choices(), int(self.settings.get("disturb"))
         return {
             **{name: self.settings.get(name) for name in sorted(CHANGES)},
@@ -481,7 +499,7 @@ class Notifications:
             "computer": {"works": self._host.works(), "problem": self._problem},
             "sources": [
                 {"id": source.id, "name": source.name, "icon": source.icon, "on": choices.get((source.id, ""), source.usual),
-                 "topics": [{"id": topic.id, "label": topic.label, "help": topic.help, "settings": list(topic.settings),
+                 "topics": [{"id": topic.id, "label": topic.label, "help": topic.help, "settings": list(topic.settings), "pops": (source.id, topic.id) not in calm,
                              "on": choices.get((source.id, topic.id), topic.usual)} for topic in source.topics]}
                 for source in self._sources.values() if source.topics
             ],
@@ -528,6 +546,16 @@ class Notifications:
             self._wake()
         self._changed()
 
+    def let_pop_up(self, owner: str, topic_id: str, pops: object) -> None:
+        """Choose whether one topic may pop up, or only goes to the list."""
+        source = self._sources.get(owner)
+        if source is None or source.topic(topic_id) is None:
+            raise Problem("This is not there any more.", status=404)
+        if not isinstance(pops, bool):
+            raise Problem("Choose on or off.")
+        self._store.make_calm(owner, topic_id, not pops)
+        self._changed()
+
     def disturb(self, choice: str) -> None:
         self.settings.set("disturb", disturb_until(choice, self._clock()))
         self._changed()
@@ -548,7 +576,7 @@ class Notifications:
         problem = self._show(*outside) if host else ""
         self._events.publish(
             "note",
-            {"note": self._public(kept, source), "quiet": False, "told": False, "host": host and not problem,
+            {"note": self._public(kept, source), "quiet": False, "told": False, "host": host and not problem, "inside": True,
              "outside": {"title": outside[0], "text": outside[1]}},
         )  # fmt: skip
         return {"computer": "off" if not host else "problem" if problem else "shown", "problem": problem, "quiet": self.quiet()}  # fmt: skip

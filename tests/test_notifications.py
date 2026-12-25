@@ -634,6 +634,58 @@ def test_during_a_game_only_planned_reminders_pop_up_on_this_computer(desk: Desk
     assert len(desk.screen.shown) == 1 and len(desk.titles()) == 2
 
 
+def test_what_a_game_lets_through_is_a_choice(desk: Desk) -> None:
+    pills = desk.addon()
+    desk.center.busy = lambda: True
+
+    def both() -> int:
+        desk.screen.shown.clear()
+        pills.notify(Note("dose", "News"))
+        pills.remind(dose(desk.clock.now + 60, silent=False))
+        desk.pass_time(60)
+        return len(desk.screen.shown)
+
+    assert both() == 1, "usually only what somebody has planned"
+    desk.center.change({"gaming": "nothing"})
+    assert both() == 0 and desk.titles(), "the list still has everything"
+    desk.center.change({"gaming": "all"})
+    assert both() == 2
+    desk.center.busy = lambda: False
+    desk.center.change({"gaming": "nothing"})
+    assert both() == 2
+    with pytest.raises(Problem):
+        desk.center.change({"gaming": "loud"})
+
+
+def test_one_topic_can_stay_in_the_list(desk: Desk) -> None:
+    pills = desk.addon()
+    desk.center.choose("pills", "rare", True)
+    desk.center.let_pop_up("pills", "rare", False)
+    pills.notify(Note("rare", "Quiet one"))
+    pills.notify(Note("dose", "Loud one"))
+    desk.settle()
+    assert sorted(desk.titles()) == ["Loud one", "Quiet one"]
+    assert [title for title, text in desk.screen.shown] and len(desk.screen.shown) == 1
+    assert [(news["note"]["title"], news["quiet"]) for news in desk.news("note")] == [("Quiet one", True), ("Loud one", False)]  # fmt: skip
+    topics = {topic["id"]: topic["pops"] for topic in desk.center.options()["sources"][1]["topics"]}
+    assert topics == {"dose": True, "rare": False}
+    desk.center.let_pop_up("pills", "rare", True)
+    pills.notify(Note("rare", "Now it may"))
+    desk.settle()
+    assert len(desk.screen.shown) == 2
+    for owner, topic, pops in (("pills", "none", True), ("nobody", "dose", True), ("pills", "dose", "yes")):
+        with pytest.raises(Problem):
+            desk.center.let_pop_up(owner, topic, pops)
+
+
+def test_pages_hear_whether_to_show_a_line_inside(desk: Desk) -> None:
+    pills = desk.addon()
+    pills.notify(Note("dose", "One"))
+    desk.center.change({"inside": False})
+    pills.notify(Note("dose", "Two"))
+    assert [news["inside"] for news in desk.news("note")] == [True, False]
+
+
 def test_do_not_disturb_ends_by_itself(desk: Desk) -> None:
     desk.center.disturb("hour")
     desk.settle()

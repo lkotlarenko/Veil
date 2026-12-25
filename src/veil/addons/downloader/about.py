@@ -7,12 +7,19 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from veil.core.described import Described
+from veil.core.i18n import N
+from veil.core.notifications.notes import Topic
 
 if TYPE_CHECKING:
     from veil.core.contract import Addon
 
 
+TOPIC = Topic("saved", N("Finished downloads"), N("When a video or a song is saved, or could not be."))
+
+
 class AboutDownloader(Described):
+    notifies = (TOPIC,)
+
     @classmethod
     def load(cls) -> type[Addon]:
         from veil.addons.downloader.addon import DownloaderAddon

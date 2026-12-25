@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Callable
+from datetime import date
 from typing import Any
 
 from veil.addons.kana.content import KANA
@@ -21,6 +22,8 @@ MIGRATIONS: tuple[Migration, ...] = (
         " PRIMARY KEY (id, other)) WITHOUT ROWID",
         "CREATE TABLE kana_prefs (name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID",
     ),
+    # On which days somebody practised, and how much. ``day`` counts days, so two that follow each other differ by one.
+    ("CREATE TABLE kana_days (day INTEGER PRIMARY KEY, answers INTEGER NOT NULL)",),
 )
 SKILLS = ("read", "recall", "draw", "listen", "match")
 MAX_ANSWERS = 50  # In one request.
@@ -28,6 +31,7 @@ WEIGHT = 0.35  # How much the newest answer counts.
 KNOWN = 0.5  # Two right answers in a row.
 STRONG = 0.8  # From here on, a character is not weak any more.
 MAX_WEAKEST = 20
+MAX_STREAK = 10_000
 ROWS = frozenset(f"{kana.script}-{kana.row}" for kana in KANA.values())
 # "outline" shows the character while somebody draws it, and "typing" asks for letters instead of a choice.
 PREFS: dict[str, Any] = {
@@ -61,6 +65,10 @@ class Progress:
             raise Problem("Veil could not read this answer.")
         answers = [_read_answer(value) for value in values]
         with self._database.transaction():
+            self._database.write(
+                "INSERT INTO kana_days VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET answers = answers + excluded.answers",
+                self._today(), len(answers),
+            )  # fmt: skip
             for kana, skill, right, other in answers:
                 self._database.write(
                     "INSERT INTO kana_progress VALUES (?, ?, 1, ?, ?, ?) ON CONFLICT (id, skill) DO UPDATE SET"
@@ -77,10 +85,25 @@ class Progress:
                     self._database.write("UPDATE kana_mixups SET times = times - 1 WHERE id = ?", kana)
                     self._database.write("DELETE FROM kana_mixups WHERE id = ? AND times < 1", kana)
 
+    def _today(self) -> int:
+        return date.fromtimestamp(self._clock()).toordinal()
+
+    def streak(self) -> tuple[int, bool]:
+        """On how many days in a row somebody practised, and whether today is one of them. Today is not over yet, so it breaks nothing."""
+        today, days = self._today(), 0
+        done = bool(self._database.read("SELECT 1 FROM kana_days WHERE day = ?", today))
+        expected = today if done else today - 1
+        for row in self._database.read("SELECT day FROM kana_days WHERE day <= ? ORDER BY day DESC LIMIT ?", expected, MAX_STREAK):  # fmt: skip
+            if row["day"] != expected:
+                break
+            days, expected = days + 1, expected - 1
+        return days, done
+
     def reset(self) -> None:
         with self._database.transaction():
             self._database.write("DELETE FROM kana_progress")
             self._database.write("DELETE FROM kana_mixups")
+            self._database.write("DELETE FROM kana_days")
 
     def all(self) -> dict[str, dict[str, Any]]:
         """Return what is known about each character that somebody has practised."""

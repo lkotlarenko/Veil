@@ -54,6 +54,13 @@ def post_topic(exchange: Exchange) -> dict[str, Any]:
     return get_options(exchange)
 
 
+def post_pops(exchange: Exchange) -> dict[str, Any]:
+    exchange.app.notifications.let_pop_up(
+        exchange.text("source", 40), exchange.text("topic", 40), exchange.data.get("pops")
+    )
+    return get_options(exchange)
+
+
 def post_disturb(exchange: Exchange) -> dict[str, Any]:
     exchange.app.notifications.disturb(exchange.text("until", 10))
     return get_options(exchange)
@@ -72,6 +79,7 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/notifications/options", get_options),
     Endpoint("POST", "/api/notifications/options", post_options, max_body=MAX_SMALL_BODY),
     Endpoint("POST", "/api/notifications/topic", post_topic, max_body=MAX_SMALL_BODY),
+    Endpoint("POST", "/api/notifications/pops", post_pops, max_body=MAX_SMALL_BODY),
     Endpoint("POST", "/api/notifications/disturb", post_disturb, max_body=MAX_SMALL_BODY),
     Endpoint("POST", "/api/notifications/test", post_test, max_body=MAX_SMALL_BODY),
 )

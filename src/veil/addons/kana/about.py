@@ -9,9 +9,14 @@ from typing import TYPE_CHECKING
 
 from veil.core.database import Migration
 from veil.core.described import Described, Later
+from veil.core.i18n import N
+from veil.core.notifications.notes import Topic
 
 if TYPE_CHECKING:
     from veil.core.contract import Addon
+
+
+STREAK = "streak"  # The topic of the reminder, and its key.
 
 
 def _tables() -> Sequence[Migration]:
@@ -21,7 +26,13 @@ def _tables() -> Sequence[Migration]:
 
 
 class AboutKana(Described):
-    migrations = Later(1, _tables)
+    migrations = Later(2, _tables)
+    notifies = (
+        Topic(
+            STREAK, N("Practice reminder"), N("Once a day, if you have not practised yet. It also says how many days in a row you have."),
+            settings=("remind_at",),
+        ),
+    )  # fmt: skip
     tells_figures = True
     can_search = True
 

@@ -15,7 +15,7 @@ import { alertsOn, followAlerts, isWatched, showAlert, shownAlerts, tidyAlerts }
  *   created: number, due: number, seen: boolean, returns: number, actions: { id: string, label: string }[] }} Note
  * ``returns`` is when a note that somebody put off comes back. ``href`` is a place in Veil.
  * @typedef {{ on: boolean, notes: Note[], new: number, quiet: boolean, here: boolean }} Notes ``here``: this browser runs on the computer of Veil.
- * @typedef {{ note: Note, quiet: boolean, told: boolean, host: boolean, outside: import('./alerts.js').Outside }} News
+ * @typedef {{ note: Note, quiet: boolean, told: boolean, host: boolean, inside: boolean, outside: import('./alerts.js').Outside }} News
  */
 
 const API = '/api/notifications';
@@ -131,12 +131,12 @@ export function notificationsButton(live) {
   };
 
   /** @param {News} news */
-  const say = async ({ note, quiet, told, host, outside }) => {
+  const say = async ({ note, quiet, told, host, inside, outside }) => {
     void load();
     // The computer itself shows it already, right next to this page.
     if (quiet || (host && state.here)) return;
     if (!document.hidden) {
-      if (!told) toast(`${note.name}: ${note.title}`, note.href ? { action: { label: t('Open'), run: () => { location.hash = `#/${note.href}`; } } } : {});
+      if (!told && inside) toast(`${note.name}: ${note.title}`, note.href ? { action: { label: t('Open'), run: () => { location.hash = `#/${note.href}`; } } } : {});
     } else if (alertsOn() && !(await isWatched())) await showAlert(note.id, note.href, outside);
   };
 

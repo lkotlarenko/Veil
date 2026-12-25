@@ -225,7 +225,22 @@ def test_the_settings(open_page: OpenPage, on: Application, screen: Screen, devi
     expect(page.get_by_text("Saved.")).to_be_visible()
     assert on.addons.addons["cards"].context.settings.get("remind_at") == "20:15"
 
+    daily = what.get_by_role("group", name="Daily reminder")
+    daily.get_by_role("button", name="Only in the list").click()
+    wait_for(lambda: ("cards", "daily") in on.notifications._store.calm())
+    expect(daily.get_by_role("button", name="Only in the list")).to_have_attribute("aria-pressed", "true")
+    page.reload()
+    expect(daily.get_by_role("button", name="Only in the list")).to_have_attribute("aria-pressed", "true")
+    daily.get_by_role("button", name="Pop up").click()
+    wait_for(lambda: not on.notifications._store.calm())
+    what.get_by_role("switch", name="Meds").click()
+    supply = what.get_by_role("group", name="Running low")
+    supply.get_by_role("button", name="Off", exact=True).click()
+    wait_for(lambda: not on.notifications.wants("meds", "supply") and on.notifications.wants("meds", "dose"))
+
     quiet = card(page, "Quiet times")
+    quiet.get_by_role("button", name="Nothing", exact=True).click()
+    wait_for(lambda: on.notifications.options()["gaming"] == "nothing")
     quiet.get_by_role("switch", name="Quiet hours").click()
     quiet.get_by_label("Quiet from").fill("21:30")
     quiet.get_by_role("button", name="Save").click()

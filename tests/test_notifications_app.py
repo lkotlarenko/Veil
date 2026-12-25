@@ -374,7 +374,13 @@ def test_data_of_the_version_before_gets_the_new_tables(tmp_path: Path, web: Fak
     old.owner.set(PASSWORD)
     old.close()
     with sqlite3.connect(folders.data / "veil.db") as database:  # As 1.3.0 left it.
-        for table in ("notifications", "notification_plans", "notification_choices", "notification_stamps"):
+        for table in (
+            "notifications",
+            "notification_plans",
+            "notification_choices",
+            "notification_stamps",
+            "notification_calm",
+        ):
             database.execute(f"DROP TABLE {table}")
         database.execute("DELETE FROM migrations WHERE component = 'notifications'")
     database.close()

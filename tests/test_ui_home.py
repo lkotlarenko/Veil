@@ -265,7 +265,6 @@ def test_favourite_tools_are_ready_before_somebody_opens_them(
     filled.own.statistics.opened("math")
     seen: list[str] = []
     page.on("request", lambda request: seen.append(request.url))
-    page.goto(page.url.split("#")[0])
-    with page.expect_request("**/addons/math/index.js"):
-        page.reload()
+    with page.expect_request(lambda request: "/addons/math/index.js" in request.url):
+        page.goto(page.url.split("#")[0])
     assert not any("/addons/cards/index.js" in url for url in seen)

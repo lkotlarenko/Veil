@@ -14,10 +14,10 @@ import { attempt, section } from './settings-parts.js';
 
 /** @typedef {import('./settings-addons.js').AddonList} AddonList */
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
-/** @typedef {{ id: string, label: string, help: string, settings: string[], on: boolean }} Topic */
+/** @typedef {{ id: string, label: string, help: string, settings: string[], on: boolean, pops: boolean }} Topic */
 /** @typedef {{ id: string, name: string, icon: string, on: boolean, topics: Topic[] }} Source */
 /**
- * @typedef {{ on: boolean, host: boolean, details: boolean, quiet: boolean, from: string, to: string, disturb: number,
+ * @typedef {{ on: boolean, host: boolean, inside: boolean, gaming: 'planned' | 'nothing' | 'all', details: boolean, quiet: boolean, from: string, to: string, disturb: number,
  *   computer: { works: boolean, problem: string }, sources: Source[] }} Options ``disturb`` is 0, 1 for always, or when it ends.
  */
 
@@ -63,7 +63,7 @@ export function notificationsPart(list, changed) {
     switchField({ label: t('Notifications'), help: t('A bell appears in the navigation. The list behind it is the same on all your devices.'), checked: on, onChange: next => { void set({ on: next }); } }).element);
 
   /** @param {Options} options */
-  const whereSection = ({ host, details, computer }) => {
+  const whereSection = ({ host, inside, details, computer }) => {
     const reason = whyNot();
     const browser = switchField({ label: t('Messages of this browser'), checked: alertsOn(), disabled: !!reason && !alertsOn(),
       help: reason || t('Only for this device. They appear while Veil is open in the background, not while you look at it. Phones often stop pages in the background, so do not rely on it there.'),
@@ -74,6 +74,7 @@ export function notificationsPart(list, changed) {
         : h('p', { class: 'soft' }, t('The computer that runs Veil has no program that shows messages. The list and your browsers work all the same.')),
       browser.element,
       !isSecureContext && h('a', { class: 'button', href: '#/settings/connect' }, t('Connect this device properly')),
+      switchField({ label: t('Messages inside Veil'), help: t('A short line at the bottom while you look at Veil. The list behind the bell always has everything.'), checked: inside, onChange: next => { void set({ inside: next }); } }).element,
       switchField({ label: t('Show details'), help: t('When off, messages outside of Veil only say that there is something new. Private details, such as names of files, are only in the list.'), checked: details, onChange: next => { void set({ details: next }); } }).element,
       h('div', { class: 'stack stack-tight' }, h('div', {}, button({ label: t('Send a test notification'), icon: 'send', onClick: async () => {
         try { fill(status, await test()); } catch (error) { fill(status, explain(error)); }
@@ -106,16 +107,26 @@ export function notificationsPart(list, changed) {
         toast(t('Saved.'));
       } });
     };
+    /** How much one kind of news may do. @param {Topic} topic */
+    const reach = topic => {
+      const now = !topic.on ? 'off' : topic.pops ? 'pops' : 'list';
+      const field = choiceField({ label: topic.label, options: [['pops', t('Pop up')], ['list', t('Only in the list')], ...(several ? [/** @type {[string, string]} */ (['off', t('Off')])] : [])], value: now, onChange: next => { void attempt(async () => {
+        const about = { source: source.id, topic: topic.id };
+        if (next !== 'off') await api(`${API}/pops`, { ...about, pops: next === 'pops' });
+        await change('topic', { ...about, enabled: next !== 'off' });
+      }); } });
+      if (topic.help) field.append(h('span', { class: 'soft small' }, topic.help));
+      return field;
+    };
     return h('li', {}, h('div', { class: 'stack fill grow' },
-      switchField({ label: source.name, help: several ? '' : first.help || first.label, checked: source.on, onChange: enabled => { void change('topic', { source: source.id, topic: '', enabled }); } }).element,
-      source.on && several && h('div', { class: 'stack fill inset' }, source.topics.flatMap(topic => [
-        switchField({ label: topic.label, help: topic.help, checked: topic.on, onChange: enabled => { void change('topic', { source: source.id, topic: topic.id, enabled }); } }).element, forms(topic)])),
-      source.on && !several && forms(first)));
+      switchField({ label: source.name, help: source.on ? '' : several ? source.topics.map(topic => topic.label).join(' · ') : first.label, checked: source.on, onChange: enabled => { void change('topic', { source: source.id, topic: '', enabled }); } }).element,
+      source.on && several && h('div', { class: 'stack fill inset' }, source.topics.flatMap(topic => [reach(topic), forms(topic)])),
+      source.on && !several && h('div', { class: 'stack fill inset' }, reach(first), forms(first))));
   };
 
   /** @param {Options} options */
   const whatSection = ({ sources }) => section(t('What'), 'list-checks',
-    h('p', { class: 'soft' }, t('Veil itself tells you about backups that did not work. Every tool is off until you switch it on.')), h('ul', { class: 'list' }, sources.map(sourceItem)));
+    h('p', { class: 'soft' }, t('Choose for each tool what it may tell you. “Pop up” appears on your screens, “Only in the list” waits quietly behind the bell.')), h('ul', { class: 'list' }, sources.map(sourceItem)));
 
   /** @param {Options} options */
   const quietSection = options => {
@@ -132,6 +143,8 @@ export function notificationsPart(list, changed) {
     return section(t('Quiet times'), 'moon',
       h('p', { class: 'soft' }, t('Notifications are still collected in the list, but nothing pops up on any device.')),
       choiceField({ label: t('Do not disturb'), options: choices, value: disturb > 1 ? '' : disturb ? 'always' : 'off', onChange: until => { if (until) void change('disturb', { until }); } }),
+      list().person.owner && choiceField({ label: t('While a game or a recording runs'), options: [['planned', t('Only reminders')], ['nothing', t('Nothing')], ['all', t('Everything')]], value: options.gaming, onChange: gaming => { void set({ gaming }); } }),
+      list().person.owner && h('p', { class: 'soft small' }, t('This is about the screen of the computer that runs Veil. Your other devices hear about everything.')),
       switchField({ label: t('Quiet hours'), help: t('Every day at the same time, also over midnight.'), checked: options.quiet, onChange: next => { void set({ quiet: next }); } }).element,
       options.quiet && form);
   };
@@ -139,12 +152,12 @@ export function notificationsPart(list, changed) {
   /** @param {Options} options */
   const show = options => {
     if (over) return;
-    const { on, host, details, computer, sources } = options;
+    const { on, host, inside, details, computer, sources } = options;
     const values = sources.map(source => list().addons.find(addon => addon.id === source.id)?.values);
     draw(main, on, () => mainSection(options));
-    draw(where, on && [host, details, computer.works, alertsOn(), whyNot()], () => on && whereSection(options));
+    draw(where, on && [host, inside, details, computer.works, alertsOn(), whyNot()], () => on && whereSection(options));
     draw(what, on && [sources, values], () => on && whatSection(options));
-    draw(quiet, on && [options.quiet, options.from, options.to, options.disturb], () => on && quietSection(options));
+    draw(quiet, on && [options.quiet, options.gaming, options.from, options.to, options.disturb], () => on && quietSection(options));
   };
   const load = async () => { show(await api(`${API}/options`)); };
   void attempt(load);
