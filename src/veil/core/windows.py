@@ -185,6 +185,12 @@ if sys.platform == "win32":
         ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p, ctypes.c_void_p,
     )  # fmt: skip
 
+    _ole32.CoTaskMemFree.argtypes, _ole32.CoTaskMemFree.restype = (ctypes.c_void_p,), None
+    _shell32 = ctypes.OleDLL("shell32")
+    _shell32.SHGetKnownFolderPath.argtypes = (
+        ctypes.c_void_p, wintypes.DWORD, wintypes.HANDLE, ctypes.c_void_p,
+    )  # fmt: skip
+
     def _call(instance: ctypes.c_void_p, number: int, *arguments: tuple[object, object]) -> None:
         """Call a method of a COM object by its position."""
         table = ctypes.cast(instance, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p)))[0]
@@ -227,6 +233,19 @@ if sys.platform == "win32":
     _ntdll.NtSetInformationProcess.argtypes = (
         wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.ULONG,
     )  # fmt: skip
+
+    def desktop_folder() -> Path | None:
+        """Ask Windows, because the desktop is often in a folder of OneDrive."""
+        found = ctypes.c_void_p()
+        try:
+            _shell32.SHGetKnownFolderPath(
+                ctypes.byref(_guid("b4bfcc3a-db2c-424c-b029-7fe99a87c641")), 0, None, ctypes.byref(found)
+            )
+            return Path(ctypes.wstring_at(found.value)) if found.value else None
+        except OSError:
+            return None
+        finally:
+            _ole32.CoTaskMemFree(found)
 
     def read_and_write_later(process: subprocess.Popen[bytes]) -> None:
         """Let everybody else use the disk first. If this does not work, the program is only a little less polite."""

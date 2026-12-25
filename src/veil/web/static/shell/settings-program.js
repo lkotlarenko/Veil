@@ -8,14 +8,16 @@ import { ask } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { switchField, textField } from '../kit/form.js';
 import { t } from '../kit/i18n.js';
+import { appCard } from './app-card.js';
 import { diagnosticsSection } from './diagnostics.js';
 import { moveTo } from './moving.js';
 import { computerSection } from './settings-computer.js';
 import { attempt, section } from './settings-parts.js';
-import { openUninstall, updatesSection, whyNotRemoved } from './upkeep.js';
+import { openUninstall, whyNotRemoved } from './uninstall.js';
+import { openNews, updatesSection } from './upkeep.js';
 
 const STARTUP = {
-  on: 'Veil starts when you log in to this computer.',
+  on: t('Veil starts when you log in to this computer.'),
   off: t('Veil only runs after you open it.'),
   other: t('Another copy of Veil starts when you log in. Switch this on to use this copy instead.'),
   unavailable: t('This system offers no simple way to do this.'),
@@ -39,7 +41,17 @@ function background() {
     fill(area, element, state === 'other' && h('div', {}, button({ label: t('Remove the other one'), onClick: () => { void attempt(async () => show(await api('/api/startup', { enabled: false }))); } })), iconSwitch);
   };
   void attempt(async () => show(await api('/api/startup')));
-  return section(t('This computer'), 'power', area,
+  const desktop = h('div', { class: 'stack stack-tight', hidden: true });
+  /** @param {{ state: 'on' | 'off' | 'other' | 'unavailable' }} answer */
+  const showIcon = ({ state }) => {
+    desktop.hidden = state === 'unavailable';
+    const had = desktop.contains(document.activeElement);
+    fill(desktop, button({ label: state === 'on' ? t('Remove Veil from the desktop') : t('Put Veil on the desktop'), icon: 'monitor', onClick: () => { void attempt(async () => { showIcon(await api('/api/desktop-icon', { enabled: state !== 'on' })); }); } }),
+      h('p', { class: 'soft small' }, state === 'on' ? t('The icon on the desktop opens Veil on this computer.') : state === 'other' ? t('The icon on the desktop belongs to another copy of Veil. This replaces it.') : t('An icon that opens Veil on this computer.')));
+    if (had) desktop.querySelector('button')?.focus();
+  };
+  void attempt(async () => showIcon(await api('/api/desktop-icon')));
+  return section(t('This computer'), 'power', area, desktop,
     h('div', { class: 'stack stack-tight' }, h('p', { class: 'soft small' }, t('Closing this page does not end Veil.')),
       button({ label: t('Quit Veil'), icon: 'power', kind: 'danger', onClick: () => { void attempt(async () => {
         if (!await ask({ title: t('Quit Veil?'), text: t('All devices lose the connection until Veil is opened again on the computer.'), confirm: t('Quit') })) return;
@@ -78,9 +90,12 @@ export function programCards({ version, person }) {
     void attempt(updates.load);
     return [background(), section(t('Updates'), 'refresh-cw', updates.element)];
   };
-  return [...(person.owner ? forOwner() : []),
+  const app = appCard();
+  const [first, ...rest] = person.owner ? forOwner() : [];
+  return { stop: app.stop, elements: [first, app.element, ...rest,
     section(t('About'), 'info', h('p', {}, t`Veil ${version}`), h('p', { class: 'soft' }, t('Free software by Elly and contributors, under the AGPL-3.0.'), ' ',
-      h('a', { href: 'https://github.com/lkotlarenko/Veil', target: '_blank', rel: 'noopener noreferrer' }, t('Source code'))))];
+      h('a', { href: 'https://github.com/lkotlarenko/Veil', target: '_blank', rel: 'noopener noreferrer' }, t('Source code'))),
+      h('div', { class: 'row' }, person.owner && button({ label: t('What is new'), icon: 'sparkles', onClick: () => { void attempt(openNews); } }), h('a', { class: 'button', href: '#/welcome' }, icon('compass'), t('Show the first steps again'))))].filter(card => !!card) };
 }
 
 /** What most people never need. @returns {import('./settings.js').Part} */
@@ -90,7 +105,7 @@ export function advancedPart() {
   const removal = h('div', { class: 'stack fill' });
   void attempt(async () => {
     const update = await api('/api/update');
-    fill(removal, update.can_remove ? [h('p', { class: 'soft' }, t('Veil asks first what should happen to your settings and saved items. Your folders with pictures and videos are never touched.')),
+    fill(removal, update.can_remove ? [h('p', { class: 'soft' }, t('Veil offers a backup, and asks what should happen to your settings and saved items. Your folders with pictures and videos are never touched.')),
       h('div', {}, button({ label: t('Uninstall Veil'), icon: 'trash', kind: 'danger', onClick: () => { void attempt(openUninstall); } }))] : h('p', { class: 'soft' }, whyNotRemoved(update)));
   });
   return { element: h('div', { class: 'settings-part' }, computerSection(), address(), section(t('Helper programs'), 'wrench', programs.element),

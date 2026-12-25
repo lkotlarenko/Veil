@@ -52,6 +52,7 @@ from veil.core.lifecycle import PATIENCE, USUAL, Lifecycle
 from veil.core.notifications import host as host_notes
 from veil.core.services import registry as services
 from veil.core.settings import Setting, Settings
+from veil.core.shortcut import DesktopIcon
 from veil.core.start_options import DEFAULT_PORT, StartOptions, check_port
 from veil.core.startup import BackgroundService
 from veil.core.updates import Updates
@@ -236,6 +237,7 @@ class Application:
         announce: Callable[[str], None] = print,
         open_browser: Callable[[str], None] | None = None,
         background: BackgroundService | None = None,
+        desktop_icon: DesktopIcon | None = None,
         versions: Versions | None = None,
         keys: Mapping[str, TrustedKey] = TRUSTED_KEYS,
         careful: bool = False,
@@ -294,7 +296,7 @@ class Application:
             self.services = services.Services(
                 self.host_database, self.host_secrets, ServiceClient(self.outbound, self.is_veil)
             )
-            self.updates = Updates(versions, self.outbound, self.jobs, self.changed, keys=keys)
+            self.updates = Updates(versions, self.outbound, self.jobs, self._update_changed, keys=keys)
             self.household = Household(self, self.host_database, own)
             copies = self.household.copies = Copies(
                 self.host_database, self.host_secrets, self.household.people, folders, self.keepers, own.contents, own.steps,
@@ -325,6 +327,7 @@ class Application:
             raise
         self.tls = CertificateManager(self.host_secrets, folders.data, computer_names)
         self.background = background or BackgroundService(None, [])
+        self.desktop_icon = desktop_icon or DesktopIcon(None, [])
         self.network = Network(self)
         self._open_browser = open_browser
         self._guard: Guard | None = None
@@ -477,6 +480,11 @@ class Application:
 
     # --- Life ---
 
+    def _update_changed(self) -> None:
+        """The pages of the owner show a sign as long as a newer version waits."""
+        self.events.publish("addons", {})
+        self.changed()
+
     def changed(self) -> None:
         for listener in self.listeners:
             listener()
@@ -527,6 +535,7 @@ class Application:
         """End Veil, so that it can be removed from this computer."""
         if self.background.state() == "on":
             self.background.switch(False)
+        self.desktop_icon.remove()
         self.removing = "everything" if delete_data else "program"
         self.server.stop()
 

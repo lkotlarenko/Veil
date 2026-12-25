@@ -11,6 +11,7 @@ import { attempt } from '../kit/attempt.js';
 import { closeAll, currentScope, emptyState, showLoading } from '../kit/dialog.js';
 import { button, explain, fill, h, icon, loadStyle } from '../kit/dom.js';
 import { learn, t } from '../kit/i18n.js';
+import { watchOffer } from '../kit/install.js';
 import { applyPrefs, reloadPrefs } from '../kit/prefs.js';
 import { onNews, startEvents } from '../kit/events.js';
 import { createLive } from '../kit/live.js';
@@ -20,7 +21,7 @@ import { pointAt } from './point.js';
 import { useShape } from './home-choices.js';
 import { followMoves, takeAlong } from './moving.js';
 import { ensureSession } from './session.js';
-import { showSigns, watchSigns } from './sign.js';
+import { settingsSign, showSigns, watchSigns } from './sign.js';
 import { refreshTheme } from './theme-now.js';
 
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
@@ -110,7 +111,7 @@ async function show() {
   bar.mark();
   if (list.demo && list.all.some(item => item.id === id && !item.enabled)) { location.replace(list.demo.href); return; }
   const addon = list.addons.find(item => item.id === id && item.has_page);
-  document.title = addon ? t`${addon.name} – Veil` : id === 'settings' ? t('Settings – Veil') : id === 'shared' ? t('Shared things – Veil') : 'Veil';
+  document.title = addon ? t`${addon.name} – Veil` : id === 'settings' ? t('Settings – Veil') : id === 'shared' ? t('Shared things – Veil') : id === 'welcome' ? t('Welcome – Veil') : 'Veil';
   main.toggleAttribute('data-wide', !!addon);
   main.toggleAttribute('data-home', !id);
   if (addon && isNew) void countUse(addon.id);
@@ -139,6 +140,18 @@ async function show() {
         fill(main, shared.element);
       }
       shared.show(path);
+    } else if (id === 'welcome') {
+      if (isNew) {
+        showLoading(main);
+        await learn('shell');
+        const { welcomePage } = await import('./welcome.js');
+        if (mine !== turn) return;
+        const page = welcomePage({ list: () => list, use: useAddons });
+        await page.load();
+        if (mine !== turn) { page.stop(); return; }
+        leave = page.stop;
+        fill(main, page.element);
+      }
     } else if (id) {
       fill(main, emptyState({ page: true, icon: 'compass', title: t('There is nothing at this address'), text: t('Perhaps the addon that belongs here was switched off. You can switch it on again in the settings.'), action: { label: t('Go to the homepage'), run: () => { location.hash = '#/'; } } }));
     } else if (isNew) await showHome();
@@ -206,11 +219,12 @@ function useAddons(next) {
   const before = list.addons.map(addon => addon.id).join();
   const arranged = JSON.stringify(list.bar) !== JSON.stringify(next.bar);
   const dressed = JSON.stringify(list.home) !== JSON.stringify(next.home);
+  const news = list.update !== next.update;
   const renewed = next.addons.filter(addon => pages.has(addon.id) && addon.frame?.token !== list.addons.find(item => item.id === addon.id)?.frame?.token).map(addon => addon.id);
   // Pages that are open keep their addon, with the settings that they know.
   next.addons = next.addons.map(addon => { const known = list.addons.find(item => item.id === addon.id); return known ? Object.assign(known, addon) : addon; });
   list = next;
-  showSigns(list.addons);
+  showSigns([...list.addons, settingsSign(list)]);
   if (dressed) dress();
   // An addon by others got a new version.
   for (const id of renewed) closePage(id);
@@ -218,7 +232,7 @@ function useAddons(next) {
   if (before === next.addons.map(addon => addon.id).join()) {
     if (arranged) { nextBar = null; bar.update(); }
     if (arranged || dressed) settings?.refresh();
-    if (dressed) home?.draw();
+    if (dressed || news) home?.draw();
     return;
   }
   for (const id of [...pages.keys()]) if (!next.addons.some(addon => addon.id === id)) closePage(id);
@@ -326,6 +340,7 @@ function back() {
 }
 
 async function start() {
+  watchOffer();
   applyPrefs();
   startKeyboardAndPointer();
   keyboardLater();

@@ -4,11 +4,15 @@
 
 import { h } from '../kit/dom.js';
 import { onNews } from '../kit/events.js';
+import { t } from '../kit/i18n.js';
 
 /** @typedef {{ id: string, badge?: string }} Signed */
 
 /** @param {Signed} addon */
 export const signOf = addon => h('b', { class: 'sign', data: { sign: addon.id }, hidden: !addon.badge }, addon.badge || '');
+
+/** A newer version waits in the settings. @param {{ update?: string }} list @returns {Signed} */
+export const settingsSign = ({ update }) => ({ id: 'settings', badge: update ? t('New') : '' });
 
 /** Show what the list says, for example after a page was asleep. @param {Signed[]} addons */
 export function showSigns(addons) {

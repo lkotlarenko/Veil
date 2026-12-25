@@ -102,6 +102,19 @@
   .login-language .input { width: auto; }
   .login-card .logo { width: var(--space-7); height: var(--space-7); }
   .login-card .button.primary { width: 100%; }
+  .login-part { text-align: center; }
+  .login-about { display: flex; align-items: end; gap: var(--space-3); width: 100%; }
+  .login-about > .field { flex: 1 1 0; min-width: 0; }
+  .login-face > .avatar { width: var(--space-7); height: var(--space-7); font-size: var(--text-title); }
+  .welcome { max-width: var(--reading); margin-inline: auto; gap: var(--space-5); }
+  .news { display: grid; gap: var(--space-2); margin: 0; padding-inline-start: var(--space-5); }
+  .welcome > * { width: 100%; }
+  .first-steps { display: grid; gap: var(--space-2); width: 100%; margin: 0; padding: 0; list-style: none; }
+  .first-step { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--tap); padding: var(--space-3); border: var(--hairline) solid var(--line); border-radius: var(--radius-2); background: transparent; color: var(--text); text-align: start; }
+  .first-step:hover { background: var(--surface-hover); }
+  .first-step > .icon { flex: none; color: var(--accent); }
+  .first-step strong, .first-step .soft { display: block; overflow-wrap: anywhere; }
+  .empty > .logo { width: var(--space-7); height: var(--space-7); }
   .strength-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
   .strength { display: flex; flex: none; gap: var(--space-1); width: calc(var(--space-7) * 2); }
   .strength > span { flex: 1; height: var(--space-1); border-radius: var(--radius-round); background: var(--line-strong); }
@@ -186,7 +199,7 @@
   .theme-tile { display: grid; align-content: start; gap: var(--space-2); padding: var(--space-2); border: calc(var(--hairline) * 2) solid var(--line); border-radius: var(--radius-2); background: transparent; color: var(--text); font-weight: var(--weight-medium); text-align: start; }
   .theme-tile:hover { background: var(--surface-hover); }
   .theme-tile[aria-pressed="true"] { border-color: var(--accent); }
-  .theme-name { display: flex; align-items: center; gap: var(--space-2); }
+  .theme-name { display: flex; align-items: center; gap: var(--space-2); min-width: 0; hyphens: auto; overflow-wrap: anywhere; }
   .theme-name .icon { display: none; color: var(--accent); }
   .theme-tile[aria-pressed="true"] .icon { display: block; }
   .theme-samples { display: flex; overflow: hidden; border: var(--hairline) solid var(--line); border-radius: var(--radius-1); }

@@ -47,6 +47,7 @@ def get_addons(exchange: Exchange) -> dict[str, Any]:
         "bar": exchange.app.navigation.public(), "home": exchange.app.home.public(), "person": exchange.app.profile.public(),
         "counts": exchange.app.statistics.counts, "preload": bool(exchange.app.person.get("preload")), "ready": exchange.app.get_ready() if exchange.text("start", 1) else [],
         "household": sum(profile.active for profile in exchange.door.household.people.all()) > 1,
+        "update": exchange.host.updates.waiting() if exchange.app.is_owner else "",
     }  # fmt: skip
 
 

@@ -34,6 +34,7 @@ from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.household.keys import forget_all_keys
 from veil.core.process import become
+from veil.core.shortcut import DesktopIcon, for_this_desktop, opening_command
 from veil.core.start_options import DEFAULT_PORT, StartOptions
 from veil.core.startup import BackgroundService, for_this_system, own_command
 from veil.core.versions import READY, WARM_UP, Versions, launcher_command
@@ -270,6 +271,9 @@ def run(
     background = BackgroundService(for_this_system(), command)
     # Up to 0.12.0, a file that no longer exists was registered.
     background.update([command[0], str(root / "app.py"), *command[3:]])
+    picture = Path(__file__).with_name("web") / "static" / "favicon.svg"
+    page = f"http://127.0.0.1:{args.port or DEFAULT_PORT}/"
+    icon = DesktopIcon(for_this_desktop(picture, folders.data, page), opening_command(options))
     versions = Versions.of_this_process()
     shows_pages = bool(args.open or args.background or control) and not args.headless
     try:
@@ -279,6 +283,7 @@ def run(
             announce=show_setup_code,
             open_browser=open_page if shows_pages else None,
             background=background,
+            desktop_icon=icon,
             versions=versions,
             careful=careful,
         )

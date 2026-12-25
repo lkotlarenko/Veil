@@ -51,6 +51,15 @@ const LEFT_OUT = t('Never part of a backup: the pictures and videos in your fold
 
 /** @param {Contents} contents @param {AddonList} list */
 function makeSection(contents, { person: { owner }, household }) {
+  return section(t('Make a backup'), 'archive', h('p', { class: 'soft' }, owner ? t('One file with everything that belongs to Veil. Keep it on another drive, and use it if this computer breaks or you get a new one.') : t('One file with everything that you have in Veil, and nothing of anybody else. Keep it on another drive or device.')),
+    owner && household && h('p', { class: 'row' }, icon('users'), h('span', { class: 'grow' }, t('It holds the things of everybody who uses this Veil. If it is not encrypted, whoever has the file can read all of them.'))), makeForm(contents));
+}
+
+/**
+ * Choose what a backup holds, make it and save it.
+ * @param {Contents} contents @param {() => void} [saved] called after somebody saved it
+ */
+export function makeForm(contents, saved = () => {}) {
   let encrypted = true;
   const phrase = passphraseField();
   const size = h('p', { class: 'small' });
@@ -67,7 +76,7 @@ function makeSection(contents, { person: { owner }, household }) {
     const { job } = await api('/api/backup/make', { files: files.read(), encrypted, passphrase: encrypted ? phrase.read() : '' });
     const card = jobCard(job, now => (now.state === 'succeeded'
       ? [h('p', { class: 'row' }, icon('circle-check'), h('span', { class: 'grow' }, t('The backup is ready.'))), h('p', { class: 'soft small' }, t('Save it on another drive or device. Veil deletes its own copy in an hour.')),
-        h('div', { class: 'row' }, button({ label: t('Save the backup'), icon: 'download', kind: 'primary', onClick: () => downloadJob(now) }), button({ label: t('Done'), onClick: form }))]
+        h('div', { class: 'row' }, button({ label: t('Save the backup'), icon: 'download', kind: 'primary', onClick: () => { downloadJob(now); saved(); } }), button({ label: t('Done'), onClick: form }))]
       : jobProblem(now, { label: t('Back'), run: form })));
     fill(area, card.element);
     card.element.querySelector('button')?.focus();
@@ -78,8 +87,7 @@ function makeSection(contents, { person: { owner }, household }) {
       about, files.element, size, phrase.element, h('div', {}, button({ label: t('Make a backup'), icon: 'archive', kind: 'primary', onClick: () => { void attempt(make); } })), h('p', { class: 'soft small' }, LEFT_OUT));
   };
   form();
-  return section(t('Make a backup'), 'archive', h('p', { class: 'soft' }, owner ? t('One file with everything that belongs to Veil. Keep it on another drive, and use it if this computer breaks or you get a new one.') : t('One file with everything that you have in Veil, and nothing of anybody else. Keep it on another drive or device.')),
-    owner && household && h('p', { class: 'row' }, icon('users'), h('span', { class: 'grow' }, t('It holds the things of everybody who uses this Veil. If it is not encrypted, whoever has the file can read all of them.'))), area);
+  return area;
 }
 
 /** @param {State} state @param {Contents} contents @param {Service[]} services @param {(state: State) => void} saved */

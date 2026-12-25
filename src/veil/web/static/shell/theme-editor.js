@@ -12,8 +12,9 @@ import { choiceField, switchField, textField } from '../kit/form.js';
 import { number, t, woven } from '../kit/i18n.js';
 import { tryTheme } from '../kit/prefs.js';
 import { ACCENTS, BASES, CORNERS, fromRecipe, recipeOf } from '../kit/theme-recipe.js';
-import { corrected, derive, propertiesOf } from '../kit/theme.js';
+import { corrected, derive } from '../kit/theme.js';
 import { section } from './settings-parts.js';
+import { sampleOf } from './theme-tile.js';
 
 /** @typedef {import('../kit/theme.js').Theme} Theme */
 /** @typedef {import('../kit/theme-recipe.js').Recipe} Recipe */
@@ -24,11 +25,6 @@ const PARTS = /** @type {const} */ ([
   ['raised', t('Cards'), t('What lies on the background, such as cards and dialogs.'), [1, 5]], ['text', t('Text'), t('Everything you read.'), [0, 1, 2]],
 ]);
 const MOST = 21; // The contrast between black and white.
-
-/** Paint a small piece of the page with a theme. @param {HTMLElement} element @param {Theme} theme */
-export function paint(element, theme) {
-  for (const [name, value] of Object.entries(propertiesOf(theme).values)) element.style.setProperty(name, value);
-}
 
 /** A small Veil in which everything can be pressed, and nothing happens. */
 function sample() {
@@ -114,8 +110,7 @@ export function themeEditor(start, { save, cancel }) {
   const mine = colourField({ label: t('Another main colour'), help: t('Any colour you like.'), value: recipe.accent, changed: accent => { accents.set(accent); cook({ accent }); } });
   const tints = swatches({ label: t('A touch of colour in the background'), colours: [['', '', t('None')], ...own], value: recipe.tint, choose: tint => cook({ tint }) });
   const bases = Object.entries(BASES).map(([key, { name: label }]) => {
-    const look = h('span', { class: 'theme-sample' }, h('span', { class: 'theme-card' }, h('span', { class: 'theme-word' }, t('Aa')), h('span', { class: 'theme-dot' })));
-    paint(look, fromRecipe({ ...recipe, base: /** @type {Recipe['base']} */ (key), tint: '', feel: 'normal' }, ''));
+    const look = sampleOf(fromRecipe({ ...recipe, base: /** @type {Recipe['base']} */ (key), tint: '', feel: 'normal' }, ''));
     const element = h('button', { type: 'button', class: 'theme-tile', 'aria-pressed': key === recipe.base, on: { click: () => {
       for (const other of bases) other.setAttribute('aria-pressed', String(other === element));
       cook({ base: /** @type {Recipe['base']} */ (key) });

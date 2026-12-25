@@ -9,6 +9,7 @@ its own, without cookies or storage, and it may only load what is below its own 
 from __future__ import annotations
 
 import html
+import json
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -17,7 +18,7 @@ from starlette.responses import Response
 from veil import __version__
 from veil.core.described import Frame
 from veil.core.errors import Problem
-from veil.core.i18n import language, page_words, t
+from veil.core.i18n import N, language, page_words, t
 from veil.security.paths import resolve_inside
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -26,6 +27,7 @@ STATIC_TYPES = {
     ".css": "text/css; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
     ".svg": "image/svg+xml",
+    ".png": "image/png",
     ".webmanifest": "application/manifest+json",
 }
 PAGE_POLICY = (
@@ -33,6 +35,8 @@ PAGE_POLICY = (
     "media-src 'self' blob:; connect-src 'self' blob:; manifest-src 'self'; base-uri 'none'; "
     "form-action 'self'; frame-ancestors 'none'; frame-src 'self'; object-src 'none'"
 )
+# The helper of the browser may only ask Veil itself. It has no page, so it needs nothing else.
+HELPER_POLICY = "default-src 'none'; connect-src 'self'"
 NOTHING_ALLOWED = "camera=(), microphone=(), geolocation=(), usb=(), fullscreen=(self)"
 # Only Veil's own page may ask for the microphone, for recordings in Notes. Pages of addons by others are frames without
 # this right: they come from an origin of their own, nobody passes it on to them, and their own answer forbids it.
@@ -47,6 +51,18 @@ FRAME_HEADERS = {
     # The frame has no origin, so even its own files come from somewhere else.
     "access-control-allow-origin": "*",
     "cross-origin-resource-policy": "cross-origin",
+}
+
+
+_ABOUT = N("Your own media toolbox")
+# What somebody sees who uses Veil as an app while it cannot be reached, see static/worker.js.
+_AWAY = {
+    b"__VEIL_AWAY__": N("Veil cannot be reached"),
+    b"__VEIL_AWAY_WHY__": N(
+        "Open Veil on the computer where it is installed. A phone has to be in the same Wi-Fi."
+    ),
+    b"__VEIL_AGAIN__": N("Try again"),
+    b"__VEIL_ABOUT__": _ABOUT,
 }
 
 
@@ -125,9 +141,18 @@ def page_response(path: str, query: str, addons: Mapping[str, Path]) -> Response
             b"__VEIL_NEEDS_SCRIPTS__",
             html.escape(t("Veil needs JavaScript. Please allow it for this page.")).encode(),
         )
-    headers = {"cache-control": "no-cache" if is_page else _keep(query)}
+        for mark, text in _AWAY.items():
+            body = body.replace(mark, html.escape(t(text)).encode())
+    elif relative == "manifest.webmanifest":
+        about = json.dumps(t(_ABOUT), ensure_ascii=False).encode()
+        body = body.replace(b'"en"', json.dumps(language()).encode()).replace(
+            json.dumps(_ABOUT).encode(), about
+        )
+    headers = {"cache-control": "no-cache" if is_page or relative == "manifest.webmanifest" else _keep(query)}
     if is_page:
         headers["content-security-policy"] = PAGE_POLICY
+    elif folder is STATIC and relative == "worker.js":
+        headers["content-security-policy"] = HELPER_POLICY
     if folder is STATIC and relative == "index.html":
         headers["permissions-policy"] = PAGE_ALLOWED
     return Response(body, headers=headers, media_type=content_type)

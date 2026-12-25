@@ -102,10 +102,14 @@ def post_setup(exchange: Exchange) -> dict[str, Any]:
     password = exchange.text("password", 5000)
     check_new_password(password)
     _count_attempt(exchange)
+    owner = exchange.door.household.people.owner
+    about = (exchange.data.get("name") or owner.name, exchange.data.get("colour") or owner.colour)
+    exchange.door.household.people.check(*about, owner.id)  # Before the code is used up.
     if not exchange.door.setup_code.redeem(exchange.text("code", 100)):
         raise Problem("This setup link is too old.", status=401, code="wrong_code")
+    exchange.door.household.change(owner.id, *about)
     exchange.door.owner.set(password)
-    reply = _open_session(exchange, exchange.door.household.people.owner.id, "setup")
+    reply = _open_session(exchange, owner.id, "setup")
     _keep_language(exchange)
     return {**reply, "language": exchange.app.person.get("language")}
 

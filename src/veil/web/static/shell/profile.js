@@ -73,8 +73,8 @@ async function cutOut(picture) {
   return result;
 }
 
-/** @returns {Promise<string>} */
-async function choosePicture() {
+/** Ask for a picture and for the part of it that counts. @returns {Promise<string>} */
+export async function choosePicture() {
   const file = await pickOne(['image'], t('Veil only keeps the part that you choose.'));
   if (!file) return '';
   /** @type {ImageBitmap} */

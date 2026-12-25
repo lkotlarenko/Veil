@@ -16,7 +16,16 @@ from veil.core.process import OwnProgram, ProcessError, find_binary, run
 from veil.core.versions import Versions
 
 # Everything that Veil keeps in its data folder. Somebody may have put other things there.
-OWN_FILES = ("veil.db", "veil.db-wal", "veil.db-shm", "auth.json", "vault.key", "veil.lock", "instance.json")
+OWN_FILES = (
+    "veil.db",
+    "veil.db-wal",
+    "veil.db-shm",
+    "auth.json",
+    "vault.key",
+    "veil.lock",
+    "instance.json",
+    "veil-icon.svg",
+)
 OWN_FOLDERS = ("app", "backups", "cache", "logs", "programs")
 WINDOWS_UNINSTALLER = "unins000.exe"
 DELETE_DATA = "/DELETEDATA"

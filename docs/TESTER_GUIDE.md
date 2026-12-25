@@ -52,7 +52,7 @@ With a gamepad, connect it and press a direction. You should reach everything, a
 
 1. Restart the computer with **Start automatically at login** on. Does Veil come back?
 2. Look for updates under **Settings**, **General & Appearance**.
-3. If you do not want to keep Veil, choose **Uninstall Veil** in the menu of its icon. Is anything left that should not be?
+3. If you do not want to keep Veil, choose **Uninstall Veil** under **Settings**, **Advanced**. Is anything left that should not be?
 
 ## Tell us
 

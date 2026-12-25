@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
-// New versions of Veil, and its removal from the computer.
+// New versions of Veil: what is new, one click to get it, and what happened at the last start.
 
 import { jobCard, jobProblem, sizeText } from '../components/job-card.js';
 import { api } from '../kit/api.js';
@@ -13,7 +13,7 @@ import { t } from '../kit/i18n.js';
 
 /**
  * @typedef {{ version: string, state: 'unknown' | 'current' | 'available' | 'installer' | 'ready', newest: string, size: number,
- *   looked_at: number, job: string, installed: boolean, failed_before: boolean, regularly: boolean, can_remove: boolean,
+ *   looked_at: number, job: string, installed: boolean, failed_before: boolean, regularly: boolean, can_remove: boolean, busy: boolean, news: string[], own_news: string[],
  *   notice: { kind?: 'updated' | 'failed' | 'no_copy', version?: string } }} Update
  */
 
@@ -21,7 +21,7 @@ const RELEASES = 'https://github.com/lkotlarenko/Veil/releases/latest';
 const PATIENCE = 120; // Tries, one each second. A new version that does not answer is replaced before that.
 
 /** Replace everything by one message. @param {string} name @param {string} title @param {string} text @param {HTMLElement} [action] */
-function farewell(name, title, text, action) {
+export function farewell(name, title, text, action) {
   document.title = 'Veil';
   fill(document.body, h('div', { class: 'empty', role: 'status' }, icon(name, name === 'loader-circle' ? 'spinner' : ''), h('h1', {}, title), h('p', { class: 'soft' }, text), action));
 }
@@ -62,60 +62,102 @@ function noticeText({ kind, version }) {
 export function updateNotice(update) {
   const text = noticeText(update.notice);
   if (!text) return null;
+  const news = update.notice.kind === 'updated' && update.own_news.length > 0;
   const card = h('section', { class: 'card stack fill', 'aria-label': t('Update of Veil') },
     h('p', { class: 'row' }, icon(update.notice.kind === 'updated' ? 'circle-check' : 'info'), h('span', { class: 'grow' }, text)),
     h('div', { class: 'row' }, button({ label: 'OK', onClick: () => { void attempt(async () => { await api('/api/update/dismiss', {}); card.remove(); }); } }),
-      h('a', { class: 'button quiet', href: '#/settings/updates' }, t('Updates'))));
+      news ? button({ label: t('What is new'), icon: 'sparkles', kind: 'quiet', onClick: () => showNews(update) }) : h('a', { class: 'button quiet', href: '#/settings/updates' }, t('Updates'))));
   return card;
 }
 
-/** The part of the settings about new versions. */
-export function updatesSection() {
+/** @param {string[]} news */
+const newsList = news => news.length > 0 && h('ul', { class: 'news' }, news.map(text => h('li', {}, text)));
+
+/** What the version can do that is running. @param {Update} update */
+function showNews({ version, own_news: news }) {
+  const dialog = openDialog({ title: t`New in Veil ${version}`, content: [newsList(news),
+    h('div', { class: 'dialog-actions' }, h('a', { class: 'button quiet', href: RELEASES, target: '_blank', rel: 'noopener noreferrer' }, t('All changes')), button({ label: t('Close'), kind: 'primary', first: true, onClick: () => dialog.close() }))] });
+}
+
+export async function openNews() { showNews(await api('/api/update')); }
+
+/**
+ * Everything about a newer version, up to the restart: in the settings, and in a window of its own.
+ * @param {(update: Update) => void} drawn called when no newer version is there, or after each other change
+ */
+function updateFlow(drawn) {
   const area = h('div', { class: 'stack fill' });
+  let clicked = false;
   const load = async () => { show(await api('/api/update')); };
 
   /** @param {string} id of the running download */
   const follow = async id => {
     const card = jobCard(jobs.get(id) || (await api(`/api/jobs/${id}`)).job, now => {
       if (now.state !== 'succeeded') return jobProblem(now, { label: t('Try again'), run: () => { void attempt(install); } });
-      // The button that had the focus is gone. The next step gets it.
-      queueMicrotask(() => { void attempt(async () => { await load(); if (document.activeElement === document.body) area.querySelector('button')?.focus(); }); });
+      queueMicrotask(() => { void attempt(async () => {
+        const next = /** @type {Update} */ (await api('/api/update'));
+        // One click is enough, as long as nobody loses what is still running.
+        if (clicked && !next.busy) { await restart(); return; }
+        show(next);
+        if (document.activeElement === document.body) area.querySelector('button')?.focus();
+      }); });
       return [h('p', { class: 'row' }, icon('circle-check'), t('Ready.'))];
     });
     fill(area, card.element);
     card.element.querySelector('button')?.focus();
   };
-  const install = async () => { await follow((await api('/api/update/install', {})).job.id); };
+  const install = async () => { clicked = true; await follow((await api('/api/update/install', {})).job.id); };
+  const changes = () => h('a', { class: 'button quiet', href: RELEASES, target: '_blank', rel: 'noopener noreferrer' }, t('All changes'));
+
+  /** @param {Update} update @returns {import('../kit/dom.js').Child[]} */
+  const state = update => {
+    if (update.state === 'ready') {
+      return [h('p', {}, h('strong', {}, t`Veil ${update.newest} is ready.`), ' ', t('It starts with the next restart. If it does not work, Veil goes back to the version before by itself.')),
+        update.busy && h('p', { class: 'row' }, icon('info'), h('span', { class: 'grow' }, t('Veil is still working on something. A restart would stop that, so you may want to wait.'))),
+        h('div', {}, button({ label: t('Restart now'), icon: 'refresh-cw', kind: 'primary', first: true, onClick: () => { void attempt(() => restart()); } }))];
+    }
+    if (update.state === 'available') {
+      return [h('p', {}, h('strong', {}, t`Veil ${update.newest} is available`), ` (${sizeText(update.size)}).`), newsList(update.news),
+        update.failed_before ? h('p', { class: 'soft' }, t('This version did not start here before. You can try it again. Veil goes back by itself if it still does not work.'))
+          : h('p', { class: 'soft small' }, t('Veil checks that it is genuine, installs it and restarts. Your settings and saved items stay.')),
+        h('div', { class: 'row' }, button({ label: t('Update now'), icon: 'cloud-download', kind: 'primary', first: true, onClick: () => { void attempt(install); } }), changes())];
+    }
+    if (update.state === 'installer') {
+      return [h('p', {}, h('strong', {}, t`Veil ${update.newest} is available.`), ' ', t('Download it from the page of Veil and install it like the first time. Your settings stay.')), newsList(update.news),
+        h('div', {}, h('a', { class: 'button primary', href: RELEASES, target: '_blank', rel: 'noopener noreferrer', data: { first: '' } }, t('Open the download page')))];
+    }
+    return [];
+  };
+  /** @param {Update} update */
+  const show = update => {
+    if (update.job) { void attempt(() => follow(update.job)); return; }
+    fill(area, ...state(update));
+    drawn(update);
+  };
+  return { element: area, load, show };
+}
+
+/** The window behind the sign on the homepage. */
+export async function openUpdate() {
+  const flow = updateFlow(update => { if (['current', 'unknown'].includes(update.state)) fill(flow.element, h('p', {}, t`Veil ${update.version} is the newest version.`)); });
+  await flow.load();
+  openDialog({ title: t('Update available'), content: [flow.element] });
+}
+
+/** The part of the settings about new versions. */
+export function updatesSection() {
+  const top = h('div', { class: 'stack fill' });
+  const below = h('div', { class: 'stack fill' });
+  const flow = updateFlow(update => draw(update));
 
   /** @param {HTMLButtonElement} pressed */
   const look = async pressed => {
     pressed.disabled = true;
-    try { show(await api('/api/update/look', {})); area.querySelector('button')?.focus(); } finally { pressed.disabled = false; }
-  };
-
-  /** @param {Update} update @returns {import('../kit/dom.js').Child[]} */
-  const state = update => {
-    const lookAgain = button({ label: t('Check for updates'), icon: 'refresh-cw', onClick: () => { void attempt(() => look(lookAgain)); } });
-    if (update.state === 'ready') {
-      return [h('p', {}, h('strong', {}, t`Veil ${update.newest} is ready.`), ' ', t('It starts with the next restart. If it does not work, Veil goes back to the version before by itself.')),
-        h('div', {}, button({ label: t('Restart now'), icon: 'refresh-cw', kind: 'primary', onClick: () => { void attempt(() => restart()); } }))];
-    }
-    if (update.state === 'available') {
-      return [h('p', {}, h('strong', {}, t`Veil ${update.newest} is available`), ` (${sizeText(update.size)}).`),
-        update.failed_before && h('p', { class: 'soft' }, t('This version did not start here before. You can try it again. Veil goes back by itself if it still does not work.')),
-        h('div', { class: 'row' }, button({ label: t('Get it'), icon: 'cloud-download', kind: 'primary', onClick: () => { void attempt(install); } }),
-          h('a', { class: 'button quiet', href: RELEASES, target: '_blank', rel: 'noopener noreferrer' }, t('What is new')))];
-    }
-    if (update.state === 'installer') {
-      return [h('p', {}, h('strong', {}, t`Veil ${update.newest} is available.`), ' ', t('Download it from the page of Veil and install it like the first time. Your settings stay.')),
-        h('div', {}, h('a', { class: 'button primary', href: RELEASES, target: '_blank', rel: 'noopener noreferrer' }, t('Open the download page')))];
-    }
-    return [h('p', {}, update.state === 'current' ? t`Veil ${update.version} is the newest version.` : t`This is Veil ${update.version}.`), h('div', {}, lookAgain)];
+    try { flow.show(await api('/api/update/look', {})); (flow.element.querySelector('button') || below.querySelector('button'))?.focus(); } finally { pressed.disabled = false; }
   };
 
   /** @param {Update} update */
-  const show = update => {
-    if (update.job) { void attempt(() => follow(update.job)); return; }
+  const draw = update => {
     const { element, input } = switchField({
       label: t('Look for updates once a day'), checked: update.regularly,
       help: t('Veil then asks GitHub which version is the newest. It sends nothing about you, and installs nothing without your click.'),
@@ -123,36 +165,10 @@ export function updatesSection() {
         try { await api('/api/update/regularly', { enabled }); } catch (error) { input.checked = !enabled; throw error; }
       }); },
     });
-    fill(area, updateNotice(update), ...state(update), element);
+    const calm = update.state === 'current' || update.state === 'unknown';
+    const again = button({ label: t('Check for updates'), icon: 'refresh-cw', onClick: () => { void attempt(() => look(again)); } });
+    fill(top, updateNotice(update));
+    fill(below, calm && [h('p', {}, update.state === 'current' ? t`Veil ${update.version} is the newest version.` : t`This is Veil ${update.version}.`), h('div', {}, again)], element);
   };
-  return { element: area, load };
-}
-
-/** @param {Update} update */
-export const whyNotRemoved = update => (update.installed ? t('Veil can only be removed at the computer where it is installed. Open this page there.')
-  : t('This copy of Veil was not installed with an installer. Quit it and delete its folder.'));
-
-/** Ask what happens to the data, and remove Veil. */
-export async function openUninstall() {
-  /** @type {Update} */
-  const update = await api('/api/update');
-  if (!update.can_remove) {
-    openDialog({ title: t('Uninstall Veil'), content: [h('p', {}, whyNotRemoved(update))] });
-    return;
-  }
-  const others = (await api('/api/users')).profiles.length > 1;
-  /** @param {boolean} deleteData */
-  const remove = deleteData => attempt(async () => {
-    await api('/api/uninstall', { delete_data: deleteData });
-    farewell('circle-check', t('Veil is being removed'), deleteData ? t`${others ? t('The settings and saved items of everybody') : t('Your settings and saved items')} are deleted too. Your pictures and videos stay. You can close this page.`
-      : t('Your settings and saved items stay on this computer, in case you install Veil again. You can close this page.'));
-  });
-  const dialog = openDialog({ title: t('Uninstall Veil'), content: [
-    h('p', {}, t('What should happen to your settings, saved items and password?')),
-    others && h('p', {}, t('This is about everybody who uses this Veil. “Remove everything” also deletes what the others keep in Veil.')),
-    h('p', { class: 'soft' }, t('Your folders with pictures and videos are never touched.')),
-    h('div', { class: 'dialog-actions' },
-      button({ label: t('Cancel'), first: true, onClick: () => dialog.close() }),
-      button({ label: t('Remove Veil, keep my data'), onClick: () => { void remove(false); } }),
-      button({ label: t('Remove everything'), kind: 'danger', onClick: () => { void remove(true); } }))] });
+  return { element: h('div', { class: 'stack fill' }, top, flow.element, below), load: flow.load };
 }

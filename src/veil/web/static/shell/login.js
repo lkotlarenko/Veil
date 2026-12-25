@@ -8,13 +8,17 @@ import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { textField } from '../kit/form.js';
 import { chosenLanguage, LANGUAGE, many, speak, t } from '../kit/i18n.js';
 import { WHO } from '../kit/memory.js';
+import { setPrefs } from '../kit/prefs.js';
+import { PRESETS } from '../kit/theme.js';
+import { colourField } from '../components/when-fields.js';
 import { newPassword } from './new-password.js';
 import { avatar } from './person.js';
+import { tile } from './theme-tile.js';
 
 /** @typedef {import('./settings-addons.js').Person & { waiting: boolean }} Person ``waiting`` people have no password yet. */
 /**
- * @typedef {{ text: string, submit?: string, fields: { element: HTMLElement, input?: HTMLInputElement | HTMLTextAreaElement }[], run?: () => Promise<any>, extra?: { label: string, run: () => void }[], person?: Person }} Step
- * Without ``submit``, the fields are what people press. ``person`` is who logs in, if there are several.
+ * @typedef {{ text: string, submit?: string, fields: { element: HTMLElement, input?: HTMLInputElement | HTMLTextAreaElement }[], run?: () => Promise<any>, extra?: { label: string, run: () => void }[], person?: Person, next?: () => void, part?: [number, number] }} Step
+ * ``next`` leads to another step without asking Veil. ``part`` is the number of this step and of all. Without ``submit``, the fields are what people press. ``person`` is who logs in, if there are several.
  */
 /** @typedef {{ show: (title: string, step: Step) => void, canReset: boolean, people: Person[] }} Door ``people`` is empty as long as there is only the owner. */
 
@@ -40,7 +44,7 @@ export async function logIn(info, codes, before) {
     if (codes.reset) show(t('Choose a new password'), askNewPassword('/api/password/reset', codes.reset));
     else if (info.setup_required) {
       if (info.setup_in_browser && !codes.setup) show(t('Welcome to Veil'), askToOpen('/api/setup/link', t('To set up Veil, open the setup page on the computer where Veil is running.'), t('Open setup page')));
-      else show(t('Welcome to Veil'), askNewPassword('/api/setup', codes.setup));
+      else show(t('Welcome to Veil'), chooseLook(door, codes.setup));
     } else if (codes.join) {
       const [id, code = ''] = codes.join.split('.');
       const person = door.people.find(item => item.id === id);
@@ -111,15 +115,17 @@ function draw(card, title, step, done) {
   const problem = h('p', { class: 'problem', role: 'alert' });
   const submit = button({ label: step.submit || '', type: 'submit', kind: 'primary', first: !step.fields.length });
   submit.hidden = !step.submit;
+  const [part, parts] = step.part || [0, 0];
   fill(card, step.person ? avatar(step.person) : h('img', { class: 'logo', src: '/favicon.svg', alt: '' }), h('h1', { tabIndex: -1 }, title), text,
     // Password managers need the name to tell people apart.
     step.person && h('input', { type: 'text', name: 'username', autocomplete: 'username', value: step.person.name, readOnly: true, hidden: true }),
-    step.fields.map(field => field.element), problem, submit,
+    step.fields.map(field => field.element), problem, submit, parts > 0 && h('p', { class: 'soft small login-part' }, t`Step ${part} of ${parts}`),
     (step.extra || []).map(item => button({ label: item.label, kind: 'quiet', onClick: async () => {
       try { await item.run(); } catch (error) { fill(problem, explain(error)); }
     } })));
   card.onsubmit = async event => {
     event.preventDefault();
+    if (step.next) { step.next(); return; }
     if (submit.disabled || !step.run) return;
     submit.disabled = true;
     fill(problem);
@@ -135,19 +141,48 @@ function draw(card, title, step, done) {
   /** @type {HTMLElement | null} */ (card.querySelector('[data-first]'))?.focus();
 }
 
+/** The first step of all: the look. The language is chosen below. @param {Door} door @param {string} code @returns {Step} */
+function chooseLook(door, code) {
+  const looks = /** @type {const} */ (['light', 'dark', 'midnight', 'paper', 'lavender']);
+  const tiles = h('div', { class: 'theme-bases', role: 'group', 'aria-label': t('Theme') }, tile('system', t('Like this device'), [PRESETS.light, PRESETS.dark]), looks.map(key => tile(key, PRESETS[key].name, [PRESETS[key]])));
+  tiles.addEventListener('click', event => {
+    const chosen = /** @type {HTMLElement} */ (event.target).closest('button');
+    if (!chosen) return;
+    setPrefs({ theme: chosen.dataset.theme || 'system', look: null });
+    for (const other of tiles.children) other.setAttribute('aria-pressed', String(other === chosen));
+  });
+  tiles.querySelector('button')?.setAttribute('data-first', '');
+  return { text: t('Your own toolbox, on your own computer. First choose how it should look. You can change everything later.'), submit: t('Next'), fields: [{ element: tiles }], part: [1, 2],
+    next: () => door.show(t('Who are you?'), aboutOwner(door, code)) };
+}
+
+/** @param {Door} door @param {string} code @returns {Step} */
+function aboutOwner(door, code) {
+  const face = h('span', { class: 'login-face' });
+  const name = textField({ label: t('Your name'), maxLength: 40, first: true, autocomplete: 'name' });
+  const draw = () => fill(face, avatar({ name: name.input.value.trim() || '?', colour: colour.read() }));
+  const colour = colourField({ label: t('Your colour'), value: 'teal', onChange: () => draw() });
+  name.input.addEventListener('input', draw);
+  draw();
+  const step = askNewPassword('/api/setup', code, {}, () => ({ name: name.input.value.trim(), colour: colour.read() }));
+  return { ...step, text: t('Your name is only for this Veil. The password opens it in every browser, so choose one that only you know.'), submit: t('Finish'), part: [2, 2],
+    fields: [{ element: h('div', { class: 'login-about' }, face, name.element), input: name.input }, colour, ...step.fields], extra: [{ label: t('Back'), run: () => door.show(t('Welcome to Veil'), chooseLook(door, code)) }] };
+}
+
 /**
  * @param {string} path
  * @param {string} code from the address, or empty if it has to be typed
  * @param {{ profile?: string }} [about] for somebody who is not the owner
+ * @param {() => Record<string, string>} [more] what else to send
  * @returns {Step}
  */
-function askNewPassword(path, code, about = {}) {
-  const typed = textField({ label: t('Code'), help: about.profile ? t('It looks like ABCDE-FGHJK and works once.') : t('It is shown in the window where Veil is running.'), first: !code, autocomplete: 'off', autocapitalize: about.profile ? 'characters' : 'off', spellcheck: false });
-  const password = newPassword({ first: !!code });
+function askNewPassword(path, code, about = {}, more = () => ({})) {
+  const typed = textField({ label: t('Code'), help: about.profile ? t('It looks like ABCDE-FGHJK and works once.') : t('It is shown in the window where Veil is running.'), first: !code && path !== '/api/setup', autocomplete: 'off', autocapitalize: about.profile ? 'characters' : 'off', spellcheck: false });
+  const password = newPassword({ first: !!code && path !== '/api/setup' });
   return {
     text: t('Choose a password. You need it to open Veil in a browser.'), submit: t('Save password'),
     fields: [...(code ? [] : [typed]), { element: password.elements[0], input: password.input }, { element: password.elements[1] }],
-    run: async () => apiWithoutLogin(path, { ...about, password: password.read(), code: code || typed.input.value, language: chosenLanguage() }),
+    run: async () => apiWithoutLogin(path, { ...about, ...more(), password: password.read(), code: code || typed.input.value, language: chosenLanguage() }),
   };
 }
 

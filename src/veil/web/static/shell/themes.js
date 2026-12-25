@@ -4,30 +4,20 @@
 
 import { api } from '../kit/api.js';
 import { ask, toast } from '../kit/dialog.js';
-import { button, fill, h, icon } from '../kit/dom.js';
+import { button, fill, h } from '../kit/dom.js';
 import { onNews } from '../kit/events.js';
 import { t } from '../kit/i18n.js';
 import { OWN, prefs, setPrefs, tryTheme } from '../kit/prefs.js';
 import { PRESETS } from '../kit/theme.js';
 import { attempt, section } from './settings-parts.js';
-import { paint, themeEditor } from './theme-editor.js';
+import { themeEditor } from './theme-editor.js';
 import { useOwn } from './theme-now.js';
+import { tile } from './theme-tile.js';
 
 /** @typedef {import('../kit/theme.js').Theme} Theme */
 /** @typedef {{ id: string, theme: Theme }} OwnTheme */
 
 const MAX_FILE = 16 * 1024;
-/** @param {string} key @param {string} name @param {Theme[]} looks one, or two for light and dark */
-function tile(key, name, looks) {
-  const samples = looks.map(look => {
-    const sample = h('span', { class: 'theme-sample' }, h('span', { class: 'theme-card' }, h('span', { class: 'theme-word' }, t('Aa')), h('span', { class: 'theme-dot' })));
-    paint(sample, look);
-    return sample;
-  });
-  return h('button', { type: 'button', class: 'theme-tile', 'aria-pressed': prefs.theme === key, data: { theme: key } },
-    h('span', { class: 'theme-samples', 'aria-hidden': 'true' }, samples), h('span', { class: 'theme-name' }, icon('circle-check'), name));
-}
-
 /** @param {Theme} theme @param {{ format: string, format_version: number }} about */
 function saveFile(theme, { format, format_version: version }) {
   const address = URL.createObjectURL(new Blob([JSON.stringify({ format, version, theme }, null, 2)], { type: 'application/json' }));

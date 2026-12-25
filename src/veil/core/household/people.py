@@ -156,7 +156,7 @@ class People:
 
     # --- What the owner decides ---
 
-    def _check(self, name: object, colour: object, but: str = "") -> tuple[str, str]:
+    def check(self, name: object, colour: object, but: str = "") -> tuple[str, str]:
         clean = clean_name(name)
         if self.is_taken(clean, but):
             raise Problem("Somebody has this name already. Choose another one, so that nobody mixes them up.")
@@ -167,7 +167,7 @@ class People:
     def create(self, name: object, colour: object) -> Profile:
         """Add a member, who cannot log in before an invitation."""
         with self._database.transaction():
-            clean = self._check(name, colour)
+            clean = self.check(name, colour)
             if len(self.all()) >= MAX_PEOPLE:
                 raise Problem(t("Veil can hold up to {most} profiles. Delete one first.", most=MAX_PEOPLE))
             return self.get(self._add(*clean, MEMBER))
@@ -181,7 +181,7 @@ class People:
 
     def change(self, profile_id: str, name: object, colour: object) -> None:
         with self._database.transaction():
-            clean = self._check(name, colour, self.get(profile_id).id)
+            clean = self.check(name, colour, self.get(profile_id).id)
             self._database.write("UPDATE profiles SET name = ?, colour = ? WHERE id = ?", *clean, profile_id)
 
     def picture(self, profile_id: str, version: str) -> bytes | None:

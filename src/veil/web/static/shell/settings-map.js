@@ -3,7 +3,7 @@
 // What is where in the settings. The list at the side, the overview on phones and every search read it.
 // tests/test_ui_settings.py compares it with the real pages.
 
-import { t } from '../kit/i18n.js';
+import { original, t } from '../kit/i18n.js';
 
 /** @typedef {{ title: string, options?: string[], words?: string, owner?: boolean, hidden?: string[] }} Card ``words`` are other names that people may look for. ``hidden`` options are only for the owner. */
 /** @typedef {{ id: string, name: string, icon: string, text: string, cards: Card[], owner?: boolean, member?: string }} Section ``member`` is the text for people who are not the owner. */
@@ -17,7 +17,8 @@ export const SECTIONS = [
     { title: t('Easier to see and use'), options: [t('Size of text and buttons'), t('Contrast'), t('Motion'), t('Wide frame around the selected element')], words: t('accessibility high contrast reduced font zoom bigger larger animation focus') },
     { title: t('Shape of everything'), options: [t('Space between things'), t('Corners')], words: t('density compact rounded') },
     { title: t('Pictures'), options: [t('Blur pictures and videos'), t('Strength of the blur')], words: t('privacy hide') },
-    { title: t('This computer'), owner: true, options: [t('Run Veil automatically in the background'), t('Show the icon next to the clock'), t('Quit Veil')], words: t('start startup autostart boot login tray stop close exit') },
+    { title: t('This computer'), owner: true, options: [t('Run Veil automatically in the background'), t('Show the icon next to the clock'), t('Put Veil on the desktop'), t('Quit Veil')], words: t('start startup autostart boot login tray stop close exit shortcut icon') },
+    { title: t('Veil as an app'), words: t('install pwa web app home screen shortcut') },
     { title: t('Updates'), owner: true, options: [t('Check for updates'), t('Look for updates once a day')], words: t('version upgrade new') },
     { title: t('About'), words: t('version licence license source code') }] },
   { id: 'navigation', name: t('Navigation & Home'), icon: 'house', text: t('Homepage, summaries and the bar'), cards: [
@@ -77,7 +78,7 @@ export const sectionsFor = ({ person }) => (person.owner ? SECTIONS : SECTIONS.f
 export const MOVED = { program: 'general', household: 'users', appearance: 'general', home: 'navigation', bar: 'navigation/navigation-bar', updates: 'general/updates', diagnostics: 'advanced/diagnostics-and-bug-reports' };
 
 /** The part of an address for a title. @param {string} title */
-export const slug = title => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+export const slug = title => original(title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 /** Text without capitals, accents and special dashes. @param {string} text */
 export const plain = text => text.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[\u2010-\u2015]/g, '-').toLowerCase();

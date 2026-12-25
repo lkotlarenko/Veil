@@ -187,7 +187,6 @@ class Companion:
             "open": "",
             "updates": "settings/updates",
             "connect": "settings/connect",
-            "uninstall": "settings/uninstall",
         }
         if item in places:
             if state is None:

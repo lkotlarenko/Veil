@@ -84,6 +84,4 @@ def view(state: dict[str, Any] | None, version: str, *, busy: bool = False) -> V
     ]
     if not ready:
         items.append(Item("updates", t("Check for updates…")))
-    if state.get("installed"):
-        items.append(Item("uninstall", t("Uninstall Veil…")))
     return View(t("Veil: {status}", status=status), (*items, leave), badge=ready)

@@ -229,6 +229,13 @@ def main(launcher: Path, update: Path, uninstall: bool) -> None:
             assert installed.browser.get("/").status == 200
             assert len(installed.browser.get("/api/addons").json["addons"]) >= 6
 
+            step("An icon on the desktop")
+            if sys.platform == "linux":
+                (Path.home() / "Desktop").mkdir(exist_ok=True)
+            assert installed.browser.get("/api/desktop-icon").json["state"] == "off"
+            made = installed.browser.post("/api/desktop-icon", {"enabled": True})
+            assert made.status == 200 and made.json["state"] == "on", made.body
+
             step("A package of cards")
             learn(installed.browser, base)
 
@@ -271,6 +278,12 @@ def main(launcher: Path, update: Path, uninstall: bool) -> None:
                 wait_for(lambda: not installed.launcher.exists(), PATIENCE)
                 wait_for(lambda: not (installed.folders.data / "veil.db").exists(), PATIENCE)
                 assert not (installed.folders.data / "auth.json").exists()
+                left = [
+                    path.name
+                    for path in (Path.home() / "Desktop").glob("*")
+                    if path.name.lower().startswith("veil")
+                ]
+                assert not left, left
             else:
                 installed.quit()
         except BaseException:

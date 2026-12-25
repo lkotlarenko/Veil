@@ -86,6 +86,15 @@ export function many(count, one, other, ...values) {
   return put(text, values).replaceAll('{n}', number(count));
 }
 
+/**
+ * The English text of a translation, or the text itself. Addresses use it, so that a link leads to the same place in every language.
+ * @param {string} text
+ */
+export function original(text) {
+  for (const [key, value] of words) if (value === text) return key;
+  return text;
+}
+
 /** @param {number} value @param {Intl.NumberFormatOptions} [style] */
 export const number = (value, style) => value.toLocaleString(LOCALE, style);
 

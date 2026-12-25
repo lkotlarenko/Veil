@@ -217,14 +217,32 @@ def test_first_setup_and_a_forgotten_password(chromium: Any, folders: Folders, s
         expect(page.get_by_text("opened in a new tab")).to_be_visible()
         page.goto("about:blank")
         page.goto(opened[-1])
+        # The look comes first, and shows at once.
+        page.get_by_role("button", name="Dark", exact=True).click()
+        expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+        page.wait_for_timeout(400)  # The colours fade.
+        assert page.evaluate(CHECK_DESIGN) == []
+        page.get_by_role("button", name="Next").click()
+        expect(page.get_by_label("Your name")).to_be_focused()
+        page.get_by_label("Your name").fill("Robin")
+        page.get_by_role("radio", name="Rose").check()
+        assert page.evaluate(CHECK_DESIGN) == []
         page.get_by_label("Password", exact=True).fill(PASSWORD)
         page.get_by_label("Repeat the password").fill("something else")
-        page.get_by_role("button", name="Save password").click()
+        page.get_by_role("button", name="Finish").click()
         expect(page.get_by_role("alert")).to_have_text("The two passwords are different.")
         page.get_by_label("Repeat the password").fill(PASSWORD)
-        page.get_by_role("button", name="Save password").click()
-        expect(page.locator(".addon-card").first).to_be_visible()
+        page.get_by_role("button", name="Finish").click()
+        expect(page.get_by_role("heading", name="Welcome, Robin")).to_be_visible()
         assert "setup" not in page.url
+        owner = app.household.people.owner
+        assert (owner.name, owner.colour) == ("Robin", "rose")
+        assert page.evaluate(CHECK_DESIGN) == []
+        page.reload()
+        expect(page.get_by_role("heading", name="Welcome, Robin")).to_be_visible()
+        page.get_by_role("button", name="Start using Veil").click()
+        expect(page.locator(".addon-card").first).to_be_visible()
+        expect(page.locator("html")).to_have_attribute("data-theme", "dark")
         # The gallery explains what is missing.
         page.get_by_role("link", name="Gallery").first.click()
         expect(page.get_by_role("button", name="Choose folder")).to_be_visible()

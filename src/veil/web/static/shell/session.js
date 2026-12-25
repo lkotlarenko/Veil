@@ -50,6 +50,8 @@ async function start() {
   if (info.authenticated && !codes.reset && !codes.join) { await inOwnLanguage(info.language); await welcome(info.profile); return; }
   await learn('shell');
   const reply = await (await import('./login.js')).logIn(info, codes, here);
+  // Whoever has just chosen a password sees what to do first.
+  if (codes.setup || codes.join) history.replaceState(null, '', '#/welcome');
   codes = { setup: '', reset: '', pair: '', join: '' };
   setCsrf(reply.csrf);
   await inOwnLanguage(reply.language);

@@ -9,15 +9,19 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import i18n_check
 import pytest
 
 from tests.browser import CHECK_DESIGN, OpenPage
+from tests.conftest import Serve
 from tests.helpers import Browser
 from tests.languages import spanish
 from veil.app import ADDONS, Application
+from veil.core.folders import Folders
+from veil.core.versions import State, Versions
 
 MARK = "\u2060"
 PHONE = {"viewport": {"width": 360, "height": 740}, "has_touch": True, "is_mobile": True}
@@ -91,7 +95,7 @@ SETTINGS = [
     "security",
     "advanced",
 ]
-PLACES = ["", *(f"#/{addon.id}" for addon in ADDONS), "#/shared", "#/settings", *(f"#/settings/{name}" for name in SETTINGS)]  # fmt: skip
+PLACES = ["", *(f"#/{addon.id}" for addon in ADDONS), "#/shared", "#/welcome", "#/settings", *(f"#/settings/{name}" for name in SETTINGS)]  # fmt: skip
 
 
 @pytest.mark.parametrize("place", PLACES)
@@ -125,3 +129,52 @@ def test_a_theme_is_made_in_every_language(spoken: Browser, open_page: OpenPage,
     assert not left, "\n".join(left)
     wrong = page.evaluate(CHECK_DESIGN)
     assert not wrong, "\n".join(wrong)
+
+
+@pytest.mark.parametrize("size", [100, 150])
+@pytest.mark.parametrize("screen", [PHONE, {}], ids=["phone", "desktop"])
+def test_the_first_start_speaks_the_language(
+    words: None, chromium: Any, folders: Folders, serve: Serve, screen: dict[str, Any], size: int
+) -> None:
+    opened: list[str] = []
+    app = Application(folders, open_browser=opened.append)
+    context = chromium.new_context(locale="es-ES", reduced_motion="reduce", **screen)
+    try:
+        serve(app)
+        app.open_setup()
+        page = context.new_page()
+        page.goto(opened[-1])
+        larger = "size => import('/kit/prefs.js').then(({ setPrefs }) => setPrefs({ textSize: size }))"
+        for step in ("Next", ""):
+            page.get_by_role("button", name=step or "Finish").wait_for()
+            page.evaluate(larger, size)
+            assert not (left := _unmarked(page)), "\n".join(left)
+            assert not (wrong := page.evaluate(CHECK_DESIGN)), "\n".join(wrong)
+            if step:
+                page.get_by_role("button", name=step).click()
+    finally:
+        context.close()
+        app.close()
+
+
+@pytest.mark.parametrize("size", [100, 150])
+def test_the_removal_speaks_the_language(
+    spoken: Browser, open_page: OpenPage, filled: Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, size: int
+) -> None:  # fmt: skip
+    versions = Versions(filled.folders.data / "app", tmp_path / "installed")
+    versions.save(State(current="0.16.0"))
+    monkeypatch.setattr(filled.updates, "_versions", versions)
+    page = _start(open_page, "#/settings/uninstall", **PHONE)
+    page.evaluate(
+        "size => import('/kit/prefs.js').then(({ setPrefs }) => setPrefs({ textSize: size }))", size
+    )
+    for name in ("Make a backup first", "Back", "Remove everything"):
+        dialog = page.get_by_role("dialog").last
+        button = dialog.get_by_role("button", name=name).last  # Not "Make a backup".
+        button.wait_for()
+        assert not (left := _unmarked(page)), "\n".join(left)
+        assert not (wrong := page.evaluate(CHECK_DESIGN)), "\n".join(wrong)
+        button.click()
+    page.get_by_role("button", name="Yes, remove everything").wait_for()
+    assert not (left := _unmarked(page)), "\n".join(left)
+    assert not (wrong := page.evaluate(CHECK_DESIGN)), "\n".join(wrong)

@@ -44,18 +44,34 @@ def describe(file: Path, address: str) -> dict[str, Any]:
 
 
 def manifest(
-    domain: str, version: str, sequence: int, key: str, files: dict[str, Any], now: datetime | None = None
+    domain: str,
+    version: str,
+    sequence: int,
+    key: str,
+    files: dict[str, Any],
+    now: datetime | None = None,
+    notes: updates.Notes | None = None,
 ) -> bytes:
     now = (now or datetime.now(UTC)).replace(microsecond=0)
     content = {
         "schema_version": updates.SCHEMA, "domain": domain, "key_id": key, "version": version, "sequence": sequence,
         "published_at": f"{now:%Y-%m-%dT%H:%M:%SZ}", "expires_at": f"{now + VALID[domain]:%Y-%m-%dT%H:%M:%SZ}",
-        "launcher": PROTOCOL, "files": files,
+        "launcher": PROTOCOL, "files": files, **({"notes": notes} if notes else {}),
     }  # fmt: skip
-    return json.dumps(content, indent=2).encode() + b"\n"
+    return json.dumps(content, indent=2, ensure_ascii=False).encode() + b"\n"
 
 
-def for_release(folder: Path, key: str, version: str = __version__) -> bytes:
+def highlights(version: str) -> updates.Notes:
+    """Return what the window for updates says about this version."""
+    written = json.loads((ROOT / "src" / "veil" / "whats_new.json").read_text(encoding="utf-8"))
+    if written["version"] != version:
+        raise SystemExit(f"whats_new.json is about {written['version']}, not about {version}.")
+    return updates.read_notes(written["notes"])
+
+
+def for_release(
+    folder: Path, key: str, version: str = __version__, notes: updates.Notes | None = None
+) -> bytes:
     address, files = f"{updates.VEIL_DOWNLOADS}v{version}/", {}
     for file in sorted(folder.iterdir()):
         if match := _UPDATE.fullmatch(file.name):
@@ -64,7 +80,7 @@ def for_release(folder: Path, key: str, version: str = __version__) -> bytes:
             files[match["computer"]] = describe(file, address)
     if not files:
         raise SystemExit("There are no update files.")
-    return manifest(RELEASES, version, release_sequence(version), key, files)
+    return manifest(RELEASES, version, release_sequence(version), key, files, notes=notes)
 
 
 def for_ytdlp(file: Path, version: str, sequence: int, key: str) -> bytes:
@@ -92,7 +108,9 @@ def newest_key(domain: str, keys: Mapping[str, TrustedKey] = TRUSTED_KEYS) -> st
 def main(arguments: list[str]) -> None:
     match arguments:
         case ["release", folder]:
-            sys.stdout.buffer.write(for_release(Path(folder), newest_key(RELEASES)))
+            sys.stdout.buffer.write(
+                for_release(Path(folder), newest_key(RELEASES), notes=highlights(__version__))
+            )
         case ["ytdlp", file, version, sequence]:
             content = for_ytdlp(Path(file), version, int(sequence), newest_key(YT_DLP))
             sys.stdout.buffer.write(content)

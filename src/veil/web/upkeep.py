@@ -9,6 +9,7 @@ from typing import Any
 
 from veil.core.errors import Problem
 from veil.core.i18n import N
+from veil.core.jobs import UNFINISHED
 from veil.security.requests import is_loopback
 from veil.web.exchange import Endpoint, Exchange
 
@@ -62,10 +63,17 @@ def post_previous_program(exchange: Exchange) -> dict[str, Any]:
 
 def get_update(exchange: Exchange) -> dict[str, Any]:
     app = exchange.host
+    update = app.updates.public()
+    working = [
+        job for space in app.household.open_spaces for job in space.jobs.all() if job.state in UNFINISHED
+    ]
     return {
-        **app.updates.public(),
+        **update,
+        "own_news": app.updates.own_news(),
+        # A restart would stop what somebody else is doing. The page then asks first.
+        "busy": any(job.id != update["job"] for job in working),
         "regularly": bool(app.settings.get("look_for_updates")),
-        "can_remove": app.updates.public()["installed"] and is_loopback(exchange.address),
+        "can_remove": update["installed"] and is_loopback(exchange.address),
     }
 
 
@@ -107,6 +115,15 @@ def post_startup(exchange: Exchange) -> dict[str, Any]:
     return get_startup(exchange)
 
 
+def get_desktop_icon(exchange: Exchange) -> dict[str, Any]:
+    return {"state": exchange.host.desktop_icon.state()}
+
+
+def post_desktop_icon(exchange: Exchange) -> dict[str, Any]:
+    exchange.host.desktop_icon.switch(_switch(exchange))
+    return get_desktop_icon(exchange)
+
+
 def post_quit(exchange: Exchange) -> dict[str, Any]:
     """End Veil. The answer is still sent."""
     exchange.host.server.stop()
@@ -143,6 +160,8 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/startup", get_startup, owner=True),
     Endpoint("POST", "/api/startup", post_startup, owner=True),
     Endpoint("POST", "/api/icon", post_icon, owner=True),
+    Endpoint("GET", "/api/desktop-icon", get_desktop_icon, owner=True),
+    Endpoint("POST", "/api/desktop-icon", post_desktop_icon, owner=True),
     Endpoint("POST", "/api/quit", post_quit, owner=True),
     Endpoint("POST", "/api/restart", post_restart, owner=True),
     Endpoint("POST", "/api/uninstall", post_uninstall, owner=True),

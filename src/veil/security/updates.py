@@ -14,7 +14,7 @@ import binascii
 import json
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -27,6 +27,7 @@ MAX_MANIFEST = 64 * 1024
 MAX_SIGNATURE = 200
 MAX_FILE = 512 * 1024**2
 MAX_FILES = 16
+MAX_NOTES, MAX_NOTE, MAX_LANGUAGES = 10, 200, 40
 # The clock of a computer may be wrong, for example after a change between two systems.
 CLOCK_TOLERANCE = timedelta(days=1)
 
@@ -40,6 +41,9 @@ _STORAGE = ("https://release-assets.githubusercontent.com/", "https://objects.gi
 _FILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 _COMPUTER = re.compile(r"[a-z0-9]{1,16}(-[a-z0-9]{1,16})?")
+_LANGUAGE = re.compile(r"[a-z]{2,3}(-[A-Za-z0-9]{2,8})?")
+
+Notes = Mapping[str, tuple[str, ...]]  # What is new, as short plain sentences in each language.
 
 
 class UpdateRefused(Problem):
@@ -66,6 +70,7 @@ class Manifest:
     expires_at: datetime
     files: Mapping[str, UpdateFile]
     launcher: int  # The oldest launcher that can start this version.
+    notes: Notes = field(default_factory=dict)
 
 
 def version_numbers(version: str) -> tuple[int, ...]:
@@ -130,6 +135,25 @@ def _file(entry: Any, start: str) -> UpdateFile:
     return UpdateFile(name, start + name, size, sha256)
 
 
+def read_notes(value: object) -> Notes:
+    """Check what a version says about itself. It is only shown as text, never as anything else."""
+    if not isinstance(value, dict) or len(value) > MAX_LANGUAGES:
+        raise ValueError("Not notes.")
+    for language, notes in value.items():
+        if not _LANGUAGE.fullmatch(language) or not isinstance(notes, list) or len(notes) > MAX_NOTES:
+            raise ValueError("Not notes.")
+        if not all(
+            isinstance(note, str) and 0 < len(note) <= MAX_NOTE and note.isprintable() for note in notes
+        ):
+            raise ValueError("Not a note.")
+    return {language: tuple(notes) for language, notes in value.items()}
+
+
+def notes_in(notes: Notes, language: str) -> list[str]:
+    """Return the notes for somebody who reads this language, or else in English."""
+    return list(notes.get(language) or notes.get(language.split("-")[0]) or notes.get("en") or ())
+
+
 def read_manifest(
     data: bytes, signature: bytes, domain: str, keys: Mapping[str, TrustedKey], *, now: datetime | None = None
 ) -> Manifest:
@@ -155,6 +179,7 @@ def read_manifest(
         if not all(_COMPUTER.fullmatch(computer) for computer in entries):
             raise ValueError("Not a kind of computer.")
         files = {computer: _file(entry, f"{start}{version}/") for computer, entry in entries.items()}
+        notes = read_notes(content.get("notes", {}))
     except (KeyError, TypeError, ValueError, RecursionError) as exc:
         if isinstance(exc, UpdateRefused):
             raise
@@ -168,7 +193,7 @@ def read_manifest(
             )
         if now < published - CLOCK_TOLERANCE:
             raise _refuse("future", "The date of this computer seems to be wrong. Correct it and try again.")
-    return Manifest(domain, signer, version, sequence, published, expires, files, launcher)
+    return Manifest(domain, signer, version, sequence, published, expires, files, launcher, notes)
 
 
 def require_newer(manifest: Manifest, version: str, sequence: int) -> None:

@@ -125,7 +125,8 @@ export function settingsPage(list, shell) {
   const homeShell = { list, use: shell.use };
   const generalPart = () => {
     const look = lookCards(list(), shapeCard(homeShell));
-    return { element: h('div', { class: 'settings-part' }, look.elements, ...(list().demo ? [] : programCards(list()))), stop: look.stop };
+    const program = list().demo ? null : programCards(list());
+    return { element: h('div', { class: 'settings-part' }, look.elements, program?.elements), stop: () => { look.stop(); program?.stop(); } };
   };
   /** @type {Record<string, () => Part>} */
   const all = {

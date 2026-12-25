@@ -124,7 +124,7 @@ automatically at login** there.
 
 **Updates** are under **Settings**, **General & Appearance**. There you can also hide the icon and change the port. If a new version does not work, Veil goes back to the old one by itself.
 
-**To remove Veil,** choose **Uninstall Veil** in the menu of the icon. It asks whether to keep your
+**To remove Veil,** choose **Uninstall Veil** under **Settings**, **Advanced**. It offers a backup first and asks whether to keep your
 settings. Your pictures and videos always stay.
 
 ## Use it on your phone, tablet or TV

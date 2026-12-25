@@ -120,6 +120,8 @@ def test_a_link_leads_to_the_own_password(open_page: OpenPage, filled: Applicati
     page.get_by_label("Password", exact=True).fill("only Ben knows")
     page.get_by_label("Repeat the password").fill("only Ben knows")
     page.get_by_role("button", name="Save password").click()
+    page.get_by_role("heading", name="Welcome, Ben").wait_for()
+    page.get_by_role("button", name="Start using Veil").click()
     page.get_by_role("button", name="You are Ben").wait_for()
 
 

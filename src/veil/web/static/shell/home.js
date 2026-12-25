@@ -136,13 +136,15 @@ export function homePage(shell, network, refresh) {
   arrange.setAttribute('aria-expanded', 'false');
   const connect = button({ label: t('Connect a phone'), icon: 'smartphone', onClick: open });
   connect.className = 'pill';
+  const newer = button({ label: '', icon: 'sparkles', onClick: () => attempt(async () => { await learn('shell'); await (await import('./upkeep.js')).openUpdate(); }) });
+  newer.className = 'pill on';
   // Offered once on a device that came over the network.
   const guide = h('div', { hidden: true });
   if (!demo && location.protocol === 'https:' && !prefs.guideSeen) void learn('shell').then(() => import('./connect.js')).then(({ certificateOffer }) => { guide.append(certificateOffer(() => { guide.hidden = true; })); guide.hidden = false; }, () => {});
   const element = h('div', { class: 'home' },
     h('header', { class: 'home-head' }, h('div', { class: 'home-title' }, title, subtitle), searchBar(shell.search),
       h('div', { class: 'status' },
-        personButton(list),
+        personButton(list), newer,
         !demo && [h('button', { type: 'button', class: `pill ${network.enabled ? 'on' : ''}`, on: { click: open } }, icon(network.enabled ? 'wifi' : 'monitor'), network.enabled ? t('Open to your Wi-Fi') : t('Only on this computer')),
           connect, h('a', { class: 'pill', href: '#/settings/addons' }, icon('blocks'), t('Manage addons'))], arrange)),
     demo ? h('section', { class: 'card demo-note', 'aria-label': t('About this demo') }, h('div', { class: 'stack stack-tight' }, h('h2', {}, t('This is Veil in your browser')),
@@ -156,6 +158,8 @@ export function homePage(shell, network, refresh) {
     title.classList.toggle('hidden-label', !large);
     subtitle.textContent = small;
     subtitle.hidden = !small;
+    newer.hidden = !now.update;
+    fill(newer, icon('sparkles'), t`Veil ${now.update || ''} is here`);
     element.dataset.layout = now.home.layout;
     const active = tools.contains(document.activeElement) ? /** @type {HTMLElement} */ (document.activeElement).dataset.addon : '';
     fill(tools, now.addons.some(addon => addon.has_page) ? groupsOf(now)

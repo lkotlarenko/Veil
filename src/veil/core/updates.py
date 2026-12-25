@@ -8,6 +8,7 @@ launcher tries it at the next start. See security/updates.py for what makes an u
 
 from __future__ import annotations
 
+import json
 import secrets
 import shutil
 import sys
@@ -21,7 +22,7 @@ from typing import Any
 from veil import __version__
 from veil.core.binaries import this_computer
 from veil.core.errors import Problem
-from veil.core.i18n import t
+from veil.core.i18n import language, t
 from veil.core.jobs import DISK_RESERVE, UNFINISHED, Job, JobEngine, JobHandler
 from veil.core.process import ProcessError, run
 from veil.core.versions import PROGRAM, PROTOCOL, WARM_UP, Versions
@@ -34,8 +35,10 @@ from veil.security.updates import (
     MAX_SIGNATURE,
     Manifest,
     newest_release,
+    notes_in,
     only,
     read_manifest,
+    read_notes,
     require_newer,
     version_numbers,
 )
@@ -44,6 +47,7 @@ OWNER, KIND = "veil", "update"
 NEWEST = "https://github.com/lkotlarenko/Veil/releases/latest/download/veil-release.json"
 UNPACKED_FACTOR = 5
 FIRST_USE = 300.0  # Seconds in which the system may check the files of a new version.
+WHATS_NEW = Path(__file__).parents[1] / "whats_new.json"
 WINDOWS = sys.platform == "win32"
 PAUSE = 10.0  # Between two requests, however often somebody clicks.
 FIRST_LOOK, DAY = 60.0, 24 * 3600.0
@@ -103,7 +107,21 @@ class Updates:
             "version": self._version, "state": kind, "newest": newest, "size": file.size if file else 0,
             "looked_at": self._looked, "job": running[0] if running else "", "installed": state is not None,
             "failed_before": bool(state and newest in state.failed_versions), "notice": state.notice if state else {},
+            "news": notes_in(found.notes, language()) if found and found.version == newest else [],
         }  # fmt: skip
+
+    def waiting(self) -> str:
+        """Return the newer version that this computer could have, or an empty text."""
+        now = self.public()
+        return str(now["newest"]) if now["state"] in {"available", "installer", "ready"} else ""
+
+    def own_news(self) -> list[str]:
+        """What is new in the version that is running."""
+        try:
+            written = json.loads(WHATS_NEW.read_text(encoding="utf-8"))
+            return notes_in(read_notes(written["notes"]), language())
+        except (OSError, ValueError, KeyError):
+            return []
 
     def dismiss_notice(self) -> None:
         if self._versions:

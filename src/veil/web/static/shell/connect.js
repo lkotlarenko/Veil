@@ -23,7 +23,7 @@ export function deviceName(agent) {
 }
 
 /** @returns {Device} */
-function thisDevice() {
+export function thisDevice() {
   const agent = navigator.userAgent;
   // An iPad says that it is a Mac, but a Mac has no touch screen.
   if (/iPhone|iPad/.test(agent) || (agent.includes('Mac OS') && navigator.maxTouchPoints > 1)) return 'iphone';

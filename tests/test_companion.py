@@ -308,8 +308,10 @@ def test_a_switch_that_fails_leads_to_the_settings() -> None:
 def test_the_menu_shows_the_state_in_plain_words() -> None:
     items = {item.id: item for item in view(RUNNING, "0.16.0").items if item.id}
     assert set(items) == {
-        "open", "connect", "network", "startup", "restart", "stop", "updates", "uninstall", "quit"
+        "open", "connect", "network", "startup", "restart", "stop", "updates", "quit"
     }  # fmt: skip
+    # It is only in the settings, where nobody presses it by accident.
+    assert not any("ninstall" in item.label for item in items.values())
     assert items["network"].checked is False
     assert items["updates"].label == "Check for updates…"
     ready = view({**RUNNING, "network": True, "update": "available", "newest": "0.17.0"}, "0.16.0")

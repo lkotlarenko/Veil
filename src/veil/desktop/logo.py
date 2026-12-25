@@ -45,10 +45,17 @@ def _badge(x: float, y: float) -> float:
     return math.hypot(x - _BADGE[0], y - _BADGE[1]) - _BADGE[2]
 
 
-def draw(size: int, *, badge: bool = False, template: bool = False, margin: float = 0.0) -> bytes:
-    """Return RGBA pixels, row by row. ``template`` draws only the V in black, for the menu bar of macOS."""
+def draw(
+    size: int, *, badge: bool = False, template: bool = False, margin: float = 0.0, full: bool = False
+) -> bytes:
+    """Return RGBA pixels, row by row. ``template`` draws only the V in black, for the menu bar of macOS.
+
+    ``full`` fills the whole square, for phones that cut out a shape of their own.
+    """
     layers: list[tuple[Callable[[float, float], float], Colour]]
     layers = [(_mark, (0, 0, 0))] if template else [(_tile, TILE), (_mark, MARK)]
+    if full:
+        layers[0] = (lambda x, y: -UNITS, TILE)
     if badge:
         layers.append((_badge, (0, 0, 0) if template else BADGE))
     scale = UNITS / (size * (1 - 2 * margin))

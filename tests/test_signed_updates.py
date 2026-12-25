@@ -25,6 +25,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import load_pem_private_key
 
 from tests.signing import BASE, FILE, NOW, Signer
+from veil import __version__
+from veil.core.i18n import languages
 from veil.security import updates
 from veil.security.trusted_keys import DOMAINS, RELEASES, TRUSTED_KEYS, YT_DLP, TrustedKey, key_id
 from veil.security.updates import UpdateRefused, require_newer
@@ -342,3 +344,32 @@ def test_without_a_trusted_key_nothing_can_be_released() -> None:
         "yt": TrustedKey("", (YT_DLP,)),
     }
     assert update_manifest.newest_key(RELEASES, keys) == "new"
+
+
+@pytest.mark.parametrize(
+    "notes",
+    [
+        ["not", "a", "dict"], {"en": "text"}, {"en": ["x" * 201]}, {"en": ["two\nlines"]}, {"en": [""]}, {"en": [7]},
+        {"en": ["x"] * 11}, {"../en": ["x"]}, {"en": ["\u202eevil"]}, {f"{chr(97 + n // 26)}{chr(97 + n % 26)}": [] for n in range(41)},
+    ],
+)  # fmt: skip
+def test_notes_are_short_plain_sentences_or_nothing_is_read(signer: Signer, notes: object) -> None:
+    data = json.dumps(signer.content(notes=notes)).encode()
+    assert refusal(lambda: signer.read(data)) == "format"
+
+
+def test_notes_come_in_the_language_of_the_person(signer: Signer) -> None:
+    notes = {"en": ["Hello"], "es": ["Hola"], "pt-BR": ["Olá"]}
+    found = signer.read(json.dumps(signer.content(notes=notes)).encode()).notes
+    assert [updates.notes_in(found, name) for name in ("es-MX", "pt-BR", "de")] == [
+        ["Hola"],
+        ["Olá"],
+        ["Hello"],
+    ]
+    assert signer.read(json.dumps(signer.content()).encode()).notes == {}, "older releases have none"
+
+
+def test_this_version_says_in_every_language_what_is_new() -> None:
+    notes = update_manifest.highlights(__version__)
+    assert set(notes) == set(languages())
+    assert len({len(items) for items in notes.values()}) == 1 and len(notes["en"]) >= 3
