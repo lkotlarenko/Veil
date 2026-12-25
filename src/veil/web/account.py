@@ -33,7 +33,7 @@ def get_session(exchange: Exchange) -> dict[str, Any]:
         "languages": languages(),
         "household": len(people) > 1,
         # As long as there is only the owner, nobody has to choose who they are.
-        "profiles": [{**profile.public(), "waiting": not profile.is_owner and not profile.has_password} for profile in people]
+        "profiles": [{**profile.public(), "picture": "", "waiting": not profile.is_owner and not profile.has_password} for profile in people]
         if len(people) > 1 and session is None else [],
     }  # fmt: skip
 
@@ -70,7 +70,7 @@ def _open_session(exchange: Exchange, profile: str, what: str, who: str = "") ->
     exchange.new_cookie, session = app.sessions.create(exchange.address, _device(exchange), profile)
     exchange.session_or_none, exchange.space = session, space
     if not space.is_owner:
-        app.events.publish("household", {})  # The owner sees who is logged in.
+        app.events.publish("users", {})  # The owner sees who is logged in.
     return {
         "authenticated": True,
         "csrf": session.csrf,

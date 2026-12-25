@@ -71,7 +71,7 @@ function connect() {
   source.addEventListener('addons', () => tell('addons'));
   source.addEventListener('themes', () => tell('themes'));
   source.addEventListener('note', event => tell('note', JSON.parse(event.data)));
-  for (const kind of ['services', 'backup', 'notifications', 'household']) source.addEventListener(kind, () => tell(kind));
+  for (const kind of ['services', 'backup', 'notifications', 'users']) source.addEventListener(kind, () => tell(kind));
   source.addEventListener('job', event => noteJob(JSON.parse(event.data)));
   source.addEventListener('job-removed', event => { jobs.delete(JSON.parse(event.data).id); tell('jobs'); });
   source.addEventListener('addon', event => { const { addon, data } = JSON.parse(event.data); tell(`addon:${addon}`, data); });

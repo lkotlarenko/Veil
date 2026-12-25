@@ -48,7 +48,7 @@ class SharedShelf:
     @property
     def store(self) -> DropStore:
         if (common := self._context.common) is None:
-            raise Problem("There is no Drop for the household. The owner of this Veil can switch it on.", status=404)  # fmt: skip
+            raise Problem("There is no shared Drop. The owner of this Veil can switch it on.", status=404)  # fmt: skip
         return common.part(DropStore)
 
     @property

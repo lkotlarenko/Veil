@@ -38,9 +38,10 @@ export const SECTIONS = [
     { title: t('Room of your things'), words: t('storage space disk size backups') },
     { title: t('Learning and habits'), words: t('streak retention mastery adherence') },
     { title: t('Your numbers'), options: [t('Count how often I open my tools'), t('Reset my usage statistics')], words: t('privacy delete') }] },
-  { id: 'household', name: t('Household'), icon: 'users', owner: true, text: t('People who share this Veil'), cards: [
-    { title: t('People'), options: [t('Add a person')], words: t('profiles family members users accounts user account child children guest password folders permission') },
-    { title: t('Shared by everybody'), words: t('household family common together') }] },
+  { id: 'users', name: t('Users'), icon: 'users', text: t('Your profile, and the people who use this Veil'), member: t('How the others see you'), cards: [
+    { title: t('You'), options: [t('Greet me by name')], words: t('name picture photo avatar colour profile') },
+    { title: t('People'), owner: true, options: [t('Add a person')], words: t('profiles family members users accounts user account child children guest password folders permission') },
+    { title: t('Shared by everybody'), owner: true, words: t('household family common together') }] },
   { id: 'services', name: t('Services & Cloud'), icon: 'cloud', owner: true, text: t('Storage that you already have'), cards: [
     { title: t('Services'), options: [t('Connect a service')], words: t('cloud s3 webdav nas nextcloud storage account') }] },
   { id: 'backup', name: t('Backup & Restore'), icon: 'archive', text: t('Keep everything safe and bring it back'), cards: [
@@ -72,7 +73,7 @@ export const sectionsFor = ({ person }) => (person.owner ? SECTIONS : SECTIONS.f
   cards: section.cards.filter(card => !card.owner).map(card => ({ ...card, options: card.options?.filter(option => !card.hidden?.includes(option)) })) })));
 
 /** Addresses of earlier versions, and places that something links to, such as the icon next to the clock. @type {Record<string, string>} */
-export const MOVED = { program: 'general', appearance: 'general', home: 'navigation', bar: 'navigation/navigation-bar', updates: 'general/updates', diagnostics: 'advanced/diagnostics-and-bug-reports' };
+export const MOVED = { program: 'general', household: 'users', appearance: 'general', home: 'navigation', bar: 'navigation/navigation-bar', updates: 'general/updates', diagnostics: 'advanced/diagnostics-and-bug-reports' };
 
 /** The part of an address for a title. @param {string} title */
 export const slug = title => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

@@ -1,13 +1,13 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
-// One Drop: put files in, and get them on another device. There is the own one, and perhaps one for the whole household.
+// One Drop: put files in, and get them on another device. There is the own one, and perhaps one for everybody.
 
 import { LOCALE, many, sentences, t, woven } from '../../kit/i18n.js';
 import { createSender } from './sender.js';
 
 /**
  * @typedef {'here' | 'waiting' | 'sending' | 'both' | 'away'} Place
- * @typedef {{ id: string, name: string, kind: string, size: number, created: number, expires: number | null, service: string, place: Place, sent: number, who: string, mine?: boolean }} DropFile ``who`` added it, in a household. Only files that are ``mine`` can be deleted.
+ * @typedef {{ id: string, name: string, kind: string, size: number, created: number, expires: number | null, service: string, place: Place, sent: number, who: string, mine?: boolean }} DropFile ``who`` added it, if several people share them. Only files that are ``mine`` can be deleted.
  * @typedef {{ files: DropFile[], used: number, arriving: number, capacity: number, room: number, most: number, service: string, elsewhere: number, problem: string, household?: boolean }} State ``household`` tells whether there is a Drop for everybody.
  * @typedef {import('./sender.js').Sending} Sending
  */
@@ -33,7 +33,7 @@ function duration(seconds) {
 
 /**
  * @param {import('../../../web/static/shell/host.js').Host} host
- * @param {{ together: boolean, learned?: (state: State) => void }} options ``together`` is the Drop of the household
+ * @param {{ together: boolean, learned?: (state: State) => void }} options ``together`` is the Drop for everybody
  */
 export function createShelf(host, { together, learned }) {
   const { h, fill, icon, button, sizeText, toast, ask, explain } = host;
@@ -49,7 +49,7 @@ export function createShelf(host, { together, learned }) {
 
   const input = h('input', { type: 'file', multiple: true, hidden: true, 'aria-label': t('Files to send'), on: { change: () => { add([...input.files || []]); input.value = ''; } } });
   const choose = button({ label: t('Drop files'), icon: 'upload', kind: 'primary', first: true, onClick: () => input.click() });
-  const goal = h('span', {}, together ? t('Everybody in your household can see and get them.') : HERE);
+  const goal = h('span', {}, together ? t('Everybody who uses this Veil can see and get them.') : HERE);
   const zone = h('div', { class: 'drop-zone' }, choose, h('p', { class: 'soft' }, t('Choose files'), h('span', { class: 'drag-hint' }, t(', or drag them onto this page')), '. ', goal), input);
   const sendingHead = h('h2', { 'aria-live': 'polite' });
   const sendingList = h('ul', { class: 'list' });
@@ -174,7 +174,7 @@ export function createShelf(host, { together, learned }) {
     searchArea.hidden = all.length <= SEARCH_FROM && !search;
     const visible = all.filter(file => file.name.toLowerCase().includes(search));
     nothing.hidden = !!visible.length;
-    fill(nothing, all.length ? t('Nothing matches.') : together ? t('Drop a file here to pass it to the others. It appears at once for everybody in your household.') : t('Drop a file on one device. It appears here at once on every other device that is logged in.'));
+    fill(nothing, all.length ? t('Nothing matches.') : together ? t('Drop a file here to pass it to the others. It appears at once for everybody who uses this Veil.') : t('Drop a file on one device. It appears here at once on every other device that is logged in.'));
     const kept = new Set(visible.map(file => file.id));
     const focused = [...rows.values()].findIndex(({ element }) => element.contains(document.activeElement));
     for (const [id, { element }] of rows) if (!kept.has(id)) { element.remove(); rows.delete(id); }

@@ -110,6 +110,13 @@
   .strength[data-level="1"] > [data-on] { background: var(--warn); }
   .login-card > .avatar { width: var(--space-7); height: var(--space-7); font-size: var(--text-title); }
   .avatar { display: inline-grid; place-items: center; flex: none; width: var(--space-6); height: var(--space-6); border-radius: var(--radius-round); background: var(--tint, var(--line-strong)); color: var(--surface-raised); font-weight: var(--weight-strong); line-height: 1; }
+  .avatar { position: relative; overflow: hidden; font-size: var(--text-small); letter-spacing: 0; }
+  .avatar > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .login-card > .avatar { font-size: var(--text-title); }
+  .portrait-row { align-items: center; gap: var(--space-4); }
+  .portrait-row > .avatar { width: calc(var(--space-7) * 1.5); height: calc(var(--space-7) * 1.5); font-size: var(--text-title); }
+  .portrait-row > .stack { flex: 1 1 calc(var(--space-7) * 4); }
+  canvas.portrait { display: block; width: min(100%, calc(var(--space-7) * 5)); aspect-ratio: 1; margin-inline: auto; border-radius: var(--radius-round); background: var(--surface-sunken); touch-action: none; cursor: grab; }
   .people { display: grid; gap: var(--space-2); }
   .person-card { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: calc(var(--tap) + var(--space-3)); padding: var(--space-2) var(--space-3); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-2); background: var(--surface-raised); color: var(--text); font-size: var(--text-large); text-align: start; }
   .person-card:hover { background: var(--surface-hover); }

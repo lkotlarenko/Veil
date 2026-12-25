@@ -15,9 +15,15 @@ Fetch, scanned documents, kana, and the files, folders, albums and tags of the G
 - On a page with a search of its own, press **/** or the search button once more to search only there.
 - Tools that are switched off are not searched.
 
-## Household: one Veil for several people
+## Users: one Veil for several people
 
-Open **Settings**, **Household** and choose **Add a person**. Type a name and choose a colour. Veil shows a QR code for the phone of this person, or a short code that they type on
+Under **Settings**, **Users**, everybody finds a card about themselves, also if you use Veil alone:
+
+- **Name and colour:** how the others and the homepage call you.
+- **Picture:** take one from this device or from the Gallery, and move and size it until it fits. Without a picture, Veil shows the first letters of your name. Only people who are logged in see it.
+- **Greet me by name:** the homepage then says “Good evening, Elly”.
+
+Open **Settings**, **Users** and choose **Add a person**. Type a name and choose a colour. Veil shows a QR code for the phone of this person, or a short code that they type on
 the page for logging in. With it, they choose a password that only they know. The code works once and for a day.
 
 - **Own things:** everybody has own notes, cards, medicines, dates, books, files, sources, looks and notifications. Nobody finds the things of somebody else.
@@ -84,7 +90,7 @@ the other. Large files survive a short loss of the Wi-Fi if you leave the page o
 sound can be opened there, too. Under **Settings**, **Addons** you choose how much Drop may hold, and whether files disappear after 24 hours or 7 days. Only you see
 these files.
 
-**For everybody:** under **Settings**, **Household** the owner can switch on **Household Drop**. Then Drop has a second part called **Household**, which everybody sees. It says who added each file. You
+**For everybody:** under **Settings**, **Users** the owner can switch on **Shared Drop**. Then Drop has a second part called **Everybody**, which everybody sees. It says who added each file. You
 can delete what you added, and the owner can delete everything.
 
 Drop can also keep its files in a cloud or on a network drive, so that they take no room on your computer. Connect it first, see
@@ -451,7 +457,7 @@ Open **Settings**, then **Backup & Restore**. A backup is one file with your set
   certificates of this computer. Copy your pictures and videos in another way.
 
 If several people use your Veil, your backup contains the things of all of them. Everybody else can make a backup of their own profile and restore it, without a restart. Passwords for logging in are never in
-a backup, so after moving to another computer, give each person a new code under **Settings**, **Household**.
+a backup, so after moving to another computer, give each person a new code under **Settings**, **Users**.
 
 **Automatic backups** need a [service](#services-connect-a-cloud-or-a-network-drive). Choose how often, a time if you like, and how many to keep. **Back up to the
 cloud now** makes one at once. The page shows when the last one was made and when the next one is due. If one fails, Veil tries again later and deletes nothing.

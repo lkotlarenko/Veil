@@ -140,7 +140,7 @@ export async function openUninstall() {
     openDialog({ title: t('Uninstall Veil'), content: [h('p', {}, whyNotRemoved(update))] });
     return;
   }
-  const others = (await api('/api/household')).profiles.length > 1;
+  const others = (await api('/api/users')).profiles.length > 1;
   /** @param {boolean} deleteData */
   const remove = deleteData => attempt(async () => {
     await api('/api/uninstall', { delete_data: deleteData });
@@ -149,7 +149,7 @@ export async function openUninstall() {
   });
   const dialog = openDialog({ title: t('Uninstall Veil'), content: [
     h('p', {}, t('What should happen to your settings, saved items and password?')),
-    others && h('p', {}, t('This is about everybody in your household. “Remove everything” also deletes what the others keep in Veil.')),
+    others && h('p', {}, t('This is about everybody who uses this Veil. “Remove everything” also deletes what the others keep in Veil.')),
     h('p', { class: 'soft' }, t('Your folders with pictures and videos are never touched.')),
     h('div', { class: 'dialog-actions' },
       button({ label: t('Cancel'), first: true, onClick: () => dialog.close() }),

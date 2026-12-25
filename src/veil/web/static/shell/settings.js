@@ -10,7 +10,7 @@ import { lookCards } from './settings-appearance.js';
 import { backupPart } from './settings-backup.js';
 import { gamepadPart } from './settings-gamepad.js';
 import { navigationPart, shapeCard } from './settings-home.js';
-import { householdPart } from './settings-household.js';
+import { usersPart } from './settings-users.js';
 import { findSettings, MOVED, sectionsFor, slug } from './settings-map.js';
 import { notificationsPart } from './settings-notifications.js';
 import { advancedPart, programCards } from './settings-program.js';
@@ -129,7 +129,7 @@ export function settingsPage(list, shell) {
   };
   /** @type {Record<string, () => Part>} */
   const all = {
-    general: generalPart, household: householdPart, navigation: () => navigationPart(homeShell), addons: () => addonsPart(list(), shell),
+    general: generalPart, users: () => usersPart(homeShell), navigation: () => navigationPart(homeShell), addons: () => addonsPart(list(), shell),
     notifications: () => notificationsPart(list, shell.changed), services: servicesPart,
     backup: () => backupPart(list()), gamepad: gamepadPart, security: () => securityPart(list()), advanced: advancedPart,
     statistics: () => chartPart(list().version, async () => (await import('./statistics.js')).statisticsPart),
@@ -176,7 +176,8 @@ export function settingsPage(list, shell) {
    */
   const show = wanted => {
     const order = ORDERS[wanted];
-    path = order || MOVED[wanted] || wanted;
+    const [first, ...rest] = wanted.split('/');
+    path = order || MOVED[wanted] || (rest.length && MOVED[first] ? [MOVED[first], ...rest].join('/') : wanted);
     measure();
     draw();
     size.observe(element);

@@ -97,7 +97,7 @@ removed, and the rest still works.
 7. The handler runs in a thread, so it never blocks the server. A `Problem` becomes a
    short message for the user. Any other error is logged and shown without details.
 
-## Household
+## Users
 
 Several people can use one Veil. What keeps them apart is how the data lies on the disk, not care in every query.
 
@@ -125,8 +125,9 @@ flowchart TB
 | `space.py` | `Space`: everything that belongs to one person, with an own set of addon objects |
 | `household.py` | `Household`: opens and closes spaces, and what only the owner may do with people |
 | `core/household/people.py` | Profiles, hashes of passwords, invitations and open folders |
+| `core/household/portraits.py` | The pictures of people. Each is written anew as a small WebP, so nothing else in a file gets in |
 | `core/household/host.py` | `server.db`, and moving there what older versions kept in the database of the owner |
-| `core/household/common.py` | `Commons`: what an addon offers to all people together, such as the Drop of the household |
+| `core/household/common.py` | `Commons`: what an addon offers to all people together, such as the shared Drop |
 | `core/household/copies.py`, `keys.py` | How everybody gets into a backup of the owner, and how keys end |
 | `security/paths.py` | `FolderRights`: which folders somebody may use, only to look or also to change |
 
@@ -592,8 +593,8 @@ the folder hears about it at once. A damaged file is reported and the others go 
 | `arriving.py` | A file, or a part of it, on its way to this computer |
 | `cloud.py` | Files at a service: sends, deletes and brings back |
 | `names.py` | Makes names from other devices harmless |
-| `keeping.py`, `together.py` | What both Drops do the same way, and the Drop of the household |
-| `ui/shelf.js` | One Drop on the page: the own one or the one of the household |
+| `keeping.py`, `together.py` | What both Drops do the same way, and the shared Drop |
+| `ui/shelf.js` | One Drop on the page: the own one or the shared one |
 | `ui/sender.js` | Sends files in parts, one after another. Knows nothing about the page |
 
 1. `start` counts everything that is there or promised, and adds a row with the whole size, all under

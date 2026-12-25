@@ -37,6 +37,8 @@ MIGRATIONS: tuple[Migration, ...] = (
     ("CREATE TABLE resting (profile TEXT PRIMARY KEY REFERENCES profiles (id) ON DELETE CASCADE, at REAL) WITHOUT ROWID",
      # When somebody has to look after what an addon keeps for everybody.
      "CREATE TABLE common_times (addon TEXT PRIMARY KEY, at REAL NOT NULL) WITHOUT ROWID"),
+    ("CREATE TABLE pictures (profile TEXT PRIMARY KEY REFERENCES profiles (id) ON DELETE CASCADE, version TEXT NOT NULL,"
+     " data BLOB NOT NULL) WITHOUT ROWID",),
 )  # fmt: skip
 OWNER, MEMBER = "owner", "member"
 # The names of colours in tokens.css, where each one is readable in every theme.
@@ -47,6 +49,9 @@ MAX_GRANTS = 64
 INVITED = 24 * 3600.0  # Seconds in which somebody can use the code of an invitation.
 MAX_WRONG = 10
 _LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # No characters that look alike.
+_PEOPLE = (
+    "SELECT profiles.*, pictures.version FROM profiles LEFT JOIN pictures ON pictures.profile = profiles.id"
+)
 NO_PROFILE = N("This profile does not exist any more.")
 
 
@@ -58,14 +63,21 @@ class Profile:
     role: str
     active: bool
     has_password: bool
+    picture: str = ""  # Changes with the picture. Empty without one.
 
     @property
     def is_owner(self) -> bool:
         return self.role == OWNER
 
     def public(self) -> dict[str, Any]:
-        """What a person sees of somebody else on the page for logging in."""
-        return {"id": self.id, "name": self.name, "colour": self.colour, "owner": self.is_owner}
+        """What people see of each other. Before somebody logs in, there are no pictures, see ``get_session``."""
+        return {
+            "id": self.id,
+            "name": self.name,
+            "colour": self.colour,
+            "owner": self.is_owner,
+            "picture": self.picture,
+        }
 
 
 def clean_name(value: object) -> str:
@@ -108,12 +120,18 @@ class People:
     @staticmethod
     def _profile(row: Any) -> Profile:
         return Profile(
-            row["id"], row["name"], row["colour"], row["role"], bool(row["active"]), bool(row["password"])
+            row["id"],
+            row["name"],
+            row["colour"],
+            row["role"],
+            bool(row["active"]),
+            bool(row["password"]),
+            row["version"] or "",
         )
 
     def all(self) -> list[Profile]:
         """Everybody, the owner first."""
-        rows = self._database.read("SELECT * FROM profiles ORDER BY role = 'owner' DESC, created, id")
+        rows = self._database.read(f"{_PEOPLE} ORDER BY role = 'owner' DESC, created, id")
         return [self._profile(row) for row in rows]
 
     @property
@@ -121,7 +139,7 @@ class People:
         return self.all()[0]
 
     def get(self, profile_id: str) -> Profile:
-        rows = self._database.read("SELECT * FROM profiles WHERE id = ?", profile_id)
+        rows = self._database.read(f"{_PEOPLE} WHERE id = ?", profile_id)
         if not rows:
             raise Problem(NO_PROFILE, status=404)
         return self._profile(rows[0])
@@ -165,6 +183,21 @@ class People:
         with self._database.transaction():
             clean = self._check(name, colour, self.get(profile_id).id)
             self._database.write("UPDATE profiles SET name = ?, colour = ? WHERE id = ?", *clean, profile_id)
+
+    def picture(self, profile_id: str, version: str) -> bytes | None:
+        rows = self._database.read(
+            "SELECT data FROM pictures WHERE profile = ? AND version = ?", profile_id, version
+        )
+        return bytes(rows[0]["data"]) if rows else None
+
+    def set_picture(self, profile_id: str, data: bytes) -> None:
+        """``data`` comes from ``portraits.py``. Without any, there is no picture."""
+        with self._database.transaction():
+            self._database.write("DELETE FROM pictures WHERE profile = ?", self.get(profile_id).id)
+            if data:
+                self._database.write(
+                    "INSERT INTO pictures VALUES (?, ?, ?)", profile_id, secrets.token_hex(8), data
+                )
 
     def switch(self, profile_id: str, active: bool) -> None:
         """Let a member in, or keep them out. Their data stays."""

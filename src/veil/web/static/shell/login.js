@@ -138,7 +138,7 @@ function draw(card, title, step, done) {
 /**
  * @param {string} path
  * @param {string} code from the address, or empty if it has to be typed
- * @param {{ profile?: string }} [about] for a member of the household
+ * @param {{ profile?: string }} [about] for somebody who is not the owner
  * @returns {Step}
  */
 function askNewPassword(path, code, about = {}) {
@@ -176,7 +176,7 @@ function askPassword(door, person) {
   const extra = person ? [{ label: t('Somebody else'), run: () => begin(door) }] : [{ label: t('Use a code instead'), run: () => show(t('Connect with a code'), joinWithCode(door)) }];
   if (person && !person.owner) {
     extra.push({ label: t('Forgot your password?'), run: () => show(t('Forgot your password?'), {
-      ...join(door, person.id, '', person), text: t('Ask the owner of this Veil for a new code. It is in the settings, under “Household”. Then choose a new password here.'), extra: [again],
+      ...join(door, person.id, '', person), text: t('Ask the owner of this Veil for a new code. It is in the settings, under “Users”. Then choose a new password here.'), extra: [again],
     }) });
   } else if (canReset) {
     extra.push({ label: t('Forgot your password?'), run: () => show(t('Forgot your password?'), {

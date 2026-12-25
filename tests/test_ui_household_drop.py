@@ -33,16 +33,16 @@ def enter(open_page: OpenPage, person: Person, place: str, **options: Any) -> An
 def test_files_go_from_one_person_to_another(open_page: OpenPage, browser: Browser, anna: Person) -> None:
     mine = open_page("#/drop")
     mine.get_by_role("button", name="Drop files").wait_for()
-    assert not mine.get_by_role("link", name="Household").is_visible()
-    settings = open_page("#/settings/household/shared-by-everybody")
-    settings.get_by_label("Household Drop").check(force=True)
+    assert not mine.get_by_role("link", name="Everybody").is_visible()
+    settings = open_page("#/settings/users/shared-by-everybody")
+    settings.get_by_label("Shared Drop").check(force=True)
     settings.get_by_text("Room for the files", exact=True).wait_for()
-    mine.get_by_role("link", name="Household").click()
-    mine.get_by_text("Everybody in your household can see and get them.").wait_for()
+    mine.get_by_role("link", name="Everybody").click()
+    mine.get_by_text("Everybody who uses this Veil can see and get them.").wait_for()
     mine.locator("input[type=file]").set_input_files({"name": "holiday.png", "mimeType": "image/png", "buffer": picture(3)})  # fmt: skip
     mine.get_by_text("From Owner").wait_for()
 
-    page = enter(open_page, anna, "#/drop/household")
+    page = enter(open_page, anna, "#/drop/everybody")
     row = page.locator("li", has_text="holiday.png")
     row.get_by_text("From Owner").wait_for()
     check(page)
@@ -63,11 +63,11 @@ def test_files_go_from_one_person_to_another(open_page: OpenPage, browser: Brows
 def test_it_goes_away_when_the_owner_switches_it_off(open_page: OpenPage, browser: Browser, anna: Person) -> None:  # fmt: skip
     switch(browser, on=True)
     put(anna.browser, "for all.txt")
-    page = enter(open_page, anna, "#/drop/household")
+    page = enter(open_page, anna, "#/drop/everybody")
     page.get_by_role("button", name="Delete for all.txt").wait_for()
     page.context.set_default_timeout(8000)
     switch(browser, on=False)
-    page.get_by_role("link", name="Household").wait_for(state="hidden")
+    page.get_by_role("link", name="Everybody").wait_for(state="hidden")
     page.get_by_text("They stay on your computer with Veil.").wait_for()
 
 
@@ -75,7 +75,7 @@ def test_it_goes_away_when_the_owner_switches_it_off(open_page: OpenPage, browse
 def test_it_fits_on_a_small_phone(open_page: OpenPage, browser: Browser, anna: Person, size: int) -> None:
     switch(browser, on=True)
     put(browser, "a very long name of a file that somebody made on a phone.png", picture(2))
-    page = enter(open_page, anna, "#/drop/household", viewport={"width": 320, "height": 640}, has_touch=True)
+    page = enter(open_page, anna, "#/drop/everybody", viewport={"width": 320, "height": 640}, has_touch=True)
     page.get_by_text("From Owner").wait_for()
     page.evaluate(f"() => {{ document.documentElement.style.fontSize = '{size}%'; }}")
     page.wait_for_timeout(200)

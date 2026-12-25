@@ -9,14 +9,14 @@ want the details. The settings have these parts:
 | **Navigation & Home** | Look, order and summaries of the homepage, and the bar with your tools. The same on all devices |
 | **Addons** | Switch each addon on or off, its own settings, and addons by other people |
 | **Notifications** | What Veil may tell you, where, and when it stays quiet |
-| **Household** | People with an own profile, folders that are open for them, and a shared Drop |
+| **Users** | Your own name, colour, picture and greeting. For the owner also the people who use this Veil, the folders that are open for them, and the shared Drop |
 | **Services & Cloud** | Clouds and network drives that Veil may use |
 | **Backup & Restore** | Make, plan and restore backups |
 | **Gamepad & Input** | Buttons, sticks, pointer and a test for your gamepad, for this device. All keys of the keyboard |
 | **Privacy & Security** | Devices in your network, logged-in devices, password, certificate |
 | **Advanced** | The port, helper programs, help to build an addon, removing Veil |
 
-Only the owner of Veil sees **Household**, **Services & Cloud** and what belongs to the computer, such as the network, updates and helper programs.
+Only the owner of Veil sees **Services & Cloud**, the other people under **Users** and what belongs to the computer, such as the network, updates and helper programs.
 
 The search above the list finds every choice by its name or another word for it. The search on the homepage finds them, too.
 
@@ -35,7 +35,7 @@ The data folder holds `veil.db` with sources, saved items, settings, jobs and en
 `auth.json` with the hash of your password, `start.json` with the port and the icon, and `backups` with the five newest copies of
 the database from before an update. `backups/files` holds the files in Drop and the pictures and sounds of cards, under random names. `backups/restore` holds
 the data from before a restored backup, for 14 days. `backups/household` holds `server.db` with everything about this computer: people, hashes of their passwords, open folders, the network, certificates and
-services. Next to it, `profiles` has a folder with an own `veil.db` for each other person, and `shared` the Drop of the household. `vault.key` only exists where the system has no key
+services. Next to it, `profiles` has a folder with an own `veil.db` for each other person, and `shared` the shared Drop. `vault.key` only exists where the system has no key
 store. Without the key store or that file, saved API keys cannot be read from a copy of
 the database and must be entered again. `programs` holds the programs that you set up under
 **Helper programs**, such as FFmpeg. You can remove them there. `app` holds what updates need: which
@@ -147,7 +147,7 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Extensions in Folio | 30 repositories and 300 extensions. A package up to 40 MB, and 80 MB unpacked. Each question: 256 MB for the program and 256 MB for its values, 15 seconds without news, 90 seconds together or 5 minutes in a job, 300 requests with up to 24 MB each and 64 MB together. Scripts 10 seconds. 4 questions at a time |
 | Addons by other people | 30 repositories with 200 addons each. 50 installed, 400 MB together. A package up to 20 MB, 500 files and 40 MB unpacked |
 | What such an addon may do | 5 MB of values, a database of 500 MB, 20,000 files with 10 GB together. 4 requests at a time with up to 10 MB each. Its page has 10 seconds to open, its program 256 MB of memory and 60 seconds, or 5 minutes without news in a task that can last 6 hours. Its files have up to 2 GB. See the [guide](ADDON_SDK.md#limits) |
-| Drop | 500 files. 2 GB together, or what you choose between 1 and 10,000 GB. 1 GB of the disk always stays free. The Drop of the household has its own limit, 5 GB at first. Parts of 8 MB. An upload ends after 5 minutes without news |
+| Drop | 500 files. 2 GB together, or what you choose between 1 and 10,000 GB. 1 GB of the disk always stays free. The shared Drop has its own limit, 5 GB at first. Parts of 8 MB. An upload ends after 5 minutes without news |
 | Files of all jobs | 16 GiB together. 1 GiB of the disk always stays free |
 | Updates | 512 MB each, one at a time. Veil keeps the version before the running one |
 | Trying a new version | 90 seconds until it has to answer |

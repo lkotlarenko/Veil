@@ -30,7 +30,7 @@ on a phone, a tablet, a TV or the computer itself.
   A cloud is only used if you connect one of your own.
 - **Safe in your network.** Only this computer can connect until you allow your Wi-Fi. Then every device needs your password or a code
   from you, and the connection is encrypted.
-- **For the whole household.** Everybody can have an own password and own things that nobody else sees. You decide which folders the others may look at.
+- **For everybody at home.** Everybody can have an own password and own things that nobody else sees. You decide which folders the others may look at.
 - **Light.** 0 ms of processor time and no wake-ups while idle, and about 45 MB of memory for the server after the start. Tools load when you open them and rest when you do not need them.
 - **Out of the way.** While you play, record or work with something heavy, Veil uses less of the computer and nothing pops up.
 - **From the desk to the sofa.** Everything works by touch, mouse, keyboard, or with a gamepad alone, including typing.
@@ -53,7 +53,7 @@ on a phone, a tablet, a TV or the computer itself.
 | **Gallery** | Shows the pictures and videos in your folders, also tens of thousands. Albums, tags, stars and filters, and moving pictures that move. Adds pictures from the web. Reads HEIC photos |
 | **Booru Explorer** | Searches image boards that you add yourself, filters by rating and saves posts into your Gallery. Veil ships with no sites |
 | **Folio** | Reads comics, manga and books: CBZ, PDF and folders with pictures, catalogues, and extensions that you add. Keeps your place on every device. Veil ships with no sites |
-| **Drop** | Passes files of any kind between your devices. Put them in on one, get them on another at once. You choose how much fits, and whether they wait on your computer or in your own cloud storage. A second Drop can be there for the whole household |
+| **Drop** | Passes files of any kind between your devices. Put them in on one, get them on another at once. You choose how much fits, and whether they wait on your computer or in your own cloud storage. A second Drop can be there for everybody who uses this Veil |
 | **Meds** | A logbook for medicines and supplements: when to take what, what you took, how much is left, and a summary for your doctor. Reminds you if you like. It gives no advice |
 | **Calendar** | Month, week, day and list, with reminders and events that repeat. Reads and writes `.ics` files, connects your calendars elsewhere, and shows dates of your other tools |
 | **Text** | Finds and removes hidden characters, for example from AI chats. 17 small tools: tidy up, compare, patterns, JSON and tables, passwords, recipes with several steps. Your text never leaves the browser |

@@ -35,7 +35,7 @@ SECRET = "Pomegranate"  # In everything that Anna has.
 # They belong to the computer. Whoever adds a route here or to the list below decides who may use it.
 OF_THE_COMPUTER = {
     "POST /api/folders", "POST /api/network", "POST /api/port", "POST /api/certificate/own", "POST /api/certificate/own/remove",
-    *(f"POST /api/household/{name}" for name in ("create", "change", "invite", "switch", "folders", "together", "delete")), "GET /api/household",
+    *(f"POST /api/users/{name}" for name in ("create", "change", "invite", "switch", "folders", "together", "delete")), "GET /api/users",
     *(f"POST /api/programs/{name}" for name in ("install", "remove", "look", "previous")),
     "GET /api/computer", "GET /api/computer/now", *(f"POST /api/computer/{name}" for name in ("settings", "rest", "pin")),
     "GET /api/update", *(f"POST /api/update/{name}" for name in ("look", "regularly", "install", "dismiss")),
@@ -44,6 +44,7 @@ OF_THE_COMPUTER = {
     "POST /api/backup/plan", "POST /api/backup/send", "GET /api/backup/snapshots", "GET /api/backup/snapshots/{name}",
     "GET /api/community", *(f"POST /api/community/{name}" for name in (
         "allow", "offers", "repositories", "repositories/remove", "install", "file", "file/install", "retry", "remove", "forget")),
+    "GET /api/diagnostics", *(f"POST /api/diagnostics/{name}" for name in ("seen", "clear", "report", "start")),
     "GET /api/studio", "POST /api/studio/check", "POST /api/studio/starter",
 }  # fmt: skip
 FOR_EVERYBODY = {

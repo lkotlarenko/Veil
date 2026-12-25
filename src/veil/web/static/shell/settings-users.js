@@ -13,15 +13,16 @@ import { many, t, woven } from '../kit/i18n.js';
 import { forgetOthers } from '../kit/memory.js';
 import { qrPicture } from './connect.js';
 import { avatar } from './person.js';
+import { youSection } from './profile.js';
 import { attempt, section } from './settings-parts.js';
 
 /** @typedef {{ id: string, name: string, addon: string, addon_name: string, open: boolean, change: boolean }} Folder */
 /** @typedef {import('./settings-addons.js').Person & { active: boolean, waiting: boolean, invited: boolean, trouble: string, devices: number, folders: Folder[] }} Profile */
 /** @typedef {{ addon: string, name: string, description: string, settings: import('../kit/form.js').Setting[], values: Record<string, any> }} Together */
-/** @typedef {{ profiles: Profile[], colours: string[], most: number, together: Together[] }} Household */
+/** @typedef {{ profiles: Profile[], colours: string[], most: number, together: Together[] }} Users */
 /** @typedef {{ profile: import('./settings-addons.js').Person, code: string, hours: number, address: string, link: string, qr: { size: number, path: string } | '' }} Invitation */
 
-const API = '/api/household';
+const API = '/api/users';
 
 /** What the owner has to know about somebody, in a few words. @param {Profile} profile */
 function stateOf({ owner, active, waiting, invited, trouble, devices, folders }) {
@@ -80,13 +81,15 @@ function openFolders(profile, change) {
     : [h('p', {}, t('You have not chosen any folders yet. Add them in the settings of the Gallery first. Then you can open them for other people here.'))] });
 }
 
-/** @returns {import('./settings.js').Part} */
-export function householdPart() {
+/** Who somebody is, and for the owner also everybody else. @param {import('./home-choices.js').Shell} shell @returns {import('./settings.js').Part} */
+export function usersPart(shell) {
+  const you = youSection(shell);
+  if (!shell.list().person.owner) return { element: h('div', { class: 'settings-part' }, you.element), show: you.draw };
   const people = h('ul', { class: 'list' });
   const add = button({ label: t('Add a person'), icon: 'plus', kind: 'primary', onClick: () => { void addPerson(); } });
   const full = h('p', { class: 'soft', hidden: true });
   const shared = h('div', { class: 'stack fill' });
-  /** @type {Household | null} */
+  /** @type {Users | null} */
   let state = null;
   let known = '';
 
@@ -119,8 +122,7 @@ export function householdPart() {
 
   /** @param {Profile} profile */
   const row = profile => h('li', { data: { person: profile.id } }, avatar(profile), h('div', { class: 'grow' }, h('p', { class: 'cut' }, profile.name), h('p', { class: `small ${profile.trouble ? 'problem' : 'soft'}` }, stateOf(profile))),
-    profile.owner ? button({ label: t`Name and colour of ${profile.name}`, icon: 'pencil', iconOnly: true, kind: 'quiet', onClick: () => openAbout({ title: t('Name and colour'), submit: t('Save'), name: profile.name, colour: profile.colour, save: about => change('change', { id: profile.id, ...about }) }) })
-      : button({ label: t`Manage ${profile.name}`, icon: 'settings', iconOnly: true, kind: 'quiet', onClick: () => manage(profile) }));
+    !profile.owner && button({ label: t`Manage ${profile.name}`, icon: 'settings', iconOnly: true, kind: 'quiet', onClick: () => manage(profile) }));
 
   /** @param {Together} item */
   const together = ({ addon, name, description, settings, values }) => {
@@ -131,7 +133,7 @@ export function householdPart() {
     return h('div', { class: 'stack fill' }, control.element, values.on && settingsForm({ settings, values, save: async next => { await change('together', { addon, values: next }); toast(t('Saved.')); } }));
   };
 
-  /** @param {Household} next */
+  /** @param {Users} next */
   const show = next => {
     const news = JSON.stringify(next);
     if (news === known) return;
@@ -152,9 +154,10 @@ export function householdPart() {
   };
   const load = async () => { show(await api(API)); };
   void attempt(load);
-  const stops = ['household', 'missed'].map(kind => onNews(kind, () => { load().catch(() => {}); }));
-  return { element: h('div', { class: 'settings-part' },
+  const stops = ['users', 'missed'].map(kind => onNews(kind, () => { load().catch(() => {}); }));
+  return { element: h('div', { class: 'settings-part' }, you.element,
     section(t('People'), 'users', h('p', { class: 'soft' }, t('Everybody gets an own password and own notes, cards, books, looks and everything else. Nobody sees what belongs to somebody else. The person who looks after this computer can always reach the files on it.')), people, h('div', {}, add, full)),
     section(t('Shared by everybody'), 'inbox', shared)),
+  show: you.draw,
   stop: () => stops.forEach(stop => stop()) };
 }

@@ -44,7 +44,7 @@ class Person:
 
 def invite(app: Application, owner: Browser, name: str, colour: str = "blue") -> Person:
     """Do what the owner and a new member do: one makes the profile, the other one chooses a password."""
-    reply = owner.post("/api/household/create", {"name": name, "colour": colour})
+    reply = owner.post("/api/users/create", {"name": name, "colour": colour})
     assert reply.status == 200, reply.body
     said = reply.json["invitation"]
     person = Person(said["profile"]["id"], Browser(owner.port), f"the password of {name}", app)
@@ -58,7 +58,7 @@ def invite(app: Application, owner: Browser, name: str, colour: str = "blue") ->
 
 def folder_id(owner: Browser, person: Person, path: Path) -> str:
     """The id under which the page of the owner knows a folder of the Gallery."""
-    profiles = owner.get("/api/household").json["profiles"]
+    profiles = owner.get("/api/users").json["profiles"]
     folders = next(item for item in profiles if item["id"] == person.id)["folders"]
     return str(next(item["id"] for item in folders if item["name"] == path.name))
 
@@ -69,5 +69,5 @@ def open_folders(owner: Browser, person: Person, folders: dict[Path, bool]) -> N
         {"addon": "gallery", "folder": folder_id(owner, person, path), "change": change}
         for path, change in folders.items()
     ]
-    reply = owner.post("/api/household/folders", {"id": person.id, "folders": given})
+    reply = owner.post("/api/users/folders", {"id": person.id, "folders": given})
     assert reply.status == 200, reply.body

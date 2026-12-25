@@ -8,6 +8,8 @@ databases are read through a second connection, which sees everything as it was 
 
 from __future__ import annotations
 
+import base64
+import binascii
 import re
 import shutil
 import sqlite3
@@ -22,7 +24,17 @@ from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.household.host import HOSTS, NAME
-from veil.core.household.people import COLOURS, MAX_GRANTS, MAX_PEOPLE, MEMBER, OWNER, People, clean_name
+from veil.core.household.people import (
+    COLOURS,
+    MAX_GRANTS,
+    MAX_PEOPLE,
+    MEMBER,
+    OWNER,
+    People,
+    Profile,
+    clean_name,
+)
+from veil.core.household.portraits import is_portrait
 from veil.core.i18n import t
 from veil.security.files import private_folder
 from veil.security.secrets import KeyKeeper, SecretStore
@@ -95,13 +107,17 @@ class Copies:
         if len(everybody) < 2:
             return None
         return {
-            "owner": {"name": everybody[0].name, "colour": everybody[0].colour},
+            "owner": {"name": everybody[0].name, "colour": everybody[0].colour, **self._picture(everybody[0])},
             "people": [
                 {"id": profile.id, "name": profile.name, "colour": profile.colour, "active": profile.active,
-                 "folders": [[grant.addon, str(grant.folder), grant.change] for grant in self._people.grants(profile.id)]}
+                 **self._picture(profile), "folders": [[grant.addon, str(grant.folder), grant.change] for grant in self._people.grants(profile.id)]}
                 for profile in everybody[1:]
             ],
         }  # fmt: skip
+
+    def _picture(self, profile: Profile) -> dict[str, str]:
+        data = self._people.picture(profile.id, profile.picture) if profile.picture else None
+        return {"picture": base64.b64encode(data).decode("ascii")} if data else {}
 
     def _open(self, folder: Path, path: Path) -> Room:
         database = Database(path)
@@ -191,12 +207,22 @@ def _checked(said: Any) -> dict[str, Any]:
                 and isinstance(change, bool) for addon, path, change in folders
             ):  # fmt: skip
                 raise Damaged
-            clean.append({"name": clean_name(person["name"]), "colour": person["colour"], "folders": folders})
+            picture = base64.b64decode(person.get("picture", ""), validate=True)
+            if picture and not is_portrait(picture):
+                raise Damaged
+            clean.append(
+                {
+                    "picture": picture,
+                    "name": clean_name(person["name"]),
+                    "colour": person["colour"],
+                    "folders": folders,
+                }
+            )
         for person, found in zip(people, clean[1:], strict=True):
             if not _ID.fullmatch(person["id"]) or not isinstance(person["active"], bool):
                 raise Damaged
             found |= {"id": person["id"], "active": person["active"]}
-    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+    except (KeyError, TypeError, ValueError, AttributeError, binascii.Error) as exc:
         raise Damaged from exc
     except Problem as exc:
         raise Damaged from exc
@@ -229,6 +255,8 @@ def _bring(database: Database, said: dict[str, Any], brought: Sequence[str]) -> 
             # Whoever was switched off here since then stays out.
             here.switch(old.id, old.active and person["active"])
         here.bring_grants(person["id"], person["folders"])
+        here.set_picture(person["id"], person["picture"])
     owner = said["owner"]
     if not here.is_taken(owner["name"], here.owner.id):
         here.change(here.owner.id, owner["name"], owner["colour"])
+        here.set_picture(here.owner.id, owner["picture"])

@@ -32,7 +32,7 @@ def on(browser: Browser, people: tuple[Person, Person]) -> None:
 
 
 def switch(browser: Browser, **values: Any) -> Reply:
-    return browser.post("/api/household/together", {"addon": "drop", "values": values})
+    return browser.post("/api/users/together", {"addon": "drop", "values": values})
 
 
 def put(browser: Browser, name: str, data: bytes = b"data", at: str = SHARED) -> str:
@@ -173,7 +173,7 @@ def test_other_addons_can_use_its_files(people: tuple[Person, Person], browser: 
 def test_the_files_of_somebody_who_left_stay(browser: Browser, people: tuple[Person, Person]) -> None:
     anna, ben = people
     put(anna.browser, "one.txt")
-    browser.post("/api/household/delete", {"id": anna.id})
+    browser.post("/api/users/delete", {"id": anna.id})
     assert listed(ben.browser) == [("one.txt", "", False)]
     assert listed(browser) == [("one.txt", "", True)]
 
@@ -181,8 +181,8 @@ def test_the_files_of_somebody_who_left_stay(browser: Browser, people: tuple[Per
 def test_wrong_wishes_are_refused(browser: Browser) -> None:
     for body in ({}, {"addon": "notes", "values": {"on": True}}, {"addon": "drop"}, {"addon": "drop", "values": {"on": "yes"}},
                  {"addon": "drop", "values": {"capacity": 0}}, {"addon": "drop", "values": {"network": True}}):  # fmt: skip
-        assert browser.post("/api/household/together", body).status == 400, body
-    (said,) = browser.get("/api/household").json["together"]
+        assert browser.post("/api/users/together", body).status == 400, body
+    (said,) = browser.get("/api/users").json["together"]
     assert said["name"] == TOGETHER.name and said["values"]["on"] is False
     assert {item["name"] for item in said["settings"]} == {"capacity", "keep"}
     assert common_module.ALONE.commons is None

@@ -51,7 +51,7 @@ export function navigationPart(shell) {
       h('option', { value: '' }, t('Homepage')), list().addons.filter(addon => addon.has_page).map(addon => h('option', { value: addon.id }, addon.name)));
     start.value = home.start;
     return section(t('Homepage'), 'house', h('p', { class: 'soft' }, t('This is the same on all your devices.')),
-      choiceField({ label: t('Greeting'), options: [['question', t('A question')], ['time', t('Time of day')], ['own', t('My own')], ['none', t('None')]], value: home.greeting, onChange: greeting => { words.hidden = greeting !== 'own'; void change({ greeting }); } }), words,
+      choiceField({ label: t('Greeting'), options: [['question', t('A question')], ['name', t('With my name')], ['time', t('Time of day')], ['own', t('My own')], ['none', t('None')]], value: home.greeting, onChange: greeting => { words.hidden = greeting !== 'own'; void change({ greeting }); } }), words,
       choiceField({ label: t('Tools'), options: LAYOUTS, value: home.layout, onChange: layout => { void change({ layout }); } }),
       switchField({ label: t('In groups'), help: t('Otherwise all tools are in one list, in your own order.'), checked: home.grouped, onChange: grouped => { void change({ grouped }); } }).element,
       choiceField({ label: t('Background'), options: [['none', t('Plain')], ['tint', t('A little colour')], ['dots', t('Dots')], ['lines', t('Lines')], ['squares', t('Squares')]], value: home.pattern, onChange: pattern => { void change({ pattern }); } }),

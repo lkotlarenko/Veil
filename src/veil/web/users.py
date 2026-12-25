@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The profiles of the household, for the owner. A code for a new password is shown once and never again."""
+"""The people who use this Veil, for the owner. A code for a new password is shown once and never again."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from veil.core.household.people import COLOURS, INVITED, MAX_PEOPLE
 from veil.web.exchange import Endpoint, Exchange
 
 
-def get_household(exchange: Exchange) -> dict[str, Any]:
+def get_users(exchange: Exchange) -> dict[str, Any]:
     household = exchange.host.household
     return {
         "profiles": household.public(), "colours": COLOURS, "most": MAX_PEOPLE, "together": household.commons.public(),
@@ -20,8 +20,8 @@ def get_household(exchange: Exchange) -> dict[str, Any]:
 
 
 def _changed(exchange: Exchange) -> dict[str, Any]:
-    exchange.app.events.publish("household", {})
-    return get_household(exchange)
+    exchange.app.events.publish("users", {})
+    return get_users(exchange)
 
 
 def _invitation(exchange: Exchange, profile_id: str, code: str) -> dict[str, Any]:
@@ -44,9 +44,9 @@ def post_create(exchange: Exchange) -> dict[str, Any]:
 
 
 def post_change(exchange: Exchange) -> dict[str, Any]:
-    exchange.host.household.change(
-        exchange.text("id", 64), exchange.data.get("name"), exchange.data.get("colour")
-    )
+    household, profile_id = exchange.host.household, exchange.text("id", 64)
+    household.change(profile_id, exchange.data.get("name"), exchange.data.get("colour"))
+    household.renew(profile_id)
     return _changed(exchange)
 
 
@@ -82,12 +82,12 @@ def post_delete(exchange: Exchange) -> dict[str, Any]:
 
 
 ENDPOINTS: Iterable[Endpoint] = (
-    Endpoint("GET", "/api/household", get_household, owner=True),
-    Endpoint("POST", "/api/household/create", post_create, owner=True),
-    Endpoint("POST", "/api/household/change", post_change, owner=True),
-    Endpoint("POST", "/api/household/invite", post_invite, owner=True),
-    Endpoint("POST", "/api/household/switch", post_switch, owner=True),
-    Endpoint("POST", "/api/household/folders", post_folders, owner=True),
-    Endpoint("POST", "/api/household/together", post_together, owner=True),
-    Endpoint("POST", "/api/household/delete", post_delete, owner=True),
+    Endpoint("GET", "/api/users", get_users, owner=True),
+    Endpoint("POST", "/api/users/create", post_create, owner=True),
+    Endpoint("POST", "/api/users/change", post_change, owner=True),
+    Endpoint("POST", "/api/users/invite", post_invite, owner=True),
+    Endpoint("POST", "/api/users/switch", post_switch, owner=True),
+    Endpoint("POST", "/api/users/folders", post_folders, owner=True),
+    Endpoint("POST", "/api/users/together", post_together, owner=True),
+    Endpoint("POST", "/api/users/delete", post_delete, owner=True),
 )

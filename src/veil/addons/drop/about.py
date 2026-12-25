@@ -33,8 +33,8 @@ def _begin(common: Common) -> Part:
 
 
 TOGETHER = Together(
-    N("Household Drop"),
-    N("A second Drop that everybody in the household can use. Everyone sees all files in it. The own Drop of each person stays private."),
+    N("Shared Drop"),
+    N("A second Drop that everybody who uses this Veil can use. Everyone sees all files in it. The own Drop of each person stays private."),
     Later(3, _tables),
     _begin,
     (

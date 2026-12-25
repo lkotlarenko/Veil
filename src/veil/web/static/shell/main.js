@@ -253,11 +253,11 @@ async function showAddon(addon, path, mine) {
   if (link) entry.page.receiveLink?.(link);
 }
 
-/** Fetch the favourite tools of this person once the page has nothing else to do. */
-function getReady() {
+/** Fetch the favourite tools of this person once the page has nothing else to do. @param {string[]} favourites */
+function getReady(favourites) {
   const wait = window.requestIdleCallback || (work => setTimeout(work, 1500));
   wait(async () => {
-    for (const id of list.ready || []) {
+    for (const id of favourites) {
       const addon = list.addons.find(item => item.id === id && item.has_page && !item.frame);
       if (addon && !pages.has(id)) try { await loadAddon(addon); } catch { return; } // Whoever opens it sees what is wrong.
     }
@@ -331,6 +331,7 @@ async function start() {
       button({ label: t('Try again'), kind: 'primary', first: true, onClick: () => location.reload() })));
     return;
   }
+  const ready = list.ready || []; // Later answers do not say it again.
   dress();
   // Only somebody who opens Veil without an address begins with a favourite. "Home" always leads to the homepage.
   if (list.home.start && !location.hash) history.replaceState(null, '', `#/${list.home.start}`);
@@ -349,7 +350,7 @@ async function start() {
   onNews('missed', recolour);
   addEventListener('hashchange', () => { void show(); });
   await show();
-  if (list.ready?.length) getReady();
+  if (ready.length) getReady(ready);
 }
 
 void start();

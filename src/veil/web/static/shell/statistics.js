@@ -52,7 +52,7 @@ export function statisticsPart() {
       columnChart({ label: found.step === 'week' ? t('Tools opened in each week') : t('Tools opened on each day'), names: [found.step === 'week' ? t('Week from') : t('Day'), t('Tools opened')], scale: value => value.toLocaleString(LOCALE),
         marks: found.points.map(point => ({ name: dateText(point.name), value: point.value, text: many(point.value, '{n} time', '{n} times') })) }),
       ...(found.opened.length ? toolBars(t('Most used'), found.opened, count => many(count, '{n} time', '{n} times')) : []), ...(found.done.length ? toolBars(t('Finished tasks'), found.done, count => many(count, '{n} task', '{n} tasks')) : []), found.note && h('p', { class: 'soft small' }, found.note)]);
-    fill(choice, switchField({ label: t('Count how often I open my tools'), help: t('Veil only keeps a number for each tool and day, on this computer. Nobody else in the household sees it. Switching this off also deletes the numbers.'), checked: found.counts,
+    fill(choice, switchField({ label: t('Count how often I open my tools'), help: t('Veil only keeps a number for each tool and day, on this computer. Nobody else who uses this Veil sees it. Switching this off also deletes the numbers.'), checked: found.counts,
       onChange: counts => { void attempt(async () => { await api('/api/statistics/choice', { counts }); await loadUse(); }); } }).element,
     h('div', {}, button({ label: t('Reset my usage statistics'), icon: 'rotate-ccw', onClick: () => { void attempt(reset); } })));
   };

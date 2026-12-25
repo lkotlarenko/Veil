@@ -11,7 +11,7 @@ import { prefs, setPrefs } from '../kit/prefs.js';
  * @typedef {import('./settings-addons.js').AddonList} AddonList
  * @typedef {import('./host.js').AddonInfo} AddonInfo
  * @typedef {'grid' | 'compact' | 'list' | 'minimal'} Layout
- * @typedef {{ layout: Layout, greeting: 'question' | 'time' | 'own' | 'none', title: string, subtitle: string, grouped: boolean, order: string[], pinned: string[], start: string, widgets: string[],
+ * @typedef {{ layout: Layout, greeting: 'question' | 'name' | 'time' | 'own' | 'none', title: string, subtitle: string, grouped: boolean, order: string[], pinned: string[], start: string, widgets: string[],
  *   density: 'theme' | 'cozy' | 'balanced' | 'compact', corners: 'theme' | 'sharp' | 'rounded' | 'pill', pattern: 'none' | 'tint' | 'dots' | 'lines' | 'squares', sidebar: 'device' | 'names' | 'wide' | 'icons' | 'auto' }} HomeChoices
  * @typedef {{ list: () => AddonList, use: (list: AddonList) => void }} Shell
  */

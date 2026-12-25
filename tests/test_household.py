@@ -40,13 +40,13 @@ def ben(veil: Application, browser: Browser, anna: Person) -> Person:
 def test_alone_nothing_is_different(veil: Application, browser: Browser) -> None:
     said = Browser(browser.port).get("/api/session").json
     assert said["profiles"] == [] and said["profile"] is None
-    assert [profile["owner"] for profile in browser.get("/api/household").json["profiles"]] == [True]
+    assert [profile["owner"] for profile in browser.get("/api/users").json["profiles"]] == [True]
     assert browser.get("/api/session").json["profile"]["owner"] is True
     assert len(veil.household.open_spaces) == 1
 
 
 def test_a_member_chooses_an_own_password(veil: Application, browser: Browser) -> None:
-    made = browser.post("/api/household/create", {"name": " Anna  Maria ", "colour": "pink"}).json
+    made = browser.post("/api/users/create", {"name": " Anna  Maria ", "colour": "pink"}).json
     code, profile = made["invitation"]["code"], made["invitation"]["profile"]
     assert profile["name"] == "Anna Maria" and len(code) == 11
     stranger = Browser(browser.port)
@@ -91,7 +91,7 @@ def test_an_invitation_ends(veil: Application, browser: Browser, monkeypatch: py
 
 def test_a_new_code_ends_the_old_password_and_all_devices(browser: Browser, anna: Person, ben: Person) -> None:  # fmt: skip
     phone = anna.login()
-    reply = browser.post("/api/household/invite", {"id": anna.id}).json
+    reply = browser.post("/api/users/invite", {"id": anna.id}).json
     assert anna.browser.get("/api/addons").status == phone.get("/api/addons").status == 401
     assert ben.browser.get("/api/addons").status == browser.get("/api/addons").status == 200
     assert Browser(browser.port).post("/api/login", {"profile": anna.id, "password": anna.password}).status == 401  # fmt: skip
@@ -114,7 +114,7 @@ def test_switching_off_keeps_the_data(browser: Browser, anna: Person) -> None:
     anna.browser.post("/api/home", {"greeting": False})
     space = anna.space
     phone = anna.login()
-    browser.post("/api/household/switch", {"id": anna.id, "active": False})
+    browser.post("/api/users/switch", {"id": anna.id, "active": False})
     assert anna.browser.get("/api/addons").status == phone.get("/api/addons").status == 401
     refused = Browser(browser.port).post("/api/login", {"profile": anna.id, "password": anna.password})
     assert (refused.status, refused.json["code"]) == (403, "switched_off")
@@ -122,7 +122,7 @@ def test_switching_off_keeps_the_data(browser: Browser, anna: Person) -> None:
     with pytest.raises(sqlite3.ProgrammingError):
         space.database.read("SELECT 1")
     assert Browser(browser.port).get("/api/session").json["profiles"] == [], "only the owner is left"
-    browser.post("/api/household/switch", {"id": anna.id, "active": True})
+    browser.post("/api/users/switch", {"id": anna.id, "active": True})
     assert anna.login().get("/api/addons").status == 200
     assert anna.browser.get("/api/addons").status == 401, "an old session never comes back"
 
@@ -146,12 +146,12 @@ def test_deleting_removes_everything_but_the_folders_of_the_computer(
     job = space.jobs.submit("test", "slow", {}, title="Slow")
     wait_for(lambda: started)
     assert folders.data.is_dir() and folders.cache.is_dir()
-    assert browser.post("/api/household/delete", {"id": anna.id}).status == 200
+    assert browser.post("/api/users/delete", {"id": anna.id}).status == 200
     assert started[0].stopping and job.id not in space.jobs._running
     assert not folders.data.exists() and not folders.cache.exists()
     assert (media / "a.png").is_file()
     assert anna.browser.get("/api/addons").status == 401 and ben.browser.get("/api/addons").status == 200
-    assert browser.post("/api/household/delete", {"id": anna.id}).status == 404
+    assert browser.post("/api/users/delete", {"id": anna.id}).status == 404
     for table in ("profiles", "invitations", "grants"):
         rows = anna.app.host_database.read(f"SELECT * FROM {table}")  # noqa: S608 - fixed names
         assert anna.id not in str([tuple(row) for row in rows])
@@ -160,19 +160,19 @@ def test_deleting_removes_everything_but_the_folders_of_the_computer(
 def test_the_owner_cannot_lock_themselves_out(veil: Application, browser: Browser) -> None:
     own = veil.own.profile.id
     for path, more in (("invite", {}), ("switch", {"active": False}), ("delete", {}), ("folders", {"folders": []})):  # fmt: skip
-        assert browser.post(f"/api/household/{path}", {"id": own, **more}).status == 409, path
+        assert browser.post(f"/api/users/{path}", {"id": own, **more}).status == 409, path
     assert browser.get("/api/addons").status == 200
-    assert browser.post("/api/household/change", {"id": own, "name": "Elly", "colour": "red"}).status == 200
+    assert browser.post("/api/users/change", {"id": own, "name": "Elly", "colour": "red"}).status == 200
     assert browser.get("/api/session").json["profile"]["name"] == "Elly"
 
 
 def test_names_are_clear(browser: Browser, anna: Person) -> None:
     for name in ("", "  ", "ANNA", "ａnna", "x" * 41, "a\u0000b", "a\u202eb", 5, None):
-        assert browser.post("/api/household/create", {"name": name, "colour": "blue"}).status == 400, name
-    assert browser.post("/api/household/create", {"name": "Eve", "colour": "url(x)"}).status == 400
+        assert browser.post("/api/users/create", {"name": name, "colour": "blue"}).status == 400, name
+    assert browser.post("/api/users/create", {"name": "Eve", "colour": "url(x)"}).status == 400
     for number in range(people.MAX_PEOPLE - 2):
-        assert browser.post("/api/household/create", {"name": f"P{number}", "colour": "gray"}).status == 200
-    assert "up to" in browser.post("/api/household/create", {"name": "One more", "colour": "gray"}).json["error"]  # fmt: skip
+        assert browser.post("/api/users/create", {"name": f"P{number}", "colour": "gray"}).status == 200
+    assert "up to" in browser.post("/api/users/create", {"name": "One more", "colour": "gray"}).json["error"]  # fmt: skip
 
 
 # --- Folders ---
@@ -220,7 +220,7 @@ def test_only_the_folders_of_the_owner_can_be_opened(
         [{"addon": "gallery", "folder": media}],
         ["x"], "x", None,
     ):  # fmt: skip
-        assert browser.post("/api/household/folders", {"id": anna.id, "folders": given}).status in {400, 409}
+        assert browser.post("/api/users/folders", {"id": anna.id, "folders": given}).status in {400, 409}
     assert veil.household.grants(anna.id) == []
 
 
@@ -361,9 +361,9 @@ def test_a_damaged_profile_does_not_stop_the_others(folders: Folders, web: FakeW
         refused = owner.post("/api/login", {"profile": anna.id, "password": anna.password})
         assert refused.status == 503 and "owner" in refused.json["error"] and "veil.db" not in refused.json["error"]  # fmt: skip
         assert owner.get("/api/addons").status == 200
-        said = owner.get("/api/household").json["profiles"][1]
+        said = owner.get("/api/users").json["profiles"][1]
         assert said["trouble"]
-        assert owner.post("/api/household/delete", {"id": anna.id}).status == 200
+        assert owner.post("/api/users/delete", {"id": anna.id}).status == 200
     finally:
         app.server.stop()
         app.close()

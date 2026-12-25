@@ -24,12 +24,13 @@ import { signOf } from './sign.js';
 
 const QUESTION = t('What would you like to do?');
 
-/** @param {HomeChoices} home @param {Date} [now] @returns {[string, string]} */
-export function greetingOf({ greeting, title, subtitle }, now = new Date()) {
+/** @param {HomeChoices} home @param {Date} [now] @param {string} [name] who is there @returns {[string, string]} */
+export function greetingOf({ greeting, title, subtitle }, now = new Date(), name = '') {
   if (greeting === 'none') return ['', ''];
   if (greeting === 'own') return [title || QUESTION, subtitle];
   if (greeting === 'question') return [QUESTION, ''];
   const hour = now.getHours();
+  if (greeting === 'name' && name) return [hour < 5 ? t`Good night, ${name}` : hour < 12 ? t`Good morning, ${name}` : hour < 18 ? t`Good afternoon, ${name}` : t`Good evening, ${name}`, ''];
   return [hour < 5 ? t('Good night') : hour < 12 ? t('Good morning') : hour < 18 ? t('Good afternoon') : t('Good evening'), ''];
 }
 
@@ -150,7 +151,7 @@ export function homePage(shell, network, refresh) {
     place, strip.element, tools);
   const draw = () => {
     const now = list();
-    const [large, small] = greetingOf(now.home);
+    const [large, small] = greetingOf(now.home, new Date(), now.person.name);
     title.textContent = large || t('Home');
     title.classList.toggle('hidden-label', !large);
     subtitle.textContent = small;

@@ -30,7 +30,7 @@ MIGRATIONS: tuple[Migration, ...] = (
 )
 CHOICES: dict[str, tuple[str, ...]] = {
     "layout": ("grid", "compact", "list", "minimal"),
-    "greeting": ("question", "time", "own", "none"),
+    "greeting": ("question", "name", "time", "own", "none"),
     "density": ("theme", "cozy", "balanced", "compact"),
     "corners": ("theme", "sharp", "rounded", "pill"),
     "pattern": ("none", "tint", "dots", "lines", "squares"),

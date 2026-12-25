@@ -409,6 +409,17 @@ class Household:
             if space := self._spaces.get(profile_id):
                 space.profile = self._people.get(profile_id)
 
+    def renew(self, profile_id: str) -> None:
+        """Somebody changed how they look to the others."""
+        with self.lock:
+            profile = self._people.get(profile_id)
+            if space := self._spaces.get(profile_id):
+                space.profile = profile
+        for space in self.open_spaces:
+            space.events.publish("users", {})
+            if space.profile.id == profile_id:
+                space.events.publish("addons", {})
+
     def invite(self, profile_id: str) -> str:
         """Take a password away and return a code for a new one. All devices of this member are logged out."""
         with self.lock:

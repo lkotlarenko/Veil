@@ -16,6 +16,7 @@ from tests.files import picture
 from tests.helpers import PASSWORD, Browser, FakeWeb, finish
 from tests.household import Person, invite, open_folders
 from tests.test_backup import rewrite
+from tests.test_me import photo, sent
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 from veil.core.backup.archive import Archive
@@ -97,7 +98,9 @@ def home(veil: Application, browser: Browser, gallery: GalleryAddon, tmp_path: P
         note(space, name)
         space.secrets.set("tool/booru/key", f"the key {name}")
         card(space, "a" * 32, picture(len(name)))
-    browser.post("/api/household/switch", {"id": ben.id, "active": False})
+    for person, colour in ((browser, "red"), (anna.browser, "blue")):
+        assert person.post("/api/me/picture", sent(photo(colour))).status == 200
+    browser.post("/api/users/switch", {"id": ben.id, "active": False})
     return anna, ben
 
 
@@ -119,8 +122,11 @@ def test_everybody_comes_back(
         space.database.write("UPDATE notes_notes SET title = 'changed'")
         (space.folders.files / "cards" / ("a" * 32)).unlink()
         space.secrets.set("tool/booru/key", "changed")
-    browser.post("/api/household/change", {"id": anna.id, "name": "Ann", "colour": "red"})
-    browser.post("/api/household/delete", {"id": ben.id})
+    browser.post("/api/users/change", {"id": anna.id, "name": "Ann", "colour": "red"})
+    faces = {name: veil.household.people.picture(name, veil.household.people.get(name).picture) for name in (veil.own.profile.id, anna.id)}  # fmt: skip
+    for person in (browser, anna.browser):
+        person.post("/api/me/picture", {"picture": ""})
+    browser.post("/api/users/delete", {"id": ben.id})
     late = invite(veil, browser, "Late", "gray")
     note(late.space, "of somebody new")
     assert not before[1].exists()
@@ -133,6 +139,7 @@ def test_everybody_comes_back(
     new = again(veil)
     assert new.swap.state == DONE
     profiles = {profile.id: profile for profile in new.household.people.all()}
+    assert faces == {name: new.household.people.picture(name, profiles[name].picture) for name in faces} and all(faces.values())  # fmt: skip
     assert {profile.name for profile in profiles.values()} == {"Owner", "Anna", "Ben", "Late"}
     assert not profiles[ben.id].active and profiles[anna.id].active
     assert titles(new.own) == ["of the owner"] and titles(of(new, anna)) == ["of Anna"]
@@ -336,7 +343,7 @@ def test_a_waiting_backup_survives_the_deletion_of_a_profile(
 ) -> None:
     anna, _ = home
     assert prepare(browser, veil.own, make(browser, veil.own, tmp_path / "one")).state == "succeeded"
-    browser.post("/api/household/delete", {"id": anna.id})
+    browser.post("/api/users/delete", {"id": anna.id})
     veil.own.database.write("UPDATE notes_notes SET title = 'changed'")
     veil.backups.apply()
     new = again(veil)
@@ -347,7 +354,7 @@ def test_a_waiting_backup_survives_the_deletion_of_a_profile(
 def test_no_password_is_in_a_backup(
     veil: Application, browser: Browser, home: tuple[Person, Person], tmp_path: Path
 ) -> None:
-    code = browser.post("/api/household/invite", {"id": home[1].id}).json["invitation"]["code"]
+    code = browser.post("/api/users/invite", {"id": home[1].id}).json["invitation"]["code"]
     path = make(browser, veil.own, tmp_path / "one", "")
     with zipfile.ZipFile(path) as found:
         inside = {name: found.read(name) for name in found.namelist()}

@@ -13,13 +13,14 @@ from veil.web import (
     community,
     computer,
     diagnostics,
-    household,
+    me,
     notifications,
     services,
     statistics,
     studio,
     system,
     upkeep,
+    users,
 )
 from veil.web.exchange import Endpoint
 
@@ -32,7 +33,8 @@ def core_endpoints() -> list[Endpoint]:
     return [
         *system.ENDPOINTS,
         *account.ENDPOINTS,
-        *household.ENDPOINTS,
+        *me.ENDPOINTS,
+        *users.ENDPOINTS,
         *upkeep.ENDPOINTS,
         *appearance.ENDPOINTS,
         *services.ENDPOINTS,

@@ -44,7 +44,7 @@ from it. The owner password is only used by your own copy of Veil.
 - Files you upload to a tool are kept in a private folder for up to a day.
 - Files in Drop lie in the data folder until you delete them, or for 24 hours or 7 days if you choose
   that. They go straight from one of your devices to your computer. They only go to a cloud if you choose one for Drop, see below. Only you
-  see them. If the owner switches on the Drop of the household, everybody sees the files in that one, and who added them. Unfinished files are deleted.
+  see them. If the owner switches on the shared Drop, everybody sees the files in that one, and who added them. Unfinished files are deleted.
 - **Cards** keeps your decks, your answers with their time, and pictures and sounds of cards on this computer. The
   import never loads anything from the internet: pictures that a package only links to are left out. An export
   contains what you learned only if you switch that on.
@@ -70,7 +70,7 @@ from it. The owner password is only used by your own copy of Veil.
   of cards, and the chapters in Folio are not part of it.
 - A backup that you make under **Settings**, **Backup & Restore** waits in a private folder for an hour, so that you can download it. An encrypted one contains your
   passwords and keys, and one without encryption contains none. But it does contain your notes, searches and lists, so anyone who has the file can read them.
-- A backup of the owner contains the data of everybody in the household, one of somebody else only their own. Passwords for logging in are in neither.
+- A backup of the owner contains the data of everybody who uses this Veil, one of somebody else only their own. Passwords for logging in are in neither.
 - After you restore a backup, the data from before stays on this computer for 14 days, so that you can go back.
 - **Uninstall Veil** asks whether to delete all of this. With **keep my data**, only
   Veil, its helper programs and the cache are removed.

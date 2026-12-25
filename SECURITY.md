@@ -26,7 +26,7 @@ Until a device trusts that certificate, its browser shows a warning.
 > **Remove the browser warning** on the device. To be sure that you install the right
 > certificate, compare its fingerprint with the one shown on your computer.
 
-- A QR code or six-digit code logs a device in, with the profile of the person who shows it. For somebody else, add an own profile under **Settings**, **Household**.
+- A QR code or six-digit code logs a device in, with the profile of the person who shows it. For somebody else, add an own profile under **Settings**, **Users**.
 - Never forward Veil's port to the internet. Use a VPN such as WireGuard instead.
 - Do not reuse a password that protects something else.
 
@@ -102,14 +102,14 @@ flowchart TB
 | Threat | Protection |
 |---|---|
 | Other devices use Veil without permission | Every request needs a login, except the page itself, the login and a health check. Network access needs an owner password |
-| Somebody in your household who looks for the things of others | Each person has an own database, own folders and an own key for secrets, so a mistake in one question cannot show the data of somebody else. Only the session on the computer says who somebody is, never an address, a header or a message. What belongs to somebody else gets the same answer as what does not exist. The caches of a shared browser are kept apart, too |
-| Somebody in your household who wants to change the computer | Everything about the network, certificates, updates, programs, addons, services and folders is refused with `403` for everybody but the owner. Their tools reach no server in your home network and get no keys from the environment of Veil |
-| Somebody in your household who wants to see how others use Veil, or what the computer does | Statistics are counted in the database of each person and only answered to that person. Server health and the choices for memory and speed are refused with `403` for everybody but the owner |
+| Somebody who uses the same Veil and looks for the things of others | Each person has an own database, own folders and an own key for secrets, so a mistake in one question cannot show the data of somebody else. Only the session on the computer says who somebody is, never an address, a header or a message. What belongs to somebody else gets the same answer as what does not exist. The caches of a shared browser are kept apart, too |
+| Somebody who uses the same Veil and wants to change the computer | Everything about the network, certificates, updates, programs, addons, services and folders is refused with `403` for everybody but the owner. Their tools reach no server in your home network and get no keys from the environment of Veil |
+| Somebody who uses the same Veil and wants to see how others use Veil, or what the computer does | Statistics are counted in the database of each person and only answered to that person. Server health and the choices for memory and speed are refused with `403` for everybody but the owner |
 | A tool or person at rest that somebody else wakes up | The login, the CSRF token and whether the tool is on are checked before anything wakes up. The space of a person only opens for a session of this person, or for a reminder that this person has planned |
 | Large tasks that make the computer unusable | Helpers of Veil have a low priority. While other programs need the computer, tasks run one after the other with fewer processor cores. The limits for time, memory and disk always stay the same |
 | Subtitles that are written where they should not be | Only next to a video that this person may change, only as a subtitle file, up to 8 MB, and never over a file that exists |
 | Pictures that a person should only look at | The owner opens each folder, only to look or also to change. The part of Veil that reaches files checks this every time, after links are followed. Without it, a person sees no folder |
-| Guessing the password or the code of somebody in the household | Wrong passwords are counted for each profile and address, and together for all addresses. A code for a new password works once, for a day, and ends after 10 wrong guesses. An answer takes just as long for a profile that does not exist |
+| Guessing the password or the code of another person | Wrong passwords are counted for each profile and address, and together for all addresses. A code for a new password works once, for a day, and ends after 10 wrong guesses. An answer takes just as long for a profile that does not exist |
 | Devices that listen in on your network | HTTPS for every other device. Plain HTTP is only answered on this computer |
 | A stolen certificate authority | It can only vouch for local names and private addresses, never for public websites |
 | Someone else choosing the password first | Setup and resetting a forgotten password need a one-time code that only appears on this computer |
@@ -236,9 +236,9 @@ flowchart TB
 - Restoring a backup that somebody else made. Veil checks that it cannot do harm by itself, but it may contain settings of that person, such as a cloud
   service to which Drop would then send your files. Only restore your own.
 - Reading a backup without encryption. It contains no passwords, but your notes, searches and lists.
-- The owner of the computer, seen by the others in the household. Whoever has the user account of this computer, or the backups of the owner, can reach the data of all
+- The owner of the computer, seen by the other people. Whoever has the user account of this computer, or the backups of the owner, can reach the data of all
   profiles, and the owner can give everybody a new password. Use a Veil of your own for what the owner must not see.
-- The names of the people in your household. As soon as there are two, every device that reaches Veil in your network sees them on the page for logging in.
+- The names of the people who use your Veil. As soon as there are two, every device that reaches Veil in your network sees them on the page for logging in.
 - Faults in the browser's own image and video decoders. The processes that make previews run
   with your user account, so a fault in an image library could still read your files.
 - What an extension of Folio does with what it knows. It sees what you search and read on its site and the

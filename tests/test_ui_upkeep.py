@@ -151,8 +151,8 @@ def test_removing_veil_says_that_it_is_about_everybody(open_page: OpenPage, fill
     page = open_page("#/settings/uninstall")
     dialog = page.get_by_role("dialog", name="Uninstall Veil")
     dialog.get_by_role("button", name="Remove everything").wait_for()
-    assert dialog.get_by_text("everybody in your household").count() == 0
+    assert dialog.get_by_text("everybody who uses this Veil").count() == 0
     filled.household.create("Anna", "blue")
     page.reload()
-    dialog.get_by_text("everybody in your household").wait_for()
+    dialog.get_by_text("everybody who uses this Veil").wait_for()
     assert page.evaluate(CHECK_DESIGN) == []

@@ -9,12 +9,17 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from PIL import Image
+from playwright.sync_api import expect
 
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad
 from tests.helpers import PASSWORD, Browser
 from tests.household import Person, invite, open_folders
 from tests.test_ui_screens import SCREENS
 from veil.app import Application
+
+DESKTOP = {"viewport": {"width": 1280, "height": 800}}
+PHONE = {"viewport": {"width": 320, "height": 640}, "has_touch": True, "is_mobile": True}
 
 
 @pytest.fixture
@@ -81,10 +86,10 @@ def test_one_person_never_sees_anything_about_people(open_page: OpenPage) -> Non
 
 
 def test_the_owner_adds_somebody_who_then_logs_in(open_page: OpenPage, filled: Application) -> None:
-    page = open_page("#/settings/household")
+    page = open_page("#/settings/users")
     page.get_by_role("button", name="Add a person").click()
-    page.get_by_role("textbox", name="Name").fill("Anna")
-    page.get_by_role("button", name="Pink").click()
+    page.get_by_role("dialog").get_by_role("textbox", name="Name").fill("Anna")
+    page.get_by_role("dialog").get_by_role("button", name="Pink").click()
     check(page)
     page.get_by_role("button", name="Add", exact=True).click()
     page.get_by_role("heading", name="A code for Anna").wait_for()
@@ -147,15 +152,15 @@ def test_two_people_share_a_browser_and_nothing_in_it(open_page: OpenPage, anna:
 
 def test_a_page_ends_when_somebody_else_logs_in_next_to_it(open_page: OpenPage, browser: Browser, anna: Person) -> None:  # fmt: skip
     """Work that one person began is never sent in the name of another one."""
-    page = open_page("#/settings/household", expect="403")
+    page = open_page("#/settings/users", expect="403")
     page.get_by_role("button", name="Add a person").click()
-    page.get_by_role("textbox", name="Name").fill("Mallory")
+    page.get_by_role("dialog").get_by_role("textbox", name="Name").fill("Mallory")
     become(page, anna.browser)
     page.get_by_role("button", name="Add", exact=True).click()
     page.get_by_role("heading", name="There is nothing").or_(page.get_by_role("heading", name="General & Appearance").first).or_(page.locator(".settings")).first.wait_for()  # fmt: skip
     page.wait_for_function("() => localStorage.getItem('veil.who')")
     page.get_by_role("link", name="General & Appearance").wait_for()
-    assert page.get_by_role("link", name="Household", exact=True).count() == 0
+    assert page.get_by_role("link", name="Services & Cloud", exact=True).count() == 0
     assert len(anna.app.household.people.all()) == 2
 
 
@@ -164,7 +169,7 @@ def test_members_only_see_settings_that_are_theirs(open_page: OpenPage, anna: Pe
     login_here(page, anna)
     page.locator(".settings-rail").wait_for()
     names = page.locator(".rail-part .name").all_text_contents()
-    assert names == ["General & Appearance", "Navigation & Home", "Addons", "Notifications", "Statistics", "Backup & Restore", "Gamepad & Input", "Privacy & Security"]  # fmt: skip
+    assert names == ["General & Appearance", "Navigation & Home", "Addons", "Notifications", "Statistics", "Users", "Backup & Restore", "Gamepad & Input", "Privacy & Security"]  # fmt: skip
     for name in names:
         page.get_by_role("link", name=name, exact=True).click()
         page.locator(".settings-place .card").first.wait_for()
@@ -172,22 +177,22 @@ def test_members_only_see_settings_that_are_theirs(open_page: OpenPage, anna: Pe
         check(page)
         shown = page.locator(".settings-place").text_content()
         for secret in ("Quit Veil", "Check for updates", "Own certificate", "Automatic backups", "Allow addons by other people",
-                       "Allow devices on my Wi-Fi", "Messages of the computer", "household. If it"):  # fmt: skip
+                       "Allow devices on my Wi-Fi", "Messages of the computer", "who uses this Veil. If it", "Add a person", "Shared Drop"):  # fmt: skip
             assert secret not in shown, f"{secret} in {name}"
         assert page.locator(".toast.problem").count() == 0
-    for address in ("household", "services", "advanced", "studio"):
+    for address in ("services", "advanced", "studio"):
         page.goto(f"{base(page)}/#/settings/{address}")
         page.get_by_role("heading", name="Theme", exact=True).wait_for()
 
 
 def test_the_owner_opens_folders_and_switches_somebody_off(open_page: OpenPage, anna: Person) -> None:
-    page = open_page("#/settings/household")
+    page = open_page("#/settings/users")
     manage = page.get_by_role("button", name="Manage Anna")
     manage.click()
     page.get_by_role("button", name="Folders").click()
     page.get_by_role("button", name="Only look").click()
     check(page)
-    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("dialog").get_by_role("button", name="Save", exact=True).click()
     page.get_by_text("Logged in on 1 device · 1 folder").wait_for()
     assert [grant.change for grant in anna.app.household.people.grants(anna.id)] == [False]
     manage.click()
@@ -225,7 +230,7 @@ def test_everything_fits_on_a_small_phone(open_page: OpenPage, anna: Person, siz
     check(page)
     page.get_by_role("button", name="You are Owner").click()
     check(page)
-    page.get_by_role("link", name="People in your household").click()
+    page.get_by_role("link", name="People who use this Veil").click()
     page.get_by_role("button", name="Manage Anna").wait_for()
     check(page)
     page.get_by_role("button", name="Manage Anna").click()
@@ -298,7 +303,7 @@ def test_every_page_works_for_a_member(open_page: OpenPage, anna: Person) -> Non
 
 
 def test_a_gamepad_is_enough_to_add_somebody(open_page: OpenPage, filled: Application) -> None:
-    page = open_page("#/settings/household")
+    page = open_page("#/settings/users")
     page.context.add_init_script(FAKE_PAD)
     page.reload()
     page.get_by_role("button", name="Add a person").wait_for()
@@ -307,10 +312,54 @@ def test_a_gamepad_is_enough_to_add_somebody(open_page: OpenPage, filled: Applic
     pad.press("RIGHT", "RIGHT")  # Over the list of the settings into the page.
     pad.walk_to("Add a person")
     pad.press("A")
-    page.get_by_role("textbox", name="Name").wait_for()
+    page.get_by_role("dialog").get_by_role("textbox", name="Name").wait_for()
     pad.press("A")
     pad.type("ben")
     pad.press("START")
     page.get_by_text("The code works once").wait_for()
     check(page)
     assert [profile.name.lower() for profile in filled.household.people.all()] == ["owner", "ben"]
+
+
+@pytest.mark.parametrize("device", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_somebody_shows_a_name_and_a_picture(
+    open_page: OpenPage, anna: Person, tmp_path: Path, device: dict[str, Any]
+) -> None:
+    page = open_page("#/settings/users", login=False, expect="40", **device)
+    login_here(page, anna)
+    name = page.get_by_role("textbox", name="Name")
+    name.fill("Owner")
+    page.get_by_role("button", name="Save").click()
+    page.get_by_text("Somebody has this name already").wait_for()
+    name.fill("Anna Maria Fell")
+    page.get_by_role("button", name="Save").click()
+    expect(page.locator(".portrait-row .avatar")).to_have_text("AF")
+
+    file = tmp_path / "me.png"
+    Image.linear_gradient("L").resize((400, 200)).save(file)
+    page.get_by_role("button", name="Choose a picture").click()
+    with page.expect_file_chooser() as chooser:
+        page.get_by_role("button", name="From this device").click()
+    chooser.value.set_files(file)
+    page.get_by_role("heading", name="Your picture").wait_for()
+    check(page)
+    size = page.get_by_role("slider", name="Size")
+    size.focus()
+    page.keyboard.press("ArrowRight")
+    assert int(size.input_value()) > 100
+    box = page.locator("canvas.portrait").bounding_box()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(box["x"] + box["width"] / 2 + 30, box["y"] + box["height"] / 2, steps=3)
+    page.mouse.up()
+    assert int(page.get_by_role("slider", name="Left and right").input_value()) < 50, "the picture follows the finger"  # fmt: skip
+    page.get_by_role("button", name="Use picture").click()
+    page.locator(".portrait-row .avatar img").wait_for()
+    assert page.evaluate("() => document.querySelector('.portrait-row img').decode().then(() => true)")
+    check(page)
+
+    page.get_by_role("switch", name="Greet me by name").click()
+    page.goto(f"{base(page)}/#/")
+    page.get_by_role("heading", name=re.compile("Good .*, Anna Maria Fell")).wait_for()
+    page.locator(".pill.person img").wait_for()
+    check(page)

@@ -79,7 +79,7 @@ function makeSection(contents, { person: { owner }, household }) {
   };
   form();
   return section(t('Make a backup'), 'archive', h('p', { class: 'soft' }, owner ? t('One file with everything that belongs to Veil. Keep it on another drive, and use it if this computer breaks or you get a new one.') : t('One file with everything that you have in Veil, and nothing of anybody else. Keep it on another drive or device.')),
-    owner && household && h('p', { class: 'row' }, icon('users'), h('span', { class: 'grow' }, t('It holds the things of everybody in your household. If it is not encrypted, whoever has the file can read all of them.'))), area);
+    owner && household && h('p', { class: 'row' }, icon('users'), h('span', { class: 'grow' }, t('It holds the things of everybody who uses this Veil. If it is not encrypted, whoever has the file can read all of them.'))), area);
 }
 
 /** @param {State} state @param {Contents} contents @param {Service[]} services @param {(state: State) => void} saved */
@@ -200,7 +200,7 @@ function restoreNotice({ restore }, reload, owner) {
       h('p', {}, sentences(t`It is from ${moment(about.created)} and was made by Veil ${about.version}.`, !about.encrypted && t('It has no passwords and keys, so you enter those of your services and sources again.'))),
       h('p', { class: 'soft' }, owner ? t('Veil restarts and then shows everything as it was at that time. If that does not work, it goes back by itself. The password of this computer stays the same. What you changed since the backup is not in it.')
         : t('Your things are then as they were at that time. If that does not work, Veil goes back by itself. Your password stays the same, and nothing changes for anybody else. What you changed since the backup is not in it.')),
-      owner && about.people > 0 && h('p', {}, t`It also has the things of ${many(about.people, '{n} other person', '{n} other people')} in your household. People who are new on this computer need a code from you before they can log in.`),
+      owner && about.people > 0 && h('p', {}, t`It also has the things of ${many(about.people, '{n} other person', '{n} other people')} who used it. People who are new on this computer need a code from you before they can log in.`),
       h('div', { class: 'row' }, button({ label: owner ? t('Restore and restart') : t('Restore'), kind: 'primary', first: true, onClick: () => { void attempt(() => restart('/api/backup/apply')); } }), button({ label: t('Cancel'), onClick: () => { void dismiss(); } })));
   }
   if (state === 'done') {
