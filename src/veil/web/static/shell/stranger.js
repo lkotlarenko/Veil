@@ -22,7 +22,7 @@ export function factsOf(addon, linked = false) {
   return [h('dl', { class: 'facts' }, rows.flatMap(([name, value]) => [h('dt', {}, name), h('dd', { class: 'any-name' }, linked && value.startsWith('https://') ? h('a', { class: 'outside', href: value, target: '_blank', rel: 'noopener noreferrer' }, value) : value)])),
     h('h3', {}, 'What it may do'),
     h('ul', { class: 'list wants' }, addon.wants.length ? addon.wants.map(want => h('li', {}, icon(want.icon), h('div', { class: 'grow' },
-      h('p', { class: 'title' }, h('strong', {}, want.title), h('span', { class: `badge risk ${want.risk}` }, want.risk_name), want.new && h('span', { class: 'badge warn' }, 'New')), h('p', { class: want.strong ? '' : 'soft' }, want.text))))
+      h('p', { class: 'title' }, h('strong', {}, want.title), h('span', { class: `badge risk ${want.risk}` }, want.risk_name), want.new && h('span', { class: 'badge warn' }, 'New')), h('p', { class: `any-name${want.strong ? '' : ' soft'}` }, want.text))))
       : h('li', {}, icon('circle-check'), h('p', {}, 'Nothing besides showing its page.')))];
 }
 

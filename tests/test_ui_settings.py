@@ -30,6 +30,7 @@ def test_an_addon_disappears_and_comes_back(
     open_page: OpenPage, filled: Application, size: dict[str, Any]
 ) -> None:
     page = open_page("#/gallery", **size)
+    expect(page.locator(".tile img.ready").first).to_be_visible()
     other = open_page("", **size)
     expect(other.locator(".addon-card", has_text="Gallery")).to_be_visible()
     page.evaluate("location.hash = '#/settings/addons'")
