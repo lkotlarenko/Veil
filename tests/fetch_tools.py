@@ -22,7 +22,7 @@ from veil.security.outbound import OutboundClient
 
 # Of all languages and other parts, the tests only need these.
 PARTS = {"tesseract-eng", "tesseract-por", "tesseract-jpn", "whisper-tiny"}
-PAUSES = (5, 20, 0)  # Seconds after each try. A server may be busy for a moment.
+PAUSES = (5, 20, 60, 120, 0)  # Seconds after each try. A server may be busy for some minutes.
 
 
 def main(folder: Path, only: list[str]) -> int:
