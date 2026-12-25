@@ -67,10 +67,8 @@ class SharedShelf:
             Route("GET", "household/files", lambda call: self.public()),
             Route("POST", "household/start", self.start),
             Route("POST", "household/part/{id}", upload=self.receive),
-            Route(
-                "GET", "household/sent/{id}", lambda call: {"sent": self.store.progress(call.params["id"])}
-            ),
-            Route("POST", "household/finish", lambda call: {"file": self.store.finish(call.text("id", 32))}),
+            Route("GET", "household/sent/{id}", self.progress),
+            Route("POST", "household/finish", self.finish),
             Route("POST", "household/cancel", self.cancel),
             Route("POST", "household/remove", self.remove),
             Route("GET", "household/download/{id}", lambda call: reply_with(self.store, call, download=True)),
@@ -89,11 +87,24 @@ class SharedShelf:
     def start(self, call: Call) -> Reply:
         return self.store.start(call.text("name", MAX_NAME), call.data.get("size"), self._context.seat.id())
 
+    def _own(self, file_id: str) -> str:
+        """Everybody only goes on with uploads that they began themselves."""
+        self.store.check_sender(file_id, self._context.seat.id())
+        return file_id
+
+    def progress(self, call: Call) -> Reply:
+        return {"sent": self.store.progress(self._own(call.params["id"]))}
+
+    def finish(self, call: Call) -> Reply:
+        return {"file": self.store.finish(self._own(call.text("id", 32)))}
+
     def receive(self, call: Call, length: int) -> Part:
-        return self.store.receive(call.params["id"], check_start(call), length, call.text("sum", 64))
+        return self.store.receive(
+            self._own(call.params["id"]), check_start(call), length, call.text("sum", 64)
+        )
 
     def cancel(self, call: Call) -> Reply:
-        self.store.cancel(call.text("id", 32))
+        self.store.cancel(self._own(call.text("id", 32)))
         return {}
 
     def remove(self, call: Call) -> Reply:

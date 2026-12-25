@@ -55,6 +55,10 @@ ENDING = ".part"
 _ID = re.compile(r"[0-9a-f]{32}")
 
 
+def _ended() -> Problem:
+    return Problem("This upload has ended. Please send the file again.", status=404, code="gone")
+
+
 class DropStore:
     """All methods may be called by any thread. A place is the id of a service, or an empty text for this computer."""
 
@@ -227,8 +231,15 @@ class DropStore:
     def _arrival(self, file_id: str) -> Arrival:
         arrival = self._arrivals.get(file_id)
         if arrival is None:
-            raise Problem("This upload has ended. Please send the file again.", status=404, code="gone")
+            raise _ended()
         return arrival
+
+    def check_sender(self, file_id: str, who: str) -> None:
+        """Whoever did not begin an upload learns nothing about it."""
+        with self._lock:
+            rows = self._rows("id = ?", file_id)
+            if rows and rows[0]["who"] != who:
+                raise _ended()
 
     def progress(self, file_id: str) -> int:
         """Tell a device that lost the connection how much has arrived safely."""
@@ -257,7 +268,7 @@ class DropStore:
         path = resolve_inside(self._folder, f"{arrival.id}{ENDING}")
         if path is None:
             self._give_up(arrival)
-            raise Problem("This upload has ended. Please send the file again.", status=404, code="gone")
+            raise _ended()
         file = open_for_changes(path)
         file.seek(arrival.received)
         file.truncate()
@@ -268,7 +279,7 @@ class DropStore:
         with self._lock:
             arrival = part.arrival
             if self._arrivals.get(arrival.id) is not arrival:
-                raise Problem("This upload has ended. Please send the file again.", status=404, code="gone")
+                raise _ended()
             if part.turn != arrival.turn:
                 raise wrong_place()
             if (

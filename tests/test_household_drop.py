@@ -92,6 +92,27 @@ def test_only_who_added_a_file_and_the_owner_delete_it(browser: Browser, people:
 
 
 @pytest.mark.usefixtures("on")
+def test_an_upload_belongs_to_who_began_it(browser: Browser, people: tuple[Person, Person]) -> None:
+    anna, ben = people
+    file_id = anna.browser.post(f"{SHARED}/start", {"name": "a.txt", "size": 4}).json["id"]
+    path = f"{SHARED}/part/{file_id}?from=0&sum={hashlib.sha256(b'data').hexdigest()}"
+    for other in (ben.browser, browser):
+        replies = [
+            other.send("POST", path, b"evil", {"Content-Type": "application/octet-stream"}),
+            other.get(f"{SHARED}/sent/{file_id}"), other.post(f"{SHARED}/finish", {"id": file_id}),
+        ]  # fmt: skip
+        unknown = other.get(f"{SHARED}/sent/{'0' * 32}")
+        assert [(reply.status, reply.json["error"]) for reply in replies] == [
+            (404, unknown.json["error"])
+        ] * 3
+        other.post(f"{SHARED}/cancel", {"id": file_id})
+    assert (
+        anna.browser.send("POST", path, b"data", {"Content-Type": "application/octet-stream"}).status == 200
+    )
+    assert anna.browser.post(f"{SHARED}/finish", {"id": file_id}).status == 200
+
+
+@pytest.mark.usefixtures("on")
 def test_it_has_its_own_room(veil: Application, browser: Browser, people: tuple[Person, Person], monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
     anna, _ = people
     monkeypatch.setattr("veil.addons.drop.together.GIGABYTE", 1000)
