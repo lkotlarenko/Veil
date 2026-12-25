@@ -7,7 +7,6 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import replace
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -42,7 +41,8 @@ def words(filled: Application, web: FakeWeb, monkeypatch: pytest.MonkeyPatch) ->
 
 
 @pytest.mark.parametrize("options", [{}, {**SMALL, "color_scheme": "dark"}], ids=["computer", "phone"])
-def test_a_program_with_languages(open_page: OpenPage, words: Any, options: Any, tmp_path: Path) -> None:
+def test_a_program_with_languages(open_page: OpenPage, filled: Application, words: Any, options: Any) -> None:
+    filled.own.person.set("language", "en")  # Veil speaks English here, the browser Portuguese.
     page = open_page("#/settings/advanced", locale="pt-BR", **options)
     section = page.locator("section", has=page.get_by_role("heading", name="Helper programs"))
     section.get_by_role("button", name="Set up").click()
@@ -73,7 +73,7 @@ def test_a_program_with_languages(open_page: OpenPage, words: Any, options: Any,
     page.get_by_role("dialog").get_by_role("button", name="Remove").click()
     expect(section.get_by_text("Languages (German)")).to_be_visible()
     section.get_by_role("button", name="Remove Reader").click()
-    expect(page.get_by_role("dialog")).to_contain_text("Its languages are removed, too.")
+    expect(page.get_by_role("dialog")).to_contain_text("Languages are removed, too.")
     page.get_by_role("dialog").get_by_role("button", name="Remove").click()
     expect(section).to_contain_text("Not set up")
 

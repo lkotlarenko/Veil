@@ -491,6 +491,25 @@ def test_a_crash_is_written_down_and_veil_comes_back(desktop: Desktop) -> None:
     assert len(book.all()) == 1 and not book._running.exists(), "an end on purpose is no crash"
 
 
+@pytest.mark.parametrize(("times", "waits"), [(1, []), (2, [4.0]), (4, [16.0]), (GIVE_UP_AFTER - 1, [30.0])])
+def test_after_several_crashes_veil_waits_and_can_still_be_ended(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, times: int, waits: list[float]
+) -> None:
+    book = SimpleNamespace(conclude=lambda code: "a crash", in_a_row=lambda: times)
+    companion = Companion([], tmp_path, FakeTray, book=book)  # type: ignore[arg-type]
+    starts, waited, ended = [0], [], [False]
+    monkeypatch.setattr(companion, "_start", lambda: starts.append(1))
+
+    def wait(seconds: float) -> bool:
+        waited.append(seconds)
+        return ended[0]
+
+    companion._called = SimpleNamespace(wait=wait, set=lambda: None)  # type: ignore[assignment]
+    assert companion._recover(1) and sum(starts) == 1 and waited == waits
+    ended[0] = True  # Somebody chose something in the menu while Veil was waiting.
+    assert companion._recover(1) and sum(starts) == (2 if times == 1 else 1)
+
+
 def test_a_veil_that_only_crashes_is_not_started_for_ever(
     desktop: Desktop, monkeypatch: pytest.MonkeyPatch
 ) -> None:

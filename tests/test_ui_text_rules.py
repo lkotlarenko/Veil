@@ -22,9 +22,11 @@ import pytest
 
 import tests.browser  # noqa: F401 - where there is no browser, this skips the whole file.
 import veil.addons.text
+import veil.web
 
 PLACE = Path(veil.addons.text.__file__).parent / "ui"
-FILES = {file.name for file in PLACE.glob("*.js")}
+KIT = Path(veil.web.__file__).parent / "static" / "kit"
+FILES = {**{file.name: file for file in PLACE.glob("*.js")}, "i18n.js": KIT / "i18n.js"}
 VALUES: list[Any] = [
     {"name": "Ann", "age": 31, "tags": ["a", "b: c", "- d"], "more": {"yes": True, "none": None, "x": 1.5}},
     [], {}, [[]], [{}], [[1, [2, [3]]], []], {"": ""}, {"a": [{"b": 1, "c": [1, 2]}, {"b": 2}]},
@@ -37,13 +39,13 @@ VALUES: list[Any] = [
 
 @pytest.fixture(scope="module")
 def rules(chromium: Any) -> Iterator[Any]:
-    """An empty page that can load the modules of Text. They need nothing else of Veil."""
+    """An empty page that can load the modules of Text. They only need the languages of Veil."""
     page = chromium.new_page()
 
     def serve(route: Any) -> None:
         name = route.request.url.rpartition("/")[2]
         if name in FILES:
-            route.fulfill(body=(PLACE / name).read_text("utf-8"), content_type="text/javascript")
+            route.fulfill(body=FILES[name].read_text("utf-8"), content_type="text/javascript")
         else:
             route.fulfill(body="<!DOCTYPE html><title>Rules</title>", content_type="text/html")
 
@@ -204,8 +206,9 @@ def test_results_and_tables_have_limits(call: Any) -> None:
 def test_no_step_and_no_task_makes_an_endless_text(call: Any) -> None:
     assert "2,000,000" in call("ops", "m.apply('x'.repeat(1_900_000), [{ do: 'base64' }])")
     ask = """new Promise(done => { const worker = new Worker('/text/worker.js', { type: 'module' });
-      worker.onmessage = ({ data }) => { worker.terminate(); done(data.problem || data.result.text.length); };
-      worker.postMessage({ id: 1, task: a[0], args: ['x'.repeat(a[1]), a[2]] }); })"""
+      worker.onmessage = ({ data }) => {
+        if (!data.id) { worker.postMessage({ id: 1, task: a[0], args: ['x'.repeat(a[1]), a[2]] }); return; } // It hears now.
+        worker.terminate(); done(data.problem || data.result.text.length); }; })"""
     assert "2,000,000" in call("random", ask, "convert", 1_900_000, "base64")
     assert call("random", ask, "convert", 900, "base64") == 1200
 

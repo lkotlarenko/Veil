@@ -601,20 +601,20 @@ def test_the_keys_of_the_calculator(open_page: OpenPage) -> None:
 
 def test_a_comma_as_the_decimal_sign(open_page: OpenPage, browser: Browser) -> None:
     page = open_page("#/math/calculator", locale="pt-BR")
-    field = page.get_by_role("textbox", name="Calculation")
+    field = page.get_by_role("textbox", name="Cálculo")
     field.fill("max(1,5; 2,25)*2")
     page.keyboard.press("Enter")
     expect(page.locator(".mt-history")).to_contain_text("max(1,5; 2,25)*2")
     expect(page.locator(".mt-history")).to_contain_text("4,5")
     assert browser.get(f"{API}/state").json["history"][0]["text"] == "max(1.5; 2.25)*2"
     go(page, "customize")
-    pick(page, "Decimal sign", "Point (1.5)")
+    pick(page, "Separador decimal", "Ponto (1.5)")
     go(page, "calculator")
     page.get_by_role("button", name="max(1.5; 2.25)*2").click()
     expect(field).to_have_value("max(1.5; 2.25)*2")
     expect(page.locator(".mt-screen .mt-result")).to_have_text("= 4.5")
     go(page, "bill")
-    expect(page.get_by_role("textbox", name="Bill")).to_have_value("84.50")
+    expect(page.get_by_role("textbox", name="Conta")).to_have_value("84.50")
 
 
 def test_units_with_one_click_to_go_on(page: Any) -> None:

@@ -189,6 +189,7 @@ def test_from_pages_to_a_searchable_pdf(
     open_page: OpenPage, browser: Browser, filled: Application, tmp_path: Path, options: Any
 ) -> None:
     use_tools(filled)
+    filled.own.person.set("language", "en")  # Veil speaks English here, the browser Portuguese.
     made = document(browser, PORTUGUESE, WORDS, ENGLISH)
     page = open_page(f"#/scan/document/{made}", locale="pt-BR", **options)
     other = open_page(f"#/scan/document/{made}")
@@ -295,7 +296,8 @@ def test_with_a_gamepad(open_page: OpenPage, browser: Browser, filled: Applicati
     expect(page.get_by_role("dialog")).to_have_count(0)
 
 
-def test_the_program_is_offered_first(open_page: OpenPage, browser: Browser) -> None:
+def test_the_program_is_offered_first(open_page: OpenPage, browser: Browser, filled: Application) -> None:
+    filled.own.person.set("language", "en")
     page = open_page(f"#/scan/document/{document(browser, ENGLISH)}", locale="pt-BR", **SMALL)
     page.get_by_role("button", name="Recognise text").click()
     dialog = page.get_by_role("dialog", name="Recognise text")

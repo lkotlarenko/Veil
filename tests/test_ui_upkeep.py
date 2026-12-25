@@ -159,10 +159,10 @@ def test_a_backup_can_be_saved_right_before_everything_goes(
     dialog = page.get_by_role("dialog", name="Uninstall Veil")
     dialog.get_by_role("button", name="Remove everything").click()
     sure = page.get_by_role("dialog", name="Remove Veil and everything in it?")
-    expect(sure).to_contain_text("You have not made a backup now")
+    expect(sure).to_contain_text("You have not made a backup yet")
     sure.get_by_role("button", name="Cancel").click()
     dialog.get_by_role("button", name="Make a backup first").click()
-    dialog.get_by_label("Kind of backup").select_option("open")
+    dialog.get_by_role("group", name="Kind of backup").get_by_role("button", name="Not encrypted").click()
     assert page.evaluate(CHECK_DESIGN) == []
     dialog.get_by_role("button", name="Make a backup", exact=True).click()
     with page.expect_download() as download:

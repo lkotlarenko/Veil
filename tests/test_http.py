@@ -46,7 +46,11 @@ def test_first_setup_needs_the_code_from_the_terminal(veil: Application, server:
     veil.setup_code._announce = codes.append
     assert server.get("/api/session").json["setup_required"] is True
     assert server.post("/api/setup", {"code": "WRONG", "password": PASSWORD}).status == 401
-    assert server.post("/api/setup", {"code": codes[0], "password": "short"}).status == 400
+    # What is refused never uses up the code, and an easy password is refused like a short one.
+    for wrong in ({"password": "short"}, {"password": "Password1!"}, {"name": "x" * 500}, {"colour": "none"}):
+        assert server.post("/api/setup", {"code": codes[0], "password": PASSWORD, **wrong}).status == 400, (
+            wrong
+        )
     reply = server.post("/api/setup", {"code": codes[0], "password": PASSWORD})
     assert reply.status == 200
     server.csrf = reply.json["csrf"]

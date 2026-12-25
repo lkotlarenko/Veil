@@ -115,6 +115,11 @@ def test_the_browser_says_what_it_would_like(words: None, wishes: str, found: st
     assert choose(wishes) == found
 
 
+def test_english_needs_no_words(caplog: pytest.LogCaptureFixture) -> None:
+    """The code has the English texts, so there is no file, and nothing is wrong about that."""
+    assert i18n.program_words("en") == {} and not caplog.records
+
+
 def test_a_damaged_catalog_leaves_the_rest() -> None:
     assert clean_catalog({"page": {"a": "b", "c": 3, "d": {"one": 1}, "e": {"other": "f"}}, "x": []}) == {"page": {"a": "b", "e": {"other": "f"}}}  # fmt: skip
     with pytest.raises(ValueError, match="object"):

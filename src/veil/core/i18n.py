@@ -235,8 +235,8 @@ def _program_words(language: str) -> Mapping[str, Words]:
 
 def program_words(language: str) -> Mapping[str, Words]:
     """All words that Veil and its addons say themselves. They are read when somebody needs this language for the first time."""
-    if language not in languages():
-        return {}
+    if language == ENGLISH or language not in languages():
+        return {}  # The code has the English texts.
     with _loading:
         return _program_words(language)
 

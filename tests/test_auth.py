@@ -232,6 +232,24 @@ def test_a_person_is_protected_against_guesses_from_many_addresses() -> None:
     assert limiter.begin("10.9.9.10", "anna") == 0, "waiting always works"
 
 
+def test_guesses_for_many_people_share_one_limit() -> None:
+    """Nobody gets more tries by asking for another person and from another address each time."""
+    limiter = LoginLimiter(Clock())
+    allowed = sum(limiter.begin(f"10.0.{n // 250}.{n % 250}", f"person {n}") == 0 for n in range(1000))
+    assert allowed == limiter.FREE_IN_TOTAL
+    assert 0 < limiter.begin("10.9.9.9", "anna") <= limiter.MAX_SHARED_DELAY
+
+
+def test_a_right_password_does_not_forget_the_guesses_of_others() -> None:
+    limiter = LoginLimiter(Clock())
+    for n in range(limiter.FREE_PER_PERSON):
+        assert limiter.begin(f"10.0.0.{n}", "anna") == 0
+    assert limiter.begin("127.0.0.1", "anna") == 0
+    limiter.succeed("127.0.0.1", "anna")
+    allowed = sum(limiter.begin(f"10.0.1.{n}", "anna") == 0 for n in range(50))
+    assert allowed <= 1, "logging in does not open the door for the guesses of somebody else"
+
+
 def test_knowing_one_password_does_not_open_the_way_to_others() -> None:
     limiter = LoginLimiter(Clock())
     limiter.succeed("192.168.1.10", "ben")

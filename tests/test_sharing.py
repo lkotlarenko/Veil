@@ -357,7 +357,9 @@ def test_files_of_the_gallery(anna: Person, ben: Person, tmp_path: Path) -> None
     saved = fetch(ben, shared, one, download="1")
     assert saved.status == 200 and saved.headers["Content-Type"] == "application/octet-stream"
     assert "attachment" in saved.headers["Content-Disposition"]
-    post(ben, "shared/keep", {"id": shared})  # The files can be used, but there is no whole to copy.
+    # The files can be used, but there is no whole to copy.
+    job = finish(ben.space.jobs, post(ben, "shared/keep", {"id": shared})["job"]["id"])
+    assert (job.state, job.error) == ("failed", "This cannot be copied as a whole.")
 
 
 def test_an_album_shows_what_is_in_it_now(anna: Person, ben: Person) -> None:

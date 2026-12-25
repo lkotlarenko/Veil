@@ -102,6 +102,7 @@ def test_every_tool_is_readable_with_more_contrast_and_other_colours(open_page: 
     if theme == "own":
         page.get_by_role("button", name="Make your own theme").click()
         page.get_by_label("Name", exact=True).fill("Plum")
+        page.locator("summary", has_text="Fine-tune").click()
         page.locator("summary", has=page.locator("strong", has_text="Background")).click()
         page.get_by_label("Background as a number").fill("#3b1f4a")
         page.get_by_label("Background as a number").press("Tab")

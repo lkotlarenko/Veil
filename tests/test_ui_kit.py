@@ -274,7 +274,7 @@ def test_the_example_shows_all_of_it(open_page: OpenPage, example: str, veil: Ap
     chooser.value.set_files([str(tmp_path / "tale.txt")])
     page.get_by_role("button", name="Hand to Word count").click()
     frame.get_by_role("button", name="Count words").click()
-    expect(frame.get_by_text("3 words in 1 file.")).to_be_visible()
+    expect(frame.get_by_text("3 words · 1 file", exact=True)).to_be_visible()
     expect(frame_of(other).get_by_role("list", name="Counted texts")).to_contain_text("tale.txt")
     expect(frame_of(other).get_by_role("list", name="Reports")).to_contain_text("words.csv")
     expect(page.locator(".rail").get_by_role("link", name="Word count")).to_contain_text("New")

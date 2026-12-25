@@ -280,6 +280,14 @@ def test_a_bug_report_holds_nothing_private(veil: Application, browser: Browser,
     assert link.startswith("https://github.com/lkotlarenko/Veil/issues/new?template=bug.yml") and len(link) < 500  # fmt: skip
 
 
+def test_a_report_only_counts_the_addons_by_others(veil: Application, browser: Browser, web: FakeWeb) -> None:
+    allow(veil)
+    Repository(web).offer(manifest())
+    install(veil)
+    text = browser.post("/api/diagnostics/report", {}).json["report"]
+    assert "x-hello" not in text and "by others: 1" in text
+
+
 def test_only_the_owner_sees_what_went_wrong(veil: Application, browser: Browser) -> None:
     anna = invite(veil, browser, "Anna")
     for method, path in (

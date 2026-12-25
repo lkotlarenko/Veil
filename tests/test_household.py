@@ -45,6 +45,14 @@ def test_alone_nothing_is_different(veil: Application, browser: Browser) -> None
     assert len(veil.household.open_spaces) == 1
 
 
+def test_nobody_looks_like_somebody_else(browser: Browser, anna: Person) -> None:
+    for name in ("Anna", " anna ", "ANNA"):
+        reply = browser.post("/api/users/create", {"name": name, "colour": "pink"})
+        assert reply.status == 400 and "already" in reply.json["error"], name
+        assert browser.post("/api/me", {"name": name, "colour": "blue"}).status == 400
+    assert anna.browser.post("/api/me", {"name": "anna", "colour": "pink"}).status == 200, "the own name"
+
+
 def test_a_member_chooses_an_own_password(veil: Application, browser: Browser) -> None:
     made = browser.post("/api/users/create", {"name": " Anna  Maria ", "colour": "pink"}).json
     code, profile = made["invitation"]["code"], made["invitation"]["profile"]

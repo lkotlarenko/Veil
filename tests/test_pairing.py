@@ -146,6 +146,10 @@ def test_a_reset_needs_the_code_that_opens_on_this_computer(veil: Application, b
     opened: list[str] = []
     veil._open_browser = opened.append
     veil.setup_code._announce = veil._show_setup_page
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("veil.web.account.is_loopback", lambda address: False)
+        assert stranger.post("/api/password/reset/link").status == 403, "another device in the network"
+        assert not opened
     reply = stranger.post("/api/password/reset/link")
     assert reply.status == 200
     code = opened[0].partition("#reset=")[2]
