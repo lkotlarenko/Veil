@@ -392,8 +392,9 @@ def test_the_search_only_wakes_addons_that_have_something_to_find(
     fresh: tuple[Application, Browser],
 ) -> None:
     app, browser = fresh
+    browser.login()
     before = awake(app)  # Those with times of their own look at them once.
-    assert browser.get("/api/search?q=anything").status == 200
+    assert browser.get("/api/search?text=anything").status == 200
     assert awake(app) - before == {addon.id for addon in ADDONS if addon.can_search} - before
 
 

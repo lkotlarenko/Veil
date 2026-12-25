@@ -11,6 +11,7 @@ import { math } from './math.js';
 import { findMedicines, meds } from './meds.js';
 import { keepNotes, notes } from './notes.js';
 import { scan } from './scan.js';
+import { count, counts, forget, habits, opened, room, use } from './statistics.js';
 import { keep, notHere } from './store.js';
 import { text } from './text.js';
 
@@ -113,14 +114,19 @@ const PROGRAMS = [elsewhere('ffmpeg', 'FFmpeg', 'Reads and writes sound and vide
 const SHELL = {
   session: () => ({ authenticated: true, csrf: '', profile: OWNER }),
   handover: () => ({ items: {} }),
-  addons: async () => ({ ...await described(), ...await barNow(), ...await homeNow(), person: OWNER, household: false }),
+  addons: async () => ({ ...await described(), ...await barNow(), ...await homeNow(), person: OWNER, household: false, counts: counts() }),
   home: data => { home.write({ ...home.read(), ...data }); return homeNow(); },
   'home/reset': () => { home.write({}); return homeNow(); },
   'home/glances': glances,
   navigation: data => { bar.write({ ...bar.read(), ...data, ...(data.mode === 'fixed' && { used: {} }) }); return barNow(); },
-  'navigation/opened': ({ addon }) => { const now = bar.read(); bar.write({ ...now, used: { ...now.used, [addon]: (now.used[addon] || 0) + 1 } }); return barNow(); },
+  'navigation/opened': ({ addon }) => { opened(addon); const now = bar.read(); bar.write({ ...now, used: { ...now.used, [addon]: (now.used[addon] || 0) + 1 } }); return barNow(); },
   'navigation/forget': () => { bar.write({ ...bar.read(), used: {} }); return barNow(); },
   search: (_, query) => search(query.get('text') || ''),
+  statistics: async (_, query) => use((await described()).addons, Number(query.get('days'))),
+  'statistics/room': async () => room((await described()).addons),
+  'statistics/habits': async () => habits((await described()).addons),
+  'statistics/forget': forget,
+  'statistics/choice': data => count(data.counts),
   network: () => ({ enabled: false }),
   programs: () => ({ programs: PROGRAMS }),
   update: () => ({ notice: {} }),

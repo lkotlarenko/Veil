@@ -70,6 +70,8 @@ SHOTS = (
     ("cards", "Cards come back right before you forget them"),
     ("own-home", "The homepage looks the way you like it"),
     ("studio", "Veil helps you to build a tool of your own"),
+    ("statistics", "Statistics show how you use Veil, only to you"),
+    ("health", "The owner sees how the computer is doing"),
 )
 
 
@@ -142,7 +144,8 @@ def download_page(release: tuple[str, dict[str, int]] | None) -> str:
             f'<li><a href="{address}" data-system="{system}" data-name="{name}"><strong>{text}</strong><span class="soft small">{size}</span></a></li>'
         )
     tools = [
-        f"<li><h3>{html.escape(addon.name)}</h3><p class=\"soft\">{html.escape(addon.description)}</p></li>"
+        f'<li><h3>{html.escape(addon.name)}</h3><p class="soft">{html.escape(addon.description)}</p>'
+        + (f'<p><a href="../#/{addon.id}">Try it here</a></p></li>' if addon.id in LIVE else '<p class="place">Desktop app</p></li>')
         for addon in ADDONS
     ]  # fmt: skip
     shots = [

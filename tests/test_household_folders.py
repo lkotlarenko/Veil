@@ -209,7 +209,7 @@ def test_two_people_in_one_folder(
 def test_nothing_is_put_next_to_a_file_that_somebody_may_only_look_at(
     anna: Person, looks: Path, works: Path
 ) -> None:
-    inputs = anna.space.addons.inputs
+    inputs, before = anna.space.addons.inputs, tree(looks)
     items = anna.browser.get("/api/files?source=gallery&limit=60").json["items"]
     results = []
     for item in items:
@@ -219,6 +219,6 @@ def test_nothing_is_put_next_to_a_file_that_somebody_may_only_look_at(
         except Problem as exc:
             assert path.is_relative_to(looks), exc
     assert results and all(allowed for allowed, _name in results)
-    assert not list(looks.rglob("*.srt")) and list(works.rglob("*.srt"))
+    assert tree(looks) == before and (works / "works.srt").read_bytes() == b"text"
     with pytest.raises(Problem):
         inputs.add_beside(items[0]["ref"], ".sh", b"text")

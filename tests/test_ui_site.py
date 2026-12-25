@@ -298,7 +298,7 @@ def test_an_unknown_address_has_a_way_back(visit: Open) -> None:
     expect(page.locator(".addon-card").first).to_be_visible()
 
 
-@pytest.mark.parametrize("place", ["", "#/cards", "#/math", "#/kana", "#/settings/security", "#/settings/navigation", "#/settings/gamepad", "#/settings/studio", "#/settings/studio/look", "download/"])  # fmt: skip
+@pytest.mark.parametrize("place", ["", "#/cards", "#/math", "#/kana", "#/settings/security", "#/settings/navigation", "#/settings/gamepad", "#/settings/studio", "#/settings/studio/look", "#/settings/statistics", "download/"])  # fmt: skip
 @pytest.mark.parametrize("theme", ["light", "dark"])
 @pytest.mark.parametrize("width", [320, 390, 1024, 1366, 1920])
 def test_every_page_fits_and_can_be_read(visit: Open, place: str, theme: str, width: int) -> None:
@@ -385,7 +385,7 @@ def test_the_homepage_of_the_demo_is_arranged_too(visit: Open) -> None:
 
 def test_the_drawing_of_an_addon_is_in_the_demo(visit: Open) -> None:
     page = visit("download/")
-    expect(page.locator(".flow")).to_have_count(5)
+    expect(page.locator(".flow")).to_have_count(8)
     page.get_by_role("link", name="See how addons plug into Veil").click()
     page.get_by_role("button", name=re.compile("^Your program")).click()
     expect(page.get_by_role("status", name="About this part")).to_contain_text(
@@ -421,3 +421,41 @@ def test_the_demo_can_be_searched(visit: Open) -> None:
         else:
             assert page.evaluate(CHECK_DESIGN) == []
             page.keyboard.press("Escape")
+
+
+def test_the_statistics_work_in_the_demo(visit: Open) -> None:
+    page = visit("#/math")
+    expect(page.get_by_role("heading", name="Math", exact=True)).to_be_visible()
+    page.evaluate("location.hash = '#/settings/statistics'")
+    expect(page.locator(".bars a", has_text="Kana")).to_be_visible()
+    expect(page.get_by_text("The first weeks of this demo are examples.")).to_be_visible()
+    expect(page.get_by_role("group", name="Taken doses of each month")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    page.get_by_role("button", name="Reset my usage statistics").click()
+    page.get_by_role("dialog").get_by_role("button", name="Reset").click()
+    expect(page.get_by_text("There is nothing to show yet.")).to_be_visible()
+
+
+def test_the_own_veil_is_only_remembered_here_and_never_leads_away(visit: Open, site: str) -> None:
+    page = visit("download/")
+    # Only the address counts here, so nothing is really opened.
+    page.route(lambda address: not address.startswith(site), lambda route: route.abort())
+    field, go = page.get_by_label("Address of your Veil"), page.get_by_role("button", name="Open my Veil")
+    for wrong in ("example.com", "https://192.168.1.5.example.com", "javascript:alert(1)", "8.8.8.8", "http://me:pass@localhost", "http://localhost@example.com", "ftp://localhost", "http://"):  # fmt: skip
+        field.fill(wrong)
+        go.click()
+        expect(page.get_by_text("This is not an address in your home network.")).to_be_visible()
+        assert page.url.startswith(f"{site}download/"), wrong
+        assert page.evaluate("localStorage.getItem('veil.own-address')") is None
+    for right, address in (
+        ("192.168.1.5:8765/#/gallery", "http://192.168.1.5:8765/"),
+        ("https://my-computer.local:8765", "https://my-computer.local:8765/"),
+        ("[fd00::1]:8765", "http://[fd00::1]:8765/"),
+    ):
+        field.fill(right)
+        with page.expect_request(address):
+            go.click()
+        page.goto(f"{site}download/")
+        expect(field).to_have_value(address)
+    page.get_by_role("button", name="Forget it").click()
+    assert page.evaluate("localStorage.getItem('veil.own-address')") is None

@@ -11,7 +11,7 @@ import { choiceField, switchField } from '../kit/form.js';
 import { attempt, section } from './settings-parts.js';
 
 /** @typedef {{ id: string, name: string, icon: string, times: number }} Tool */
-/** @typedef {{ counts: boolean, days: number, step: 'day' | 'week', points: { name: string, value: number }[], opened: Tool[], done: Tool[] }} Use */
+/** @typedef {{ counts: boolean, days: number, step: 'day' | 'week', points: { name: string, value: number }[], opened: Tool[], done: Tool[], note?: string }} Use ``note`` is only there in the demo. */
 /** @typedef {{ id: string, name: string, icon: string, numbers: { label: string, value: string }[], columns: { title: string, unit: string, most: number | null, points: { name: string, value: number | null }[] } | null, parts: { label: string, part: number, value: string }[] }} Habit */
 /** @typedef {{ items: { id: string, name: string, icon: string, text: string, size: number }[], media: { id: string, name: string, icon: string, files: number, size: number }[], complete: boolean }} Room */
 
@@ -52,7 +52,7 @@ export function statisticsPart() {
       facts([['Tools opened', some(times, 'time', 'times')], ['Different tools', found.opened.length.toLocaleString()], ['Finished tasks', done.toLocaleString()]]),
       columnChart({ label: found.step === 'week' ? 'Tools opened in each week' : 'Tools opened on each day', names: [found.step === 'week' ? 'Week from' : 'Day', 'Tools opened'], scale: value => value.toLocaleString(),
         marks: found.points.map(point => ({ name: dateText(point.name), value: point.value, text: some(point.value, 'time', 'times') })) }),
-      ...(found.opened.length ? toolBars('Most used', found.opened, 'time', 'times') : []), ...(found.done.length ? toolBars('Finished tasks', found.done, 'task', 'tasks') : [])]);
+      ...(found.opened.length ? toolBars('Most used', found.opened, 'time', 'times') : []), ...(found.done.length ? toolBars('Finished tasks', found.done, 'task', 'tasks') : []), found.note && h('p', { class: 'soft small' }, found.note)]);
     fill(choice, switchField({ label: 'Count how often I open my tools', help: 'Veil only keeps a number for each tool and day, on this computer. Nobody else in the household sees it. Switching this off also deletes the numbers.', checked: found.counts,
       onChange: counts => { void attempt(async () => { await api('/api/statistics/choice', { counts }); await loadUse(); }); } }).element,
     h('div', {}, button({ label: 'Reset my usage statistics', icon: 'rotate-ccw', onClick: () => { void attempt(reset); } })));
@@ -72,6 +72,7 @@ export function statisticsPart() {
   const drawRoom = found => {
     const all = found.items.reduce((sum, item) => sum + item.size, 0);
     const most = Math.max(1, ...found.items.map(item => item.size));
+    if (!all && !found.media.length) { fill(room, h('p', { class: 'soft' }, 'There is nothing yet.')); return; }
     fill(room, h('p', {}, 'Your things in Veil need ', h('strong', {}, `${found.complete ? '' : 'more than '}${sizeText(all)}`), '.'),
       barList({ label: 'Room of your things', rows: found.items.map(item => ({ name: item.name, text: sizeText(item.size), part: item.size / most, note: item.text, sign: icon(item.icon) })) }),
       found.media.length > 0 && [h('h3', {}, 'In your own folders'), h('p', { class: 'soft small' }, 'These files are yours. Veil only shows them, so they do not count above.'),

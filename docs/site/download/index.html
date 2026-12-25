@@ -86,6 +86,27 @@ $shots
 <li><strong>A folder of its own</strong><span class="soft small">Veil touches nothing else in your cloud</span></li>
 <li><strong>Restore</strong><span class="soft small">Checked first, and you can go back for 14 days</span></li>
 </ol></figure>
+<figure class="card"><figcaption><h3>One Veil for the whole household</h3><p class="soft">Everybody has a space of their own. Not even the owner can look into it.</p></figcaption>
+<ol class="flow">
+<li><strong>A person</strong><span class="soft small">With a password of their own</span></li>
+<li class="gate"><strong>Check</strong><span class="soft small">Whose session is this? It opens one space and no other</span></li>
+<li><strong>The own space</strong><span class="soft small">Own database, files, themes and backups</span></li>
+<li><strong>Shared folders</strong><span class="soft small">Only those that the owner opened, to look or to change</span></li>
+</ol></figure>
+<figure class="card"><figcaption><h3>Tools wake up when you need them</h3><p class="soft">A new start loads nothing that nobody asked for.</p></figcaption>
+<ol class="flow">
+<li><strong>Cold</strong><span class="soft small">The tool only has a name and an icon</span></li>
+<li class="gate"><strong>Warm</strong><span class="soft small">You open it, and it is there</span></li>
+<li><strong>Hibernated</strong><span class="soft small">Not used for a while, so it gives its memory back</span></li>
+<li><strong>Warm again</strong><span class="soft small">With everything where you left it</span></li>
+</ol></figure>
+<figure class="card"><figcaption><h3>Games come first</h3><p class="soft">Veil steps back while your computer is busy.</p></figcaption>
+<ol class="flow">
+<li><strong>Some work</strong><span class="soft small">A preview, a backup, a smaller video</span></li>
+<li class="gate"><strong>Check</strong><span class="soft small">One look: is there a game, a recording or little memory left?</span></li>
+<li><strong>Time enough</strong><span class="soft small">It starts at once, with low priority</span></li>
+<li><strong>Busy</strong><span class="soft small">What nobody waits for comes later, the rest one by one</span></li>
+</ol></figure>
 </div>
 <p><a href="../#/settings/studio">See how addons plug into Veil</a>, or read the details in <a href="$repository/blob/main/ARCHITECTURE.md">the architecture</a> and <a href="$repository/blob/main/SECURITY.md">the security of Veil</a>.</p>
 </section>
@@ -101,9 +122,17 @@ $downloads
 <section aria-labelledby="start"><h2 id="start">Start in three steps</h2>
 <ol class="steps">
 <li class="card"><h3>Open the file</h3><p>Windows: follow the steps. Mac: drag Veil into Applications. Linux: open the .deb file, or allow the AppImage to run and open it.</p></li>
-<li class="card"><h3>Choose a password</h3><p>Veil opens in your browser. The password protects your tools from others in your network.</p></li>
+<li class="card"><h3>Choose a password</h3><p>Veil opens in your browser. The password protects your tools from others in your network. Other people at home get a space of their own.</p></li>
 <li class="card"><h3>Connect your phone</h3><p>Press <strong>Connect a phone</strong> on the homepage and scan the code. The first time, the browser of the phone shows a warning. Veil explains the few steps that remove it.</p></li>
 </ol></section>
+
+<section aria-labelledby="mine" id="own" hidden><h2 id="mine">Open your own Veil</h2>
+<p>Veil runs already? Write down its address once, and this page brings you there. It stays in this browser and is sent nowhere.</p>
+<form class="mine" novalidate><label class="field"><span class="label">Address of your Veil</span><input id="address" class="input" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="http://localhost:8765" aria-describedby="said"></label>
+<button type="submit" class="button primary">Open my Veil</button><button type="button" class="button quiet" id="forget" hidden>Forget it</button></form>
+<p class="small" id="said" role="status"></p>
+<p class="soft small">On the computer with Veil it is usually http://localhost:8765. On a phone, use the address that Veil shows under <strong>Connect a phone</strong>.</p>
+</section>
 
 <section aria-labelledby="check"><h2 id="check">Check a download</h2>
 <p>This is optional and for people who want to be sure. Each release has a list of checksums, and GitHub signs where every file was built.</p>
