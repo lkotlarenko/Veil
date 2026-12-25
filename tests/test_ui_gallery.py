@@ -324,3 +324,19 @@ def test_an_album_is_made_with_a_gamepad(open_page: OpenPage, media: Path) -> No
     pad.press("B", "B")
     expect(page.get_by_role("dialog")).to_have_count(0)
     expect(page.get_by_role("button", name=re.compile(r"trip .*, 5 stars"))).to_be_visible()
+
+
+def test_a_picture_can_be_saved_before_its_details_are_there(
+    filled: Application, open_page: OpenPage
+) -> None:
+    page = open_page("#/")
+    held: list[Any] = []
+    page.route("**/api/addons/gallery/items?*", held.append)
+    page.evaluate("location.hash = '#/gallery'")
+    page.locator(".tile").first.click()
+    expect(page.locator("dialog.viewer")).to_be_visible()
+    page.keyboard.press("s")
+    for route in held:
+        route.continue_()
+    expect(page.get_by_role("button", name="Remove from saved")).to_be_visible()
+    expect(page.get_by_text("Saved.", exact=True)).to_be_visible()

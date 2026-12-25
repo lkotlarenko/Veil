@@ -261,7 +261,8 @@ export async function openViewer(list, start) {
   const save = async () => {
     const mine = index;
     if (!list.save) return;
-    try { await list.save(mine); } catch (error) { toast(explain(error), { problem: true }); return; }
+    // Somebody may be quicker than the list. Then this waits, too.
+    try { await list.ready?.(mine); await list.save(mine); } catch (error) { toast(explain(error), { problem: true }); return; }
     const { saved } = list.item(mine);
     if (mine === index) showSaved(!!saved);
     toast(saved ? t('Saved.') : t('Removed from saved.'));

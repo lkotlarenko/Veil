@@ -63,6 +63,8 @@ class Installed:
             environment.pop(name, None)
         # Some servers say in their settings that they have no desktop. This one has the usual folder.
         environment["XDG_CONFIG_HOME"] = str(self._base / "config")
+        if sys.platform == "linux":
+            (Path.home() / "Desktop").mkdir(exist_ok=True)  # Veil looks for it when it starts.
         options = ["--headless", "--port", str(PORT), "--data-dir", str(self.folders.data)]
         # Not the output of this program, or whoever reads that waits until Veil ends too.
         with (self._base / "output.txt").open("ab") as output:
@@ -232,8 +234,6 @@ def main(launcher: Path, update: Path, uninstall: bool) -> None:
             assert len(installed.browser.get("/api/addons").json["addons"]) >= 6
 
             step("An icon on the desktop")
-            if sys.platform == "linux":
-                (Path.home() / "Desktop").mkdir(exist_ok=True)
             # The installer for Windows may have put one there.
             for wanted in (False, True):
                 made = installed.browser.post("/api/desktop-icon", {"enabled": wanted})
