@@ -58,6 +58,7 @@ class Community:
         self._outbound = outbound
         # Everybody whose addons run now. The first one is the owner.
         self._people = [owner]
+        self.careful = False  # In safe mode, no addon by others starts.
         owner.on_crash = lambda addon_id: self.block(addon_id, CRASHING)
         self._folder = folder
         self.taken = [text for addon in own for text in (addon.id, addon.name)]
@@ -105,7 +106,7 @@ class Community:
     def _load_for(self, guests: Guests) -> None:
         for item in self._installed():
             guests.claim(item)
-            if not item.trouble and self.allowed:
+            if not item.trouble and self.allowed and not self.careful:
                 self._start(item, guests)
 
     def _start(self, item: Installed, guests: Guests) -> None:

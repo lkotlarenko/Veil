@@ -21,7 +21,7 @@ export const SECTIONS = [
     { title: t('Updates'), owner: true, options: [t('Check for updates'), t('Look for updates once a day')], words: t('version upgrade new') },
     { title: t('About'), words: t('version licence license source code') }] },
   { id: 'navigation', name: t('Navigation & Home'), icon: 'house', text: t('Homepage, summaries and the bar'), cards: [
-    { title: t('Homepage'), options: [t('Greeting'), t('Tools'), t('In groups'), t('Background'), t('When Veil opens, begin with'), t('Order of the tools')], words: t('home layout cards list favourite start page') },
+    { title: t('Homepage'), options: [t('Greeting'), t('Tools'), t('In groups'), t('Background'), t('When Veil opens, begin with'), t('Get my favourite tools ready'), t('Order of the tools')], words: t('home layout cards list favourite start page preload fast') },
     { title: t('At a glance'), words: t('summary summaries widgets') },
     { title: t('Navigation bar'), options: [t('Order'), t('Navigation at the side')], words: t('menu sidebar rail tabs pin hide') },
     { title: t('Start over'), options: [t('Reset the homepage')], words: t('default defaults') }] },
@@ -58,10 +58,11 @@ export const SECTIONS = [
     { title: t('Devices'), options: [t('Allow devices on my Wi-Fi'), t('Connect a phone'), t('Remove the browser warning'), t('Log out all devices')], hidden: [t('Allow devices on my Wi-Fi')], words: t('network lan pair qr code tablet sessions https wifi wi-fi') },
     { title: t('Password and certificate'), options: [t('Change password'), t('Own certificate'), t('Log out')], hidden: [t('Own certificate')], words: t('login tls https key') },
     { title: t('Security activity'), options: [t('Clear this list')], words: t('activity log failed wrong password attempts history who security') }] },
-  { id: 'advanced', name: t('Advanced'), icon: 'sliders-horizontal', owner: true, text: t('Memory, address, helper programs and removing Veil'), cards: [
+  { id: 'advanced', name: t('Advanced'), icon: 'sliders-horizontal', owner: true, text: t('Memory, address, helper programs, bug reports and removing Veil'), cards: [
     { title: t('Memory and speed'), options: [t('Put unused tools to rest'), t('Step back while this computer is busy'), t('Programs that need the whole computer'), t('Server health')], words: t('ram cpu hibernate performance game recording fast slow monitor uptime') },
     { title: t('Address of Veil'), options: [t('Port')], words: t('number network') },
     { title: t('Helper programs'), words: t('ffmpeg yt-dlp deno tesseract languages text recognition ocr set up download tools') },
+    { title: t('Diagnostics and bug reports'), options: [t('Create a bug report'), t('Start in safe mode')], words: t('crash error log problem broken help repair support') },
     { title: t('Your own tool'), options: [t('Build an addon')], words: t('studio developer sdk javascript make') },
     { title: t('Remove Veil'), words: t('uninstall delete') }] },
 ];
@@ -71,7 +72,7 @@ export const sectionsFor = ({ person }) => (person.owner ? SECTIONS : SECTIONS.f
   cards: section.cards.filter(card => !card.owner).map(card => ({ ...card, options: card.options?.filter(option => !card.hidden?.includes(option)) })) })));
 
 /** Addresses of earlier versions, and places that something links to, such as the icon next to the clock. @type {Record<string, string>} */
-export const MOVED = { program: 'general', appearance: 'general', home: 'navigation', bar: 'navigation/navigation-bar', updates: 'general/updates' };
+export const MOVED = { program: 'general', appearance: 'general', home: 'navigation', bar: 'navigation/navigation-bar', updates: 'general/updates', diagnostics: 'advanced/diagnostics-and-bug-reports' };
 
 /** The part of an address for a title. @param {string} title */
 export const slug = title => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

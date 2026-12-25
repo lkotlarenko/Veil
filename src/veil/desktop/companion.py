@@ -12,13 +12,13 @@ import logging
 import os
 import sys
 import threading
-import time
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from veil import __version__
+from veil.core.diagnostics.crash import GIVE_UP_AFTER, CrashBook
 from veil.core.i18n import t
 from veil.core.process import ProcessError, RunningProcess
 from veil.core.start_options import StartOptions
@@ -29,7 +29,7 @@ from veil.desktop.instance import Instance
 from veil.desktop.menu import Make, Tray, view
 
 RESTART = 75  # Veil ends with this code if the launcher should start the newest version.
-STEADY = 60.0  # A Veil that ran this long and then crashed is started again.
+LONGEST_WAIT = 30.0  # After several crashes in a row, Veil gets this many seconds to recover.
 PATIENCE = 10.0
 
 log = logging.getLogger("veil.companion")
@@ -40,11 +40,13 @@ class Companion:
 
     def __init__(
         self, command: Sequence[str], data: Path, make: Make, *, open_at_start: bool = False,
-        tell: Callable[[str, str], None] = dialogs.tell,
+        tell: Callable[[str, str], None] = dialogs.tell, book: CrashBook | None = None,
     ) -> None:  # fmt: skip
         self._command = list(command)
         self._instance = Instance(data)
         self._tell = tell
+        self._book = book
+        self._called = threading.Event()  # Ends the wait before another try.
         self._lock = threading.RLock()
         self._veil: RunningProcess | None = None
         self._state: dict[str, Any] | None = None
@@ -81,16 +83,18 @@ class Companion:
             if self._veil is not None:
                 return
             self._stopping = self._again = False
+            self._called.set()
+            self._called = threading.Event()
             try:
                 self._veil = RunningProcess(self._command, None, dict(os.environ), talk=True)
             except ProcessError as exc:
                 log.warning("Veil could not be started: %s", exc)
                 self._leave(1)
                 return
-            threading.Thread(target=self._watch, args=(self._veil, time.monotonic()), daemon=True).start()
+            threading.Thread(target=self._watch, args=(self._veil,), daemon=True).start()
         self._draw()
 
-    def _watch(self, veil: RunningProcess, started: float) -> None:
+    def _watch(self, veil: RunningProcess) -> None:
         """Follow one run of Veil to its end."""
         problem, answered = "", False
         while (message := read_line(veil.messages)) is not None:
@@ -112,19 +116,37 @@ class Companion:
         log.info("Veil ended with %s.", code)
         if code == RESTART:
             self._leave(RESTART)
-        elif again or (code != 0 and not stopping and answered and time.monotonic() - started > STEADY):
+        elif again:
             self._start()
         elif stopping:
             self._draw()
         elif code == 0:
             self._leave(0)  # It was ended in the browser.
+        elif not problem and not self._tried and self._recover(code):
+            pass
         elif not answered:
             # It never worked. If the launcher is trying a new version, it has to know.
             if not self._tried:
-                self._tell("Veil could not start", problem or t("Restart the computer and try again."))
+                self._tell(t("Veil could not start"), problem or t("Restart the computer and try again."))
             self._leave(1)
         else:
             self._draw()
+
+    def _recover(self, code: int | None) -> bool:
+        """Start Veil again after a crash, each time a little later. Return whether that is still worth a try."""
+        if self._book is None or self._book.conclude(code) is None:
+            return False  # It never began, so there is nothing to go on from.
+        times = self._book.in_a_row()
+        if times >= GIVE_UP_AFTER:
+            self._draw()
+            self._tell(t("Veil has stopped"), t("It stopped several times in a row, also in safe mode. Restart the computer, then open Veil again. If that does not help, install the newest version. Your data stays as it is."))  # fmt: skip
+            return True
+        with self._lock:
+            called = self._called
+        self._draw()
+        if times < 2 or not called.wait(min(2.0**times, LONGEST_WAIT)):
+            self._start()
+        return True
 
     def _ask(self, message: dict[str, Any]) -> None:
         with self._lock:
@@ -143,6 +165,7 @@ class Companion:
                 veil.stop()
 
     def _leave(self, code: int) -> None:
+        self._called.set()
         self.code = code
         self._tray.stop()
 

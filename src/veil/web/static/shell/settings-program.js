@@ -8,6 +8,7 @@ import { ask } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { switchField, textField } from '../kit/form.js';
 import { t } from '../kit/i18n.js';
+import { diagnosticsSection } from './diagnostics.js';
 import { moveTo } from './moving.js';
 import { computerSection } from './settings-computer.js';
 import { attempt, section } from './settings-parts.js';
@@ -93,6 +94,7 @@ export function advancedPart() {
       h('div', {}, button({ label: t('Uninstall Veil'), icon: 'trash', kind: 'danger', onClick: () => { void attempt(openUninstall); } }))] : h('p', { class: 'soft' }, whyNotRemoved(update)));
   });
   return { element: h('div', { class: 'settings-part' }, computerSection(), address(), section(t('Helper programs'), 'wrench', programs.element),
+    diagnosticsSection(),
     section(t('Your own tool'), 'hammer', h('p', { class: 'soft' }, t('Can you write some JavaScript? Then you can make an addon of your own. The studio shows how, and gives you the first files.')), h('div', {}, h('a', { class: 'button', href: '#/settings/studio' }, icon('hammer'), t('Build an addon')))),
     section(t('Remove Veil'), 'trash', removal)),
   open: place => { if (place === 'uninstall') void attempt(openUninstall); } };

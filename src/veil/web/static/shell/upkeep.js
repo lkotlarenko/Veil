@@ -31,10 +31,10 @@ async function answers() {
   try { return (await fetch('/api/health', { cache: 'no-store', signal: AbortSignal.timeout(2000) })).ok; } catch { return false; }
 }
 
-/** Restart Veil and come back to this page. @param {string} [path] of the request that lets Veil restart */
-export async function restart(path = '/api/restart') {
+/** Restart Veil and come back to this page. @param {string} [path] of the request that lets Veil restart @param {Record<string, unknown>} [data] */
+export async function restart(path = '/api/restart', data = {}) {
   // A member only gets the own things opened again, while Veil runs on for everybody.
-  if ((await api(path, {})).restarts === false) { location.reload(); return; }
+  if ((await api(path, data)).restarts === false) { location.reload(); return; }
   farewell('loader-circle', t('Veil is restarting'), t('This page comes back by itself. It usually takes a few seconds.'));
   let gone = false;
   for (let count = 0; count < PATIENCE; count += 1) {

@@ -9,6 +9,7 @@ What somebody else has does not exist in this space. What belongs to the compute
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from collections.abc import Callable, Sequence
@@ -55,12 +56,16 @@ from veil.security.secrets import KeyKeeper, SecretStore
 
 if TYPE_CHECKING:
     from veil.core.media.playback import Playback
+    from veil.core.stands import Stand
     from veil.core.subtitles import Subtitles
 
+
+log = logging.getLogger("veil")
 
 # What Veil knows about a person. ``heard`` is the language in which their page was open the last time.
 PERSON = (
     Setting("language", "choice", N("Language"), default=AUTOMATIC, choices=(AUTOMATIC, *languages())),
+    Setting("preload", "switch", N("Get my favourite tools ready"), default=False),
     Setting("heard", "choice", "", default=ENGLISH, choices=tuple(languages())),
 )
 
@@ -99,7 +104,7 @@ class Space:
     def __init__(
         self, profile: Profile | None, folders: Folders, addons: Sequence[type[Described]], *,
         keepers: Callable[[Path], list[KeyKeeper]], lanes: Lanes, rights: FolderRights, messages: HostNotes,
-        lifecycle: Lifecycle, restored: bool = False,
+        lifecycle: Lifecycle, restored: bool = False, careful: bool = False,
     ) -> None:  # fmt: skip
         """Open the data. ``profile`` is only missing for the owner until the database of the computer is open.
 
@@ -109,6 +114,7 @@ class Space:
         self.folders = folders.create()
         self.rights = rights
         self.lifecycle = lifecycle
+        self.careful = careful  # See ``CrashBook``.
         self.event_streams = 0
         self.closed = False
         self._guard = threading.Lock()  # For the three below. Nothing else is called while it is held.
@@ -230,12 +236,35 @@ class Space:
             return stand.name, stand.id
         return (t("Backups"), "settings/backup") if worker == backup.OWNER else ("Veil", "settings/program")
 
+    def get_ready(self) -> list[str]:
+        """Wake the tools that this person opens most, if they want that, while the page still loads. Return which ones they are."""
+        if self.careful or not self.person.get("preload"):
+            return []
+        favourites = self.statistics.favourites()
+        cold = [self.addons.stands[name] for name in favourites if self.addons.stands[name].present is None]
+        if cold and not self.jobs.governor.look().busy:
+            threading.Thread(target=self._wake, args=(cold,), daemon=True, name="ready").start()
+        return favourites
+
+    def _wake(self, stands: Sequence[Stand]) -> None:
+        for stand in stands:
+            try:
+                stand.wake()
+            except Exception as exc:  # Whoever opens it sees what is wrong.
+                log.warning("%s could not get ready: %s", stand.id, type(exc).__name__)
+                return
+
     def answers(self) -> bool:
         """Whether the data can be used. It is asked once after a restore."""
         return bool(self.database.read("PRAGMA quick_check(1)")[0][0] == "ok")
 
     def start(self) -> None:
         self.guests.clean_up()
+        if self.careful:
+            # Only what somebody asks for. Reminders still come, because medicine cannot wait for a repair.
+            self.jobs.start(wait=True)
+            self.notifications.start()
+            return
         self.jobs.start()
         self.backups.start()
         self.addons.look_ahead()

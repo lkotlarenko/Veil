@@ -38,6 +38,7 @@ from veil.core.backup.swap import TRYING, Swap
 from veil.core.binaries import Binaries
 from veil.core.community import library as community
 from veil.core.described import Described
+from veil.core.diagnostics.crash import CrashBook
 from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.governor import LIMITS, MAX_NAMES, Governor
@@ -237,14 +238,17 @@ class Application:
         background: BackgroundService | None = None,
         versions: Versions | None = None,
         keys: Mapping[str, TrustedKey] = TRUSTED_KEYS,
+        careful: bool = False,
     ) -> None:
         """Load everything. ``old`` is a folder that may hold files of version 0.10.0 or older.
 
         With ``open_browser``, first-time setup opens by itself. Without it,
         ``announce`` receives a code to type. ``versions`` is only there if an installer
-        installed Veil.
+        installed Veil. ``careful`` starts only what is needed, after a few crashes in a row.
         """
         self.folders = folders.create()
+        self.careful = careful
+        self.crashes = CrashBook(folders.logs)
         self.classes = tuple(addons)
         self.keepers: Callable[[Path], list[KeyKeeper]] = (
             secrets.system_keepers if keepers is None else lambda folder: keepers
@@ -311,6 +315,7 @@ class Application:
                 folders.addons,
                 addons,
             )
+            self.community.careful = careful
             self.community.load()
             self.notes = before.import_into(self)
         except BaseException:
@@ -330,7 +335,7 @@ class Application:
         """Open the space of the owner, in the folder where Veil always kept its data."""
         return Space(
             None, folders, self.classes, keepers=self.keepers, lanes=self.lanes, rights=FolderRights(),
-            messages=host_notes.for_this_system(), lifecycle=self.lifecycle,
+            messages=host_notes.for_this_system(), lifecycle=self.lifecycle, careful=self.careful,
         )  # fmt: skip
 
     @property
@@ -492,6 +497,11 @@ class Application:
             raise Problem("Veil can only restart by itself after an installation with an installer.")
         self.start_again()
 
+    def start_differently(self, *, careful: bool) -> None:
+        """Leave the safe mode, or go into it."""
+        self.crashes.next_start(safe=careful)
+        self.start_again()
+
     def start_again(self) -> None:
         """End Veil and start it again, with a new version or other data if there is any."""
         self.restarting = True
@@ -534,6 +544,10 @@ class Application:
         self.binaries.clean_up()
         self.updates.clean_up()
         self.community.clean_up()
+        if self.careful:
+            log.warning("Veil starts in safe mode")
+            self.own.start()
+            return
         self.updates.look_regularly(bool(self.settings.get("look_for_updates")))
         self.own.start()
         self.household.start()

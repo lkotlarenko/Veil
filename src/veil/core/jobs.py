@@ -285,6 +285,7 @@ class JobEngine:
         self._running: dict[str, Job] = {}
         self._threads: set[threading.Thread] = set()
         self._timer: threading.Timer | None = None
+        self._not_before = 0.0
         self._closed = False
         # Loads an addon that has unfinished work, so that it can register how that is done.
         self.wake: Callable[[str], None] = lambda addon: None
@@ -429,8 +430,10 @@ class JobEngine:
 
     # --- Start and end of Veil ---
 
-    def start(self) -> None:
-        """Continue after a restart or a crash."""
+    def start(self, *, wait: bool = False) -> None:
+        """Continue after a restart or a crash. With ``wait``, what is left from before waits for the next normal start."""
+        if wait:
+            self._not_before = self._clock()
         for row in self._database.read("SELECT DISTINCT addon FROM jobs WHERE state IN (?, ?)", *UNFINISHED):
             self.wake(row["addon"])
         with self._lock:
@@ -492,7 +495,7 @@ class JobEngine:
         with self._lock:
             if self._closed:
                 return
-            for job in self._jobs("state = ? ORDER BY created", QUEUED):
+            for job in self._jobs("state = ? AND created >= ? ORDER BY created", QUEUED, self._not_before):
                 if (job.addon, job.kind) not in self._handlers:
                     self._finish(job, FAILED, t("This feature is no longer part of Veil."))
                     continue

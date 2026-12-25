@@ -47,14 +47,14 @@ class Setup:
         self.free = 100 * DISK_RESERVE
         self.engines: list[tuple[JobEngine, Database]] = []
 
-    def start(self, run: Run, **options: Any) -> JobEngine:
+    def start(self, run: Run, *, wait: bool = False, **options: Any) -> JobEngine:
         database = Database(self.folder / "veil.db")
         database.migrate({"jobs": jobs.MIGRATIONS})
         engine = JobEngine(
             database, EventBus(), self.folder / "jobs", free_space=lambda path: self.free, clock=self.clock
         )
         engine.register("test", {"work": JobHandler(run=run, **options)})
-        engine.start()
+        engine.start(wait=wait)
         self.engines.append((engine, database))
         return engine
 
@@ -274,3 +274,20 @@ def test_idle_engines_have_no_threads(setup: Setup) -> None:
     assert engine._timer is None
     finish(engine, submit(engine, text="x").id)
     wait_for(lambda: not engine._threads)
+
+
+def test_in_safe_mode_only_new_tasks_run(setup: Setup) -> None:
+    """What is left from before may be what broke Veil. It is not lost, and goes on with the next normal start."""
+    engine = setup.start(wait_until_stopped, resume=True)
+    old = submit(engine, text="old")
+    wait_for(lambda: engine._running)
+    setup.close()
+    setup.engines.clear()
+    setup.clock.now += 60
+    engine = setup.start(write_file, resume=True, wait=True)
+    assert finish(engine, submit(engine, text="new").id).state == SUCCEEDED
+    left = engine.get(old.id)
+    assert left is not None and left.state == QUEUED
+    setup.close()
+    setup.engines.clear()
+    assert finish(setup.start(write_file, resume=True), old.id).state == SUCCEEDED

@@ -152,15 +152,16 @@ async function show() {
 
 async function showHome() {
   // How Veil is updated is for the owner.
-  const [network, update] = await Promise.all([api('/api/network'), list.person.owner ? api('/api/update') : null]);
+  const [network, update, trouble] = await Promise.all([api('/api/network'), list.person.owner ? api('/api/update') : null, list.person.owner && !list.demo ? api('/api/diagnostics') : null]);
   // A card about updates is rare.
   const notice = update?.notice?.kind ? await learn('shell').then(() => import('./upkeep.js')) : null;
+  const recovery = trouble && (trouble.safe || trouble.news) ? await learn('shell').then(() => import('./diagnostics.js')) : null;
   if (current) return;
   leave();
   const page = homePage({ list: () => list, use: useAddons, search }, network, () => { void showHome(); });
   home = page;
   leave = () => { page.stop(); home = null; };
-  fill(main, notice && notice.updateNotice(update), page.element);
+  fill(main, recovery && recovery.recoveryNotice(trouble), notice && notice.updateNotice(update), page.element);
 }
 
 /** @param {string} id */
@@ -252,6 +253,17 @@ async function showAddon(addon, path, mine) {
   if (link) entry.page.receiveLink?.(link);
 }
 
+/** Fetch the favourite tools of this person once the page has nothing else to do. */
+function getReady() {
+  const wait = window.requestIdleCallback || (work => setTimeout(work, 1500));
+  wait(async () => {
+    for (const id of list.ready || []) {
+      const addon = list.addons.find(item => item.id === id && item.has_page && !item.frame);
+      if (addon && !pages.has(id)) try { await loadAddon(addon); } catch { return; } // Whoever opens it sees what is wrong.
+    }
+  });
+}
+
 /** Load the files of an addon once, however often somebody asks. @param {AddonInfo} addon */
 function loadAddon(addon) {
   const known = loading.get(addon.id);
@@ -313,7 +325,7 @@ async function start() {
   try {
     await ensureSession();
     if (await takeAlong()) reloadPrefs();
-    list = await api('/api/addons');
+    list = await api('/api/addons?start=1');
   } catch (error) {
     fill(document.body, h('div', { class: 'empty' }, icon('triangle-exclamation-point'), h('h1', {}, t('Veil does not answer')), h('p', { class: 'soft' }, explain(error)),
       button({ label: t('Try again'), kind: 'primary', first: true, onClick: () => location.reload() })));
@@ -337,6 +349,7 @@ async function start() {
   onNews('missed', recolour);
   addEventListener('hashchange', () => { void show(); });
   await show();
+  if (list.ready?.length) getReady();
 }
 
 void start();

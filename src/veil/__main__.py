@@ -28,6 +28,8 @@ from veil import __version__
 from veil.core.backup.swap import TRYING
 from veil.core.browser import open_page
 from veil.core.database import DatabaseError
+from veil.core.diagnostics.crash import CrashBook, Watch
+from veil.core.diagnostics.trail import Trail
 from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.household.keys import forget_all_keys
@@ -172,8 +174,9 @@ def main() -> None:
         code = RESTART
         while code == RESTART:
             companion = Companion(
-                server_command(passed_on(args)), folders.create().data, make, open_at_start=args.open
-            )
+                server_command(passed_on(args)), folders.create().data, make, open_at_start=args.open,
+                book=CrashBook(folders.logs),
+            )  # fmt: skip
             if (code := companion.run()) == RESTART and launcher_command():
                 start_again(args)
             args.open = False
@@ -194,7 +197,7 @@ def serve(args: argparse.Namespace, folders: Folders, control: Control | None) -
         raise SystemExit("Other devices can reach this address. Add --lan if you want that.")
     port = args.port or StartOptions.read(folders.data).usual_port
     if control:
-        run(host, port, args, control)
+        watched(host, port, args, control)
         return
     instance = Instance(folders.create().data)
     if not instance.acquire() or ((args.open or args.background) and is_veil(port)):
@@ -204,7 +207,7 @@ def serve(args: argparse.Namespace, folders: Folders, control: Control | None) -
         return
     try:
         # Without an installer, there is no launcher, and Veil starts again in here.
-        while (again := run(host, port, args, None, instance)) and not launcher_command():
+        while (again := watched(host, port, args, None, instance)) and not launcher_command():
             args.open = False
     finally:
         instance.release()
@@ -223,10 +226,35 @@ def announce(file: Path, port: int) -> None:
     threading.Thread(target=check, daemon=True).start()
 
 
-def run(
+def watched(
     host: str, port: int, args: argparse.Namespace, control: Control | None, instance: Instance | None = None
 ) -> bool:
-    """Run Veil until it ends. Return whether it should start again."""
+    """Run Veil, and write down what happened if it ends by an error."""
+    folders = Folders.for_user(args.data_dir).create()
+    trail = Trail(folders.logs / "trail.jsonl")
+    log = logging.getLogger("veil")
+    log.addHandler(trail)
+    watch = Watch(CrashBook(folders.logs), trail.add)
+    careful = watch.begin()
+    try:
+        again = run(host, port, args, control, instance, careful=careful)
+    except (SystemExit, KeyboardInterrupt):
+        watch.end()  # It says what is wrong itself, or somebody wanted it.
+        raise
+    except BaseException as exc:
+        watch.fail(exc)
+        raise
+    finally:
+        log.removeHandler(trail)
+    watch.end()
+    return again
+
+
+def run(
+    host: str, port: int, args: argparse.Namespace, control: Control | None, instance: Instance | None = None,
+    *, careful: bool = False,
+) -> bool:  # fmt: skip
+    """Run Veil until it ends. Return whether it should start again. ``careful`` is the safe mode, see ``CrashBook``."""
     # Loaded late, so that --help and a second start are quick.
     try:
         from veil.app import Application
@@ -252,6 +280,7 @@ def run(
             open_browser=open_page if shows_pages else None,
             background=background,
             versions=versions,
+            careful=careful,
         )
     except (OSError, ValueError, DatabaseError) as exc:
         raise SystemExit(f"Veil could not start. {exc}") from exc

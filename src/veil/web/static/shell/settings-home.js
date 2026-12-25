@@ -3,6 +3,7 @@
 // The homepage, its summaries, and the shape of everything.
 
 import { api } from '../kit/api.js';
+import { attempt } from '../kit/attempt.js';
 import { ask, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { choiceField, switchField, textField } from '../kit/form.js';
@@ -56,7 +57,20 @@ export function navigationPart(shell) {
       choiceField({ label: t('Background'), options: [['none', t('Plain')], ['tint', t('A little colour')], ['dots', t('Dots')], ['lines', t('Lines')], ['squares', t('Squares')]], value: home.pattern, onChange: pattern => { void change({ pattern }); } }),
       small(t('Veil only uses as much colour as leaves everything easy to read.')),
       h('div', { class: 'field' }, h('label', { class: 'label', htmlFor: 'home-start' }, t('When Veil opens, begin with')), start),
+      favourites(),
       h('details', {}, h('summary', {}, t('Order of the tools')), small(t('Move the tools with the arrows, or drag them with a mouse. Tools with a pin come first.')), tools.element));
+  };
+  /** The most used tools can wait for somebody, instead of the other way round. */
+  const favourites = () => {
+    const { element, input } = switchField({ label: t('Get my favourite tools ready'), help: t('The three tools that you open most load as soon as you open Veil. This needs a little more memory. It does not happen while the computer is busy.'), checked: !!list().preload,
+      onChange: enabled => { void attempt(async () => {
+        try {
+          const { favourites: names } = await api('/api/addons/preload', { enabled });
+          shell.use({ ...list(), preload: enabled });
+          if (enabled) toast(names.length ? t`Next time, these are ready: ${names.join(', ')}.` : t('Veil first has to learn which tools you open most.'));
+        } catch (error) { input.checked = !enabled; throw error; }
+      }); } });
+    return element;
   };
   const side = h('div', { class: 'stack fill' });
   const drawSide = () => {

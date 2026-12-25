@@ -140,7 +140,7 @@ class Household:
         space = Space(
             profile, app.folders.of_member(profile.id), app.classes, keepers=app.keepers, lanes=app.lanes,
             rights=FolderRights(partial(self.grants, profile.id)), messages=NoNotes(), lifecycle=app.lifecycle,
-            restored=profile.id in self._brought,
+            restored=profile.id in self._brought, careful=app.careful,
         )  # fmt: skip
         try:
             client = ServiceClient(app.outbound, app.is_veil, may_stay_home=False)

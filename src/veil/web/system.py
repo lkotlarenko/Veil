@@ -45,9 +45,23 @@ def get_addons(exchange: Exchange) -> dict[str, Any]:
     return {
         "version": __version__, "language": exchange.app.person.get("language"), "languages": languages(), "categories": CATEGORIES, "addons": addons.public(), "all": addons.overview(),
         "bar": exchange.app.navigation.public(), "home": exchange.app.home.public(), "person": exchange.app.profile.public(),
-        "counts": exchange.app.statistics.counts,
+        "counts": exchange.app.statistics.counts, "preload": bool(exchange.app.person.get("preload")), "ready": exchange.app.get_ready() if exchange.text("start", 1) else [],
         "household": sum(profile.active for profile in exchange.door.household.people.all()) > 1,
     }  # fmt: skip
+
+
+def post_preload(exchange: Exchange) -> dict[str, Any]:
+    """Whether the favourite tools of this person get ready as soon as they open Veil."""
+    enabled = exchange.data.get("enabled")
+    if not isinstance(enabled, bool):
+        raise Problem("Choose on or off.")
+    exchange.app.person.set("preload", enabled)
+    return {
+        "preload": enabled,
+        "favourites": [
+            exchange.app.addons.stands[name].name for name in exchange.app.statistics.favourites()
+        ],
+    }
 
 
 def post_switch_addon(exchange: Exchange) -> dict[str, Any]:
@@ -379,6 +393,7 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/health", lambda exchange: {}, public=True),
     Endpoint("GET", "/api/addons", get_addons),
     Endpoint("POST", "/api/addons/switch", post_switch_addon),
+    Endpoint("POST", "/api/addons/preload", post_preload),
     Endpoint("POST", "/api/settings", post_settings),
     Endpoint("POST", "/api/folders", post_folders, owner=True),
     Endpoint("GET", "/api/shared-folders", get_shared_folders),

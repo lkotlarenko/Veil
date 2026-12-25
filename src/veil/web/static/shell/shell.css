@@ -190,6 +190,7 @@
   .swatch { flex: none; width: var(--tap); height: var(--space-6); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-1); background: var(--swatch); }
   .code { font-family: var(--font-mono); font-size: var(--text-code); font-weight: var(--weight-strong); letter-spacing: 0.12em; line-height: 1.1; white-space: nowrap; }
   .fingerprint { font-family: var(--font-mono); font-size: var(--text-small); overflow-wrap: anywhere; }
+  .report { max-height: 45dvh; margin: 0; padding: var(--space-3); overflow: auto; border-radius: var(--radius-1); background: var(--surface-sunken); font-family: var(--font-mono); font-size: var(--text-small); white-space: pre-wrap; overflow-wrap: anywhere; }
   .qr { width: var(--qr); max-width: 100%; padding: var(--space-3); border-radius: var(--radius-2); background: var(--qr-paper); }
   .qr path { fill: var(--qr-ink); }
   .pairing { display: grid; justify-items: center; gap: var(--space-3); justify-self: stretch; text-align: center; }

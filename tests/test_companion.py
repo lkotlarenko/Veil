@@ -12,6 +12,7 @@ import io
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -25,6 +26,7 @@ from typing import Any
 import pytest
 
 from tests.helpers import PASSWORD, Browser, wait_for
+from veil.core.diagnostics.crash import GIVE_UP_AFTER, CrashBook
 from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.start_options import StartOptions
@@ -114,7 +116,13 @@ class Desktop:
 
         real = [sys.executable, "-c", BOOT, str(self._source), "--supervised", "--data-dir", str(self.data)]
         data = Folders.for_user(str(self.data)).create().data
-        companion = Companion(command or real, data, make, tell=lambda *text: self.told.append(text))
+        companion = Companion(
+            command or real,
+            data,
+            make,
+            tell=lambda *text: self.told.append(text),
+            book=CrashBook(Folders.for_user(str(self.data)).logs),
+        )
 
         def run() -> None:
             self.code = companion.run()
@@ -452,3 +460,46 @@ print("ended")
     monkeypatch.delenv("SSH_CONNECTION", raising=False)
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, timeout=50, check=False)
     assert result.stdout.strip() == b"ended", result.stderr.decode()
+
+
+# --- After a crash ---
+
+
+def crash_book(desktop: Desktop) -> CrashBook:
+    return CrashBook(Folders.for_user(str(desktop.data)).logs)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no such signal")
+def test_a_crash_is_written_down_and_veil_comes_back(desktop: Desktop) -> None:
+    tray = desktop.start()
+    wait_for(lambda: tray.can("open"), 30)
+    book = crash_book(desktop)
+    first = json.loads(book._running.read_bytes())["pid"]
+    os.kill(first, signal.SIGSEGV)
+    wait_for(lambda: book.all(), 30)
+    wait_for(lambda: tray.can("open") and book._running.exists(), 30)
+    assert json.loads(book._running.read_bytes())["pid"] != first
+    crash = book.all()[0]
+    assert (crash.kind, crash.code) == ("fault", -signal.SIGSEGV) and crash.trace[
+        0
+    ] == "Fatal: Segmentation fault"
+    tray.click("quit")
+    assert desktop.ended() == 0
+    assert len(book.all()) == 1 and not book._running.exists(), "an end on purpose is no crash"
+
+
+def test_a_veil_that_only_crashes_is_not_started_for_ever(
+    desktop: Desktop, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("veil.desktop.companion.LONGEST_WAIT", 0.05)
+    logs = Folders.for_user(str(desktop.data)).create().logs
+    code = (
+        "import sys, json, time, pathlib; logs = pathlib.Path(sys.argv[1]);"
+        "(logs / 'running.json').write_text(json.dumps({'at': time.time(), 'ticks': time.monotonic(), 'boot': '', 'version': 'x', 'safe': False}));"
+        f"print({json.dumps(RUNNING)!r}, flush=True); sys.exit(7)"
+    )
+    desktop.start([sys.executable, "-c", code, str(logs)])
+    wait_for(lambda: desktop.told, 30)
+    assert len(crash_book(desktop).all()) == GIVE_UP_AFTER
+    assert desktop.told[0][0] == "Veil has stopped" and "Your data stays" in desktop.told[0][1]
+    assert desktop.tray is not None and desktop.tray.can("start")

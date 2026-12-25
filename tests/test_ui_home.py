@@ -253,3 +253,19 @@ def test_everything_with_the_keyboard(open_page: OpenPage, filled: Application) 
     assert re.search("Kana", page.evaluate("document.activeElement.getAttribute('aria-label')")), (
         "the focus stays"
     )
+
+
+def test_favourite_tools_are_ready_before_somebody_opens_them(
+    filled: Application, open_page: OpenPage
+) -> None:
+    page = open_page("#/settings/navigation")
+    switch = page.get_by_role("switch", name="Get my favourite tools ready")
+    switch.click()
+    expect(page.get_by_text("Veil first has to learn")).to_be_visible()
+    filled.own.statistics.opened("math")
+    seen: list[str] = []
+    page.on("request", lambda request: seen.append(request.url))
+    page.goto(page.url.split("#")[0])
+    with page.expect_request("**/addons/math/index.js"):
+        page.reload()
+    assert not any("/addons/cards/index.js" in url for url in seen)

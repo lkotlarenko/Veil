@@ -4,12 +4,14 @@
 
 from __future__ import annotations
 
+import http.client
 import os
 import subprocess
 import sys
 import threading
 import time
 from collections.abc import Iterator
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -18,9 +20,11 @@ import pytest
 from tests.files import picture
 from tests.helpers import PASSWORD, Browser, FakeWeb, finish, wait_for
 from tests.household import Person, invite
+from tests.test_drop import begin, part, put
 from veil.addons.calendar.addon import CalendarAddon
 from veil.app import ADDONS, Application
 from veil.core.contract import Addon
+from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.jobs import SUCCEEDED, JobHandler
@@ -163,6 +167,7 @@ def test_an_addon_rests_when_nobody_needs_it_and_comes_back(
     stand = veil.addons.stands["gallery"]
     browser.get("/api/addons/gallery/version")
     old = stand.present
+    wait_for(lambda: stand._users == 0)  # The answer may be here a moment before its end is noticed there.
     assert not veil.addons.work(600.0) and stand.state == WARM
     let_time_pass(stand, 601)
     veil.addons.work(600.0)
@@ -448,3 +453,94 @@ def test_new_folders_are_looked_through_at_once_even_on_a_busy_computer(
     waiting = look()["id"]
     wait_for(lambda: veil.governor.holds)
     assert veil.jobs.get(waiting).snapshot()["patient"] is True  # type: ignore[union-attr]
+
+
+# --- What goes on is never interrupted, and nothing that was planned is missed ---
+
+
+def slow_get(browser: Browser, path: str) -> tuple[http.client.HTTPConnection, http.client.HTTPResponse]:
+    connection = http.client.HTTPConnection("127.0.0.1", browser.port, timeout=30)
+    connection.request("GET", path, headers={"Cookie": browser.cookie})
+    return connection, connection.getresponse()
+
+
+@pytest.mark.parametrize("way", ["download", "media"])
+def test_a_download_or_a_playing_video_is_never_interrupted(veil: Application, browser: Browser, way: str) -> None:  # fmt: skip
+    size = 24 << 20  # More than the buffers of the system hold, so Veil still has to send most of it.
+    item = put(browser, "film.mp4", b"x" * size, 4 << 20)
+    connection, answer = slow_get(browser, f"/api/addons/drop/{way}/{item}")
+    with closing(connection):
+        read = len(answer.read(100_000))
+        stand = veil.addons.stands["drop"]
+        let_time_pass(stand, 100_000)
+        veil.lifecycle.rest(everything=True)
+        assert browser.post("/api/computer/rest", {"addon": "drop"}).status in {200, 409}
+        assert stand.state == WARM and stand.rest_time(600.0) is None
+        while piece := answer.read(1 << 20):
+            read += len(piece)
+        assert read == size
+    wait_for(lambda: stand._users == 0)
+    assert stand.rest()
+
+
+def test_an_upload_that_makes_a_pause_goes_on(veil: Application, browser: Browser) -> None:
+    """A phone in a pocket may send the next part much later."""
+    stand = veil.addons.stands["drop"]
+    file_id = str(begin(browser, "a.txt", 6).json["id"])
+    for start, data in ((0, b"abc"), (3, b"def")):
+        let_time_pass(stand, 100_000)
+        veil.lifecycle.rest(everything=True)
+        assert part(browser, file_id, start, data).status == 200
+    assert browser.post("/api/addons/drop/finish", {"id": file_id}).status == 200
+
+
+@pytest.mark.parametrize("name", [about.id for about in ADDONS if about.own_times])
+def test_what_was_due_while_veil_was_off_still_happens(
+    folders: Folders, web: FakeWeb, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    rung: list[str] = []
+    for about in ADDONS:
+        if about.own_times:
+            monkeypatch.setattr(about.load(), "time_has_come", lambda self: rung.append(self.id))
+    app = Application(folders, outbound=web.client(), announce=lambda code: None)
+    app.addons.alarms.set(name, time.time() + 3600)
+    app.close()
+    database = Database(folders.data / "veil.db")
+    database.write("UPDATE stands SET at = ? WHERE addon = ?", time.time() - 5000, name)
+    database.close()
+    app = Application(folders, outbound=web.client(), announce=lambda code: None)
+    app.start()
+    try:
+        wait_for(lambda: name in rung)
+    finally:
+        app.close()
+
+
+# --- Favourite tools ---
+
+
+def test_favourite_tools_get_ready_only_if_somebody_wants_that(fresh: tuple[Application, Browser], monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    app, browser = fresh
+    browser.login()
+    now = [time.time()]
+    monkeypatch.setattr(app.own.statistics, "_clock", lambda: now[0])
+    for name, times in (("math", 5), ("text", 4), ("cards", 3), ("kana", 2)):
+        for _ in range(times):
+            now[0] += 3600
+            browser.post("/api/navigation/opened", {"addon": name})
+    before = awake(app)
+    assert browser.get("/api/addons?start=1").json["ready"] == [] and awake(app) == before
+    chosen = browser.post("/api/addons/preload", {"enabled": True}).json["favourites"]
+    assert chosen == ["Math", "Text", "Cards"]
+    assert browser.get("/api/addons").json["ready"] == [] and awake(app) == before, "only when Veil is opened"
+    assert browser.get("/api/addons?start=1").json["ready"] == ["math", "text", "cards"]
+    wait_for(lambda: awake(app) - before == {"math", "text", "cards"})
+    assert app.lifecycle.rest(everything=True) >= 3, "they rest like all others"
+    browser.post("/api/addons/switch", {"addon": "math", "enabled": False})
+    assert browser.get("/api/addons?start=1").json["ready"] == ["text", "cards", "kana"]
+    assert browser.post("/api/addons/preload", {"enabled": "yes"}).status == 400
+
+
+def test_everybody_chooses_favourites_for_themselves(veil: Application, browser: Browser, anna: Person) -> None:  # fmt: skip
+    browser.post("/api/addons/preload", {"enabled": True})
+    assert browser.get("/api/addons").json["preload"] and not anna.browser.get("/api/addons").json["preload"]

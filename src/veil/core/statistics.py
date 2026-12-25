@@ -35,6 +35,8 @@ MIGRATIONS: tuple[Migration, ...] = (
     ),
 )
 OPENED, DONE = "opened", "done"
+FAVOURITES = 3  # So many tools can get ready while somebody opens Veil.
+FAVOURITE_DAYS = 28  # Older use says little about tomorrow.
 PAUSE = 60.0  # Going back and forth between two addons counts once a minute.
 KEPT_DAYS = 400
 RANGES = (7, 30, 365)  # Days.
@@ -131,6 +133,15 @@ class Statistics:
             "points": [{"name": (start + timedelta(days=index * width)).isoformat(), "value": count} for index, count in enumerate(steps)],
             "opened": self._named(tools[OPENED]), "done": self._named(tools[DONE]),
         }  # fmt: skip
+
+    def favourites(self) -> list[str]:
+        """The addons that were opened most in the last weeks, the most used first."""
+        rows = self._database.read(
+            "SELECT addon, SUM(times) AS n FROM statistics WHERE kind = ? AND day > ? GROUP BY addon ORDER BY n DESC, addon",
+            OPENED, self._today() - FAVOURITE_DAYS,
+        )  # fmt: skip
+        stands = self._stands()
+        return [row["addon"] for row in rows if row["addon"] in stands][:FAVOURITES]
 
     def _named(self, counts: Mapping[str, int]) -> list[dict[str, Any]]:
         """The most used addons first. Those that are switched off or gone are not named."""
