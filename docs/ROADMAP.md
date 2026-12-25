@@ -27,7 +27,7 @@ the [changelog](../CHANGELOG.md).
 | 1.3 Your own Veil | 1.3.0 | Addons by others that can do what built-in ones can, a studio for writing them, layouts for the homepage, a pointer for gamepads | Done |
 | 1.4 Find, hear and read | 1.4.0 | A search over everything, straight rows and ordered settings, notifications, moving pictures everywhere, a stronger Editor, folders in the Gallery, text recognition in Scan, speech to text | Done |
 | 1.5 Day by day | 1.5.0 | A logbook for medicine, a calendar that can also show what other addons plan, and a guide inside Veil | Done |
-| 1.6 A Veil for the household | 1.6.0 | Own profiles with own passwords and completely separate data, an owner and members | Planned |
+| 1.6 A Veil for the household | 1.6.0 | Own profiles with own passwords and completely separate data, an owner and members | Done |
 | 1.7 Quiet and quick | 1.7.0 | Graphs for addons and the computer, tools that rest while nobody needs them, room for games, new pages on the website | Planned |
 
 ## What the principles mean for each milestone
@@ -200,6 +200,9 @@ Nothing assumes that there is only one person, so that 1.6.0 can put profiles un
    to the home network, huge files, dates that repeat for ever, and code in titles.
 
 **1.6.0. Household profiles.** Starts when the owner says so. The separation comes from how the data lies on the disk, not from care in every query.
+
+In the end, the data of the owner stayed where it always was, and only the other people got new folders, see [ARCHITECTURE.md](../ARCHITECTURE.md#household). So an older
+installer still finds, saves and deletes everything. Sessions still only live in the memory.
 
 1. *Own database, own folder.* A small `server.db` holds what belongs to the computer: profiles, roles, hashes of passwords, sessions that are tied to a
    profile and a role, port, certificates, tray, start with the computer, updates, installed programs and addons, and which folders the owner gave to whom.

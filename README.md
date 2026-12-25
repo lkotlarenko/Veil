@@ -30,6 +30,7 @@ on a phone, a tablet, a TV or the computer itself.
   A cloud is only used if you connect one of your own.
 - **Safe in your network.** Only this computer can connect until you allow your Wi-Fi. Then every device needs your password or a code
   from you, and the connection is encrypted.
+- **For the whole household.** Everybody can have an own password and own things that nobody else sees. You decide which folders the others may look at.
 - **Light.** 0 ms of processor time and no wake-ups while idle, and about 50 MB of memory for the server.
 - **From the desk to the sofa.** Everything works by touch, mouse, keyboard, or with a gamepad alone, including typing.
 - **One app for many small jobs.** The tools work together: send files from the Gallery to a tool, and find the results in the Gallery.
@@ -51,7 +52,7 @@ on a phone, a tablet, a TV or the computer itself.
 | **Gallery** | Shows the pictures and videos in your folders, also tens of thousands. Albums, tags, stars and filters, and moving pictures that move. Adds pictures from the web. Reads HEIC photos |
 | **Booru Explorer** | Searches image boards that you add yourself, filters by rating and saves posts into your Gallery. Veil ships with no sites |
 | **Folio** | Reads comics, manga and books: CBZ, PDF and folders with pictures, catalogues, and extensions that you add. Keeps your place on every device. Veil ships with no sites |
-| **Drop** | Passes files of any kind between your devices. Put them in on one, get them on another at once. You choose how much fits, and whether they wait on your computer or in your own cloud storage |
+| **Drop** | Passes files of any kind between your devices. Put them in on one, get them on another at once. You choose how much fits, and whether they wait on your computer or in your own cloud storage. A second Drop can be there for the whole household |
 | **Meds** | A logbook for medicines and supplements: when to take what, what you took, how much is left, and a summary for your doctor. Reminds you if you like. It gives no advice |
 | **Calendar** | Month, week, day and list, with reminders and events that repeat. Reads and writes `.ics` files, connects your calendars elsewhere, and shows dates of your other tools |
 | **Text** | Finds and removes hidden characters, for example from AI chats. 17 small tools: tidy up, compare, patterns, JSON and tables, passwords, recipes with several steps. Your text never leaves the browser |

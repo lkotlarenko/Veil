@@ -15,7 +15,7 @@ scripts/
 packaging/      what each system wants to know about an installed program
 src/veil/
   __main__.py   command line            app.py      puts everything together
-  legacy.py     imports 0.10.0 data
+  legacy.py     imports 0.10.0 data        space.py, household.py   the parts of one person, and all people
   web/          HTTP and HTTPS, request checks, the page
   addons/       one folder for each addon, with its own page in ui/
   desktop/      the launcher, the icon next to the clock, uninstalling
@@ -71,6 +71,7 @@ removed, and the rest still works.
 | `security/pairing.py`, `web/qr.py` | One-time codes for other devices, QR codes |
 | `security/outbound.py` | The only way to the internet |
 | `security/service_client.py` | The way to a storage service or a calendar server, which may be in the home network |
+| `core/household/` | Who there is, which folders are open for them, what they share, and how they get into a backup |
 | `core/calendar_feeds.py` | Dates of addons that a calendar can show, without either knowing the other |
 | `core/services/` | Storage services: S3, WebDAV and the folder that a part of Veil has there |
 | `security/proxy.py` | The way to the internet for programs that Veil starts |
@@ -88,8 +89,58 @@ removed, and the rest still works.
 4. A `POST` must come from the same origin and be JSON.
 5. Everything except the page, login, setup, session info and health check needs a
    session cookie. A `POST` also needs the session's CSRF token.
-6. The handler runs in a thread, so it never blocks the server. A `Problem` becomes a
+6. The session says whose request it is, and nothing else does. The handler only gets the `Space` of this person. A route that belongs to the computer answers
+   everybody but the owner with `403`.
+7. The handler runs in a thread, so it never blocks the server. A `Problem` becomes a
    short message for the user. Any other error is logged and shown without details.
+
+## Household
+
+Several people can use one Veil. What keeps them apart is how the data lies on the disk, not care in every query.
+
+```mermaid
+flowchart TB
+  request["Request with a session"] --> guard["web/guard.py<br>whose session is it?"]
+  guard --> anna & owner
+  subgraph app["Application: the computer, once"]
+    direction TB
+    subgraph owner["Space of the owner"]
+      o["Addons, jobs, events, settings,<br>secrets, notifications, picker"]
+    end
+    subgraph anna["Space of Anna"]
+      a["Addons, jobs, events, settings,<br>secrets, notifications, picker"]
+    end
+    host["Server, network, certificate, programs,<br>updates, services, addons by others"]
+  end
+  owner --> od[("veil.db<br>of the owner")]
+  anna --> ad[("veil.db<br>of Anna")]
+  host --> hd[("server.db")]
+```
+
+| Part | Task |
+|---|---|
+| `space.py` | `Space`: everything that belongs to one person, with an own set of addon objects |
+| `household.py` | `Household`: opens and closes spaces, and what only the owner may do with people |
+| `core/household/people.py` | Profiles, hashes of passwords, invitations and open folders |
+| `core/household/host.py` | `server.db`, and moving there what older versions kept in the database of the owner |
+| `core/household/common.py` | `Commons`: what an addon offers to all people together, such as the Drop of the household |
+| `core/household/copies.py`, `keys.py` | How everybody gets into a backup of the owner, and how keys end |
+| `security/paths.py` | `FolderRights`: which folders somebody may use, only to look or also to change |
+
+**Where it lies.** The data of the owner is where it always was: `veil.db`, `auth.json` and `backups/files`. Everything else is in `backups/household`: `server.db`, a folder in `profiles` for
+each other person, and `shared`. The launcher that copies the data before an update, and the uninstaller that deletes it, belong to the version that somebody installed once, and an update never replaces
+them. They only know these names. So nothing else would have been safe for people who started with 0.16.0. If an update fails, the launcher brings the database of the owner back, and
+`database.fit` does the same for all others from the copy that each makes before it changes.
+
+**Rules.**
+
+- An addon gets its `AddonContext` and does not know that there are other people. `context.seat` says who somebody is only for what is shared, and `context.common` is that shared part or `None`.
+- `context.rights.check_change(path)` comes before every change of a file in a folder of the user. Members cannot choose folders, only get them.
+- A route for the computer is marked with `owner=True`. `tests/test_household_attacks.py` lists all of them and fails for a new route that is in no list.
+- Unknown ids and those of other people get the same `404`.
+- Members have no storage services, reach no server in the home network, and never write to the screen of the computer.
+- Files are answered with `Vary: Cookie`, and `kit/memory.js` keeps what a browser remembers for each person. So two people can share a browser.
+- All people together share the threads, the processes and the limits for jobs. Only somebody who is switched on has an open space.
 
 ## How to add an addon
 
@@ -401,6 +452,9 @@ restart. If none comes within 90 seconds, or the database does not open, the old
 **At a service.** Backups lie in the folder `veil-backups`, which several computers may share. The name of a file says when, by which version and by which
 installation it was made. After sending, Veil reads the first and the last megabyte again and compares them. Only then are old ones of the same installation deleted.
 
+**Several people.** The backup of an owner has a database and files for each person, and says who they are, without passwords. It is restored completely or not at all: the restart opens every profile before the
+new data counts. A member only makes and restores the own profile, while everybody else goes on. Such a backup says nothing about a computer, whoever restores it.
+
 **When.** If automatic backups are off, there is no timer. If they are on, one timer sleeps until the next time, but for 6 hours at most, because timers do not count
 the time that a computer sleeps. A start and a look at the page also notice a missed backup. After a failure Veil waits 15 minutes, then 1, 4 and 12 hours.
 
@@ -473,6 +527,8 @@ the folder hears about it at once. A damaged file is reported and the others go 
 | `arriving.py` | A file, or a part of it, on its way to this computer |
 | `cloud.py` | Files at a service: sends, deletes and brings back |
 | `names.py` | Makes names from other devices harmless |
+| `keeping.py`, `together.py` | What both Drops do the same way, and the Drop of the household |
+| `ui/shelf.js` | One Drop on the page: the own one or the one of the household |
 | `ui/sender.js` | Sends files in parts, one after another. Knows nothing about the page |
 
 1. `start` counts everything that is there or promised, and adds a row with the whole size, all under
@@ -1172,6 +1228,9 @@ other connection and never touches the real key store.
 `tests/test_ui_screens.py` opens 74 screens in 18 looks: five sizes from 320 to 1920 pixels, 200 % zoom, large text, and light, dark, own and
 high-contrast themes. It finds small or pale text, small buttons, broken words, words that leave their place, pages that are too wide and missing names or headings.
 `tests/test_ui_site.py` does this for the website, which it serves from a folder without a program.
+
+`tests/test_household_attacks.py` puts something into every part of Veil for one person, and tries every route as another person, as a member and as a stranger. The other `test_household*.py` test
+folders, backups and the shared Drop, and `tests/test_ui_household.py` two people in one browser.
 
 `tests/test_signed_updates.py` attacks manifests, and `tests/test_launcher.py` starts versions that crash,
 hang or lie. `tests/installed.py` tries a finished installer on a real system: start, signed update,

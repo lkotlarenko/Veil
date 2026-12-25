@@ -441,7 +441,7 @@ not finish are removed.
 
 ## Services and permissions
 
-People see each permission in plain words before they install your addon. If an update wants more than before, it is
+The owner of Veil sees each permission in plain words before installing your addon. If an update wants more than before, it is
 marked as new. Ask only for what you need: fewer permissions mean more trust.
 
 | Permission | What it allows | In the page | In the program |
@@ -461,9 +461,13 @@ marked as new. Ask only for what you need: fewer permissions mean more trust.
 Veil says next to each of them how much trust it needs: **Low risk**, **Some risk** or **High risk**. The dialog before the installation
 shows it, and later the details of the addon in the settings.
 
+**Several people.** Since Veil 1.6.0, several people can use one Veil. Your addon does not have to do anything for that: everybody has own settings, values, files, secrets and an own database, and your
+program runs for each of them on its own, without knowing about the others. The owner installs addons, and everybody switches them on or off for themselves. A storage service can only be used by
+the owner, so for everybody else `service.about()` says that none is `ready`.
+
 **Values.** `store.get(key)`, `store.set(key, value)`, `store.delete(key)`, `store.keys(start)`, and `store.all(start)` for many values at once, as an
 object with their names. `start` limits both to names that begin with it. A value is anything that JSON
-knows. Each addon only sees its own, on every device of the owner the same.
+knows. Each addon only sees its own, on every device of a person the same.
 
 **Requests.** `fetch(url, { method, headers, body })` resolves to `{ ok, status, url, headers, bytes, text(), json() }`. Veil makes the request, so there
 are no rules about origins, and the server does not see the browser. Only names on your list work, and only with public

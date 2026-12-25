@@ -8,6 +8,9 @@ from it. The owner password is only used by your own copy of Veil.
 - A database in your user folder holds your sources, settings, saved items, pinned
   searches, avoided tags and background jobs. API keys and private keys in it are encrypted.
 - A hash of your owner password is kept in the same folder.
+- If several people use your Veil, everybody has an own database and own folders, and nobody sees the things of others in Veil: not in lists, not in the search, not in notifications. The owner sees
+  names, on how many devices somebody is logged in, and which folders are open for them. The computer itself belongs to the owner, though, and whoever can use its user account can reach the files of all.
+- When the owner deletes a person, their database, files, previews and key are deleted, also from data that waits after a restore. Backups that were made before still contain them.
 - The address and browser type of logged-in devices are kept in memory only.
 - Your own media files are never uploaded. Veil adds, renames, moves or deletes files in your folders only
   when you ask it to. Their names, sizes and dates are kept in the database, with your albums, tags and stars, and
@@ -36,8 +39,8 @@ from it. The owner password is only used by your own copy of Veil.
 - ZIP files you request are kept in a private folder for up to 6 hours.
 - Files you upload to a tool are kept in a private folder for up to a day.
 - Files in Drop lie in the data folder until you delete them, or for 24 hours or 7 days if you choose
-  that. They go straight from one of your devices to your computer. They only go to a cloud if you choose one for Drop, see below. Everybody who
-  is logged in to your Veil can see and download them. Unfinished files are deleted.
+  that. They go straight from one of your devices to your computer. They only go to a cloud if you choose one for Drop, see below. Only you
+  see them. If the owner switches on the Drop of the household, everybody sees the files in that one, and who added them. Unfinished files are deleted.
 - **Cards** keeps your decks, your answers with their time, and pictures and sounds of cards on this computer. The
   import never loads anything from the internet: pictures that a package only links to are left out. An export
   contains what you learned only if you switch that on.
@@ -63,6 +66,7 @@ from it. The owner password is only used by your own copy of Veil.
   of cards, and the chapters in Folio are not part of it.
 - A backup that you make under **Settings**, **Backup & Restore** waits in a private folder for an hour, so that you can download it. An encrypted one contains your
   passwords and keys, and one without encryption contains none. But it does contain your notes, searches and lists, so anyone who has the file can read them.
+- A backup of the owner contains the data of everybody in the household, one of somebody else only their own. Passwords for logging in are in neither.
 - After you restore a backup, the data from before stays on this computer for 14 days, so that you can go back.
 - **Uninstall Veil** asks whether to delete all of this. With **keep my data**, only
   Veil, its helper programs and the cache are removed.
@@ -72,7 +76,7 @@ from it. The owner password is only used by your own copy of Veil.
 ## What stays in your browser
 
 Theme, size of text, contrast, motion, blur, volume, the buttons of your gamepad, the look of subtitles and similar choices for this device, and which sources you used
-last. Clear the site's data to remove them. The steps that you ticked off in the Guide are kept there, too. The Editor remembers your open pictures, videos and edits
+last. If several people use one browser, it keeps these apart for each of them. Clear the site's data to remove them. The steps that you ticked off in the Guide are kept there, too. The Editor remembers your open pictures, videos and edits
 until you close the tab, so that loading the page again loses nothing.
 
 What you write, paste or open in **Text** is only in the memory of the open page. It is never sent anywhere, stored or

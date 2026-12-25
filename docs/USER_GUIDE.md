@@ -15,6 +15,21 @@ Fetch, scanned documents, kana, and the files, folders, albums and tags of the G
 - On a page with a search of its own, press **/** or the search button once more to search only there.
 - Tools that are switched off are not searched.
 
+## Household: one Veil for several people
+
+Open **Settings**, **Household** and choose **Add a person**. Type a name and choose a colour. Veil shows a QR code for the phone of this person, or a short code that they type on
+the page for logging in. With it, they choose a password that only they know. The code works once and for a day.
+
+- **Own things:** everybody has own notes, cards, medicines, dates, books, files, sources, looks and notifications. Nobody finds the things of somebody else.
+- **Folders:** a new person sees no pictures of yours. Choose the wheel next to the name, then **Folders**, and open the ones of the Gallery that they may see: **Only look**, or **Look and change**, which also
+  allows adding, moving and deleting files.
+- **New password:** if somebody forgot theirs, choose **New password** and give them the new code. Their devices are logged out, and their things stay.
+- **Switch off** keeps everything but lets nobody in. **Delete** removes the profile with everything in it. Folders on your computer stay as they are.
+- **Change the person** on a shared device: choose the name on the homepage, then **Switch person**.
+- **What only you see:** you look after the computer, so the network, updates, helper programs, addons by other people, services and automatic backups are only in your settings.
+
+Whoever can use this computer with your account can open all files on it. So profiles keep things apart in Veil, but they do not hide anything from you as the owner of the computer.
+
 ## Gallery: show your own files
 
 Open the Gallery and choose the folders with your pictures and videos. All options are in
@@ -66,8 +81,11 @@ the sites you add and the law where you live.
 
 Open **Drop** on both devices. Choose files on one, or drag them onto the page, and download them on
 the other. Large files survive a short loss of the Wi-Fi if you leave the page open. Pictures, videos and
-sound can be opened there, too. Under **Settings**, **Addons** you choose how much Drop may hold, and whether files disappear after 24 hours or 7 days. Everybody
-who is logged in to your Veil sees these files.
+sound can be opened there, too. Under **Settings**, **Addons** you choose how much Drop may hold, and whether files disappear after 24 hours or 7 days. Only you see
+these files.
+
+**For everybody:** under **Settings**, **Household** the owner can switch on **Household Drop**. Then Drop has a second part called **Household**, which everybody sees. It says who added each file. You
+can delete what you added, and the owner can delete everything.
 
 Drop can also keep its files in a cloud or on a network drive, so that they take no room on your computer. Connect it first, see
 [Services](#services-connect-a-cloud-or-a-network-drive). Then choose it in the settings of Drop under **Keep files**. A file still arrives on your computer first and moves by
@@ -400,6 +418,9 @@ Open **Settings**, then **Backup & Restore**. A backup is one file with your set
 - **Not encrypted** leaves out every password and key. You enter them again after restoring.
 - Never part of a backup: the pictures and videos in your own folders, files in Drop, temporary files, addons by other people, and the password and
   certificates of this computer. Copy your pictures and videos in another way.
+
+If several people use your Veil, your backup contains the things of all of them. Everybody else can make a backup of their own profile and restore it, without a restart. Passwords for logging in are never in
+a backup, so after moving to another computer, give each person a new code under **Settings**, **Household**.
 
 **Automatic backups** need a [service](#services-connect-a-cloud-or-a-network-drive). Choose how often, a time if you like, and how many to keep. **Back up to the
 cloud now** makes one at once. The page shows when the last one was made and when the next one is due. If one fails, Veil tries again later and deletes nothing.

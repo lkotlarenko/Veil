@@ -303,6 +303,21 @@ def test_keys_in_the_environment_are_only_for_the_owner(
     assert "key of the owner" not in str(found[False])
 
 
+def test_made_up_people_give_no_more_guesses(veil: Application, browser: Browser, anna: Person) -> None:
+    stranger = Browser(browser.port)
+    replies = [stranger.post("/api/login", {"profile": f"{number:032x}", "password": "wrong"}).status for number in range(12)]  # fmt: skip
+    assert replies[0] == 401 and replies[-1] == 429
+    assert anna.login().get("/api/addons").status == 200
+
+
+def test_a_shared_browser_asks_again_for_every_file(anna: Person) -> None:
+    """Pictures may stay in the cache of a browser. Without this, the next person there would see them."""
+    shown = anna.browser.post("/api/addons/gallery/browse", {}).json["list"]
+    (row,) = anna.browser.get(f"/api/addons/gallery/items?list={shown}").json["items"]
+    reply = anna.browser.get(row["url"])
+    assert reply.status == 200 and "Cookie" in reply.headers["Vary"]
+
+
 def test_devices_and_codes_belong_to_one_person(veil: Application, anna: Person, ben: Person) -> None:
     phone = anna.login()
     (hers,) = [item for item in anna.browser.get("/api/sessions").json["sessions"] if not item["current"]]

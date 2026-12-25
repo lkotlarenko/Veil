@@ -190,3 +190,22 @@ def test_a_huge_password_costs_no_work(tmp_path: Path, monkeypatch: pytest.Monke
     owner.set("a good password")
     monkeypatch.setattr("veil.security.auth._hash", lambda *values: pytest.fail("It was hashed."))
     assert not owner.verify("x" * 100_000)
+
+
+def test_guesses_count_for_each_person() -> None:
+    """Whoever logs in with the own password in between does not get more guesses for somebody else."""
+    limiter = LoginLimiter(Clock())
+    while not limiter.begin("192.168.1.5", "anna"):
+        assert limiter.begin("192.168.1.5", "ben") == 0
+        limiter.succeed("192.168.1.5", "ben")
+    assert limiter.begin("192.168.1.5", "anna") > 0
+    assert limiter.begin("192.168.1.5", "ben") == 0, "guessing one password does not lock out somebody else"
+
+
+def test_nobody_pushes_out_the_sessions_of_somebody_else() -> None:
+    sessions = new_store(Clock())
+    first, _ = sessions.create("a", "", "ben")
+    for _ in range(sessions.MAX_SESSIONS + 5):
+        sessions.create("a", "", "anna")
+    assert len(sessions.all("anna")) == sessions.MAX_SESSIONS
+    assert sessions.use(first)[0] is not None

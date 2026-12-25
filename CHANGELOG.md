@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.6.0 — A Veil for the household
+
+### Added
+- **Profiles:** several people can use one Veil, each with an own password and own things: notes, cards, medicines, dates, books, files in Drop, sources, lists, looks, homepage, gamepad and
+  notifications. Nobody sees what belongs to somebody else, not even in the search. If you use Veil alone, nothing changes: nobody has to choose a profile until there is a second one.
+- **Settings, Household** for the owner of Veil: add people with a QR code or a short code, change a name and colour, give somebody a new password, switch a profile off, or delete it with everything in it.
+- **Folders for others:** a new person sees none of your pictures. You open single folders of the Gallery, each one **only to look** or **to look and change**.
+- **Household Drop,** if you switch it on: a second Drop that everybody shares, with its own room. Everyone sees who added a file, and only this person and the owner can delete it.
+- **Backups per person:** the owner's backup contains the whole household. Everybody else can save and restore their own profile, and nothing more.
+
+### Better
+- **Uninstall Veil** also takes the keys of Veil out of the key store of the system when you delete everything, and says that this concerns the whole household.
+
+### Fixed
+- A task that was stopped, or that took too long, while Veil was still reading a file said that the file was damaged. Now it says what happened.
+- Programs that Veil starts, such as the Video Downloader, sometimes lost the last answer of a server that closed the connection at once. That happened mostly on Windows.
+
+### Good to know
+- The update makes everything you have the profile of the owner. Your password stays the same.
+- The owner looks after the computer: network, certificate, updates, helper programs, addons by other people, services and backups at a service. Others do not see these settings, and Veil refuses them.
+- Whoever can use the computer or its user account can reach all files on it, also those of other profiles. Profiles are walls inside of Veil, not a lock for the disk.
+- As soon as there is a second person, the page for logging in shows the names of everybody to devices in your network.
+- Passwords are never part of a backup. People who come back on a new computer choose a new one with a code from the owner.
+- Files in the household's Drop stay when the person who added them leaves. Like all files in Drop, they are not part of a backup.
+- Installing an older Veil by hand is not a way back: it does not know where the settings of the network and your services are now.
+
 ## 1.5.0 — Day by day
 
 ### Added
