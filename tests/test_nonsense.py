@@ -39,7 +39,7 @@ def nonsense(choice: random.Random, depth: int = 0) -> Any:
 
 def test_nonsense_never_ends_in_an_internal_error(veil: Application, browser: Browser) -> None:
     choice = random.Random(7)  # noqa: S311 - the same requests every time
-    routes = [(item.method, item.path) for item in all_endpoints(veil) if not LEFT_OUT.match(item.path)]
+    routes = [(item.method, item.path) for item in all_endpoints(veil.own) if not LEFT_OUT.match(item.path)]
     assert len(routes) > 100
     faults = []
     for _ in range(ROUNDS):

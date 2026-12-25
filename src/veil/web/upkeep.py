@@ -27,21 +27,21 @@ def get_programs(exchange: Exchange) -> dict[str, Any]:
 
 
 def post_install_programs(exchange: Exchange) -> dict[str, Any]:
-    return {"job": exchange.app.binaries.install(exchange.data.get("programs")).snapshot()}
+    return {"job": exchange.host.binaries.install(exchange.data.get("programs")).snapshot()}
 
 
 def post_remove_program(exchange: Exchange) -> dict[str, Any]:
-    exchange.app.binaries.remove(exchange.text("program", 32))
+    exchange.host.binaries.remove(exchange.text("program", 32))
     return get_programs(exchange)
 
 
 def post_look_for_program(exchange: Exchange) -> dict[str, Any]:
-    exchange.app.binaries.look(exchange.text("program", 32))
+    exchange.host.binaries.look(exchange.text("program", 32))
     return get_programs(exchange)
 
 
 def post_previous_program(exchange: Exchange) -> dict[str, Any]:
-    exchange.app.binaries.go_back(exchange.text("program", 32))
+    exchange.host.binaries.go_back(exchange.text("program", 32))
     return get_programs(exchange)
 
 
@@ -49,7 +49,7 @@ def post_previous_program(exchange: Exchange) -> dict[str, Any]:
 
 
 def get_update(exchange: Exchange) -> dict[str, Any]:
-    app = exchange.app
+    app = exchange.host
     return {
         **app.updates.public(),
         "regularly": bool(app.settings.get("look_for_updates")),
@@ -58,21 +58,21 @@ def get_update(exchange: Exchange) -> dict[str, Any]:
 
 
 def post_look(exchange: Exchange) -> dict[str, Any]:
-    exchange.app.updates.look()
+    exchange.host.updates.look()
     return get_update(exchange)
 
 
 def post_look_regularly(exchange: Exchange) -> dict[str, Any]:
-    exchange.app.look_for_updates(_switch(exchange))
+    exchange.host.look_for_updates(_switch(exchange))
     return get_update(exchange)
 
 
 def post_install_update(exchange: Exchange) -> dict[str, Any]:
-    return {"job": exchange.app.updates.install().snapshot()}
+    return {"job": exchange.host.updates.install().snapshot()}
 
 
 def post_dismiss_notice(exchange: Exchange) -> dict[str, Any]:
-    exchange.app.updates.dismiss_notice()
+    exchange.host.updates.dismiss_notice()
     return get_update(exchange)
 
 
@@ -80,29 +80,29 @@ def post_dismiss_notice(exchange: Exchange) -> dict[str, Any]:
 
 
 def get_startup(exchange: Exchange) -> dict[str, Any]:
-    app = exchange.app
+    app = exchange.host
     return {"state": app.background.state(), "icon": app.options.icon if app.has_icon else None}
 
 
 def post_icon(exchange: Exchange) -> dict[str, Any]:
-    exchange.app.show_icon(_switch(exchange))
+    exchange.host.show_icon(_switch(exchange))
     return get_startup(exchange)
 
 
 def post_startup(exchange: Exchange) -> dict[str, Any]:
-    exchange.app.background.switch(_switch(exchange))
-    exchange.app.changed()
+    exchange.host.background.switch(_switch(exchange))
+    exchange.host.changed()
     return get_startup(exchange)
 
 
 def post_quit(exchange: Exchange) -> dict[str, Any]:
     """End Veil. The answer is still sent."""
-    exchange.app.server.stop()
+    exchange.host.server.stop()
     return {}
 
 
 def post_restart(exchange: Exchange) -> dict[str, Any]:
-    exchange.app.restart()
+    exchange.host.restart()
     return {}
 
 
@@ -113,25 +113,25 @@ def post_uninstall(exchange: Exchange) -> dict[str, Any]:
     delete = exchange.data.get("delete_data")
     if not isinstance(delete, bool):
         raise Problem("Choose whether to keep your data.")
-    exchange.app.remove(delete_data=delete)
+    exchange.host.remove(delete_data=delete)
     return {}
 
 
 ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/programs", get_programs),
-    Endpoint("POST", "/api/programs/install", post_install_programs),
-    Endpoint("POST", "/api/programs/remove", post_remove_program),
-    Endpoint("POST", "/api/programs/look", post_look_for_program),
-    Endpoint("POST", "/api/programs/previous", post_previous_program),
-    Endpoint("GET", "/api/update", get_update),
-    Endpoint("POST", "/api/update/look", post_look),
-    Endpoint("POST", "/api/update/regularly", post_look_regularly),
-    Endpoint("POST", "/api/update/install", post_install_update),
-    Endpoint("POST", "/api/update/dismiss", post_dismiss_notice),
-    Endpoint("GET", "/api/startup", get_startup),
-    Endpoint("POST", "/api/startup", post_startup),
-    Endpoint("POST", "/api/icon", post_icon),
-    Endpoint("POST", "/api/quit", post_quit),
-    Endpoint("POST", "/api/restart", post_restart),
-    Endpoint("POST", "/api/uninstall", post_uninstall),
+    Endpoint("POST", "/api/programs/install", post_install_programs, owner=True),
+    Endpoint("POST", "/api/programs/remove", post_remove_program, owner=True),
+    Endpoint("POST", "/api/programs/look", post_look_for_program, owner=True),
+    Endpoint("POST", "/api/programs/previous", post_previous_program, owner=True),
+    Endpoint("GET", "/api/update", get_update, owner=True),
+    Endpoint("POST", "/api/update/look", post_look, owner=True),
+    Endpoint("POST", "/api/update/regularly", post_look_regularly, owner=True),
+    Endpoint("POST", "/api/update/install", post_install_update, owner=True),
+    Endpoint("POST", "/api/update/dismiss", post_dismiss_notice, owner=True),
+    Endpoint("GET", "/api/startup", get_startup, owner=True),
+    Endpoint("POST", "/api/startup", post_startup, owner=True),
+    Endpoint("POST", "/api/icon", post_icon, owner=True),
+    Endpoint("POST", "/api/quit", post_quit, owner=True),
+    Endpoint("POST", "/api/restart", post_restart, owner=True),
+    Endpoint("POST", "/api/uninstall", post_uninstall, owner=True),
 )

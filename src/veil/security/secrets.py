@@ -48,6 +48,9 @@ class KeyKeeper(Protocol):
     def fetch(self, vault: str, sealed: bytes) -> bytes:
         """Return the key or raise OSError."""
 
+    def forget(self, vault: str) -> None:
+        """Delete the key, or raise OSError."""
+
 
 class WindowsKeeper:
     """DPAPI: only the same Windows user can decrypt the key."""
@@ -67,6 +70,9 @@ class WindowsKeeper:
         from veil.core import windows
 
         return windows.unprotect(sealed, vault.encode("ascii"))
+
+    def forget(self, vault: str) -> None:
+        """Windows keeps nothing: the encrypted key is only in the database."""
 
 
 class MacKeeper:
@@ -89,6 +95,10 @@ class MacKeeper:
         options = ["find-generic-password", "-a", vault, "-s", _SERVICE, "-w"]
         answer = self._run([*options, *([self._keychain] if self._keychain else [])])
         return _key_from_text(answer)
+
+    def forget(self, vault: str) -> None:
+        options = ["delete-generic-password", "-a", vault, "-s", _SERVICE]
+        self._run([*options, *([self._keychain] if self._keychain else [])])
 
     def _run(self, options: list[str], data: bytes | None = None) -> bytes:
         return _ask(self._tool, options, data, {})
@@ -119,6 +129,9 @@ class LinuxKeeper:
     def fetch(self, vault: str, sealed: bytes) -> bytes:
         return _key_from_text(self._run(["lookup", "application", _SERVICE, "vault", vault]))
 
+    def forget(self, vault: str) -> None:
+        self._run(["clear", "application", _SERVICE, "vault", vault])
+
 
 class FileKeeper:
     """An owner-only file, for systems without a key store.
@@ -138,6 +151,9 @@ class FileKeeper:
 
     def fetch(self, vault: str, sealed: bytes) -> bytes:
         return _checked(base64.b64decode(self._path.read_bytes()))
+
+    def forget(self, vault: str) -> None:
+        self._path.unlink(missing_ok=True)
 
 
 def _checked(key: bytes) -> bytes:
@@ -177,12 +193,16 @@ class SecretStore:
     """Named secrets, each encrypted with AES-256-GCM and bound to its name.
 
     The key is fetched when the first secret is used, because the system may ask
-    the user to unlock the key store.
+    the user to unlock the key store. What belongs to the computer lies in another database than what belongs to its
+    owner, but both use the same key: ``other`` is the store that has it.
     """
 
-    def __init__(self, database: Database, keepers: list[KeyKeeper]) -> None:
+    def __init__(
+        self, database: Database, keepers: list[KeyKeeper], other: SecretStore | None = None
+    ) -> None:
         self._database = database
         self._keepers = keepers
+        self._other = other
         self._lock = threading.RLock()
         self._key: bytes | None = None
 
@@ -199,6 +219,8 @@ class SecretStore:
         raise SecretsLocked("Veil could not store its key on this computer. Restart Veil and try again.")
 
     def _load_key(self) -> bytes:
+        if self._other is not None:
+            return self._other._load_key()
         with self._lock:
             if self._key is None:
                 rows = self._database.read("SELECT id, keeper, sealed FROM vault")
@@ -266,5 +288,19 @@ class SecretStore:
     @property
     def keeper(self) -> str:
         """Name the key store in use, or return an empty text if there is no key yet."""
+        if self._other is not None:
+            return self._other.keeper
         rows = self._database.read("SELECT keeper FROM vault")
         return str(rows[0]["keeper"]) if rows else ""
+
+    def destroy_key(self) -> None:
+        """Take the key out of the key store, because everything that it opens is about to be deleted."""
+        with self._lock:
+            for row in self._database.read("SELECT id, keeper FROM vault"):
+                keeper = next((item for item in self._keepers if item.name == row["keeper"]), None)
+                try:
+                    if keeper is not None:
+                        keeper.forget(row["id"])
+                except OSError as exc:  # Without the database, the key opens nothing.
+                    log.debug("The key could not be deleted: %s", exc)
+            self._key = None

@@ -204,8 +204,42 @@ class Job:
                 log.exception("A job could not be interrupted")
 
 
+class Lanes:
+    """How many jobs this computer runs at once, for all people together. Nobody can take all lanes from the others."""
+
+    def __init__(self, most: int = MAX_RUNNING_JOBS, left_over: int = 2) -> None:
+        self._most, self._left_over = most, left_over
+        self._lock = threading.Lock()
+        self._used: dict[JobEngine, int] = {}
+
+    def join(self, engine: JobEngine) -> None:
+        with self._lock:
+            self._used[engine] = 0
+
+    def leave(self, engine: JobEngine) -> None:
+        with self._lock:
+            self._used.pop(engine, None)
+
+    def take(self, engine: JobEngine) -> bool:
+        with self._lock:
+            each = self._most if len(self._used) == 1 else self._most - self._left_over
+            if sum(self._used.values()) >= self._most or self._used.get(engine, each) >= each:
+                return False
+            self._used[engine] += 1
+            return True
+
+    def give(self, engine: JobEngine) -> None:
+        """A job has ended, so somebody else may be waiting for this lane."""
+        with self._lock:
+            if engine in self._used:
+                self._used[engine] -= 1
+            others = [other for other in self._used if other is not engine]
+        for other in others:
+            other.start_waiting()
+
+
 class JobEngine:
-    """Starts jobs in order. Uses one thread per running job and none while idle."""
+    """Starts jobs in order. Uses one thread per running job and none while idle. Each person has an own one."""
 
     def __init__(
         self,
@@ -215,8 +249,11 @@ class JobEngine:
         *,
         free_space: Callable[[Path], int] = lambda folder: shutil.disk_usage(folder).free,
         clock: Callable[[], float] = time.time,
+        lanes: Lanes | None = None,
     ) -> None:
         self._database = database
+        self._lanes = lanes or Lanes()
+        self._lanes.join(self)
         self._events = events
         self.folder = private_folder(folder).resolve()
         self._free_space = free_space
@@ -284,7 +321,7 @@ class JobEngine:
                 job.id, addon, kind, job.title, QUEUED, text, total, job.created,
             )  # fmt: skip
         self.announce(job)
-        self._start_waiting()
+        self.start_waiting()
         return self.get(job.id) or job
 
     def get(self, job_id: str) -> Job | None:
@@ -344,7 +381,7 @@ class JobEngine:
                     shutil.rmtree(folder, ignore_errors=True)
             self._remove_expired()
             self._schedule_clean_up()
-        self._start_waiting()
+        self.start_waiting()
 
     def close(self) -> None:
         with self._lock:
@@ -357,6 +394,7 @@ class JobEngine:
         deadline = time.monotonic() + STOP_TIMEOUT
         for thread in threads:
             thread.join(max(0.0, deadline - time.monotonic()))
+        self._lanes.leave(self)
 
     # --- Work. Methods below that change jobs need the lock. ---
 
@@ -380,13 +418,12 @@ class JobEngine:
         if not self.has_space(handler.needs_space):
             raise Problem("There is not enough free disk space.")
 
-    def _start_waiting(self) -> None:
+    def start_waiting(self) -> None:
+        """Start whatever may run now."""
         with self._lock:
             if self._closed:
                 return
             for job in self._jobs("state = ? ORDER BY created", QUEUED):
-                if len(self._running) >= MAX_RUNNING_JOBS:
-                    return
                 if (job.addon, job.kind) not in self._handlers:
                     self._finish(job, FAILED, "This feature is no longer part of Veil.")
                     continue
@@ -395,6 +432,8 @@ class JobEngine:
                 )
                 if same >= job.handler.parallel:
                     continue
+                if not self._lanes.take(self):
+                    return
                 job.state = RUNNING
                 self._running[job.id] = job
                 self._database.write(
@@ -450,7 +489,8 @@ class JobEngine:
         finally:
             with self._lock:
                 self._threads.discard(threading.current_thread())
-        self._start_waiting()
+        self._lanes.give(self)
+        self.start_waiting()
         if job.state in {SUCCEEDED, FAILED} and error != _CLOSING:
             for tell in self.on_end:
                 try:

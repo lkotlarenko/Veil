@@ -40,6 +40,20 @@ class Folders:
         """Addons by other people. They lie here for the same reason as ``files``."""
         return self.data / "backups" / "addons"
 
+    @property
+    def household(self) -> Path:
+        """What belongs to the computer or to other people than the owner. It lies here for the same reason as ``files``.
+
+        The database of the owner stays where it always was, so that older versions still find it after an update that did
+        not work.
+        """
+        return self.data / "backups" / "household"
+
+    def of_member(self, profile_id: str) -> Folders:
+        """The folders of one member. Nobody else's files are in them."""
+        data, cache = self.household / "profiles" / profile_id, self.cache / "profiles" / profile_id
+        return Folders(data, cache, self.logs, data)
+
     @classmethod
     def for_user(cls, override: str = "") -> Folders:
         """Return the usual folders of this system. ``override`` or VEIL_DATA_DIR replaces them all."""

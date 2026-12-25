@@ -8,10 +8,13 @@ import os
 import re
 import stat
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
 from io import FileIO
 from pathlib import Path
 from typing import BinaryIO
+
+from veil.core.errors import Problem
 
 _DRIVE = re.compile(r"^[A-Za-z]:")
 MAX_PATH_LENGTH = 4096
@@ -23,6 +26,58 @@ _NOT_IN_NAMES = re.compile(
 _DEVICES = re.compile(
     r"(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[0-9\u00b9\u00b2\u00b3])\s*(\..*)?", re.IGNORECASE
 )
+
+
+@dataclass(frozen=True)
+class Grant:
+    """A folder that the owner opened for somebody. ``addon`` is where the owner chose it, such as the Gallery."""
+
+    addon: str
+    folder: Path
+    change: bool
+
+
+class FolderRights:
+    """Which folders of this computer one person may use, and in which ones they may change something.
+
+    The owner chooses folders by clicking and may do everything in them. Everybody else gets exactly the folders that the
+    owner opened for them, each one only to look at or also to change. ``granted`` is asked every time, so taking a folder
+    away counts at once.
+    """
+
+    def __init__(self, granted: Callable[[], Sequence[Grant]] | None = None) -> None:
+        self._granted = granted
+
+    @property
+    def chooses(self) -> bool:
+        """Whether this person may look for folders on this computer."""
+        return self._granted is None
+
+    def folders(self, addon: str) -> list[Path]:
+        """The folders of an addon that were opened for somebody who cannot choose any."""
+        return [grant.folder for grant in self._granted() if grant.addon == addon] if self._granted else []
+
+    def may_change(self, path: Path) -> bool:
+        """Whether files at or below ``path`` may be written, moved or deleted. The closest open folder decides."""
+        if self._granted is None:
+            return True
+        real = path.resolve()
+        around = [
+            (len(folder.parts), grant.change)
+            for grant in self._granted()
+            if real.is_relative_to(folder := grant.folder.resolve())
+        ]
+        # The same folder may be open for two addons. Then the stricter one counts.
+        deepest = max((depth for depth, _ in around), default=0)
+        return bool(around) and all(change for depth, change in around if depth == deepest)
+
+    def check_change(self, *paths: Path) -> None:
+        for path in paths:
+            if not self.may_change(path):
+                raise Problem(
+                    "You can look at this folder, but not change it. The owner of this Veil can allow it.",
+                    status=403, code="read_only",
+                )  # fmt: skip
 
 
 def is_safe_relative(value: object) -> bool:

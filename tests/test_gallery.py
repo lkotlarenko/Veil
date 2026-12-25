@@ -419,7 +419,7 @@ def test_a_search_for_files_that_had_to_wait_does_not_block_later_ones(
     first = gallery.start_scan()["id"]
     assert gallery.start_scan()["id"] == first  # It is still waiting.
     monkeypatch.setattr("veil.core.jobs.MAX_RUNNING_JOBS", 6)
-    veil.jobs._start_waiting()
+    veil.jobs.start_waiting()
     finish(veil.jobs, first)
     assert gallery.start_scan()["id"] != first
 

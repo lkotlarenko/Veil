@@ -23,6 +23,7 @@ from veil.security.paths import open_regular
 
 if TYPE_CHECKING:
     from veil.app import Application
+    from veil.space import Space
 
 CHUNK = 256 * 1024
 ACCEPTED = "veil.accepted"  # The guard tells the server that a long upload is welcome.
@@ -35,15 +36,20 @@ BrowserSession = Session[dict[str, Any]]
 
 @dataclass
 class Exchange:
-    """A checked request. Public routes may run without a session."""
+    """A checked request. Public routes may run without a session.
 
-    app: Application
+    ``app`` is the space of whoever is logged in, and everything that a route can reach by it belongs to this person.
+    ``host`` is the computer. It is only there for the owner, so that a route which forgot to say ``owner`` is closed too.
+    """
+
+    door: Application  # For the guard, and for routes that have to decide themselves who gets in.
     method: str
     path: str
     address: str
     secure: bool
     headers: Mapping[str, str]
     session_or_none: BrowserSession | None = None
+    space: Space | None = None  # Chosen by the guard, only by the session.
     new_cookie: str = ""
     forget_cookie: bool = False
     data: dict[str, Any] = field(default_factory=dict)
@@ -56,6 +62,18 @@ class Exchange:
         return self.session_or_none
 
     @property
+    def app(self) -> Space:
+        if self.space is None:
+            raise Problem("Please log in.", status=401, code="login_required")
+        return self.space
+
+    @property
+    def host(self) -> Application:
+        if not self.app.is_owner:
+            raise owner_only()
+        return self.door
+
+    @property
     def byte_range(self) -> str:
         value = self.headers.get("range", "").strip()
         return value if _RANGE.fullmatch(value) else ""
@@ -63,6 +81,10 @@ class Exchange:
     def text(self, name: str, limit: int = 500) -> str:
         value = self.data.get(name, "")
         return value[:limit] if isinstance(value, str) else ""
+
+
+def owner_only() -> Problem:
+    return Problem("Only the owner of this Veil can do this.", status=403, code="owner_only")
 
 
 @dataclass(frozen=True)
@@ -73,6 +95,7 @@ class Endpoint:
     path: str
     handler: Callable[[Exchange], Reply | Response]
     public: bool = False
+    owner: bool = False  # Whether this belongs to the computer. Members of the household get 403.
     max_body: int = MAX_BODY
     upload: Callable[[Exchange, int], Receiver] | None = None  # Instead of JSON, the body is a file.
 

@@ -93,7 +93,7 @@ def do(veil: Application, browser: Browser, addon: str, name: str, data: Any = N
 def clip(addon: str, browser: Browser, veil: Application, tmp_path: Path) -> str:
     """A video in the library of the addon."""
     path = film(tmp_path / "clip.mp4", "-c:v", "libx264", "-c:a", "aac")
-    return str(veil.community.places.library.add(addon, "clip.mp4", path)["id"])
+    return str(veil.own.guests.places.library.add(addon, "clip.mp4", path)["id"])
 
 
 def test_the_guide_describes_everything_a_program_has(addon: str, browser: Browser) -> None:
@@ -116,14 +116,14 @@ def test_large_files_pass_in_pieces(addon: str, browser: Browser, veil: Applicat
     job = do(veil, browser, addon, "pieces")
     assert job.state == "succeeded", job.error
     found = job.result["answer"]
-    data = veil.community.places.library.path(addon, found["id"]).read_bytes()
+    data = veil.own.guests.places.library.path(addon, found["id"]).read_bytes()
     assert found["size"] == len(data) == 15 * 1024**2
     assert (data[:1], data[5 * 1024**2 :][:1], data[-1:]) == (b"A", b"B", b"C")
 
 
 def test_a_stopped_task_leaves_nothing(addon: str, browser: Browser, veil: Application) -> None:
     job = ask(browser, addon, "task", name="endless", data=None)["job"]["id"]
-    folder = veil.community.places.library.folder(addon)
+    folder = veil.own.guests.places.library.folder(addon)
     wait_for(lambda: [path for path in folder.iterdir() if path.stat().st_size > 1000])
     browser.post("/api/jobs/cancel", {"id": job})
     assert finish(veil.jobs, job).state == "cancelled"
@@ -135,7 +135,7 @@ def test_a_task_ends_after_its_time(addon: str, browser: Browser, veil: Applicat
         assert browser.post(f"/api/addons/{addon}/task", {"name": "endless", "seconds": wrong}).status == 400
     job = do(veil, browser, addon, "endless", seconds=10)
     assert job.state == "failed" and "not finished in time" in job.error
-    assert list(veil.community.places.library.folder(addon).iterdir()) == []
+    assert list(veil.own.guests.places.library.folder(addon).iterdir()) == []
 
 
 def test_a_task_asks_for_room_first(addon: str, browser: Browser, veil: Application) -> None:
@@ -170,7 +170,7 @@ def test_files_come_straight_into_the_library(
     job = do(veil, browser, addon, "load", {"url": "https://files.example/a.txt"})
     assert job.state == "succeeded", job.error
     assert (
-        veil.community.places.library.path(addon, job.result["answer"]["id"]).read_bytes() == b"from outside"
+        veil.own.guests.places.library.path(addon, job.result["answer"]["id"]).read_bytes() == b"from outside"
     )
     assert "only works in a task" in run(browser, addon, "heavy")["error"]
     # A page with an error is no file.
@@ -201,7 +201,7 @@ def test_files_only_come_from_servers_that_the_owner_saw(url: Any, addon: str, b
     job = do(veil, browser, addon, "load", {"url": url})
     assert job.state == "failed" and job.error
     assert all(seen.host != "evil.example" for seen in web.requests)
-    assert list(veil.community.places.library.folder(addon).iterdir()) == []
+    assert list(veil.own.guests.places.library.folder(addon).iterdir()) == []
 
 
 # --- FFmpeg ---
@@ -250,7 +250,7 @@ def test_ffmpeg_only_does_what_is_known(change: dict[str, Any], addon: str, clip
     work = {"inputs": [{"id": clip}], "options": ["-an"], "name": "a.mp4", **change}
     job = do(veil, browser, addon, "convert", work)
     assert job.state == "failed" and "root:" not in job.error and not job.file
-    assert [path.name for path in veil.community.places.library.folder(addon).iterdir()] == [clip]
+    assert [path.name for path in veil.own.guests.places.library.folder(addon).iterdir()] == [clip]
 
 
 def test_a_playlist_cannot_make_ffmpeg_read_other_files(addon: str, browser: Browser, veil: Application, tmp_path: Path) -> None:  # fmt: skip
@@ -260,7 +260,7 @@ def test_a_playlist_cannot_make_ffmpeg_read_other_files(addon: str, browser: Bro
     for number, text in enumerate((f"ffconcat version 1.0\nfile '{secret}'\n", f"#EXTM3U\n#EXTINF:1,\nfile://{secret}\n#EXT-X-ENDLIST\n")):  # fmt: skip
         trick = tmp_path / f"trick{number}.mp4"
         trick.write_text(text)
-        made = veil.community.places.library.add(addon, trick.name, trick)["id"]
+        made = veil.own.guests.places.library.add(addon, trick.name, trick)["id"]
         assert "error" in run(browser, addon, "look", {"id": made})
         assert do(veil, browser, addon, "convert", {"inputs": [{"id": made}], "options": [], "name": "a.mp4"}).state == "failed"  # fmt: skip
 

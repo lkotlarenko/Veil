@@ -13,7 +13,6 @@ import pytest
 
 from tests.helpers import PASSWORD, Browser
 from veil.app import Application, Network
-from veil.web.endpoints import all_endpoints
 from veil.web.exchange import Endpoint, Exchange
 from veil.web.guard import Guard
 
@@ -56,7 +55,9 @@ def ask(guard: Guard, port: int, method: str = "GET", path: str = "/api/session"
 
 @pytest.fixture
 def guard(veil: Application, browser: Browser) -> Guard:
-    return Guard(veil, all_endpoints(veil))
+    guard = Guard(veil)
+    guard.use(veil.own)
+    return guard
 
 
 @pytest.fixture
@@ -103,11 +104,17 @@ def test_a_body_without_a_clear_end_is_refused(guard: Guard, browser: Browser) -
         assert answer.status == 411, length
 
 
-def test_a_fault_never_tells_what_is_inside(veil: Application, browser: Browser) -> None:
+def test_a_fault_never_tells_what_is_inside(
+    veil: Application, browser: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
     def broken(exchange: Exchange) -> dict[str, Any]:
         raise RuntimeError("/somewhere/private and the key 12345")
 
-    guard = Guard(veil, [Endpoint("GET", "/api/broken", broken, public=True)])
+    monkeypatch.setattr(
+        "veil.web.guard.all_endpoints", lambda space: [Endpoint("GET", "/api/broken", broken, public=True)]
+    )
+    guard = Guard(veil)
+    guard.use(veil.own)
     answer = ask(guard, browser.port, path="/api/broken", address=HERE, secure=False)
     assert answer.status == 500
     assert (

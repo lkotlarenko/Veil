@@ -106,6 +106,8 @@ class Explorer:
             if not directory:
                 root = self._index.folders().get(folder)
                 found["name"] = (root.name or str(root)) if root is not None else ""
+            root = self._index.folders().get(folder)
+            found["change"] = root is not None and self._context.rights.may_change(root)
         if covers:
             pictured = {"image", MOVING} | ({"video"} if folder != WEB and self._film_pictures() else set())
             found["covers"] = [
@@ -157,6 +159,7 @@ class Explorer:
             raise Problem(f"The Gallery can show up to {MAX_PLACES:,} folders.")
         folder, directory = self.where(place)
         root = self._index.folders()[folder]
+        self._context.rights.check_change(root)
         try:
             if not has_room(root):
                 raise Problem("There is not enough free space for this folder.")
@@ -176,6 +179,7 @@ class Explorer:
         path = exact_folder(self._index.folders()[folder], directory) if directory else None
         if path is None:
             raise Problem("Only a folder inside of your folders can be removed.")
+        self._context.rights.check_change(path)
         try:
             path.rmdir()
         except OSError as exc:

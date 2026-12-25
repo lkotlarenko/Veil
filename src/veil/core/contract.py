@@ -48,6 +48,7 @@ from veil.core.transcription import LIBRARY as SPEECH
 from veil.core.transcription import Transcriber
 from veil.security.files import private_folder
 from veil.security.outbound import OutboundClient
+from veil.security.paths import FolderRights
 from veil.security.secrets import SecretStore
 from veil.security.service_client import ServiceClient
 
@@ -205,7 +206,7 @@ class AddonContext:
                  outbound: OutboundClient, picker: FolderPicker, shared: SharedFolders,
                  inputs: InputFiles, learning: Learning, binaries: Binaries, events: EventBus, storage: Path,
                  services: Services, notifications: Notifications, transcriber: Transcriber,
-                 feeds: CalendarFeeds) -> None:  # fmt: skip
+                 feeds: CalendarFeeds, rights: FolderRights) -> None:  # fmt: skip
         self._addon = addon
         self._feeds = feeds
         self._transcriber = transcriber
@@ -221,7 +222,8 @@ class AddonContext:
         self._secrets = secrets
         self._services = services
         self.database = database
-        self.settings = Settings(database, secrets, addon.id, addon.settings_schema, picker)
+        self.rights = rights  # What this person may do in folders of this computer.
+        self.settings = Settings(database, secrets, addon.id, addon.settings_schema, picker, rights)
         self.cache = jobs.folder.parent / addon.id  # Can be deleted by the user at any time.
 
     @property
@@ -300,6 +302,10 @@ class AddonContext:
             except (OSError, RuntimeError):
                 continue
         return found
+
+    def folders_to_fill(self, name: str) -> list[Path]:
+        """Those of ``folders`` in which this person may also put something."""
+        return [folder for folder in self.folders(name) if self.rights.may_change(folder)]
 
     @property
     def shared(self) -> SharedFolders:

@@ -18,8 +18,9 @@ import pytest
 from tests.community import INDEX, SITE, Repository, allow, ask, install, manifest, package
 from tests.helpers import Answer, Browser, FakeWeb, Seen, finish, wait_for
 from veil.app import Application
-from veil.core.community import guest, library, sources
-from veil.core.community.library import CRASHING, DAMAGED
+from veil.core.community import guest, guests, sources
+from veil.core.community.guests import DAMAGED
+from veil.core.community.library import CRASHING
 from veil.core.community.sources import candidates, find_index, read_index
 from veil.core.errors import Problem
 from veil.core.folders import Folders
@@ -291,7 +292,7 @@ def test_updates_show_what_is_new_and_keep_the_data(shop: Repository, veil: Appl
     shop.offer(manifest(permissions={"storage": True}, settings_schema=[{"name": "word", "kind": "text", "label": "Word"}]))  # fmt: skip
     addon_id = install(veil)
     veil.addons.addons[addon_id].context.settings.set("word", "kept")
-    veil.community.places.data.put(addon_id, "note", 5)
+    veil.own.guests.places.data.put(addon_id, "note", 5)
     before = folders_of(veil)
     shop.offer(manifest(version="1.1.0", permissions={"storage": True, "network": ["api.example.org"]}, entry_backend="backend.js",
                         settings_schema=[{"name": "word", "kind": "text", "label": "Word"}]), {"backend.js": "export default {};"})  # fmt: skip
@@ -301,7 +302,7 @@ def test_updates_show_what_is_new_and_keep_the_data(shop: Repository, veil: Appl
     install(veil)
     assert veil.addons.addons[addon_id].version == "1.1.0"
     assert veil.addons.addons[addon_id].context.settings.get("word") == "kept"
-    assert veil.community.places.data.get(addon_id, "note") == 5
+    assert veil.own.guests.places.data.get(addon_id, "note") == 5
     assert len(folders_of(veil)) == 1 and folders_of(veil) != before
     # An older version is never offered as an update, and cannot be installed over a newer one.
     shop.offer(manifest(version="1.0.5"))
@@ -323,7 +324,7 @@ def test_a_new_version_that_does_not_start_changes_nothing(
             raise RuntimeError("broken on purpose")
         return real(package, *rest)
 
-    monkeypatch.setattr(library, "make", broken)
+    monkeypatch.setattr(guests, "make", broken)
     shop.offer(manifest(version="2.0.0"))
     with pytest.raises(AssertionError, match="does not work here"):
         install(veil)
@@ -354,9 +355,9 @@ def test_a_broken_addon_never_stops_veil(
     elif damage == "everything":
         shutil.rmtree(folder)
     elif damage == "row":
-        veil.database.write("UPDATE community_addons SET about = '{}' WHERE id = 'x-hello'")
+        veil.host_database.write("UPDATE community_addons SET about = '{}' WHERE id = 'x-hello'")
     elif damage == "text":
-        veil.database.write("UPDATE community_addons SET files = 'nonsense' WHERE id = 'x-hello'")
+        veil.host_database.write("UPDATE community_addons SET files = 'nonsense' WHERE id = 'x-hello'")
     veil.close()
     if damage == "error":
         real = guest.make
@@ -366,7 +367,7 @@ def test_a_broken_addon_never_stops_veil(
                 raise RuntimeError("broken on purpose")
             return real(package, *rest)
 
-        monkeypatch.setattr(library, "make", make)
+        monkeypatch.setattr(guests, "make", make)
     app = restarted(folders, web)
     try:
         assert "x-hello" not in app.addons.addons
@@ -397,9 +398,9 @@ def test_a_blocked_addon_gets_another_chance(shop: Repository, veil: Application
 def test_only_crashing_blocks_an_addon(shop: Repository, veil: Application) -> None:
     addon_id = install(veil)
     for crashed in [True] * 4 + [False] + [True] * 4:
-        veil.community._ran(addon_id, crashed)
+        veil.own.guests._ran(addon_id, crashed)
     assert installed(veil)[addon_id]["trouble"] == ""
-    veil.community._ran(addon_id, True)
+    veil.own.guests._ran(addon_id, True)
     wait_for(lambda: addon_id not in veil.addons.addons)
     assert installed(veil)[addon_id]["trouble"] == CRASHING
 
@@ -429,17 +430,18 @@ def prepared(shop: Repository, veil: Application) -> str:
     settings = veil.addons.addons[addon_id].context.settings
     settings.set("word", "mine")
     settings.set("key", "hidden")
-    veil.community.places.data.put(addon_id, "note", "text")
+    veil.own.guests.places.data.put(addon_id, "note", "text")
     return addon_id
 
 
 def traces(veil: Application, addon_id: str) -> set[str]:
     """Look for the addon in every table."""
     found = set()
-    for row in veil.database.read("SELECT name FROM sqlite_master WHERE type = 'table'"):
-        rows = veil.database.read(f"SELECT * FROM {row['name']}")  # noqa: S608 - names of our own tables
-        if any(addon_id in str(value) for values in rows for value in tuple(values)):
-            found.add(row["name"])
+    for database in (veil.database, veil.host_database):
+        for row in database.read("SELECT name FROM sqlite_master WHERE type = 'table'"):
+            rows = database.read(f"SELECT * FROM {row['name']}")  # noqa: S608 - names of our own tables
+            if any(addon_id in str(value) for values in rows for value in tuple(values)):
+                found.add(row["name"])
     return found
 
 
@@ -482,7 +484,7 @@ def test_data_of_others_cannot_be_deleted_this_way(veil: Application, browser: B
     for owner in ("veil", "gallery", "addons"):
         browser.post("/api/community/forget", {"addon": owner})
         assert browser.post("/api/community/remove", {"addon": owner, "keep_data": False}).status == 404
-    assert veil.database.read("SELECT 1 FROM settings WHERE owner = 'veil' AND name = 'network'")
+    assert veil.host_database.read("SELECT 1 FROM settings WHERE owner = 'veil' AND name = 'network'")
 
 
 def test_removing_a_repository_keeps_its_addons(shop: Repository, veil: Application) -> None:

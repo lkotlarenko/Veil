@@ -67,23 +67,30 @@ def post_restore(exchange: Exchange) -> dict[str, Any]:
 
 
 def _check_update(exchange: Exchange) -> None:
-    if exchange.app.updates.public()["state"] == "ready":
+    if exchange.app.is_owner and exchange.host.updates.public()["state"] == "ready":
         raise Problem(NO_UPDATE, status=409)
+
+
+def _start_again(exchange: Exchange) -> dict[str, Any]:
+    """Put the chosen data in place. For the owner, all of Veil starts again. For a member, only the own space does."""
+    if exchange.app.is_owner:
+        exchange.host.start_again()
+        return {"restarts": True}
+    exchange.door.household.reopen(exchange.session.profile)
+    return {"restarts": False}
 
 
 def post_apply(exchange: Exchange) -> dict[str, Any]:
     """Restart Veil with the data of the backup. The answer is still sent."""
     _check_update(exchange)
     exchange.app.backups.apply()
-    exchange.app.start_again()
-    return {}
+    return _start_again(exchange)
 
 
 def post_back(exchange: Exchange) -> dict[str, Any]:
     _check_update(exchange)
     exchange.app.backups.go_back()
-    exchange.app.start_again()
-    return {}
+    return _start_again(exchange)
 
 
 def post_dismiss(exchange: Exchange) -> dict[str, Any]:
@@ -94,11 +101,11 @@ def post_dismiss(exchange: Exchange) -> dict[str, Any]:
 ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/backup", get_backup),
     Endpoint("GET", "/api/backup/contents", get_contents),
-    Endpoint("POST", "/api/backup/plan", post_plan),
+    Endpoint("POST", "/api/backup/plan", post_plan, owner=True),
     Endpoint("POST", "/api/backup/make", post_make),
-    Endpoint("POST", "/api/backup/send", post_send),
-    Endpoint("GET", "/api/backup/snapshots", get_snapshots),
-    Endpoint("GET", "/api/backup/snapshots/{name}", get_snapshot),
+    Endpoint("POST", "/api/backup/send", post_send, owner=True),
+    Endpoint("GET", "/api/backup/snapshots", get_snapshots, owner=True),
+    Endpoint("GET", "/api/backup/snapshots/{name}", get_snapshot, owner=True),
     Endpoint("POST", "/api/backup/file", _no_handler, upload=_receive),
     Endpoint("POST", "/api/backup/restore", post_restore),
     Endpoint("POST", "/api/backup/apply", post_apply),

@@ -154,7 +154,7 @@ def test_a_database_of_its_own(able: str, browser: Browser, veil: Application) -
         {"text": "it's; fine", "data": {"$bytes": data}},
         {"text": "日本", "data": None},
     ]
-    path = veil.community.places.databases.path(able)
+    path = veil.own.guests.places.databases.path(able)
     assert path.stat().st_mode & 0o077 == 0 or sys.platform == "win32"
 
 
@@ -200,7 +200,7 @@ def test_steps_that_do_not_work_are_refused_at_once(steps: str, shop: Repository
     shop.offer(about(), {"database/1.sql": steps})
     with pytest.raises(AssertionError, match=r"Step 1|semicolon"):
         install(veil)
-    assert not veil.community.places.databases.path("x-hello").exists()
+    assert not veil.own.guests.places.databases.path("x-hello").exists()
 
 
 def test_steps_are_cut_at_the_right_places() -> None:
@@ -229,7 +229,7 @@ HOSTILE = [
 @pytest.mark.parametrize("statement", HOSTILE)
 def test_sql_never_leaves_its_file(statement: str, able: str, browser: Browser, veil: Application, tmp_path: Path) -> None:  # fmt: skip
     rows(browser, able, "SELECT 1")
-    folder = veil.community.places.databases.path(able).parent
+    folder = veil.own.guests.places.databases.path(able).parent
     before = sorted(path.name for path in folder.iterdir())
     said = sql(browser, able, "INSERT INTO notes (text) VALUES ('before')", statement.format(folder=folder))
     if "answer" not in said:
@@ -321,7 +321,7 @@ def test_a_new_version_is_only_tried_if_there_is_room(able: str, browser: Browse
     sql(browser, able, "INSERT INTO notes (text) VALUES ('kept')")
     monkeypatch.setattr(shelf, "_room", lambda folder: 10_000)
     with pytest.raises(Problem, match="disk space"):
-        veil.community.places.databases.check(able, [ONE, TWO], tmp_path)
+        veil.own.guests.places.databases.check(able, [ONE, TWO], tmp_path)
     assert not list(tmp_path.glob("trial*"))
 
 
@@ -334,7 +334,7 @@ def test_addons_never_see_the_database_of_each_other(able: str, shop: Repository
 
 def test_a_damaged_database_is_explained(able: str, browser: Browser, veil: Application) -> None:
     rows(browser, able, "SELECT 1")
-    veil.community.places.databases.path(able).write_bytes(b"nonsense" * 1000)
+    veil.own.guests.places.databases.path(able).write_bytes(b"nonsense" * 1000)
     assert "damaged" in sql(browser, able, "SELECT 1")["error"]
 
 
@@ -359,7 +359,7 @@ def test_a_library_of_its_own(able: str, browser: Browser, veil: Application) ->
     assert "same ending" in service(browser, able, "library.rename", id=second, name="c.png")["error"]
     service(browser, able, "library.remove", id=second)
     assert service(browser, able, "library.about", id=second)["error"]
-    assert [path.name for path in veil.community.places.library.folder(able).iterdir()] == [first["id"]]
+    assert [path.name for path in veil.own.guests.places.library.folder(able).iterdir()] == [first["id"]]
 
 
 def test_an_addon_can_keep_what_it_was_given(able: str, browser: Browser) -> None:
@@ -377,7 +377,7 @@ def test_names_never_lead_out_of_the_library(
     service(browser, able, "library.write", id=made, body="YQ==")
     found = service(browser, able, "library.finish", id=made)["answer"]
     assert not {"/", "\\", "\u202e"} & set(found["name"]) and not found["name"].startswith(".")
-    assert [path.name for path in veil.community.places.library.folder(able).iterdir()] == [made]
+    assert [path.name for path in veil.own.guests.places.library.folder(able).iterdir()] == [made]
 
 
 @pytest.mark.parametrize("wrong", ["../a", "", None, 5, "0" * 32, "x" * 32, ["a"], "../../../../veil.db"])
@@ -407,13 +407,13 @@ def test_libraries_are_kept_apart(able: str, shop: Repository, veil: Application
 
 
 def test_a_library_has_limits(able: str, browser: Browser, veil: Application, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
-    folder = veil.community.places.library.folder(able)
+    folder = veil.own.guests.places.library.folder(able)
     monkeypatch.setattr(shelf, "MAX_LIBRARY", 20)
     # What is still being written counts as well.
     both = [service(browser, able, "library.create", name="a.txt")["answer"]["id"] for _ in range(2)]
     said = [service(browser, able, "library.write", id=one, body=base64.b64encode(b"x" * 15).decode()) for one in both]  # fmt: skip
     assert "error" not in said[0] and "full" in said[1]["error"]
-    veil.community.places.library.stop(able)
+    veil.own.guests.places.library.stop(able)
     kept = add(browser, able, data=b"x" * 15)
     assert "full" in add(browser, able, data=b"x" * 6)["error"]
     monkeypatch.setattr(shelf, "MAX_FILES", 1)
@@ -426,12 +426,12 @@ def test_a_library_has_limits(able: str, browser: Browser, veil: Application, mo
     opened = [service(browser, able, "library.create", name="a.txt")["answer"]["id"] for _ in range(20)]
     assert len(list(folder.iterdir())) == 1 + shelf.MAX_OPEN
     assert "error" in service(browser, able, "library.write", id=opened[0], body="YQ==")
-    veil.community.places.library.stop(able)
+    veil.own.guests.places.library.stop(able)
     assert [path.name for path in folder.iterdir()] == [kept["id"]]
 
 
 def test_an_upload_that_breaks_off_leaves_nothing(able: str, veil: Application) -> None:
-    library = veil.community.places.library
+    library = veil.own.guests.places.library
     writing = library.create(able, "a.txt", 10)
     writing.write(b"half")
     with pytest.raises(Problem, match="completely"):
@@ -446,7 +446,7 @@ def test_an_upload_that_breaks_off_leaves_nothing(able: str, veil: Application) 
 def test_the_list_and_the_disk_come_together_after_a_crash(
     able: str, browser: Browser, veil: Application
 ) -> None:
-    library = veil.community.places.library
+    library = veil.own.guests.places.library
     lost, kept = add(browser, able)["id"], add(browser, able, "b.txt")["id"]
     (library.folder(able) / lost).unlink()
     (library.folder(able) / ("f" * 32)).write_bytes(b"x")
@@ -642,7 +642,7 @@ def test_uninstalling_removes_everything_it_kept(able: str, browser: Browser, ve
     add(browser, able)
     rows(browser, able, "SELECT 1")
     service(browser, able, "badge", text="1")
-    root = veil.community.places.databases.path(able).parents[1]
+    root = veil.own.guests.places.databases.path(able).parents[1]
     assert {"community_files", "community_shown"} <= traces(veil, able)
     browser.post("/api/community/remove", {"addon": able, "keep_data": False})
     assert traces(veil, able) <= {"jobs"}
@@ -660,8 +660,8 @@ def test_kept_files_and_lists_return_with_the_addon(able: str, browser: Browser,
     assert rows(browser, able, "SELECT text FROM notes") == [{"text": "kept"}]
     veil.community.remove(able, keep_data=True)
     veil.community.forget_kept(able)
-    assert not veil.community.places.databases.path(able).exists()
-    assert not (veil.community.places.library._folder / able).exists()
+    assert not veil.own.guests.places.databases.path(able).exists()
+    assert not (veil.own.guests.places.library._folder / able).exists()
 
 
 def test_the_data_of_an_installed_addon_cannot_be_deleted_like_that_of_a_removed_one(able: str, browser: Browser, veil: Application) -> None:  # fmt: skip
@@ -673,7 +673,7 @@ def test_the_data_of_an_installed_addon_cannot_be_deleted_like_that_of_a_removed
 def test_a_copy_is_whole_while_somebody_writes(able: str, browser: Browser, veil: Application, tmp_path: Path) -> None:  # fmt: skip
     sql(browser, able, "INSERT INTO notes (text) VALUES ('a')")
     target = tmp_path / "copy.db"
-    veil.community.places.databases.copy_file(veil.community.places.databases.path(able), target)
+    veil.own.guests.places.databases.copy_file(veil.own.guests.places.databases.path(able), target)
     copy = sqlite3.connect(target)
     assert copy.execute("SELECT text FROM notes").fetchall() == [("a",)]
     copy.close()
@@ -731,8 +731,8 @@ def test_everything_it_keeps_returns_from_a_backup(able: str, browser: Browser, 
     veil.backups.apply()
     new = again(veil)
     assert _kept(new, able) == (["kept.txt"], [{"text": "kept"}])
-    (file,) = new.community.places.library.find(able)["files"]
-    assert new.community.places.library.path(able, file["id"]).read_bytes() == b"kept"
+    (file,) = new.own.guests.places.library.find(able)["files"]
+    assert new.own.guests.places.library.path(able, file["id"]).read_bytes() == b"kept"
     new.check_restored(lambda: True)
     assert new.swap.state == DONE
     new.backups.go_back()

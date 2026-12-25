@@ -39,6 +39,16 @@ class HostNotes(Protocol):
         """Show a message, or raise a Problem that says why not."""
 
 
+class NoNotes:
+    """For everybody but the owner: what Veil tells them is not meant for whoever sits at this computer."""
+
+    def works(self) -> bool:
+        return False
+
+    def show(self, title: str, text: str) -> None:
+        raise Problem("Messages on the computer itself are only for the owner of this Veil.")
+
+
 def plain(text: str) -> str:
     """No program takes this for an option or for the name of a file."""
     return f"{_GUARD}{text}" if text.startswith(("-", "@", "/")) else text

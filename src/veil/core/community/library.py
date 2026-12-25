@@ -3,7 +3,8 @@
 """The addons by other people on this computer: allowing, installing, updating, blocking and removing them.
 
 They are off until the owner allows them, and each one is confirmed with everything it wants. A damaged one is
-blocked and explained. It never keeps Veil from starting, because nothing of it runs inside Veil.
+blocked and explained. It never keeps Veil from starting, because nothing of it runs inside Veil. This part belongs to
+the whole household. What each person has of an addon is in ``guests.py``.
 """
 
 from __future__ import annotations
@@ -14,18 +15,15 @@ import secrets
 import shutil
 import threading
 import time
-from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from veil.core.community.extras import MORE, Places, Shown
-from veil.core.community.guest import PREFIX, make, read_steps
+from veil.core.community.extras import MORE
+from veil.core.community.guest import PREFIX, read_steps
+from veil.core.community.guests import MAX_CRASHES, OWNER, Guests, Installed
 from veil.core.community.packages import MAX_UNPACKED, Package, open_package
-from veil.core.community.runner import Runner
-from veil.core.community.services import DATA, Data
-from veil.core.community.shelf import Databases, Library
+from veil.core.community.services import DATA
 from veil.core.community.sources import MAX_PACKAGE, Index, Offer, check_stranger, find_index
 from veil.core.contract import Addon
 from veil.core.database import Database, Migration
@@ -33,7 +31,6 @@ from veil.core.errors import Problem
 from veil.core.fetch import fetch_exactly
 from veil.core.jobs import UNFINISHED, Job, JobEngine, JobHandler
 from veil.core.manifest import Manifest, check_manifest, describe, version_number
-from veil.core.registry import AddonRegistry
 from veil.core.settings import Setting, Settings
 from veil.security.files import private_folder
 from veil.security.outbound import OutboundClient
@@ -41,7 +38,6 @@ from veil.security.secrets import SecretStore
 
 log = logging.getLogger("veil")
 
-OWNER = "community"
 KIND = "install"
 MIGRATIONS: tuple[Migration, ...] = (
     ("CREATE TABLE community_repositories (url TEXT PRIMARY KEY, name TEXT NOT NULL, address TEXT NOT NULL, added REAL NOT NULL)",
@@ -56,45 +52,29 @@ MIGRATIONS: tuple[Migration, ...] = (
 MAX_REPOSITORIES = 30
 MAX_ADDONS = 50
 MAX_ALL = 400 * 1024**2
-MAX_CRASHES = 5  # In a row.
 KEEP_INDEX = 10 * 60.0
 NOT_ALLOWED = "Allow addons by other people in the settings first."
-DAMAGED = "Its files were changed or are missing. Install it again."
 CRASHING = f"It stopped working {MAX_CRASHES} times in a row, so Veil switched it off."
-
-
-@dataclass(frozen=True)
-class Installed:
-    id: str  # With the prefix.
-    source: str
-    sha256: str
-    trouble: str
-    package: Package
 
 
 class Community:
     def __init__(
         self, database: Database, secret_store: SecretStore, jobs: JobEngine, outbound: OutboundClient,
-        registry: AddonRegistry, folder: Path, storage: Path, own: Sequence[type[Addon]],
+        owner: Guests, folder: Path, own: Sequence[type[Addon]],
         clock: Callable[[], float] = time.time,
     ) -> None:  # fmt: skip
         self._database = database
-        self._secrets = secret_store
         self._jobs = jobs
         self._outbound = outbound
-        self._registry = registry
+        # Everybody whose addons run now. The first one is the owner.
+        self._people = [owner]
+        owner.on_crash = lambda addon_id: self.block(addon_id, CRASHING)
         self._folder = folder
         self.taken = [text for addon in own for text in (addon.id, addon.name)]
         self._clock = clock
         self._settings = Settings(database, secret_store, OWNER, (Setting("allowed", "switch", "Addons by other people", default=False),))  # fmt: skip
-        # What the addons keep. ``folder`` only has their programs and pages.
-        self.places = Places(Data(database), Databases(storage / OWNER), Library(database, storage / OWNER), Shown(database))  # fmt: skip
-        self._runner = Runner()
-        self._crashes: Counter[str] = Counter()
         self._known: dict[str, tuple[float, Index]] = {}
         self._lock = threading.RLock()
-        # Its own lock: work that ends counts here while somebody with the other one waits for its end.
-        self._crash_lock = threading.Lock()
         jobs.register(OWNER, {KIND: JobHandler(run=self._install, needs_space=MAX_PACKAGE + MAX_UNPACKED, keep=3600.0, max_bytes=MAX_PACKAGE + MAX_UNPACKED)})  # fmt: skip
 
     # --- Starting ---
@@ -123,36 +103,49 @@ class Community:
 
     def load(self) -> None:
         """Start everything that is installed and allowed. Called once, and after the owner allowed it."""
+        with self._lock:
+            for guests in self._people:
+                self._load_for(guests)
+
+    def _load_for(self, guests: Guests) -> None:
         for item in self._installed():
-            self._claim(item)
+            guests.claim(item)
             if not item.trouble and self.allowed:
-                self._start(item)
+                self._start(item, guests)
 
-    def _claim(self, item: Installed) -> None:
-        """Remember to whom the saved data belongs. After a restore it could be that of another author."""
-        kept = self._database.read("SELECT source FROM community_kept WHERE id = ?", item.id)
-        if kept and kept[0]["source"] != item.source:
-            self._forget_data(item.id)
-            self.places.forget(item.id)
-        self._database.write("INSERT OR REPLACE INTO community_kept VALUES (?, ?, ?)", item.id, item.package.manifest.name, item.source)  # fmt: skip
+    def _start(self, item: Installed, guests: Guests) -> None:
+        """What does not work for the owner works for nobody. Trouble of somebody else stays theirs."""
+        trouble = guests.start(item, self.taken)
+        if trouble and guests is self._people[0]:
+            self._set_trouble(item.id, trouble)
 
-    def _start(self, item: Installed) -> None:
-        try:
-            if not item.package.is_complete():
-                raise Problem(DAMAGED)
-            check_stranger(item.package.manifest, self.taken)  # Veil may have an addon of this name now.
-            self._registry.add(make(item.package, self._runner, self.places, self._ran))
-        except Exception as exc:
-            if not isinstance(exc, Problem):
-                log.exception("The addon %s could not be started", item.id)
-            self._set_trouble(item.id, str(exc) if isinstance(exc, Problem) else "It could not be started.")
+    def _start_for_all(self, item: Installed) -> None:
+        for guests in self._people:
+            if guests is self._people[0] or not self._find(item.id).trouble:
+                self._start(item, guests)
+
+    def _stop_for_all(self, addon_id: str) -> None:
+        for guests in self._people:
+            guests.stop(addon_id)
+
+    def join(self, guests: Guests) -> None:
+        """Somebody else of the household has arrived and gets the installed addons."""
+        with self._lock:
+            known = {item.id for item in self._installed()} | set(self._people[0].kept())
+            for addon_id in set(guests.kept()) - known:  # The owner deleted this while this person was away.
+                guests.forget(addon_id)
+            self._people = [*self._people, guests]
+            self._load_for(guests)
+
+    def leave(self, guests: Guests) -> None:
+        with self._lock:
+            self._people = [item for item in self._people if item is not guests]
 
     def _set_trouble(self, addon_id: str, text: str) -> None:
         self._database.write("UPDATE community_addons SET trouble = ? WHERE id = ?", text, addon_id)
 
     def clean_up(self) -> None:
         """Remove folders that no addon uses, such as those of an interrupted installation."""
-        self.places.library.clean_up()
         if not self._folder.is_dir():
             return
         used = {row["folder"] for row in self._database.read("SELECT folder FROM community_addons")}
@@ -160,21 +153,11 @@ class Community:
             if folder.name not in used:
                 shutil.rmtree(folder, ignore_errors=True)
 
-    def _ran(self, addon_id: str, crashed: bool) -> None:
-        """Count crashes in a row, and block an addon that only crashes."""
-        with self._crash_lock:
-            self._crashes[addon_id] = self._crashes[addon_id] + 1 if crashed else 0
-            blocked = self._crashes[addon_id] >= MAX_CRASHES
-        if blocked:
-            # Ending the addon waits for its work, and this is called by its work.
-            threading.Thread(target=self.block, args=(addon_id, CRASHING), daemon=True).start()
-
     def block(self, addon_id: str, text: str) -> None:
         with self._lock:
-            self._crashes.pop(addon_id, None)
             self._find(addon_id)
             self._set_trouble(addon_id, text)
-            self._registry.remove(addon_id)
+            self._stop_for_all(addon_id)
 
     # --- What the owner decides ---
 
@@ -187,10 +170,7 @@ class Community:
                 self.load()
                 return
             for item in self._installed():
-                self._registry.remove(item.id)
-
-    def close(self) -> None:
-        self.places.databases.close()
+                self._stop_for_all(item.id)
 
     def _need_permission(self) -> None:
         if not self.allowed:
@@ -207,40 +187,31 @@ class Community:
         self._need_permission()
         with self._lock:
             item = self._find(addon_id)
-            self._registry.remove(addon_id)
+            self._stop_for_all(addon_id)
             self._set_trouble(addon_id, "")
-            self._start(item)
+            self._start_for_all(item)
             if trouble := self._find(addon_id).trouble:
                 raise Problem(f"“{item.package.manifest.name}” still does not work. {trouble}")
 
     def remove(self, addon_id: str, *, keep_data: bool) -> None:
         with self._lock:
             item = self._find(addon_id)
-            self._registry.remove(addon_id)
-            self._jobs.forget(addon_id)
-            with self._database.transaction():
-                self._database.write("DELETE FROM community_addons WHERE id = ?", addon_id)
-                if not keep_data:
-                    self._forget_data(addon_id)
-            if not keep_data:
-                self.places.forget(addon_id)
+            for guests in self._people:
+                guests.leave(addon_id, keep_data=keep_data)
+                shutil.rmtree(guests.cache / addon_id, ignore_errors=True)
+            self._database.write("DELETE FROM community_addons WHERE id = ?", addon_id)
             shutil.rmtree(item.package.folder, ignore_errors=True)
-            shutil.rmtree(self._jobs.folder.parent / addon_id, ignore_errors=True)
 
-    def _forget_data(self, addon_id: str) -> None:
-        self.places.data.forget(addon_id)
-        Settings(self._database, self._secrets, addon_id, ()).forget()
-        self._secrets.forget(f"tool/{addon_id}/")
-        self._database.write("DELETE FROM settings WHERE owner = 'addons' AND name = ?", addon_id)
-        self._database.write("DELETE FROM community_kept WHERE id = ?", addon_id)
+    def _kept(self) -> dict[str, tuple[str, str]]:
+        """The names and sources of everything that somebody has saved data of."""
+        return {name: found for guests in reversed(self._people) for name, found in guests.kept().items()}
 
     def forget_kept(self, addon_id: str) -> None:
-        """Delete what a removed addon had saved."""
+        """Delete what a removed addon had saved for everybody."""
         with self._lock:
-            installed = {item.id for item in self._installed()}
-            if addon_id not in installed and self._database.read("SELECT 1 FROM community_kept WHERE id = ?", addon_id):  # fmt: skip
-                self._forget_data(addon_id)
-                self.places.forget(addon_id)
+            if addon_id not in {item.id for item in self._installed()} and addon_id in self._kept():
+                for guests in self._people:
+                    guests.forget(addon_id)
 
     # --- Lists ---
 
@@ -319,7 +290,6 @@ class Community:
         }  # fmt: skip
 
     def public(self) -> dict[str, Any]:
-        kept = self._database.read("SELECT id, name FROM community_kept ORDER BY name COLLATE NOCASE")
         installed: list[dict[str, Any]] = []
         for item in self._installed():
             address = next((row["address"] for row in self.repositories() if row["url"] == item.source), item.source)  # fmt: skip
@@ -329,7 +299,8 @@ class Community:
         ]
         return {
             "allowed": self.allowed, "installed": installed, "repositories": self.repositories(),
-            "kept": [{"id": row["id"], "name": row["name"]} for row in kept if row["id"] not in {item["id"] for item in installed}], "jobs": running,
+            "kept": [{"id": name, "name": kept[0]} for name, kept in sorted(self._kept().items(), key=lambda item: item[1][0].casefold()) if name not in {item["id"] for item in installed}],
+            "jobs": running,
         }  # fmt: skip
 
     # --- Installing ---
@@ -349,9 +320,9 @@ class Community:
             raise Problem(f"“{manifest.name}” {old.package.manifest.version} is installed already.")
         if not old and len(items) >= MAX_ADDONS:
             raise Problem(f"Veil can hold up to {MAX_ADDONS} addons by other people.")
-        kept = self._database.read("SELECT name, source FROM community_kept WHERE id = ?", addon_id)
-        if kept and kept[0]["source"] != source:
-            raise Problem(f"There is still saved data of “{kept[0]['name']}”, which has the same id but came from another place. Delete that data first.")  # fmt: skip
+        kept = self._kept().get(addon_id)
+        if kept and kept[1] != source:
+            raise Problem(f"There is still saved data of “{kept[0]}”, which has the same id but came from another place. Delete that data first.")  # fmt: skip
 
     def install(self, repository: str, addon_id: str, sha256: str) -> Job:
         """Install or update exactly the package that the owner saw and confirmed."""
@@ -425,7 +396,7 @@ class Community:
                 check_stranger(package.manifest, self.taken)
                 self._check_new(package.manifest, source, again=not source)
                 if steps := read_steps(package):
-                    self.places.databases.check(PREFIX + package.manifest.id, steps, job.folder)
+                    self._people[0].places.databases.check(PREFIX + package.manifest.id, steps, job.folder)
                 item = self._put(package, source, sha256)
         finally:
             shutil.rmtree(new, ignore_errors=True)
@@ -450,19 +421,22 @@ class Community:
         folder = self._folder / f"{addon_id}-{secrets.token_hex(6)}"
         package.folder.replace(folder)
         item = Installed(addon_id, source, sha256, "", Package(folder, package.manifest, package.files))
-        self._registry.remove(addon_id)
+        known = addon_id in self._people[0].kept()
+        self._stop_for_all(addon_id)
         self._write(item)
-        self._start(item)
+        self._start(item, self._people[0])
         if trouble := self._find(addon_id).trouble:
             if old:
                 self._write(old)
-                self._start(old)
+                self._start_for_all(old)
             else:
                 self._database.write("DELETE FROM community_addons WHERE id = ?", addon_id)
+                if not known:
+                    self._people[0].forget(addon_id)
             shutil.rmtree(folder, ignore_errors=True)
             raise Problem(f"“{package.manifest.name}” does not work here. {trouble}")
-        self._claim(item)
-        self._crashes.pop(addon_id, None)
+        for guests in self._people[1:]:
+            self._start(item, guests)
         if old:
             shutil.rmtree(old.package.folder, ignore_errors=True)
         return item

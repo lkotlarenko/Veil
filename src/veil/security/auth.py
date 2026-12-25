@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Owner password, login limits and sessions."""
+"""Passwords, login limits and sessions."""
 
 from __future__ import annotations
 
@@ -37,18 +37,54 @@ def _password_bytes(password: str) -> bytes:
     return unicodedata.normalize("NFC", password).encode("utf-8", "surrogatepass")
 
 
+# Hashing needs much memory, so only one guess is checked at a time, for all people together.
+_hashing = threading.Lock()
+
+
+def _hash(password: bytes, salt: bytes, n: int, r: int, p: int) -> bytes:
+    with _hashing:
+        return hashlib.scrypt(password, salt=salt, n=n, r=r, p=p, maxmem=128 * n * r * 2, dklen=32)
+
+
+def password_record(password: str) -> dict[str, Any]:
+    """Return what may be saved of a password: how it was hashed, and the hash."""
+    salt = secrets.token_bytes(16)
+    digest = _hash(_password_bytes(password), salt, **SCRYPT)
+    return {
+        "scheme": "scrypt",
+        **SCRYPT,
+        "salt": base64.b64encode(salt).decode("ascii"),
+        "hash": base64.b64encode(digest).decode("ascii"),
+    }
+
+
+def is_password_record(record: object) -> bool:
+    return isinstance(record, dict) and {"n", "r", "p", "salt", "hash"} <= set(record)
+
+
+# Somebody without a password is checked against this one, which nobody knows. So the answer takes just as long.
+_NOBODY: dict[str, Any] = {"scheme": "scrypt", **SCRYPT, "salt": "AAAAAAAAAAAAAAAAAAAAAA==", "hash": ""}
+
+
+def fits_password(record: dict[str, Any] | None, password: str) -> bool:
+    candidate = _password_bytes(password)
+    if len(candidate) > MAX_PASSWORD_BYTES:
+        return False
+    checked = record or _NOBODY
+    digest = _hash(candidate, base64.b64decode(checked["salt"]), checked["n"], checked["r"], checked["p"])
+    return hmac.compare_digest(digest, base64.b64decode(checked["hash"])) and record is not None
+
+
 class OwnerPassword:
-    """Stores the scrypt hash of the single owner password."""
+    """Stores the scrypt hash of the owner's password. The ones of other people are in the household's database."""
 
     def __init__(self, folder: Path, *, load: bool = True) -> None:
         self.path = folder / "auth.json"
         self._lock = threading.Lock()
-        # Hashing needs much memory, so only one guess is checked at a time.
-        self._hashing = threading.Lock()
         self._record: dict[str, Any] | None = None
         if load and self.path.exists():
             record = json.loads(self.path.read_text(encoding="utf-8"))
-            if not isinstance(record, dict) or not {"n", "r", "p", "salt", "hash"} <= set(record):
+            if not is_password_record(record):
                 raise Problem("The saved password is damaged. Set a new one.")
             self._record = record
 
@@ -56,33 +92,15 @@ class OwnerPassword:
     def is_set(self) -> bool:
         return self._record is not None
 
-    def _hash(self, password: bytes, salt: bytes, n: int, r: int, p: int) -> bytes:
-        with self._hashing:
-            return hashlib.scrypt(password, salt=salt, n=n, r=r, p=p, maxmem=128 * n * r * 2, dklen=32)
-
     def set(self, password: str) -> None:
-        salt = secrets.token_bytes(16)
-        digest = self._hash(_password_bytes(password), salt, **SCRYPT)
-        record = {
-            "scheme": "scrypt",
-            **SCRYPT,
-            "salt": base64.b64encode(salt).decode("ascii"),
-            "hash": base64.b64encode(digest).decode("ascii"),
-        }
+        record = password_record(password)
         with self._lock:
             private_folder(self.path.parent)
             write_private(self.path, (json.dumps(record, indent=2) + "\n").encode("ascii"))
             self._record = record
 
     def verify(self, password: str) -> bool:
-        record = self._record
-        candidate = _password_bytes(password)
-        if record is None or len(candidate) > MAX_PASSWORD_BYTES:
-            return False
-        digest = self._hash(
-            candidate, base64.b64decode(record["salt"]), record["n"], record["r"], record["p"]
-        )
-        return hmac.compare_digest(digest, base64.b64decode(record["hash"]))
+        return fits_password(self._record, password)
 
 
 def check_new_password(password: str) -> None:
@@ -154,6 +172,10 @@ class LoginLimiter:
     Refused attempts do not count, so waiting always works and nobody can lock
     the owner out for good. The shared limit does not apply to this computer or
     to addresses that logged in before.
+
+    ``who`` is the profile whose password is tried. Each one counts on its own, so
+    nobody gets more guesses at the password of somebody else by logging in with the
+    own one in between. It must be a name that exists.
     """
 
     FREE_PER_ADDRESS = 5
@@ -166,7 +188,7 @@ class LoginLimiter:
     def __init__(self, clock: Clock = time.monotonic) -> None:
         self._clock = clock
         self._lock = threading.Lock()
-        self._failures: OrderedDict[str, tuple[int, float]] = OrderedDict()
+        self._failures: OrderedDict[tuple[str, str], tuple[int, float]] = OrderedDict()
         self._shared = (0, 0.0)
         self._known: OrderedDict[str, None] = OrderedDict()
 
@@ -177,7 +199,7 @@ class LoginLimiter:
     def _current(self, entry: tuple[int, float], now: float) -> tuple[int, float]:
         return (0, 0.0) if now - entry[1] > self.FORGET_AFTER else entry
 
-    def begin(self, address: str) -> float:
+    def begin(self, address: str, who: str = "") -> float:
         """Return the seconds to wait, or 0 if one attempt may be made now.
 
         The attempt counts as failed until ``succeed`` is called, so parallel
@@ -185,7 +207,7 @@ class LoginLimiter:
         """
         key, now = _network(address), self._clock()
         with self._lock:
-            count, last = self._current(self._failures.get(key, (0, 0.0)), now)
+            count, last = self._current(self._failures.get((key, who), (0, 0.0)), now)
             wait = last + self._delay(count, self.FREE_PER_ADDRESS, self.MAX_ADDRESS_DELAY) - now
             shared_count, shared_last = self._current(self._shared, now)
             exempt = key in self._known or key in {"127.0.0.1", "::1"}
@@ -196,18 +218,18 @@ class LoginLimiter:
                 )
             if wait > 0:
                 return wait
-            self._failures[key] = (count + 1, now)
-            self._failures.move_to_end(key)
+            self._failures[key, who] = (count + 1, now)
+            self._failures.move_to_end((key, who))
             while len(self._failures) > self.MAX_ADDRESSES:
                 self._failures.popitem(last=False)
             if not exempt:
                 self._shared = (shared_count + 1, now)
             return 0.0
 
-    def succeed(self, address: str) -> None:
+    def succeed(self, address: str, who: str = "") -> None:
         key = _network(address)
         with self._lock:
-            self._failures.pop(key, None)
+            self._failures.pop((key, who), None)
             if key not in self._known and key not in {"127.0.0.1", "::1"}:
                 self._shared = (max(0, self._shared[0] - 1), self._shared[1])
             self._known[key] = None
@@ -221,6 +243,7 @@ class Session(Generic[T]):
     """One logged-in browser. ``data`` belongs to the web layer."""
 
     id: str
+    profile: str  # Whose session this is. Nothing that a browser sends can change it.
     csrf: str
     address: str
     device: str
@@ -242,7 +265,7 @@ class SessionStore(Generic[T]):
     AGE_LIMIT = 7 * 24 * 3600.0
     ROTATE_AFTER = 3600.0
     GRACE = 60.0  # Requests that were already on their way may use the old cookie.
-    MAX_SESSIONS = 32
+    MAX_SESSIONS = 32  # Of one profile, so that nobody can push out the sessions of somebody else.
 
     def __init__(self, new_data: Callable[[], T], clock: Clock = time.monotonic) -> None:
         self._new_data = new_data
@@ -259,16 +282,17 @@ class SessionStore(Generic[T]):
             if now - session.last_seen > self.IDLE_LIMIT or now - session.created > self.AGE_LIMIT:
                 del self._sessions[session.id]
 
-    def create(self, address: str, device: str) -> tuple[str, Session[T]]:
+    def create(self, address: str, device: str, profile: str = "") -> tuple[str, Session[T]]:
         token, now = secrets.token_urlsafe(32), self._clock()
         session = Session(
-            id=secrets.token_hex(8), csrf=secrets.token_urlsafe(32), address=address, device=device,
+            id=secrets.token_hex(8), profile=profile, csrf=secrets.token_urlsafe(32), address=address, device=device,
             data=self._new_data(), created=now, last_seen=now, key=self._key(token), rotated=now,
         )  # fmt: skip
         with self._lock:
             self._drop_expired(now)
-            while len(self._sessions) >= self.MAX_SESSIONS:
-                del self._sessions[min(self._sessions.values(), key=lambda item: item.last_seen).id]
+            own = [item for item in self._sessions.values() if item.profile == profile]
+            if len(own) >= self.MAX_SESSIONS:
+                del self._sessions[min(own, key=lambda item: item.last_seen).id]
             self._sessions[session.id] = session
         return token, session
 
@@ -301,20 +325,26 @@ class SessionStore(Generic[T]):
             session.next_key, session.rotated = self._key(fresh), now
             return session, fresh
 
-    def end(self, session_id: str) -> bool:
+    def end(self, session_id: str, profile: str | None = None) -> bool:
+        """End one session. With ``profile``, those of other people do not exist."""
         with self._lock:
-            return self._sessions.pop(session_id, None) is not None
+            session = self._sessions.get(session_id)
+            if session is None or profile not in {None, session.profile}:
+                return False
+            del self._sessions[session_id]
+            return True
 
     def is_open(self, session_id: str) -> bool:
         with self._lock:
             self._drop_expired(self._clock())
             return session_id in self._sessions
 
-    def end_all(self) -> None:
+    def end_all(self, profile: str) -> None:
         with self._lock:
-            self._sessions.clear()
+            self._sessions = {name: item for name, item in self._sessions.items() if item.profile != profile}
 
-    def all(self) -> list[Session[T]]:
+    def all(self, profile: str) -> list[Session[T]]:
         with self._lock:
             self._drop_expired(self._clock())
-            return sorted(self._sessions.values(), key=lambda session: session.created)
+            own = [session for session in self._sessions.values() if session.profile == profile]
+            return sorted(own, key=lambda session: session.created)

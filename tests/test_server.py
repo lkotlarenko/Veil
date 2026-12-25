@@ -129,7 +129,7 @@ def test_live_events_continue_after_a_reconnect(veil: Application, browser: Brow
     page.until('"one"')
     seen = veil.events.last_id
     page.close()
-    wait_for(lambda: veil.event_streams == 0)
+    wait_for(lambda: veil.own.event_streams == 0)
     veil.events.publish("job", {"n": "two"})
     page = Events(browser, seen)
     text = page.until('"two"')
@@ -153,7 +153,7 @@ def test_the_number_of_event_streams_is_limited(
 ) -> None:
     monkeypatch.setattr(system, "MAX_EVENT_STREAMS", 1)
     page = Events(browser)
-    wait_for(lambda: veil.event_streams == 1)
+    wait_for(lambda: veil.own.event_streams == 1)
     assert browser.get("/api/events").status in {429, 503}
     page.close()
 

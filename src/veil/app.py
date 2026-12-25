@@ -33,49 +33,35 @@ from veil.addons.notes.addon import NotesAddon
 from veil.addons.pdf.addon import PdfAddon
 from veil.addons.scan.addon import ScanAddon
 from veil.addons.text.addon import TextAddon
-from veil.core import home, jobs, navigation, settings, themes
 from veil.core.addresses import network_addresses
-from veil.core.backup import center as backup
-from veil.core.backup.contents import Contents
 from veil.core.backup.swap import TRYING, Swap
 from veil.core.binaries import Binaries
-from veil.core.calendar_feeds import FeedSource
 from veil.core.community import library as community
 from veil.core.contract import Addon
-from veil.core.database import Database, Migration
 from veil.core.errors import Problem
-from veil.core.events import EventBus
 from veil.core.folders import Folders
-from veil.core.home import Home
-from veil.core.jobs import JobEngine
-from veil.core.media.playback import Playback
-from veil.core.navigation import Navigation
+from veil.core.household.host import open_host
+from veil.core.jobs import Lanes
 from veil.core.notifications import host as host_notes
-from veil.core.notifications import store as notes
-from veil.core.notifications import tasks
-from veil.core.notifications.center import VEIL, Notifications
-from veil.core.notifications.notes import Source
-from veil.core.picker import FolderPicker
-from veil.core.registry import AddonRegistry
 from veil.core.services import registry as services
 from veil.core.settings import Setting, Settings
 from veil.core.start_options import DEFAULT_PORT, StartOptions, check_port
 from veil.core.startup import BackgroundService
-from veil.core.subtitles import Subtitles
-from veil.core.themes import Themes
 from veil.core.updates import Updates
 from veil.core.versions import Versions
+from veil.household import Household
 from veil.legacy import OldInstallation
 from veil.security import secrets, tls
 from veil.security.auth import LoginLimiter, OwnerPassword, SessionStore, SetupCode
 from veil.security.outbound import OutboundClient
 from veil.security.pairing import PairingStore
+from veil.security.paths import FolderRights
 from veil.security.requests import RequestPolicy, is_loopback
 from veil.security.secrets import KeyKeeper, SecretStore
 from veil.security.service_client import ServiceClient
 from veil.security.tls import CertificateManager
 from veil.security.trusted_keys import TRUSTED_KEYS, TrustedKey
-from veil.web.endpoints import all_endpoints
+from veil.space import Space
 from veil.web.guard import Guard
 from veil.web.server import PortTakenError, WebServer, open_socket
 
@@ -155,7 +141,7 @@ class Network:
             except Exception:
                 self._app.settings.set("network", before)
                 raise
-        self._app.events.wake_all()
+        self._app.wake_all()
         self._app.changed()
 
     # --- The port ---
@@ -184,7 +170,7 @@ class Network:
                 self._app.options = before.write(self._app.folders.data)
                 raise
             self._app.pairing.cancel()
-        self._app.events.publish("moved", {"port": self._app.server.port})
+        self._app.tell_everybody("moved", {"port": self._app.server.port})
         self._app.changed()
 
     def _free_port(self, taken: int) -> int:
@@ -239,128 +225,131 @@ class Application:
         installed Veil.
         """
         self.folders = folders.create()
-        # A backup changes places with the present data before anything is opened.
-        self.swap = Swap(folders.data)
-        restoring = self.swap.apply() == TRYING
-        self.options = StartOptions.read(folders.data)
+        self.classes = tuple(addons)
+        self.keepers: Callable[[Path], list[KeyKeeper]] = (
+            secrets.system_keepers if keepers is None else lambda folder: keepers
+        )
+        self.lanes = Lanes()
         self.has_icon = False  # Whether a program with an icon next to the clock started Veil.
         # Whoever wants to know when the network, an update or the start at login changes.
         self.listeners: list[Callable[[], None]] = []
         # What to do after Veil has ended: start the newest version, or remove Veil.
         self.restarting = False
         self.removing = ""
-        self.database = Database(folders.data / "veil.db")
+        own = self.own = self._open_own(folders)
+        self.options = StartOptions.read(folders.data)
+        # What the owner has in Veil. The other people have the same in their own spaces, see ``household``.
+        self.database, self.secrets, self.events, self.jobs = own.database, own.secrets, own.events, own.jobs
+        self.swap, self.themes, self.picker, self.notifications = (
+            own.swap,
+            own.themes,
+            own.picker,
+            own.notifications,
+        )
         try:
-            steps: dict[str, Sequence[Migration]] = {
-                "secrets": secrets.MIGRATIONS,
-                "settings": settings.MIGRATIONS,
-                "jobs": jobs.MIGRATIONS,
-                "themes": themes.MIGRATIONS,
-                "navigation": navigation.MIGRATIONS,
-                "home": home.MIGRATIONS,
-                "services": services.MIGRATIONS,
-                "community": community.MIGRATIONS,
-                "backup": backup.MIGRATIONS,
-                "notifications": notes.MIGRATIONS,
-                **AddonRegistry.migrations(addons),
-            }  # fmt: skip
-            self.database.migrate(steps)
-            if restoring:
-                for addon in addons:
-                    addon.restored(self.database, folders.files / addon.id)
-            self.secrets = SecretStore(self.database, keepers or secrets.system_keepers(folders.data))
-            self.settings = Settings(self.database, self.secrets, "veil", SETTINGS)
-            self.themes = Themes(self.database)
-            self.events = EventBus()
-            self.jobs = JobEngine(self.database, self.events, folders.cache / "jobs")
-            before = OldInstallation(old, folders)
-            before.move_password()
-            self.owner = OwnerPassword(folders.data)
-            self.picker = FolderPicker()
-            outbound = outbound or OutboundClient()
-            self.binaries = Binaries(folders.data / "programs", outbound, self.jobs, keys=keys)
-            self.services = services.Services(
-                self.database, self.secrets, ServiceClient(outbound, self._is_veil)
-            )
-            self.notifications = Notifications(
-                self.database, self.secrets, self.events, host_notes.for_this_system()
-            )
-            sender = self.notifications.take(
-                Source(
-                    VEIL, "Veil", "house", (backup.TOPIC, tasks.TOPIC), usual=True, page=False, kind="veil"
-                )
-            )
-            self.jobs.on_end.append(tasks.TaskNews(sender, self._place_of))
-            contents = Contents(addons, folders.data, folders.files)
-            self.backups = backup.Backups(
-                self.database, self.secrets, self.jobs, self.services, self.events, contents, steps, self.swap, sender,
-            )  # fmt: skip
-            self.updates = Updates(versions, outbound, self.jobs, self.changed, keys=keys)
-            self.addons = AddonRegistry(
-                addons, self.database, self.secrets, self.jobs, outbound, self.picker, self.binaries,
-                self.events, folders.files, self.services, self.notifications,
-            )  # fmt: skip
-            self.addons.calendar_feeds.take(
-                FeedSource(VEIL, "Veil", "house", (backup.FEED,), self.backups.dated_items, page=False, kind="veil")
-            )  # fmt: skip
-            self.navigation = Navigation(self.database, self.addons.known)
-            self.home = Home(self.database, self.addons, folders.data, self.jobs.active)
-            self.community = community.Community(
-                self.database,
-                self.secrets,
-                self.jobs,
-                outbound,
-                self.addons,
-                folders.addons,
-                folders.files,
-                addons,
-            )
-            contents.copiers["community/databases"] = self.community.places.databases.copy_file
-            self.community.load()
-            self.subtitles = Subtitles(self.addons.inputs)
-            self.playback = Playback(self.addons.inputs, folders.cache / "frames")
-            self.notes = before.import_into(self)
+            self.host_database = open_host(folders.household, own.database)
         except BaseException:
             self.database.close()
             raise
-        self.tls = CertificateManager(self.secrets, folders.data, computer_names)
-        self.limiter = LoginLimiter()
-        self.pairing = PairingStore()
+        try:
+            self.host_secrets = SecretStore(self.host_database, [], own.secrets)
+            self.settings = Settings(self.host_database, self.host_secrets, "veil", SETTINGS)
+            before = OldInstallation(old, folders)
+            before.move_password()
+            self.owner = OwnerPassword(folders.data)
+            self.sessions = SessionStore[dict[str, Any]](dict)
+            self.pairing = PairingStore()
+            self.limiter = LoginLimiter()
+            self.outbound = outbound or OutboundClient()
+            self.binaries = Binaries(folders.data / "programs", self.outbound, self.jobs, keys=keys)
+            self.services = services.Services(
+                self.host_database, self.host_secrets, ServiceClient(self.outbound, self.is_veil)
+            )
+            self.updates = Updates(versions, self.outbound, self.jobs, self.changed, keys=keys)
+            self.household = Household(self, self.host_database, own)
+            own.furnish(self.outbound, self.binaries, self.services)
+            self.addons, self.backups, self.navigation, self.home = (
+                own.addons,
+                own.backups,
+                own.navigation,
+                own.home,
+            )
+            self.subtitles, self.playback = own.subtitles, own.playback
+            self.community = community.Community(
+                self.host_database,
+                self.host_secrets,
+                self.jobs,
+                self.outbound,
+                own.guests,
+                folders.addons,
+                addons,
+            )
+            self.community.load()
+            self.notes = before.import_into(self)
+        except BaseException:
+            self.host_database.close()
+            self.database.close()
+            raise
+        self.tls = CertificateManager(self.host_secrets, folders.data, computer_names)
         self.background = background or BackgroundService(None, [])
-        self.sessions = SessionStore[dict[str, Any]](dict)
         self.network = Network(self)
-        self.event_streams = 0
         self._open_browser = open_browser
+        self._guard: Guard | None = None
         self._setup_opened = -SETUP_LINK_PAUSE
         self._setup_lock = threading.Lock()
         self.setup_code = SetupCode(self._show_setup_page if open_browser else announce)
 
-    def _place_of(self, worker: str) -> tuple[str, str]:
-        """The name of whoever runs a job, and where its page is."""
-        if addon := self.addons.addons.get(worker):
-            return addon.name, addon.id
-        return ("Backups", "settings/backup") if worker == backup.OWNER else ("Veil", "settings/program")
+    def _open_own(self, folders: Folders) -> Space:
+        """Open the space of the owner, in the folder where Veil always kept its data."""
+        return Space(
+            None, folders, self.classes, keepers=self.keepers, lanes=self.lanes, rights=FolderRights(),
+            messages=host_notes.for_this_system(),
+        )  # fmt: skip
 
     # --- Web ---
 
     def listen(self, port: int, host: str = "", names: Sequence[str] = ()) -> WebServer:
         """Open the port. ``host`` is only for people who chose an address themselves."""
         self.network.fixed_host = host
-        guard = Guard(self, all_endpoints(self))
-        self.server = WebServer(guard, self.tls, self.network.host, port)
+        self._guard = Guard(self)
+        self.server = WebServer(self._guard, self.tls, self.network.host, port)
         try:
             self._policy = RequestPolicy.build(self.server.port, names, self._is_own_name)
         except BaseException:
             self.server.close()
             raise
 
-        def addons_changed() -> None:
-            guard.use(all_endpoints(self))
-            self.events.publish("addons", {})
-
-        self.addons.on_change = addons_changed
-        self.server.before_stop = self.events.close
+        for space in self.household.open_spaces:
+            self.space_changed(space)
+        self.server.before_stop = self._end_streams
         return self.server
+
+    def space_changed(self, space: Space) -> None:
+        """Answer in a space from now on, and again whenever its addons change."""
+        if self._guard is None:
+            return
+        guard = self._guard
+        guard.use(space)
+
+        def addons_changed() -> None:
+            guard.use(space)
+            space.events.publish("addons", {})
+
+        space.addons.on_change = addons_changed
+
+    def space_closed(self, space: Space) -> None:
+        space.addons.on_change = lambda: None
+        if self._guard is not None:
+            self._guard.forget(space)
+
+    def _end_streams(self) -> None:
+        for space in self.household.open_spaces:
+            space.events.close()
+
+    def tell_everybody(self, kind: str, data: dict[str, Any]) -> None:
+        """Tell the open pages of all people something about the computer that is no secret."""
+        for space in self.household.open_spaces:
+            space.events.publish(kind, data)
 
     @property
     def policy(self) -> RequestPolicy:
@@ -376,7 +365,7 @@ class Application:
         self.options = self.options.write(self.folders.data, icon=shown)
         self.changed()
 
-    def _is_veil(self, address: str, port: int) -> bool:
+    def is_veil(self, address: str, port: int) -> bool:
         """Whether this is Veil itself. A service must never be a way to talk to it."""
         server = getattr(self, "server", None)
         return (
@@ -421,15 +410,21 @@ class Application:
 
     # --- Sessions ---
 
-    def end_session(self, session_id: str | None) -> bool:
-        """Log out one device, or all of them."""
+    def end_session(self, session_id: str | None, profile_id: str) -> bool:
+        """Log out one device of a profile, or all of them. The devices of other people do not exist here."""
         found = True
         if session_id is None:
-            self.sessions.end_all()
+            self.sessions.end_all(profile_id)
         else:
-            found = self.sessions.end(session_id)
-        self.events.wake_all()
+            found = self.sessions.end(session_id, profile_id)
+        if space := self.household.find(profile_id):
+            space.events.wake_all()
         return found
+
+    def wake_all(self) -> None:
+        """Let all open event streams look whether they may go on."""
+        for space in self.household.open_spaces:
+            space.events.wake_all()
 
     def may_listen(self, exchange: Any) -> bool:
         """Tell whether an open event stream may go on."""
@@ -471,7 +466,7 @@ class Application:
             return
         end = time.monotonic() + RESTORE_PATIENCE
         while time.monotonic() < end:
-            if answers() and self.database.read("PRAGMA quick_check(1)")[0][0] == "ok":
+            if answers() and self.own.answers():
                 self.swap.confirm()
                 self.events.publish("backup", {})
                 return
@@ -494,17 +489,12 @@ class Application:
         self.updates.clean_up()
         self.community.clean_up()
         self.updates.look_regularly(bool(self.settings.get("look_for_updates")))
-        self.jobs.start()
-        self.backups.start()
-        self.notifications.start()
+        self.own.start()
+        self.household.start()
 
     def close(self) -> None:
-        self.events.close()
-        self.backups.close()
+        self._end_streams()
         self.updates.close()
-        self.jobs.close()
-        self.notifications.close()
-        self.addons.close()
-        self.playback.close()
-        self.community.close()
-        self.database.close()
+        self.household.close()
+        self.own.close()
+        self.host_database.close()

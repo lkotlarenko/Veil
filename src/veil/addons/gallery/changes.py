@@ -130,6 +130,7 @@ class Changes:
     def rename(self, media_id: int, text: str) -> str:
         """Give a file another name. Its ending stays, and its subtitles follow."""
         path, root, folder, relative = self._find(media_id)
+        self._context.rights.check_change(path)
         name = safe_name(text, "").lstrip(".- ")
         if not name:
             raise Problem("Type a name for the file.")
@@ -162,6 +163,7 @@ class Changes:
         path = exact_folder(real, directory)
         if path is None:
             raise Problem("This folder no longer exists. Please choose another one.")
+        self._context.rights.check_change(path)
         name = safe_name(inside, "").lstrip(".- ")
         try:
             if name:
@@ -205,6 +207,7 @@ class Changes:
         path, old_root, folder, relative = self._find(media_id)
         if path.parent == target.path:
             return None
+        self._context.rights.check_change(path, target.path)
         companions = neighbours(path, old_root)
         new = self._move(batch, path, target, name)
         self._write_down(media_id, folder, relative, target.folder, new, target.root)
@@ -291,6 +294,7 @@ class Changes:
             key = record.folder, old.parent.as_posix()
             if key not in targets:
                 real = root.resolve(strict=True)
+                self._context.rights.check_change(real)
                 targets[key] = Target.at(record.folder, real, self._way(real, old.parts[:-1]))
             self._bring(batch, record.media_id, targets[key], old.name)
 
@@ -347,6 +351,7 @@ class Changes:
                 self._index.forget(media_id)
             return ""
         path, root, folder, relative = self._find(media_id)
+        self._context.rights.check_change(path)
         item_id, size = secrets.token_hex(16), path.stat().st_size
         place = self._bin(root, item_id, make=True)
         if place is None:
@@ -394,7 +399,7 @@ class Changes:
                 "ends": row["created"] + KEEP_DELETED,
             }
             for row in rows
-            if row["folder"] in folders
+            if row["folder"] in folders and self._context.rights.may_change(folders[row["folder"]])
         ]  # fmt: skip
 
     def restore(self, ids: Sequence[object]) -> int:
@@ -405,6 +410,7 @@ class Changes:
             if found is None:
                 continue
             row, root, path = found
+            self._context.rights.check_change(path)
             wanted = PurePosixPath(row["relative"])
             target = self._way(root, wanted.parts[:-1])
             new = next(
@@ -432,6 +438,7 @@ class Changes:
             if found is None:
                 continue
             row, _root, path = found
+            self._context.rights.check_change(path)
             path.unlink()
             path.parent.rmdir()
             with self._database.transaction():
@@ -450,5 +457,5 @@ class Changes:
         )
         try:
             self.purge([row["id"] for row in rows], asked=False)
-        except OSError:
+        except (OSError, Problem):
             return  # The next search for files tries again.

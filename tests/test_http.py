@@ -31,13 +31,13 @@ JPEG = {"Content-Type": "image/jpeg"}
 
 
 def endpoints(veil: Application, method: str) -> list[Endpoint]:
-    return [item for item in all_endpoints(veil) if item.method == method and not item.public]
+    return [item for item in all_endpoints(veil.own) if item.method == method and not item.public]
 
 
 def test_only_these_routes_are_open_to_strangers(veil: Application) -> None:
-    assert {item.path for item in all_endpoints(veil) if item.public} == {
+    assert {item.path for item in all_endpoints(veil.own) if item.public} == {
         "/api/health", "/api/session", "/api/setup", "/api/setup/link", "/api/login",
-        "/api/pair", "/api/password/reset", "/api/password/reset/link",
+        "/api/join", "/api/pair", "/api/password/reset", "/api/password/reset/link",
     }  # fmt: skip
 
 
@@ -113,7 +113,7 @@ def test_logout_ends_one_or_all_sessions(veil: Application, browser: Browser) ->
     browser.cookie = old_cookie
     assert browser.get("/api/addons").status == 401
     assert phone.get("/api/addons").status == 401
-    assert veil.sessions.all() == []
+    assert veil.sessions.all(veil.own.profile.id) == []
 
 
 def test_a_new_login_replaces_the_old_cookie(browser: Browser) -> None:
@@ -130,7 +130,7 @@ def test_strangers_use_no_memory_and_end_no_session(veil: Application, browser: 
         stranger.cookie = f"veil_session_{browser.port}=made-up-{number}"
         for path in ("/", "/shell/main.js", "/addons/gallery/index.js", "/api/addons/booru/items"):
             assert "Set-Cookie" not in stranger.get(path).headers
-    assert len(veil.sessions.all()) == 1
+    assert len(veil.sessions.all(veil.own.profile.id)) == 1
     assert browser.get("/api/addons").status == 200
 
 

@@ -76,7 +76,10 @@ def post_reset_home(exchange: Exchange) -> dict[str, Any]:
 def get_glances(exchange: Exchange) -> dict[str, Any]:
     """What the widgets of the homepage show now, and which ones there are."""
     home = exchange.app.home
-    return {"glances": home.glances(exchange.app.network.public()["enabled"]), "all": home.widgets()}
+    return {
+        "glances": home.glances(exchange.app.is_owner and exchange.host.network.allowed),
+        "all": home.widgets(),
+    }
 
 
 ENDPOINTS: Iterable[Endpoint] = (

@@ -29,6 +29,7 @@ from veil.core.settings import Setting, Settings
 from veil.core.shared import SharedFolders
 from veil.core.transcription import Transcriber
 from veil.security.outbound import OutboundClient
+from veil.security.paths import FolderRights
 from veil.security.secrets import SecretStore
 
 _ROUTE = re.compile(r"[a-z0-9-]+(/[a-z0-9-]+)*(/\{[a-z]+\})?")
@@ -43,7 +44,8 @@ class AddonRegistry:
 
     def __init__(self, addons: Sequence[type[Addon]], database: Database, secrets: SecretStore, jobs: JobEngine,
                  outbound: OutboundClient, picker: FolderPicker, binaries: Binaries, events: EventBus,
-                 storage: Path, services: Services, notifications: Notifications) -> None:  # fmt: skip
+                 storage: Path, services: Services, notifications: Notifications, rights: FolderRights | None = None) -> None:  # fmt: skip
+        self.rights = rights or FolderRights()
         self.addons: dict[str, Addon] = {}
         self.binaries = binaries
         self.shared = SharedFolders(picker)
@@ -64,7 +66,7 @@ class AddonRegistry:
             database, secrets, SWITCHES, [Setting(addon.id, "switch", addon.name, default=True) for addon in addons]
         )  # fmt: skip
         self._make: Callable[[type[Addon]], AddonContext] = lambda addon: AddonContext(
-            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications, self.transcriber, self.calendar_feeds
+            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications, self.transcriber, self.calendar_feeds, self.rights
         )  # fmt: skip
         for addon in addons:
             if self._switches.get(addon.id):
@@ -142,7 +144,9 @@ class AddonRegistry:
             if setting.shared:
                 owner = {"id": addon.id, "name": addon.name}
                 shows = type(instance).files_added is not Addon.files_added
-                self.shared.offer(owner, partial(context.folders, setting.name), instance.files_added, shows)
+                self.shared.offer(
+                    owner, partial(context.folders_to_fill, setting.name), instance.files_added, shows
+                )
         self._arrange({**self.addons, addon.id: instance})
 
     def _arrange(self, addons: dict[str, Addon]) -> None:
@@ -177,6 +181,14 @@ class AddonRegistry:
             self.on_change()
             self._jobs.withdraw(addon_id)
             old.close()
+
+    def folders_changed(self) -> None:
+        """The owner opened folders for this person, or took some away."""
+        for addon in self.addons.values():
+            for setting in addon.settings_schema:
+                if setting.kind == "folders":
+                    for changed in addon.context.settings.on_change:
+                        changed(setting.name)
 
     def known(self) -> list[str]:
         """The ids of all addons in the usual order, also of those that are off."""

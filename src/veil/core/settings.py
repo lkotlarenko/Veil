@@ -13,6 +13,7 @@ from typing import Any, Literal
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.picker import FolderPicker
+from veil.security.paths import FolderRights
 from veil.security.secrets import SecretStore
 
 MIGRATIONS: tuple[Migration, ...] = (
@@ -113,8 +114,9 @@ class Settings:
 
     def __init__(
         self, database: Database, secrets: SecretStore, owner: str, schema: Sequence[Setting],
-        picker: FolderPicker | None = None,
+        picker: FolderPicker | None = None, rights: FolderRights | None = None,
     ) -> None:  # fmt: skip
+        self._rights = rights or FolderRights()
         self._picker = picker or FolderPicker()
         self._database = database
         self._secrets = secrets
@@ -131,6 +133,8 @@ class Settings:
         setting = self.schema[name]
         if setting.kind == "secret":
             return self._secrets.get(self._secret_name(name)) or ""
+        if setting.kind == "folders" and not self._rights.chooses:
+            return [str(folder) for folder in self._rights.folders(self.owner)] if setting.shared else []
         rows = self._database.read(
             "SELECT value FROM settings WHERE owner = ? AND name = ?", self.owner, name
         )
@@ -148,6 +152,8 @@ class Settings:
         setting = self.schema.get(name)
         if setting is None:
             raise Problem("Unknown setting.")
+        if setting.kind == "folders" and not self._rights.chooses:
+            raise Problem("Only the owner of this Veil can choose folders of this computer.", status=403)
         clean: Any
         if setting.kind == "folders":
             clean = setting._check_folders(value, keep=self.get(name) or ())

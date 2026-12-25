@@ -38,9 +38,13 @@ _FOLDER = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,99}")
 
 
 class Services:
-    """All methods may be called by any thread."""
+    """All methods may be called by any thread. Without ``active``, there is never a service, whatever the database says:
+    services belong to the owner of Veil, and members of the household have none."""
 
-    def __init__(self, database: Database, store: SecretStore, client: ServiceClient) -> None:
+    def __init__(
+        self, database: Database, store: SecretStore, client: ServiceClient, *, active: bool = True
+    ) -> None:
+        self._active = active
         self._database = database
         self._secrets = store
         self.client = client
@@ -62,10 +66,10 @@ class Services:
         ]  # fmt: skip
 
     def _rows(self) -> list[Any]:
-        return self._database.read("SELECT * FROM services ORDER BY created, id")
+        return self._database.read("SELECT * FROM services ORDER BY created, id") if self._active else []
 
     def _row(self, service_id: str) -> Any:
-        rows = self._database.read("SELECT * FROM services WHERE id = ?", service_id)
+        rows = self._database.read("SELECT * FROM services WHERE id = ?", service_id) if self._active else []
         if not rows or rows[0]["type"] not in self._types:
             raise Problem("This service no longer exists.", status=404, code="no_service")
         return rows[0]
@@ -156,6 +160,8 @@ class Services:
 
     def save(self, kind: str, name: str, given: Any, service_id: str = "") -> str:
         """Add a service, or change one. The connection must work, so that nobody finds out later."""
+        if not self._active:
+            raise Problem("Only the owner of this Veil can use services.", status=403)
         name = name.strip()
         if not name or len(name) > MAX_NAME or not name.isprintable():
             raise Problem(f"Give the service a name with up to {MAX_NAME} characters.")

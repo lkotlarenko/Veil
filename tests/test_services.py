@@ -277,8 +277,8 @@ def test_veil_knows_its_own_address(
     veil: Application, browser: Browser, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("veil.app.network_addresses", lambda: ["192.168.7.9"])
-    assert veil._is_veil("192.168.7.9", browser.port)
-    assert not veil._is_veil("192.168.7.9", browser.port + 1) and not veil._is_veil(
+    assert veil.is_veil("192.168.7.9", browser.port)
+    assert not veil.is_veil("192.168.7.9", browser.port + 1) and not veil.is_veil(
         "192.168.7.10", browser.port
     )
 
@@ -389,7 +389,7 @@ def test_the_folder_belongs_to_this_installation(
     put(at_home.services.folder(service, "veil-drop"), "a", b"1")
     assert set(storage.files) == {"home/veil-drop/a", f"home/veil-drop/{MARK}"}
     assert at_home.services.installation == at_home.services.installation != ""
-    at_home.database.write("UPDATE installation SET id = 'another'")
+    at_home.host_database.write("UPDATE installation SET id = 'another'")
     with pytest.raises(ServiceProblem, match="Another Veil"):
         at_home.services.folder(service, "veil-drop").delete("a")
     assert list(at_home.services.folder(service, "veil-backups", shared=True).list()) == []

@@ -26,7 +26,7 @@ from veil.security.tls import MAX_PEM
 from veil.web.exchange import Endpoint, Exchange
 
 if TYPE_CHECKING:
-    from veil.app import Application
+    from veil.core.registry import AddonRegistry
 
 HEARTBEAT = 30.0
 MAX_EVENT_STREAMS = 32
@@ -62,6 +62,8 @@ def post_settings(exchange: Exchange) -> dict[str, Any]:
         raise Problem("Unknown setting.")
     for name, value in values.items():
         addon.context.settings.set_from_page(str(name), value)
+    if exchange.app.is_owner and any(setting.shared for setting in addon.settings_schema):
+        exchange.host.household.folders_changed()
     return {"values": addon.context.settings.public()}
 
 
@@ -171,7 +173,7 @@ def post_folders(exchange: Exchange) -> dict[str, Any]:
     return exchange.app.picker.open(exchange.text("id", 64))
 
 
-def addon_endpoints(app: Application) -> list[Endpoint]:
+def addon_endpoints(addons: AddonRegistry) -> list[Endpoint]:
     """Give every route of every addon an address. No addon is treated differently."""
 
     def endpoint(addon_id: str, route: AddonRoute) -> Endpoint:
@@ -187,7 +189,7 @@ def addon_endpoints(app: Application) -> list[Endpoint]:
             upload=receive if route.upload else None,
         )  # fmt: skip
 
-    return [endpoint(addon.id, route) for addon in app.addons.addons.values() for route in addon.routes]
+    return [endpoint(addon.id, route) for addon in addons.addons.values() for route in addon.routes]
 
 
 def addon_call(exchange: Exchange, addon_id: str, data: dict[str, Any] | None = None) -> Call:
@@ -202,20 +204,22 @@ def addon_call(exchange: Exchange, addon_id: str, data: dict[str, Any] | None = 
 
 
 def get_network(exchange: Exchange) -> dict[str, Any]:
-    return exchange.app.network.public()
+    """Where Veil can be reached. Members need this to add a device, but they cannot change it."""
+    network = exchange.door.network.public()
+    return network if exchange.app.is_owner else {**network, "can_change": False, "can_change_port": False}
 
 
 def post_network(exchange: Exchange) -> dict[str, Any]:
     enabled = exchange.data.get("enabled")
     if not isinstance(enabled, bool):
         raise Problem("Choose on or off.")
-    exchange.app.network.switch(enabled)
-    return exchange.app.network.public()
+    exchange.host.network.switch(enabled)
+    return exchange.host.network.public()
 
 
 def post_port(exchange: Exchange) -> dict[str, Any]:
-    exchange.app.network.use_port(exchange.data.get("port"))
-    return exchange.app.network.public()
+    exchange.host.network.use_port(exchange.data.get("port"))
+    return exchange.host.network.public()
 
 
 def post_handover(exchange: Exchange) -> dict[str, Any]:
@@ -237,30 +241,33 @@ def get_handover(exchange: Exchange) -> dict[str, Any]:
 def get_certificate(exchange: Exchange) -> Response:
     """Send the public certificate for other devices. It never contains a private key."""
     return Response(
-        exchange.app.tls.authority_pem(),
+        exchange.door.tls.authority_pem(),
         headers={"cache-control": "no-store", "content-disposition": 'attachment; filename="veil.crt"'},
         media_type="application/x-x509-ca-cert",
     )
 
 
 def get_certificate_status(exchange: Exchange) -> dict[str, Any]:
-    tls = exchange.app.tls
-    return {"fingerprint": tls.fingerprint(), "own_names": tls.custom_names()}
+    tls = exchange.door.tls
+    return {
+        "fingerprint": tls.fingerprint(),
+        "own_names": tls.custom_names() if exchange.app.is_owner else [],
+    }
 
 
 def post_own_certificate(exchange: Exchange) -> dict[str, Any]:
-    names = exchange.app.tls.use_custom(
+    names = exchange.host.tls.use_custom(
         exchange.text("certificate", MAX_PEM + 1), exchange.text("key", MAX_PEM + 1)
     )
     return {"own_names": names}
 
 
 def post_remove_certificate(exchange: Exchange) -> dict[str, Any]:
-    exchange.app.tls.remove_custom()
+    exchange.host.tls.remove_custom()
     return {"own_names": []}
 
 
-# --- Jobs. Every logged-in device belongs to the owner, so all see the same jobs. ---
+# --- Jobs. All devices of a person see the same jobs, and nobody sees those of somebody else. ---
 
 
 def find_job(exchange: Exchange, job_id: str) -> Job:
@@ -309,7 +316,7 @@ class EventStream(Response):
         self._last_id = exchange.headers.get("last-event-id", "") or exchange.text("after", 64)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        app = self._exchange.app
+        app, door = self._exchange.app, self._exchange.door
         subscription, complete = app.events.subscribe(self._last_id)
         app.event_streams += 1
 
@@ -326,12 +333,12 @@ class EventStream(Response):
                 group.start_soon(watch, group.cancel_scope.cancel)
                 await send({"type": "http.response.start", "status": 200, "headers": self.raw_headers})
                 # "complete" is false if the page must load the current state first.
-                await write(_event("hello", {"complete": complete, "port": app.server.port}, ""))
-                while not subscription.closed and app.may_listen(self._exchange):
+                await write(_event("hello", {"complete": complete, "port": door.server.port}, ""))
+                while not subscription.closed and door.may_listen(self._exchange):
                     events = await subscription.wait(HEARTBEAT)
                     if subscription.missed:
                         subscription.missed = False
-                        await write(_event("hello", {"complete": False, "port": app.server.port}, ""))
+                        await write(_event("hello", {"complete": False, "port": door.server.port}, ""))
                     if events:
                         await write("".join(_event(item.kind, item.data, item.id) for item in events))
                     else:
@@ -359,7 +366,7 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/addons", get_addons),
     Endpoint("POST", "/api/addons/switch", post_switch_addon),
     Endpoint("POST", "/api/settings", post_settings),
-    Endpoint("POST", "/api/folders", post_folders),
+    Endpoint("POST", "/api/folders", post_folders, owner=True),
     Endpoint("GET", "/api/shared-folders", get_shared_folders),
     Endpoint("GET", "/api/files", get_files),
     Endpoint("GET", "/api/search", get_search),
@@ -372,14 +379,14 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/animated", get_animated),
     Endpoint("GET", "/api/animated/sheet", get_animated_sheet),
     Endpoint("GET", "/api/network", get_network),
-    Endpoint("POST", "/api/network", post_network),
-    Endpoint("POST", "/api/port", post_port),
+    Endpoint("POST", "/api/network", post_network, owner=True),
+    Endpoint("POST", "/api/port", post_port, owner=True),
     Endpoint("GET", "/api/handover", get_handover),
     Endpoint("POST", "/api/handover", post_handover),
     Endpoint("GET", "/api/certificate", get_certificate),
     Endpoint("GET", "/api/certificate/status", get_certificate_status),
-    Endpoint("POST", "/api/certificate/own", post_own_certificate, max_body=3 * MAX_PEM),
-    Endpoint("POST", "/api/certificate/own/remove", post_remove_certificate),
+    Endpoint("POST", "/api/certificate/own", post_own_certificate, max_body=3 * MAX_PEM, owner=True),
+    Endpoint("POST", "/api/certificate/own/remove", post_remove_certificate, owner=True),
     Endpoint("GET", "/api/jobs", get_jobs),
     Endpoint("GET", "/api/jobs/{id}", get_job),
     Endpoint("GET", "/api/jobs/{id}/file", get_job_file),

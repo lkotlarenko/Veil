@@ -43,6 +43,7 @@ VERSIONS: dict[str, dict[str, int]] = {
 }  # fmt: skip
 # A step that was published once is never edited. A new step gets a new line here.
 PUBLISHED: dict[str, tuple[str, ...]] = {
+    "household": ("62cbe70a90899c79",),
     "secrets": ("f12fe6fbf5f7a5f6",), "settings": ("f83bef268f94e862",), "themes": ("d50a3a5c149bc356",),
     "jobs": ("ff9738f120e4ca96", "1188ec8a7356ff54"), "community": ("543e90edbc062a0e", "e119d585bcadc85a"),
     "tool/gallery": ("785e57acfa5b9488", "4d0ffe77e440153c", "25b3905203cd5a4f", "50ed3957a35de7d2", "77fc019fe6590d1e"),

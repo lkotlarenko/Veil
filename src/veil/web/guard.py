@@ -13,6 +13,7 @@ import urllib.parse
 from collections.abc import Callable, Sequence
 from functools import partial
 from http.cookies import CookieError, SimpleCookie
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, TypeVar
 
 import anyio
@@ -23,16 +24,18 @@ from starlette.responses import Response
 from starlette.routing import Match, Route
 from starlette.types import Message, Receive, Scope, Send
 
-from veil.core.contract import FileReply, Receiver, RemoteReply, Reply, StreamReply
+from veil.core.contract import FileReply, Frame, Receiver, RemoteReply, Reply, StreamReply
 from veil.core.errors import Problem
 from veil.security.redact import redact
 from veil.security.requests import is_loopback
+from veil.web.endpoints import all_endpoints
 from veil.web.exchange import (
     ACCEPTED,
     Endpoint,
     Exchange,
     StreamInterruptedError,
     file_response,
+    owner_only,
     remote_response,
     stream_response,
 )
@@ -40,6 +43,7 @@ from veil.web.pages import NOTHING_ALLOWED, frame_response, page_response
 
 if TYPE_CHECKING:
     from veil.app import Application
+    from veil.space import Space
 
 log = logging.getLogger("veil")
 
@@ -65,34 +69,51 @@ def json_response(payload: dict[str, Any], status: int = 200) -> Response:
     return Response(body, status, {"cache-control": "no-store"}, media_type="application/json; charset=utf-8")
 
 
-class Guard:
-    """The ASGI application. A route is closed to strangers unless it says otherwise."""
+class _Table:
+    """The addresses in one space. An addon that somebody switched off has none there, whoever else uses it."""
 
-    def __init__(self, app: Application, endpoints: Sequence[Endpoint]) -> None:
-        self._app = app
-        self._threads = anyio.CapacityLimiter(MAX_THREADS)
-        self._cookie_port = 0
-        self.use(endpoints)
-
-    def use(self, endpoints: Sequence[Endpoint]) -> None:
-        """Answer at these addresses from now on. They change when an addon is switched on or off."""
+    def __init__(self, space: Space, endpoints: Sequence[Endpoint]) -> None:
         paths = [(endpoint.method, endpoint.path) for endpoint in endpoints]
         if len(set(paths)) != len(paths):
             raise ValueError("Two routes have the same address.")
-        addons = list(self._app.addons.addons.values())
-        self._pages = {addon.id: addon.ui() for addon in addons if addon.frame is None}
-        self._frames = {addon.frame.token: addon.frame for addon in addons if addon.frame}
+        addons = list(space.addons.addons.values())
+        self.pages = {addon.id: addon.ui() for addon in addons if addon.frame is None}
+        self.frames = {addon.frame.token: addon.frame for addon in addons if addon.frame}
         self._routes = [
             (Route(endpoint.path, lambda request: Response(), methods=[endpoint.method]), endpoint)
             for endpoint in endpoints
         ]
+
+    def find(self, scope: Scope) -> tuple[Endpoint | None, dict[str, str]]:
+        for route, endpoint in self._routes:
+            match, found = route.matches(scope)
+            if match is Match.FULL:
+                return endpoint, found["path_params"]
+        return None, {}
+
+
+class Guard:
+    """The ASGI application. A route is closed to strangers unless it says otherwise."""
+
+    def __init__(self, app: Application) -> None:
+        self._app = app
+        self._threads = anyio.CapacityLimiter(MAX_THREADS)
+        self._cookie_port = 0
+        self._tables: dict[str, _Table] = {}
+
+    def use(self, space: Space) -> None:
+        """Answer in this space from now on. Its addresses change when an addon is switched on or off."""
+        self._tables = {**self._tables, space.profile.id: _Table(space, all_endpoints(space))}
+
+    def forget(self, space: Space) -> None:
+        self._tables = {name: table for name, table in self._tables.items() if name != space.profile.id}
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             return
         request = Request(scope, receive)
         exchange = Exchange(
-            app=self._app, method=scope["method"], path=scope["path"], address=str(scope["client"][0]),
+            door=self._app, method=scope["method"], path=scope["path"], address=str(scope["client"][0]),
             secure=scope["scheme"] == "https", headers=request.headers,
         )  # fmt: skip
         started = False
@@ -205,27 +226,43 @@ class Guard:
             if exchange.path.startswith("/guests/"):
                 base = f"{'https' if exchange.secure else 'http'}://{hosts[0]}"
                 return await anyio.to_thread.run_sync(
-                    frame_response, exchange.path, base, self._frames, limiter=self._threads
+                    frame_response, exchange.path, base, self._frames(), limiter=self._threads
                 )
-            return page_response(exchange.path, query, self._pages)
+            return page_response(exchange.path, query, self._pages())
         return await self._answer_api(request, exchange)
 
-    def _find(self, scope: Scope) -> tuple[Endpoint | None, dict[str, str]]:
-        for route, endpoint in self._routes:
-            match, found = route.matches(scope)
-            if match is Match.FULL:
-                return endpoint, found["path_params"]
-        return None, {}
+    async def _enter(self, exchange: Exchange) -> _Table:
+        """Find the space that belongs to the session. Nothing else in a request has a say in this."""
+        session = exchange.session_or_none
+        household = self._app.household
+        if session is None:
+            return self._tables[household.owner.profile.id]  # Only its public addresses are open.
+        space = household.find(session.profile)
+        if space is None:  # It is opened at the start of Veil, or was closed for a moment.
+            space = await anyio.to_thread.run_sync(household.enter, session.profile, limiter=self._threads)
+        exchange.space = space
+        table = self._tables.get(session.profile)
+        if table is None:
+            raise Problem("Please log in.", status=401, code="login_required")
+        return table
+
+    def _pages(self) -> dict[str, Path]:
+        """The files of the pages. They are parts of the program and the same for everybody."""
+        return {name: folder for table in self._tables.values() for name, folder in table.pages.items()}
+
+    def _frames(self) -> dict[str, Frame]:
+        """The pages of addons by other people. Everybody has own secret addresses."""
+        return {token: frame for table in self._tables.values() for token, frame in table.frames.items()}
 
     async def _answer_api(self, request: Request, exchange: Exchange) -> Response:
         headers = request.headers
         if exchange.method == "GET" and headers.get("sec-fetch-site", "none") not in {"same-origin", "none"}:
             raise _foreign()
-        endpoint, exchange.params = self._find(request.scope)
-        public = endpoint is not None and endpoint.public
         exchange.session_or_none, exchange.new_cookie = self._app.sessions.use(
             self._cookie(headers, exchange.secure)
         )
+        endpoint, exchange.params = (await self._enter(exchange)).find(request.scope)
+        public = endpoint is not None and endpoint.public
         if exchange.method == "POST":
             if not self._app.policy.allows_origin(
                 headers.get("origin"), headers.get("host"), secure=exchange.secure
@@ -242,6 +279,8 @@ class Guard:
                     raise Problem("Please reload the page.", status=403, code="csrf")
         if endpoint is None:
             raise Problem("Not found.", status=404)
+        if endpoint.owner and not exchange.app.is_owner:
+            raise owner_only()
         if exchange.method == "POST" and endpoint.upload is None:
             exchange.data = await self._read_json(request, endpoint.max_body)
         else:

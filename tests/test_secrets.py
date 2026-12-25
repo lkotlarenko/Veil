@@ -25,6 +25,9 @@ class Locked:
     def fetch(self, vault: str, sealed: bytes) -> bytes:
         raise OSError("locked")
 
+    def forget(self, vault: str) -> None:
+        raise OSError("locked")
+
 
 def open_database(folder: Path) -> Database:
     database = Database(folder / "veil.db")

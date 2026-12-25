@@ -22,10 +22,10 @@ class Clock:
 
 def test_token_and_code_work_once_together() -> None:
     store = PairingStore()
-    first = store.create()
-    assert store.redeem(first.token)
+    first = store.create("anna")
+    assert store.redeem(first.token) == "anna"
     assert not store.redeem(first.token) and not store.redeem(first.code)
-    second = store.create()
+    second = store.create("anna")
     assert store.redeem(f" {second.code[:3]} {second.code[3:]} "), "spaces help reading and do no harm"
     assert not store.redeem(second.token)
 
@@ -33,12 +33,12 @@ def test_token_and_code_work_once_together() -> None:
 def test_codes_end_after_two_minutes_and_when_replaced_or_cancelled() -> None:
     clock = Clock()
     store = PairingStore(clock)
-    old = store.create()
-    new = store.create()
+    old = store.create("anna")
+    new = store.create("anna")
     assert not store.redeem(old.token)
     clock.now = LIFETIME
     assert not store.redeem(new.token)
-    last = store.create()
+    last = store.create("anna")
     store.cancel()
     assert not store.redeem(last.code)
     assert not store.redeem("")
@@ -46,7 +46,7 @@ def test_codes_end_after_two_minutes_and_when_replaced_or_cancelled() -> None:
 
 def test_guessing_ends_the_pairing() -> None:
     store = PairingStore()
-    pair = store.create()
+    pair = store.create("anna")
     wrong = f"{(int(pair.code) + 1) % 10**6:06}"
     assert not any(store.redeem(wrong) for _ in range(MAX_WRONG))
     assert not store.redeem(pair.code) and not store.redeem(pair.token)
@@ -54,7 +54,7 @@ def test_guessing_ends_the_pairing() -> None:
 
 def test_secrets_of_a_pairing_are_not_kept_readable() -> None:
     store = PairingStore()
-    pair = store.create()
+    pair = store.create("anna")
     assert pair.token not in repr(vars(store)) and pair.code not in repr(vars(store))
 
 
@@ -102,7 +102,7 @@ def test_pairing_needs_a_logged_in_owner_and_an_open_network(veil: Application, 
 
 
 def test_without_a_password_nobody_can_pair(veil: Application, server: Browser) -> None:
-    pair = veil.pairing.create()
+    pair = veil.pairing.create("anna")
     assert server.post("/api/pair", {"code": pair.token}).status == 401
 
 

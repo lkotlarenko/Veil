@@ -253,7 +253,7 @@ def test_a_new_login_continues_where_the_user_was(open_page: OpenPage, filled: A
     # 401 asks for the login. Lists belong to a login, so the old one may be answered with 409 after that.
     page = open_page("#/gallery", expect="responded with a status of 4")
     expect(page.locator(".tile").first).to_be_visible()
-    filled.end_session(None)
+    filled.end_session(None, filled.own.profile.id)
     page.get_by_role("searchbox").fill("beach")
     page.get_by_label("Password").fill("wrong password")
     page.get_by_role("button", name="Log in").click()
@@ -267,7 +267,7 @@ def test_the_back_button_does_not_take_the_login_away(open_page: OpenPage, fille
     page = open_page("#/gallery", expect="responded with a status of 4")
     page.evaluate("location.hash = '#/booru'")
     expect(page.get_by_role("heading", name="Booru Explorer", level=1)).to_be_visible()
-    filled.end_session(None)
+    filled.end_session(None, filled.own.profile.id)
     page.evaluate("fetch('/api/addons').then(() => {})")
     page.evaluate("location.hash = '#/gallery'")
     login = page.get_by_role("dialog", name="Log in")

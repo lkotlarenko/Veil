@@ -66,10 +66,10 @@ def get_studio(_exchange: Exchange) -> dict[str, Any]:
 def _sketch(exchange: Exchange) -> tuple[Manifest, dict[str, Any]]:
     """Check the planned addon like one that somebody wants to install, and say what people would see."""
     manifest = check_manifest(exchange.data.get("manifest"))
-    check_stranger(manifest, exchange.app.community.taken)
+    check_stranger(manifest, exchange.host.community.taken)
     package = pack({name: text for name, text in starter(manifest).items() if not name.startswith(".")})
     return manifest, {
-        **exchange.app.community.facts(manifest), "sha256": hashlib.sha256(package).hexdigest(), "size": len(package),
+        **exchange.host.community.facts(manifest), "sha256": hashlib.sha256(package).hexdigest(), "size": len(package),
         "state": "new", "repository": "", "address": "", "before": "",
     }  # fmt: skip
 
@@ -92,7 +92,7 @@ def post_starter(exchange: Exchange) -> dict[str, Any]:
 
 
 ENDPOINTS: Iterable[Endpoint] = (
-    Endpoint("GET", "/api/studio", get_studio),
-    Endpoint("POST", "/api/studio/check", post_check),
-    Endpoint("POST", "/api/studio/starter", post_starter),
+    Endpoint("GET", "/api/studio", get_studio, owner=True),
+    Endpoint("POST", "/api/studio/check", post_check, owner=True),
+    Endpoint("POST", "/api/studio/starter", post_starter, owner=True),
 )

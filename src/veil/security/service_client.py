@@ -101,11 +101,15 @@ class _Body:
 
 
 class ServiceClient:
-    """``own`` says whether an address and port belong to Veil itself."""
+    """``own`` says whether an address and port belong to Veil itself. Only the owner of Veil can open the home network:
+    for everybody else, ``may_stay_home`` is false, whatever they allow for a service."""
 
-    def __init__(self, outbound: OutboundClient, own: Callable[[str, int], bool]) -> None:
+    def __init__(
+        self, outbound: OutboundClient, own: Callable[[str, int], bool], *, may_stay_home: bool = True
+    ) -> None:
         self._outbound = outbound
         self._own = own
+        self._may_stay_home = may_stay_home
 
     def _addresses(self, place: ServiceAddress) -> list[str]:
         """Resolve the name and refuse it if a single one of its addresses is not allowed."""
@@ -123,6 +127,10 @@ class ServiceClient:
                     raise OutboundError("Without encryption, only devices in your home network are allowed.")
             elif not is_home_address(address):
                 raise OutboundError("This address is neither on the internet nor in your home network.")
+            elif not self._may_stay_home:
+                raise OutboundError(
+                    "This address is in the home network. Only the owner of this Veil can use it."
+                )
             elif not place.home:
                 raise OutboundError(
                     "This address is in your home network. Allow that for this service if it is right."

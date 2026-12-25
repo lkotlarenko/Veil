@@ -5,17 +5,18 @@
 from __future__ import annotations
 
 import os
+import shutil
 import sqlite3
 import threading
 import time
-from collections.abc import Iterator, Sequence
-from contextlib import AbstractContextManager, contextmanager
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import AbstractContextManager, closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from veil.core.errors import Problem
-from veil.security.files import make_private, private_folder
+from veil.security.files import make_private, private_folder, replace
 
 MAX_BACKUPS = 5
 BUSY_TIMEOUT = 5.0
@@ -23,8 +24,46 @@ BUSY_TIMEOUT = 5.0
 Migration = tuple[str, ...]
 
 
+NEWER = "Your data was saved by a newer version of Veil. Install the newest version again."
+
+
 class DatabaseError(RuntimeError):
     """A problem that keeps Veil from starting. The message is for the user."""
+
+
+def fit(path: Path, components: Mapping[str, Sequence[Migration]]) -> bool:
+    """Go back to the newest copy that this version of Veil can read, if a newer version changed this database.
+
+    After an update that did not work, the launcher brings back only the database of the owner. All others find their own
+    way back here, before they are opened. Return whether that was necessary.
+    """
+    if not path.is_file() or _fits(path, components):
+        return False
+    for copy in sorted((path.parent / "backups").glob("veil-*.db"), reverse=True):
+        if not _fits(copy, components):
+            continue
+        new = path.with_name(f"{path.name}.new")
+        new.unlink(missing_ok=True)
+        os.close(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+        with new.open("wb") as target, copy.open("rb") as source:
+            shutil.copyfileobj(source, target)
+            target.flush()
+            os.fsync(target.fileno())
+        # The log first: applied to another database, it would destroy it.
+        for name in (f"{path.name}-wal", f"{path.name}-shm"):
+            path.with_name(name).unlink(missing_ok=True)
+        replace(new, path)
+        return True
+    raise DatabaseError(NEWER)
+
+
+def _fits(path: Path, components: Mapping[str, Sequence[Migration]]) -> bool:
+    try:
+        with closing(sqlite3.connect(path)) as database:
+            rows = database.execute("SELECT component, MAX(number) FROM migrations GROUP BY component")
+            return all(name not in components or number <= len(components[name]) for name, number in rows)
+    except sqlite3.DatabaseError:
+        return True  # Opening it says what is wrong.
 
 
 class Database:
@@ -104,7 +143,7 @@ class Database:
         start = max(time.time(), newest or 0.0)
         return [start + (count - number) / 1000 for number in range(count)]
 
-    def migrate(self, components: dict[str, Sequence[Migration]]) -> None:
+    def migrate(self, components: Mapping[str, Sequence[Migration]]) -> None:
         """Bring all tables up to date. An existing database is backed up first."""
         applied: dict[str, int] = {
             row["component"]: row["newest"]
@@ -112,9 +151,7 @@ class Database:
         }
         for component, migrations in components.items():
             if applied.get(component, 0) > len(migrations):
-                raise DatabaseError(
-                    "Your data was saved by a newer version of Veil. Install the newest version again."
-                )
+                raise DatabaseError(NEWER)
         if not any(len(steps) > applied.get(name, 0) for name, steps in components.items()):
             return
         if applied:

@@ -58,10 +58,13 @@ class Tools(Protocol):
 class Home:
     """All methods may be called by any thread."""
 
-    def __init__(self, database: Database, tools: Tools, data: Path, tasks: Callable[[], int]) -> None:
+    def __init__(self, database: Database, tools: Tools, data: Path, tasks: Callable[[], int],
+                 *, computer: bool = True) -> None:  # fmt: skip
+        """``computer`` tells whether this person sees how the computer is doing."""
         self._database = database
         self._tools = tools
         self._data = data
+        self._computer = computer
         self._tasks = tasks
         self._lock = threading.Lock()
 
@@ -94,6 +97,8 @@ class Home:
             {"id": NETWORK, "name": "Network and storage", "icon": "wifi", "from": "Veil"},
             {"id": TASKS, "name": "Running tasks", "icon": "list-checks", "from": "Veil"},
         ]
+        if not self._computer:
+            del found[0]
         for addon in self._tools.addons.values():
             found += [
                 {"id": f"{addon.id}/{widget.id}", "name": widget.name, "icon": addon.icon, "from": addon.name}

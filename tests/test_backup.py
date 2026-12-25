@@ -191,13 +191,13 @@ def test_a_backup_from_another_computer(
 ) -> None:
     """The new computer keeps its own certificates, network switch and password, and learns the rest."""
     full.settings.set("network", True)
-    full.secrets.set("tls/authority", "private key of the old computer")
+    full.host_secrets.set("tls/authority", "private key of the old computer")
     path = make(browser, full, tmp_path / "one")
     base = tmp_path / "second"
     new = Application(Folders(base / "d", base / "c", base / "l", base / "d"), outbound=web.client(), announce=lambda code: None)  # fmt: skip
     try:
         new.start()
-        new.secrets.set("tls/authority", "private key of the new computer")
+        new.host_secrets.set("tls/authority", "private key of the new computer")
         new.owner.set("another password")
         there = serve(new)
         there.login("another password")
@@ -209,7 +209,7 @@ def test_a_backup_from_another_computer(
     last = Application.open(new.folders, outbound=web.client(), announce=lambda code: None)
     try:
         assert titles(last) == ["Shopping"] and last.settings.get("network") is False
-        assert last.secrets.get("tls/authority") == "private key of the new computer"
+        assert last.host_secrets.get("tls/authority") == "private key of the new computer"
         assert last.addons.addons["booru"].context.get_secret("keyed/api_key")
         assert last.owner.verify("another password") and not last.owner.verify(PASSWORD)
         assert last.services.installation != full.services.installation

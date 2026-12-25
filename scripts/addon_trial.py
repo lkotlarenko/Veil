@@ -154,7 +154,7 @@ def test(package: Path, folder: Path, keep: Path | None = None) -> int:
         addon = install(app, package)
         print(f"{addon.name} can be installed and started.")
         for question in questions:
-            app.community.places.forget(addon.id)  # Each question begins with nothing.
+            app.own.guests.places.forget(addon.id)  # Each question begins with nothing.
             trouble = _ask(app, addon, question, path.parent)
             wrong += bool(trouble)
             name = question.get("run") or question.get("task")

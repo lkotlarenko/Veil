@@ -52,7 +52,12 @@ class Library:
     def library(self) -> dict[str, Any]:
         """Return everything that files can be sorted by."""
         folders = [
-            {"id": number, "name": path.name or str(path), "place": self._index.places.add(number, "")}
+            {
+                "id": number,
+                "name": path.name or str(path),
+                "place": self._index.places.add(number, ""),
+                "change": self._context.rights.may_change(path),
+            }
             for number, path in self._index.folders().items()
         ]
         albums = [

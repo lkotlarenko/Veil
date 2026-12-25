@@ -143,7 +143,7 @@ def test_sessions_end_when_unused_or_old() -> None:
         clock.now += 3600
         token = store.use(token)[1] or token
     assert store.use(token) == (None, "")
-    assert store.all() == []
+    assert store.all("") == []
 
 
 def test_the_number_of_sessions_is_limited() -> None:
@@ -155,7 +155,7 @@ def test_the_number_of_sessions_is_limited() -> None:
         tokens.append(store.create("a", "b")[0])
     assert store.use(tokens[0])[0] is None, "the longest unused session makes room"
     assert store.use(tokens[1])[0] is not None
-    assert len(store.all()) == store.MAX_SESSIONS
+    assert len(store.all("")) == store.MAX_SESSIONS
 
 
 def test_cookies_rotate_without_logging_anybody_out() -> None:
@@ -188,5 +188,5 @@ def test_many_strangers_need_only_a_little_memory(monkeypatch: pytest.MonkeyPatc
 def test_a_huge_password_costs_no_work(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     owner = OwnerPassword(tmp_path)
     owner.set("a good password")
-    monkeypatch.setattr(owner, "_hash", lambda *values: pytest.fail("It was hashed."))
+    monkeypatch.setattr("veil.security.auth._hash", lambda *values: pytest.fail("It was hashed."))
     assert not owner.verify("x" * 100_000)

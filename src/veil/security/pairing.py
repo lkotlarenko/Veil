@@ -27,36 +27,55 @@ def _hash(value: str) -> bytes:
     return hashlib.sha256(value.encode("utf-8", "surrogatepass")).digest()
 
 
+@dataclass
+class _Open:
+    token: bytes
+    code: bytes
+    until: float
+    wrong: int = 0
+
+
 class PairingStore:
-    """Holds at most one pairing, which a logged-in owner asked for."""
+    """Holds at most one pairing for each profile, which a logged-in device of this profile asked for."""
 
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
         self._lock = threading.Lock()
-        self._token = self._code = b""
-        self._until = 0.0
-        self._wrong = 0
+        self._open: dict[str, _Open] = {}
 
-    def create(self) -> Pairing:
-        """Start a pairing. An earlier one stops working."""
-        pairing = Pairing(secrets.token_urlsafe(24), f"{secrets.randbelow(10**6):06}")
+    def create(self, profile: str) -> Pairing:
+        """Start a pairing for a profile. Its earlier one stops working."""
         with self._lock:
-            self._token, self._code = _hash(pairing.token), _hash(pairing.code)
-            self._until, self._wrong = self._clock() + LIFETIME, 0
+            self._open.pop(profile, None)
+            taken = {pairing.code for pairing in self._open.values()}
+            while _hash(code := f"{secrets.randbelow(10**6):06}") in taken:
+                continue
+            pairing = Pairing(secrets.token_urlsafe(24), code)
+            self._open[profile] = _Open(_hash(pairing.token), _hash(code), self._clock() + LIFETIME)
         return pairing
 
-    def cancel(self) -> None:
+    def cancel(self, profile: str | None = None) -> None:
+        """End the pairing of a profile, or of all."""
         with self._lock:
-            self._token = self._code = b""
+            if profile is None:
+                self._open.clear()
+            else:
+                self._open.pop(profile, None)
 
-    def redeem(self, value: str) -> bool:
-        """Use the token or code. A few wrong guesses end the pairing."""
+    def redeem(self, value: str) -> str | None:
+        """Use the token or code, and return whose device this is now. A few wrong guesses end all pairings."""
         given = _hash(value.strip().replace(" ", ""))
         with self._lock:
-            if not self._token or self._clock() >= self._until:
-                return False
-            right = secrets.compare_digest(given, self._token) | secrets.compare_digest(given, self._code)
-            self._wrong += not right
-            if right or self._wrong >= MAX_WRONG:
-                self._token = self._code = b""
-            return right
+            now = self._clock()
+            self._open = {name: item for name, item in self._open.items() if now < item.until}
+            found = None
+            for name, item in self._open.items():
+                if secrets.compare_digest(given, item.token) | secrets.compare_digest(given, item.code):
+                    found = name
+            if found is not None:
+                del self._open[found]
+                return found
+            for item in self._open.values():
+                item.wrong += 1
+            self._open = {name: item for name, item in self._open.items() if item.wrong < MAX_WRONG}
+            return None
