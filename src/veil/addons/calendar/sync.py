@@ -31,7 +31,6 @@ ICS, DAV = "ics", "dav"
 SENDING = "sending"  # It is on its way to the server right now.
 ROUNDS = 3
 MAX_USER, MAX_PASSWORD = 200, 500
-RETRY = 15 * 60.0  # After a failure that passes by itself, at least.
 _NO_CALENDAR = "There is no calendar file at this address. Check the address."
 # The colours of a server become the nearest one of Veil, so that they fit every theme.
 _NEAR = {
@@ -66,7 +65,9 @@ class Source:
     def next_time(self) -> float | None:
         if not self.every or self.stopped:
             return None
-        return self.tried + max(self.every * 60.0, RETRY if self.problem else 0.0)
+        return (
+            self.tried + self.every * 60.0
+        )  # Also after a failure. The shortest interval is long enough for that.
 
 
 def near(colour: str) -> str:

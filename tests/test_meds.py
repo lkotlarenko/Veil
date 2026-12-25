@@ -500,7 +500,7 @@ def test_a_table_and_json_can_be_taken_along(app: Application, serve: Serve, med
         assert browser.get(f"{API}/export?{wrong}").status in {400, 404}, wrong
 
 
-def test_a_photo_is_written_again_and_goes_with_the_medicine(app: Application, serve: Serve, meds: MedsAddon, tmp_path: Path) -> None:  # fmt: skip
+def test_a_photo_is_written_again_and_goes_with_the_medicine(app: Application, serve: Serve, meds: MedsAddon, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
     browser = serve(app)
     browser.login()
     saved = browser.post(f"{API}/save", form()).json["medicine"]
@@ -516,6 +516,14 @@ def test_a_photo_is_written_again_and_goes_with_the_medicine(app: Application, s
     assert shown.headers["Content-Type"] == "image/webp" and shown.body[8:12] == b"WEBP"
     for wrong in ("x", "..%2f..%2fveil.db", names[0]):
         assert browser.get(f"{API}/photo/{wrong}").status == 404
+    (meds.context.storage / "other.webp").write_bytes(b"x")
+    for wrong in ("../other", str(meds.context.storage / "other"), ""):
+        with pytest.raises(Problem):
+            meds.photos.path(wrong)
+    monkeypatch.setattr("veil.addons.meds.photos.has_room", lambda folder, size: False)
+    ref = upload(browser, "box.jpg", picture.read_bytes()).json["file"]["ref"]
+    assert browser.post(f"{API}/photo", {"id": saved["id"], "file": ref}).status == 507
+    assert [file.stem for file in folder.iterdir()] == [names[1]]
     assert browser.post(f"{API}/delete", {"id": saved["id"]}).status == 200
     assert list(folder.iterdir()) == [] and meds.cabinet._database.read("SELECT * FROM meds_plans") == []
 

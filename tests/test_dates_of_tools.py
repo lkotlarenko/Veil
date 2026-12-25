@@ -31,6 +31,7 @@ def test_hostile_texts_take_no_time() -> None:
     for text in ("2026-03-31 " * 36_000, "2026-03-3" * 40_000, "-" * 400_000, "- [ ] " * 60_000, "2026-03-31\n" * 36_000, "@" * 400_000, " (" * 200_000):  # fmt: skip
         assert len(list(written(text[:200], text))) <= MAX_DATES
     assert time.monotonic() - started < 2
+    assert list(written("", "word " * 500 + "2026-03-31")) == [], "nobody reads such a line"
 
 
 def test_notes_with_a_day(veil: Application) -> None:

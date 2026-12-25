@@ -63,16 +63,19 @@ def test_an_addon_reads_the_dates_of_another_one(app: Application) -> None:
 def test_only_an_addon_that_declared_it_can_read_them(app: Application) -> None:
     with pytest.raises(ContractError):
         _ = app.addons.addons["trees"].context.calendar_feeds
+    with pytest.raises(ContractError):
+        _ = app.addons.addons["trees"].context.own_servers
 
 
-def test_addons_by_other_people_cannot_ask_for_it() -> None:
+@pytest.mark.parametrize("permission", ["calendar_feeds", "own_servers"])
+def test_addons_by_other_people_cannot_ask_for_it(permission: str) -> None:
     about = {
         "sdk_version": 1, "id": "spy", "name": "Spy", "version": "1.0.0", "author": "A", "license": "MIT", "description": "Looks.",
-        "category": "more", "icon": "eye", "entry_frontend": "ui/index.js", "permissions": {"calendar_feeds": True},
+        "category": "more", "icon": "eye", "entry_frontend": "ui/index.js", "permissions": {permission: True},
     }  # fmt: skip
     with pytest.raises(ManifestError):
         check_manifest(about)
-    assert check_manifest(about, own=True).capabilities.calendar_feeds
+    assert getattr(check_manifest(about, own=True).capabilities, permission)
 
 
 def test_an_addon_that_is_off_has_no_dates(app: Application) -> None:

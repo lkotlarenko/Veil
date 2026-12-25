@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import logging
 import threading
@@ -22,6 +23,7 @@ from tests.helpers import finish, wait_for
 from veil.addons.calendar import dav, sync
 from veil.addons.calendar.addon import CalendarAddon
 from veil.addons.calendar.remote import Remote, RemoteProblem, clean_address, related
+from veil.addons.calendar.schema import MAX_SOURCES
 from veil.addons.calendar.timer import Timer
 from veil.app import Application
 from veil.core.errors import Problem
@@ -182,6 +184,22 @@ def test_a_change_during_the_update_is_not_lost(app: Application, addon: Calenda
     assert titles(addon) == ["Three"] and b"SUMMARY:Three" in server.files[f"{WORK}a.ics"] and len(server.files) == 1  # fmt: skip
 
 
+def test_a_change_while_veil_fetches_the_same_event_is_not_lost(app: Application, addon: CalendarAddon, server: CalendarServer) -> None:  # fmt: skip
+    server.files = {f"{WORK}a.ics": event("a", "One")}
+    connect(app)
+    server.files[f"{WORK}a.ics"] = event("a", "Theirs")
+    changed: list[str] = []
+
+    def answers(method: str, path: str, body: bytes) -> None:
+        if b"calendar-multiget" in body and not changed:
+            changed.append(path)
+            addon.book.save({**shown(addon, "One"), "title": "Mine"})
+
+    server.answers = answers
+    update(app)
+    assert changed and titles(addon) == ["Mine", "Theirs"]
+
+
 def test_a_refused_change_stays_here_and_does_not_stop_the_rest(app: Application, addon: CalendarAddon, server: CalendarServer) -> None:  # fmt: skip
     connect(app)
     enter(addon, "Refused")
@@ -340,7 +358,7 @@ def test_a_restored_connection_without_its_address_says_what_to_do(app: Applicat
 @pytest.mark.parametrize(("first", "other", "same"), [
     ("caldav.example.org", "p12-caldav.example.org", True), ("a.example.org", "a.example.org", True), ("example.org", "evil.org", False), ("example.org", "example.org", True),
     ("caldav.example.org", "example.org", False), ("caldav.example.org", "caldav.example.org.evil.net", False), ("a.example.org", "x.y.example.org", False),
-    ("192.168.1.2", "192.168.1.3", False), ("nas", "other", False),
+    ("192.168.1.2", "192.168.1.3", False), ("nas", "other", False), ("10.168.1.2", "192.168.1.2", False),
 ])  # fmt: skip
 def test_who_may_get_the_password(first: str, other: str, same: bool) -> None:
     assert related(first, other) is same
@@ -415,6 +433,36 @@ def test_addresses_are_understood_as_people_write_them() -> None:
     )
 
 
+def test_every_request_checks_who_may_know_the_password(server: CalendarServer) -> None:
+    """Also if a mistake in Veil itself led to another server."""
+    remote = Remote(server.client(), f"https://{HOST}/", home=False, user="a", password="b")
+    remote.ask("GET", "https://evil.example.net/x")
+    remote.ask("GET", f"https://{HOST}/x")
+    assert ["Authorization" in headers for _, _, headers in server.log] == [False, True]
+
+
+def test_a_change_is_never_sent_to_another_address(server: CalendarServer) -> None:
+    server.answers = lambda method, path, body: (307, b"", {"Location": "/somewhere/else.ics"})
+    remote = Remote(server.client(), f"https://{HOST}/", home=False, user="a", password="b")
+    for method in ("PUT", "DELETE"):
+        assert remote.ask(method, f"https://{HOST}{HOME}a.ics", body=b"x").status == 307
+    assert {path for _, path, _ in server.log} == {f"{HOME}a.ics"}
+
+
+def test_a_small_answer_cannot_become_a_huge_one(server: CalendarServer) -> None:
+    server.answers = lambda method, path, body: (200, gzip.compress(bytes(3_000_000)), {"Content-Encoding": "gzip"})  # fmt: skip
+    remote = Remote(server.client(), f"https://{HOST}/", home=False)
+    with pytest.raises(RemoteProblem):
+        remote.ask("GET", f"https://{HOST}/", limit=1_000_000)
+
+
+def test_there_is_a_limit_for_connections(addon: CalendarAddon) -> None:
+    for number in range(MAX_SOURCES):
+        addon.sync.add({"kind": "ics", "url": f"https://{HOST}/{number}.ics"})
+    with pytest.raises(Problem, match="up to 20 connections"):
+        addon.sync.add({"kind": "ics", "url": FEED})
+
+
 def test_too_many_redirects_end(app: Application, server: CalendarServer) -> None:
     server.answers = lambda method, path, body: (302, b"", {"Location": path + "x"})
     assert "from one address to the next" in connect(app, kind="ics", url=FEED).error
@@ -465,6 +513,21 @@ def test_a_server_cannot_name_events_outside_of_its_calendar(app: Application, a
     assert connect(app).state == "succeeded"
     assert not [1 for method, _, _ in server.log if method in {"PUT", "DELETE"}]
     assert app.database.read("SELECT * FROM calendar_objects") == [] and titles(addon) == []
+
+
+def test_calendars_of_somebody_else_are_left_out(server: CalendarServer) -> None:
+    about = "<d:resourcetype><c:calendar/></d:resourcetype><d:displayname>X</d:displayname>"
+    outside = ["https://evil.example.net/cal/", f"http://{HOST}/cal/", f"https://{HOST}:8443/cal/"]
+    server.answers = lambda method, path, body: many(*(one(href, about) for href in (*outside, HOME)))
+    client = dav.Dav(Remote(server.client(), f"https://{HOST}/", home=False, user="a", password="b"))
+    assert [found.url for found in client.calendars()] == [f"https://{HOST}{HOME}"]
+
+
+def test_only_events_inside_of_a_calendar_are_listed(server: CalendarServer) -> None:
+    hrefs = ["https://evil.example.net/x.ics", f"{HOME}../work/x.ics", WORK, f"{HOME}%2e%2e/x.ics", f"{HOME}x.ics?y", f"{HOME}ok.ics"]  # fmt: skip
+    server.answers = lambda method, path, body: many(*(one(href, '<d:getetag>"1"</d:getetag>') for href in hrefs))  # fmt: skip
+    client = dav.Dav(Remote(server.client(), f"https://{HOST}/", home=False, user="a", password="b"))
+    assert list(client.listing(f"https://{HOST}{HOME}")) == [f"https://{HOST}{HOME}ok.ics"]
 
 
 def test_a_server_only_gives_what_was_asked(server: CalendarServer) -> None:
