@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // What Guide says. Tools describe themselves, so only what connects several of them is here.
 
-/** ``href`` is a place in Veil, and ``go`` says what is there. @typedef {{ id: string, icon: string, title: string, text: string, href?: string, go?: string }} Step */
+/** ``href`` is a place in Veil, and ``go`` says what is there. @typedef {{ id: string, icon: string, title: string, text: string, href?: string, go?: string, owner?: boolean }} Step ``owner`` marks what only the owner of Veil can do. */
 /** @typedef {{ tool: string, text: string }} Part */
 
 /** The pages of Guide, as cards on its first one. @type {{ id: string, icon: string, title: string, text: string }[]} */
@@ -22,7 +22,8 @@ export const WALKS = {
     { id: 'home', icon: 'house', title: 'Arrange the homepage', text: 'Put the tools that you use at the front, and choose small summaries for the top.', href: 'settings/navigation/homepage', go: 'Arrange the homepage' },
     { id: 'tools', icon: 'blocks', title: 'Leave out what you do not need', text: 'A tool that is switched off needs nothing and appears nowhere. What it has stored stays.', href: 'settings/addons', go: 'Choose the tools' },
     { id: 'phone', icon: 'smartphone', title: 'Connect a phone', text: 'With a code to scan. This takes about a minute.', href: 'guide/phone', go: 'Show me how' },
-    { id: 'programs', icon: 'package', title: 'Set up the helpers', text: 'Some tools need free programs, such as FFmpeg for videos. Veil loads and checks them for you.', href: 'settings/advanced/helper-programs', go: 'See the helpers' },
+    { id: 'people', icon: 'users', title: 'Share Veil at home', text: 'Everybody gets an own password and own things. You choose which folders the others may see.', href: 'settings/household', go: 'Add a person', owner: true },
+    { id: 'programs', icon: 'package', title: 'Set up the helpers', text: 'Some tools need free programs, such as FFmpeg for videos. Veil loads and checks them for you.', href: 'settings/advanced/helper-programs', go: 'See the helpers', owner: true },
     { id: 'notes', icon: 'bell', title: 'Let Veil tell you', text: 'Reminders and finished tasks. Everything is off until you choose it.', href: 'settings/notifications', go: 'Choose notifications' },
     { id: 'backup', icon: 'archive', title: 'Make a first backup', text: 'One file with your settings and everything that you wrote. Keep it on another device.', href: 'settings/backup', go: 'Make a backup' },
   ] },
@@ -69,10 +70,11 @@ export const FLOWS = [
 export const PRIVACY = [
   { id: 'place', icon: 'hard-drive', title: 'Everything stays on your computer', text: 'There is no account and no company behind it. Nobody counts what you do.' },
   { id: 'closed', icon: 'lock', title: 'Closed until you open it', text: 'At first, no other device can reach Veil. If you allow it, each one needs your password or a code that works once.', href: 'settings/security/devices', go: 'See your devices' },
+  { id: 'people', icon: 'users', title: 'Everybody has a place of their own', text: 'If several people use this Veil, nobody finds the things of somebody else in it. Only the person who looks after the computer can reach all files on it.' },
   { id: 'line', icon: 'shield-check', title: 'Encrypted in your home', text: 'What goes to your phone or tablet is encrypted, so that nobody in the same Wi-Fi can read it.' },
-  { id: 'keys', icon: 'key-round', title: 'Passwords are kept like passwords', text: 'Keys of services are stored encrypted. No page ever shows them again.', href: 'settings/services', go: 'See your services' },
+  { id: 'keys', icon: 'key-round', title: 'Passwords are kept like passwords', text: 'Keys of services are stored encrypted. No page ever shows them again.', href: 'settings/services', go: 'See your services', owner: true },
   { id: 'files', icon: 'images', title: 'Your files stay as they are', text: 'Tools make new files. Your own pictures and videos are never encrypted, and never replaced.' },
-  { id: 'internet', icon: 'globe', title: 'The internet only when you ask', text: 'For example, when you download something or use a calendar of a service. Looking for updates every day is off until you switch it on.', href: 'settings/general/updates', go: 'See the updates' },
+  { id: 'internet', icon: 'globe', title: 'The internet only when you ask', text: 'For example, when you download something or use a calendar of a service. Looking for updates every day is off until you switch it on.', href: 'settings/general/updates', go: 'See the updates', owner: true },
   { id: 'others', icon: 'puzzle', title: 'Tools by other people are locked in', text: 'They cannot see your files, your passwords or other tools. You see what they may do before you install one.', href: 'settings/addons', go: 'See your tools' },
   { id: 'copy', icon: 'archive', title: 'A copy for bad days', text: 'An encrypted backup is safe at any place. Nobody can open it without your passphrase, so keep that well.', href: 'settings/backup', go: 'Make a backup' },
 ];

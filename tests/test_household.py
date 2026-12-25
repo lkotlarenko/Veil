@@ -395,3 +395,18 @@ def test_uninstalling_forgets_the_keys_of_everybody(browser: Browser, anna: Pers
     (app.folders.household / "profiles" / "damaged" / "veil.db").write_bytes(b"no database" * 500)
     forget_all_keys(app.folders, lambda folder: [Store(folder)])
     assert sorted(forgotten) == sorted(vaults)
+
+
+def test_a_member_changes_only_the_own_password(browser: Browser, anna: Person, ben: Person) -> None:
+    second = anna.login()
+    assert second.get("/api/addons").status == 200
+    new = "a completely new one"
+    assert anna.browser.post("/api/password", {"current": PASSWORD, "password": new}).status == 403
+    assert anna.browser.post("/api/password", {"current": anna.password, "password": "short"}).status == 400
+    assert second.get("/api/addons").status == 200, "nothing has happened yet"
+    changed = anna.browser.post("/api/password", {"current": anna.password, "password": new})
+    assert changed.status == 200 and second.get("/api/addons").status == 401
+    assert ben.browser.get("/api/addons").status == 200 and browser.get("/api/addons").status == 200
+    stranger = Browser(browser.port)
+    for profile, password, status in ((anna.id, anna.password, 401), ("", new, 401), (anna.id, new, 200)):
+        assert stranger.post("/api/login", {"profile": profile, "password": password}).status == status

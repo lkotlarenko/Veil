@@ -91,7 +91,7 @@ def test_steps_are_ticked_off_and_remembered(open_page: OpenPage) -> None:
     page.evaluate("localStorage.setItem('veil.guide.done', '{\"broken\": 1}')")
     page.goto(page.url.split("#")[0] + "#/guide/start")
     page.reload()
-    expect(page.locator(".gd [role=status]")).to_have_text("0 of 7 done")
+    expect(page.locator(".gd [role=status]")).to_have_text("0 of 8 done")
 
 
 def test_the_buttons_are_the_own_ones(open_page: OpenPage) -> None:

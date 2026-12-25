@@ -15,6 +15,8 @@ from tests.browser import CHECK_DESIGN, OpenPage, playwright  # type: ignore[att
 from tests.community import Repository, allow, install, manifest
 from tests.files import picture
 from tests.helpers import Browser, FakeWeb
+from tests.household import invite
+from tests.test_household_drop import put, switch
 from tests.test_ui_cards import Cards
 from tests.test_ui_folio import folio  # noqa: F401 - a fixture
 from veil.addons.scan.addon import ScanAddon
@@ -63,9 +65,9 @@ CHECK_STRUCTURE = """() => {
 }"""
 
 SCREENS = [
-    "", "settings", "settings/general", "settings/navigation", "settings/addons", "settings/notifications", "settings/services", "settings/backup", "settings/gamepad", "settings/security", "settings/advanced",
+    "", "settings", "settings/general", "settings/navigation", "settings/addons", "settings/notifications", "settings/household", "settings/services", "settings/backup", "settings/gamepad", "settings/security", "settings/advanced",
     "settings/studio", "settings/studio/build", "settings/studio/look",
-    "gallery", "gallery/albums", "gallery/saved", "gallery/folders", "gallery/folder/2", "gallery/all/2", "booru", "drop", "text",
+    "gallery", "gallery/albums", "gallery/saved", "gallery/folders", "gallery/folder/2", "gallery/all/2", "booru", "drop", "drop/household", "text",
     "folio", "folio/discover", "folio/history", "folio/marks", "cards", "cards/browse", "cards/stats", "cards/add", "cards/study/1",
     "kana", "kana/chart", "kana/words", "kana/learn/h-a", "kana/practise/read", "math", "math/calculator", "math/three", "math/percent", "math/statistics", "math/units",
     "meds", "meds/medicines", "meds/medicine/1", "meds/edit/new", "meds/edit/1", "meds/history", "calendar", "calendar/week", "calendar/day", "calendar/agenda", "calendar/calendars",
@@ -103,6 +105,14 @@ def scan(veil: Application, browser: Browser) -> None:
             addon.texts.keep(sent.json["page"]["id"], number, ["tesseract-deu"], PageText(9, 9, [], text))
 
 
+def share(veil: Application, browser: Browser) -> None:
+    """A household with long names, somebody without a password, and a Drop for all of them."""
+    invite(veil, browser, "Maximiliane-Alexandra von Hohenstein")
+    veil.household.create("Donaudampfschifffahrtsgesellschaft", "purple")
+    switch(browser, on=True)
+    put(browser, "a-long-name-without-any-space-in-it-at-all.tar.gz")
+
+
 def plan(browser: Browser) -> None:
     """A medicine and an event with long names, and the dates of all tools in the calendar."""
     times = [{"at": "00:05", "amount": 1.5}, {"at": "23:55", "amount": 2}]
@@ -129,6 +139,7 @@ def lived_in(filled: Application, browser: Browser, web: FakeWeb, folio: Any) ->
         cards.add(deck, front, back, tags=("animals",))
     cards.deck("A deck with a name that is quite a lot longer than usual")
     browser.send("POST", "/api/addons/drop/upload?name=notes.txt", b"text", {"Content-Type": "application/octet-stream"})  # fmt: skip
+    share(filled, browser)
     scan(filled, browser)
     plan(browser)
     allow(filled)

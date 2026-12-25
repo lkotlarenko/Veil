@@ -27,6 +27,11 @@ export default function start(host) {
   /** @param {string} href @param {string} label @param {string} symbol @param {string} [about] @param {boolean} [main] */
   const link = (href, label, symbol, about = '', main = false) => h('a', { class: main ? 'button primary' : 'button', href, 'aria-label': about ? `${label}: ${about}` : null }, icon(symbol), label);
 
+  /** Whether something is for this person. @param {{ owner?: boolean }} item */
+  const mine = item => !item.owner || host.isOwner;
+  /** @param {string} id */
+  const stepsOf = id => WALKS[id]?.steps.filter(mine);
+
   /** What to press for a tool: open it, or switch it on first. @param {Tool} tool @param {string} [demo] */
   const way = (tool, demo = '') => {
     if (tool.open) return link(`#/${tool.id}`, 'Open tool', 'arrow-right', tool.name);
@@ -61,7 +66,7 @@ export default function start(host) {
     return [
       h('p', {}, 'What would you like to know? The search of the homepage finds these pages, too.'),
       h('ul', { class: 'gd-grid' }, PAGES.map(page => {
-        const steps = WALKS[page.id]?.steps;
+        const steps = stepsOf(page.id);
         const count = steps?.filter(step => done.has(`${page.id}/${step.id}`)).length || 0;
         return h('li', {}, h('a', { class: 'card gd-page', href: `#/guide/${page.id}` }, sign(page.icon), h('span', { class: 'grow' }, h('strong', {}, page.title), h('span', { class: 'soft small' }, count && steps ? count === steps.length ? 'All done' : `${count} of ${steps.length} done` : page.text)), icon('chevron-right')));
       })),
@@ -72,7 +77,8 @@ export default function start(host) {
 
   /** @param {string} id */
   const drawWalk = id => {
-    const { intro, steps } = WALKS[id];
+    const { intro } = WALKS[id];
+    const steps = stepsOf(id) || [];
     const bar = h('progress', { max: String(steps.length), 'aria-label': 'How much is done' });
     const text = h('p', { role: 'status' });
     const count = () => {
@@ -116,7 +122,7 @@ export default function start(host) {
     gamepad: () => [h('p', {}, 'Connect a gamepad and press any button. These are your own buttons, with the letters of your gamepad.'), pad ??= host.padSheet(),
       h('div', { class: 'row' }, link('#/settings/gamepad/buttons', 'Change the buttons', 'sliders-horizontal'), link('#/settings/gamepad/your-gamepad', 'Test the buttons', 'gamepad-2'))],
     keyboard: () => [...host.keySheets().map(([title, keys]) => h('section', { class: 'card stack fill' }, h('h2', {}, title), keys)), h('p', { class: 'soft' }, 'Some tools have keys of their own. You find them in the help of the tool.')],
-    privacy: () => [h('ul', { class: 'gd-grid' }, PRIVACY.map(item => h('li', { class: 'card stack fill gd-tool' }, h('div', { class: 'gd-head' }, sign(item.icon), h('h2', { class: 'grow' }, item.title)), h('p', {}, item.text), item.href && h('div', { class: 'gd-way' }, link(`#/${item.href}`, item.go || 'Open', 'arrow-right')))))],
+    privacy: () => [h('ul', { class: 'gd-grid' }, PRIVACY.filter(mine).map(item => h('li', { class: 'card stack fill gd-tool' }, h('div', { class: 'gd-head' }, sign(item.icon), h('h2', { class: 'grow' }, item.title)), h('p', {}, item.text), item.href && h('div', { class: 'gd-way' }, link(`#/${item.href}`, item.go || 'Open', 'arrow-right')))))],
   };
 
   let current = '';
