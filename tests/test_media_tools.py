@@ -26,7 +26,7 @@ from veil.addons.compressor.addon import CompressorAddon
 from veil.addons.compressor.plan import MEGABYTE, plan_target, shrink
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
-from veil.core import process
+from veil.core import contract, process
 from veil.core.errors import Problem
 from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job
 from veil.core.media.ffmpeg import ONLY_FILES, Info, Picture, understand
@@ -318,6 +318,24 @@ def test_a_film_that_takes_too_long_is_stopped(studio: Desk) -> None:
     studio.veil.jobs._handlers[key] = replace(studio.veil.jobs._handlers[key], timeout=1.0)
     job = studio.run("converter", ["long.mkv"], formats={"video": "webm"})
     assert job.state == FAILED and "too long" in job.error and studio.leftovers() == []
+
+
+@needs_tools
+@pytest.mark.parametrize(("reason", "state"), [("Cancelled.", CANCELLED), ("This took too long.", FAILED)])
+def test_a_task_that_ends_while_a_file_is_read_does_not_blame_the_file(
+    studio: Desk, monkeypatch: pytest.MonkeyPatch, reason: str, state: str
+) -> None:
+    """A program that is ended in the middle may look like one that cannot read the file."""
+    film(studio.media / "good.mkv", "-c:v", "mpeg4", seconds=1)
+
+    def run(*_: Any, **__: Any) -> Any:
+        (job,) = [job for job in studio.veil.jobs.all() if job.state == "running"]
+        job.stop(reason)
+        raise process.ProcessError("ffprobe took too long and was stopped.")
+
+    monkeypatch.setattr(contract, "run", run)
+    job = studio.run("converter", ["good.mkv"], formats={"video": "webm"})
+    assert (job.state, job.error) == (state, reason) and studio.leftovers() == []
 
 
 @needs_tools

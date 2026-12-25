@@ -39,7 +39,7 @@ from veil.core.notifications.center import VEIL, Notifications, Sender
 from veil.core.notifications.notes import Note, NoteError, Reminder, Topic, check_topics
 from veil.core.packaged import part_command
 from veil.core.picker import FolderPicker
-from veil.core.process import ProcessResult, RunningProcess, conversation, run
+from veil.core.process import ProcessError, ProcessResult, RunningProcess, conversation, run
 from veil.core.recognition import LIBRARY, TextReader
 from veil.core.services.folder import ScopedFolder
 from veil.core.services.registry import Services
@@ -404,6 +404,9 @@ class AddonContext:
                 binary, options, values, timeout=timeout, folder=job.folder, watch=watch,
                 on_start=started, data=data, environment=environment, memory=memory,
             )  # fmt: skip
+        except ProcessError:
+            job.check()  # The job ended the program. Then nothing is wrong with the program or its file.
+            raise
         finally:
             for action in withdraw:
                 action()
