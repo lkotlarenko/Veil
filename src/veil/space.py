@@ -26,6 +26,7 @@ from veil.core.events import EventBus
 from veil.core.folders import Folders
 from veil.core.home import Home
 from veil.core.household import people
+from veil.core.household.common import Seat
 from veil.core.household.copies import Copies
 from veil.core.household.people import Profile
 from veil.core.jobs import JobEngine, Lanes
@@ -137,6 +138,7 @@ class Space:
         outbound: OutboundClient,
         binaries: Binaries,
         services: Services,
+        seat: Seat,
         everybody: Copies | None = None,
     ) -> None:
         """Start the addons and everything around them. If that fails, whoever called this closes the database.
@@ -155,7 +157,7 @@ class Space:
         )  # fmt: skip
         self.addons = AddonRegistry(
             self._classes, self.database, self.secrets, self.jobs, outbound, self.picker, binaries, self.events,
-            folders.files, services, self.notifications, self.rights,
+            folders.files, services, self.notifications, self.rights, seat,
         )  # fmt: skip
         self.addons.calendar_feeds.take(
             FeedSource(VEIL, "Veil", "house", (backup.FEED,), self.backups.dated_items, page=False, kind="veil")

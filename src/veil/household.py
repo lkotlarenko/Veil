@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 from veil.core.backup.swap import TRYING, Swap
 from veil.core.database import Database, DatabaseError
 from veil.core.errors import Problem
+from veil.core.household.common import Commons, Seat
 from veil.core.household.copies import Copies
 from veil.core.household.people import OWNER, People, Profile
 from veil.core.notifications.host import NoNotes
@@ -49,6 +50,9 @@ class Household:
         # Opening and closing happen one after another, so nobody meets a space that is only half there.
         self.lock = threading.RLock()
         self._closed = False
+        self.commons = Commons(
+            app.folders.household / "shared", database, app.host_secrets, app.classes, self._tell_about
+        )
         self.copies: Copies  # How everybody gets into a backup of the owner. ``Application`` sets it.
         said = own.swap.read()
         # Whose data came from a backup that the owner tries now.
@@ -65,6 +69,17 @@ class Household:
     @property
     def open_spaces(self) -> list[Space]:
         return list(self._spaces.values())
+
+    def _tell_about(self, addon_id: str) -> None:
+        """Something that all people share has changed. Every page asks again what it may see of it."""
+        for space in self.open_spaces:
+            space.events.publish("addon", {"addon": addon_id, "data": {"household": True}})
+
+    def seat(self, profile: Profile) -> Seat:
+        return Seat(self.commons, lambda: profile.id, profile.is_owner, self._name_of)
+
+    def _name_of(self, profile_id: str) -> str:
+        return next((profile.name for profile in self._people.all() if profile.id == profile_id), "")
 
     # --- Opening and closing ---
 
@@ -113,9 +128,8 @@ class Household:
         )  # fmt: skip
         try:
             client = ServiceClient(app.outbound, app.is_veil, may_stay_home=False)
-            space.furnish(
-                app.outbound, app.binaries, Services(space.database, space.secrets, client, active=False)
-            )
+            services = Services(space.database, space.secrets, client, active=False)
+            space.furnish(app.outbound, app.binaries, services, self.seat(profile))
             app.community.join(space.guests)
             space.start()
             if space.swap.state == TRYING:
@@ -187,6 +201,7 @@ class Household:
             self._closed = True
             for profile_id in [name for name in self._spaces if name != self._own.profile.id]:
                 self._close(profile_id)
+            self.commons.close()
 
     # --- Folders ---
 

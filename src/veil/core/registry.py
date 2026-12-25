@@ -18,6 +18,7 @@ from veil.core.contract import SWITCHES, Addon, AddonContext, ContractError
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.events import EventBus
+from veil.core.household.common import ALONE, Seat
 from veil.core.inputs import InputFiles, OfferedFile
 from veil.core.jobs import SUCCEEDED, JobEngine
 from veil.core.learning import Learning
@@ -44,7 +45,8 @@ class AddonRegistry:
 
     def __init__(self, addons: Sequence[type[Addon]], database: Database, secrets: SecretStore, jobs: JobEngine,
                  outbound: OutboundClient, picker: FolderPicker, binaries: Binaries, events: EventBus,
-                 storage: Path, services: Services, notifications: Notifications, rights: FolderRights | None = None) -> None:  # fmt: skip
+                 storage: Path, services: Services, notifications: Notifications, rights: FolderRights | None = None,
+                 seat: Seat = ALONE) -> None:  # fmt: skip
         self.rights = rights or FolderRights()
         self.addons: dict[str, Addon] = {}
         self.binaries = binaries
@@ -66,7 +68,7 @@ class AddonRegistry:
             database, secrets, SWITCHES, [Setting(addon.id, "switch", addon.name, default=True) for addon in addons]
         )  # fmt: skip
         self._make: Callable[[type[Addon]], AddonContext] = lambda addon: AddonContext(
-            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications, self.transcriber, self.calendar_feeds, self.rights
+            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications, self.transcriber, self.calendar_feeds, self.rights, seat
         )  # fmt: skip
         for addon in addons:
             if self._switches.get(addon.id):

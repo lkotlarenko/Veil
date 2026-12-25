@@ -5,33 +5,31 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Mapping, Sequence
-from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar
 
 from veil.addons.drop import cloud
 from veil.addons.drop.arriving import Part
-from veil.addons.drop.store import MIGRATION, DropStore
-from veil.core.contract import Addon, AddonContext, Call, FileReply, RemoteReply, Reply, Route
+from veil.addons.drop.keeping import GIGABYTE, KEEP, MAX_NAME, check_ids, check_start, reply_with
+from veil.addons.drop.store import MIGRATION, WHO, DropStore
+from veil.addons.drop.together import MARK, TOGETHER, SharedShelf
+from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance, size_text
 from veil.core.inputs import FilePage, InputFile, OfferedFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.media.work import FileTool, Made
-from veil.core.media_types import KINDS, local_type
+from veil.core.media_types import KINDS
 
-GIGABYTE = 1000**3
-MAX_NAME = 1000
 FETCH = "fetch"
 SMALL = 64 * 1000**2
-DAY = 86400.0
-KEEP: dict[str, float | None] = {"Until I delete them": None, "24 hours": DAY, "7 days": 7 * DAY}
 
 
 class DropAddon(Addon):
-    migrations = (MIGRATION, cloud.MIGRATION)
+    migrations = (MIGRATION, cloud.MIGRATION, WHO)
     stays_here: ClassVar[Mapping[str, str]] = {"drop_files": "1"}  # They are only passing through.
+    together = TOGETHER
 
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
@@ -46,6 +44,7 @@ class DropAddon(Addon):
             keep=lambda: KEEP[settings.get("keep")],
             changed=context.tell_pages,
         )
+        self.household = SharedShelf(context)
         settings.checks["capacity"] = self._check_capacity
         settings.on_change.append(self._setting_changed)
         self.tool = FileTool(context, "save", "Saving", "Dropped", KINDS, self._make)
@@ -53,7 +52,7 @@ class DropAddon(Addon):
     @property
     def routes(self) -> Sequence[Route]:
         return (
-            Route("GET", "files", lambda call: self.store.public()),
+            Route("GET", "files", lambda call: {**self.store.public(), "household": self.household.is_on}),
             Route(
                 "POST",
                 "start",
@@ -64,11 +63,12 @@ class DropAddon(Addon):
             Route("POST", "finish", lambda call: {"file": self.store.finish(call.text("id", 32))}),
             Route("POST", "cancel", self.cancel),
             Route("POST", "remove", self.remove),
-            Route("GET", "download/{id}", self.download),
-            Route("GET", "media/{id}", self.media),
+            Route("GET", "download/{id}", lambda call: reply_with(self.store, call, download=True)),
+            Route("GET", "media/{id}", lambda call: reply_with(self.store, call, download=False)),
             Route("POST", "save", self.save),
             Route("POST", "fetch", self.fetch),
             Route("POST", "again", self.again),
+            *self.household.routes,
         )
 
     @property
@@ -115,44 +115,15 @@ class DropAddon(Addon):
     # --- Files ---
 
     def receive(self, call: Call, length: int) -> Part:
-        start = call.text("from", 15)
-        if not start.isascii() or not start.isdigit():
-            raise Problem("Veil could not read this request.")
-        return self.store.receive(call.params["id"], int(start), length, call.text("sum", 64))
+        return self.store.receive(call.params["id"], check_start(call), length, call.text("sum", 64))
 
     def cancel(self, call: Call) -> Reply:
         self.store.cancel(call.text("id", 32))
         return {}
 
     def remove(self, call: Call) -> Reply:
-        ids = call.data.get("ids")
-        if not isinstance(ids, list) or not all(isinstance(item, str) for item in ids):
-            raise Problem("Choose at least one file.")
-        self.store.remove(ids)
+        self.store.remove(check_ids(call))
         return {}
-
-    def download(self, call: Call) -> Reply:
-        """Send a file only as a download of unknown type, so that no browser ever opens it as a page of Veil."""
-        return self._reply(call.params["id"], "application/octet-stream", download=True)
-
-    def media(self, call: Call) -> Reply:
-        """Send a picture, video or sound to look at. Everything else stays a download."""
-        row = self.store.row(call.params["id"])
-        mime = local_type(row["name"]) if row is not None else None
-        if mime is None:
-            raise Problem("The file cannot be shown.", status=404)
-        return self._reply(call.params["id"], mime, download=False)
-
-    def _reply(self, file_id: str, mime: str, *, download: bool) -> Reply:
-        """Send a file from this computer, or pass it on from its service while it arrives."""
-        if (found := self.store.find(file_id)) is not None:
-            return FileReply(found.path, mime, found.name if download else "")
-        row = self.store.row(file_id)
-        if row is None or row["here"]:
-            raise Problem("The file no longer exists.", status=404)
-        return RemoteReply(
-            row["size"], mime, partial(self.store.cloud.read, row), row["name"] if download else ""
-        )
 
     # --- Files at a service ---
 
@@ -198,6 +169,11 @@ class DropAddon(Addon):
         return FilePage(items[start : start + limit], len(items))
 
     def locate_file(self, item_id: str) -> OfferedFile | None:
+        if item_id.startswith(MARK):
+            return self.household.locate(item_id)
+        return self._locate_own(item_id)
+
+    def _locate_own(self, item_id: str) -> OfferedFile | None:
         """A small file at a service comes back at once. For a large one, people see the progress in Drop."""
         found = self.store.find(item_id)
         row = self.store.row(item_id) if found is None else None

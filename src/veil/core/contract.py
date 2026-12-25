@@ -20,6 +20,7 @@ from veil.core.errors import Problem
 from veil.core.events import EventBus
 from veil.core.finding import Found, Query, Shortcut
 from veil.core.glances import Glance, Widget
+from veil.core.household.common import Common, Seat, Together
 from veil.core.inputs import UPLOADS, FilePage, InputFiles, OfferedFile
 from veil.core.jobs import SUCCEEDED, Job, JobEngine, JobHandler
 from veil.core.learning import KeptCards, Learning, StudyCard
@@ -206,7 +207,7 @@ class AddonContext:
                  outbound: OutboundClient, picker: FolderPicker, shared: SharedFolders,
                  inputs: InputFiles, learning: Learning, binaries: Binaries, events: EventBus, storage: Path,
                  services: Services, notifications: Notifications, transcriber: Transcriber,
-                 feeds: CalendarFeeds, rights: FolderRights) -> None:  # fmt: skip
+                 feeds: CalendarFeeds, rights: FolderRights, seat: Seat) -> None:  # fmt: skip
         self._addon = addon
         self._feeds = feeds
         self._transcriber = transcriber
@@ -223,6 +224,7 @@ class AddonContext:
         self._services = services
         self.database = database
         self.rights = rights  # What this person may do in folders of this computer.
+        self.seat = seat  # Who this person is in the household.
         self.settings = Settings(database, secrets, addon.id, addon.settings_schema, picker, rights)
         self.cache = jobs.folder.parent / addon.id  # Can be deleted by the user at any time.
 
@@ -245,6 +247,13 @@ class AddonContext:
         if not self._addon.capabilities.storage:
             raise ContractError(f"{self._addon.id} did not declare storage.")
         return private_folder(self._storage).resolve()
+
+    @property
+    def common(self) -> Common | None:
+        """What this addon keeps for the whole household, as long as the owner wants that. Ask for it every time."""
+        if self._addon.together is None:
+            raise ContractError(f"{self._addon.id} did not declare anything for the household.")
+        return self.seat.commons.find(self._addon.id) if self.seat.commons else None
 
     def service_folder(self, service_id: str) -> ScopedFolder:
         """The folder of this addon at a service. The owner has to be able to choose the service in its settings."""
@@ -470,7 +479,7 @@ class Addon:
     hand over files, which reach ``receive`` of the page. With ``offers_files``,
     the addon answers ``find_files`` and ``locate_file`` for its ``offered_kinds``. With
     ``keeps_files``, it takes new files from other addons in ``keep_file``, and with ``keeps_cards``
-    cards for learning in ``keep_cards``. ``own_files`` may go into a backup. ``stays_here`` names tables that are never
+    cards for learning in ``keep_cards``. ``own_files`` may go into a backup. ``together`` is what all people of a household share in it. ``stays_here`` names tables that are never
     part of one, because they are about things that only this computer has, and which rows stay after a restore.
     ``notifies`` lists what the owner can hear about in notifications, see ``core/notifications/notes.py``.
     ``calendar_feeds`` lists dates that a calendar may show, see ``core/calendar_feeds.py``.
@@ -498,6 +507,7 @@ class Addon:
     migrations: ClassVar[tuple[Migration, ...]] = ()
     own_files: ClassVar[tuple[OwnFiles, ...]] = ()
     stays_here: ClassVar[Mapping[str, str]] = {}
+    together: ClassVar[Together | None] = None
     notifies: ClassVar[tuple[Topic, ...]] = ()
     calendar_feeds: ClassVar[tuple[Feed, ...]] = ()
     frame: ClassVar[Frame | None] = None  # Only addons by other people have one.

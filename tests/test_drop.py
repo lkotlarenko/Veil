@@ -22,7 +22,8 @@ from tests.conftest import Serve
 from tests.files import picture
 from tests.helpers import PASSWORD, Browser, FakeWeb, Reply, finish, wait_for
 from veil.addons.drop import store as store_module
-from veil.addons.drop.addon import GIGABYTE, DropAddon
+from veil.addons.drop.addon import DropAddon
+from veil.addons.drop.keeping import GIGABYTE
 from veil.addons.drop.names import MAX_BYTES, clean_name
 from veil.addons.drop.store import DropStore
 from veil.addons.gallery.addon import GalleryAddon

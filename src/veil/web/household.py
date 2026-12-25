@@ -14,7 +14,10 @@ from veil.web.qr import qr_code
 
 
 def get_household(exchange: Exchange) -> dict[str, Any]:
-    return {"profiles": exchange.host.household.public(), "colours": COLOURS, "most": MAX_PEOPLE}
+    household = exchange.host.household
+    return {
+        "profiles": household.public(), "colours": COLOURS, "most": MAX_PEOPLE, "together": household.commons.public(),
+    }  # fmt: skip
 
 
 def _changed(exchange: Exchange) -> dict[str, Any]:
@@ -66,6 +69,12 @@ def post_folders(exchange: Exchange) -> dict[str, Any]:
     return _changed(exchange)
 
 
+def post_together(exchange: Exchange) -> dict[str, Any]:
+    """Switch something on or off that all people share."""
+    exchange.host.household.commons.change(exchange.text("addon", 32), exchange.data.get("values"))
+    return _changed(exchange)
+
+
 def post_delete(exchange: Exchange) -> dict[str, Any]:
     exchange.host.household.delete(exchange.text("id", 64))
     return _changed(exchange)
@@ -78,5 +87,6 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("POST", "/api/household/invite", post_invite, owner=True),
     Endpoint("POST", "/api/household/switch", post_switch, owner=True),
     Endpoint("POST", "/api/household/folders", post_folders, owner=True),
+    Endpoint("POST", "/api/household/together", post_together, owner=True),
     Endpoint("POST", "/api/household/delete", post_delete, owner=True),
 )

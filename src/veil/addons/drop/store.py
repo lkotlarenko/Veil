@@ -38,6 +38,9 @@ from veil.security.paths import new_file_flags, open_for_changes, resolve_inside
 
 log = logging.getLogger("veil")
 
+WHO: Migration = (
+    "ALTER TABLE drop_files ADD COLUMN who TEXT NOT NULL DEFAULT ''",
+)  # In the Drop of a household.
 MIGRATION: Migration = (
     "CREATE TABLE drop_files (id TEXT PRIMARY KEY, name TEXT NOT NULL, size INTEGER NOT NULL,"
     " state TEXT NOT NULL, created REAL NOT NULL, expires REAL) WITHOUT ROWID",
@@ -114,7 +117,7 @@ class DropStore:
                         "id": row["id"], "name": row["name"], "kind": kind_of(row["name"]) or "",
                         "size": row["size"], "created": row["created"], "expires": row["expires"],
                         "service": names[row["service"]], "place": self._where(row),
-                        "sent": self.cloud.sent if self.cloud.current == row["id"] else 0,
+                        "sent": self.cloud.sent if self.cloud.current == row["id"] else 0, "who": row["who"],
                     }
                     for row in rows
                 ],
@@ -186,8 +189,8 @@ class DropStore:
 
     # --- Uploads ---
 
-    def start(self, name: str, size: object) -> dict[str, Any]:
-        """Reserve the space for a file before any of it arrives."""
+    def start(self, name: str, size: object, who: str = "") -> dict[str, Any]:
+        """Reserve the space for a file before any of it arrives. ``who`` sends it, if several people use this Drop."""
         if not isinstance(size, int) or isinstance(size, bool) or size < 0:
             raise Problem("Veil could not read this request.")
         with self._lock:
@@ -212,8 +215,8 @@ class DropStore:
                 arrival = Arrival(uuid.uuid4().hex, size, time.monotonic())
                 name = unique("", clean_name(name), {row["name"].casefold() for row in rows})
                 self._database.write(
-                    "INSERT INTO drop_files (id, name, size, state, created, service) VALUES (?, ?, ?, ?, ?, ?)",
-                    arrival.id, name, size, ARRIVING, time.time(), place,
+                    "INSERT INTO drop_files (id, name, size, state, created, service, who) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    arrival.id, name, size, ARRIVING, time.time(), place, who,
                 )  # fmt: skip
                 os.close(os.open(self._folder / f"{arrival.id}{ENDING}", new_file_flags(), 0o600))
             self._arrivals[arrival.id] = arrival
@@ -353,11 +356,14 @@ class DropStore:
 
     # --- Deleting ---
 
-    def remove(self, ids: Iterable[str]) -> None:
-        """Delete complete files. Unknown ids are gone already."""
+    def remove(self, ids: Iterable[str], who: str | None = None) -> None:
+        """Delete complete files. Unknown ids are gone already. With ``who``, only files of this person."""
         wanted = set(ids)
         with self._lock:
-            self._leave([row["id"] for row in self._rows("state = ?", READY) if row["id"] in wanted])
+            found = [row for row in self._rows("state = ?", READY) if row["id"] in wanted]
+            if any(who not in {None, row["who"]} for row in found):
+                raise Problem("Only the person who added a file, and the owner of this Veil, can delete it.", status=403)  # fmt: skip
+            self._leave([row["id"] for row in found])
 
     def _leave(self, ids: Iterable[str]) -> None:
         """Hide files at once and delete them. If that fails now, the database remembers it."""
