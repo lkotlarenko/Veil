@@ -226,15 +226,19 @@ def test_two_languages_from_the_photo_to_the_text(desk: Desk, tmp_path: Path) ->
     assert found == ["\n".join(PORTUGUESE), "\n".join(ENGLISH)]
 
 
-def test_a_text_is_found_from_everywhere(desk: Desk, pretend: Any) -> None:  # noqa: F811
+def test_a_text_is_found_from_everywhere(desk: Desk, pretend: Any, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     pretend("""lines = [[2, 0, [0, 9, 90, 9], [[0, 0, 40, 10, 95, "Rechnung"], [50, 0, 60, 10, 95, "vom"]]],
         [0, 0, [0, 29, 90, 29], [[0, 20, 40, 30, 95, "Bäckerei"], [50, 20, 60, 30, 95, "100%"], [70, 20, 90, 30, 95, str(task["width"])]]]]
     tell(json.dumps({"lines": lines}).encode())""")
     document, pages = add_pages(desk, 300, 310)
-    recognise(desk, document)
+    job = recognise(desk, document)
+    assert job.state == SUCCEEDED, job.error
+    monkeypatch.setattr("veil.core.finding.PATIENCE", 60.0)  # Some computers of GitHub are very slow.
 
     def find(text: str) -> list[tuple[str, str]]:
-        groups = desk.browser.get(f"/api/search?text={quote(text)}").json["groups"]
+        reply = desk.browser.get(f"/api/search?text={quote(text)}").json
+        assert reply["complete"], "every tool has to answer"
+        groups = reply["groups"]
         return [
             (item["path"], item["text"])
             for group in groups
