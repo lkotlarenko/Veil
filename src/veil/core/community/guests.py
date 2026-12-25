@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 from veil.core.community.tables import OWNER
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.jobs import JobEngine
 from veil.core.registry import AddonRegistry
 from veil.core.settings import Settings
@@ -33,7 +34,7 @@ if TYPE_CHECKING:
 log = logging.getLogger("veil")
 
 MAX_CRASHES = 5  # In a row.
-DAMAGED = "Its files were changed or are missing. Install it again."
+DAMAGED = N("Its files were changed or are missing. Install it again.")
 
 
 @dataclass(frozen=True)
@@ -91,7 +92,7 @@ class Guests:
         except Exception as exc:
             if not isinstance(exc, Problem):
                 log.exception("The addon %s could not be started", item.id)
-            return str(exc) if isinstance(exc, Problem) else "It could not be started."
+            return str(exc) if isinstance(exc, Problem) else t("It could not be started.")
         with self._crash_lock:
             self._crashes.pop(item.id, None)
         return ""

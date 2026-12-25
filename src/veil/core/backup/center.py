@@ -23,6 +23,7 @@ from veil.core.errors import Problem
 from veil.core.events import EventBus
 from veil.core.filing import has_room
 from veil.core.household.copies import Copies
+from veil.core.i18n import N, speaking, t
 from veil.core.jobs import UNFINISHED, Job, JobEngine, JobHandler
 from veil.core.notifications.center import Sender
 from veil.core.notifications.notes import Note, Topic
@@ -45,19 +46,19 @@ MIGRATIONS: tuple[Migration, ...] = (
 )  # fmt: skip
 KEEP = (3, 5, 10, 30)
 SCHEMA = (
-    Setting("often", "choice", "Automatic backups", default="off", choices=tuple(OFTEN)),
-    Setting("at", "text", "Preferred time", default=""),
-    Setting("service", "service", "Where to keep them", default=""),
-    Setting("files", "text", "Files of addons", default="-"),
-    Setting("encrypted", "switch", "Encrypted", default=True),
-    Setting("passphrase", "secret", "Passphrase", default=""),
-    Setting("keep", "number", "How many to keep", default=5, minimum=min(KEEP), maximum=max(KEEP)),
+    Setting("often", "choice", N("Automatic backups"), default="off", choices=tuple(OFTEN)),
+    Setting("at", "text", N("Preferred time"), default=""),
+    Setting("service", "service", N("Where to keep them"), default=""),
+    Setting("files", "text", N("Files of addons"), default="-"),
+    Setting("encrypted", "switch", N("Encrypted"), default=True),
+    Setting("passphrase", "secret", N("Passphrase"), default=""),
+    Setting("keep", "number", N("How many to keep"), default=5, minimum=min(KEEP), maximum=max(KEEP)),
 )
 MAKE, SEND, RESTORE = "make", "send", "restore"
 MAX_PHRASES = 20
 MOST_PLANNED = 1100  # How many backups the calendar looks ahead, which are three years of daily ones.
-TOPIC = Topic("backups", "Backups that did not work", "When a backup could not be stored at your service. Veil tries again by itself.")  # fmt: skip
-FEED = Feed("backups", "Automatic backups", "When Veil makes the next backups at your service.")
+TOPIC = Topic("backups", N("Backups that did not work"), N("When a backup could not be stored at your service. Veil tries again by itself."))  # fmt: skip
+FEED = Feed("backups", N("Automatic backups"), N("When Veil makes the next backups at your service."))
 _NOTHING = {"since": 0.0, "last": 0.0, "tried": 0.0, "failures": 0, "problem": ""}
 
 
@@ -84,7 +85,7 @@ class Backups:
         self._incoming = jobs.folder.parent / "restore" / f"incoming{ENDING}"
         self.settings = Settings(database, store, OWNER, SCHEMA)
         self.alarm = Alarm(self._ring, clock)
-        services.tell_use(OWNER, "Backups", self._in_use)
+        services.tell_use(OWNER, t("Backups"), self._in_use)
         jobs.register(
             OWNER,
             {
@@ -221,7 +222,7 @@ class Backups:
             if often is None or every == "off" or (when := datetime.fromtimestamp(often)).date() > last:
                 break
             if when.date() >= first:
-                found.append(DatedItem("Automatic backup", when.date(), when.strftime("%H:%M"), path="settings/backup", icon="archive"))  # fmt: skip
+                found.append(DatedItem(t("Automatic backup"), when.date(), when.strftime("%H:%M"), path="settings/backup", icon="archive"))  # fmt: skip
             often = following(often, every, at)
         return found
 
@@ -242,6 +243,10 @@ class Backups:
         return max(now + SOON, following(before, often, at))
 
     def _ring(self) -> None:
+        with speaking(self._jobs.voice()):
+            self._ring_in_language()
+
+    def _ring_in_language(self) -> None:
         if not any(job.kind == SEND and job.state in UNFINISHED for job in self._own_jobs()):
             try:
                 self._submit_send(automatic=True)
@@ -295,7 +300,11 @@ class Backups:
         )
 
     def _make(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
-        name = f"Veil backup {datetime.fromtimestamp(self._clock()):%Y-%m-%d %H-%M}{ENDING}"
+        name = t(
+            "Veil backup {fromtimestamp}{ending}",
+            fromtimestamp=format(datetime.fromtimestamp(self._clock()), "%Y-%m-%d %H-%M"),
+            ending=ENDING,
+        )
         self._packer.write(job, job.folder / name, params["files"], self._take_phrase(params["phrase"]))
         job.file = name
         return {"size": (job.folder / name).stat().st_size}
@@ -358,9 +367,9 @@ class Backups:
         failures = self._state()["failures"] + 1 if again else len(PAUSES) + 1
         if tell:
             # The first time and the last time count. What happens in between only changes the list.
-            text = "Veil tries again soon." if failures <= len(PAUSES) else "Look at it in the settings. Veil tries again at the next regular time."  # fmt: skip
+            text = "Veil tries again soon." if failures <= len(PAUSES) else t("Look at it in the settings. Veil tries again at the next regular time.")  # fmt: skip
             self._sender.notify(
-                Note(TOPIC.id, "An automatic backup did not work", text, private=problem, path="settings/backup", key=TOPIC.id,
+                Note(TOPIC.id, t("An automatic backup did not work"), text, private=problem, path="settings/backup", key=TOPIC.id,
                      silent=1 < failures <= len(PAUSES), told=True)
             )  # fmt: skip
         self._remember(tried=self._clock(), failures=failures, problem=problem[:500])

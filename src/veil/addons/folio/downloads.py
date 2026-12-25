@@ -23,6 +23,7 @@ from veil.core.batch import Batch
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import clean_up, has_room, save_new
+from veil.core.i18n import in_this_language, t
 from veil.core.jobs import Job
 from veil.core.media_types import EXTENSIONS, looks_like_media, picture_type
 from veil.core.zipping import safe_name, unique
@@ -120,7 +121,7 @@ class Downloader:
             sizes = self._books.look(path, kind, sizes=True, job=job)["sizes"]
             broken = [at + 1 for at, size in enumerate(sizes) if not all(size)]
             if broken:
-                raise Problem(f"Page {broken[0]} arrived damaged. Please try again later.")
+                raise Problem(t("Page {page} arrived damaged. Please try again later.", page=broken[0]))
             size = path.stat().st_size
             stored = self._store.add(path, kind, job.check)
             try:
@@ -161,7 +162,7 @@ class Downloader:
 
         pool = ThreadPoolExecutor(PAGES_AT_ONCE, "folio-page")
         try:
-            for done in [pool.submit(fetch, at) for at in range(len(pages))]:
+            for done in [pool.submit(in_this_language(fetch), at) for at in range(len(pages))]:
                 done.result()
         finally:
             pool.shutdown(wait=True, cancel_futures=True)
@@ -201,7 +202,7 @@ class Downloader:
                 found.append({"id": row["id"], "title": row["title"], "fresh": fresh})
 
         with ThreadPoolExecutor(SOURCES_AT_ONCE, "folio-check") as pool:
-            for done in [pool.submit(ask, rows) for rows in by_source.values()]:
+            for done in [pool.submit(in_this_language(ask), rows) for rows in by_source.values()]:
                 done.result()
         self._context.tell_pages()
         if works and batch.failed == len(works):
@@ -301,7 +302,7 @@ class Downloader:
         except OSError:
             target = None
         if target is None:
-            raise Problem(f"Veil cannot write into “{shared.name}”. Choose another folder.")
+            raise Problem(t("Veil cannot write into “{name}”. Choose another folder.", name=shared.name))
         clean_up(target)
         count, saved = int(self._books.look(path, kind, job=job)["pages"]), list[Path]()
         try:

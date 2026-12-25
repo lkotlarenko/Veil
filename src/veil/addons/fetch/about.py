@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 from veil.core.database import Migration
 from veil.core.described import Described, Later
+from veil.core.i18n import N
 from veil.core.notifications.notes import Topic
 
 if TYPE_CHECKING:
@@ -16,7 +17,9 @@ if TYPE_CHECKING:
 
 
 TOPIC = Topic(
-    "downloads", "Finished downloads", "When everything in the list is loaded, or something could not be."
+    "downloads",
+    N("Finished downloads"),
+    N("When everything in the list is loaded, or something could not be."),
 )
 
 

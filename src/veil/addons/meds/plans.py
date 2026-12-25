@@ -15,6 +15,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.times import read_time
 
 MAX_TIMES = 24  # In a day.
@@ -37,7 +38,7 @@ def amount_of(value: object) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
         raise Problem("Enter how much to take as a number.")
     if not 0 < value <= MAX_AMOUNT:
-        raise Problem(f"Enter an amount between 0 and {MAX_AMOUNT:,.0f}.")
+        raise Problem(t("Enter an amount between 0 and {most}.", most=format(MAX_AMOUNT, ",.0f")))
     return max(0.01, round(float(value), 2))
 
 
@@ -56,7 +57,7 @@ def day_of(value: object, *, empty: bool = False) -> str:
 
 def _number(value: object, least: int, most: int, what: str) -> int:
     if type(value) is not int or not least <= value <= most:
-        raise Problem(f"{what} has to be between {least} and {most}.")
+        raise Problem(t("{what} has to be between {least} and {most}.", what=what, least=least, most=most))
     return value
 
 
@@ -83,8 +84,8 @@ def _days(given: object) -> dict[str, Any]:
     if given.get("kind") == "cycle":
         return {
             "kind": "cycle",
-            "on": _number(given.get("on"), 1, MAX_CYCLE, "The number of days with this medicine"),
-            "off": _number(given.get("off"), 1, MAX_CYCLE, "The number of days without it"),
+            "on": _number(given.get("on"), 1, MAX_CYCLE, t("The number of days with this medicine")),
+            "off": _number(given.get("off"), 1, MAX_CYCLE, t("The number of days without it")),
         }
     raise Problem(_WRONG)
 
@@ -97,15 +98,15 @@ def check_plan(given: object) -> dict[str, Any]:
     if kind == "needed":
         return {
             "kind": "needed", "amount": amount_of(given.get("amount", 1)),
-            "gap": _number(given.get("gap", 0), 0, MAX_HOURS, "The time between two doses in hours"),
-            "most": _number(given.get("most", 0), 0, 100, "The number of doses in a day"),
+            "gap": _number(given.get("gap", 0), 0, MAX_HOURS, t("The time between two doses in hours")),
+            "most": _number(given.get("most", 0), 0, 100, t("The number of doses in a day")),
         }  # fmt: skip
     first, last = day_of(given.get("from")), day_of(given.get("until"), empty=True)
     if last and last < first:
         raise Problem("The last day is before the first one.")
     if kind == "hours":
         return {
-            "kind": "hours", "every": _number(given.get("every"), 1, MAX_HOURS, "The number of hours"),
+            "kind": "hours", "every": _number(given.get("every"), 1, MAX_HOURS, t("The number of hours")),
             "at": _clock(given.get("at")), "amount": amount_of(given.get("amount", 1)), "from": first, "until": last,
         }  # fmt: skip
     if kind != "times":
@@ -114,7 +115,7 @@ def check_plan(given: object) -> dict[str, Any]:
     if not isinstance(times, list) or not times or not all(isinstance(item, dict) for item in times):
         raise Problem("Add at least one time.")
     if len(times) > MAX_TIMES:
-        raise Problem(f"A day can have up to {MAX_TIMES} times.")
+        raise Problem(t("A day can have up to {most} times.", most=MAX_TIMES))
     found = {_clock(item.get("at")): amount_of(item.get("amount", 1)) for item in times}
     if len(found) != len(times):
         raise Problem("The same time is there twice.")

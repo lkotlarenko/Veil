@@ -8,6 +8,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.media_types import ADDON
 from veil.web.exchange import Endpoint, Exchange
 
@@ -75,7 +76,7 @@ def post_block(exchange: Exchange) -> dict[str, Any]:
             raise Problem("This addon does not exist any more.", status=404)
         exchange.app.guests.stop(stand.id)
         return {}
-    exchange.host.community.block(exchange.text("addon", 40), "Its page did not open.")
+    exchange.host.community.block(exchange.text("addon", 40), t("Its page did not open."))
     return get_community(exchange)
 
 

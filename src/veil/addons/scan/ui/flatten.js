@@ -2,7 +2,6 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Makes a flat, clean page out of the part of a photo between four corners.
 
-import { t } from '../../kit/i18n.js';
 
 /** @typedef {import('./find.js').Pixels} Pixels */
 /** @typedef {import('./find.js').Corners} Corners */
@@ -20,7 +19,7 @@ function solve(rows) {
     for (let row = column + 1; row < size; row += 1) if (Math.abs(rows[row][column]) > Math.abs(rows[top][column])) top = row;
     [rows[column], rows[top]] = [rows[top], rows[column]];
     const lead = rows[column][column];
-    if (Math.abs(lead) < 1e-12) throw new Error(t('The corners lie in one line.'));
+    if (Math.abs(lead) < 1e-12) throw new Error('The corners lie in one line.');
     for (let row = 0; row < size; row += 1) {
       if (row === column) continue;
       const part = rows[row][column] / lead;

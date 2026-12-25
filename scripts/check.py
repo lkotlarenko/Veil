@@ -25,6 +25,7 @@ def steps() -> list[tuple[str, list[str] | None]]:
     return [
         ("Style", python("ruff", "check", ".")),
         ("Format", python("ruff", "format", "--check", ".")),
+        ("Translations", [sys.executable, "scripts/i18n_check.py"]),
         *((f"Types on {system}", python("mypy", "--platform", system)) for system in SYSTEMS),
         ("Types of the page", [npm, "--prefix", "tests/types", "run", "--silent", "check"] if npm else None),
         ("Tests", python("pytest", "-q")),

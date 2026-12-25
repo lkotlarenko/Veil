@@ -27,6 +27,7 @@ from veil.core.errors import Problem
 from veil.core.figures import Figures, Media
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
+from veil.core.i18n import N, many, t
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import Job, JobHandler
 
@@ -38,7 +39,7 @@ MAX_PAGE = 200
 GIGABYTE = 1000**3
 
 
-NOT_BROUGHT = "The backup did not include this file. Add it to Folio again."
+NOT_BROUGHT = N("The backup did not include this file. Add it to Folio again.")
 
 
 class FolioAddon(AboutFolio, Addon):
@@ -94,7 +95,7 @@ class FolioAddon(AboutFolio, Addon):
             return Glance(
                 work["title"],
                 chapter["title"] if chapter["title"] not in {"", work["title"]}
-                else f"Chapter {chapter['number']:g}" if chapter["number"] is not None else "",
+                else t("Chapter {number}", number=format(chapter['number'], 'g')) if chapter["number"] is not None else "",
                 f"read/{chapter['id']}", page / pages if pages and page else None,
             )  # fmt: skip
         return None
@@ -167,7 +168,7 @@ class FolioAddon(AboutFolio, Addon):
             Route("POST", "check", self._check),
             Route("POST", "download", self._download, MAX_LIST),
             Route("POST", "export", self._export, MAX_LIST),
-            Route("POST", "backup", lambda call: {"job": self._submit("backup", {}, "Backup of Folio")}),
+            Route("POST", "backup", lambda call: {"job": self._submit("backup", {}, t("Backup of Folio"))}),
             Route("POST", "restore", self._restore),
         )
 
@@ -370,7 +371,7 @@ class FolioAddon(AboutFolio, Addon):
         total = len(params["refs"]) + len(params["offers"])
         if not total:
             raise Problem("Choose at least one extension.")
-        title = "Install an extension" if total == 1 else f"Install {total:,} extensions"
+        title = many(total, "Install an extension", "Install {n} extensions")
         return {"job": self._submit("install", params, title, total)}
 
     def _uninstall(self, call: Call) -> Reply:
@@ -409,11 +410,18 @@ class FolioAddon(AboutFolio, Addon):
         return self.context.submit(kind, params, title=title, total=total).snapshot()
 
     def _check(self, call: Call) -> Reply:
-        return {"job": self._submit("check", {}, "Checking for new chapters")}
+        return {"job": self._submit("check", {}, t("Checking for new chapters"))}
 
     def _download(self, call: Call) -> Reply:
         ids = self._chosen(call)
-        return {"job": self._submit("download", {"ids": ids}, _some(ids, "Download"), len(ids))}
+        return {
+            "job": self._submit(
+                "download",
+                {"ids": ids},
+                many(len(ids), "Download {n} chapter", "Download {n} chapters"),
+                len(ids),
+            )
+        }
 
     def _export(self, call: Call) -> Reply:
         ids, folder, to = self._chosen(call), call.text("folder", 64), call.text("to", 50)
@@ -421,7 +429,10 @@ class FolioAddon(AboutFolio, Addon):
             self.context.shared.find(folder)
         return {
             "job": self._submit(
-                "export", {"ids": ids, "folder": folder, "to": to}, _some(ids, "Save"), len(ids)
+                "export",
+                {"ids": ids, "folder": folder, "to": to},
+                many(len(ids), "Save {n} chapter", "Save {n} chapters"),
+                len(ids),
             )
         }
 
@@ -435,7 +446,9 @@ class FolioAddon(AboutFolio, Addon):
 
     def _restore(self, call: Call) -> Reply:
         (file,) = self.context.inputs.open_all([call.text("file", 200)], ("backup", "text"))
-        return {"job": self._submit("restore", {"ref": file.ref}, f"Restore “{file.name[:100]}”")}
+        return {
+            "job": self._submit("restore", {"ref": file.ref}, t("Restore “{name}”", name=file.name[:100]))
+        }
 
     # --- Files for other addons ---
 
@@ -449,7 +462,11 @@ class FolioAddon(AboutFolio, Addon):
 
     def _take(self, call: Call) -> Reply:
         files = self.context.inputs.open_all(call.data.get("files"), ("book",))
-        title = f"Add “{files[0].name[:100]}”" if len(files) == 1 else f"Add {len(files)} files to Folio"
+        title = (
+            t("Add “{name}”", name=files[0].name[:100])
+            if len(files) == 1
+            else t("Add {count} files to Folio", count=len(files))
+        )
         params = {"refs": [[file.ref, file.name] for file in files]}
         return {"job": self.context.submit("take", params, title=title, total=len(files)).snapshot()}
 
@@ -460,10 +477,6 @@ class FolioAddon(AboutFolio, Addon):
 def _picture(data: bytes, media_type: str) -> StreamReply:
     file = io.BytesIO(data)
     return StreamReply(200, media_type, file.read, file.close, lambda: None, length=len(data), immutable=True)
-
-
-def _some(ids: Sequence[int], verb: str) -> str:
-    return f"{verb} {len(ids):,} {'chapter' if len(ids) == 1 else 'chapters'}"
 
 
 def _id(data: Mapping[str, Any], name: str = "id") -> int:

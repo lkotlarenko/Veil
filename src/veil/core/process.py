@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Any
 
+from veil.core.i18n import t
+
 KILL_GRACE = 2.0
 MAX_WORK = 600  # Seconds of processor time for a program that answers questions.
 MAX_OUTPUT = 1024 * 1024
@@ -180,7 +182,7 @@ class RunningProcess:
                 stdin=subprocess.PIPE if has_input or talk else subprocess.DEVNULL, close_fds=True, **options,
             )  # fmt: skip
         except OSError as exc:
-            raise ProcessError(f"{Path(command[0]).stem} could not be started.") from exc
+            raise ProcessError(t("{stem} could not be started.", stem=Path(command[0]).stem)) from exc
         if polite:
             _step_back(self._process)
         self._stopping = threading.Lock()
@@ -190,7 +192,9 @@ class RunningProcess:
                 self._group = windows.ProcessGroup(self._process, memory)
             except OSError as exc:
                 self._process.kill()
-                raise ProcessError(f"{Path(command[0]).stem} could not be started safely.") from exc
+                raise ProcessError(
+                    t("{stem} could not be started safely.", stem=Path(command[0]).stem)
+                ) from exc
         self._collectors: list[_Collector] = []
         if not talk:
             assert self._process.stdout is not None and self._process.stderr is not None  # noqa: S101
@@ -345,7 +349,7 @@ def run(
         end = time.monotonic() + timeout
         code = process.wait(timeout)
         if code is None:
-            raise ProcessError(f"{binary.stem} took too long and was stopped.")
+            raise ProcessError(t("{stem} took too long and was stopped.", stem=binary.stem))
         for collector in (process.output, process.errors):
             collector.join(max(0.1, min(KILL_GRACE, end - time.monotonic())))
     finally:

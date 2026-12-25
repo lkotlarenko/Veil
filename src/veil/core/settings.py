@@ -12,6 +12,7 @@ from typing import Any, Literal
 
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.picker import FolderPicker
 from veil.security.paths import FolderRights
 from veil.security.secrets import SecretStore
@@ -53,7 +54,7 @@ class Setting:
         if self.kind == "switch":
             if isinstance(value, bool):
                 return value
-            raise Problem(f"{self.label}: choose on or off.")
+            raise Problem(t("{label}: choose on or off.", label=self.label))
         if self.kind == "number":
             if (
                 isinstance(value, int)
@@ -61,35 +62,53 @@ class Setting:
                 and self.minimum <= value <= self.maximum
             ):
                 return value
-            raise Problem(f"{self.label}: enter a number from {self.minimum} to {self.maximum}.")
+            raise Problem(
+                t(
+                    "{label}: enter a number from {minimum} to {maximum}.",
+                    label=self.label,
+                    minimum=self.minimum,
+                    maximum=self.maximum,
+                )
+            )
         if self.kind == "folders":
             return self._check_folders(value)
         if not isinstance(value, str) or len(value) > MAX_TEXT or "\0" in value:
-            raise Problem(f"{self.label}: enter a shorter text.")
+            raise Problem(t("{label}: enter a shorter text.", label=self.label))
         value = value.strip()
         if self.kind == "choice" and value not in self.choices:
-            raise Problem(f"{self.label}: choose one of the options.")
+            raise Problem(t("{label}: choose one of the options.", label=self.label))
         return value
 
     def _check_folders(self, value: Any, keep: Sequence[str] = ()) -> list[str]:
         """``keep`` are folders chosen earlier. Their drive may not be connected now."""
         if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-            raise Problem(f"{self.label}: choose a folder.")
+            raise Problem(t("{label}: choose a folder.", label=self.label))
         if len(value) > min(self.maximum, MAX_FOLDERS):
-            raise Problem(f"{self.label}: choose at most {min(self.maximum, MAX_FOLDERS)}.")
+            raise Problem(
+                t(
+                    "{label}: choose at most {maximum}.",
+                    label=self.label,
+                    maximum=min(self.maximum, MAX_FOLDERS),
+                )
+            )
         paths = list(dict.fromkeys(Path(item) if item in keep else usable_folder(item) for item in value))
         for path in paths:
             for other in paths:
                 if path != other and path.is_relative_to(other):
                     raise Problem(
-                        f"“{path.name}” is already part of “{other.name or other}”. Choose only one of them."
+                        t(
+                            "“{name}” is already part of “{name2}”. Choose only one of them.",
+                            name=path.name,
+                            name2=other.name or other,
+                        )
                     )
         return [str(path) for path in paths]
 
     def public(self) -> dict[str, Any]:
         return {
             "name": self.name, "kind": self.kind, "label": self.label, "help": self.help,
-            "default": None if self.kind == "secret" else self.default, "choices": list(self.choices),
+            "default": None if self.kind == "secret" else self.default, "choices": [str(choice) for choice in self.choices],
+            "labels": [t(choice) for choice in self.choices],
             "minimum": self.minimum, "maximum": self.maximum, "presets": list(self.presets), "unit": self.unit,
             "needs": self.needs,
         }  # fmt: skip

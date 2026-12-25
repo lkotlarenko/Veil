@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.security.files import write_private
 from veil.security.secrets import SecretStore
 
@@ -111,7 +112,7 @@ class CertificateManager:
 
         key = ec.generate_private_key(ec.SECP256R1())
         # The random part tells the authorities of two computers apart.
-        title = f"Veil local certificate {secrets.token_hex(3).upper()}"
+        title = t("Veil local certificate {upper}", upper=secrets.token_hex(3).upper())
         name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, title)])
         computer = next((item for item in self._names() if "." not in item), "localhost")
         allowed: list[x509.GeneralName] = [

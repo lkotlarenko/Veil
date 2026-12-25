@@ -12,6 +12,7 @@ from veil.addons.text.about import AboutText
 from veil.addons.text.memory import Memory
 from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.media_types import kind_of
 from veil.security.files import private_folder
 
@@ -58,7 +59,7 @@ class TextAddon(AboutText, Addon):
             data = text.encode("utf-16", "surrogatepass").decode("utf-16", "replace").encode()
         if len(data) > MAX_FILE:
             raise Problem("This text is too long for a file here.", status=413)
-        name = call.text("name", 200).strip() or "Text"
+        name = call.text("name", 200).strip() or t("Text")
         if kind_of(name) != "text":
             name += ".txt"
         with tempfile.TemporaryDirectory(dir=private_folder(self.context.cache)) as folder:

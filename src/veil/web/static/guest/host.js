@@ -10,7 +10,7 @@ import { definePrompts } from '../input/prompts.js';
 import { toast } from '../kit/dialog.js';
 import { explain } from '../kit/dom.js';
 import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
-import { t } from '../kit/i18n.js';
+import { LANGUAGE, many, number, t } from '../kit/i18n.js';
 import { createLive } from '../kit/live.js';
 import { chosenFiles } from './files.js';
 import { taskPage } from './task-page.js';
@@ -59,7 +59,9 @@ export function createGuestHost(addon, root, ask) {
     ...kit,
     addon, root,
     /** The version of the SDK. It grows with what Veil offers. The same as ``SDK`` in core/manifest.py. */
-    sdk: '1.5',
+    sdk: '1.6',
+    /** The language of Veil for this person, such as ``es``, and texts in it. The words lie in ``locales/es.json`` of the addon. */
+    language: LANGUAGE, t, many, number,
     /** Whether this Veil offers something, such as ``shareFile`` or ``store.all``. @param {string} name @returns {boolean} */
     has: name => Boolean(String(name).split('.').reduce((/** @type {any} */ at, key) => (at && Object.hasOwn(at, key) ? at[key] : null), host)),
 

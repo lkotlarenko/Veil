@@ -20,6 +20,7 @@ from veil.addons.editor.sound_desk import SoundDesk
 from veil.addons.editor.speech_desk import SpeechDesk
 from veil.core.contract import Addon, AddonContext, Call, Reply, Route, StreamReply
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.inputs import MAX_FILES, InputFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.media.metadata import PICTURE_FIELDS, clean_fields
@@ -35,7 +36,7 @@ class EditorAddon(AboutEditor, Addon):
         super().__init__(context)
         self.engine = Engine(context.inputs)
         self.presets = Presets(context.database)
-        self.tool = FileTool(context, "export", "Editing", "Edited", KINDS, self._make)
+        self.tool = FileTool(context, "export", N("Editing {what}"), "Edited", KINDS, self._make)
         self.speech = SpeechDesk(context)
         self.films = FilmDesk(context, self.speech.subtitles)
         self.sounds = SoundDesk(context)
@@ -86,8 +87,8 @@ class EditorAddon(AboutEditor, Addon):
     def options(self, call: Call) -> Reply:
         same = {
             "id": SAME,
-            "name": "As before",
-            "help": "JPG stays JPG, PNG stays PNG. Photos of phones become JPG.",
+            "name": t("As before"),
+            "help": t("JPG stays JPG, PNG stays PNG. Photos of phones become JPG."),
         }
         formats = [{"id": key, "name": form.name, "help": form.help} for key, form in PICTURE_FORMATS.items()]
         return {"formats": [same, *formats], "presets": self.presets.all()}

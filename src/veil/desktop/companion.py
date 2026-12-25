@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from veil import __version__
+from veil.core.i18n import t
 from veil.core.process import ProcessError, RunningProcess
 from veil.core.start_options import StartOptions
 from veil.core.versions import READY
@@ -120,7 +121,7 @@ class Companion:
         elif not answered:
             # It never worked. If the launcher is trying a new version, it has to know.
             if not self._tried:
-                self._tell("Veil could not start", problem or "Restart the computer and try again.")
+                self._tell("Veil could not start", problem or t("Restart the computer and try again."))
             self._leave(1)
         else:
             self._draw()

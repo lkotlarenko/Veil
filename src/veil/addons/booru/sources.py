@@ -14,6 +14,7 @@ from veil.addons.booru.client import SourceClient
 from veil.addons.booru.definition import SourceDefinition
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
+from veil.core.i18n import t
 
 MAX_SOURCES = 500
 MAX_CREDENTIAL = 512
@@ -25,7 +26,7 @@ def check_unique(definitions: Iterable[SourceDefinition]) -> None:
     for definition in definitions:
         for token in definition.aliases:
             if owners.setdefault(token, definition.id) != definition.id:
-                raise Problem(f"There already is a source with the name or address {token}.")
+                raise Problem(t("There already is a source with the name or address {token}.", token=token))
 
 
 class SourceStore:
@@ -97,7 +98,7 @@ class SourceStore:
             existing = self.definitions()
             check_unique([*existing, *new])
             if len(existing) + len(new) > MAX_SOURCES:
-                raise Problem(f"Veil supports up to {MAX_SOURCES} sources.")
+                raise Problem(t("Veil supports up to {most} sources.", most=MAX_SOURCES))
             with self._context.database.transaction():
                 for item in new:
                     self._context.database.write(

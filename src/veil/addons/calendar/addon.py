@@ -21,6 +21,7 @@ from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
+from veil.core.i18n import many, number_text, t
 from veil.core.jobs import UNFINISHED, Job, JobHandler
 from veil.core.notifications.notes import Note, Reminder
 
@@ -40,7 +41,7 @@ class CalendarAddon(AboutCalendar, Addon):
         self._lock = threading.Lock()
         self._running: dict[int, str] = {}  # The task of each source.
         if not self.book.calendars():
-            self.book.add_calendar("My calendar", "teal")
+            self.book.add_calendar(t("My calendar"), "teal")
         self._plan_update()
 
     def _plan_update(self) -> None:
@@ -202,7 +203,7 @@ class CalendarAddon(AboutCalendar, Addon):
             job = self.context.submit(
                 "update",
                 {"source": source.id, "first": first},
-                title=f"Update {source.name or source.host}",
+                title=t("Update {name}", name=source.name or source.host),
                 background=background,
             )
             self._running = {**self._running, source.id: job.id}
@@ -230,12 +231,16 @@ class CalendarAddon(AboutCalendar, Addon):
         if number and self.book.calendar(number).kind != "local":
             raise Problem("Files can only be added to calendars that are in Veil.")
         params = {"file": file.ref, "calendar": number, "name": call.text("name", 100)}
-        return {"job": self.context.submit("import", params, title=f"Add “{file.name[:100]}”").snapshot()}
+        return {
+            "job": self.context.submit(
+                "import", params, title=t("Add “{name}”", name=file.name[:100])
+            ).snapshot()
+        }
 
     def _run_import(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         (file, *_) = self.context.inputs.open_all([params["file"]], ("calendar",))
         if file.path.stat().st_size > ics.MAX_FILE:
-            raise Problem(f"This file is larger than {ics.MAX_FILE // 1024**2} MB.")
+            raise Problem(t("This file is larger than {most} MB.", most=ics.MAX_FILE // 1024**2))
         try:
             loaded = events.load(file.path.read_bytes())
         except ics.BadCalendar:
@@ -256,7 +261,7 @@ class CalendarAddon(AboutCalendar, Addon):
                 colour = next((colour for colour in COLOURS if colour not in used), COLOURS[0])
                 calendar = self.book.add_calendar(params["name"] or loaded.name or name[:100], colour)
             if self.book.count(calendar.id) + len(loaded.events) > MAX_EVENTS:
-                raise Problem(f"One calendar has room for {MAX_EVENTS:,} events.")
+                raise Problem(t("One calendar has room for {most} events.", most=number_text(MAX_EVENTS)))
             self.book.keep_zones(calendar.id, loaded.zones)
             self.book.put(calendar.id, loaded.events)
             return calendar
@@ -291,7 +296,7 @@ class CalendarAddon(AboutCalendar, Addon):
         if soonest is None:
             self.context.cancel_reminder(NEXT)
         else:
-            self.context.remind(Reminder(SOON, "Something is coming up", key=NEXT, at=soonest.timestamp()))
+            self.context.remind(Reminder(SOON, t("Something is coming up"), key=NEXT, at=soonest.timestamp()))
 
     def reminder_due(self, reminder: Reminder) -> Note | None:
         """Say everything whose time came since then, unless it is over."""
@@ -313,9 +318,18 @@ class CalendarAddon(AboutCalendar, Addon):
             return None
         found.sort(key=lambda item: item[0])
         begins, event, at = found[0]
-        names = ", ".join(event.title or "Untitled" for _, event, _ in found[:5])
+        names = ", ".join(event.title or t("Untitled") for _, event, _ in found[:5])
         when = _how_soon(begins, until, event.all_day)
-        text = when if len(found) == 1 else f"{len(found)} events. The first one: {when[0].lower()}{when[1:]}"
+        text = (
+            when
+            if len(found) == 1
+            else t(
+                "{count} events. The first one: {lower}{when}",
+                count=len(found),
+                lower=when[0].lower(),
+                when=when[1:],
+            )
+        )
         open_titles = self.context.settings.get("titles")
         path = (
             f"event/{event.id}/{event.name(at)}".replace(":", "%3A")
@@ -323,7 +337,7 @@ class CalendarAddon(AboutCalendar, Addon):
             else f"day/{begins.date()}"
         )
         return Note(
-            SOON, names if open_titles else "Something is coming up", text, private="" if open_titles else names, path=path,
+            SOON, names if open_titles else t("Something is coming up"), text, private="" if open_titles else names, path=path,
             key=f"{SOON}:{events.moment(datetime.fromtimestamp(reminder.at), False)}",
         )  # fmt: skip
 
@@ -350,14 +364,14 @@ class CalendarAddon(AboutCalendar, Addon):
         item, more = found
         start = datetime.fromisoformat(item["start"])
         when = _how_soon(start, self.book.now(), item["all_day"])
-        path = f"day/{item['start'][:10]}"
-        return Glance(when, f"{item['title'] or 'Untitled'}{f', and {more} more' if more else ''}", path)
+        path, title = f"day/{item['start'][:10]}", item["title"] or t("Untitled")
+        return Glance(when, t("{title}, and {more} more", title=title, more=more) if more else title, path)
 
     def find_items(self, query: Query) -> Sequence[Found]:
         found = []
         for event in self.book.search(query.fits, MAX_FOUND):
             day = self._near_day(event)
-            found.append(Found(event.title or "Untitled", f"event/{event.id}/{event.name(day)}".replace(":", "%3A"), _spoken(self.book.here(event, day)), "calendar-days"))  # fmt: skip
+            found.append(Found(event.title or t("Untitled"), f"event/{event.id}/{event.name(day)}".replace(":", "%3A"), _spoken(self.book.here(event, day)), "calendar-days"))  # fmt: skip
         return best_first(found, query)
 
     def _near_day(self, event: Event) -> datetime:
@@ -378,18 +392,18 @@ def _overlaid(item: dict[str, Any], feed: dict[str, Any], colour: str) -> dict[s
 def _how_soon(begins: datetime, now: datetime, all_day: bool) -> str:
     days = (begins.date() - now.date()).days
     if days < 0:
-        return "Goes on"
+        return t("Goes on")
     if all_day or days > 1:
-        return "Today" if days == 0 else "Tomorrow" if days == 1 else f"In {days} days"
+        return t("Today") if days == 0 else many(days, "Tomorrow", "In {n} days")
     minutes = round((begins - now).total_seconds() / 60)
     if minutes <= 0:
-        return "Now"
+        return t("Now")
     if minutes < 60:
-        return f"In {minutes} minute{'' if minutes == 1 else 's'}"
+        return many(minutes, "In 1 minute", "In {n} minutes")
     if minutes < 12 * 60 or days == 0:
         hours = round(minutes / 60)
-        return f"In {hours} hour{'' if hours == 1 else 's'}"
-    return "Tomorrow"
+        return many(hours, "In 1 hour", "In {n} hours")
+    return t("Tomorrow")
 
 
 def _spoken(at: datetime) -> str:

@@ -4,6 +4,7 @@
 // Packages, pictures, gaps and own options need the desktop app.
 
 import { VeilError } from '../kit/api.js';
+import { t } from '../kit/i18n.js';
 import { dayOf, daysText, plan, startOf, waits } from './schedule.js';
 import { keep, notHere } from './store.js';
 
@@ -14,7 +15,7 @@ import { keep, notHere } from './store.js';
  * @typedef {{ card: number, deck: number, at: number, rating: number, state: number, days: number, took: number, before: Card, buried: number[] }} Review
  */
 
-const KINDS = [{ id: 1, name: 'Basic' }, { id: 2, name: 'Basic and reversed' }, { id: 4, name: 'Type the answer' }].map(kind => ({ ...kind, gaps: false, fields: ['Front', 'Back'], own: true }));
+const KINDS = [{ id: 1, name: t('Basic') }, { id: 2, name: t('Basic and reversed') }, { id: 4, name: t('Type the answer') }].map(kind => ({ ...kind, gaps: false, fields: [t('Front'), t('Back')], own: true }));
 const STATES = ['new', 'learning', 'review', 'learning'];
 const FRESH = { state: 0, due: 0, step: 0, days: 0, memory: null, last: null, reps: 0, lapses: 0, suspended: false, buried: 0 };
 const NEW_A_DAY = 20;
@@ -24,12 +25,12 @@ const UNDO_STEPS = 200;
 const PAGE = 50;
 /** @type {[string, string[], number, [string, string][]][]} */
 const SAMPLES = [
-  ['Capitals', ['geography'], 2, [['Portugal', 'Lisbon'], ['Norway', 'Oslo'], ['Japan', 'Tokyo'], ['Canada', 'Ottawa'], ['Kenya', 'Nairobi'], ['Australia', 'Canberra']]],
-  ['Small facts', ['science'], 1, [['How many bones does an adult have?', '206'], ['Which planet is closest to the **sun**?', 'Mercury'], ['What do bees make from nectar?', 'Honey'], ['How long does light take from the sun to the earth?', 'About *8 minutes*']]],
-  ['Spelling', [], 4, [['A place with many books that you can borrow', 'library'], ['The day after Tuesday', 'Wednesday']]],
+  [t('Capitals'), ['geographyt('], 2, [[')Portugalt(', ')Lisbont('], [')Norwayt(', ')Oslot('], [')Japant(', ')Tokyot('], [')Canadat(', ')Ottawat('], [')Kenyat(', ')Nairobit('], [')Australiat(', ')Canberrat(']]],
+  [')Small factst(', [')sciencet('], 1, [[')How many bones does an adult have?t(', ')206t('], [')Which planet is closest to the **sun**?t(', ')Mercuryt('], [')What do bees make from nectar?t(', ')Honeyt('], [')How long does light take from the sun to the earth?t(', ')About *8 minutes*t(']]],
+  [')Spellingt(', [], 4, [[')A place with many books that you can borrowt(', ')libraryt('], [')The day after Tuesdayt(', ')Wednesday']]],
 ];
 const seconds = () => Date.now() / 1000;
-const gone = () => new VeilError('This card no longer exists.', 'gone');
+const gone = () => new VeilError(t('This card no longer exists.'), 'gone');
 
 const kept = keep('cards', () => {
   const start = { next: 1, decks: /** @type {{ id: number, name: string }[]} */ ([]), notes: /** @type {Note[]} */ ([]), cards: /** @type {Card[]} */ ([]), reviews: /** @type {Review[]} */ ([]) };
@@ -74,7 +75,7 @@ function open() {
   const now = seconds();
   const note = (/** @type {number} */ id) => { const found = all.notes.find(item => item.id === id); if (!found) throw gone(); return found; };
   const card = (/** @type {number} */ id) => { const found = all.cards.find(item => item.id === id); if (!found) throw gone(); return found; };
-  const deck = (/** @type {number} */ id) => { const found = all.decks.find(item => item.id === id); if (!found) throw new VeilError('This deck no longer exists.', 'gone'); return found; };
+  const deck = (/** @type {number} */ id) => { const found = all.decks.find(item => item.id === id); if (!found) throw new VeilError(t('This deck no longer exists.'), 'gone'); return found; };
   const show = (/** @type {Card} */ item) => { const { kind, fields } = note(item.note); return sides(kind, fields, item.number); };
   const today = all.reviews.filter(item => dayOf(item.at) === dayOf(now));
   const free = (/** @type {number} */ id) => all.cards.filter(item => item.deck === id && !item.suspended && item.buried <= now);
@@ -108,7 +109,7 @@ function next({ all, now, card, deck, show, free, learning, counts }, id, wanted
 /** @param {ReturnType<typeof open>} desk @param {{ id: number, revision: number, rating: number, took: number }} given */
 function take({ all, now, card }, { id, revision, rating, took }) {
   const found = card(id);
-  if (found.revision !== revision) throw new VeilError('This card was already answered.', 'changed');
+  if (found.revision !== revision) throw new VeilError(t('This card was already answered.'), 'changed');
   const until = startOf(dayOf(now) + 1);
   // The other direction of the same card would be too easy now.
   const others = all.cards.filter(item => item.note === found.note && item.id !== id && item.state % 2 === 0 && item.buried < until && !item.suspended);
@@ -122,7 +123,7 @@ function take({ all, now, card }, { id, revision, rating, took }) {
 /** @param {ReturnType<typeof open>} desk */
 function undo({ all, card }) {
   const last = all.reviews.pop();
-  if (!last) throw new VeilError('There is no answer to take back.', '');
+  if (!last) throw new VeilError(t('There is no answer to take back.'), '');
   const found = card(last.card);
   Object.assign(found, last.before, { revision: found.revision + 1 });
   all.cards.forEach(item => { if (last.buried.includes(item.id)) item.buried = 0; });
@@ -131,12 +132,12 @@ function undo({ all, card }) {
 
 /** @param {ReturnType<typeof open>} desk @param {Card} item */
 function when({ now }, item) {
-  if (item.suspended) return 'Paused';
-  if (item.buried > now) return 'Tomorrow';
-  if (item.state === 0) return 'New';
-  if (item.due <= now) return 'Due now';
-  if (item.state !== 2) return item.due < startOf(dayOf(now) + 1) ? 'Due today' : 'Due soon';
-  return `In ${daysText(Math.max(1, dayOf(item.due + 1) - dayOf(now)))}`;
+  if (item.suspended) return t('Paused');
+  if (item.buried > now) return t('Tomorrow');
+  if (item.state === 0) return t('New');
+  if (item.due <= now) return t('Due now');
+  if (item.state !== 2) return item.due < startOf(dayOf(now) + 1) ? t('Due today') : t('Due soon');
+  return t`In ${daysText(Math.max(1, dayOf(item.due + 1) - dayOf(now)))}`;
 }
 
 /** @param {ReturnType<typeof open>} desk @param {Record<string, any>} query @returns {Card[]} */
@@ -232,15 +233,15 @@ function compare(typed, wanted) {
 
 /** @param {any} fields */
 function checked(fields) {
-  if (!fields[0].trim()) throw new VeilError('Write something in “Front” first.', '');
+  if (!fields[0].trim()) throw new VeilError(t('Write something in “Front” first.'), '');
   return fields;
 }
 
 /** @param {{ name: string }[]} decks @param {string} name */
 function deckName(decks, name) {
   const text = name.trim().slice(0, 100);
-  if (!text) throw new VeilError('Give the deck a name.', '');
-  if (decks.some(item => item.name.toLowerCase() === text.toLowerCase())) throw new VeilError('There is already a deck with this name.', '');
+  if (!text) throw new VeilError(t('Give the deck a name.'), '');
+  if (decks.some(item => item.name.toLowerCase() === text.toLowerCase())) throw new VeilError(t('There is already a deck with this name.'), '');
   return text;
 }
 

@@ -9,9 +9,10 @@ from typing import Any
 
 from veil.core.contract import Receiver, RemoteReply
 from veil.core.errors import Problem
+from veil.core.i18n import N
 from veil.web.exchange import Endpoint, Exchange
 
-NO_UPDATE = "Restart Veil first to finish its update. Then restore the backup."
+NO_UPDATE = N("Restart Veil first to finish its update. Then restore the backup.")
 
 
 def get_backup(exchange: Exchange) -> dict[str, Any]:

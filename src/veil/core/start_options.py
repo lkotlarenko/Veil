@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.security.files import write_private
 
 DEFAULT_PORT = 8765
@@ -25,7 +26,9 @@ MAX_SIZE = 4096
 def check_port(value: object) -> int:
     """Return a port that Veil may use, or raise a Problem."""
     if not isinstance(value, int) or isinstance(value, bool) or not FIRST_PORT <= value <= LAST_PORT:
-        raise Problem(f"Enter a number from {FIRST_PORT} to {LAST_PORT}.")
+        raise Problem(
+            t("Enter a number from {first_port} to {last_port}.", first_port=FIRST_PORT, last_port=LAST_PORT)
+        )
     if value in REFUSED_BY_BROWSERS:
         raise Problem("Browsers refuse to open this number. Choose another one.")
     return value

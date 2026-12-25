@@ -16,6 +16,7 @@ from veil.addons.editor.engine import PROBLEMS, Engine
 from veil.addons.editor.recipe import PLAIN, clean, number_between, wrong_edits
 from veil.core.contract import AddonContext, Call, Reply, Route, StreamReply
 from veil.core.errors import Problem
+from veil.core.i18n import number_text, t
 from veil.core.inputs import InputFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.media import animated
@@ -47,7 +48,9 @@ MAX_SKIP = 5
 def plan_of(steps: object, plays: object) -> FramePlan:
     """Check the frames of a page: which file, which of its frames, and how many milliseconds."""
     if not isinstance(steps, list) or not 1 <= len(steps) <= MAX_FRAMES:
-        raise Problem(f"A moving picture can have between 1 and {MAX_FRAMES:,} frames.")
+        raise Problem(
+            t("A moving picture can have between 1 and {most} frames.", most=number_text(MAX_FRAMES))
+        )
     for step in steps:
         if not isinstance(step, list) or len(step) != 3 or not all(type(part) is int for part in step):
             raise wrong_edits()
@@ -177,7 +180,7 @@ class MotionDesk:
             "files": [file.ref for file in files], "folder": folder,
             **{key: call.data[key] for key in wanted if key in call.data},
         }  # fmt: skip
-        return {"job": self.context.submit("motion", params, title=f"Editing “{files[0].name}”", total=1).snapshot()}  # fmt: skip
+        return {"job": self.context.submit("motion", params, title=t("Editing “{name}”", name=files[0].name), total=1).snapshot()}  # fmt: skip
 
     def run(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         plan, recipe, options = self._wishes(params)
@@ -209,7 +212,7 @@ class MotionDesk:
             raise Problem("This frame does not exist.")
         check_folder(self.context, folder, 0)
         params = {"file": file.ref, "at": at, "recipe": recipe, "format": form, "folder": folder}
-        title = f"Saving a picture of “{file.name}”"
+        title = t("Saving a picture of “{name}”", name=file.name)
         return {"job": self.context.submit("frame", params, title=title, total=1).snapshot()}
 
     def run_still(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
@@ -235,12 +238,12 @@ class MotionDesk:
         start = number_between(call.data.get("from", 0), 0, 1e6)
         length = number_between(call.data.get("to", 0), 0, 1e6) - start
         if not SHORTEST_REEL <= length <= FILM_LENGTH + 0.01:
-            raise Problem(f"Choose a part of up to {FILM_LENGTH:.0f} seconds. Shorten it with the handles below the video.")  # fmt: skip
+            raise Problem(t("Choose a part of up to {film_length} seconds. Shorten it with the handles below the video.", film_length=format(FILM_LENGTH, '.0f')))  # fmt: skip
         edge = min(REEL_EDGES, key=lambda known: abs(known - call.number("edge", 480)))
         rate = number_between(call.data.get("rate", 15), 1, FILM_RATE)
         check_folder(self.context, "", 0)
         params = {"file": file.ref, "from": start, "length": length, "edge": edge, "rate": rate}
-        title = f"Taking the frames of “{file.name}”"
+        title = t("Taking the frames of “{name}”", name=file.name)
         return {"job": self.context.submit("reel", params, title=title, total=1).snapshot()}
 
     def run_reel(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:

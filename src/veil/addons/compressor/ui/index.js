@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The options of the Compressor. Everything else is the shared page for tools.
 
-import { t } from '../../kit/i18n.js';
+import { t, woven } from '../../kit/i18n.js';
 
 const PRESETS = [
   { id: 'small', name: t('Smaller for sharing'), help: t('For messages and e-mail. Videos in 720p.'), icon: 'cloud-download' },
@@ -19,7 +19,7 @@ export default function start(host) {
   return host.fileTool({
     kinds: ['image', 'video', 'audio'],
     inside: t('Compressed'),
-    action: 'Make smaller',
+    action: t('Make smaller'),
     reason: t('Videos and sound need FFmpeg, a free program. Pictures work without it.'),
     options: changed => {
       let preset = 'balanced';
@@ -40,7 +40,7 @@ export default function start(host) {
       const { before, after, problems } = await host.api('estimate', { files: files.map(file => file.ref), ...options });
       if (problems.length) return h('span', { class: 'problem' }, problems.join(' '));
       const rough = Number(after.toPrecision(2));
-      return h('span', {}, t('Roughly '), h('strong', {}, sizeText(rough)), t` instead of ${sizeText(before)}.`);
+      return h('span', {}, woven(t('Roughly {0} instead of {1}.'), h('strong', {}, sizeText(rough)), sizeText(before)));
     },
   });
 }

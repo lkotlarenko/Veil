@@ -14,6 +14,7 @@ from veil.addons.cards.notes import LEECH, Notes
 from veil.addons.cards.schedule import NEW, REVIEW, day_of, days_text, start_of
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import t
 
 PAGE = 60
 MAX_WORDS = 10
@@ -88,7 +89,7 @@ class CardBrowser:
         items = [
             {
                 "id": row["id"], "note": row["note"], "title": row["title"], "deck": names[row["deck"]],
-                "tags": row["tags"].split(), "flag": row["flag"], "when": self._when(row, now),
+                "tags": row["tags"].split(), "flag": row["flag"], "when": self._when(row, now), "now": self._is_due(row, now),
                 "state": "suspended" if row["suspended"] else "buried" if row["buried"] > now
                 else ("new", "learning", "review", "learning")[row["state"]],
                 "number": row["number"] if len(labels[row["model"]]) > 1 or row["number"] > 1 else 0,
@@ -99,18 +100,22 @@ class CardBrowser:
         return {"items": items, "total": total}
 
     @staticmethod
+    def _is_due(row: Any, now: float) -> bool:
+        return not row["suspended"] and row["buried"] <= now and row["state"] != NEW and row["due"] <= now
+
+    @staticmethod
     def _when(row: Any, now: float) -> str:
         if row["suspended"]:
-            return "Paused"
+            return t("Paused")
         if row["buried"] > now:
-            return "Tomorrow"
+            return t("Tomorrow")
         if row["state"] == NEW:
-            return "New"
+            return t("New")
         if row["due"] <= now:
-            return "Due now"
+            return t("Due now")
         if row["state"] != REVIEW:
-            return "Due today" if row["due"] < start_of(day_of(now) + 1) else "Due soon"
-        return f"In {days_text(max(1, day_of(row['due'] + 1) - day_of(now)))}"
+            return t("Due today") if row["due"] < start_of(day_of(now) + 1) else t("Due soon")
+        return t("In {time}", time=days_text(max(1, day_of(row["due"] + 1) - day_of(now))))
 
     # --- Changing many ---
 

@@ -23,6 +23,7 @@ from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Rout
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query
+from veil.core.i18n import many, t
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.media.arriving import Arrival, Arrivals
@@ -55,7 +56,7 @@ class ScanAddon(AboutScan, Addon):
     def find_items(self, query: Query) -> Sequence[Found]:
         """Documents by their name, and then pages by their text."""
         named = [
-            Found(row["name"], f"document/{row['id']}", f"{row['pages']} {'page' if row['pages'] == 1 else 'pages'}")
+            Found(row["name"], f"document/{row['id']}", many(row["pages"], "{n} page", "{n} pages"))
             for row in self.store.documents(" ".join(query.words))[: query.limit]
         ]  # fmt: skip
         return [*named, *self.texts.find(query)]
@@ -158,7 +159,7 @@ class ScanAddon(AboutScan, Addon):
         files = self.context.inputs.open_all(call.data.get("files"), ("image",))
         self.store.document(document)
         if len(files) + len(self.store.pages(document)) > MAX_PAGES:
-            raise Problem(f"A document can have up to {MAX_PAGES} pages.", status=507)
+            raise Problem(t("A document can have up to {most} pages.", most=MAX_PAGES), status=507)
         for file in files:
             self.arrivals.check_room(file.size)
             self.store.add(document, self._read(file.path))
@@ -194,7 +195,7 @@ class ScanAddon(AboutScan, Addon):
         languages = self.context.text_reader.check(call.data.get("languages"))
         self.texts.remember(languages)
         params = {"pages": pages, "languages": languages, "document": document["id"]}
-        title = f"Reading the text of “{document['name']}”"
+        title = t("Reading the text of “{name}”", name=document["name"])
         return {"job": self.context.submit("recognise", params, title=title, total=len(pages)).snapshot()}
 
     def _run_recognise(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
@@ -249,4 +250,4 @@ def _is_number(text: str) -> bool:
 
 
 def _file_name(document: str, number: int) -> str:
-    return f"{_UNSAFE.sub(' ', document).strip(' .') or 'Scan'}, page {number}.jpg"
+    return f"{_UNSAFE.sub(' ', document).strip(' .') or t('Scan')}, page {number}.jpg"

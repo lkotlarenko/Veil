@@ -20,6 +20,7 @@ from tests.tools import FOLDER, needs_tools
 from veil.core.community.packages import open_package
 from veil.core.community.sources import read_index
 from veil.core.folders import Folders
+from veil.core.i18n import clean_catalog
 from veil.core.manifest import CATEGORIES, FILE, SDK, SDK_VERSION, SETTING_KINDS, check_manifest
 from veil.core.media_types import FILE_KINDS
 
@@ -217,7 +218,8 @@ def _examples(language: str) -> list[str]:
 
 
 def test_the_descriptions_in_the_guide_are_right() -> None:
-    manifest, index = map(json.loads, _examples("json"))
+    manifest, words, index = map(json.loads, _examples("json"))
+    assert set(words) == {"page", "program"} and clean_catalog(words) == words
     assert check_manifest(manifest).entry_backend == "backend.js"
     found = read_index(json.dumps(index).encode(), "https://a.example/addons.json", [])
     assert len(found.offers) == 1 and found.problems == []

@@ -3,6 +3,7 @@
 // Answers what the pages of Veil ask for. In the desktop app, the program does this.
 
 import { VeilError } from '../kit/api.js';
+import { chosenLanguage, LANGUAGE, many, t } from '../kit/i18n.js';
 import { isTheme } from '../kit/theme.js';
 import { calendar, findEvents } from './calendar.js';
 import { cards } from './cards.js';
@@ -13,6 +14,7 @@ import { keepNotes, notes } from './notes.js';
 import { scan } from './scan.js';
 import { count, counts, forget, habits, opened, room, use } from './statistics.js';
 import { keep, notHere } from './store.js';
+import LANGUAGES from './languages.js';
 import { text } from './text.js';
 
 /** @typedef {(path: string, query: URLSearchParams, data: any) => any} Tool */
@@ -28,7 +30,7 @@ const bar = keep('bar', () => ({ mode: 'fixed', order: /** @type {string[]} */ (
 /** What somebody changed about the homepage. */
 const home = keep('home', () => /** @type {Record<string, any>} */ ({}));
 
-const described = () => (list ??= fetch('demo/addons.json').then(reply => reply.json()));
+const described = () => (list ??= fetch(`demo/addons.${LANGUAGE}.json`).then(reply => reply.json()));
 
 /** The navigation bar. The program also lets old use fade. */
 async function barNow() {
@@ -46,7 +48,7 @@ async function homeNow() {
   return { home: { ...now, order: [...now.order.filter((/** @type {string} */ id) => usual.order.includes(id)), ...usual.order.filter((/** @type {string} */ id) => !now.order.includes(id))] } };
 }
 
-const WIDGETS = [{ id: 'cards/due', name: 'Cards that are due', icon: 'layers', from: 'Cards' }, { id: 'notes/pinned', name: 'Pinned text or note', icon: 'notebook-pen', from: 'Notes' }];
+const WIDGETS = [{ id: 'cards/due', name: t('Cards that are due'), icon: 'layers', from: t('Cards') }, { id: 'notes/pinned', name: t('Pinned text or note'), icon: 'notebook-pen', from: t('Notes') }];
 
 /** What the summaries say. The program asks its addons. */
 /** Like the search of the real Veil, but in this browser. @param {string} text */
@@ -59,8 +61,8 @@ async function search(text) {
   const inside = {
     calendar: findEvents(fits), meds: findMedicines(fits),
     notes: [...noted.notes.map((/** @type {any} */ note) => ({ title: note.title || note.excerpt, text: note.title ? note.excerpt : '', path: `note/${note.id}` })),
-      ...shared.clips.filter((/** @type {any} */ clip) => clip.text && fits(clip.text)).map((/** @type {any} */ clip) => ({ title: clip.text.slice(0, 120), text: 'On all your devices', icon: 'clipboard', path: `clip/${clip.id}` }))],
-    cards: [...decks.decks.filter((/** @type {any} */ deck) => fits(deck.name)).map((/** @type {any} */ deck) => ({ title: deck.name, text: 'Deck', icon: 'layers', path: `browse/${deck.id}` })),
+      ...shared.clips.filter((/** @type {any} */ clip) => clip.text && fits(clip.text)).map((/** @type {any} */ clip) => ({ title: clip.text.slice(0, 120), text: t('On all your devices'), icon: 'clipboard', path: `clip/${clip.id}` }))],
+    cards: [...decks.decks.filter((/** @type {any} */ deck) => fits(deck.name)).map((/** @type {any} */ deck) => ({ title: deck.name, text: t('Deck'), icon: 'layers', path: `browse/${deck.id}` })),
       ...found.items.map((/** @type {any} */ card) => ({ title: card.title, text: card.deck, icon: 'square', path: `edit/${card.note}` }))],
     kana: [...signs.kana.filter((/** @type {any} */ item) => item.sign === text.trim() || item.answers.includes(words[0])).map((/** @type {any} */ item) => ({ title: `${item.sign} · ${item.romaji}`, text: '', path: `chart/${item.id}` })),
       ...signs.words.filter((/** @type {any} */ word) => fits(word.kana, word.romaji, word.meaning)).map((/** @type {any} */ word) => ({ title: `${word.kana} · ${word.romaji}`, text: word.meaning, path: `words/${word.romaji}` }))],
@@ -79,22 +81,22 @@ async function glances() {
     if (id === 'cards/due') {
       const { decks } = await cards('overview', new URLSearchParams(), undefined);
       const count = decks.reduce((/** @type {number} */ sum, /** @type {any} */ deck) => sum + (deck.depth ? 0 : deck.new + deck.learning + deck.review), 0);
-      found.push({ ...widget, addon: 'cards', path: '', part: null, value: count ? `${count} card${count === 1 ? '' : 's'}` : 'All done', text: count ? 'Ready to learn' : 'Nothing to learn right now' });
+      found.push({ ...widget, addon: 'cards', path: '', part: null, value: count ? many(count, '{n} card', '{n} cards') : t('All done'), text: count ? t('Ready to learn') : t('Nothing to learn right now') });
     } else {
       const clip = (await notes('clips', new URLSearchParams(), undefined)).clips.find((/** @type {any} */ item) => item.pinned && item.text);
-      if (clip) found.push({ ...widget, addon: 'notes', path: '', part: null, value: clip.text.slice(0, 80), text: 'Pinned for all your devices' });
+      if (clip) found.push({ ...widget, addon: 'notes', path: '', part: null, value: clip.text.slice(0, 80), text: t('Pinned for all your devices') });
     }
   }
   return { glances: found, all: WIDGETS };
 }
 
 /** In the demo, there is only one person. */
-const OWNER = { id: 'owner', name: 'Owner', colour: 'teal', owner: true };
+const OWNER = { id: 'owner', name: t('Owner'), colour: 'teal', owner: true };
 const ownThemes = () => ({ themes: themes.read(), format: 'veil-theme', format_version: 1 });
 
 /** @param {any} theme @param {string} [id] */
 function saveTheme(theme, id) {
-  if (!isTheme(theme)) throw new VeilError('This is not a theme of Veil, or it is damaged.', '');
+  if (!isTheme(theme)) throw new VeilError(t('This is not a theme of Veil, or it is damaged.'), '');
   const known = themes.read();
   if (id) themes.write(known.map(item => (item.id === id ? { id, theme } : item)));
   else {
@@ -107,14 +109,15 @@ function saveTheme(theme, id) {
 /** Programs that only a computer can run. @param {string} id @param {string} name @param {string} purpose @param {string} licence @param {string} homepage @param {string} unavailable */
 const elsewhere = (id, name, purpose, licence, homepage, unavailable) => ({ id, name, purpose, licence, homepage, unavailable, state: 'missing', version: '', newest: '', size: 0, offered: false, from: [],
   from_system: false, outdated: false, can_look: false, previous: '', job: '', needed_by: [], part_of: '', parts_name: '', one_part: false, suits: [] });
-const PROGRAMS = [elsewhere('ffmpeg', 'FFmpeg', 'Reads and writes sound and videos, on your computer.', 'GPL-3.0-or-later', 'https://ffmpeg.org', 'This demo cannot keep sound. Veil on your computer can.'),
-  elsewhere('tesseract', 'Tesseract', 'Reads the text in pictures, on your computer.', 'Apache-2.0', 'https://github.com/tesseract-ocr/tesseract', 'This demo cannot read text. Veil on your computer can.')];
+const PROGRAMS = [elsewhere('ffmpeg', 'FFmpeg', t('Reads and writes sound and videos, on your computer.'), 'GPL-3.0-or-later', 'https://ffmpeg.org', t('This demo cannot keep sound. Veil on your computer can.')),
+  elsewhere('tesseract', 'Tesseract', t('Reads the text in pictures, on your computer.'), 'Apache-2.0', 'https://github.com/tesseract-ocr/tesseract', t('This demo cannot read text. Veil on your computer can.'))];
 
 /** @type {Record<string, (data: any, query: URLSearchParams) => any>} */
 const SHELL = {
-  session: () => ({ authenticated: true, csrf: '', profile: OWNER }),
+  language: () => ({}),
+  session: () => ({ authenticated: true, csrf: '', profile: OWNER, language: chosenLanguage() || 'auto', languages: LANGUAGES }),
   handover: () => ({ items: {} }),
-  addons: async () => ({ ...await described(), ...await barNow(), ...await homeNow(), person: OWNER, household: false, counts: counts() }),
+  addons: async () => ({ ...await described(), ...await barNow(), ...await homeNow(), person: OWNER, household: false, language: chosenLanguage() || 'auto', languages: LANGUAGES, counts: counts() }),
   home: data => { home.write({ ...home.read(), ...data }); return homeNow(); },
   'home/reset': () => { home.write({}); return homeNow(); },
   'home/glances': glances,

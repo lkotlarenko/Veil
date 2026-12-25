@@ -18,6 +18,7 @@ from pathlib import Path
 from veil.addons.editor.cleaning import LOSSLESS, Tell, drop, improve
 from veil.addons.editor.sound_recipe import Look, Piece, Song
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.inputs import InputFile
 from veil.core.jobs import Job
 from veil.core.media.encoding import SOUND, SOUND_BITS
@@ -25,7 +26,7 @@ from veil.core.media.ffmpeg import Cut, Info
 from veil.core.media.listening import Listening
 from veil.core.media.metadata import metadata_options
 
-COPIED = "Only cut. The sound is exactly as before."
+COPIED = N("Only cut. The sound is exactly as before.")
 RATES = (44100, 48000, 96000)  # Others become 48000.
 EDGE = 0.004  # Seconds. A cut in the middle of a wave would click.
 WAVE_RATE = 8000
@@ -64,7 +65,7 @@ def sources_of(song: Song, files: Mapping[str, tuple[InputFile, Info]]) -> list[
         file, info = files[piece.ref]
         end = min(piece.end, info.duration)  # The browser rounds the length differently.
         if end - piece.start < min(0.04, piece.length):
-            raise Problem(f"One of the parts lies behind the end of “{file.name}”.")
+            raise Problem(t("One of the parts lies behind the end of “{name}”.", name=file.name))
         found.append(Source(replace(piece, end=end), file, info))
     return found
 

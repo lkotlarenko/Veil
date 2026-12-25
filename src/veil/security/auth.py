@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Generic, TypeVar
 
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.security.files import private_folder, write_private
 
 Clock = Callable[[], float]
@@ -105,7 +106,7 @@ class OwnerPassword:
 
 def check_new_password(password: str) -> None:
     if len(password) < MIN_PASSWORD_LENGTH:
-        raise Problem(f"Use at least {MIN_PASSWORD_LENGTH} characters.")
+        raise Problem(t("Use at least {least} characters.", least=MIN_PASSWORD_LENGTH))
     if len(_password_bytes(password)) > MAX_PASSWORD_BYTES:
         raise Problem("The password is too long.")
 

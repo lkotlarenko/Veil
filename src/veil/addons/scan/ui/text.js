@@ -68,7 +68,7 @@ export function createText(host, { state, searchable, fileName }) {
     pages.hidden = !texts.length;
     actions.hidden = !some;
     fill(pages, texts.map(({ id, number, old, text }) => h('section', { class: 'stack stack-tight fill', data: { item: `document/${now.document.id}/${id}` } },
-      h('h3', {}, t`Page ${number}`, old && h('span', { class: 'soft small' }, t(' · before the last change'))),
+      h('h3', {}, t`Page ${number}`, old && h('span', { class: 'soft small' }, ` · ${t('before the last change')}`)),
       h('p', { class: `private scan-words${text ? '' : ' soft'}`, dir: 'auto' }, text || t('No text was found on this page.')))));
   };
 

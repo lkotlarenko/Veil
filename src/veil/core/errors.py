@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+from veil.core.i18n import t
+
 
 class Problem(ValueError):
     """Something the user can read: what happened and what to do next.
@@ -19,3 +21,6 @@ class Problem(ValueError):
         self.status = status or self.status
         self.code = code or self.code
         self.retry_after = retry_after
+
+    def __str__(self) -> str:
+        return t(self.args[0])

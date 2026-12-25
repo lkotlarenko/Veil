@@ -97,7 +97,7 @@ export function updatesSection() {
   const state = update => {
     const lookAgain = button({ label: t('Check for updates'), icon: 'refresh-cw', onClick: () => { void attempt(() => look(lookAgain)); } });
     if (update.state === 'ready') {
-      return [h('p', {}, h('strong', {}, t`Veil ${update.newest} is ready.`), t(' It starts with the next restart. If it does not work, Veil goes back to the version before by itself.')),
+      return [h('p', {}, h('strong', {}, t`Veil ${update.newest} is ready.`), ' ', t('It starts with the next restart. If it does not work, Veil goes back to the version before by itself.')),
         h('div', {}, button({ label: t('Restart now'), icon: 'refresh-cw', kind: 'primary', onClick: () => { void attempt(() => restart()); } }))];
     }
     if (update.state === 'available') {
@@ -107,7 +107,7 @@ export function updatesSection() {
           h('a', { class: 'button quiet', href: RELEASES, target: '_blank', rel: 'noopener noreferrer' }, t('What is new')))];
     }
     if (update.state === 'installer') {
-      return [h('p', {}, h('strong', {}, t`Veil ${update.newest} is available.`), t(' Download it from the page of Veil and install it like the first time. Your settings stay.')),
+      return [h('p', {}, h('strong', {}, t`Veil ${update.newest} is available.`), ' ', t('Download it from the page of Veil and install it like the first time. Your settings stay.')),
         h('div', {}, h('a', { class: 'button primary', href: RELEASES, target: '_blank', rel: 'noopener noreferrer' }, t('Open the download page')))];
     }
     return [h('p', {}, update.state === 'current' ? t`Veil ${update.version} is the newest version.` : t`This is Veil ${update.version}.`), h('div', {}, lookAgain)];

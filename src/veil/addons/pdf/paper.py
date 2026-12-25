@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.inputs import InputFile
 from veil.core.jobs import Job
 from veil.core.media.cache import PictureCache
@@ -28,16 +29,18 @@ THUMB, LARGE = 320, 1600
 ROOM = 64 * 1024**2
 GROWTH = 6  # A PDF packs its descriptions. Unpacked, they are larger, but never by this much.
 PROBLEMS = {
-    b"": "This PDF could not be opened. It may be damaged.",
-    b"?broken": "This file is damaged or no PDF.",
-    b"?locked": "This PDF is protected with a password. Open it in your PDF reader and save a copy without one, if you may.",
-    b"?protected": "The author of this PDF protected it against changes. Veil does not get around that.",
-    b"?empty": "There are no pages in this PDF.",
-    b"?crowded": "This PDF has more than 3,000 pages.",
-    b"?large": "This would become too large. Choose fewer pages or a smaller size.",
-    b"?missing": "This page does not exist.",
+    b"": N("This PDF could not be opened. It may be damaged."),
+    b"?broken": N("This file is damaged or no PDF."),
+    b"?locked": N(
+        "This PDF is protected with a password. Open it in your PDF reader and save a copy without one, if you may."
+    ),
+    b"?protected": N("The author of this PDF protected it against changes. Veil does not get around that."),
+    b"?empty": N("There are no pages in this PDF."),
+    b"?crowded": N("This PDF has more than 3,000 pages."),
+    b"?large": N("This would become too large. Choose fewer pages or a smaller size."),
+    b"?missing": N("This page does not exist."),
     b"?unclean": "Veil could not take out all hidden details of this PDF, so it made no copy.",
-    b"?moving": "Moving pictures cannot become a page.",
+    b"?moving": N("Moving pictures cannot become a page."),
 }
 
 
@@ -75,7 +78,7 @@ class Papers:
     @staticmethod
     def check(file: InputFile) -> InputFile:
         if file.size > MAX_FILE:
-            raise Problem(f"“{file.name}” is larger than 1 GB.", status=413)
+            raise Problem(t("“{name}” is larger than 1 GB.", name=file.name), status=413)
         return file
 
     def look(self, file: InputFile) -> dict[str, Any]:

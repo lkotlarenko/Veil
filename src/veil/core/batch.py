@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import IO, Any
 
 from veil.core.errors import Problem
+from veil.core.i18n import in_this_language, t
 from veil.core.jobs import Job
 
 MAX_FILE_BYTES = 2 * 1024**3
@@ -48,7 +49,7 @@ class Batch:
         except OSError as exc:
             if exc.errno == errno.ENOSPC:
                 raise
-            message = "The file could not be read or written."
+            message = t("The file could not be read or written.")
         with self._lock:
             self._finished += 1
             if message:
@@ -62,7 +63,7 @@ class Batch:
         """Do several parts at the same time."""
         pool = ThreadPoolExecutor(min(workers, len(items)), "job-file")
         try:
-            for done in [pool.submit(self.count, name, action) for name, action in items]:
+            for done in [pool.submit(in_this_language(self.count), name, action) for name, action in items]:
                 done.result()
         except BaseException:
             self.job.stop("Something went wrong. Please try again.")

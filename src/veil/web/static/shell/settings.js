@@ -124,7 +124,7 @@ function reveal(place, [card, ...rest]) {
 export function settingsPage(list, shell) {
   const homeShell = { list, use: shell.use };
   const generalPart = () => {
-    const look = lookCards(shapeCard(homeShell));
+    const look = lookCards(list(), shapeCard(homeShell));
     return { element: h('div', { class: 'settings-part' }, look.elements, ...(list().demo ? [] : programCards(list()))), stop: look.stop };
   };
   /** @type {Record<string, () => Part>} */

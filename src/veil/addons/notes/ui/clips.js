@@ -13,7 +13,7 @@ import { createSounds, heardAs } from './sounds.js';
 
 const FEW = 4;
 const LONG = 400; // Characters after which a text is folded.
-const KEEP = /** @type {[string, string][]} */ ([[t('Until I delete them'), t('Keep')], ['1 hour', '1 hour'], ['24 hours', '24 hours']]);
+const KEEP = /** @type {[string, string][]} */ ([['Until I delete them', t('Keep')], ['1 hour', t('1 hour')], ['24 hours', t('24 hours')]]);
 
 /** Whether a text looks like a program, a command or data. @param {string} text */
 export function looksLikeCode(text) {
@@ -123,7 +123,7 @@ export function createClips(host) {
     rest.hidden = clips.length <= FEW || (!everything && shown.length === clips.length);
     fill(rest, everything ? t('Show fewer') : t`Show all ${clips.length}`);
     clear.hidden = !clips.some(clip => !clip.pinned);
-    if (!keep.contains(document.activeElement)) fill(keep, host.choiceField({ label: t('Delete what you share after'), options: KEEP.map(([value, name]) => [value, name === 'Keep' ? t('Never') : name]), value: now, onChange: value => { void host.attempt(async () => { await host.saveSettings({ keep: value }); await live.reload(); }); } }));
+    if (!keep.contains(document.activeElement)) fill(keep, host.choiceField({ label: t('Delete what you share after'), options: KEEP.map(([value, name]) => [value, value === KEEP[0][0] ? t('Never') : name]), value: now, onChange: value => { void host.attempt(async () => { await host.saveSettings({ keep: value }); await live.reload(); }); } }));
   };
   const live = host.live(() => host.api('clips'), draw);
   const element = h('section', { class: 'card stack fill' }, h('h2', {}, t('On all your devices')), area.element,

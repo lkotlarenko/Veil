@@ -8,7 +8,7 @@ import { ask, openDialog, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { onNews } from '../kit/events.js';
 import { choiceField, switchField, textField } from '../kit/form.js';
-import { LOCALE, many, t } from '../kit/i18n.js';
+import { LOCALE, many, sentences, t } from '../kit/i18n.js';
 import { attempt, section } from './settings-parts.js';
 import { restart } from './upkeep.js';
 
@@ -123,8 +123,8 @@ function planSection(state, contents, services, saved) {
 function statusText({ last, next, problem, plan }) {
   if (!last && plan.often === 'off') return null;
   return h('div', { class: 'stack stack-tight fill' },
-    h('p', { class: 'small' }, h('strong', {}, t('Last backup: ')), last ? moment(last) : t('none yet'), next > 0 && [' · ', h('strong', {}, t('Next: ')), moment(next)]),
-    problem && h('p', { class: 'problem small row' }, icon('triangle-exclamation-point'), h('span', { class: 'grow' }, t`The last try did not work. ${problem}${next ? t(' Veil tries again by itself.') : ''}`)));
+    h('p', { class: 'small' }, h('strong', {}, t('Last backup:')), ' ', last ? moment(last) : t('none yet'), next > 0 && [' · ', h('strong', {}, t('Next:')), ' ', moment(next)]),
+    problem && h('p', { class: 'problem small row' }, icon('triangle-exclamation-point'), h('span', { class: 'grow' }, sentences(t('The last try did not work.'), problem, next > 0 && t('Veil tries again by itself.')))));
 }
 
 /**
@@ -197,7 +197,7 @@ function restoreNotice({ restore }, reload, owner) {
   const dismiss = () => attempt(async () => { await api('/api/backup/dismiss', {}); reload(); });
   if (state === 'ready') {
     return section(t('This backup is ready to be restored'), 'circle-check',
-      h('p', {}, t`It is from ${moment(about.created)} and was made by Veil ${about.version}. ${about.encrypted ? '' : t('It has no passwords and keys, so you enter those of your services and sources again. ')}`),
+      h('p', {}, sentences(t`It is from ${moment(about.created)} and was made by Veil ${about.version}.`, !about.encrypted && t('It has no passwords and keys, so you enter those of your services and sources again.'))),
       h('p', { class: 'soft' }, owner ? t('Veil restarts and then shows everything as it was at that time. If that does not work, it goes back by itself. The password of this computer stays the same. What you changed since the backup is not in it.')
         : t('Your things are then as they were at that time. If that does not work, Veil goes back by itself. Your password stays the same, and nothing changes for anybody else. What you changed since the backup is not in it.')),
       owner && about.people > 0 && h('p', {}, t`It also has the things of ${many(about.people, '{n} other person', '{n} other people')} in your household. People who are new on this computer need a code from you before they can log in.`),
@@ -206,7 +206,7 @@ function restoreNotice({ restore }, reload, owner) {
   if (state === 'done') {
     return section(t('The backup was restored'), 'circle-check',
       h('p', {}, t`Veil now has the data from ${moment(about.created)}. ${about.encrypted ? '' : t('Enter the passwords and keys of your services and sources again.')}`),
-      h('p', { class: 'soft' }, t`The data from before is kept until ${moment(at + 14 * 86400)}${size ? t` and takes up ${sizeText(size)}` : ''}.`),
+      h('p', { class: 'soft' }, size ? t`The data from before is kept until ${moment(at + 14 * 86400)} and takes up ${sizeText(size)}.` : t`The data from before is kept until ${moment(at + 14 * 86400)}.`),
       h('div', { class: 'row' },
         button({ label: t('Go back to the data from before'), icon: 'undo-2', onClick: () => { void attempt(async () => { if (await ask({ title: t('Go back?'), text: t`${owner ? t('Veil restarts with') : t('You get')} the data from before the restore. What you changed since then is lost.`, confirm: t('Go back') })) await restart('/api/backup/back'); }); } }),
         button({ label: t('Delete the data from before'), icon: 'trash', kind: 'quiet', onClick: () => { void attempt(async () => { if (await ask({ title: t('Delete the data from before?'), text: t('Then you cannot go back any more.'), confirm: t('Delete') })) await dismiss(); }); } })));

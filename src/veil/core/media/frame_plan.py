@@ -11,6 +11,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from veil.core.i18n import number_text, t
 from veil.core.media.animated_files import FOREVER, MAX_FRAMES, MAX_SIDE, TOO_SHORT
 
 LONGEST = 60_000  # Milliseconds that one frame may stay.
@@ -124,7 +125,7 @@ def _with(plan: FramePlan, steps: Sequence[Step]) -> FramePlan:
     if not steps:
         raise PlanError("At least one frame has to stay.")
     if len(steps) > MAX_FRAMES:
-        raise PlanError(f"A moving picture can have up to {MAX_FRAMES:,} frames.")
+        raise PlanError(t("A moving picture can have up to {most} frames.", most=number_text(MAX_FRAMES)))
     return replace(plan, steps=tuple(steps))
 
 
@@ -206,7 +207,7 @@ def boomerang(plan: FramePlan) -> FramePlan:
 
 def with_plays(plan: FramePlan, plays: int) -> FramePlan:
     if not 0 <= plays <= MAX_PLAYS:
-        raise PlanError(f"Choose up to {MAX_PLAYS:,} rounds, or no end.")
+        raise PlanError(t("Choose up to {most} rounds, or no end.", most=number_text(MAX_PLAYS)))
     return replace(plan, plays=plays)
 
 
@@ -270,9 +271,9 @@ def in_hundredths(plan: FramePlan) -> FramePlan:
 def check(plan: FramePlan, frames: Sequence[int]) -> None:
     """Compare a plan with the files that it uses. ``frames`` says how many each of them has."""
     if not plan.steps or len(plan.steps) > MAX_FRAMES or not 0 <= plan.plays <= 65535:
-        raise PlanError(f"A moving picture can have up to {MAX_FRAMES:,} frames.")
+        raise PlanError(t("A moving picture can have up to {most} frames.", most=number_text(MAX_FRAMES)))
     if len(frames) > MAX_SOURCES:
-        raise PlanError(f"Use up to {MAX_SOURCES} files at once.")
+        raise PlanError(t("Use up to {most} files at once.", most=MAX_SOURCES))
     for step in plan.steps:
         if not 0 <= step.source < len(frames) or not 0 <= step.frame < frames[step.source] or step.delay < 1:
             raise PlanError("A frame of this moving picture does not exist.")

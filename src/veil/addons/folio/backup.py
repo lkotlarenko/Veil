@@ -37,6 +37,7 @@ from veil.addons.folio.schema import (
 )
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.jobs import Job
 from veil.core.process import ProcessError
 
@@ -45,10 +46,10 @@ TIMEOUT = 300.0
 MAX_LINE = 64 * 1024**2
 MAX_KEY = 4000
 PROBLEMS = {
-    "damaged": "This backup is damaged. Try another one.",
-    "large": "This backup is too large.",
-    "other": "This is no backup of Folio or Aidoku.",
-    "newer": "This backup was made by a newer version of Veil. Update Veil first.",
+    "damaged": N("This backup is damaged. Try another one."),
+    "large": N("This backup is too large."),
+    "other": N("This is no backup of Folio or Aidoku."),
+    "newer": N("This backup was made by a newer version of Veil. Update Veil first."),
 }
 _ORIGIN = re.compile(r"own|folder|feed:[0-9a-f]{16}|ext:[\w.-]{1,100}")
 _WORK = ("key", "title", "about", "state", "rating", "mode", "link", "cover", "extra", "status", "notes", "chosen_mode",
@@ -88,7 +89,7 @@ class Backup:
             " JOIN folio_chapters c ON c.id = m.chapter WHERE c.work = w.id) ORDER BY id"
         )
         job.progress(done=0, total=len(works))
-        name = f"Folio {time.strftime('%Y-%m-%d')}.json"
+        name = t("Folio {strftime}.json", strftime=time.strftime("%Y-%m-%d"))
         folders = {
             str(row["id"]): Path(row["path"]).name
             for row in self._database.read("SELECT * FROM folio_folders")

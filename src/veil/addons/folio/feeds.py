@@ -22,6 +22,7 @@ from veil.addons.folio.online import Page, Stop, Update
 from veil.addons.folio.schema import MAX_FEEDS, MAX_NAME, MAX_PAGES, MAX_PLACES, MAX_WORK_CHAPTERS
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.jobs import Job
 
 MAX_FEED = 8 * 1024**2
@@ -32,7 +33,7 @@ WIDTH = 2200
 LIST = "list:"  # The key of a work that is a whole list of a catalog.
 _WORDS = "words:"  # An address with a gap for words.
 _ASK = "ask:"  # The address of a page that describes such an address.
-NO_CATALOG = "There is no catalog at this address. Look for the word “OPDS” in the help of the site."
+NO_CATALOG = N("There is no catalog at this address. Look for the word “OPDS” in the help of the site.")
 
 
 def feed_id(url: str) -> str:
@@ -79,7 +80,7 @@ class Feeds:
         feed = feed_id(url)
         known = self._database.read("SELECT id FROM folio_feeds WHERE id = ?", feed)
         if not known and len(self.all()) >= MAX_FEEDS:
-            raise Problem(f"Folio can hold up to {MAX_FEEDS} catalogs.")
+            raise Problem(t("Folio can hold up to {most} catalogs.", most=MAX_FEEDS))
         secret = self._context.get_secret(f"feed-{feed}") if password is None else password
         found = self._read(url, _login(url, user, secret), None)
         title = " ".join((name or found.title or urlsplit(url).hostname or "").split())[:MAX_NAME]

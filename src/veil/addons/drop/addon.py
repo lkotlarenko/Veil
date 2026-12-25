@@ -17,6 +17,7 @@ from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance, size_text
+from veil.core.i18n import N, many, t
 from veil.core.inputs import FilePage, InputFile, OfferedFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.media.work import FileTool, Made
@@ -44,7 +45,7 @@ class DropAddon(AboutDrop, Addon):
         self.household = SharedShelf(context)
         settings.checks["capacity"] = self._check_capacity
         settings.on_change.append(self._setting_changed)
-        self.tool = FileTool(context, "save", "Saving", "Dropped", KINDS, self._make)
+        self.tool = FileTool(context, "save", N("Saving {what}"), "Dropped", KINDS, self._make)
 
     @property
     def routes(self) -> Sequence[Route]:
@@ -78,8 +79,8 @@ class DropAddon(AboutDrop, Addon):
     def glance(self, name: str) -> Glance | None:
         count, used, capacity = self.store.meter()
         return Glance(
-            f"{count} file{'' if count == 1 else 's'}" if count else "Empty",
-            f"{size_text(used)} of {size_text(capacity)}", part=used / capacity,
+            many(count, "{n} file", "{n} files") if count else t("Empty"),
+            t("{used} of {capacity}", used=size_text(used), capacity=size_text(capacity)), part=used / capacity,
         )  # fmt: skip
 
     def find_items(self, query: Query) -> Sequence[Found]:
@@ -111,7 +112,10 @@ class DropAddon(AboutDrop, Addon):
         most = self.store.largest_capacity() // GIGABYTE
         if value > most:
             raise Problem(
-                f"The disk of this computer only has room for {most} GB in Drop. Choose less, or free some space."
+                t(
+                    "The disk of this computer only has room for {most} GB in Drop. Choose less, or free some space.",
+                    most=most,
+                )
                 if most
                 else "The disk of this computer is almost full. Free some space first."
             )
@@ -149,7 +153,11 @@ class DropAddon(AboutDrop, Addon):
             raise Problem("The file no longer exists.", status=404)
         if row["here"]:
             return {"job": None}
-        title = f"Getting “{row['name']}” from {self.context.service_name(row['service'])}"
+        title = t(
+            "Getting “{name}” from {service_name}",
+            name=row["name"],
+            service_name=self.context.service_name(row["service"]),
+        )
         return {"job": self.context.submit(FETCH, {"id": row["id"]}, title=title, total=100).snapshot()}
 
     def _run_fetch(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
@@ -192,7 +200,11 @@ class DropAddon(AboutDrop, Addon):
         if row["size"] > SMALL:
             name = self.context.service_name(row["service"])
             raise Problem(
-                f"“{row['name']}” is at {name}. Open Drop and choose “Bring to this computer” first.",
+                t(
+                    "“{name}” is at {name2}. Open Drop and choose “Bring to this computer” first.",
+                    name=row["name"],
+                    name2=name,
+                ),
                 status=409,
             )
         self.store.cloud.fetch(row, lambda count: None)

@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, BinaryIO, Protocol
 
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.jobs import DISK_RESERVE
 from veil.core.media_types import FILE_KINDS, KINDS, SUBTITLES, kind_of
 from veil.core.zipping import safe_name
@@ -215,11 +216,11 @@ class InputFiles:
         if not isinstance(refs, list) or not refs or any(not isinstance(ref, str) for ref in refs):
             raise Problem("Choose at least one file.")
         if len(refs) > MAX_FILES:
-            raise Problem(f"Choose up to {MAX_FILES} files at once.")
+            raise Problem(t("Choose up to {most} files at once.", most=MAX_FILES))
         files = [self.open(ref[:200]) for ref in dict.fromkeys(refs)]
         for file in files:
             if file.kind not in kinds:
-                raise Problem(f"“{file.name}” cannot be used here.")
+                raise Problem(t("“{name}” cannot be used here.", name=file.name))
         return files
 
     # --- Uploads ---
@@ -237,7 +238,7 @@ class InputFiles:
         """Make room for a file from another device."""
         name = safe_name(name.strip(), "file").lstrip(".") or "file"
         if kind_of(name) is None:
-            raise Problem(f"Veil does not know this kind of file: “{name}”.", status=415)
+            raise Problem(t("Veil does not know this kind of file: “{name}”.", name=name), status=415)
         if not 0 < length <= MAX_UPLOAD:
             raise Problem("The file is empty or larger than 4 GB.", status=413)
         with self._lock:

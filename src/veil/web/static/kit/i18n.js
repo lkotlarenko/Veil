@@ -10,10 +10,17 @@ const page = globalThis.document?.documentElement;
 const asked = page ? page.lang : new URLSearchParams(globalThis.location?.search).get('language');
 /** The language of all texts, such as ``pt-BR``. */
 export const LANGUAGE = asked || 'en';
-const version = page?.dataset.version || '';
+const given = page ? null : new URLSearchParams(globalThis.location?.search);
+const version = (page ? page.dataset.version : given?.get('v')) || '';
 
 /** How this person writes numbers and days: as the browser says, if that is a kind of the same language. */
 export const LOCALE = [...(globalThis.navigator?.languages || [])].find(name => name.split('-')[0] === LANGUAGE.split('-')[0]) || LANGUAGE;
+
+/**
+ * The address of a worker, which then speaks the same language. It says ``ready`` as soon as it hears what it is asked.
+ * @param {string} file @param {string} base the address of the script that starts it @param {string} part whose words it needs
+ */
+export const workerAddress = (file, base, part) => { const url = new URL(file, base); url.search = String(new URLSearchParams({ language: LANGUAGE, v: version, words: part })); return url; };
 
 /** @type {Map<string, Words>} */
 const words = new Map();
@@ -82,11 +89,45 @@ export function many(count, one, other, ...values) {
 /** @param {number} value @param {Intl.NumberFormatOptions} [style] */
 export const number = (value, style) => value.toLocaleString(LOCALE, style);
 
+/**
+ * A text with elements in it: ``woven(t('Open {0} on your phone.'), strong)``. Every language can put them where they belong.
+ * @param {string} text @param {...(Node | string)} parts @returns {(Node | string)[]}
+ */
+export const woven = (text, ...parts) => text.split(/\{(\d+)\}/).map((piece, index) => (index % 2 ? parts[Number(piece)] : piece));
+
+/** Whole sentences after each other. @param {...(string | false | null | undefined)} said */
+export const sentences = (...said) => said.filter(Boolean).join(' ');
+
 /** Several things in one sentence, such as "red, green and blue". @param {string[]} items */
 export const together = items => new Intl.ListFormat(LANGUAGE).format(items);
+
+const COOKIE = 'veil_language';
+/** @param {string} value @param {number} age */
+const remember = (value, age) => { document.cookie = `${COOKIE}=${value}; path=/; max-age=${age}; samesite=strict${location.protocol === 'https:' ? '; secure' : ''}`; };
+
+/** What somebody chose on this device, or an empty text. */
+export const chosenLanguage = () => document.cookie.split('; ').find(item => item.startsWith(`${COOKIE}=`))?.split('=')[1] || '';
+
+/**
+ * Show the page in another language from now on, or in that of the browser for ``auto``. It loads again if it has to.
+ * @param {string} chosen
+ * @returns {boolean} whether the page is about to load again
+ */
+export function speak(chosen) {
+  const before = chosenLanguage();
+  if (chosen === 'auto' ? !before : before === chosen && LANGUAGE === chosen) return false;
+  remember(chosen === 'auto' ? '' : chosen, chosen === 'auto' ? 0 : 365 * 24 * 3600);
+  // Without cookies, loading the page again would change nothing, over and over.
+  const kept = document.cookie.includes(`${COOKIE}=${chosen}`);
+  if (chosen === 'auto' ? document.cookie.includes(`${COOKIE}=`) : !kept || LANGUAGE === chosen) return false;
+  location.reload();
+  return true;
+}
 
 // Everything else on the homepage waits here. Tools and the settings bring their own words.
 if (LANGUAGE !== 'en') {
   if (page) page.dir = ['ar', 'fa', 'he', 'ur'].includes(LANGUAGE.split('-')[0]) ? 'rtl' : 'ltr';
   await learn('home');
+  const more = page ? page.dataset.words : given?.get('words');
+  if (more) await learn(more);
 }

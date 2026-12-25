@@ -15,6 +15,7 @@ from veil.addons.notes.attached import AttachedStore
 from veil.addons.notes.texts import excerpt, line, searchable, tidy, without_files
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import number_text, t
 
 MAX_NOTES = 10_000
 MAX_BODY = 400_000  # Characters.
@@ -98,7 +99,11 @@ class NoteStore:
             if note_id is None:
                 if self._database.read("SELECT COUNT(*) AS n FROM notes_notes")[0]["n"] >= MAX_NOTES:
                     raise Problem(
-                        f"Notes holds up to {MAX_NOTES:,} notes. Delete some of them first.", status=507
+                        t(
+                            "Notes holds up to {most} notes. Delete some of them first.",
+                            most=number_text(MAX_NOTES),
+                        ),
+                        status=507,
                     )
                 old: dict[str, Any] = {"title": "", "body": "", "folder": "", "tags": [], "pinned": False}
                 old |= {"created": now, "changed": now, "version": 0}
@@ -167,7 +172,9 @@ def _checked(data: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(body, str):
             raise Problem("Veil could not read this request.")
         if len(body) > MAX_BODY:
-            raise Problem(f"A note can have up to {MAX_BODY:,} characters.", status=413)
+            raise Problem(
+                t("A note can have up to {most} characters.", most=number_text(MAX_BODY)), status=413
+            )
         new["body"] = tidy(body, MAX_BODY)
     if "tags" in data:
         tags = data["tags"]
@@ -176,7 +183,7 @@ def _checked(data: dict[str, Any]) -> dict[str, Any]:
             or len(tags) > MAX_TAGS
             or not all(isinstance(tag, str) for tag in tags)
         ):
-            raise Problem(f"A note can have up to {MAX_TAGS} tags.")
+            raise Problem(t("A note can have up to {most} tags.", most=MAX_TAGS))
         new["tags"] = list(dict.fromkeys(tag for tag in (line(tag, MAX_TAG).lower() for tag in tags) if tag))
     if "pinned" in data:
         new["pinned"] = data["pinned"] is True

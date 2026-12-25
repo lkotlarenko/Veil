@@ -14,6 +14,7 @@ from typing import Any
 from veil.addons.fetch.loader import Parts, State
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import number_text, t
 
 WAITING, PAUSED, DONE, FAILED = "waiting", "paused", "done", "failed"
 RIGHT, WRONG = "right", "wrong"
@@ -123,7 +124,11 @@ class Store:
             there = self._database.read("SELECT COUNT(*) AS n FROM fetch_items")[0]["n"]
             if there + len(items) > MAX_ITEMS:
                 raise Problem(
-                    f"The list has room for {MAX_ITEMS:,} downloads. Remove finished ones first.", status=409
+                    t(
+                        "The list has room for {most} downloads. Remove finished ones first.",
+                        most=number_text(MAX_ITEMS),
+                    ),
+                    status=409,
                 )
             place = self._database.read("SELECT COALESCE(MAX(place), 0) + 1 AS n FROM fetch_packages")[0]["n"]
             self._database.write(

@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // All calendars: their colours, dates of other tools, files, and calendars elsewhere.
 
-import { LOCALE, many, t } from '../../kit/i18n.js';
+import { LOCALE, many, sentences, t } from '../../kit/i18n.js';
 import { describeEvery, forms } from './connect.js';
 
 /**
@@ -45,7 +45,7 @@ export function createCalendars(host) {
       const file = await host.api(`export?calendar=${calendar.id}`);
       await host.shareFile({ name: file.name, kind: 'calendar', content: new Blob([file.text], { type: 'text/calendar' }) });
     });
-    if (chosen === 'remove' && await host.ask({ title: t`Delete “${calendar.name}”?`, text: t`${calendar.count ? t`Its ${many(calendar.count, '{n} event', '{n} events')} will be deleted, too. ` : ''}This cannot be undone.`, confirm: t('Delete') })) {
+    if (chosen === 'remove' && await host.ask({ title: t`Delete “${calendar.name}”?`, text: sentences(!!calendar.count && many(calendar.count, 'Its event will be deleted, too.', 'Its {n} events will be deleted, too.'), t('This cannot be undone.')), confirm: t('Delete') })) {
       if (await host.attempt(() => host.api('calendar/remove', { id: calendar.id }))) await live.reload();
     }
   };
@@ -105,8 +105,8 @@ export function createCalendars(host) {
     if (chosen === 'every') { const every = await askEvery(connection.every); if (every !== undefined) await host.attempt(() => host.api('connection', { id: connection.id, every })); }
     if (chosen === 'password') await askPassword(password => host.api('connection', { id: connection.id, password }));
     if (chosen === 'remove') {
-      const lost = connection.waiting ? t` ${many(connection.waiting, '{n} change was', '{n} changes were')} not sent yet and will be lost.` : '';
-      if (await host.ask({ title: t('Remove this connection?'), text: t`Its calendars disappear from Veil. At ${connection.host}, nothing changes.${lost}`, confirm: t('Remove') })) await host.attempt(() => host.api('connection/remove', { id: connection.id }));
+      const lost = connection.waiting ? many(connection.waiting, '{n} change was not sent yet and will be lost.', '{n} changes were not sent yet and will be lost.') : '';
+      if (await host.ask({ title: t('Remove this connection?'), text: sentences(t`Its calendars disappear from Veil. At ${connection.host}, nothing changes.`, lost), confirm: t('Remove') })) await host.attempt(() => host.api('connection/remove', { id: connection.id }));
     }
     if (chosen) await live.reload();
   };

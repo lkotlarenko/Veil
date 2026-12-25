@@ -25,6 +25,7 @@ from veil.addons.compressor.plan import (
 )
 from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.inputs import InputFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.media.animated import AnimatedPictures, Moving
@@ -36,7 +37,7 @@ from veil.core.media.work import FileTool, Made, NotNeeded
 
 KINDS = ("image", "video", "audio")
 WORTH_IT = 0.97  # A result must save at least three per cent.
-SMALL_ALREADY = "It is small already, so the original stays."
+SMALL_ALREADY = N("It is small already, so the original stays.")
 ATTEMPTS = 3
 SAMPLES = 4  # Pictures that are tried out for an estimate.
 
@@ -47,7 +48,7 @@ class CompressorAddon(AboutCompressor, Addon):
         self.ffmpeg = FFmpeg(context)
         self.pictures = picture_workers(2)
         self.animated = AnimatedPictures(self.ffmpeg)
-        self.tool = FileTool(context, "compress", "Compressing", "Compressed", KINDS, self._make)
+        self.tool = FileTool(context, "compress", N("Compressing {what}"), "Compressed", KINDS, self._make)
 
     @property
     def routes(self) -> Sequence[Route]:
@@ -68,7 +69,9 @@ class CompressorAddon(AboutCompressor, Addon):
         preset, target = call.text("preset", 20), call.number("target", 0)
         if preset == "target":
             if not MIN_TARGET <= target <= MAX_TARGET:
-                raise Problem(f"Choose a size between {MIN_TARGET} and {MAX_TARGET} MB.")
+                raise Problem(
+                    t("Choose a size between {least} and {most} MB.", least=MIN_TARGET, most=MAX_TARGET)
+                )
         elif preset not in PRESETS:
             raise Problem("Choose how small the files should become.")
         return {"preset": preset, "target": target, "details": call.data.get("details") is not False}

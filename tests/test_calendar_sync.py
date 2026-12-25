@@ -203,7 +203,7 @@ def test_a_refused_change_stays_here_and_does_not_stop_the_rest(app: Application
     enter(addon, "Fine", "Home & garden")
     server.answers = lambda method, path, body: (415, b"", {}) if method == "PUT" and path.startswith(WORK) else None  # fmt: skip
     assert update(app).state == "succeeded"
-    assert addon.sync.get(1).problem == "The server did not accept 1 of your changes. It is still here."
+    assert addon.sync.get(1).problem == "The server did not accept one of your changes. It is still here."
     assert titles(addon) == ["Fine", "Refused"] and len(server.files) == 1 and addon.sync.waiting(1) == 1
     server.answers = lambda method, path, body: None
     update(app)

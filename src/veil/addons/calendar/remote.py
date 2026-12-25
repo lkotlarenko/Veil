@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from urllib.parse import quote, urljoin, urlsplit
 
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.security.outbound import OutboundError
 from veil.security.service_client import ServiceClient, service_address
 
@@ -153,4 +154,4 @@ def refused(status: int) -> RemoteProblem:
         return RemoteProblem("There is no room left at the server.", later=True)
     if status in BUSY or status == 423:
         return RemoteProblem("The server is busy or out of order. Veil tries again later.", later=True)
-    return RemoteProblem(f"The server answered with an error ({status}).", later=True)
+    return RemoteProblem(t("The server answered with an error ({status}).", status=status), later=True)

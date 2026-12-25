@@ -26,6 +26,7 @@ from typing import IO, Any, Protocol
 
 from veil.core.errors import Problem
 from veil.core.filing import has_room
+from veil.core.i18n import number_text, t
 from veil.core.zipping import safe_name
 from veil.security.paths import new_file_flags
 
@@ -113,7 +114,12 @@ class _Writer:
     def _count(self) -> None:
         self._check()
         if len(self._names) >= MAX_FILES:
-            raise Unsafe(f"There are more than {MAX_FILES:,} files in this archive. Veil did not unpack it.")
+            raise Unsafe(
+                t(
+                    "There are more than {most} files in this archive. Veil did not unpack it.",
+                    most=number_text(MAX_FILES),
+                )
+            )
 
     def folder(self, name: str) -> None:
         self._count()
@@ -192,7 +198,12 @@ def _check_table(file: IO[bytes]) -> None:
             raise zipfile.BadZipFile
         count, length = struct.unpack("<QQ", end[large + 32 : large + 48])
     if count > MAX_FILES or length > MAX_LIST:
-        raise Unsafe(f"There are more than {MAX_FILES:,} files in this archive. Veil did not unpack it.")
+        raise Unsafe(
+            t(
+                "There are more than {most} files in this archive. Veil did not unpack it.",
+                most=number_text(MAX_FILES),
+            )
+        )
     file.seek(0)
 
 

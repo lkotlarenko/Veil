@@ -20,6 +20,7 @@ from typing import IO, Any
 from veil.core.contract import AddonContext, Call
 from veil.core.errors import Problem
 from veil.core.filing import clean_up, has_room, save_free
+from veil.core.i18n import many, t
 from veil.core.inputs import MAX_FILES, InputFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.shared import SharedFolder
@@ -70,7 +71,7 @@ class Delivery:
         except OSError:
             target = None
         if target is None:
-            raise Problem(f"Veil cannot write into “{folder.name}”. Choose another folder.")
+            raise Problem(t("Veil cannot write into “{name}”. Choose another folder.", name=folder.name))
         clean_up(target)
         return cls(context, job, folder, target)
 
@@ -153,7 +154,7 @@ def attempt(job: Job, row: dict[str, Any]) -> Iterator[Path]:
         job.check()
         if exc.errno == errno.ENOSPC:
             raise
-        row["note"] = "The file could not be read or written."
+        row["note"] = t("The file could not be read or written.")
     finally:
         shutil.rmtree(work, ignore_errors=True)
         if row["state"] != "done":
@@ -177,7 +178,7 @@ class FileTool:
 
     context: AddonContext
     kind: str
-    verb: str  # Such as "Compressing".
+    verb: str  # Such as "Compressing {what}".
     inside: str  # Such as "Compressed".
     kinds: tuple[str, ...]
     make: Make
@@ -190,9 +191,9 @@ class FileTool:
         files = self.context.inputs.open_all(call.data.get("files"), self.kinds)
         folder_id = call.text("folder", 64)
         check_folder(self.context, folder_id, needed)
-        what = f"“{files[0].name}”" if len(files) == 1 else f"{len(files)} files"
+        what = f"“{files[0].name}”" if len(files) == 1 else many(len(files), "{n} file", "{n} files")
         params = {"files": [file.ref for file in files], "folder": folder_id, "options": options}
-        return self.context.submit(self.kind, params, title=f"{self.verb} {what}", total=len(files))
+        return self.context.submit(self.kind, params, title=t(self.verb, what=what), total=len(files))
 
     def run(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         delivery = Delivery.open(self.context, job, params["folder"], self.inside)

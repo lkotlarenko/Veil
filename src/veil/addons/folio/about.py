@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 from veil.core.database import Migration
 from veil.core.described import Described, Later, OwnFiles
+from veil.core.i18n import N
 
 if TYPE_CHECKING:
     from veil.core.contract import Addon
@@ -22,7 +23,7 @@ def _tables() -> Sequence[Migration]:
 
 class AboutFolio(Described):
     migrations = Later(1, _tables)
-    own_files = (OwnFiles("books", "Books and downloaded chapters", large=True),)
+    own_files = (OwnFiles("books", N("Books and downloaded chapters"), large=True),)
     # Nobody confirmed the programs of a backup, so extensions are never brought by one.
     stays_here: ClassVar[Mapping[str, str]] = {"folio_extensions": "1"}
     tells_figures = True

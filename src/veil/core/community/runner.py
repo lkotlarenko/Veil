@@ -17,6 +17,7 @@ from typing import Any
 from veil.core.community.services import Services, to_bytes
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.jobs import DISK_RESERVE, Job, Stopped
 from veil.core.media_types import kind_of
 from veil.core.process import ProcessError, RunningProcess
@@ -33,7 +34,7 @@ MAX_TURNS = 100_000
 MAX_RESULT = 8 * 1024**2
 MAX_TOLD = 4000
 TELL_EVERY = 0.05
-NO_DENO = "This addon needs the small program Deno. Set it up first."
+NO_DENO = N("This addon needs the small program Deno. Set it up first.")
 
 
 class Crash(Problem):
@@ -75,17 +76,22 @@ class Runner:
                 job.check()
                 if time.monotonic() >= end:  # It only needed too long, so nothing is wrong with the program.
                     raise Problem(
-                        f"“{name}” was not finished in time, so Veil stopped it.", status=504
+                        t("“{name}” was not finished in time, so Veil stopped it.", name=name), status=504
                     ) from exc
             raise Crash(
-                f"“{name}” stopped working in the middle. Try again, or look for an update of it."
+                t(
+                    "“{name}” stopped working in the middle. Try again, or look for an update of it.",
+                    name=name,
+                )
             ) from exc
         finally:
             self._places.release()
         trouble = head.get("trouble")
         if trouble is not None:
             text = " ".join(str(trouble).split())[:300]
-            raise Problem(f"“{name}” says: {text}" if text else f"“{name}” could not do that.", status=502)
+            raise Problem(
+                f"“{name}” says: {text}" if text else t("“{name}” could not do that.", name=name), status=502
+            )
         return head.get("result")
 
     @staticmethod
@@ -148,7 +154,7 @@ def _write(job: Job, given: Mapping[str, Any]) -> None:
     if not job.file:
         name = safe_name(str(given.get("name") or ""), "result.txt").lstrip(".")
         if kind_of(name) is None:
-            raise Problem(f"Veil does not know this kind of file: “{name}”.")
+            raise Problem(t("Veil does not know this kind of file: “{name}”.", name=name))
         job.file = name
     data = to_bytes(given.get("body"), MAX_MESSAGE // 2)
     job.check(len(data))

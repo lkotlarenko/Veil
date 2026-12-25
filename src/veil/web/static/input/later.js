@@ -5,8 +5,9 @@
 import { attempt } from '../kit/attempt.js';
 import { prefs } from '../kit/prefs.js';
 import { isTextField, setKeyboard } from './actions.js';
+import { learn } from '../kit/i18n.js';
 
-const keyboard = () => import('./keyboard.js');
+const keyboard = () => learn('shell').then(() => import('./keyboard.js'));
 
 /** Get the on-screen keyboard the first time that a field asks for it. */
 export function keyboardLater() {
@@ -38,7 +39,7 @@ export function gamepadLater() {
   if (!('getGamepads' in navigator)) return;
   const load = () => {
     removeEventListener('gamepadconnected', load);
-    import('./gamepad.js').then(({ startGamepad }) => startGamepad(), () => addEventListener('gamepadconnected', load));
+    learn('shell').then(() => import('./gamepad.js')).then(({ startGamepad }) => startGamepad(), () => addEventListener('gamepadconnected', load));
   };
   if ([...navigator.getGamepads()].some(pad => pad?.connected)) load(); else addEventListener('gamepadconnected', load);
 }

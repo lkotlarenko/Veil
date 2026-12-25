@@ -16,6 +16,7 @@ from veil.addons.cards.schedule import Options
 from veil.addons.cards.schema import forget_unused
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import t
 
 BETWEEN = "::"
 MAX_DECKS = 5000
@@ -46,7 +47,7 @@ def clean_deck_name(name: str) -> str:
     if not parts:
         raise Problem("Give the deck a name.")
     if len(parts) > MAX_DEPTH:
-        raise Problem(f"Decks can lie in each other up to {MAX_DEPTH} times.")
+        raise Problem(t("Decks can lie in each other up to {most} times.", most=MAX_DEPTH))
     return BETWEEN.join(parts)
 
 
@@ -80,7 +81,7 @@ class Decks:
                     parts[:count] = rows[0]["name"].split(BETWEEN)
                     continue
                 if self._database.read("SELECT COUNT(*) AS n FROM cards_decks")[0]["n"] >= MAX_DECKS:
-                    raise Problem(f"Veil keeps up to {MAX_DECKS} decks.")
+                    raise Problem(t("Veil keeps up to {most} decks.", most=MAX_DECKS))
                 self._database.write(
                     "INSERT INTO cards_decks (name, key, created) VALUES (?, ?, ?)",
                     part, key_of(part), self._clock(),

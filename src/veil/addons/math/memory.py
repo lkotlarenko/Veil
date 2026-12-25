@@ -10,6 +10,7 @@ from typing import Any
 
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
+from veil.core.i18n import t
 
 MIGRATIONS: tuple[Migration, ...] = (
     (
@@ -56,7 +57,7 @@ class Memory:
             if name:
                 self._database.write("INSERT OR REPLACE INTO math_names VALUES (?, ?)", name, value)
                 if len(self._database.read("SELECT name FROM math_names")) > MAX_NAMES:
-                    raise Problem(f"Math keeps up to {MAX_NAMES} names. Delete one first.")
+                    raise Problem(t("Math keeps up to {most} names. Delete one first.", most=MAX_NAMES))
             self._database.write(
                 "INSERT INTO math_history (text, value, name) VALUES (?, ?, ?)", text.strip(), value, name
             )

@@ -143,8 +143,8 @@ export function createLibrary(host) {
       checkButton.disabled = false;
       const result = /** @type {{ found: { id: number, title: string, fresh: number }[], failed: number, failures: { name: string, error: string }[] }} */ (/** @type {unknown} */ (now.result));
       if (now.state !== 'succeeded') { fill(status); if (now.state === 'failed') host.toast(now.error, { problem: true }); return; }
-      fill(status, result.found.length ? t('New: ') : t('There are no new chapters.'), result.found.slice(0, 8).flatMap(({ id, title, fresh }, index) => [index > 0 && ', ', h('a', { href: `#/${host.addon.id}/work/${id}` }, `${title} (${fresh})`)]), result.found.length > 8 && t` and ${many(result.found.length - 8, '{n} more work', '{n} more works')}`,
-        result.failed > 0 && h('span', { class: 'problem' }, t` ${many(result.failed, '{n} work', '{n} works')} could not be checked. ${result.failures[0]?.name}: ${result.failures[0]?.error}`));
+      fill(status, result.found.length ? [t('New:'), ' '] : t('There are no new chapters.'), result.found.slice(0, 8).flatMap(({ id, title, fresh }, index) => [index > 0 && ', ', h('a', { href: `#/${host.addon.id}/work/${id}` }, `${title} (${fresh})`)]), result.found.length > 8 && ` ${many(result.found.length - 8, 'and {n} more work', 'and {n} more works')}`,
+        result.failed > 0 && h('span', { class: 'problem' }, ` ${many(result.failed, '{n} work could not be checked.', '{n} works could not be checked.')} ${result.failures[0]?.name}: ${result.failures[0]?.error}`));
       void load(true);
     });
   });

@@ -19,7 +19,7 @@ function devices(owner) {
     const { sessions } = await api('/api/sessions');
     fill(list, sessions.map((/** @type {any} */ session) => h('li', {},
       icon(/iPhone|iPad|Android/.test(session.device) ? 'smartphone' : 'monitor'),
-      h('div', { class: 'grow' }, h('p', {}, `${deviceName(session.device)}${session.current ? t(' (this device)') : ''}`),
+      h('div', { class: 'grow' }, h('p', {}, `${deviceName(session.device)}${session.current ? ` (${t('this device')})` : ''}`),
         h('p', { class: 'soft small' }, t`Since ${new Date(session.started_at * 1000).toLocaleString(LOCALE)} · ${session.address}`)),
       button({ label: t`Log out ${deviceName(session.device)}`, icon: 'log-out', iconOnly: true, kind: 'quiet', onClick: () => { void attempt(async () => {
         await api('/api/sessions/end', { id: session.id });
@@ -29,7 +29,7 @@ function devices(owner) {
   /** @param {import('./connect.js').Network} network */
   const showNetwork = network => fill(top, owner && networkSwitch(network, showNetwork),
     !owner && !network.enabled && h('p', { class: 'soft' }, t('Veil can only be used at the computer where it runs. The owner can allow other devices.')),
-    network.enabled && network.address && h('p', { class: 'soft' }, t('Address on your Wi-Fi: '), h('strong', {}, network.address)));
+    network.enabled && network.address && h('p', { class: 'soft' }, t('Address on your Wi-Fi:'), ' ', h('strong', {}, network.address)));
   void attempt(async () => { showNetwork(await api('/api/network')); await loadSessions(); });
   const element = section(t('Devices'), 'smartphone', top,
     h('div', { class: 'row' }, button({ label: t('Connect a phone'), icon: 'smartphone', kind: 'primary', onClick: () => { void openConnect(showNetwork); } }),

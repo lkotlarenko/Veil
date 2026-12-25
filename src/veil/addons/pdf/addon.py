@@ -18,6 +18,7 @@ from veil.addons.pdf.about import AboutPdf
 from veil.addons.pdf.paper import Layout, Papers, is_pdf
 from veil.core.contract import Addon, AddonContext, Call, Reply, Route, StreamReply
 from veil.core.errors import Problem
+from veil.core.i18n import N, many, number_text, t
 from veil.core.inputs import InputFile
 from veil.core.jobs import DISK_RESERVE, Job, JobHandler
 from veil.core.media.work import Delivery, FileTool, Made, NotNeeded, attempt, check_folder, conclude, new_row
@@ -44,8 +45,8 @@ class PdfAddon(AboutPdf, Addon):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self.papers = Papers(context.cache)
-        self.shrinking = FileTool(context, "shrink", "Compressing", INSIDE, PDFS, self._shrink)
-        self.cleaning = FileTool(context, "clean", "Cleaning", INSIDE, PDFS, self._clean)
+        self.shrinking = FileTool(context, "shrink", N("Compressing {what}"), INSIDE, PDFS, self._shrink)
+        self.cleaning = FileTool(context, "clean", N("Cleaning {what}"), INSIDE, PDFS, self._clean)
 
     @property
     def routes(self) -> Sequence[Route]:
@@ -81,7 +82,7 @@ class PdfAddon(AboutPdf, Addon):
     def _only_pdfs(self, files: list[InputFile]) -> list[InputFile]:
         for file in files:
             if not is_pdf(file):
-                raise Problem(f"“{file.name}” is no PDF.")
+                raise Problem(t("“{name}” is no PDF.", name=file.name))
             self.papers.check(file)
         return files
 
@@ -125,9 +126,13 @@ class PdfAddon(AboutPdf, Addon):
             "paper": paper,
             "margin": MARGINS[margin],
         }
-        what = f"“{results[0]['name']}.pdf”" if len(results) == 1 else f"{len(results)} PDFs"
+        what = (
+            f"“{results[0]['name']}.pdf”" if len(results) == 1 else many(len(results), "{n} PDF", "{n} PDFs")
+        )
         return {
-            "job": self.context.submit("make", params, title=f"Making {what}", total=len(results)).snapshot()
+            "job": self.context.submit(
+                "make", params, title=t("Making {what}", what=what), total=len(results)
+            ).snapshot()
         }
 
     def pictures(self, call: Call) -> Reply:
@@ -142,7 +147,7 @@ class PdfAddon(AboutPdf, Addon):
         params = {"file": file.ref, "pages": pages, "digits": len(str(count)), "format": form, "sharpness": dots, "folder": folder}  # fmt: skip
         return {
             "job": self.context.submit(
-                "pictures", params, title=f"Pictures of “{file.name}”", total=len(pages)
+                "pictures", params, title=t("Pictures of “{name}”", name=file.name), total=len(pages)
             ).snapshot()
         }
 
@@ -209,7 +214,7 @@ class PdfAddon(AboutPdf, Addon):
             job, folder, [file], self._all_pages(file), Layout(), squeeze=SIZES[options["level"]], tell=tell
         )
         if made.stat().st_size > file.size * WORTH_IT:
-            raise NotNeeded("It is small already, so the original stays.")
+            raise NotNeeded(t("It is small already, so the original stays."))
         return Made(made, ".pdf")
 
     def _clean(self, job: Job, file: InputFile, folder: Path, options: dict[str, Any],
@@ -235,7 +240,7 @@ def _places(value: object, count: int) -> list[int]:
 
 def _results(value: object, files: Sequence[InputFile]) -> list[dict[str, Any]]:
     if not isinstance(value, list) or not 0 < len(value) <= MAX_RESULTS:
-        raise Problem(f"Veil makes 1 to {MAX_RESULTS} files at once.")
+        raise Problem(t("Veil makes 1 to {most} files at once.", most=MAX_RESULTS))
     results, total = [], 0
     for item in value:
         name, pages = (item.get("name"), item.get("pages")) if isinstance(item, dict) else (None, None)
@@ -243,7 +248,7 @@ def _results(value: object, files: Sequence[InputFile]) -> list[dict[str, Any]]:
             raise Problem("Choose at least one page.")
         total += len(pages)
         if total > MAX_PAGES:
-            raise Problem(f"A task can have up to {MAX_PAGES:,} pages.")
+            raise Problem(t("A task can have up to {most} pages.", most=number_text(MAX_PAGES)))
         for page in pages:
             if (
                 not isinstance(page, list) or len(page) != 3 or not _whole(page[0], len(files))
@@ -260,4 +265,4 @@ def _results(value: object, files: Sequence[InputFile]) -> list[dict[str, Any]]:
 def _name(name: str) -> str:
     """The name of a new file, without its ending. Delivery makes it safe for every system."""
     name = " ".join(name.split())[:120]
-    return (name[:-4] if name.lower().endswith(".pdf") else name).strip(" .") or "Document"
+    return (name[:-4] if name.lower().endswith(".pdf") else name).strip(" .") or t("Document")

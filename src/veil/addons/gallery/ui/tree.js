@@ -79,7 +79,7 @@ export function createTree(host, { label, roots, links = false, open }) {
         class: 'gallery-tree-row', role: 'treeitem', tabIndex: key === active ? 0 : -1, 'aria-level': level, data: { key },
         'aria-selected': more ? null : folder.id === current, 'aria-expanded': !more && folder.inside ? node.open : null,
         'aria-setsize': more ? null : around?.total, 'aria-posinset': more || !around ? null : around.inside.indexOf(folder.id) + 1,
-        'aria-label': more ? t`Show more folders${folder.name ? t` in ${folder.name}` : ''}` : `${folder.name}${folder.count === undefined ? '' : `, ${filesText(folder.count)}`}`,
+        'aria-label': more ? folder.name ? t`Show more folders in ${folder.name}` : t('Show more folders') : `${folder.name}${folder.count === undefined ? '' : `, ${filesText(folder.count)}`}`,
         on: {
           focus: () => setActive(key),
           click: (/** @type {Event} */ event) => { setActive(key); void press(node, more, event.target instanceof Element && !!event.target.closest('.gallery-tree-turn')); },

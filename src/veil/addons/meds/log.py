@@ -16,13 +16,14 @@ from veil.addons.meds.schema import MAX_DOSES, MAX_NEEDED, MAX_REASON
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.glances import one_line
+from veil.core.i18n import N, t
 from veil.core.times import read_time
 
 TAKEN, LATE, SKIPPED = "taken", "late", "skipped"
 DUE, OPEN, MISSED = "due", "open", "missed"
 STATES = (TAKEN, LATE, SKIPPED)
 DAY = timedelta(days=1)
-_GONE = "This dose is not planned any more."
+_GONE = N("This dose is not planned any more.")
 
 
 @dataclass(frozen=True)
@@ -135,7 +136,7 @@ class Log:
             raise Problem("Veil could not read this request.")
         note = one_line(str(data.get("note") or ""))
         if len(note) > MAX_REASON:
-            raise Problem(f"The note can have up to {MAX_REASON} characters.")
+            raise Problem(t("The note can have up to {most} characters.", most=MAX_REASON))
         with self._database.transaction():
             medicine, now = self._cabinet.get(data["medicine"]), self._cabinet.now()
             moment = _moment(data, now)

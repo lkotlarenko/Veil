@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any, BinaryIO, ClassVar, Literal
 
 from veil.core.errors import Problem
+from veil.core.i18n import N
 from veil.security.outbound import OutboundError, OutboundResponse
 from veil.security.service_client import ServiceAddress, ServiceClient, service_address
 
@@ -71,16 +72,16 @@ class Preset:
 
 
 HOME = Field(
-    "home", "switch", "This device is in my home network", required=False, default=False,
-    help="Veil usually only talks to servers on the internet. Switch this on for your own device at home.",
+    "home", "switch", N("This device is in my home network"), required=False, default=False,
+    help=N("Veil usually only talks to servers on the internet. Switch this on for your own device at home."),
 )  # fmt: skip
 PLAIN = Field(
-    "plain", "switch", "Allow a connection without encryption", required=False, default=False,
-    help="Everybody in your network could read your files and this password. Only use it if the device cannot do https.",
+    "plain", "switch", N("Allow a connection without encryption"), required=False, default=False,
+    help=N("Everybody in your network could read your files and this password. Only use it if the device cannot do https."),
 )  # fmt: skip
 FOLDER = Field(
-    "folder", "text", "Folder", required=False, placeholder="Optional",
-    help="Veil makes its own folders in here. Without a folder, they are at the top.",
+    "folder", "text", N("Folder"), required=False, placeholder=N("Optional"),
+    help=N("Veil makes its own folders in here. Without a folder, they are at the top."),
 )  # fmt: skip
 
 

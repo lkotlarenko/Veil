@@ -17,6 +17,7 @@ from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
 from veil.core.figures import Figures, Number, Part
 from veil.core.finding import Found, Query
+from veil.core.i18n import t
 from veil.core.learning import MAX_PICTURE
 
 MAX_SENT = 40  # Characters in one request. The page sends more in parts, so it can show how far it is.
@@ -52,13 +53,13 @@ class KanaAddon(AboutKana, Addon):
         if not known:
             return None
         parts = []
-        for script, name in ((HIRAGANA, "Hiragana"), (KATAKANA, "Katakana")):
+        for script, name in ((HIRAGANA, t("Hiragana")), (KATAKANA, t("Katakana"))):
             all_ = [kana for kana, info in KANA.items() if info.script == script]
             strong = sum(kana in known and known[kana]["score"] >= STRONG for kana in all_)
             parts.append(Part(name, strong / len(all_), f"{strong} of {len(all_)} mastered"))
         seen, right = (sum(entry[name] for entry in known.values()) for name in ("seen", "correct"))
         return Figures(
-            (Number("Answers in all", f"{seen:,}"), Number("Right answers", f"{100 * right // max(1, seen)} %")), parts=parts
+            (Number(t("Answers in all"), f"{seen:,}"), Number(t("Right answers"), f"{100 * right // max(1, seen)} %")), parts=parts
         )  # fmt: skip
 
     @property
@@ -106,7 +107,7 @@ class KanaAddon(AboutKana, Addon):
 
         ids, pictures = call.data.get("ids"), call.data.get("pictures", {})
         if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_SENT or not isinstance(pictures, dict):
-            raise Problem(f"Choose between 1 and {MAX_SENT} characters.")
+            raise Problem(t("Choose between 1 and {most} characters.", most=MAX_SENT))
         kept = {"added": 0, "changed": 0, "same": 0, "own": 0}
         drawn = {name: _picture(value) for name, value in pictures.items()}
         decks = cards_for(

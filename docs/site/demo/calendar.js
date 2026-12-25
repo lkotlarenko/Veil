@@ -4,6 +4,7 @@
 
 import { VeilError } from '../kit/api.js';
 import { addDays, daysBetween, isDay, weekday } from '../kit/days.js';
+import { LANGUAGE, LOCALE, t } from '../kit/i18n.js';
 import { medsDates } from './meds.js';
 import { notesDates } from './notes.js';
 import { repeats, wholeRule, withEnd } from './repeats.js';
@@ -19,7 +20,7 @@ const MAX_CALENDARS = 20; // The browser gives a website little room.
 const MAX_EVENTS = 1000;
 const MAX_SHOWN = 3000;
 const MINUTE = 60_000;
-const GONE = 'This event no longer exists.';
+const GONE = t('This event no longer exists.');
 
 /** @param {string} text */
 const problem = text => new VeilError(text, '');
@@ -36,23 +37,23 @@ function fresh() {
   /** @param {number} id @param {Partial<Event>} more @returns {Event} */
   const event = (id, more) => ({ id, series: id, calendar: 1, moment: '', title: '', place: '', note: '', all_day: false, start: '', finish: '', rule: null, skipped: [], reminders: [], ...more });
   return { last: 20, overlays: /** @type {Record<string, string>} */ ({ 'meds/doses': 'orange' }),
-    calendars: /** @type {Own[]} */ ([{ id: 1, name: 'My calendar', colour: 'teal', shown: true, remind: true }, { id: 2, name: 'Family', colour: 'purple', shown: true, remind: true }]),
+    calendars: /** @type {Own[]} */ ([{ id: 1, name: t('My calendar'), colour: 'teal', shown: true, remind: true }, { id: 2, name: t('Family'), colour: 'purple', shown: true, remind: true }]),
     events: [
-      event(10, { title: 'Language course', place: 'Library', start: `${addDays(monday, 1)}T18:00`, finish: `${addDays(monday, 1)}T19:30`, rule: wholeRule({ freq: 'weekly', days: [[0, 2], [0, 4]] }), reminders: [30] }),
-      event(11, { title: 'Dentist', place: 'Main Street 4', start: `${addDays(monday, 2)}T09:15`, finish: `${addDays(monday, 2)}T10:00`, reminders: [60] }),
-      event(12, { calendar: 2, title: 'Trip to the lake', note: 'Bring the red blanket.', all_day: true, start: addDays(monday, 5), finish: addDays(monday, 6) }),
-      event(13, { calendar: 2, title: 'Breakfast together', start: `${addDays(monday, 6)}T10:00`, finish: `${addDays(monday, 6)}T11:30`, rule: wholeRule({ freq: 'weekly' }) })] };
+      event(10, { title: t('Language course'), place: t('Library'), start: `${addDays(monday, 1)}T18:00`, finish: `${addDays(monday, 1)}T19:30`, rule: wholeRule({ freq: 'weekly', days: [[0, 2], [0, 4]] }), reminders: [30] }),
+      event(11, { title: t('Dentist'), place: t('Main Street 4'), start: `${addDays(monday, 2)}T09:15`, finish: `${addDays(monday, 2)}T10:00`, reminders: [60] }),
+      event(12, { calendar: 2, title: t('Trip to the lake'), note: t('Bring the red blanket.'), all_day: true, start: addDays(monday, 5), finish: addDays(monday, 6) }),
+      event(13, { calendar: 2, title: t('Breakfast together'), start: `${addDays(monday, 6)}T10:00`, finish: `${addDays(monday, 6)}T11:30`, rule: wholeRule({ freq: 'weekly' }) })] };
 }
 const kept = keep('calendar', fresh);
 /** @typedef {ReturnType<typeof fresh>} State */
 /** @type {Promise<{ source: string, feed: string, name: string, icon: string, label: string, help: string }[]> | null} */
 let feeds = null;
-const offered = () => (feeds ??= fetch('demo/addons.json').then(reply => reply.json()).then(list => list.feeds));
+const offered = () => (feeds ??= fetch(`demo/addons.${LANGUAGE}.json`).then(reply => reply.json()).then(list => list.feeds));
 
 /** @param {State} state @param {unknown} id */
 function calendarOf(state, id) {
   const found = state.calendars.find(calendar => calendar.id === Number(id));
-  if (!found) throw problem('This calendar no longer exists.');
+  if (!found) throw problem(t('This calendar no longer exists.'));
   return found;
 }
 /** @param {State} state @param {unknown} id */
@@ -99,13 +100,13 @@ const dates = (source, feed, first, last) => (source === 'meds' ? medsDates(feed
 /** @param {any} data */
 function checked(data) {
   const title = data.title.trim().replace(/\s+/g, ' ');
-  if (!title) throw problem('Enter a title.');
+  if (!title) throw problem(t('Enter a title.'));
   const all_day = data.all_day === true;
   const [start, finish] = [data.start, data.finish].map(at => (all_day ? at.slice(0, 10) : at.slice(0, 16)));
-  if (![start, finish].every(at => isDay(at.slice(0, 10)) && at >= '1902' && at < '2199')) throw problem('Choose a day between 1902 and 2198.');
-  if (finish < start) throw problem('It ends before it begins. Choose a later end.');
+  if (![start, finish].every(at => isDay(at.slice(0, 10)) && at >= '1902' && at < '2199')) throw problem(t('Choose a day between 1902 and 2198.'));
+  if (finish < start) throw problem(t('It ends before it begins. Choose a later end.'));
   const rule = wholeRule(data.rule);
-  if (rule?.until && rule.until < start.slice(0, 10)) throw problem('It stops repeating before it begins. Choose a later last day.');
+  if (rule?.until && rule.until < start.slice(0, 10)) throw problem(t('It stops repeating before it begins. Choose a later last day.'));
   return { title, all_day, start, finish, rule, place: data.place.trim(), note: data.note.trim(), reminders: [...new Set(/** @type {number[]} */ (data.reminders || []))].sort((a, b) => a - b) };
 }
 /** What a rule means, without the last day that was worked out from the number of repeats. @param {Rule | null} rule */
@@ -129,7 +130,7 @@ function save(state, data) {
   const calendar = calendarOf(state, data.calendar).id;
   /** @param {Partial<Event>} [more] @returns {Event} */
   const add = (more = {}) => {
-    if (state.events.length >= MAX_EVENTS) throw problem(`The demo has room for ${MAX_EVENTS} events.`);
+    if (state.events.length >= MAX_EVENTS) throw problem(t`The demo has room for ${MAX_EVENTS} events.`);
     const id = state.last += 1;
     /** @type {Event} */
     const event = { ...given, id, series: id, calendar, moment: '', skipped: [], rule: withEnd(given.rule, given.start.slice(0, 10)), ...more };
@@ -139,7 +140,7 @@ function save(state, data) {
   if (!data.id) return add();
   const old = one(state, data.id);
   if (old.moment || data.scope === 'one') {
-    if (old.calendar !== calendar) throw problem('A single repeat stays in the calendar of the others.');
+    if (old.calendar !== calendar) throw problem(t('A single repeat stays in the calendar of the others.'));
     const name = old.moment || repeatOf(old, data.moment);
     const { series } = old;
     if (given.all_day === name.length > 10) { leaveOut(state, series, name); return add({ rule: null }); }
@@ -181,8 +182,8 @@ function remove(state, { id, moment = '', scope = 'all' }) {
 /** @param {any} data @param {Own} [old] */
 function look(data, old) {
   const name = (data.name ?? old?.name ?? '').trim().replace(/\s+/g, ' ');
-  if (!name || name.length > 100) throw problem('Enter a name with up to 100 letters.');
-  if (!COLOURS.includes(data.colour ?? old?.colour)) throw problem('Choose one of the colours.');
+  if (!name || name.length > 100) throw problem(t('Enter a name with up to 100 letters.'));
+  if (!COLOURS.includes(data.colour ?? old?.colour)) throw problem(t('Choose one of the colours.'));
   return { name, colour: data.colour ?? old?.colour, shown: data.shown ?? old?.shown ?? true, remind: data.remind ?? old?.remind ?? true };
 }
 
@@ -227,7 +228,7 @@ const ANSWERS = {
     overlays: (await offered()).map((/** @type {any} */ feed) => ({ ...feed, colour: state.overlays[`${feed.source}/${feed.feed}`] || '' })) }),
   range: async (state, query) => {
     const [first, last] = [query.get('first') || '', query.get('last') || ''];
-    if (!isDay(first) || !isDay(last)) throw problem('There is no such day.');
+    if (!isDay(first) || !isDay(last)) throw problem(t('There is no such day.'));
     /** @type {any[]} */
     const events = between(state, first, last);
     for (const { source, feed, name } of /** @type {any[]} */ (await offered())) {
@@ -245,7 +246,7 @@ const ANSWERS = {
   remove: (state, _, data) => { remove(state, data); return {}; },
   calendar: (state, _, data) => {
     if (data.id) { const old = calendarOf(state, data.id); return { calendar: open(Object.assign(old, look(data, old))) }; }
-    if (state.calendars.length >= MAX_CALENDARS) throw problem(`The demo keeps up to ${MAX_CALENDARS} calendars.`);
+    if (state.calendars.length >= MAX_CALENDARS) throw problem(t`The demo keeps up to ${MAX_CALENDARS} calendars.`);
     const calendar = { id: state.last += 1, ...look(data) };
     state.calendars.push(calendar);
     return { calendar: open(calendar) };
@@ -274,6 +275,6 @@ export function findEvents(fits) {
   const state = kept.read();
   return state.events.filter(event => fits(event.title, event.place, event.note)).map(event => {
     const at = seen(state, event, today(), addDays(today(), 366)).find(start => start.slice(0, 10) >= today()) || event.start;
-    return { title: event.title, text: new Date(`${at.slice(0, 10)}T12:00`).toLocaleDateString(undefined, { dateStyle: 'long' }), icon: 'calendar-days', path: `event/${event.id}${event.rule ? `/${at.replace(':', '%3A')}` : ''}` };
+    return { title: event.title, text: new Date(`${at.slice(0, 10)}T12:00`).toLocaleDateString(LOCALE, { dateStyle: 'long' }), icon: 'calendar-days', path: `event/${event.id}${event.rule ? `/${at.replace(':', '%3A')}` : ''}` };
   });
 }

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from veil.core.calendar_feeds import Feed
 from veil.core.database import Migration
 from veil.core.described import Described, Later, OwnFiles
+from veil.core.i18n import N
 
 if TYPE_CHECKING:
     from veil.core.contract import Addon
@@ -24,12 +25,12 @@ def _tables() -> Sequence[Migration]:
 class AboutNotes(Described):
     migrations = Later(4, _tables)
     own_files = (
-        OwnFiles("images", "Pictures in Notes", "images", tables=("notes_images",)),
-        OwnFiles("sounds", "Sounds in Notes", "sounds", tables=("notes_sounds",)),
+        OwnFiles("images", N("Pictures in Notes"), "images", tables=("notes_images",)),
+        OwnFiles("sounds", N("Sounds in Notes"), "sounds", tables=("notes_sounds",)),
     )
     calendar_feeds = (
-        Feed("notes", "Dates in notes", "Notes with a day in their title or text, such as 2026-03-31."),
-        Feed("tasks", "Things to tick off", "Lines of a list to tick off that have a day."),
+        Feed("notes", N("Dates in notes"), N("Notes with a day in their title or text, such as 2026-03-31.")),
+        Feed("tasks", N("Things to tick off"), N("Lines of a list to tick off that have a day.")),
     )
     own_times = True
     can_search = True

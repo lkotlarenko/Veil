@@ -18,6 +18,7 @@ from typing import Any
 from urllib.parse import quote, urljoin, urlsplit
 from xml.etree.ElementTree import Element
 
+from veil.core.i18n import t
 from veil.core.xml import BadXml, read_xml
 
 ATOM = "{http://www.w3.org/2005/Atom}"
@@ -188,7 +189,7 @@ def _first(entry: Element, *names: str) -> str:
 
 
 def _add_entry(feed: Feed, entry: Element) -> None:
-    title = plain(entry.findtext(f"{ATOM}title"), 500) or "Untitled"
+    title = plain(entry.findtext(f"{ATOM}title"), 500) or t("Untitled")
     about = plain(_text(entry, f"{ATOM}summary") or _text(entry, f"{ATOM}content"))
     found: dict[str, Any] = {}
     folder, large = "", ""
@@ -298,7 +299,7 @@ class _Json:
     def _add(self, feed: Feed, part: Mapping[str, Any]) -> None:
         for link in self._list(part, "navigation"):
             if address := complete(self._address, link.get("href")):
-                feed.folders.append(Folder(self._title(link) or "Untitled", address))
+                feed.folders.append(Folder(self._title(link) or t("Untitled"), address))
         for publication in self._list(part, "publications"):
             if book := self._book(publication):
                 feed.books.append(book)
@@ -327,7 +328,7 @@ class _Json:
         images = [(_whole(image.get("width")) or 10_000, address) for image in self._list(publication, "images")
                   if (address := complete(self._address, image.get("href")))]  # fmt: skip
         series = next(iter(self._list(about.get("belongsTo"), "series")), {})
-        title = self._title(about) or "Untitled"
+        title = self._title(about) or t("Untitled")
         people = [
             name
             for role in ("author", "artist", "penciler", "illustrator")

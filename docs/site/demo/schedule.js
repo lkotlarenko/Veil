@@ -2,6 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // When a card comes back: the usual options of addons/cards/fsrs.py and schedule.py.
 
+import { many, t } from '../kit/i18n.js';
+
 /** @typedef {{ state: number, due: number, step: number, days: number, memory: { s: number, d: number } | null, last: number | null, reps: number, lapses: number }} Plan */
 
 const W = [0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722, 0.1666, 0.796, 1.4835, 0.0614, 0.2629, 1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542];
@@ -65,14 +67,13 @@ export function plan(card, rating, now) {
 
 /** @param {number} days */
 export function daysText(days) {
-  if (days < 30) return days === 1 ? '1 day' : `${days} days`;
-  const [value, unit] = days < 365 ? [days / 30.4, 'month'] : [days / 365, 'year'];
-  const text = value.toFixed(1).replace(/\.0$/, '');
-  return `${text} ${unit}${text === '1' ? '' : 's'}`;
+  if (days < 30) return many(days, '{n} day', '{n} days');
+  const value = Math.round((days < 365 ? days / 30.4 : days / 365) * 10) / 10;
+  return days < 365 ? many(value, '{n} month', '{n} months') : many(value, '{n} year', '{n} years');
 }
 
 /** When a card would come back after each of the four answers. @param {Plan} card @param {number} now */
 export const waits = (card, now) => [1, 2, 3, 4].map(rating => {
   const next = plan(card, rating, now);
-  return next.state === 2 ? daysText(next.days) : `${Math.max(1, Math.round((next.due - now) / MINUTE))} min`;
+  return next.state === 2 ? daysText(next.days) : t`${Math.max(1, Math.round((next.due - now) / MINUTE))} min`;
 });

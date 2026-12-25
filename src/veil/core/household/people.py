@@ -19,6 +19,7 @@ from typing import Any
 
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.security.auth import fits_password, is_password_record, password_record
 from veil.security.paths import Grant
 
@@ -46,7 +47,7 @@ MAX_GRANTS = 64
 INVITED = 24 * 3600.0  # Seconds in which somebody can use the code of an invitation.
 MAX_WRONG = 10
 _LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # No characters that look alike.
-NO_PROFILE = "This profile does not exist any more."
+NO_PROFILE = N("This profile does not exist any more.")
 
 
 @dataclass(frozen=True)
@@ -72,7 +73,7 @@ def clean_name(value: object) -> str:
         raise Problem("Type a name.")
     name = " ".join(unicodedata.normalize("NFC", value).split())
     if not name or len(name) > MAX_NAME or not name.isprintable():
-        raise Problem(f"Type a name with up to {MAX_NAME} characters.")
+        raise Problem(t("Type a name with up to {most} characters.", most=MAX_NAME))
     return name
 
 
@@ -88,7 +89,7 @@ class People:
         self._database = database
         self._clock = clock
         if not database.read("SELECT 1 FROM profiles WHERE role = 'owner'"):
-            self._add("Owner", "teal", OWNER)
+            self._add(t("Owner"), "teal", OWNER)
 
     def _add(self, name: str, colour: str, role: str) -> str:
         profile_id = secrets.token_hex(16)
@@ -150,7 +151,7 @@ class People:
         with self._database.transaction():
             clean = self._check(name, colour)
             if len(self.all()) >= MAX_PEOPLE:
-                raise Problem(f"Veil can hold up to {MAX_PEOPLE} profiles. Delete one first.")
+                raise Problem(t("Veil can hold up to {most} profiles. Delete one first.", most=MAX_PEOPLE))
             return self.get(self._add(*clean, MEMBER))
 
     def admit(self, profile_id: str, name: str, colour: str, active: bool) -> None:

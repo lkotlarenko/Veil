@@ -11,6 +11,7 @@ import { askThrough, VeilError } from '../kit/api.js';
 import { closeAll } from '../kit/dialog.js';
 import { h } from '../kit/dom.js';
 import { noteJob, tell } from '../kit/events.js';
+import { learn } from '../kit/i18n.js';
 import { prefs, reloadPrefs, setPrefs } from '../kit/prefs.js';
 import { createGuestHost } from './host.js';
 
@@ -90,6 +91,7 @@ async function start({ addon, entry, has_style: hasStyle, path, prefs: chosen, k
   if (hasStyle) await new Promise(resolve => { document.head.append(h('link', { rel: 'stylesheet', href: 'addon/style.css', on: { load: resolve, error: resolve } })); });
   const root = h('div', { class: 'addon' });
   document.querySelector('main')?.append(root);
+  await learn('addon');
   const { default: make } = await import(new URL(`../../addon/${entry}`, import.meta.url).href);
   page = /** @type {GuestPage} */ (make(createGuestHost(addon, root, ask)));
   await page.show(path);

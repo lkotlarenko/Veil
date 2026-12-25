@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 from veil.core import batch
 from veil.core.batch import Batch
 from veil.core.errors import Problem
+from veil.core.i18n import in_this_language, t
 from veil.security.paths import open_regular
 
 if TYPE_CHECKING:
@@ -50,7 +51,7 @@ def unique(folder: str, name: str, used: set[str]) -> str:
 
 def check_count(records: object) -> list[dict[str, Any]]:
     if not isinstance(records, list) or not 1 <= len(records) <= MAX_ITEMS:
-        raise Problem(f"Choose between 1 and {MAX_ITEMS} items.")
+        raise Problem(t("Choose between 1 and {most} items.", most=MAX_ITEMS))
     if not all(isinstance(record, dict) for record in records):
         raise Problem("One of the saved items is damaged.")
     return records
@@ -100,7 +101,7 @@ class ZipExport(Batch):
                 futures = {}
                 for number, (name, download) in enumerate(items):
                     target = self.job.folder / f"part-{number}"
-                    futures[pool.submit(download, target)] = name, target
+                    futures[pool.submit(in_this_language(download), target)] = name, target
                 for future in as_completed(futures):
                     name, target = futures[future]
 

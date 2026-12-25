@@ -13,6 +13,7 @@ from typing import Any
 from veil.addons.notes.sounds import MAX_SOUND, Sound, SoundStore
 from veil.core.contract import AddonContext, Call, FileReply, Receiver, Reply, Route
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.jobs import UNFINISHED, Job, JobHandler
 from veil.core.media.arriving import Arrivals
 from veil.core.media.listening import Listening
@@ -111,17 +112,22 @@ class SoundDesk:
         return {"job": job.snapshot()}
 
     def _submit(self, params: dict[str, Any], name: str) -> Job:
-        return self.context.submit("sound", params, title=f"Adding “{name[:60] or 'Sound'}”", total=1)
+        return self.context.submit(
+            "sound", params, title=t("Adding “{name}”", name=name[:60] or "Sound"), total=1
+        )
 
     def bring(self, call: Call) -> Reply:
         """Take sounds of other addons."""
         self._need_ffmpeg()
         files = self.context.inputs.open_all(call.data.get("files"), ("audio",))
         if len(files) > MAX_BROUGHT:
-            raise Problem(f"Choose up to {MAX_BROUGHT} sounds at once.")
+            raise Problem(t("Choose up to {most} sounds at once.", most=MAX_BROUGHT))
         for file in files:
             if file.size > MAX_SOUND:
-                raise Problem(f"“{file.name}” is larger than {MAX_SOUND // 1000**2} MB.", status=413)
+                raise Problem(
+                    t("“{name}” is larger than {most} MB.", name=file.name, most=MAX_SOUND // 1000**2),
+                    status=413,
+                )
         self.sounds.check_room(sum(file.size for file in files))
         share = call.data.get("share") is True
         return {"jobs": [self._submit({"ref": file.ref, "name": file.name, "share": share}, file.name).snapshot() for file in files]}  # fmt: skip
@@ -164,7 +170,9 @@ class SoundDesk:
         if running := self._job_of(sound.id):
             return {"job": running}
         params = {"sound": sound.id, "model": model, "language": language}
-        job = self.context.submit("transcribe", params, title=f"Transcribing “{sound.name}”", total=1)
+        job = self.context.submit(
+            "transcribe", params, title=t("Transcribing “{name}”", name=sound.name), total=1
+        )
         with self._lock:
             self._writing[sound.id] = job.id
         self._changed()  # Other devices show how far it is.

@@ -4,6 +4,7 @@
 
 import { VeilError } from '../kit/api.js';
 import { addDays, daysBetween, isDay, weekday } from '../kit/days.js';
+import { t } from '../kit/i18n.js';
 import { keep, notHere } from './store.js';
 
 /** Moments are texts such as 2026-03-09T08:00, so that they can be compared as they are. */
@@ -39,8 +40,8 @@ function fresh() {
   /** @param {number} id @param {Partial<Medicine>} more @param {Plan} plan @returns {Medicine} */
   const medicine = (id, more, plan) => ({ id, name: '', strength: null, unit: '', form: 'tablet', colour: 'teal', note: '', photo: '', stock: null, low: 0, remind: true, archived: false, version: 1, created: `${day}T00:00`, periods: [{ since: `${day}T00:00`, until: '', plan }], ...more });
   const medicines = [
-    medicine(1, { name: 'Vitamin D', strength: 1000, unit: 'IU', form: 'capsule', colour: 'orange', note: 'With breakfast', stock: 24, low: 7 }, { kind: 'times', times: [{ at: '08:00', amount: 1 }], days: { kind: 'all' }, from: day, until: '' }),
-    medicine(2, { name: 'Nose spray', form: 'other', colour: 'blue', note: 'Only for an example' }, { kind: 'needed', amount: 1, gap: 6, most: 3 })];
+    medicine(1, { name: t('Vitamin D'), strength: 1000, unit: 'IU', form: 'capsule', colour: 'orange', note: t('With breakfast'), stock: 24, low: 7 }, { kind: 'times', times: [{ at: '08:00', amount: 1 }], days: { kind: 'all' }, from: day, until: '' }),
+    medicine(2, { name: t('Nose spray'), form: 'other', colour: 'blue', note: t('Only for an example') }, { kind: 'needed', amount: 1, gap: 6, most: 3 })];
   const entries = Array.from({ length: 9 }, (_, index) => index).filter(index => index !== 4).map(index => {
     const slot = `${addDays(day, index)}T08:00`;
     return { id: index + 1, medicine: 1, day: slot.slice(0, 10), slot, state: index === 6 ? 'late' : 'taken', at: later(slot, index === 6 ? 90 : 5), amount: 1, used: 1, note: '' };
@@ -135,7 +136,7 @@ function numbers(state, medicines) {
 /** @param {State} state @param {unknown} id */
 function one(state, id) {
   const found = state.medicines.find(medicine => medicine.id === Number(id));
-  if (!found) throw problem('This medicine is not there any more.', 'gone');
+  if (!found) throw problem(t('This medicine is not there any more.'), 'gone');
   return found;
 }
 
@@ -149,25 +150,25 @@ function end(medicine) {
 /** @param {State} state @param {any} data */
 function save(state, data) {
   const plan = data.plan.kind === 'times' ? { ...data.plan, times: [...data.plan.times].sort((a, b) => (a.at < b.at ? -1 : 1)) } : data.plan;
-  if (!data.name.trim()) throw problem('Enter the name of the medicine.');
-  if (plan.until && plan.until < plan.from) throw problem('The last day is before the first one.');
+  if (!data.name.trim()) throw problem(t('Enter the name of the medicine.'));
+  if (plan.until && plan.until < plan.from) throw problem(t('The last day is before the first one.'));
   if (plan.kind === 'times') {
-    if (!plan.times.length) throw problem('Add at least one time.');
-    if (new Set(plan.times.map((/** @type {any} */ item) => item.at)).size < plan.times.length) throw problem('The same time is there twice.');
-    if (plan.days.kind === 'week' && !plan.days.on.length) throw problem('Choose at least one day of the week.');
+    if (!plan.times.length) throw problem(t('Add at least one time.'));
+    if (new Set(plan.times.map((/** @type {any} */ item) => item.at)).size < plan.times.length) throw problem(t('The same time is there twice.'));
+    if (plan.days.kind === 'week' && !plan.days.on.length) throw problem(t('Choose at least one day of the week.'));
   }
   const amounts = plan.kind === 'times' ? plan.times.map((/** @type {any} */ item) => item.amount) : [plan.amount];
-  if (amounts.some((/** @type {unknown} */ amount) => typeof amount !== 'number' || !(amount > 0 && amount <= 1000))) throw problem('Enter an amount between 0 and 1,000.');
+  if (amounts.some((/** @type {unknown} */ amount) => typeof amount !== 'number' || !(amount > 0 && amount <= 1000))) throw problem(t('Enter an amount between 0 and 1,000.'));
   const values = { name: data.name.trim().replace(/\s+/g, ' '), strength: data.strength || null, unit: data.strength ? data.unit.trim() : '', form: data.form, colour: data.colour, note: data.note.trim(), stock: data.stock ?? null, low: data.low || 0, remind: data.remind !== false };
   if (data.id) {
     const old = one(state, data.id);
-    if (old.version !== data.version) throw problem('This medicine was changed on another device.', 'changed');
+    if (old.version !== data.version) throw problem(t('This medicine was changed on another device.'), 'changed');
     const changed = JSON.stringify(sorted(planOf(old))) !== JSON.stringify(sorted(plan));
     Object.assign(old, values, { version: old.version + 1 });
     if (changed && !old.archived) { end(old); old.periods.push({ since: now(), until: '', plan }); }
     return old;
   }
-  if (state.medicines.length >= MAX_MEDICINES) throw problem(`The demo holds up to ${MAX_MEDICINES} medicines.`);
+  if (state.medicines.length >= MAX_MEDICINES) throw problem(t`The demo holds up to ${MAX_MEDICINES} medicines.`);
   /** @type {Medicine} */
   const medicine = { id: state.last += 1, ...values, photo: '', archived: false, version: 1, created: now(), periods: [{ since: now(), until: '', plan }] };
   state.medicines.push(medicine);
@@ -180,7 +181,7 @@ const sorted = value => (Array.isArray(value) ? value.map(sorted) : value && typ
 /** @param {State} state @param {number} id */
 function undo(state, id) {
   const entry = state.entries.find(item => item.id === id);
-  if (!entry) throw problem('This entry is not there any more.', 'gone');
+  if (!entry) throw problem(t('This entry is not there any more.'), 'gone');
   state.entries = state.entries.filter(item => item !== entry);
   const medicine = one(state, entry.medicine);
   if (medicine.stock !== null) medicine.stock = cents(medicine.stock + entry.used);
@@ -191,8 +192,8 @@ function record(state, data) {
   const medicine = one(state, data.medicine);
   const present = now();
   const moment = data.day || data.time ? `${data.day || present.slice(0, 10)}T${String(data.time).padStart(5, '0')}` : '';
-  if (moment && (!isDay(moment.slice(0, 10)) || !/T([01]\d|2[0-3]):[0-5]\d$/.test(moment))) throw problem('Choose a time such as 8:00.');
-  if (moment > present) throw problem('Choose a time that is not in the future.');
+  if (moment && (!isDay(moment.slice(0, 10)) || !/T([01]\d|2[0-3]):[0-5]\d$/.test(moment))) throw problem(t('Choose a time such as 8:00.'));
+  if (moment > present) throw problem(t('Choose a time that is not in the future.'));
   const slot = data.slot || '';
   let at = moment || present;
   let amount = data.amount ?? planOf(medicine).amount ?? 1;
@@ -200,13 +201,13 @@ function record(state, data) {
   if (slot) {
     const old = state.entries.find(entry => entry.medicine === medicine.id && entry.slot === slot);
     const planned = expected(medicine, slot, later(slot, 1))[0] || (old && { at: slot, amount: old.amount });
-    if (!planned) throw problem('This dose is not planned any more.');
-    if (slot.slice(0, 10) > present.slice(0, 10)) throw problem('This dose is still to come.');
+    if (!planned) throw problem(t('This dose is not planned any more.'));
+    if (slot.slice(0, 10) > present.slice(0, 10)) throw problem(t('This dose is still to come.'));
     at = moment || (slot < present ? slot : present);
     [amount, day] = [planned.amount, slot.slice(0, 10)];
     if (old) undo(state, old.id);
   }
-  if (state.entries.length >= MAX_DOSES) throw problem('The demo has no more room for entries.');
+  if (state.entries.length >= MAX_DOSES) throw problem(t('The demo has no more room for entries.'));
   const used = data.state === 'skipped' || medicine.stock === null ? 0 : Math.min(medicine.stock, amount);
   if (medicine.stock !== null) medicine.stock = cents(medicine.stock - used);
   const entry = { id: state.last += 1, medicine: medicine.id, day, slot, state: data.state, at, amount, used, note: (data.note || '').trim() };
@@ -229,9 +230,9 @@ const table = doses => {
   /** @param {string | number} text */
   const cell = text => { const safe = /^[=+\-@\t\r]/.test(String(text)) ? `'${text}` : String(text); return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe; };
   /** @type {Record<string, string>} */
-  const words = { taken: 'Taken', late: 'Taken late', skipped: 'Left out', missed: 'Missed', due: 'Open', open: 'Open' };
+  const words = { taken: t('Taken'), late: t('Taken late'), skipped: t('Left out'), missed: t('Missed'), due: t('Open'), open: t('Open') };
   const rows = doses.map(({ medicine, slot, at, amount, state, note }) => [slot.slice(0, 10) || at.slice(0, 10), slot.slice(11), medicine.name, doseOf(medicine), amount, words[state], ['taken', 'late'].includes(state) ? at.replace('T', ' ') : '', note]);
-  return `\ufeff${[['Day', 'Planned', 'Medicine', 'Dose', 'Amount', 'What happened', 'Taken at', 'Note'], ...rows].map(row => `${row.map(cell).join(',')}\r\n`).join('')}`;
+  return `\ufeff${[[t('Day'), t('Planned'), t('Medicine'), t('Dose'), t('Amount'), t('What happened'), t('Taken at'), t('Note')], ...rows].map(row => `${row.map(cell).join(',')}\r\n`).join('')}`;
 };
 
 /** @param {State} state @param {Dose[]} doses @param {Medicine[]} medicines */
@@ -243,7 +244,7 @@ const complete = (state, doses, medicines) => JSON.stringify({ format: 'veil-med
 const ANSWERS = {
   day: (state, query) => {
     const day = query.get('day') || today();
-    if (!isDay(day)) throw problem('There is no such day.');
+    if (!isDay(day)) throw problem(t('There is no such day.'));
     const doses = between(state, day, day, state.medicines);
     const needed = inOrder(state).filter(medicine => !medicine.archived && planOf(medicine).kind === 'needed').map(medicine => {
       const last = state.entries.filter(entry => entry.medicine === medicine.id && entry.state !== 'skipped').map(entry => entry.at).sort().at(-1) || '';
@@ -276,7 +277,7 @@ const ANSWERS = {
   export: (state, query) => {
     const medicines = chosen(state, query);
     const doses = between(state, query.get('first') || today(), today(), medicines);
-    return query.get('form') === 'json' ? { name: `Medicines until ${today()}.json`, text: complete(state, doses, medicines) } : { name: `Medicines until ${today()}.csv`, text: table(doses) };
+    return query.get('form') === 'json' ? { name: t`Medicines until ${today()}.json`, text: complete(state, doses, medicines) } : { name: t`Medicines until ${today()}.csv`, text: table(doses) };
   },
   save: (state, _, data) => ({ medicine: shown(save(state, data)) }),
   archive: (state, _, { id, archived }) => {
@@ -289,7 +290,7 @@ const ANSWERS = {
   },
   delete: (state, _, { id }) => { const medicine = one(state, id); state.medicines = state.medicines.filter(item => item !== medicine); state.entries = state.entries.filter(entry => entry.medicine !== id); return {}; },
   refill: (state, _, { id, count }) => {
-    if (typeof count !== 'number' || !(count >= 0 && count <= 1_000_000)) throw problem('Enter how many you got.');
+    if (typeof count !== 'number' || !(count >= 0 && count <= 1_000_000)) throw problem(t('Enter how many you got.'));
     const medicine = one(state, id);
     Object.assign(medicine, { stock: cents((medicine.stock || 0) + count), version: medicine.version + 1 });
     return { medicine: shown(medicine) };
@@ -318,9 +319,9 @@ export function meds(path, query, data) {
 /** What Calendar shows of it, like ``dated_items`` of the addon. @param {string} feed @param {string} first @param {string} last */
 export function medsDates(feed, first, last) {
   const state = kept.read();
-  if (feed === 'refills') return state.medicines.flatMap(medicine => { const day = empty(medicine); return day && day >= first && day <= last ? [{ title: `Refill ${medicine.name} ${doseOf(medicine)}`.trim(), day, time: '', until: '', text: 'The supply will run low.', path: `medicine/${medicine.id}`, icon: 'package', done: false }] : []; });
+  if (feed === 'refills') return state.medicines.flatMap(medicine => { const day = empty(medicine); return day && day >= first && day <= last ? [{ title: t`Refill ${medicine.name} ${doseOf(medicine)}`.trim(), day, time: '', until: '', text: t('The supply will run low.'), path: `medicine/${medicine.id}`, icon: 'package', done: false }] : []; });
   /** @type {Record<string, string>} */
-  const words = { taken: 'Taken', late: 'Taken late', skipped: 'Left out', missed: 'Missed' };
+  const words = { taken: t('Taken'), late: t('Taken late'), skipped: t('Left out'), missed: t('Missed') };
   return between(state, first, last, state.medicines).map(dose => { const at = dose.slot || dose.at; return { title: `${dose.medicine.name} ${doseOf(dose.medicine)}`.trim(), day: at.slice(0, 10), time: at.slice(11), until: '', text: words[dose.state] || '', path: `day/${at.slice(0, 10)}`, icon: 'pill', done: ['taken', 'late'].includes(dose.state) }; });
 }
 

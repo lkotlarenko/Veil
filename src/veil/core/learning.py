@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from veil.core.errors import Problem
+from veil.core.i18n import t
 
 MAX_CARDS = 1000  # At once.
 MAX_TEXT = 5000  # Characters of one side.
@@ -80,7 +81,7 @@ class Learning:
         if keeper is None:
             raise Problem("The addon for these cards is switched off. You can switch it on in the settings.")
         if not 1 <= len(cards) <= MAX_CARDS or len({card.key for card in cards}) != len(cards):
-            raise Problem(f"Choose between 1 and {MAX_CARDS} different cards.")
+            raise Problem(t("Choose between 1 and {most} different cards.", most=MAX_CARDS))
         for card in cards:
             card.check()
         return keeper[1].keep_cards(source, deck, cards)

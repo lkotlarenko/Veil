@@ -24,6 +24,7 @@ from veil.core.household.common import Commons, Seat
 from veil.core.household.copies import Copies
 from veil.core.household.keys import forget_key
 from veil.core.household.people import OWNER, People, Profile
+from veil.core.i18n import N
 from veil.core.lifecycle import COLD, RESTING, RETRY, WARM, Rhythm
 from veil.core.notifications.host import NoNotes
 from veil.core.services.registry import Services
@@ -36,8 +37,8 @@ if TYPE_CHECKING:
     from veil.app import Application
 
 log = logging.getLogger("veil")
-SWITCHED_OFF = "This profile is switched off. Ask the owner of this Veil."
-NOT_OPEN = (
+SWITCHED_OFF = N("This profile is switched off. Ask the owner of this Veil.")
+NOT_OPEN = N(
     "This profile cannot be opened at the moment. Ask the owner of this Veil to look at it in the settings."
 )
 

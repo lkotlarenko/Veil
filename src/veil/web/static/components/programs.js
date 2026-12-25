@@ -7,7 +7,7 @@ import { api } from '../kit/api.js';
 import { ask, openDialog, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { jobs } from '../kit/events.js';
-import { t } from '../kit/i18n.js';
+import { sentences, t } from '../kit/i18n.js';
 import { jobCard, jobProblem, sizeText } from './job-card.js';
 import { manyField } from './many-field.js';
 
@@ -123,7 +123,7 @@ export function programsSection() {
   const done = () => { fill(progress); void load().catch(error => toast(explain(error), { problem: true })); };
   /** @param {Program} program */
   const remove = async program => {
-    const text = program.part_of ? t('You can set it up again at any time. Your files are not touched.') : t`Tools that need it ask you to set it up again. Your files are not touched.${program.parts_name ? t` Its ${program.parts_name.toLowerCase()} are removed, too.` : ''}`;
+    const text = program.part_of ? t('You can set it up again at any time. Your files are not touched.') : sentences(t('Tools that need it ask you to set it up again. Your files are not touched.'), program.parts_name && t`${program.parts_name} are removed, too.`);
     if (!await ask({ title: t`Remove ${program.name}?`, text, confirm: t('Remove') })) return;
     try { await api('/api/programs/remove', { program: program.id }); await load(); } catch (error) { toast(explain(error), { problem: true }); }
   };
@@ -155,7 +155,7 @@ export function programsSection() {
     program.state === 'own' && button({ label: t`Remove ${program.name}`, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => { void remove(program); } })];
   /** @param {Program} part */
   const partRow = part => h('li', { data: { program: part.id } }, h('div', { class: 'row row-apart' },
-    h('p', { class: 'grow roomy' }, part.name, h('span', { class: 'soft small' }, ` · ${sizeText(part.size)}${part.state === 'missing' ? '' : ` · ${STATES[part.state]}`}${part.outdated ? t(' · A newer version is ready') : ''}`)), actions(part, [])));
+    h('p', { class: 'grow roomy' }, part.name, h('span', { class: 'soft small' }, ` · ${sizeText(part.size)}${part.state === 'missing' ? '' : ` · ${STATES[part.state]}`}${part.outdated ? ` · ${t('A newer version is ready')}` : ''}`)), actions(part, [])));
   /** @param {Program} program @param {Program[]} parts */
   const row = (program, parts) => {
     const there = parts.filter(part => part.state !== 'missing');
@@ -163,7 +163,7 @@ export function programsSection() {
       h('summary', {}, `${program.parts_name} (${there.length ? listed(there.map(part => part.name)) : t('none yet')})`), h('ul', { class: 'list' }, [...there, ...parts.filter(part => !there.includes(part))].map(partRow)));
     return h('li', { data: { program: program.id } }, h('div', { class: 'grow stack stack-tight fill' }, h('div', { class: 'row row-apart' },
       h('div', { class: 'grow roomy' }, h('p', {}, h('strong', {}, program.name), program.version && ` ${program.version}`), h('p', { class: 'soft small' }, program.purpose, ' ', facts(program)),
-        h('p', { class: 'small' }, STATES[program.state], program.outdated && t` · Version ${program.newest} is ready`, program.needed_by.length > 0 && t` · Used by ${program.needed_by.join(', ')}`),
+        h('p', { class: 'small' }, STATES[program.state], program.outdated && ` · ${t`Version ${program.newest} is ready`}`, program.needed_by.length > 0 && ` · ${t`Used by ${program.needed_by.join(', ')}`}`),
         program.state === 'missing' && !program.offered && h('p', { class: 'small' }, program.unavailable)), actions(program, parts)), versions(program), more));
   };
   return { element: h('div', { class: 'stack fill' }, h('p', { class: 'soft' }, t('Free programs that some tools use. Veil checks each download before it uses it.')), progress, list), load };

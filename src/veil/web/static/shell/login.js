@@ -4,9 +4,9 @@
 
 import { apiWithoutLogin } from '../kit/api.js';
 import { showModal } from '../kit/dialog.js';
-import { button, explain, fill, h } from '../kit/dom.js';
+import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { textField } from '../kit/form.js';
-import { t } from '../kit/i18n.js';
+import { chosenLanguage, LANGUAGE, speak, t } from '../kit/i18n.js';
 import { WHO } from '../kit/memory.js';
 import { avatar } from './person.js';
 
@@ -25,12 +25,12 @@ let here = '';
 /**
  * Ask until somebody is logged in. The dialog stays until ``close``.
  * @param {any} info what Veil said about this session @param {Codes} codes @param {string} before
- * @returns {Promise<{ csrf: string, profile: import('./settings-addons.js').Person, close: () => void }>}
+ * @returns {Promise<{ csrf: string, profile: import('./settings-addons.js').Person, language: string, close: () => void }>}
  */
 export async function logIn(info, codes, before) {
   here = before;
   const card = h('form', { class: 'login-card', noValidate: true });
-  const dialog = h('dialog', { class: 'login', 'aria-label': t('Log in'), data: { locked: '' } }, card);
+  const dialog = h('dialog', { class: 'login', 'aria-label': t('Log in'), data: { locked: '' } }, h('div', { class: 'login-inside' }, card, languageMenu(info.languages, codes)));
   const reply = await new Promise(resolve => {
     /** @param {string} title @param {Step} step */
     const show = (title, step) => draw(card, title, step, resolve);
@@ -48,7 +48,21 @@ export async function logIn(info, codes, before) {
     else begin(door);
     void showModal(dialog, { dismissible: false });
   });
-  return { csrf: reply.csrf, profile: reply.profile, close: () => dialog.close() };
+  return { csrf: reply.csrf, profile: reply.profile, language: reply.language, close: () => dialog.close() };
+}
+
+/**
+ * Everybody can read the page for logging in. The names of the languages are never translated.
+ * @param {Record<string, string>} languages @param {Codes} codes which are no longer in the address
+ */
+function languageMenu(languages, codes) {
+  const select = h('select', { class: 'input', 'aria-label': t('Language'), on: { change: () => {
+    const code = Object.entries(codes).find(([, value]) => value);
+    if (code) history.replaceState(null, '', `${location.pathname}#${code[0]}=${code[1]}`);
+    speak(select.value);
+  } } }, Object.entries(languages).map(([id, name]) => h('option', { value: id, lang: id }, name)));
+  select.value = LANGUAGE;
+  return h('div', { class: 'login-language' }, icon('languages'), select);
 }
 
 /** Ask for the password, or first for the person. @param {Door} door */
@@ -131,7 +145,7 @@ function askNewPassword(path, code, about = {}) {
     fields: code ? [password, repeat] : [typed, password, repeat],
     run: async () => {
       if (password.input.value !== repeat.input.value) throw new Error(t('The two passwords are different.'));
-      return apiWithoutLogin(path, { ...about, code: code || typed.input.value, password: password.input.value });
+      return apiWithoutLogin(path, { ...about, code: code || typed.input.value, password: password.input.value, language: chosenLanguage() });
     },
   };
 }

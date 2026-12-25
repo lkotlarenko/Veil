@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Protocol
 
 from veil.core.errors import Problem
+from veil.core.i18n import N
 from veil.core.process import ProcessError, ProcessResult, find_binary, run
 
 TIMEOUT = 15.0
@@ -22,8 +23,12 @@ APP = "Veil"
 ICON = "io.github.lkotlarenko.veil"  # The installer for Linux puts it into the system.
 # An invisible sign. In front of a text it says that no option begins here.
 _GUARD = "\u200b"
-_NOTHING_HERE = "This computer has nothing that shows messages for Veil. The list in Veil and the messages of your browser still work."
-_REFUSED = "This computer did not show the message. Perhaps nobody is logged in to its screen, or its settings do not allow it."
+_NOTHING_HERE = N(
+    "This computer has nothing that shows messages for Veil. The list in Veil and the messages of your browser still work."
+)
+_REFUSED = N(
+    "This computer did not show the message. Perhaps nobody is logged in to its screen, or its settings do not allow it."
+)
 
 Find = Callable[[str], Path | None]
 Run = Callable[..., ProcessResult]

@@ -8,6 +8,7 @@ its own, without cookies or storage, and it may only load what is below its own 
 
 from __future__ import annotations
 
+import html
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from starlette.responses import Response
 from veil import __version__
 from veil.core.described import Frame
 from veil.core.errors import Problem
+from veil.core.i18n import language, page_words, t
 from veil.security.paths import resolve_inside
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -57,6 +59,20 @@ def frame_policy(address: str) -> str:
     )
 
 
+def words_response(name: str, query: str) -> Response:
+    """Return the translations for a part of the page, such as ``es/home.js``. Without them, the page stays in English."""
+    wanted, _, part = name.removesuffix(".js").partition("/")
+    body = page_words(wanted, part) if name.endswith(".js") else None
+    if body is None:
+        raise Problem("Not found.", status=404)
+    return Response(body, headers={"cache-control": _keep(query)}, media_type=STATIC_TYPES[".js"])
+
+
+def _keep(query: str) -> str:
+    versioned = f"v={__version__}" in query.split("&")
+    return "public, max-age=31536000, immutable" if versioned else "no-cache"
+
+
 def frame_response(path: str, base: str, frames: Mapping[str, Frame]) -> Response:
     """Return a file for the page of an addon by others, below ``/guests/<token>/``. ``base`` is how the browser reached Veil."""
     _, _, token, *rest = path.split("/", 3)
@@ -68,6 +84,11 @@ def frame_response(path: str, base: str, frames: Mapping[str, Frame]) -> Respons
         if found is None:
             raise Problem("Not found.", status=404)
         body, content_type = found
+    elif relative.startswith("veil/words/") and relative.endswith("/addon.js"):
+        body, content_type = frame.words(language()), STATIC_TYPES[".js"]
+    elif relative.startswith("veil/words/"):
+        words = words_response(relative.removeprefix("veil/words/"), "")
+        body, content_type = bytes(words.body), STATIC_TYPES[".js"]
     else:
         name = "guest/frame.html" if not relative else relative.removeprefix("veil/")
         file = resolve_inside(STATIC, name)
@@ -75,6 +96,8 @@ def frame_response(path: str, base: str, frames: Mapping[str, Frame]) -> Respons
         if file is None or not shared or file.suffix not in STATIC_TYPES or (relative and name == relative):
             raise Problem("Not found.", status=404)
         body, content_type = file.read_bytes(), STATIC_TYPES[file.suffix]
+        if file.suffix == ".html":
+            body = body.replace(b"__VEIL_LANGUAGE__", language().encode("ascii"))
     # An address in brackets cannot be written in a policy.
     address = "'self'" if "[" in base else f"{base}/guests/{token}/"
     headers = {**FRAME_HEADERS, "content-security-policy": frame_policy(address)}
@@ -97,8 +120,12 @@ def page_response(path: str, query: str, addons: Mapping[str, Path]) -> Response
     is_page = file.suffix == ".html"
     if is_page:
         body = body.replace(b"__VEIL_VERSION__", __version__.encode("ascii"))
-    versioned = f"v={__version__}" in query.split("&") and not is_page
-    headers = {"cache-control": "public, max-age=31536000, immutable" if versioned else "no-cache"}
+        body = body.replace(b"__VEIL_LANGUAGE__", language().encode("ascii"))
+        body = body.replace(
+            b"__VEIL_NEEDS_SCRIPTS__",
+            html.escape(t("Veil needs JavaScript. Please allow it for this page.")).encode(),
+        )
+    headers = {"cache-control": "no-cache" if is_page else _keep(query)}
     if is_page:
         headers["content-security-policy"] = PAGE_POLICY
     if folder is STATIC and relative == "index.html":

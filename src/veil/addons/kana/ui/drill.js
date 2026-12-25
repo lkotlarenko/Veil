@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // A round of questions.
 
-import { t } from '../../kit/i18n.js';
+import { t, woven } from '../../kit/i18n.js';
 import { openDetail, sayButton } from './detail.js';
 import { createDrawing } from './draw.js';
 import { mixed, pick, SCRIPTS } from './parts.js';
@@ -147,7 +147,7 @@ export function createDrill(desk, page) {
     const skill = mode === 'pairs' ? 'recall' : mode;
     /** @param {boolean} right @param {string} [other] */
     const done = (right, other) => settle({ right, ids: [kana.id], say: kana.sign, open: target.id, answers: [{ id: kana.id, skill, right, ...(other ? { other } : {}) }],
-      text: [h('span', { lang: 'ja', class: 'kn-word' }, mode === 'match' ? `${kana.sign} ${target.sign}` : target.sign), t` is ${kana.romaji}. `, !right && other ? h('span', { class: 'soft' }, h('span', { lang: 'ja' }, desk.get(other).sign), t` is ${desk.get(other).romaji}. `) : '', pair ? h('span', { class: 'soft' }, pair.text) : !right ? h('span', { class: 'soft' }, target.aid) : ''] });
+      text: [...woven(t('{0} is {1}.'), h('span', { lang: 'ja', class: 'kn-word' }, mode === 'match' ? `${kana.sign} ${target.sign}` : target.sign), kana.romaji), ' ', !right && other ? h('span', { class: 'soft' }, woven(t('{0} is {1}.'), h('span', { lang: 'ja' }, desk.get(other).sign), desk.get(other).romaji), ' ') : '', pair ? h('span', { class: 'soft' }, pair.text) : !right ? h('span', { class: 'soft' }, target.aid) : ''] });
     const question = reading || mode === 'match' ? face(kana.sign, 'ja')
       : mode === 'listen' ? h('div', { class: 'kn-face' }, button({ label: t('Play it again'), icon: 'volume-2', onClick: () => voice.say(kana.sign) })) : face(kana.romaji);
     const hint = h('p', { class: 'soft' }, reading ? t('How does it sound?') : mode === 'match' ? t`Which one is it in ${SCRIPTS[script].toLowerCase()}?` : mode === 'listen' ? t('What do you hear?') : t`Which one is it in ${SCRIPTS[script].toLowerCase()}?`);
@@ -175,7 +175,7 @@ export function createDrill(desk, page) {
         if (settled) return;
         settled = true;
         tools.hidden = true;
-        settle({ right, ids: [kana.id], say: kana.sign, open: kana.id, answers: [{ id: kana.id, skill: 'draw', right }], text: [h('span', { lang: 'ja', class: 'kn-word' }, kana.sign), t` is ${kana.romaji}. `, right && mistakes ? t('One stroke needed a second try.') : ''] });
+        settle({ right, ids: [kana.id], say: kana.sign, open: kana.id, answers: [{ id: kana.id, skill: 'draw', right }], text: [...woven(t('{0} is {1}.'), h('span', { lang: 'ja', class: 'kn-word' }, kana.sign), kana.romaji), ' ', right && mistakes ? t('One stroke needed a second try.') : ''] });
       } });
       const outline = button({ label: t('Outline'), icon: 'eye', pressed: desk.state.prefs.outline, onClick: () => {
         const on = !desk.state.prefs.outline;
@@ -194,7 +194,7 @@ export function createDrill(desk, page) {
   const askWord = word => {
     /** @param {boolean} right */
     const done = right => settle({ right, ids: [word.kana], say: word.kana, answers: right ? word.parts.slice(0, 50).map(id => ({ id, skill: 'read', right: true })) : [],
-      text: [h('span', { lang: 'ja', class: 'kn-word' }, word.kana), t` is ${word.romaji}: `, h('strong', {}, word.meaning)] });
+      text: woven(t('{0} is {1}: {2}'), h('span', { lang: 'ja', class: 'kn-word' }, word.kana), word.romaji, h('strong', {}, word.meaning)) });
     const ask = h('div', { class: 'kn-ask' }, h('p', { class: 'kn-face long', lang: 'ja' }, word.kana), h('p', { class: 'soft' }, t('Read this word.')));
     if (desk.state.prefs.typing) { put(ask, typed(t('Type it in Latin letters'), text => done(plain(text) === word.romaji))); return; }
     const wrong = mixed(desk.content.words.filter(item => item.romaji !== word.romaji))

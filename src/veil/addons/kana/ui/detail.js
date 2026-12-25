@@ -59,7 +59,7 @@ export function detailOf(desk, kana, open) {
         h('div', { class: 'row' }, h('p', { class: 'kn-romaji' }, kana.romaji), sayButton(host, kana.sign, t`Say ${kana.romaji}`), h('span', { class: 'soft small' }, SCRIPTS[kana.script])),
         h('p', {}, t`Sounds ${kana.sound}.`),
         h('p', { class: 'kn-aid' }, host.icon('lightbulb'), h('span', {}, kana.aid)),
-        pairs.map(pair => h('div', { class: 'stack stack-tight' }, h('p', { class: 'small' }, h('strong', {}, t('Easy to mix up. ')), pair.text), h('div', { class: 'row' }, pair.ids.filter(id => id !== kana.id).map(other)))),
+        pairs.map(pair => h('div', { class: 'stack stack-tight' }, h('p', { class: 'small' }, h('strong', {}, t('Easy to mix up.')), ' ', pair.text), h('div', { class: 'row' }, pair.ids.filter(id => id !== kana.id).map(other)))),
         twin && h('div', { class: 'row' }, h('span', { class: 'small soft' }, t`In ${SCRIPTS[twin.script].toLowerCase()}:`), other(twin.id)),
         words.length ? h('ul', { class: 'kn-examples' }, words.map(word => h('li', {}, h('span', { lang: 'ja', class: 'kn-word' }, word.kana), h('span', { class: 'soft' }, `${word.romaji} · ${word.meaning}`)))) : null,
         h('p', { class: 'small soft' }, `${LEVELS[desk.level(kana.id)]}. ${practised(desk.state.progress[kana.id])}`))),

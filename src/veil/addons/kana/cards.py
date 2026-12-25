@@ -8,6 +8,7 @@ from collections.abc import Sequence
 
 from veil.addons.kana.content import KANA, SCRIPTS, Kana, words
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.learning import StudyCard
 
 ROOT = "Kana"
@@ -18,11 +19,11 @@ EXAMPLES = 2
 def _examples(kana: Kana) -> list[str]:
     """Return the words with this character that need the fewest others."""
     found = sorted((word for word in words() if kana.id in word.parts), key=lambda word: len(word.parts))
-    return [f"{word.kana} ({word.romaji}): {word.meaning}" for word in found[:EXAMPLES]]
+    return [f"{word.kana} ({word.romaji}): {t(word.meaning)}" for word in found[:EXAMPLES]]
 
 
 def _back(kana: Kana, first: str) -> str:
-    parts = [f"**{first}**", f"Sounds {kana.sound}.", kana.aid]
+    parts = [f"**{first}**", t("Sounds {sound}.", sound=kana.sound), t(kana.aid)]
     if examples := _examples(kana):
         parts.append("\n".join(f"- {text}" for text in examples))
     return "\n\n".join(parts)
@@ -37,7 +38,7 @@ def cards_for(
         kana = KANA.get(kana_id)
         if kana is None:
             raise Problem("One of these characters does not exist.")
-        script = SCRIPTS[kana.script]
+        script = str(SCRIPTS[kana.script])
         deck = decks.setdefault(WEAKEST if weak else f"{ROOT}::{script}", [])
         tags = ("kana", script.lower())
         picture = pictures.get(kana.id, b"")
@@ -47,7 +48,8 @@ def cards_for(
             same = [
                 other for other in KANA.values() if (other.script, other.romaji) == (kana.script, kana.romaji)
             ]
-            hint = f" (the one that is typed “{kana.id[2:]}”)" if len(same) > 1 else ""
-            front = f"Write **{kana.romaji}** in {script.lower()}{hint}"
+            front = t("Write **{sound}** in {script}", sound=kana.romaji, script=t(script).lower())
+            if len(same) > 1:
+                front = f"{front} ({t('the one that is typed “{name}”', name=kana.id[2:])})"
             deck.append(StudyCard(f"{kana.id}.write", front, _back(kana, kana.sign), tags, picture))
     return decks

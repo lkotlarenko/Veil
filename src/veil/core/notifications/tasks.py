@@ -6,12 +6,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from veil.core.i18n import N, t
 from veil.core.jobs import FAILED, Job
 from veil.core.notifications.center import Sender
 from veil.core.notifications.notes import Note, Topic
 
 LONG = 60.0  # Seconds. Shorter jobs end while somebody still looks.
-TOPIC = Topic("tasks", "Long tasks", "When something that took longer than a minute is finished or did not work, such as an export.", usual=False)  # fmt: skip
+TOPIC = Topic("tasks", N("Long tasks"), N("When something that took longer than a minute is finished or did not work, such as an export."), usual=False)  # fmt: skip
 
 
 class TaskNews:
@@ -27,6 +28,6 @@ class TaskNews:
         failed = job.state == FAILED
         name, path = self._place_of(job.addon)
         self._sender.notify(
-            Note(TOPIC.id, "A task did not work" if failed else "A task is finished", name, f"{job.title}. {job.error}" if failed else job.title,
+            Note(TOPIC.id, t("A task did not work") if failed else t("A task is finished"), name, f"{job.title}. {job.error}" if failed else job.title,
                  path, f"job:{job.id}", told=failed or bool(job.file))
         )  # fmt: skip

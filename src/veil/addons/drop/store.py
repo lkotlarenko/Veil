@@ -28,6 +28,7 @@ from veil.addons.drop.cloud import FETCHING, NOTHING, STORED, Cloud
 from veil.addons.drop.names import clean_name
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.inputs import OfferedFile
 from veil.core.jobs import DISK_RESERVE
 from veil.core.media_types import kind_of
@@ -200,7 +201,8 @@ class DropStore:
                 rows = self._rows()
                 if len(rows) >= MAX_FILES:
                     raise Problem(
-                        f"Drop holds up to {MAX_FILES} files. Delete some of them first.", status=507
+                        t("Drop holds up to {most} files. Delete some of them first.", most=MAX_FILES),
+                        status=507,
                     )
                 if self._stored(place) + size > self._capacity(place):
                     raise Problem(

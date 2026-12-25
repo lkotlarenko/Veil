@@ -29,6 +29,7 @@ from veil.addons.folio.visits import Visitor
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import has_room
+from veil.core.i18n import N, t
 from veil.core.jobs import Job
 from veil.core.media.cache import PictureCache
 from veil.security.files import private_folder
@@ -38,9 +39,9 @@ MAX_KEYS = 1000
 MAX_ICONS = 32 * 1024**2
 MAX_KEPT = 512 * 1024
 FRESH = 10 * 60.0  # How long settings and filters count that an extension makes itself.
-OFF = "Extensions are switched off. Switch them on under Discover."
-GONE = "This extension is not installed any more."
-WEB_LOGIN = "This site only has a login through its own web page. Folio cannot do that."
+OFF = N("Extensions are switched off. Switch them on under Discover.")
+GONE = N("This extension is not installed any more.")
+WEB_LOGIN = N("This site only has a login through its own web page. Folio cannot do that.")
 
 
 @dataclass
@@ -165,7 +166,7 @@ class Extensions:
         for done, (first, extension) in enumerate(wanted, start=1):
             job.check()
             path = job.folder / f"{done}.aix"
-            name = extension or "The file"
+            name = extension or t("The file")
             try:
                 if extension:
                     offer = self.repositories.offer(first, extension)
@@ -199,9 +200,9 @@ class Extensions:
             raise Problem(packages.DAMAGED)  # A repository must not change another extension.
         old = self.find(package.id)
         if old and old["version"] > package.version:
-            raise Problem(f"A newer version of {package.name} is already installed.")
+            raise Problem(t("A newer version of {name} is already installed.", name=package.name))
         if old is None and len(self.all()) >= MAX_EXTENSIONS:
-            raise Problem(f"Folio can hold up to {MAX_EXTENSIONS} extensions.")
+            raise Problem(t("Folio can hold up to {most} extensions.", most=MAX_EXTENSIONS))
         if not has_room(self._context.storage, len(package.wasm)):
             raise Problem("There is not enough free disk space.")
         state = self._state(package.id)
@@ -401,11 +402,11 @@ class Extensions:
         if about["choose"] == "single" or (len(languages) > 1 and about["choose"]):
             kind = "select" if about["choose"] == "single" else "multi-select"
             key = "language" if kind == "select" else "languages"
-            first.append({**plain, "type": kind, "key": key, "title": "Language", "options": languages, "language": True,
+            first.append({**plain, "type": kind, "key": key, "title": t("Language"), "options": languages, "language": True,
                           "default": about["languages"][0] if kind == "select" else about["languages"]})  # fmt: skip
         if len(about["urls"]) > 1:
             options = [{"id": url, "name": url.partition("://")[2].strip("/")} for url in about["urls"]]
-            first.append({**plain, "type": "select", "key": "url", "title": "Address of the site", "options": options, "default": about["urls"][0]})  # fmt: skip
+            first.append({**plain, "type": "select", "key": "url", "title": t("Address of the site"), "options": options, "default": about["urls"][0]})  # fmt: skip
         more = (
             self._made(extension, "settings", packages.clean_settings)
             if "get_settings" in about["can"]

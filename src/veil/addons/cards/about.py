@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from veil.core.calendar_feeds import Feed
 from veil.core.database import Migration
 from veil.core.described import Described, Later, OwnFiles
+from veil.core.i18n import N
 from veil.core.notifications.notes import Topic
 
 if TYPE_CHECKING:
@@ -26,16 +27,16 @@ def _tables() -> Sequence[Migration]:
 
 class AboutCards(Described):
     migrations = Later(2, _tables)
-    own_files = (OwnFiles("media", "Pictures and sounds of cards"),)
+    own_files = (OwnFiles("media", N("Pictures and sounds of cards")),)
     notifies = (
         Topic(
             DAILY,
-            "Daily reminder",
-            "Once a day, if cards are waiting to be learned.",
+            N("Daily reminder"),
+            N("Once a day, if cards are waiting to be learned."),
             settings=("remind_at",),
         ),
     )
-    calendar_feeds = (Feed("due", "Cards that are due", "How many cards come back on each day."),)
+    calendar_feeds = (Feed("due", N("Cards that are due"), N("How many cards come back on each day.")),)
     tells_figures = True
     can_search = True
 

@@ -21,6 +21,7 @@ from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.events import EventBus
 from veil.core.governor import Governor
+from veil.core.i18n import ENGLISH, N, speaking, t
 from veil.security.files import private_folder
 
 log = logging.getLogger("veil")
@@ -49,7 +50,7 @@ SPACE_CHECK_INTERVAL = 32 * 1024**2
 EVENT_INTERVAL = 0.25
 STOP_TIMEOUT = 8.0
 PATIENCE = 12 * 3600.0  # For so long, work in the background waits for a computer with time.
-_CANCELLED, _TIMEOUT = "Cancelled.", "This took too long and was stopped."
+_CANCELLED, _TIMEOUT = N("Cancelled."), N("This took too long and was stopped.")
 _CLOSING = "Veil was closed before this was finished. Please start it again."
 
 
@@ -119,9 +120,9 @@ class Job:
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             return {
-                "id": self.id, "addon": self.addon, "kind": self.kind, "title": self.title,
-                "state": self.state, "done": self.done, "total": self.total, "part": round(self.part, 3), "current": self.current,
-                "result": self.result, "file": self.file, "size": self.size, "error": self.error,
+                "id": self.id, "addon": self.addon, "kind": self.kind, "title": t(self.title),
+                "state": self.state, "done": self.done, "total": self.total, "part": round(self.part, 3), "current": t(self.current),
+                "result": self.result, "file": self.file, "size": self.size, "error": t(self.error),
                 "created": int(self.created), "expires": int(self.expires) if self.expires else None,
                 "patient": self.state == QUEUED and self.engine.is_patient(self),
                 "slower": self.state == RUNNING and self.engine.governor.busy,
@@ -158,10 +159,13 @@ class Job:
             after = self.size
         if after > self.handler.max_bytes:
             raise Stopped(
-                f"The result is larger than {self.handler.max_bytes // 1024**3} GB. Choose fewer items."
+                t(
+                    "The result is larger than {most} GB. Choose fewer items.",
+                    most=self.handler.max_bytes // 1024**3,
+                )
             )
         if before // SPACE_CHECK_INTERVAL != after // SPACE_CHECK_INTERVAL and not self.engine.has_space(0):
-            raise Stopped("There is not enough free disk space.")
+            raise Stopped(t("There is not enough free disk space."))
 
     def forget_bytes(self, count: int) -> None:
         """Take back bytes of a failed attempt that were deleted."""
@@ -284,6 +288,8 @@ class JobEngine:
         self._closed = False
         # Loads an addon that has unfinished work, so that it can register how that is done.
         self.wake: Callable[[str], None] = lambda addon: None
+        # The language of the person whose jobs these are.
+        self.voice: Callable[[], str] = lambda: ENGLISH
         # Whoever wants to know that a job has run to its end, and for how many seconds. Not for cancelled ones.
         self.on_end: list[Callable[[Job, float], None]] = []
 
@@ -488,7 +494,7 @@ class JobEngine:
                 return
             for job in self._jobs("state = ? ORDER BY created", QUEUED):
                 if (job.addon, job.kind) not in self._handlers:
-                    self._finish(job, FAILED, "This feature is no longer part of Veil.")
+                    self._finish(job, FAILED, t("This feature is no longer part of Veil."))
                     continue
                 if job.background and not self.governor.is_calm() and self._clock() - job.created < PATIENCE:
                     self.governor.when_calm(self, self.start_waiting, self._tell_patient)
@@ -515,6 +521,10 @@ class JobEngine:
             self.announce(job)
 
     def _run(self, job: Job) -> None:
+        with speaking(self.voice()):
+            self._run_in_language(job)
+
+    def _run_in_language(self, job: Job) -> None:
         state, error = SUCCEEDED, ""
         began = time.monotonic()
         timer = threading.Timer(job.handler.timeout, job.stop, (_TIMEOUT,))
@@ -541,10 +551,10 @@ class JobEngine:
             if job.stopping:  # Stopping often causes other errors, such as a closed connection.
                 state, error = CANCELLED if job._stop == _CANCELLED else FAILED, job._stop
             elif isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
-                state, error = FAILED, "There is not enough free disk space."
+                state, error = FAILED, t("There is not enough free disk space.")
             else:
                 log.exception("A job failed")
-                state, error = FAILED, "Something went wrong. Please try again."
+                state, error = FAILED, t("Something went wrong. Please try again.")
         finally:
             timer.cancel()
         try:

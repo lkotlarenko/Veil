@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from veil.core.errors import Problem
+from veil.core.i18n import N
 from veil.security.unpack import BadArchive, unpack_zip
 
 MAX_PACKAGE = 40 * 1024**2
@@ -37,9 +38,9 @@ APP = (0, 9)  # The version of Aidoku whose interface Folio has.
 RATINGS = (0, 1, 2)  # Safe, partly for adults, only for adults.
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
 _LANGUAGE = re.compile(r"[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,3}")
-DAMAGED = "This file is damaged or no extension."
-NEWER = "This extension needs a newer version of its interface than Folio has."
-OLDER = "This extension was made for an old version of Aidoku. Look for a newer one."
+DAMAGED = N("This file is damaged or no extension.")
+NEWER = N("This extension needs a newer version of its interface than Folio has.")
+OLDER = N("This extension was made for an old version of Aidoku. Look for a newer one.")
 
 
 @dataclass(frozen=True)

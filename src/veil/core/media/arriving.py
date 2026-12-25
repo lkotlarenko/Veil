@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.jobs import DISK_RESERVE
 from veil.security.files import private_folder
 from veil.security.paths import new_file_flags
@@ -40,7 +41,7 @@ class Arrivals:
 
     def take_place(self) -> None:
         if not self._free.acquire(blocking=False):
-            raise Problem(f"Veil is busy with other {self.what}s. Please try again.", status=503)
+            raise Problem(t("Veil is busy with other {what}s. Please try again.", what=self.what), status=503)
 
     def leave_place(self) -> None:
         self._free.release()
@@ -56,7 +57,10 @@ class Arrival:
     def __init__(self, arrivals: Arrivals, length: int, done: Callable[[Path], dict[str, Any]]) -> None:
         most = arrivals.most or MAX_PHOTO
         if not 0 < length <= most:
-            raise Problem(f"This {arrivals.what} is larger than {most // 1000**2} MB.", status=413)
+            raise Problem(
+                t("This {what} is larger than {most} MB.", what=arrivals.what, most=most // 1000**2),
+                status=413,
+            )
         arrivals.take_place()
         self._arrivals, self._done, self._left = arrivals, done, length
         self._path = arrivals.folder / secrets.token_hex(16)
@@ -76,7 +80,9 @@ class Arrival:
     def finish(self) -> dict[str, Any]:
         self._file.close()
         if self._left:
-            raise Problem(f"The {self._arrivals.what} did not arrive completely. Please try again.")
+            raise Problem(
+                t("The {what} did not arrive completely. Please try again.", what=self._arrivals.what)
+            )
         return self._done(self._path)
 
     def close(self) -> None:

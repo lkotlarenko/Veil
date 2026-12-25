@@ -26,6 +26,7 @@ from veil.addons.fetch.store import DONE, FAILED, RIGHT, WRONG, Goal, Item, Stor
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import MAX_NUMBER, has_room, move_new
+from veil.core.i18n import in_this_language, many, number_text, t
 from veil.core.jobs import UNFINISHED, Job
 from veil.core.notifications.notes import Note
 from veil.core.shared import SharedFolder
@@ -148,7 +149,7 @@ class Runner:
         except OSError:
             found = None
         if found is None:
-            raise Problem(f"Veil cannot write into “{root.name}”. Choose another folder.")
+            raise Problem(t("Veil cannot write into “{name}”. Choose another folder.", name=root.name))
         return found
 
     def leftovers(self, item: Item) -> None:
@@ -194,13 +195,21 @@ class Runner:
         if not done and not failed:
             return
         parts = [
-            f"{len(names):,} {'download' if len(names) == 1 else 'downloads'} {word}"
-            for names, word in ((done, "finished"), (failed, "did not work")) if names
-        ]  # fmt: skip
+            *([many(len(done), "{n} download finished.", "{n} downloads finished.")] if done else []),
+            *(
+                [many(len(failed), "{n} download did not work.", "{n} downloads did not work.")]
+                if failed
+                else []
+            ),
+        ]
         names = failed or done
-        private = names[0] if len(names) == 1 else f"{names[0]} and {len(names) - 1:,} more"
-        title = "Downloads finished" if not failed else "Some downloads did not work" if done else "Downloads did not work"  # fmt: skip
-        self._context.notify(Note(TOPIC.id, title, f"{', '.join(parts)}.", private=private, key=TOPIC.id))
+        private = (
+            names[0]
+            if len(names) == 1
+            else t("{name} and {more} more", name=names[0], more=number_text(len(names) - 1))
+        )
+        title = t("Downloads finished") if not failed else t("Some downloads did not work") if done else t("Downloads did not work")  # fmt: skip
+        self._context.notify(Note(TOPIC.id, title, " ".join(parts), private=private, key=TOPIC.id))
 
     def _poke(self) -> None:
         with self._changed:
@@ -227,7 +236,7 @@ class Runner:
             item = waiting.pop(0)
             active = Active(item, Limiter(item.speed * 1000), seen=item.loaded)
             active.thread = threading.Thread(
-                target=self._work, args=(active,), daemon=True, name="fetch-file"
+                target=in_this_language(self._work), args=(active,), daemon=True, name="fetch-file"
             )
             self._active[item.id] = active
             active.thread.start()
@@ -251,7 +260,7 @@ class Runner:
         job.progress(
             finished,
             finished + count + waiting,
-            name if count == 1 else f"{count} files",
+            name if count == 1 else many(count, "{n} file", "{n} files"),
             parts / max(1, count),
         )
         self._context.tell_pages()
@@ -328,10 +337,10 @@ class Runner:
             try:
                 name = self._context.inputs.keep(goal.keeper, item.name, path)
                 path.unlink()
-                self._store.done(item.id, "", f"Saved as “{name}”.")
+                self._store.done(item.id, "", t("Saved as “{name}”.", name=name))
                 return
             except Problem as exc:
-                self._own(item, path, f"{exc} The file is here instead.")
+                self._own(item, path, t("{exc} The file is here instead.", exc=exc))
                 return
         if not goal.root:
             self._own(item, path, "")
@@ -354,7 +363,7 @@ class Runner:
         shutil.rmtree(work, ignore_errors=True)
         try:
             unpack(folder / name, work, check=active.check, tell=lambda part: None)
-            final = name[: -len(archive_ending(name))].strip(" .") or "Archive"
+            final = name[: -len(archive_ending(name))].strip(" .") or t("Archive")
             for number in range(1, MAX_NUMBER + 1):
                 target = folder / (final if number == 1 else f"{final} ({number})")
                 if not os.path.lexists(target):

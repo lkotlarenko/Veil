@@ -17,6 +17,7 @@ from veil.addons.gallery.places import MOVING, Places, below, is_below
 from veil.addons.gallery.tables import WEB
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import number_text, t
 from veil.core.media_types import SUBTITLES, local_type
 from veil.core.naming import natural
 from veil.security.paths import resolve_inside
@@ -160,7 +161,12 @@ class MediaIndex:
                     continue
                 visited.add(directory)
                 if seen + len(entries) > MAX_FILES:
-                    raise Problem(f"The Gallery can show up to {MAX_FILES:,} files. Choose smaller folders.")
+                    raise Problem(
+                        t(
+                            "The Gallery can show up to {most} files. Choose smaller folders.",
+                            most=number_text(MAX_FILES),
+                        )
+                    )
                 changed += self._update(folder_id, root, directory, entries)
                 if entries:
                     with_files.append(directory)
@@ -434,7 +440,7 @@ def _public(row: Any, pictured: tuple[str, ...]) -> dict[str, Any]:
     web = row["folder"] == WEB
     pictured = pictured[:1] if web else pictured
     root = Path(row["path"] or "")
-    place = ("On the web", row["directory"]) if web else (root.name or str(root), row["directory"])
+    place = (t("On the web"), row["directory"]) if web else (root.name or str(root), row["directory"])
     # Only Safari can show HEIC itself.
     way = "link" if web else "view" if row["mime"] == "image/heic" else "media"
     # The page asks for motion that is None, see motion.py.

@@ -12,6 +12,7 @@ from typing import Any
 from veil.addons.notes.texts import tidy
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import number_text, t
 
 MAX_CLIPS = 100
 MAX_CLIP = 100_000  # Characters.
@@ -61,7 +62,10 @@ class ClipStore:
         """Share a text. A text that is there already comes to the front instead of appearing twice."""
         if len(text) > MAX_CLIP:
             raise Problem(
-                f"A shared text can have up to {MAX_CLIP:,} characters. Keep it as a note, or use Drop.",
+                t(
+                    "A shared text can have up to {most} characters. Keep it as a note, or use Drop.",
+                    most=number_text(MAX_CLIP),
+                ),
                 status=413,
             )
         text = tidy(text, MAX_CLIP).strip("\n")
@@ -90,7 +94,11 @@ class ClipStore:
                     )
                 ):
                     raise Problem(
-                        f"All {MAX_CLIPS} places are pinned. Delete or unpin some of them first.", status=507
+                        t(
+                            "All {most} places are pinned. Delete or unpin some of them first.",
+                            most=MAX_CLIPS,
+                        ),
+                        status=507,
                     )
                 self._database.write(
                     "INSERT INTO notes_clips (text, image, sound, pinned, created, expires) VALUES (?, ?, ?, 0, ?, ?)",

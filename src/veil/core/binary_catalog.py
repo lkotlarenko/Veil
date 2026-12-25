@@ -14,6 +14,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from veil.core.i18n import N
+
 ANY = "any"
 
 
@@ -107,7 +109,7 @@ _WINDOWS = ("ffmpeg.exe", "ffprobe.exe", *_LIBRARIES)
 FFMPEG = Package(
     id="ffmpeg",
     name="FFmpeg",
-    purpose="Reads and writes videos and sound.",
+    purpose=N("Reads and writes videos and sound."),
     version="9.1",
     licence="GPL-3.0-or-later",
     homepage="https://ffmpeg.org",
@@ -151,7 +153,7 @@ FFMPEG = Package(
 DENO = Package(
     id="deno",
     name="Deno",
-    purpose="Runs the small scripts that some video pages need, and extensions of Folio, without access to your files.",
+    purpose=N("Runs the small scripts that some video pages need, and extensions of Folio, without access to your files."),
     version="2.9.10",
     licence="MIT",
     homepage="https://deno.com",
@@ -192,7 +194,7 @@ _PYPI = "https://files.pythonhosted.org/packages/"
 YT_DLP = Package(
     id="yt-dlp",
     name="yt-dlp",
-    purpose="Finds the videos on a page.",
+    purpose=N("Finds the videos on a page."),
     version="2026.12.12",
     licence="Unlicense",
     homepage="https://github.com/yt-dlp/yt-dlp",
@@ -264,7 +266,7 @@ def _tesserocr(place: str, tag: str, size: int, sha256: str, folder: str, librar
 TESSERACT = Package(
     id="tesseract",
     name="Tesseract",
-    purpose="Reads the text in pictures and scans, on this computer.",
+    purpose=N("Reads the text in pictures and scans, on this computer."),
     version="5.5.4",
     licence="Apache-2.0",
     homepage="https://github.com/tesseract-ocr/tesseract",
@@ -318,7 +320,7 @@ def _language(name: str, suits: str, *files: tuple[str, int, str]) -> Package:
     return Package(
         id=f"tesseract-{files[0][0].replace('_', '-')}",
         name=name,
-        purpose=f"Lets Tesseract read {name}.",
+        purpose=N("Lets Tesseract read {name}.", name=name),
         version="2024.8",
         licence="Apache-2.0",
         homepage="https://github.com/tesseract-ocr/tessdata_fast",
@@ -336,31 +338,31 @@ def _language(name: str, suits: str, *files: tuple[str, int, str]) -> Package:
 
 # The names of the files are what Tesseract calls the languages.
 LANGUAGES = (
-    _language("English", "en", ("eng", 4113088, "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2")),
-    _language("Portuguese", "pt", ("por", 1982756, "c4932b937207a9514b7514d518b931a99938c02a28a5a5a553f8599ed58b7deb")),
-    _language("Spanish", "es", ("spa", 2294433, "6f2e04d02774a18f01bed44b1111f2cd7f3ba7ac9dc4373cd3f898a40ea6b464")),
-    _language("French", "fr", ("fra", 1130365, "ced037562e8c80c13122dece28dd477d399af80911a28791a66a63ac1e3445ca")),
-    _language("German", "de", ("deu", 1525436, "19d219bbb6672c869d20a9636c6816a81eb9a71796cb93ebe0cb1530e2cdb22d")),
-    _language("Italian", "it", ("ita", 2701314, "b8f89e1e785118dac4d51ae042c029a64edb5c3ee42ef73027a6d412748d8827")),
-    _language("Dutch", "nl", ("nld", 6050296, "ced0e5e046a84c908a6aa7accbef9a232c4a5d9a8276691b81c6ee64d02963f6")),
-    _language("Danish", "da", ("dan", 2580059, "acb1fd074487a31d1294fcdfd7d7c673467ffd8aeacb2ccd61ebcbf04eb4e2fa")),
-    _language("Norwegian", "no nb nn", ("nor", 3610079, "0451eb4f8049ae78196806bf878a389a2f40f1386fe038568cf4441226ba6ef2")),
-    _language("Swedish", "sv", ("swe", 4167034, "f7304988d41f833efebcc2d529df54b1903ecebbc3da1faabd19a0fddd4fe586")),
-    _language("Finnish", "fi", ("fin", 7865732, "61a04cd62b507c3d9ae0e1cda399e6715ebf49dea9df47897c8acdcd3bd3e13c")),
-    _language("Polish", "pl", ("pol", 4765518, "c4476cdbc0e33d898d32345122b7be1cbf85ace15f920f06c7714756e1ef79b2")),
-    _language("Czech", "cs", ("ces", 3795684, "934bcaf97ef3348413263331131c9fa7f55f30db333c711929c124fb635f7e1b")),
-    _language("Greek", "el", ("ell", 1419514, "4fba8a0b461038d51f1c20d043d4f2ac38c4e778f1b90830847f7bd8fa3ba726")),
-    _language("Turkish", "tr", ("tur", 4550554, "7393381111e1152420fc4092cb44eef4237580d21b92bf30d7d221aad192c6b7")),
-    _language("Ukrainian", "uk", ("ukr", 3825102, "d59e53e2bded32f4445f124b4b00240fcac7e8044c003ab822ccb94f0b3db59b")),
-    _language("Russian", "ru", ("rus", 3861738, "e16e5e036cce1d9ec2b00063cf8b54472625b9e14d893a169e2b0dedeb4df225")),
-    _language("Japanese", "ja",
+    _language(N("English"), "en", ("eng", 4113088, "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2")),
+    _language(N("Portuguese"), "pt", ("por", 1982756, "c4932b937207a9514b7514d518b931a99938c02a28a5a5a553f8599ed58b7deb")),
+    _language(N("Spanish"), "es", ("spa", 2294433, "6f2e04d02774a18f01bed44b1111f2cd7f3ba7ac9dc4373cd3f898a40ea6b464")),
+    _language(N("French"), "fr", ("fra", 1130365, "ced037562e8c80c13122dece28dd477d399af80911a28791a66a63ac1e3445ca")),
+    _language(N("German"), "de", ("deu", 1525436, "19d219bbb6672c869d20a9636c6816a81eb9a71796cb93ebe0cb1530e2cdb22d")),
+    _language(N("Italian"), "it", ("ita", 2701314, "b8f89e1e785118dac4d51ae042c029a64edb5c3ee42ef73027a6d412748d8827")),
+    _language(N("Dutch"), "nl", ("nld", 6050296, "ced0e5e046a84c908a6aa7accbef9a232c4a5d9a8276691b81c6ee64d02963f6")),
+    _language(N("Danish"), "da", ("dan", 2580059, "acb1fd074487a31d1294fcdfd7d7c673467ffd8aeacb2ccd61ebcbf04eb4e2fa")),
+    _language(N("Norwegian"), "no nb nn", ("nor", 3610079, "0451eb4f8049ae78196806bf878a389a2f40f1386fe038568cf4441226ba6ef2")),
+    _language(N("Swedish"), "sv", ("swe", 4167034, "f7304988d41f833efebcc2d529df54b1903ecebbc3da1faabd19a0fddd4fe586")),
+    _language(N("Finnish"), "fi", ("fin", 7865732, "61a04cd62b507c3d9ae0e1cda399e6715ebf49dea9df47897c8acdcd3bd3e13c")),
+    _language(N("Polish"), "pl", ("pol", 4765518, "c4476cdbc0e33d898d32345122b7be1cbf85ace15f920f06c7714756e1ef79b2")),
+    _language(N("Czech"), "cs", ("ces", 3795684, "934bcaf97ef3348413263331131c9fa7f55f30db333c711929c124fb635f7e1b")),
+    _language(N("Greek"), "el", ("ell", 1419514, "4fba8a0b461038d51f1c20d043d4f2ac38c4e778f1b90830847f7bd8fa3ba726")),
+    _language(N("Turkish"), "tr", ("tur", 4550554, "7393381111e1152420fc4092cb44eef4237580d21b92bf30d7d221aad192c6b7")),
+    _language(N("Ukrainian"), "uk", ("ukr", 3825102, "d59e53e2bded32f4445f124b4b00240fcac7e8044c003ab822ccb94f0b3db59b")),
+    _language(N("Russian"), "ru", ("rus", 3861738, "e16e5e036cce1d9ec2b00063cf8b54472625b9e14d893a169e2b0dedeb4df225")),
+    _language(N("Japanese"), "ja",
               ("jpn", 2471260, "1f5de9236d2e85f5fdf4b3c500f2d4926f8d9449f28f5394472d9e8d83b91b4d"),
               ("jpn_vert", 3037480, "bf1e2640954691797e2dc14f38533e601b59ee37958698ae0f0b81dc6f09c71b")),
-    _language("Simplified Chinese", "zh-cn zh-sg zh-hans", ("chi_sim", 2469156, "a5fcb6f0db1e1d6d8522f39db4e848f05984669172e584e8d76b6b3141e1f730")),
-    _language("Traditional Chinese", "zh-tw zh-hk zh-mo zh-hant", ("chi_tra", 2366642, "529c5b5797d64b126065cd55f2bb4c7fd7b15790798091b1ff259941a829330b")),
-    _language("Korean", "ko", ("kor", 1677415, "6b85e11d9bbf07863b97b3523b1b112844c43e713df8b66418a081fd1060b3b2")),
-    _language("Arabic", "ar", ("ara", 1432056, "e3206d3dc87fd50c24a0fb9f01838615911d25168f4e64415244b67d2bb3e729")),
-    _language("Hindi", "hi", ("hin", 1122751, "4c73ffc59d497c186b19d1e90f5d721d678ea6b2e277b719bee4e2af12271825")),
+    _language(N("Simplified Chinese"), "zh-cn zh-sg zh-hans", ("chi_sim", 2469156, "a5fcb6f0db1e1d6d8522f39db4e848f05984669172e584e8d76b6b3141e1f730")),
+    _language(N("Traditional Chinese"), "zh-tw zh-hk zh-mo zh-hant", ("chi_tra", 2366642, "529c5b5797d64b126065cd55f2bb4c7fd7b15790798091b1ff259941a829330b")),
+    _language(N("Korean"), "ko", ("kor", 1677415, "6b85e11d9bbf07863b97b3523b1b112844c43e713df8b66418a081fd1060b3b2")),
+    _language(N("Arabic"), "ar", ("ara", 1432056, "e3206d3dc87fd50c24a0fb9f01838615911d25168f4e64415244b67d2bb3e729")),
+    _language(N("Hindi"), "hi", ("hin", 1122751, "4c73ffc59d497c186b19d1e90f5d721d678ea6b2e277b719bee4e2af12271825")),
 )  # fmt: skip
 
 _WHISPER = "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/"
@@ -403,7 +405,7 @@ _WHISPER_MAC = (
 WHISPER = Package(
     id="whisper",
     name="whisper.cpp",
-    purpose="Writes down what is said in recordings and videos, on this computer.",
+    purpose=N("Writes down what is said in recordings and videos, on this computer."),
     version="1.9.6",
     licence="MIT",
     homepage="https://github.com/ggml-org/whisper.cpp",
@@ -459,11 +461,11 @@ def _model(size_name: str, name: str, purpose: str, size: int, sha256: str, memo
 
 # From fast to exact. Every one of them knows all languages.
 MODELS = (
-    _model("tiny", "Fast", "Good for clear speech in English and for old computers.", 32152673,
+    _model("tiny", N("Fast"), N("Good for clear speech in English and for old computers."), 32152673,
            "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7", 500),
-    _model("base", "Balanced", "Better with names and other languages. Good for most recordings.", 59707625,
+    _model("base", N("Balanced"), N("Better with names and other languages. Good for most recordings."), 59707625,
            "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898", 700),
-    _model("small", "Exact", "Understands the most. Takes several times as long.", 190085487,
+    _model("small", N("Exact"), N("Understands the most. Takes several times as long."), 190085487,
            "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb", 1300),
 )  # fmt: skip
 

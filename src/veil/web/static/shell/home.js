@@ -7,7 +7,7 @@ import { attempt } from '../kit/attempt.js';
 import { emptyState } from '../kit/dialog.js';
 import { button, fill, h, icon } from '../kit/dom.js';
 import { isFinished, jobs, onNews } from '../kit/events.js';
-import { t } from '../kit/i18n.js';
+import { learn, t } from '../kit/i18n.js';
 import { createLive } from '../kit/live.js';
 import { prefs } from '../kit/prefs.js';
 import { inOrder } from './home-choices.js';
@@ -115,7 +115,7 @@ function glanceStrip(list) {
 export function homePage(shell, network, refresh) {
   const { list } = shell;
   const { demo } = list();
-  const open = () => attempt(async () => { await (await import('./connect.js')).openConnect(refresh); });
+  const open = () => attempt(async () => { await learn('shell'); await (await import('./connect.js')).openConnect(refresh); });
   const title = h('h1', { tabIndex: -1 });
   const subtitle = h('p', { class: 'soft home-subtitle' });
   const strip = glanceStrip(list);
@@ -124,6 +124,7 @@ export function homePage(shell, network, refresh) {
   /** @type {ReturnType<typeof import('./home-arrange.js').arranging> | null} */
   let open_ = null;
   const arrange = button({ label: t('Arrange'), icon: 'sliders-horizontal', onClick: () => attempt(async () => {
+    await learn('shell');
     const { arranging } = await import('./home-arrange.js');
     open_ = open_ ? null : arranging(shell, () => arrange.click());
     arrange.setAttribute('aria-expanded', String(!!open_));
@@ -136,7 +137,7 @@ export function homePage(shell, network, refresh) {
   connect.className = 'pill';
   // Offered once on a device that came over the network.
   const guide = h('div', { hidden: true });
-  if (!demo && location.protocol === 'https:' && !prefs.guideSeen) void import('./connect.js').then(({ certificateOffer }) => { guide.append(certificateOffer(() => { guide.hidden = true; })); guide.hidden = false; }, () => {});
+  if (!demo && location.protocol === 'https:' && !prefs.guideSeen) void learn('shell').then(() => import('./connect.js')).then(({ certificateOffer }) => { guide.append(certificateOffer(() => { guide.hidden = true; })); guide.hidden = false; }, () => {});
   const element = h('div', { class: 'home' },
     h('header', { class: 'home-head' }, h('div', { class: 'home-title' }, title, subtitle), searchBar(shell.search),
       h('div', { class: 'status' },
@@ -150,7 +151,7 @@ export function homePage(shell, network, refresh) {
   const draw = () => {
     const now = list();
     const [large, small] = greetingOf(now.home);
-    title.textContent = large || 'Home';
+    title.textContent = large || t('Home');
     title.classList.toggle('hidden-label', !large);
     subtitle.textContent = small;
     subtitle.hidden = !small;

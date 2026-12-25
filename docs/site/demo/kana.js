@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // How well each character is known, like addons/kana/progress.py.
 
+import { LANGUAGE } from '../kit/i18n.js';
 import { keep } from './store.js';
 
 const WEIGHT = 0.35;
@@ -51,7 +52,7 @@ function take({ id, skill, right, other }) {
 
 /** @type {import('./api.js').Tool} */
 export function kana(path, _, data) {
-  if (path === 'content') return (content ??= fetch('demo/kana.json').then(reply => reply.json()));
+  if (path === 'content') return (content ??= fetch(`demo/kana.${LANGUAGE}.json`).then(reply => reply.json()));
   const now = kept.read();
   if (path === 'prefs') Object.assign(now.prefs, data.prefs, data.prefs.rows ? { rows: [...new Set(data.prefs.rows)].sort() } : {});
   else if (path === 'answer') data.answers.forEach(take);

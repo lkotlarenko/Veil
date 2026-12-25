@@ -15,7 +15,7 @@ import { moveOldLists } from './old.js';
 const LAST_SOURCES = 'veil.booru.last-sources';
 const MANY_TAGS = 60;
 /** @type {[string, string][]} */
-const RATINGS = [[t('Everything'), t('Everything')], [t('Hide explicit posts'), t('Hide explicit')], [t('Only safe posts'), t('Only safe')]];
+const RATINGS = [['Everything', t('Everything')], ['Hide explicit posts', t('Hide explicit')], ['Only safe posts', t('Only safe')]];
 
 /** @param {string} url @param {string} [mime] @returns {'image' | 'video'} */
 function kindOf(url, mime = '') {
@@ -116,8 +116,8 @@ export default function start(host) {
   const describe = () => {
     const count = items().length;
     const { loading, error, exhausted, hidden, total } = feed.state;
-    note.textContent = !source || !count ? '' : view === 'saved' ? t`${count} saved` : exhausted ? t`${count.toLocaleString(LOCALE)} posts` : t`${count.toLocaleString(LOCALE)} posts loaded${total > count ? t` of about ${total.toLocaleString(LOCALE)}` : ''}`;
-    if (note.textContent && view === 'posts' && hidden) note.textContent += t` · ${hidden.toLocaleString(LOCALE)} hidden by your filters`;
+    note.textContent = !source || !count ? '' : view === 'saved' ? t`${count} saved` : exhausted ? t`${count.toLocaleString(LOCALE)} posts` : total > count ? t`${count.toLocaleString(LOCALE)} posts loaded of about ${total.toLocaleString(LOCALE)}` : t`${count.toLocaleString(LOCALE)} posts loaded`;
+    if (note.textContent && view === 'posts' && hidden) note.textContent += ` · ${t`${hidden.toLocaleString(LOCALE)} hidden by your filters`}`;
     if (!source) return;
     if (view === 'saved') fill(message, !count && host.emptyState({ icon: 'star', title: t('Nothing saved yet'), text: t('Open a post and choose the star to find it here, on all your devices.') }));
     else if (error) fill(message, host.emptyState({ icon: 'triangle-exclamation-point', title: count ? t('No more posts for now') : hidden ? t('Everything is hidden') : t('This did not work'), text: error, action: { label: t('Try again'), icon: 'refresh-cw', run: count || hidden ? feed.retry : find } }));

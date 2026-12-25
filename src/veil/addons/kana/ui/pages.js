@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The three pages around the questions: what to practise, all characters, and all words.
 
-import { many, t } from '../../kit/i18n.js';
+import { many, t, woven } from '../../kit/i18n.js';
 import { detailOf, openDetail, sayButton } from './detail.js';
 import { MODES } from './drill.js';
 import { characters, LEVELS, SCRIPTS } from './parts.js';
@@ -140,11 +140,12 @@ export function createChart(desk) {
     }), extras());
     if (active) /** @type {HTMLElement | null} */ (place.querySelector(`[data-id="${active}"]`))?.focus({ preventScroll: true });
   };
+  const ja = (/** @type {string} */ sign) => h('span', { lang: 'ja' }, sign);
   const extras = () => h('section', { class: 'card stack' }, h('h2', {}, t('Two signs without a sound of their own')),
-    h('p', {}, h('span', { lang: 'ja', class: 'kn-word' }, 'っ ッ '), t('The small tsu is a short stop. It doubles the letter that follows: '), h('span', { lang: 'ja' }, 'きって'), t(' kitte, stamp.')),
-    h('p', {}, h('span', { lang: 'ja', class: 'kn-word' }, 'ー '), t('In katakana, this line makes a vowel long: '), h('span', { lang: 'ja' }, 'ケーキ'), t(' keeki, cake.')),
-    h('p', {}, t('Hiragana adds a vowel instead: '), h('span', { lang: 'ja' }, 'おかあさん'), t(' okaasan, mother. A long o is mostly written with '), h('span', { lang: 'ja' }, 'う'), ': ', h('span', { lang: 'ja' }, 'がっこう'), t(' gakkou, school.')),
-    h('p', {}, t('As small words, '), h('span', { lang: 'ja' }, 'は'), t(' is read wa, '), h('span', { lang: 'ja' }, 'へ'), t(' is read e, and '), h('span', { lang: 'ja' }, 'を'), t(' is read o.')),
+    h('p', {}, h('span', { lang: 'ja', class: 'kn-word' }, 'っ ッ '), woven(t('The small tsu is a short stop. It doubles the letter that follows: {0} kitte, stamp.'), ja('きって'))),
+    h('p', {}, h('span', { lang: 'ja', class: 'kn-word' }, 'ー '), woven(t('In katakana, this line makes a vowel long: {0} keeki, cake.'), ja('ケーキ'))),
+    h('p', {}, woven(t('Hiragana adds a vowel instead: {0} okaasan, mother. A long o is mostly written with {1}: {2} gakkou, school.'), ja('おかあさん'), ja('う'), ja('がっこう'))),
+    h('p', {}, woven(t('As small words, {0} is read wa, {1} is read e, and {2} is read o.'), ja('は'), ja('へ'), ja('を'))),
     h('p', { class: 'small soft' }, t('The drawings of the strokes come from KanjiVG by Ulrich Apel, shared under CC BY-SA.')));
 
   fill(element, h('div', { class: 'row row-apart kn-options' },

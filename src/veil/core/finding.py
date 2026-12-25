@@ -14,6 +14,7 @@ from typing import Any, Protocol
 
 from veil.core.errors import Problem
 from veil.core.glances import MAX_TEXT, one_line, shorten
+from veil.core.i18n import t
 
 log = logging.getLogger("veil")
 
@@ -110,7 +111,7 @@ def find_everywhere(
 ) -> dict[str, Any]:
     """Ask every addon that is switched on. One that fails or takes too long never stops the others."""
     if len(text) > MAX_QUERY:
-        raise Problem(f"Use up to {MAX_QUERY} letters.")
+        raise Problem(t("Use up to {most} letters.", most=MAX_QUERY))
     query = Query.of(text)
     groups: list[dict[str, Any]] = []
     if not query.words:

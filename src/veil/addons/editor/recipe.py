@@ -17,6 +17,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from veil.core.errors import Problem
+from veil.core.i18n import t
 
 VERSION = 1
 # The lowest value of each slider. The highest is always 100, and 0 changes nothing.
@@ -109,10 +110,10 @@ def clean_text(value: object) -> str:
     if not isinstance(value, str):
         raise wrong_edits()
     if len(value) > MAX_TEXT * 4:
-        raise Problem(f"The text can have up to {MAX_TEXT} characters.")
+        raise Problem(t("The text can have up to {most} characters.", most=MAX_TEXT))
     text = " ".join("".join(" " if unicodedata.category(char)[0] in "CZ" else char for char in value).split())
     if len(text) > MAX_TEXT:
-        raise Problem(f"The text can have up to {MAX_TEXT} characters.")
+        raise Problem(t("The text can have up to {most} characters.", most=MAX_TEXT))
     return text
 
 
@@ -155,7 +156,7 @@ def _hide(value: object) -> list[dict[str, Any]]:
     if not isinstance(value, list):
         raise wrong_edits()
     if len(value) > MAX_HIDDEN:
-        raise Problem(f"You can hide up to {MAX_HIDDEN} places in a picture.")
+        raise Problem(t("You can hide up to {most} places in a picture.", most=MAX_HIDDEN))
     found = []
     for item in value:
         if not isinstance(item, dict) or set(item) != {"kind", "box"} or item["kind"] not in HIDES:

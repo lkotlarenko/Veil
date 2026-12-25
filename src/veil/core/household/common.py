@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 
 from veil.core.database import Database, Migration, fit
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.lifecycle import RETRY
 from veil.core.settings import Setting, Settings
 from veil.security.files import private_folder
@@ -115,7 +116,7 @@ class Commons:
         }
         self._tell = tell
         self._addons = {addon.id: addon.together for addon in addons if addon.together is not None}
-        switch = Setting(SWITCH, "switch", "For everybody", default=False)
+        switch = Setting(SWITCH, "switch", t("For everybody"), default=False)
         self._settings = {
             name: Settings(database, store, f"household/{name}", (switch, *together.settings))
             for name, together in self._addons.items()

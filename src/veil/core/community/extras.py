@@ -19,6 +19,7 @@ from veil.core.contract import AddonContext
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.glances import MAX_TEXT, MAX_VALUE, Glance, shorten
+from veil.core.i18n import N, t
 from veil.core.jobs import Job
 from veil.core.manifest import GUEST_KINDS, Manifest
 from veil.core.media.checked import check_inputs, check_options, check_time
@@ -35,7 +36,7 @@ MAX_PIECE = 8 * 1024**2
 MAX_LISTED = 1000
 SMALL = 32 * 1024**2  # What a page may move without a task.
 CHUNK = 1024 * 1024
-ONLY_TASKS = "This only works in a task of the backend."
+ONLY_TASKS = N("This only works in a task of the backend.")
 _PATH = re.compile(r"[A-Za-z0-9._~/-]{0,200}")
 
 Function = Callable[[Mapping[str, Any], Collection[str], Job | None], Any]
@@ -85,7 +86,7 @@ def whole(given: Mapping[str, Any], name: str, usual: int, least: int, most: int
     if value is None:
         return usual
     if type(value) is not int or not least <= value <= most:
-        raise Problem(f"“{name}” is a number from {least} to {most}.")
+        raise Problem(t("“{name}” is a number from {least} to {most}.", name=name, least=least, most=most))
     return value
 
 
@@ -123,7 +124,7 @@ class Extras:
     def _list(self, given: Mapping[str, Any], files: Collection[str], job: Job | None) -> Any:
         kinds = given.get("kinds") or []
         if not isinstance(kinds, list) or any(kind not in GUEST_KINDS for kind in kinds):
-            raise Problem(f"The kinds of files are: {', '.join(GUEST_KINDS)}.")
+            raise Problem(t("The kinds of files are: {join}.", join=", ".join(GUEST_KINDS)))
         return self._places.library.find(
             self._addon, str(given.get("search") or "")[:200], kinds, whole(given, "start", 0, 0, 10**6), whole(given, "limit", 60, 1, 200)
         )  # fmt: skip
@@ -194,7 +195,9 @@ class Extras:
                 withdraw = job.on_stop(response.abort)
                 try:
                     if response.status != 200:
-                        raise Problem(f"The server answered with {response.status}.", status=502)
+                        raise Problem(
+                            t("The server answered with {status}.", status=response.status), status=502
+                        )
                     length = response.headers.get("content-length") or ""
                     self._pour(response.read, writing, job, int(length) if length.isdecimal() and len(length) < 16 else 0)  # fmt: skip
                 finally:

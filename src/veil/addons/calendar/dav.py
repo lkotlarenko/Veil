@@ -16,6 +16,7 @@ from xml.sax.saxutils import escape
 
 from veil.addons.calendar.remote import BUSY, Answer, Remote, RemoteProblem, refused
 from veil.addons.calendar.schema import MAX_EVENTS, MAX_NAME
+from veil.core.i18n import number_text, t
 from veil.core.xml import BadXml, read_xml
 
 DAV, CAL = "{DAV:}", "{urn:ietf:params:xml:ns:caldav}"
@@ -147,7 +148,10 @@ class Dav:
                 found[address] = etag
             if len(found) > MAX_EVENTS:
                 raise RemoteProblem(
-                    f"This calendar has more than {MAX_EVENTS:,} events, which is too much for Veil."
+                    t(
+                        "This calendar has more than {most} events, which is too much for Veil.",
+                        most=number_text(MAX_EVENTS),
+                    )
                 )
         return found
 
@@ -169,7 +173,7 @@ class Dav:
         if answer.status in {409, 412} or (etag and answer.status == 404):
             return False, ""
         if 400 <= answer.status < 500 and answer.status not in {401, 423} | BUSY:
-            raise NotAccepted("The server did not accept this event.")
+            raise NotAccepted(t("The server did not accept this event."))
         if answer.status not in {200, 201, 204}:
             raise refused(answer.status)
         return True, answer.headers.get("ETag", "").strip()[:MAX_TAG]

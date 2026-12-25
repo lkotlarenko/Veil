@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The sections next to the text.
 
-import { LOCALE, many, t } from '../../kit/i18n.js';
+import { LOCALE, many, sentences, t } from '../../kit/i18n.js';
 import { MAX_PATTERN } from './find.js';
 import { GROUPS, OPTIONAL } from './hidden.js';
 
@@ -55,7 +55,7 @@ export function hiddenSection(host, { clean, reveal }) {
       fill(list, groups.map(({ id, name, count: many, codes }) => {
         const rest = codes.length - MAX_CODES;
         return host.switchField({ label: `${name} (${many.toLocaleString(LOCALE)})`, checked: !keep.has(id),
-          help: `${GROUPS[id][1]}: ${codes.slice(0, MAX_CODES).map(item => `${item.name} ${id === 'accent' ? '' : item.code} ×${item.count.toLocaleString(LOCALE)}`).join(', ')}${rest > 0 ? t` and ${rest.toLocaleString(LOCALE)} more` : ''}`,
+          help: `${GROUPS[id][1]}: ${codes.slice(0, MAX_CODES).map(item => `${item.name} ${id === 'accent' ? '' : item.code} ×${item.count.toLocaleString(LOCALE)}`).join(', ')}${rest > 0 ? ` ${t`and ${rest.toLocaleString(LOCALE)} more`}` : ''}`,
           onChange: on => { if (on) keep.delete(id); else keep.add(id); count(); } }).element;
       }));
     },
@@ -113,7 +113,7 @@ export function findSection(host, { look, replace, jump }) {
       if (mine !== request) return;
       go.disabled = !count;
       status.className = '';
-      fill(status, !find.input.value ? '' : count ? t`Found ${many(count, '{n} time', '{n} times')}.${count > shown.length ? t` The first ${shown.length} are listed.` : ''}` : t('Not found.'));
+      fill(status, !find.input.value ? '' : count ? sentences(many(count, 'Found once.', 'Found {n} times.'), count > shown.length && t`The first ${shown.length} are listed.`) : t('Not found.'));
       fill(list, shown.map(({ at, line, before, match, after }) => h('button', { type: 'button', class: 'folder', on: { click: () => jump(at, match.length) } },
         h('span', { class: 'soft small' }, line.toLocaleString(LOCALE)), h('span', { class: 'grow tx-hit' }, before, h('mark', {}, match), after))));
     } catch (error) {

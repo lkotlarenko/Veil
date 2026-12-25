@@ -9,6 +9,7 @@ from typing import Any
 
 from veil.addons.folio import packages
 from veil.core.errors import Problem
+from veil.core.i18n import t
 
 MAX_VALUE = 20_000
 
@@ -55,7 +56,7 @@ def checked(item: Mapping[str, Any], value: Any) -> list[Any] | None:
     """Return a value as extensions read it. Nothing means the standard one."""
     kind = item["type"]
     known = [option["id"] for option in item.get("options") or ()]
-    wrong = Problem(f"{item['title'] or 'This setting'}: choose one of the options.")
+    wrong = Problem(t("{title}: choose one of the options.", title=item["title"] or "This setting"))
     if value is None:
         return None
     if kind == "switch":
@@ -72,7 +73,14 @@ def checked(item: Mapping[str, Any], value: Any) -> list[Any] | None:
             or not isinstance(value, int | float)
             or not item["min"] <= value <= item["max"]
         ):
-            raise Problem(f"{item['title']}: enter a number from {item['min']:g} to {item['max']:g}.")
+            raise Problem(
+                t(
+                    "{title}: enter a number from {min} to {max}.",
+                    title=item["title"],
+                    min=format(item["min"], "g"),
+                    max=format(item["max"], "g"),
+                )
+            )
         return ["int", int(value)] if float(value).is_integer() else ["float", value]
     if kind in {"multi-select", "editable-list"}:
         if not isinstance(value, list) or len(value) > 500 or not all(isinstance(part, str) and len(part) <= packages.MAX_TEXT for part in value):  # fmt: skip

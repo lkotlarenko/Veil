@@ -16,6 +16,7 @@ from functools import partial
 from typing import Any, BinaryIO
 from urllib.parse import quote, urlsplit
 
+from veil.core.i18n import N, t
 from veil.core.markup import tokens
 from veil.core.services.base import (
     BUSY,
@@ -43,13 +44,15 @@ LARGE = 64 * 1024**2  # Larger files go in parts, so that a fault only costs one
 PART = 16 * 1024**2
 MOST_PARTS = 9000  # 10,000 are allowed.
 _BY_CODE = {
-    "InvalidAccessKeyId": "The service does not know this key. Check the access key.",
-    "SignatureDoesNotMatch": "The secret key does not fit. Copy it again, without spaces.",
-    "NoSuchBucket": "There is no bucket with this name. Check its name, or create it at the service first.",
+    "InvalidAccessKeyId": N("The service does not know this key. Check the access key."),
+    "SignatureDoesNotMatch": N("The secret key does not fit. Copy it again, without spaces."),
+    "NoSuchBucket": N(
+        "There is no bucket with this name. Check its name, or create it at the service first."
+    ),
     "AuthorizationHeaderMalformed": "The region does not fit this bucket. Check the region.",
-    "PermanentRedirect": "The bucket is somewhere else. Check the address and the region.",
-    "RequestTimeTooSkewed": "The clock of this computer is wrong. Correct it and try again.",
-    "QuotaExceeded": "There is no room left at the service.",
+    "PermanentRedirect": N("The bucket is somewhere else. Check the address and the region."),
+    "RequestTimeTooSkewed": N("The clock of this computer is wrong. Correct it and try again."),
+    "QuotaExceeded": N("There is no room left at the service."),
 }
 
 
@@ -78,35 +81,35 @@ def sign(method: str, host: str, path: str, query: Mapping[str, str], payload: s
 class S3Storage(StorageService):
     type = "s3"
     name = "S3 storage"
-    note = "Many clouds and programs for home servers offer it. You need a bucket and a key."
+    note = N("Many clouds and programs for home servers offer it. You need a bucket and a key.")
     config_schema = (
-        Field("url", "address", "Address", placeholder="https://s3.example.com"),
-        Field("bucket", "text", "Bucket", help="The bucket must exist already. Veil only uses its own folders in it."),
-        Field("region", "text", "Region", required=False, default="us-east-1", help="Many services ignore it."),
-        Field("key", "text", "Access key"),
-        Field("secret", "secret", "Secret key"),
+        Field("url", "address", N("Address"), placeholder=N("https://s3.example.com")),
+        Field("bucket", "text", N("Bucket"), help=N("The bucket must exist already. Veil only uses its own folders in it.")),
+        Field("region", "text", N("Region"), required=False, default="us-east-1", help=N("Many services ignore it.")),
+        Field("key", "text", N("Access key")),
+        Field("secret", "secret", N("Secret key")),
         FOLDER, HOME, PLAIN,
     )  # fmt: skip
     presets = (
         Preset(
-            "aws", "Amazon S3", "Create a bucket and a key that may only use this bucket.",
+            "aws", N("Amazon S3"), N("Create a bucket and a key that may only use this bucket."),
             {"url": "https://s3.eu-central-1.amazonaws.com", "region": "eu-central-1"},
-            helps={"url": "The address contains the region of your bucket.", "region": "The same region as in the address."},
+            helps={"url": N("The address contains the region of your bucket."), "region": N("The same region as in the address.")},
         ),
         Preset(
-            "r2", "Cloudflare R2", "In the dashboard, create a bucket and an API token for it.", {"region": "auto"},
-            helps={"url": "It looks like https://<account>.r2.cloudflarestorage.com."},
+            "r2", N("Cloudflare R2"), N("In the dashboard, create a bucket and an API token for it."), {"region": "auto"},
+            helps={"url": N("It looks like https://<account>.r2.cloudflarestorage.com.")},
         ),
         Preset(
-            "b2", "Backblaze B2", "Create a private bucket and an application key for it.",
-            helps={"url": "The “Endpoint” of your bucket, with https:// in front.", "region": "The part of the address after “s3.”, such as eu-central-003."},
+            "b2", N("Backblaze B2"), N("Create a private bucket and an application key for it."),
+            helps={"url": N("The “Endpoint” of your bucket, with https:// in front."), "region": N("The part of the address after “s3.”, such as eu-central-003.")},
             labels={"key": "keyID", "secret": "applicationKey"},
         ),
         Preset(
-            "minio", "MinIO or another server at home", "Your own server. Create a bucket and a key there.", {"home": True},
-            helps={"url": "For example https://nas.local:9000."},
+            "minio", N("MinIO or another server at home"), N("Your own server. Create a bucket and a key there."), {"home": True},
+            helps={"url": N("For example https://nas.local:9000.")},
         ),
-        Preset("s3", "Other S3 storage", note),
+        Preset("s3", N("Other S3 storage"), note),
     )  # fmt: skip
 
     @property
@@ -151,7 +154,7 @@ class S3Storage(StorageService):
             return ServiceProblem(_BY_CODE["PermanentRedirect"])
         if status in BUSY:
             return ServiceProblem("The service is busy or out of order. Veil tries again later.", later=True)
-        return ServiceProblem(f"The service answered with an error ({status}).")
+        return ServiceProblem(t("The service answered with an error ({status}).", status=status))
 
     def _ask(self, method: str, name: str = "", query: Mapping[str, str] = {}, *, body: bytes = b"") -> bytes:
         """Make a small request and return the whole answer."""

@@ -27,6 +27,7 @@ from starlette.types import Message, Receive, Scope, Send
 from veil.core.contract import FileReply, Receiver, RemoteReply, Reply, StreamReply
 from veil.core.described import Frame
 from veil.core.errors import Problem
+from veil.core.i18n import N, choose, language, languages, speaking, spoken
 from veil.security.redact import redact
 from veil.security.requests import is_loopback
 from veil.web.endpoints import core_endpoints
@@ -40,7 +41,7 @@ from veil.web.exchange import (
     remote_response,
     stream_response,
 )
-from veil.web.pages import NOTHING_ALLOWED, frame_response, page_response
+from veil.web.pages import NOTHING_ALLOWED, frame_response, page_response, words_response
 from veil.web.system import addon_endpoints
 
 if TYPE_CHECKING:
@@ -54,6 +55,7 @@ log = logging.getLogger("veil")
 T = TypeVar("T")
 
 _ADDONS = "/api/addons/"
+LANGUAGE_COOKIE = "veil_language"  # The page writes it. It says nothing about a person and opens nothing.
 MAX_THREADS = 24
 FILE = "application/octet-stream"
 COOKIE_AGE = 7 * 24 * 3600
@@ -71,7 +73,7 @@ PROTECTION = {
 
 
 def json_response(payload: dict[str, Any], status: int = 200) -> Response:
-    body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8", "replace")
+    body = json.dumps(spoken(payload), ensure_ascii=False, separators=(",", ":")).encode("utf-8", "replace")
     return Response(body, status, {"cache-control": "no-store"}, media_type="application/json; charset=utf-8")
 
 
@@ -140,6 +142,13 @@ class Guard:
         if scope["type"] != "http":
             return
         request = Request(scope, receive)
+        wanted = request.cookies.get(LANGUAGE_COOKIE, "")
+        with speaking(
+            wanted if wanted in languages() else choose(request.headers.get("accept-language", ""))
+        ):
+            await self._serve(request, scope, receive, send)
+
+    async def _serve(self, request: Request, scope: Scope, receive: Receive, send: Send) -> None:
         exchange = Exchange(
             door=self._app, method=scope["method"], path=scope["path"], address=str(scope["client"][0]),
             secure=scope["scheme"] == "https", headers=request.headers,
@@ -264,6 +273,8 @@ class Guard:
                 return await anyio.to_thread.run_sync(
                     frame_response, exchange.path, base, self._frames(), limiter=self._threads
                 )
+            if exchange.path.startswith("/words/"):
+                return words_response(exchange.path.removeprefix("/words/"), query)
             return page_response(exchange.path, query, self._pages())
         return await self._answer_api(request, exchange)
 
@@ -283,6 +294,7 @@ class Guard:
             else:
                 if table := self._tables.get(session.profile):
                     exchange.space = space
+                    space.hear(language())
                     return table
                 exchange.session_or_none = None
         return self._tables[household.owner.profile.id]  # Only its public addresses are open.
@@ -433,8 +445,8 @@ def _content_type(headers: Headers) -> str:
     return headers.get("content-type", "").split(";", 1)[0].strip().lower()
 
 
-_CLOSED = "Veil has just opened your data again. Please try once more."
-_UNEXPECTED = "Something went wrong in Veil. Please try again."
+_CLOSED = N("Veil has just opened your data again. Please try once more.")
+_UNEXPECTED = N("Something went wrong in Veil. Please try again.")
 
 
 def _foreign() -> Problem:

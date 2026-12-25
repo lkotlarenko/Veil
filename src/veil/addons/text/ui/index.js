@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The page of Text. The text stays in this page: all work happens in workers of the browser.
 
-import { LOCALE, many, t } from '../../kit/i18n.js';
+import { LOCALE, many, number, sentences, t } from '../../kit/i18n.js';
 import { CATALOG, USUAL } from './catalog.js';
 import { createChooser } from './chooser.js';
 import { MAX_TEXT } from './convert.js';
@@ -167,14 +167,14 @@ export default function start(host) {
       if (next.length > MAX_TEXT) throw new Error(TOO_MUCH);
       const part = to - from < text.length;
       set(next, part ? from : 0, part ? from + after.length : 0);
-      say(`${describe(result, before, after)}${part ? t(' Only the marked part was changed.') : ''}`);
+      say(sentences(describe(result, before, after), !!part && t('Only the marked part was changed.')));
     } catch (error) { tell(error); } finally { clearTimeout(waiting); }
   };
   /** @param {'change' | 'convert'} task @returns {(id: string, label: string) => void} */
   const simple = task => (id, label) => {
     void change(part => tasks.run(task, part, id), result => result.text, (_result, before, after) => {
       const [was, is] = [before, after].map(text => text.split('\n').length);
-      return t`Done: ${label}.${was > is ? t` ${many(was - is, '{n} line', '{n} lines')} less.` : ''}`;
+      return sentences(t`Done: ${label}.`, was > is && many(was - is, '{n} line less.', '{n} lines less.'));
     });
   };
   /** @param {import('./hidden.js').Group[]} keep */
@@ -221,7 +221,7 @@ export default function start(host) {
     set(found.text);
     safe = area.value;
     setReveal(false);
-    say(t`Opened “${name}”.${versions.can(-1) && versions.now().text !== '' ? t(' Undo brings your earlier text back.') : ''}`);
+    say(sentences(t`Opened “${name}”.`, versions.can(-1) && versions.now().text !== '' && t('Undo brings your earlier text back.')));
   };
   const open = async () => { try { return await host.pickOne(['text']); } catch (error) { toast(explain(error), { problem: true }); return null; } };
 
@@ -262,7 +262,7 @@ export default function start(host) {
     part: () => { const [from, to] = range(); return area.value.slice(from, to); },
     change: (work, done, whole) => change(work, result => result.text, (_result, before, after) => {
       const [was, is] = [before, after].map(text => text.split('\n').length);
-      return `${done}${was !== is ? t` ${many(is, '{n} line', '{n} lines')} instead of ${was.toLocaleString(LOCALE)}.` : ''}`;
+      return sentences(done, was !== is && many(is, '{n} line instead of {0}.', '{n} lines instead of {0}.', number(was)));
     }, whole),
     insert: (text, message) => {
       const [from, to] = revealed ? [area.value.length, area.value.length] : [area.selectionStart, area.selectionEnd];

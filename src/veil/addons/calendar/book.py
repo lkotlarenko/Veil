@@ -34,12 +34,13 @@ from veil.addons.calendar.schema import (
 )
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import N, number_text, t
 
 NEW, CHANGED, DELETED = "new", "changed", "deleted"  # What a server does not know yet.
 ALL, ONE, LATER = "all", "one", "later"
 MAX_SEARCHED = 20_000  # Events in which a search looks.
 MAX_ZONES = 200  # That are kept in memory.
-_GONE = "This event no longer exists."
+_GONE = N("This event no longer exists.")
 _COLUMNS = "uid, moment, title, place, note, all_day, start, finish, zone, rule, skipped, more, reminders, first, last, raw"
 
 
@@ -91,7 +92,7 @@ class Book:
         name, colour = _name(name), check_colour(colour)
         with self._database.transaction():
             if self._database.read("SELECT COUNT(*) AS n FROM calendar_calendars")[0]["n"] >= MAX_CALENDARS:
-                raise Problem(f"Veil keeps up to {MAX_CALENDARS} calendars.")
+                raise Problem(t("Veil keeps up to {most} calendars.", most=MAX_CALENDARS))
             self._database.write(
                 "INSERT INTO calendar_calendars (source, name, colour, shown, remind, writable, place, mark) VALUES (?, ?, ?, 1, ?, ?, ?, '')",
                 source or None, name, colour, remind, writable, place,
@@ -258,7 +259,7 @@ class Book:
 
     def _room(self, calendar_id: int, more: int = 1) -> None:
         if self.count(calendar_id) + more > MAX_EVENTS:
-            raise Problem(f"One calendar has room for {MAX_EVENTS:,} events.")
+            raise Problem(t("One calendar has room for {most} events.", most=number_text(MAX_EVENTS)))
 
     def _writable(self, calendar_id: int) -> Calendar:
         calendar = self.calendar(calendar_id)
@@ -435,7 +436,7 @@ class Book:
             raise Problem("This takes longer than five years. Choose an earlier end.")
         reminders = data.get("reminders", [])
         if not isinstance(reminders, list) or len(reminders) > MAX_REMINDERS or any(type(item) is not int or not EARLIEST <= item <= LATEST for item in reminders):  # fmt: skip
-            raise Problem(f"Choose up to {MAX_REMINDERS} reminders.")
+            raise Problem(t("Choose up to {most} reminders.", most=MAX_REMINDERS))
         rule = check_rule(data.get("rule"))
         if rule and rule["until"] and date.fromisoformat(rule["until"]) < start.date():
             raise Problem("It stops repeating before it begins. Choose a later last day.")
@@ -457,14 +458,16 @@ def _rhythm(rule: dict[str, Any] | None) -> dict[str, Any] | None:
 def _line(data: dict[str, Any], name: str, limit: int) -> str:
     value = data.get(name, "")
     if not isinstance(value, str) or len(value) > limit:
-        raise Problem(f"This text is too long. There is room for {limit:,} letters.")
+        raise Problem(
+            t("This text is too long. There is room for {limit} letters.", limit=number_text(limit))
+        )
     return value.strip()
 
 
 def _name(value: object) -> str:
     name = " ".join(value.split()) if isinstance(value, str) else ""
     if not name or len(name) > MAX_NAME:
-        raise Problem(f"Enter a name with up to {MAX_NAME} letters.")
+        raise Problem(t("Enter a name with up to {most} letters.", most=MAX_NAME))
     return name
 
 
@@ -484,7 +487,13 @@ def _time(value: object, all_day: bool) -> datetime:
     except ValueError:
         at = None
     if at is None or at.tzinfo or not FIRST_YEAR <= at.year <= LAST_YEAR:
-        raise Problem(f"Choose a day between {FIRST_YEAR} and {LAST_YEAR}.")
+        raise Problem(
+            t(
+                "Choose a day between {first_year} and {last_year}.",
+                first_year=FIRST_YEAR,
+                last_year=LAST_YEAR,
+            )
+        )
     return midnight(at.date()) if all_day else at.replace(second=0, microsecond=0)
 
 

@@ -73,7 +73,7 @@ export default function start(host) {
   const page = host.fileTool({
     kinds: ['image', 'video', 'audio'],
     inside: t('Converted'),
-    action: 'Convert',
+    action: t('Convert'),
     reason: t('Videos and sound need FFmpeg, a free program. Pictures work without it.'),
     options: changed => ({
       element: area,

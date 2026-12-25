@@ -19,6 +19,7 @@ from typing import Any
 
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
+from veil.core.i18n import N
 from veil.core.jobs import Job, Stopped
 from veil.core.media.metadata import describe
 from veil.core.process import ProcessError
@@ -32,7 +33,7 @@ MAX_REMEMBERED = 500
 MAX_SIDE = 16384
 NEAR = 0.002  # Seconds. Some containers round their times.
 _OWN_PART = re.compile(r"part-[0-9]{3}\.mkv")
-UNREADABLE = "This file could not be read. It may be damaged."
+UNREADABLE = N("This file could not be read. It may be damaged.")
 # Films in HDR look grey on normal screens unless their brightness is converted.
 _TONE_MAP = "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv"
 _SETUP = ("codec_name", "width", "height", "pix_fmt", "sample_aspect_ratio", "extradata_hash")

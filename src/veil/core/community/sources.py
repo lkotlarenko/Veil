@@ -14,6 +14,7 @@ from urllib.parse import urljoin, urlsplit
 from veil.core.community.tables import MAX_PACKAGE
 from veil.core.errors import Problem
 from veil.core.fetch import fetch_small
+from veil.core.i18n import t
 from veil.core.manifest import FILE, Manifest, ManifestError, check_manifest, parse_json
 from veil.security.outbound import OutboundClient, OutboundError, page_address
 
@@ -82,9 +83,9 @@ def check_stranger(manifest: Manifest, taken: Iterable[str]) -> None:
     """Refuse an addon that looks like a part of Veil. ``taken`` are the names and ids of those."""
     known = {_simple(name) for name in (*taken, "Veil", "Veil Official", "Veil Settings", "Settings", "Home")}
     if len(manifest.id) > MAX_ID or manifest.id.startswith("x-"):
-        raise ManifestError(f"The id of the addon must have up to {MAX_ID} characters and must not begin with x-.")  # fmt: skip
+        raise ManifestError(t("The id of the addon must have up to {most} characters and must not begin with x-.", most=MAX_ID))  # fmt: skip
     if used := next((name for name in (manifest.name, manifest.id) if _simple(name) in known), ""):
-        raise ManifestError(f"This addon calls itself “{used}”, like a part of Veil. Veil does not install it.")  # fmt: skip
+        raise ManifestError(t("This addon calls itself “{used}”, like a part of Veil. Veil does not install it.", used=used))  # fmt: skip
     alphabets = {unicodedata.name(letter, "").split(" ")[0] for letter in manifest.name if letter.isalpha()}
     if "LATIN" in alphabets and alphabets & {"CYRILLIC", "GREEK", "ARMENIAN", "CHEROKEE", "COPTIC"}:
         raise ManifestError("The name of this addon mixes letters of different alphabets that look alike. Veil does not install it.")  # fmt: skip
@@ -97,11 +98,13 @@ def _offer(entry: object, url: str, taken: Iterable[str]) -> Offer:
     check_stranger(manifest, taken)
     package, sha256, size = entry.get("package"), entry.get("sha256"), entry.get("size")
     if not isinstance(package, str) or not package or len(package) > MAX_ADDRESS:
-        raise ManifestError(f"“{manifest.name}” has no address of its package.")
+        raise ManifestError(t("“{name}” has no address of its package.", name=manifest.name))
     if not isinstance(sha256, str) or not _SHA256.fullmatch(sha256):
-        raise ManifestError(f"“{manifest.name}” has no SHA-256 of its package.")
+        raise ManifestError(t("“{name}” has no SHA-256 of its package.", name=manifest.name))
     if type(size) is not int or not 0 < size <= MAX_PACKAGE:
-        raise ManifestError(f"The package of “{manifest.name}” is too large, or its size is missing.")
+        raise ManifestError(
+            t("The package of “{name}” is too large, or its size is missing.", name=manifest.name)
+        )
     return Offer(manifest, urljoin(url, package), sha256, size)
 
 
@@ -127,7 +130,7 @@ def read_index(data: bytes, url: str, taken: Iterable[str]) -> Index:
         try:
             offer = _offer(entry, url, taken)
             if offer.manifest.id in offers:
-                raise ManifestError(f"“{offer.manifest.name}” is in the list twice.")
+                raise ManifestError(t("“{name}” is in the list twice.", name=offer.manifest.name))
             offers[offer.manifest.id] = offer
         except Problem as exc:
             problems.append(str(exc))

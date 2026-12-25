@@ -5,6 +5,7 @@
 import { apiWithoutLogin, setCsrf } from '../kit/api.js';
 import { rememberFor, WHO } from '../kit/memory.js';
 import { reloadPrefs } from '../kit/prefs.js';
+import { learn, speak } from '../kit/i18n.js';
 
 /** Take one-time codes out of the address, so that they stay in no history. */
 function takeCodes() {
@@ -34,6 +35,9 @@ function welcome(person) {
   return Promise.resolve();
 }
 
+/** Go on in the language that this person has chosen. @param {string} language @returns {Promise<void>} */
+const inOwnLanguage = language => (speak(language) ? new Promise(() => {}) : Promise.resolve());
+
 /** Return once somebody is logged in. */
 export function ensureSession() {
   running ||= start().finally(() => { running = null; });
@@ -43,10 +47,12 @@ export function ensureSession() {
 async function start() {
   const info = await apiWithoutLogin('/api/session');
   setCsrf(info.csrf);
-  if (info.authenticated && !codes.reset && !codes.join) { await welcome(info.profile); return; }
+  if (info.authenticated && !codes.reset && !codes.join) { await inOwnLanguage(info.language); await welcome(info.profile); return; }
+  await learn('shell');
   const reply = await (await import('./login.js')).logIn(info, codes, here);
   codes = { setup: '', reset: '', pair: '', join: '' };
   setCsrf(reply.csrf);
+  await inOwnLanguage(reply.language);
   await welcome(reply.profile);
   reply.close();
 }

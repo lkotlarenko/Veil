@@ -23,6 +23,7 @@ from veil.core.batch import MAX_FILE_BYTES, Batch
 from veil.core.contract import AddonContext, StreamReply
 from veil.core.errors import Problem
 from veil.core.filing import has_room, save_new
+from veil.core.i18n import N, number_text, t
 from veil.core.jobs import Job
 from veil.core.media_types import ending_for, looks_like_media, safe_media_type
 from veil.core.naming import natural
@@ -37,7 +38,9 @@ WORKERS = 3
 SAVE_TIME = 3600.0
 _CONTENT_RANGE = re.compile(r"bytes (\d+-\d+|\*)/(\d+|\*)")
 _RANGE = re.compile(r"bytes=\d*-\d*")
-NO_MEDIA = "This address does not lead to a picture or video. Open the picture itself, and copy its address."
+NO_MEDIA = N(
+    "This address does not lead to a picture or video. Open the picture itself, and copy its address."
+)
 
 
 def check_addresses(value: object) -> list[str]:
@@ -45,7 +48,7 @@ def check_addresses(value: object) -> list[str]:
         raise Problem("Paste the address of a picture or video.")
     addresses = list(dict.fromkeys(item.strip() for item in value if item.strip()))
     if not 1 <= len(addresses) <= MAX_ADDRESSES:
-        raise Problem(f"Paste between 1 and {MAX_ADDRESSES} addresses.")
+        raise Problem(t("Paste between 1 and {most} addresses.", most=MAX_ADDRESSES))
     for address in addresses:
         try:
             parts = urllib.parse.urlsplit(address)
@@ -104,7 +107,7 @@ class Links:
     def add(self, url: str) -> int:
         """Keep an address after looking at the beginning of its file."""
         if self._database.read("SELECT COUNT(*) AS n FROM gallery_links")[0]["n"] >= MAX_LINKS:
-            raise Problem(f"The Gallery can keep up to {MAX_LINKS:,} links.")
+            raise Problem(t("The Gallery can keep up to {most} links.", most=number_text(MAX_LINKS)))
         known = self._database.read(
             "SELECT m.id FROM gallery_links l JOIN gallery_media m ON m.folder = ? AND m.relative = l.relative"
             " WHERE l.url = ?", WEB, url,

@@ -36,7 +36,7 @@ export function createResults(host, label, more) {
       works = add ? [...works, ...found.filter(work => !known.has(work.id))] : found;
       grid.setCount(works.length, true, add);
       next.hidden = !rest;
-      amount.textContent = works.length ? `${many(works.length, '{n} work', '{n} works')}${rest ? t(' so far') : ''}` : '';
+      amount.textContent = works.length ? rest ? many(works.length, '{n} work so far', '{n} works so far') : many(works.length, '{n} work', '{n} works') : '';
       element.hidden = !works.length && !rest;
     },
     count: () => works.length,

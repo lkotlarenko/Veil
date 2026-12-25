@@ -8,6 +8,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from veil.core.i18n import t
+
 
 @dataclass(frozen=True)
 class Item:
@@ -46,37 +48,42 @@ Make = Callable[[Callable[[str], None]], Tray]
 
 def view(state: dict[str, Any] | None, version: str, *, busy: bool = False) -> View:
     """Describe the icon and its menu. ``state`` is the last message of Veil, None if it does not run."""
-    leave = Item("quit", "Quit Veil")
+    leave = Item("quit", t("Quit Veil"))
     if state is None:
         status = "Veil is starting…" if busy else "Veil is stopped"
-        start = Item("start", "Start Veil", enabled=not busy)
+        start = Item("start", t("Start Veil"), enabled=not busy)
         return View(
             status, (Item(label=f"{status} · {version}", enabled=False), SEPARATOR, start, SEPARATOR, leave)
         )
     on_network, ready = bool(state.get("network")), state.get("update") in {"available", "ready"}
-    status = "Running on your Wi-Fi" if on_network else "Running on this computer"
+    status = t("Running on your Wi-Fi") if on_network else t("Running on this computer")
     startup, items = state.get("startup"), [
-        Item("open", "Open Veil"),
+        Item("open", t("Open Veil")),
         Item(label=f"{status} · {state.get('version') or version}", enabled=False),
     ]  # fmt: skip
     if state.get("other_port"):
         items.append(
-            Item(label=f"Address ends with {state['other_port']}, the usual one is taken", enabled=False)
+            Item(
+                label=t(
+                    "Address ends with {other_port}, the usual one is taken", other_port=state["other_port"]
+                ),
+                enabled=False,
+            )
         )
     if ready:
-        items.append(Item("updates", f"Veil {state.get('newest')} is ready to install…"))
+        items.append(Item("updates", t("Veil {get} is ready to install…", get=state.get("newest"))))
     items += [
         SEPARATOR,
-        Item("connect", "Connect a phone…"),
-        Item("network", "Allow devices on my Wi-Fi", bool(state.get("can_change_network")), on_network),
-        Item("startup", "Start automatically at login", startup != "unavailable", startup == "on"),
+        Item("connect", t("Connect a phone…")),
+        Item("network", t("Allow devices on my Wi-Fi"), bool(state.get("can_change_network")), on_network),
+        Item("startup", t("Start automatically at login"), startup != "unavailable", startup == "on"),
         SEPARATOR,
-        Item("restart", "Restart Veil"),
-        Item("stop", "Stop Veil"),
+        Item("restart", t("Restart Veil")),
+        Item("stop", t("Stop Veil")),
         SEPARATOR,
     ]
     if not ready:
-        items.append(Item("updates", "Check for updates…"))
+        items.append(Item("updates", t("Check for updates…")))
     if state.get("installed"):
-        items.append(Item("uninstall", "Uninstall Veil…"))
-    return View(f"Veil: {status}", (*items, leave), badge=ready)
+        items.append(Item("uninstall", t("Uninstall Veil…")))
+    return View(t("Veil: {status}", status=status), (*items, leave), badge=ready)

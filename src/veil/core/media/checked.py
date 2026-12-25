@@ -15,6 +15,7 @@ from collections.abc import Sequence
 from pathlib import PurePosixPath
 
 from veil.core.errors import Problem
+from veil.core.i18n import t
 
 MAX_OPTIONS = 80
 MAX_FILTERS = 60
@@ -67,7 +68,9 @@ _FILTER = re.compile(r"((?:\[[a-z0-9:]{1,20}\])*)([a-z0-9]+)(?:=([^\[\]]*))?((?:
 
 
 def _refuse(what: str) -> Problem:
-    return Problem(f"FFmpeg may not be used with “{what[:60]}” by addons. The guide lists what is possible.")
+    return Problem(
+        t("FFmpeg may not be used with “{what}” by addons. The guide lists what is possible.", what=what[:60])
+    )
 
 
 def _check_filter(text: str) -> None:
@@ -89,7 +92,7 @@ def _check_filter(text: str) -> None:
 def _check_chain(text: str) -> None:
     filters = [one for chain in text.split(";") for one in chain.split(",")]
     if len(filters) > MAX_FILTERS:
-        raise Problem(f"Use up to {MAX_FILTERS} filters at once.")
+        raise Problem(t("Use up to {most} filters at once.", most=MAX_FILTERS))
     for one in filters:
         _check_filter(one.strip())
 
@@ -98,9 +101,9 @@ def check_options(options: object, name: str) -> list[str]:
     """Return options that only say what is allowed, for a new file called ``name``."""
     ending = PurePosixPath(name).suffix.lower()
     if ending not in ENDINGS:
-        raise Problem(f"FFmpeg can make these files here: {', '.join(ENDINGS)}.")
+        raise Problem(t("FFmpeg can make these files here: {join}.", join=", ".join(ENDINGS)))
     if not isinstance(options, list) or len(options) > MAX_OPTIONS or any(not isinstance(item, str) for item in options):  # fmt: skip
-        raise Problem(f"The options for FFmpeg are a list with up to {MAX_OPTIONS} texts.")
+        raise Problem(t("The options for FFmpeg are a list with up to {most} texts.", most=MAX_OPTIONS))
     left = iter(options)
     checked: list[str] = []
     for option in left:
@@ -131,5 +134,5 @@ def check_time(value: object, usual: float = 0.0) -> float:
 
 def check_inputs(inputs: object) -> Sequence[dict[str, object]]:
     if not isinstance(inputs, list) or not 0 < len(inputs) <= MAX_INPUTS or any(not isinstance(item, dict) for item in inputs):  # fmt: skip
-        raise Problem(f"Give FFmpeg one to {MAX_INPUTS} files.")
+        raise Problem(t("Give FFmpeg one to {most} files.", most=MAX_INPUTS))
     return inputs

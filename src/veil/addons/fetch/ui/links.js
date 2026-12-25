@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Paste links, see what is behind them, choose, and put them on the list.
 
-import { many, t } from '../../kit/i18n.js';
+import { many, number, t } from '../../kit/i18n.js';
 
 /**
  * @typedef {import('../../../web/static/kit/events.js').Job} Job
@@ -132,7 +132,7 @@ export function createLinks(host, added) {
     const count = () => {
       const chosen = rows.filter(row => row.chosen);
       const known = chosen.filter(row => row.link.size >= 0).reduce((sum, row) => sum + row.link.size, 0);
-      fill(head, chosen.length ? t`${chosen.length} of ${many(rows.length, '{n} file', '{n} files')} chosen${known ? `, ${chosen.some(row => row.link.size < 0) ? t('at least ') : ''}${sizeText(known)}` : ''}` : t('Choose what to download'));
+      fill(head, chosen.length ? `${many(rows.length, '{0} of {n} file chosen', '{0} of {n} files chosen', number(chosen.length))}${known ? `, ${chosen.some(row => row.link.size < 0) ? t`at least ${sizeText(known)}` : sizeText(known)}` : ''}` : t('Choose what to download'));
       download.disabled = later.disabled = !chosen.length;
       plain.hidden = !chosen.some(row => row.link.url.toLowerCase().startsWith('http:'));
       unpack.element.hidden = place.kind !== 'folder' || !chosen.some(row => ARCHIVE.test(row.name));

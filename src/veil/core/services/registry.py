@@ -14,6 +14,7 @@ from typing import Any
 
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.services.base import Field, StorageService
 from veil.core.services.folder import ScopedFolder
 from veil.security.secrets import SecretStore
@@ -120,13 +121,13 @@ class Services:
     def _clean(item: Field, value: Any) -> Any:
         if item.kind == "switch":
             if not isinstance(value, bool):
-                raise Problem(f"Choose on or off for “{item.label}”.")
+                raise Problem(t("Choose on or off for “{label}”.", label=item.label))
             return value
         if not isinstance(value, str) or len(value) > MAX_VALUE or not value.isprintable():
-            raise Problem(f"Enter a shorter text without line breaks for “{item.label}”.")
+            raise Problem(t("Enter a shorter text without line breaks for “{label}”.", label=item.label))
         value = value.strip()
         if item.required and not value and item.kind != "secret":
-            raise Problem(f"“{item.label}” is still empty.")
+            raise Problem(t("“{label}” is still empty.", label=item.label))
         if item.name == "folder":
             return clean_folder(value)
         return value.rstrip("/") if item.kind == "address" else value
@@ -145,9 +146,9 @@ class Services:
                 saved = self._secrets.get(_secret(service_id, item.name)) if service_id and not moved else ""
                 if not saved:
                     raise Problem(
-                        f"Enter “{item.label}” again, because the address has changed."
+                        t("Enter “{label}” again, because the address has changed.", label=item.label)
                         if service_id and moved
-                        else f"“{item.label}” is still empty."
+                        else t("“{label}” is still empty.", label=item.label)
                     )
                 values[item.name] = saved
         return values
@@ -168,7 +169,7 @@ class Services:
             raise Problem("Only the owner of this Veil can use services.", status=403)
         name = name.strip()
         if not name or len(name) > MAX_NAME or not name.isprintable():
-            raise Problem(f"Give the service a name with up to {MAX_NAME} characters.")
+            raise Problem(t("Give the service a name with up to {most} characters.", most=MAX_NAME))
         chosen = self._kind(self._row(service_id)["type"] if service_id else kind)
         values = self._complete(chosen, given, service_id)
         chosen(self.client, values, patient=False).test_connection()
@@ -177,7 +178,7 @@ class Services:
         with self._database.transaction():
             if not service_id:
                 if len(self._rows()) >= MAX_SERVICES:
-                    raise Problem(f"Veil keeps up to {MAX_SERVICES} services. Remove one first.")
+                    raise Problem(t("Veil keeps up to {most} services. Remove one first.", most=MAX_SERVICES))
                 service_id = secrets.token_hex(8)
                 self._database.write(
                     "INSERT INTO services VALUES (?, ?, ?, ?, ?)", service_id, chosen.type, name, config, time.time()
@@ -193,7 +194,7 @@ class Services:
         """Forget a service. What Veil stored there stays."""
         self._row(service_id)
         if used := self.used_by(service_id):
-            raise Problem(f"{' and '.join(used)} still uses this service. Choose another place there first.", status=409)  # fmt: skip
+            raise Problem(t("{join} still uses this service. Choose another place there first.", join=' and '.join(used)), status=409)  # fmt: skip
         self._database.write("DELETE FROM services WHERE id = ?", service_id)
         self._secrets.forget(_secret(service_id, ""))
         self._open.pop(service_id, None)
@@ -211,7 +212,7 @@ class Services:
                     values[item.name] = self._secrets.get(_secret(service_id, item.name)) or ""
                     if not values[item.name]:
                         raise Problem(
-                            f"Enter the password or key of “{row['name']}” again. You find it in the settings, under “Services”.",
+                            t("Enter the password or key of “{name}” again. You find it in the settings, under “Services”.", name=row['name']),
                             status=409, code="no_secret",
                         )  # fmt: skip
             known = self._open[service_id] = kind(self.client, values)

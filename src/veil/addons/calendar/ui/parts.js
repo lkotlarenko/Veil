@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // How Calendar writes days, times, repeats and reminders. Several of its pages use this.
 
-import { LOCALE, many, t } from '../../kit/i18n.js';
+import { LOCALE, many, t, together } from '../../kit/i18n.js';
 
 /**
  * @typedef {import('../../../web/static/shell/host.js').Host} Host
@@ -107,14 +107,12 @@ export function describeRule(host, rule, start) {
   const day = start.slice(0, 10);
   const every = EVERY[rule.freq](rule.interval);
   const names = weekdays(host, 'long');
-  /** @param {string[]} list */
-  const joined = list => (list.length > 1 ? t`${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0]);
   let on = '';
-  if (!isPlain(rule, day)) on = t(', on days that another program chose');
-  else if (rule.freq === 'weekly') on = t` on ${joined((rule.days.length ? rule.days.map(([, item]) => item) : [weekdayOf(host, day)]).map(item => names[item - 1]))}`;
-  else if (rule.freq === 'monthly') on = rule.days.length ? t` on the ${placeText(host, rule.days[0])}` : rule.month_days[0] === -1 ? t(' on the last day') : t` on day ${Number(day.slice(8))}`;
-  else if (rule.freq === 'yearly') on = t` on ${host.days.dayText(day, { month: 'long', day: 'numeric' })}`;
-  const end = rule.count ? `, ${many(rule.count, '{n} time', '{n} times')}` : rule.until ? t`, until ${host.days.dayText(rule.until, { day: 'numeric', month: 'long', year: 'numeric' })}` : '';
+  if (!isPlain(rule, day)) on = `, ${t('on days that another program chose')}`;
+  else if (rule.freq === 'weekly') on = ` ${t`on ${together((rule.days.length ? rule.days.map(([, item]) => item) : [weekdayOf(host, day)]).map(item => names[item - 1]))}`}`;
+  else if (rule.freq === 'monthly') on = ` ${rule.days.length ? t`on the ${placeText(host, rule.days[0])}` : rule.month_days[0] === -1 ? t('on the last day') : t`on day ${Number(day.slice(8))}`}`;
+  else if (rule.freq === 'yearly') on = ` ${t`on ${host.days.dayText(day, { month: 'long', day: 'numeric' })}`}`;
+  const end = rule.count ? `, ${many(rule.count, '{n} time', '{n} times')}` : rule.until ? `, ${t`until ${host.days.dayText(rule.until, { day: 'numeric', month: 'long', year: 'numeric' })}`}` : '';
   return `${every}${on}${end}`;
 }
 

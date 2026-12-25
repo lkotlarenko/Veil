@@ -13,6 +13,7 @@ from typing import IO
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import has_room
+from veil.core.i18n import N, t
 from veil.core.jobs import Job
 from veil.core.media_types import picture_type
 from veil.security.outbound import Headers, OutboundError, OutboundResponse
@@ -21,8 +22,8 @@ from veil.security.paths import new_file_flags
 MAX_PICTURE = 32 * 1024**2
 QUICK = 30.0
 HEAD = 32
-NO_SPACE = "The computer with Veil does not have enough free disk space."
-BROWSER_CHECK = (
+NO_SPACE = N("The computer with Veil does not have enough free disk space.")
+BROWSER_CHECK = N(
     "This site wants to check your browser first. Veil does not get around such checks."
     " Open its web page in your browser, or try again later."
 )
@@ -49,14 +50,14 @@ def explain_status(status: int, headers: Mapping[str, str]) -> str:
     if is_browser_check(status, headers):
         return BROWSER_CHECK
     if status in {401, 407}:
-        return "The site asks for a name and a password, or the ones you gave are wrong."
+        return t("The site asks for a name and a password, or the ones you gave are wrong.")
     if status == 403:
-        return "The site refused the request."
+        return t("The site refused the request.")
     if status in {404, 410}:
-        return "The site does not have this any more."
+        return t("The site does not have this any more.")
     if status == 429:
-        return "The site asks for a break. Please try again in a few minutes."
-    return f"The site could not answer (status {status}). Please try again later."
+        return t("The site asks for a break. Please try again in a few minutes.")
+    return t("The site could not answer (status {status}). Please try again later.", status=status)
 
 
 class Fetcher:

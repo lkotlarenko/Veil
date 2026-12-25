@@ -11,6 +11,7 @@ from pathlib import Path
 
 from veil.core.errors import Problem
 from veil.core.folders import Folders
+from veil.core.i18n import t
 from veil.core.process import OwnProgram, ProcessError, find_binary, run
 from veil.core.versions import Versions
 
@@ -78,11 +79,13 @@ def remove_program(launcher: Path, versions: Versions, *, delete_data: bool) -> 
         try:
             launcher.unlink()
         except OSError as exc:
-            raise Problem(f"Delete the file {launcher.name}, with which you start Veil.") from exc
+            raise Problem(
+                t("Delete the file {name}, with which you start Veil.", name=launcher.name)
+            ) from exc
         return
     # The package belongs to the system, which asks for the password in its own window.
     asking, manager = find_binary("pkexec"), find_binary("apt-get")
-    advice = "Remove the package Veil in the software manager of your system."
+    advice = t("Remove the package Veil in the software manager of your system.")
     if asking is None or manager is None:
         raise Problem(advice)
     try:

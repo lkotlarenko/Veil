@@ -8,7 +8,7 @@ import { barList, columnChart } from '../kit/chart.js';
 import { ask, toast } from '../kit/dialog.js';
 import { button, fill, h, icon } from '../kit/dom.js';
 import { choiceField, switchField } from '../kit/form.js';
-import { LOCALE, many, t } from '../kit/i18n.js';
+import { LOCALE, many, t, woven } from '../kit/i18n.js';
 import { attempt, section } from './settings-parts.js';
 
 /** @typedef {{ id: string, name: string, icon: string, times: number }} Tool */
@@ -72,7 +72,7 @@ export function statisticsPart() {
     const all = found.items.reduce((sum, item) => sum + item.size, 0);
     const most = Math.max(1, ...found.items.map(item => item.size));
     if (!all && !found.media.length) { fill(room, h('p', { class: 'soft' }, t('There is nothing yet.'))); return; }
-    fill(room, h('p', {}, t('Your things in Veil need '), h('strong', {}, `${found.complete ? '' : t('more than ')}${sizeText(all)}`), '.'),
+    fill(room, h('p', {}, woven(found.complete ? t('Your things in Veil need {0}.') : t('Your things in Veil need more than {0}.'), h('strong', {}, sizeText(all)))),
       barList({ label: t('Room of your things'), rows: found.items.map(item => ({ name: item.name, text: sizeText(item.size), part: item.size / most, note: item.text, sign: icon(item.icon) })) }),
       found.media.length > 0 && [h('h3', {}, t('In your own folders')), h('p', { class: 'soft small' }, t('These files are yours. Veil only shows them, so they do not count above.')),
         h('ul', { class: 'list' }, found.media.map(item => h('li', {}, icon(item.icon), h('span', { class: 'grow' }, item.name), h('span', {}, `${many(item.files, '{n} file', '{n} files')} · ${sizeText(item.size)}`))))].flat());

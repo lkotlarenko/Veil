@@ -11,7 +11,7 @@ import { ask, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { onNews } from '../kit/events.js';
 import { choiceField, switchField, textField } from '../kit/form.js';
-import { t } from '../kit/i18n.js';
+import { t, woven } from '../kit/i18n.js';
 import { OWN, prefs, setPrefs, tryTheme } from '../kit/prefs.js';
 import { PRESETS, corrected, derive, propertiesOf } from '../kit/theme.js';
 import { attempt, section } from './settings-parts.js';
@@ -44,7 +44,7 @@ function tile(key, name, looks) {
 
 /** Things to look at while the colours change. Nobody can press them. */
 function sample() {
-  const element = h('div', { class: 'card stack fill', 'aria-hidden': 'true' }, h('h3', {}, t('This is how it looks')), h('p', {}, t('Normal text, '), h('strong', {}, t('strong text')), t(' and a '), h('a', { href: '#' }, 'link'), '.'),
+  const element = h('div', { class: 'card stack fill', 'aria-hidden': 'true' }, h('h3', {}, t('This is how it looks')), h('p', {}, woven(t('Normal text, {0} and a {1}.'), h('strong', {}, t('strong text')), h('a', { href: '#' }, t('link')))),
     h('p', { class: 'soft' }, t('Quiet text for details.')), h('p', { class: 'problem' }, t('A problem looks like this.')),
     h('div', { class: 'row' }, button({ label: t('Main button'), kind: 'primary' }), button({ label: t('Button') }), button({ label: t('Delete'), kind: 'danger' })),
     h('div', { class: 'choice' }, h('button', { type: 'button', 'aria-pressed': 'true' }, t('Chosen')), h('button', { type: 'button' }, t('Other'))));

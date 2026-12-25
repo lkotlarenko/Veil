@@ -11,6 +11,7 @@ from pathlib import Path
 
 from veil.core.errors import Problem
 from veil.core.filing import clean_up, has_room, save_free
+from veil.core.i18n import t
 from veil.core.picker import FolderPicker
 from veil.core.zipping import safe_name
 from veil.security.paths import folder_inside
@@ -86,7 +87,7 @@ class SharedFolders:
         except OSError:
             target = None
         if target is None:
-            raise Problem(f"Veil cannot write into “{folder.name}”. Choose another folder.")
+            raise Problem(t("Veil cannot write into “{name}”. Choose another folder.", name=folder.name))
         if not has_room(target, size):
             raise Problem("There is not enough free disk space.", status=507)
         clean_up(target)

@@ -11,16 +11,17 @@ from typing import Any
 from veil.addons.editor.recipe import VERSION, clean, look_of
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.inputs import UPLOADS
 
 BUILT_IN: tuple[tuple[str, str, dict[str, int]], ...] = (
-    ("original", "Original", {}),
-    ("natural", "Natural", {"exposure": 6, "contrast": 8, "highlights": -18, "shadows": 18, "vibrance": 14}),
-    ("vivid", "Vivid", {"exposure": 5, "contrast": 24, "highlights": -10, "shadows": 12, "vibrance": 42, "sharpen": 15}),
-    ("warm", "Warm", {"exposure": 5, "contrast": 8, "highlights": -10, "warmth": 38, "vibrance": 14}),
-    ("cool", "Cool", {"exposure": 4, "contrast": 10, "warmth": -34, "vibrance": 8}),
+    ("original", N("Original"), {}),
+    ("natural", N("Natural"), {"exposure": 6, "contrast": 8, "highlights": -18, "shadows": 18, "vibrance": 14}),
+    ("vivid", N("Vivid"), {"exposure": 5, "contrast": 24, "highlights": -10, "shadows": 12, "vibrance": 42, "sharpen": 15}),
+    ("warm", N("Warm"), {"exposure": 5, "contrast": 8, "highlights": -10, "warmth": 38, "vibrance": 14}),
+    ("cool", N("Cool"), {"exposure": 4, "contrast": 10, "warmth": -34, "vibrance": 8}),
     ("mono", "B&W", {"contrast": 22, "highlights": -10, "shadows": 10, "saturation": -100}),
-    ("matte", "Soft Matte", {"contrast": -10, "highlights": -20, "shadows": 15, "fade": 45, "saturation": -14}),
+    ("matte", N("Soft Matte"), {"contrast": -10, "highlights": -20, "shadows": 15, "fade": 45, "saturation": -14}),
 )  # fmt: skip
 MAX_PRESETS = 100
 MAX_NAME = 40
@@ -37,9 +38,9 @@ def clean_name(value: str) -> str:
     if not name:
         raise Problem("Give the preset a name.")
     if len(name) > MAX_NAME:
-        raise Problem(f"The name can have up to {MAX_NAME} characters.")
+        raise Problem(t("The name can have up to {most} characters.", most=MAX_NAME))
     if name.casefold() in {title.casefold() for _id, title, _recipe in BUILT_IN}:
-        raise Problem(f"“{name}” comes with Veil. Choose another name.")
+        raise Problem(t("“{name}” comes with Veil. Choose another name.", name=name))
     return name
 
 
@@ -76,7 +77,7 @@ class Presets:
         with self._database.transaction():
             count = self._database.read("SELECT COUNT(*) AS n FROM editor_presets")[0]["n"]
             if count >= MAX_PRESETS:
-                raise Problem(f"You can have up to {MAX_PRESETS} presets. Delete one first.")
+                raise Problem(t("You can have up to {most} presets. Delete one first.", most=MAX_PRESETS))
             self._refuse_twice(name)
             self._database.write(
                 "INSERT INTO editor_presets (name, version, recipe) VALUES (?, ?, ?)",
@@ -108,4 +109,4 @@ class Presets:
         if any(
             str(row["name"]).casefold() == name.casefold() and str(row["id"]) != except_id for row in rows
         ):
-            raise Problem(f"There is already a preset called “{name}”.")
+            raise Problem(t("There is already a preset called “{name}”.", name=name))

@@ -13,9 +13,19 @@ from typing import Any
 
 from veil.addons.meds.cabinet import Medicine, number, wall
 from veil.addons.meds.log import Dose
+from veil.core.i18n import N
 
-HEADS = ("Day", "Planned", "Medicine", "Dose", "Amount", "What happened", "Taken at", "Note")
-WORDS = {"taken": "Taken", "late": "Taken late", "skipped": "Left out", "missed": "Missed", "due": "Open", "open": "Open"}  # fmt: skip
+HEADS = (
+    N("Day"),
+    N("Planned"),
+    N("Medicine"),
+    N("Dose"),
+    N("Amount"),
+    N("What happened"),
+    N("Taken at"),
+    N("Note"),
+)
+WORDS = {"taken": N("Taken"), "late": N("Taken late"), "skipped": N("Left out"), "missed": N("Missed"), "due": N("Open"), "open": N("Open")}  # fmt: skip
 _FORMULA = ("=", "+", "-", "@", "\t", "\r")
 
 

@@ -72,7 +72,7 @@ export function makePdf(title, sheets, text = null) {
     object(`<< /Length ${content.length} >>`, content);
     object(`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /${gray ? 'DeviceGray' : 'DeviceRGB'} /BitsPerComponent ${bits} /Filter /${filter} /Length ${bytes.length} >>`, bytes);
   });
-  for (const part of text ? [...text.pages, ...text.font(after + sheets.length)] : []) object(part ? `${part.head}${part.bytes ? t` /Length ${part.bytes.length}` : ''} >>` : 'null', part?.bytes);
+  for (const part of text ? [...text.pages, ...text.font(after + sheets.length)] : []) object(part ? `${part.head}${part.bytes ? ` /Length ${part.bytes.length}` : ''} >>` : 'null', part?.bytes);
   const start = length;
   put(`xref\n0 ${places.length + 1}\n0000000000 65535 f \n${places.map(place => `${String(place).padStart(10, '0')} 00000 n \n`).join('')}`);
   put(`trailer\n<< /Size ${places.length + 1} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${start}\n%%EOF\n`);

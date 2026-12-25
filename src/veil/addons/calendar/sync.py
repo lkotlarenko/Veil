@@ -25,13 +25,14 @@ from veil.addons.calendar.remote import Remote, RemoteProblem, clean_address, ho
 from veil.addons.calendar.schema import COLOURS, EVERY, MAX_EVENTS, MAX_SOURCES
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
+from veil.core.i18n import N, many, number_text, t
 from veil.core.jobs import Job
 
 ICS, DAV = "ics", "dav"
 SENDING = "sending"  # It is on its way to the server right now.
 ROUNDS = 3
 MAX_USER, MAX_PASSWORD = 200, 500
-_NO_CALENDAR = "There is no calendar file at this address. Check the address."
+_NO_CALENDAR = N("There is no calendar file at this address. Check the address.")
 # The colours of a server become the nearest one of Veil, so that they fit every theme.
 _NEAR = {
     "red": (214, 60, 50), "orange": (230, 130, 40), "yellow": (225, 190, 60), "green": (80, 170, 90), "teal": (50, 160, 150),
@@ -122,7 +123,7 @@ class Sync:
         every = _every(data.get("every", 0))
         with self._database.transaction():
             if len(self.all()) >= MAX_SOURCES:
-                raise Problem(f"Veil keeps up to {MAX_SOURCES} connections.")
+                raise Problem(t("Veil keeps up to {most} connections.", most=MAX_SOURCES))
             self._database.write(
                 "INSERT INTO calendar_sources (kind, name, host, user, home, every, tried, synced, problem, stopped, mark) VALUES (?, ?, ?, ?, ?, ?, 0, 0, '', 0, '')",
                 kind, " ".join(_text(data, "name", 100).split()), host_of(url), user, data.get("home") is True, every,
@@ -306,7 +307,7 @@ class Sync:
         problem = ""
         if counted["refused"]:
             count = counted["refused"]
-            problem = f"The server did not accept {count} of your changes. {'It is' if count == 1 else 'They are'} still here."  # fmt: skip
+            problem = many(count, "The server did not accept one of your changes. It is still here.", "The server did not accept {n} of your changes. They are still here.")  # fmt: skip
         return {**counted, "problem": problem}
 
     def _waiting(self, calendar: Calendar, given_up: Collection[str]) -> list[sqlite3.Row]:
@@ -470,7 +471,10 @@ class Sync:
                 )
         if self._book.count(calendar.id) >= MAX_EVENTS:
             raise RemoteProblem(
-                f"This calendar has more than {MAX_EVENTS:,} events, which is too much for Veil."
+                t(
+                    "This calendar has more than {most} events, which is too much for Veil.",
+                    most=number_text(MAX_EVENTS),
+                )
             )
         self._book.keep_zones(calendar.id, loaded.zones)
         self._book.replace_uid(calendar.id, uid, [event for event in loaded.events if event.uid == uid])

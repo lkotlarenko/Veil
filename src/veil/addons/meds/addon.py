@@ -26,11 +26,12 @@ from veil.core.errors import Problem
 from veil.core.figures import Columns, Figures, Number, Point
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
+from veil.core.i18n import N, many, t
 from veil.core.media.pictures import picture_workers
 from veil.core.notifications.notes import Action, Note, Reminder
 
 NEXT = "next"  # The key of the one reminder that is planned. What it says has the key of its time.
-TITLE = "Time for your medicine"
+TITLE = N("Time for your medicine")
 GRACE = 3600.0  # Whoever answers a reminder later than this took the dose late.
 STALE = 4 * 3600.0  # Veil was off at the time of a reminder. After this, it says what is still open today.
 PAGE_DAYS = 14
@@ -134,10 +135,10 @@ class MedsAddon(AboutMeds, Addon):
         rate = found["recent"]["rate"]
         return Figures(
             (
-                Number("Taken in the last 30 days", "Nothing was planned" if rate is None else f"{rate} %"),
-                Number("Days in a row without a missed dose", str(found["streak"])),
+                Number(t("Taken in the last 30 days"), t("Nothing was planned") if rate is None else f"{rate} %"),
+                Number(t("Days in a row without a missed dose"), str(found["streak"])),
             ),
-            Columns("Taken doses of each month", [Point(month["month"], month["rate"]) for month in found["months"]], "%", 100),
+            Columns(t("Taken doses of each month"), [Point(month["month"], month["rate"]) for month in found["months"]], "%", 100),
         )  # fmt: skip
 
     def _sheet(self, call: Call) -> Reply:
@@ -163,8 +164,11 @@ class MedsAddon(AboutMeds, Addon):
         medicines = self._chosen(call)
         doses = self.log.between(first, last, medicines)
         if call.text("form", 10) == "json":
-            return {"name": f"Medicines until {last}.json", "text": as_json(medicines, doses, now)}
-        return {"name": f"Medicines until {last}.csv", "text": as_table(doses)}
+            return {
+                "name": t("Medicines until {last}.json", last=last),
+                "text": as_json(medicines, doses, now),
+            }
+        return {"name": t("Medicines until {last}.csv", last=last), "text": as_table(doses)}
 
     def _photo(self, call: Call) -> Reply:
         return FileReply(self.photos.path(call.params["name"]), "image/webp", immutable=True)
@@ -225,12 +229,12 @@ class MedsAddon(AboutMeds, Addon):
         slot = datetime.fromtimestamp(reminder.at).replace(second=0, microsecond=0)
         if now - reminder.at > STALE:
             count = len(self._due())
-            return replace(_note(f"{DOSE}:{self._today()}"), text=f"{count} planned for today {'is' if count == 1 else 'are'} still open.") if count else None  # fmt: skip
+            return replace(_note(f"{DOSE}:{self._today()}"), text=many(count, "{n} planned for today is still open.", "{n} planned for today are still open.")) if count else None  # fmt: skip
         doses = self.log.open_at(slot)
         if not doses:
             return None
-        text = "Planned for now." if len(doses) == 1 else f"{len(doses)} medicines are planned for now."
-        return replace(_note(f"{DOSE}:{wall(slot)}"), text=text, private=", ".join(_described(dose) for dose in doses), actions=(Action(TAKEN, "Taken"), Action(SKIPPED, "Leave out")))  # fmt: skip
+        text = many(len(doses), "Planned for now.", "{n} medicines are planned for now.")
+        return replace(_note(f"{DOSE}:{wall(slot)}"), text=text, private=", ".join(_described(dose) for dose in doses), actions=(Action(TAKEN, t("Taken")), Action(SKIPPED, t("Leave out"))))  # fmt: skip
 
     def note_action(self, key: str, action: str) -> None:
         """The button of a reminder counts for everything that is planned for its time and still open."""
@@ -258,7 +262,7 @@ class MedsAddon(AboutMeds, Addon):
 
     def _running_low(self, medicine: Medicine) -> None:
         left = number(medicine.stock or 0)
-        self.context.notify(Note(SUPPLY, "A medicine is running low", "Think of getting more.", private=f"{medicine.title}: {left} left", path=f"medicine/{medicine.id}", key=f"{SUPPLY}:{medicine.id}"))  # fmt: skip
+        self.context.notify(Note(SUPPLY, t("A medicine is running low"), t("Think of getting more."), private=f"{medicine.title}: {left} left", path=f"medicine/{medicine.id}", key=f"{SUPPLY}:{medicine.id}"))  # fmt: skip
 
     def _forget_supply(self, medicine: Medicine) -> None:
         if medicine.stock is None or medicine.stock > medicine.low:
@@ -287,9 +291,9 @@ class MedsAddon(AboutMeds, Addon):
             for medicine in self.cabinet.active():
                 slot = self._runs_low(medicine)
                 if slot and first <= slot.at.date() <= last:
-                    found.append(DatedItem(f"Refill {medicine.title}", slot.at.date(), text="The supply will run low.", path=f"medicine/{medicine.id}", icon="package"))  # fmt: skip
+                    found.append(DatedItem(t("Refill {title}", title=medicine.title), slot.at.date(), text=t("The supply will run low."), path=f"medicine/{medicine.id}", icon="package"))  # fmt: skip
             return found
-        words = {TAKEN: "Taken", LATE: "Taken late", SKIPPED: "Left out", "missed": "Missed"}
+        words = {TAKEN: t("Taken"), LATE: t("Taken late"), SKIPPED: t("Left out"), "missed": t("Missed")}
         return [
             DatedItem(
                 dose.medicine.title, date.fromisoformat(at[:10]), at[11:], text=words.get(dose.state, ""), path=f"day/{at[:10]}",
@@ -301,7 +305,7 @@ class MedsAddon(AboutMeds, Addon):
 
     def find_items(self, query: Query) -> Sequence[Found]:
         found = [
-            Found(medicine.title, f"medicine/{medicine.id}", "Not taken any more" if medicine.archived else medicine.note, FORM_ICONS[medicine.form])
+            Found(medicine.title, f"medicine/{medicine.id}", t("Not taken any more") if medicine.archived else medicine.note, FORM_ICONS[medicine.form])
             for medicine in self.cabinet.all() if query.fits(medicine.name, medicine.note, medicine.dose)
         ]  # fmt: skip
         return best_first(found, query)
@@ -315,10 +319,15 @@ class MedsAddon(AboutMeds, Addon):
         planned = [dose for dose in self.log.between(now.date(), now.date(), medicines) if dose.slot]
         part = sum(dose.done for dose in planned) / len(planned) if planned else None
         if due := sum(dose.state == DUE for dose in planned):
-            return Glance(f"{due} to take", "Planned for now or earlier today", "today", part)
+            return Glance(t("{due} to take", due=due), t("Planned for now or earlier today"), "today", part)
         if left := [dose for dose in planned if not dose.done]:
-            return Glance(f"Next at {left[0].slot[11:]}", f"{len(left)} more today", "today", part)
-        return Glance("All done", "Nothing more to take today", "today", part)
+            return Glance(
+                t("Next at {slot}", slot=left[0].slot[11:]),
+                t("{count} more today", count=len(left)),
+                "today",
+                part,
+            )
+        return Glance(t("All done"), t("Nothing more to take today"), "today", part)
 
 
 def _note(key: str) -> Note:

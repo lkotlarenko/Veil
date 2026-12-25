@@ -33,6 +33,7 @@ from veil.core.household import people
 from veil.core.household.common import Seat
 from veil.core.household.copies import Copies
 from veil.core.household.people import Profile
+from veil.core.i18n import AUTOMATIC, ENGLISH, N, languages, speaking, t
 from veil.core.jobs import JobEngine, Lanes
 from veil.core.lifecycle import Lifecycle, Rhythm
 from veil.core.navigation import Navigation
@@ -45,6 +46,7 @@ from veil.core.picker import FolderPicker
 from veil.core.registry import AddonRegistry
 from veil.core.services import registry as services
 from veil.core.services.registry import Services
+from veil.core.settings import Setting
 from veil.core.themes import Themes
 from veil.security import secrets
 from veil.security.outbound import OutboundClient
@@ -54,6 +56,13 @@ from veil.security.secrets import KeyKeeper, SecretStore
 if TYPE_CHECKING:
     from veil.core.media.playback import Playback
     from veil.core.subtitles import Subtitles
+
+
+# What Veil knows about a person. ``heard`` is the language in which their page was open the last time.
+PERSON = (
+    Setting("language", "choice", N("Language"), default=AUTOMATIC, choices=(AUTOMATIC, *languages())),
+    Setting("heard", "choice", "", default=ENGLISH, choices=tuple(languages())),
+)
 
 
 def steps(addons: Sequence[type[Described]]) -> dict[str, Sequence[Migration]]:
@@ -106,6 +115,7 @@ class Space:
         self._users = 0
         self._used = time.monotonic()
         self._leaving = False
+        self._heard = ""
         self._classes = addons
         self.steps = steps(addons)
         # A backup changes places with the present data before anything is opened.
@@ -121,11 +131,14 @@ class Space:
                     addon.restored(self.database, folders.files / addon.id)
                 stands.forget_times(self.database)
             self.secrets = SecretStore(self.database, keepers(folders.data))
+            self.person = settings.Settings(self.database, self.secrets, "person", PERSON)
             self.themes = Themes(self.database)
             self.events = EventBus()
             self.jobs = JobEngine(self.database, self.events, folders.cache / "jobs", lanes=lanes)
+            self.jobs.voice = self.voice
             self.picker = FolderPicker()
             self.notifications = Notifications(self.database, self.secrets, self.events, messages)
+            self.notifications.voice = self.voice
             # A game or a recording is not disturbed by anything that can wait.
             self.notifications.busy = lambda: lanes.governor.look().busy
             if restoring:
@@ -146,6 +159,18 @@ class Space:
     @property
     def is_owner(self) -> bool:
         return self.profile.is_owner
+
+    def voice(self) -> str:
+        """The language in which Veil talks to this person when no page asks, such as in a reminder."""
+        chosen: str = self.person.get("language")
+        return self.person.get("heard") if chosen == AUTOMATIC else chosen
+
+    def hear(self, language: str) -> None:
+        """A page of this person is open in this language."""
+        if language != self._heard:
+            self._heard = language
+            if self.person.get("heard") != language:
+                self.person.set("heard", language)
 
     def contents(self, data: Path) -> Contents:
         """Describe what belongs to a person whose data is in this folder."""
@@ -203,7 +228,7 @@ class Space:
         """The name of whoever runs a job, and where its page is."""
         if stand := self.addons.stands.get(worker):
             return stand.name, stand.id
-        return ("Backups", "settings/backup") if worker == backup.OWNER else ("Veil", "settings/program")
+        return (t("Backups"), "settings/backup") if worker == backup.OWNER else ("Veil", "settings/program")
 
     def answers(self) -> bool:
         """Whether the data can be used. It is asked once after a restore."""
@@ -236,7 +261,8 @@ class Space:
         return self.addons.next_time(usual)
 
     def work(self, usual: float, *, everything: bool = False) -> int:
-        return self.addons.work(usual, everything=everything)
+        with speaking(self.voice()):
+            return self.addons.work(usual, everything=everything)
 
     def relax(self) -> None:
         self.database.relax()

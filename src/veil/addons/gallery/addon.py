@@ -39,6 +39,7 @@ from veil.core.contract import (
 from veil.core.errors import Problem
 from veil.core.figures import Figures, Media
 from veil.core.finding import Found, Query, best_first
+from veil.core.i18n import t
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import UNFINISHED, Job, JobHandler
 from veil.core.media.ffmpeg import FFmpeg
@@ -255,8 +256,8 @@ class GalleryAddon(AboutGallery, Addon):
 
     def find_items(self, query: Query) -> Sequence[Found]:
         """Folders, albums and tags lead to many files, so they come first. But they always leave room for files."""
-        albums = [Found(album["name"], f"album/{album['id']}", "Album", "images") for album in self.marks.albums()]  # fmt: skip
-        tags = [Found(tag["tag"], f"tag/{quote(tag['tag'], safe='')}", "Tag", "tag") for tag in self.marks.tags()]  # fmt: skip
+        albums = [Found(album["name"], f"album/{album['id']}", t("Album"), "images") for album in self.marks.albums()]  # fmt: skip
+        tags = [Found(tag["tag"], f"tag/{quote(tag['tag'], safe='')}", t("Tag"), "tag") for tag in self.marks.tags()]  # fmt: skip
         many = [*(item for item in [*albums, *tags] if query.fits(item.title)), *self.explorer.named(query)]
         files = self.explorer.files_named(query)
         room = max(query.limit // 2, query.limit - len(files))
@@ -369,7 +370,7 @@ class GalleryAddon(AboutGallery, Addon):
         paths, database = call.data.get("paths"), self.context.database
         folders = list(self.index.folders())
         if not isinstance(paths, list) or not 1 <= len(paths) <= MAX_ITEMS or not folders:
-            raise Problem(f"Choose between 1 and {MAX_ITEMS} files.")
+            raise Problem(t("Choose between 1 and {most} files.", most=MAX_ITEMS))
         with database.transaction():
             for path, created in zip(paths, database.next_times("gallery_saved", len(paths)), strict=True):
                 if not is_safe_relative(path):

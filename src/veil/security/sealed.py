@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from veil.core.errors import Problem
+from veil.core.i18n import t
 
 MAGIC = b"veil-sealed-1\n"
 SALT, PIECE, TAG = 16, 64 * 1024, 16
@@ -37,7 +38,10 @@ class WrongPassphrase(Problem):
 def check_passphrase(value: str) -> str:
     if len(value.strip()) < MIN_PASSPHRASE:
         raise Problem(
-            f"Choose a passphrase with at least {MIN_PASSPHRASE} characters. A few words are easy to remember."
+            t(
+                "Choose a passphrase with at least {least} characters. A few words are easy to remember.",
+                least=MIN_PASSPHRASE,
+            )
         )
     if len(value) > MAX_PASSPHRASE:
         raise Problem("This passphrase is too long.")

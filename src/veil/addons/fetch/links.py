@@ -13,6 +13,7 @@ from pathlib import PurePosixPath
 from urllib.parse import unquote, urlsplit
 
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.zipping import safe_name
 from veil.security.outbound import OutboundClient, OutboundError, page_address
 
@@ -56,7 +57,9 @@ def find_links(text: str) -> list[Link]:
             if len(url) <= MAX_LINK and len(url) > len("https://") and url not in found:
                 found[url] = Link(url, sums[0].lower() if len(sums) == 1 else "")
                 if len(found) > MAX_LINKS:
-                    raise Problem(f"There are more than {MAX_LINKS} links in this text. Use fewer at once.")
+                    raise Problem(
+                        t("There are more than {most} links in this text. Use fewer at once.", most=MAX_LINKS)
+                    )
     return list(found.values())
 
 
@@ -119,25 +122,25 @@ def name_of(url: str, headers: Message) -> str:
     name = safe_name(name, "").lstrip(".- ")
     media_type = (headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
     if not PurePosixPath(name).suffix and media_type != "application/octet-stream":
-        name = f"{name or 'Download'}{_TYPES.guess_extension(media_type) or ''}"
+        name = f"{name or t('Download')}{_TYPES.guess_extension(media_type) or ''}"
     if (headers.get("Content-Encoding") or "").strip().lower() == "gzip" and not name.lower().endswith(
         (".gz", ".tgz")
     ):
         name += ".gz"  # It was asked for as it is, so what arrives is a packed file.
-    return name or "Download"
+    return name or t("Download")
 
 
 def refusal(status: int) -> str:
     """What the answer of a server means for people."""
     if status in {401, 402, 403, 407}:
-        return "The server does not give out this file. You may have to log in on its website first."
+        return t("The server does not give out this file. You may have to log in on its website first.")
     if status in {404, 410}:
-        return "This file does not exist any more."
+        return t("This file does not exist any more.")
     if status == 429:
-        return "The server wants a break. Try again later."
+        return t("The server wants a break. Try again later.")
     if status >= 500:
-        return "The server has a problem. Try again later."
-    return "The server does not send this file."
+        return t("The server has a problem. Try again later.")
+    return t("The server does not send this file.")
 
 
 def look_at(outbound: OutboundClient, url: str) -> dict[str, object]:

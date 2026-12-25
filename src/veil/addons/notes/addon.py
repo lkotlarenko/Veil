@@ -24,6 +24,7 @@ from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
+from veil.core.i18n import N, number_text, t
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import JobHandler
 from veil.core.media.animated import AnimatedPictures
@@ -33,7 +34,7 @@ from veil.core.media_types import EXTENSIONS
 from veil.security.files import private_folder, write_private
 
 HOUR = 3600.0
-KEEP: dict[str, float | None] = {"Until I delete them": None, "1 hour": HOUR, "24 hours": 24 * HOUR}
+KEEP: dict[str, float | None] = {N("Until I delete them"): None, N("1 hour"): HOUR, N("24 hours"): 24 * HOUR}
 MAX_REQUEST = 6 * MAX_BODY + 20_000  # Some characters need six bytes in JSON.
 MAX_FILE = 4 * MAX_BODY
 MAX_REMOVED = 1000
@@ -126,7 +127,7 @@ class NotesAddon(AboutNotes, Addon):
         if note and (clip is None or note["changed"] > clip[1]):
             title = note["title"] or note["excerpt"] or "A note"
             return Glance(title, note["excerpt"] if note["title"] else "", f"note/{note['id']}")
-        return Glance(clip[0], "Pinned for all your devices") if clip else None
+        return Glance(clip[0], t("Pinned for all your devices")) if clip else None
 
     def dated_items(self, feed: str, first: date, last: date) -> Sequence[DatedItem]:
         found = []
@@ -134,7 +135,7 @@ class NotesAddon(AboutNotes, Addon):
             for item in written(note["title"], note["body"]):
                 if item.task != (feed == "tasks") or not first <= item.day <= last:
                     continue
-                title = line(note["title"], 100) or "Note"
+                title = line(note["title"], 100) or t("Note")
                 found.append(DatedItem(item.text or title, item.day, item.time, text=title if item.text and item.text != title else "", path=f"note/{note['id']}",
                                        icon="list-checks" if item.task else "notebook-pen", done=item.done))  # fmt: skip
                 if len(found) > MAX_ITEMS:  # There is more, and the calendar says so.
@@ -145,11 +146,11 @@ class NotesAddon(AboutNotes, Addon):
         """Notes first, and then what is shared with all devices."""
         rows = self.notes.find(" ".join(query.words), "", "", 0, query.limit)["notes"]
         notes = [
-            Found(row["title"] or row["excerpt"] or "Empty note", f"note/{row['id']}", row["excerpt"] if row["title"] else row["folder"])
+            Found(row["title"] or row["excerpt"] or t("Empty note"), f"note/{row['id']}", row["excerpt"] if row["title"] else row["folder"])
             for row in rows
         ]  # fmt: skip
         clips = [
-            Found(clip["text"][:400], f"clip/{clip['id']}", "On all your devices", "clipboard")
+            Found(clip["text"][:400], f"clip/{clip['id']}", t("On all your devices"), "clipboard")
             for clip in self.clips.public()
             if clip["text"] and query.fits(clip["text"])
         ]
@@ -190,7 +191,11 @@ class NotesAddon(AboutNotes, Addon):
         (file,) = self.context.inputs.open_all([call.text("file", 200)], ("text",))
         if file.size > MAX_FILE:
             raise Problem(
-                f"This file is too large. A note can have up to {MAX_BODY:,} characters.", status=413
+                t(
+                    "This file is too large. A note can have up to {most} characters.",
+                    most=number_text(MAX_BODY),
+                ),
+                status=413,
             )
         return {
             "note": self.notes.save({"title": Path(file.name).stem, "body": decode(file.path.read_bytes())})
@@ -249,7 +254,7 @@ class NotesAddon(AboutNotes, Addon):
         files = self.context.inputs.open_all(call.data.get("files"), ("image",))
         share = call.data.get("share") is True
         if len(files) > MAX_BROUGHT:
-            raise Problem(f"Choose up to {MAX_BROUGHT} pictures at once.")
+            raise Problem(t("Choose up to {most} pictures at once.", most=MAX_BROUGHT))
         for file in files:
             self.arrivals.check_room(file.size)
         return {"pictures": [self._keep(file.name, file.path, share) for file in files]}
@@ -315,4 +320,4 @@ class NotesAddon(AboutNotes, Addon):
 
 
 def _file_name(title: str) -> str:
-    return f"{line(_UNSAFE.sub(' ', title), 80).strip(' .') or 'Note'}.md"
+    return f"{line(_UNSAFE.sub(' ', title), 80).strip(' .') or t('Note')}.md"

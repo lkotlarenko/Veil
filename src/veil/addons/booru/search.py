@@ -14,6 +14,7 @@ from veil.addons.booru.adapters.base import Adapter
 from veil.addons.booru.client import SourceClient
 from veil.addons.booru.definition import SourceError
 from veil.core.errors import Problem
+from veil.core.i18n import N, in_this_language, t
 from veil.core.paging import Feed
 
 PREFETCH_THRESHOLD = 5
@@ -21,7 +22,7 @@ WINDOW_PAGES = 2
 RETRY_COOLDOWN = 12.0
 MAX_SEARCH_PAGES = 10000
 MAX_BARREN_PAGES = 20
-ALL_HIDDEN = (
+ALL_HIDDEN = N(
     "Your filters hide everything that was found so far. Change them, or look further with “Try again”."
 )
 
@@ -238,7 +239,10 @@ class BooruSearch:
             self._worker_running = True
             self.loading = True
         threading.Thread(
-            target=self._fill_worker, args=(generation,), daemon=True, name=f"fill-{generation}"
+            target=in_this_language(self._fill_worker),
+            args=(generation,),
+            daemon=True,
+            name=f"fill-{generation}",
         ).start()
 
     def _fill_worker(self, generation: int) -> None:
@@ -249,7 +253,7 @@ class BooruSearch:
                     if generation != self.generation:
                         return
                     if len(self.visited_pids) > MAX_SEARCH_PAGES:
-                        self.error = "This search has too many results. Add another tag."
+                        self.error = t("This search has too many results. Add another tag.")
                         break
                     pid = None
                     if self.pending_pids:

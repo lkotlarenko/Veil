@@ -18,6 +18,7 @@ from veil.addons.gallery.previews import Previews
 from veil.addons.gallery.tables import WEB
 from veil.core.contract import AddonContext, Call, FileReply, Reply, Route
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.jobs import Job
 from veil.core.media.animated import AnimatedPictures, Moving, Options
 from veil.core.media.frame_plan import FramePlan, Shape, Step, limit_rate
@@ -32,7 +33,7 @@ TIMEOUT = 30.0
 _CAN = ", ".join(f"'{mime}'" for mime in MAY_MOVE)
 _UNKNOWN = f"moving = 0 AND folder <> {WEB} AND mime IN ({_CAN})"
 # ruff: noqa: S608 - only fixed names and question marks are put together here.
-_NONE = "There is no moving preview of this file."
+_NONE = N("There is no moving preview of this file.")
 
 
 def excerpt(plan: FramePlan) -> FramePlan:
@@ -81,7 +82,7 @@ class Motion:
         """Tell which of these files move. The page asks for what it shows, after it was shown."""
         ids = call.data.get("ids")
         if not isinstance(ids, list) or not 1 <= len(ids) <= MOST_AT_ONCE or not all(type(one) is int for one in ids):  # fmt: skip
-            raise Problem(f"Choose between 1 and {MOST_AT_ONCE} files.")
+            raise Problem(t("Choose between 1 and {most_at_once} files.", most_at_once=MOST_AT_ONCE))
         unknown = [media_id for media_id in ids if self._may_move(media_id)]
         self._remember([(media_id, self.of(media_id) is not None) for media_id in unknown])
         items = self._index.describe(ids)

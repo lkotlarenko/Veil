@@ -10,6 +10,7 @@ from typing import Any
 
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import number_text, t
 from veil.core.zipping import MAX_ITEMS
 
 MAX_TAG = 50
@@ -29,16 +30,16 @@ def check_ids(value: object) -> list[int]:
         or not 1 <= len(value) <= MAX_ITEMS
         or not all(type(item) is int for item in value)
     ):
-        raise Problem(f"Choose between 1 and {MAX_ITEMS} files.")
+        raise Problem(t("Choose between 1 and {most} files.", most=MAX_ITEMS))
     return list(dict.fromkeys(value))
 
 
 def check_tags(value: object) -> list[str]:
     if not isinstance(value, list) or len(value) > MAX_TAGS or not all(isinstance(tag, str) for tag in value):
-        raise Problem(f"A file can have up to {MAX_TAGS} tags.")
+        raise Problem(t("A file can have up to {most} tags.", most=MAX_TAGS))
     tags = [" ".join(tag.split()).casefold() for tag in value]
     if any(len(tag) > MAX_TAG or not tag.isprintable() or "," in tag for tag in tags):
-        raise Problem(f"A tag can have up to {MAX_TAG} letters, and no comma.")
+        raise Problem(t("A tag can have up to {most} letters, and no comma.", most=MAX_TAG))
     return list(dict.fromkeys(tag for tag in tags if tag))
 
 
@@ -61,7 +62,7 @@ class Marks:
 
     def check_saved(self) -> None:
         if self._database.read("SELECT COUNT(*) AS n FROM gallery_saved")[0]["n"] > MAX_ITEMS:
-            raise Problem(f"You can save up to {MAX_ITEMS} files. Albums can hold more.")
+            raise Problem(t("You can save up to {most} files. Albums can hold more.", most=MAX_ITEMS))
 
     def rate(self, ids: Sequence[int], stars: object) -> None:
         if type(stars) is not int or not 0 <= stars <= 5:
@@ -91,7 +92,7 @@ class Marks:
                         tag, media_id,
                     )  # fmt: skip
                 if add and len(self.tags_of(media_id)) > MAX_TAGS:
-                    raise Problem(f"A file can have up to {MAX_TAGS} tags.")
+                    raise Problem(t("A file can have up to {most} tags.", most=MAX_TAGS))
 
     def tags_of(self, media_id: int) -> list[str]:
         rows = self._database.read(
@@ -144,13 +145,13 @@ class Marks:
     def _album_name(self, name: str) -> str:
         name = " ".join(name.split())
         if not 1 <= len(name) <= MAX_NAME or not name.isprintable():
-            raise Problem(f"Give the album a name with up to {MAX_NAME} letters.")
+            raise Problem(t("Give the album a name with up to {most} letters.", most=MAX_NAME))
         return name
 
     def new_album(self, name: str) -> int:
         with self._database.transaction():
             if len(self._database.read("SELECT id FROM gallery_albums")) >= MAX_ALBUMS:
-                raise Problem(f"There can be up to {MAX_ALBUMS} albums.")
+                raise Problem(t("There can be up to {most} albums.", most=MAX_ALBUMS))
             created = self._database.next_times("gallery_albums")[0]
             try:
                 self._database.write("INSERT INTO gallery_albums (name, created) VALUES (?, ?)",
@@ -193,4 +194,4 @@ class Marks:
                     )  # fmt: skip
             count = database.read("SELECT COUNT(*) AS n FROM gallery_album_files WHERE album = ?", album)
             if count[0]["n"] > MAX_ALBUM_FILES:
-                raise Problem(f"An album can have up to {MAX_ALBUM_FILES:,} files.")
+                raise Problem(t("An album can have up to {most} files.", most=number_text(MAX_ALBUM_FILES)))

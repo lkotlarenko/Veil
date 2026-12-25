@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import shutil
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -12,13 +13,15 @@ from pathlib import Path
 
 from veil.core.community.tables import MAX_PACKAGE, MAX_UNPACKED
 from veil.core.errors import Problem
+from veil.core.i18n import N, Words, clean_catalog, t, words_script
 from veil.core.manifest import FILE, MAX_MANIFEST, Manifest, parse_manifest
 from veil.security.unpack import BadArchive, unpack_zip
 
 MAX_FILES = 500
 MAX_BACKEND = 1024**2
 MAX_STEPS = 1024**2
-DAMAGED = "This file is damaged, or it is no addon for Veil."
+MAX_WORDS = 1024**2  # Translations for one language.
+DAMAGED = N("This file is damaged, or it is no addon for Veil.")
 # What a page can load. Everything else in the folder of the page is refused, so nobody wonders why it is missing.
 PAGE_TYPES: Mapping[str, str] = {
     ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml",
@@ -58,6 +61,17 @@ class Package:
         data = self.read(f"{self.page_folder}/{name}") if media_type else None
         return (data, media_type) if data is not None and media_type else None
 
+    def words(self, language: str, part: str) -> Mapping[str, Words]:
+        """Return its own translations for its ``page``, or for what its description says (``program``)."""
+        try:
+            data = self.read(f"locales/{language}.json")
+            return clean_catalog(json.loads(data)).get(part, {}) if data else {}
+        except (Problem, ValueError, RecursionError):
+            return {}
+
+    def page_words(self, language: str) -> bytes:
+        return words_script(self.words(language, "page"))
+
     def is_complete(self) -> bool:
         try:
             return all(self.folder.joinpath(*name.split("/")).stat().st_size == size for name, (size, _) in self.files.items())  # fmt: skip
@@ -83,11 +97,18 @@ def open_package(file: Path, folder: Path, check: Callable[[], None] = lambda: N
         package = Package(folder, manifest, files)
         for name in (manifest.entry_frontend, manifest.entry_backend, *manifest.migrations):
             if name and name not in files:
-                raise Problem(f"“{manifest.name}” is not complete: {name} is missing.")
+                raise Problem(
+                    t("“{name}” is not complete: {name2} is missing.", name=manifest.name, name2=name)
+                )
+        for name, (size, _) in files.items():
+            if name.startswith("locales/") and name.endswith(".json"):
+                _check_words(folder / name, size, manifest.name)
         if manifest.entry_backend and files[manifest.entry_backend][0] > MAX_BACKEND:
-            raise Problem(f"The program of “{manifest.name}” is larger than 1 MB.")
+            raise Problem(t("The program of “{name}” is larger than 1 MB.", name=manifest.name))
         if sum(files[name][0] for name in manifest.migrations) > MAX_STEPS:
-            raise Problem(f"The steps for the database of “{manifest.name}” are larger than 1 MB.")
+            raise Problem(
+                t("The steps for the database of “{name}” are larger than 1 MB.", name=manifest.name)
+            )
         return package
     except BadArchive as exc:
         shutil.rmtree(folder, ignore_errors=True)
@@ -95,3 +116,14 @@ def open_package(file: Path, folder: Path, check: Callable[[], None] = lambda: N
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)
         raise
+
+
+def _check_words(file: Path, size: int, addon: str) -> None:
+    if size > MAX_WORDS:
+        raise Problem(t("The translations of “{name}” are larger than 1 MB.", name=addon))
+    try:
+        clean_catalog(json.loads(file.read_bytes()))
+    except (ValueError, RecursionError) as exc:
+        raise Problem(
+            t("“{file}” of “{name}” is no list of translations.", file=file.name, name=addon)
+        ) from exc

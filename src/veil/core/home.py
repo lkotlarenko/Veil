@@ -19,6 +19,7 @@ from typing import Any, Protocol
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.glances import Glance, one_line
+from veil.core.i18n import many, number_text, t
 from veil.core.navigation import MAX_KNOWN, place_new
 from veil.core.stands import Stand
 
@@ -94,8 +95,8 @@ class Home:
     def widgets(self) -> list[dict[str, str]]:
         """Describe everything that can be on the homepage now."""
         found = [
-            {"id": NETWORK, "name": "Network and storage", "icon": "wifi", "from": "Veil"},
-            {"id": TASKS, "name": "Running tasks", "icon": "list-checks", "from": "Veil"},
+            {"id": NETWORK, "name": t("Network and storage"), "icon": "wifi", "from": "Veil"},
+            {"id": TASKS, "name": t("Running tasks"), "icon": "list-checks", "from": "Veil"},
         ]
         if not self._computer:
             del found[0]
@@ -158,23 +159,23 @@ class Home:
         if name == NETWORK:
             disk = shutil.disk_usage(self._data)
             return Glance(
-                "Open to your Wi-Fi" if online else "Only on this computer",
-                f"{disk.free // GIGABYTE} GB free of {disk.total // GIGABYTE} GB",
+                t("Open to your Wi-Fi") if online else t("Only on this computer"),
+                t("{free} GB free of {total} GB", free=disk.free // GIGABYTE, total=disk.total // GIGABYTE),
                 part=1 - disk.free / disk.total if disk.total else None, path="settings/security",
             )  # fmt: skip
         count = self._tasks()
-        return Glance(str(count) if count else "Nothing", "task is running" if count == 1 else "tasks are running" if count else "is running")  # fmt: skip
+        return Glance(number_text(count) if count else t("Nothing"), many(count, "task is running", "tasks are running") if count else t("is running"))  # fmt: skip
 
 
 def _problem(name: str, value: object) -> str | None:
     """Say what is wrong with the form of a choice. Whether an addon is still there is another question."""
     if name in CHOICES:
-        return None if value in CHOICES[name] else "Choose one of the possibilities."
+        return None if value in CHOICES[name] else t("Choose one of the possibilities.")
     if name in TEXTS:
         fits = isinstance(value, str) and len(value) <= TEXTS[name] and value == one_line(value)
-        return None if fits else f"This text can have up to {TEXTS[name]} characters."
+        return None if fits else t("This text can have up to {texts} characters.", texts=TEXTS[name])
     if name == "grouped":
-        return None if isinstance(value, bool) else "Choose on or off."
+        return None if isinstance(value, bool) else t("Choose on or off.")
     if name == "start":
         fits = isinstance(value, str)
     else:

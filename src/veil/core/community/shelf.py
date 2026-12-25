@@ -21,6 +21,7 @@ from typing import Any
 
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.jobs import DISK_RESERVE, Job
 from veil.core.manifest import GUEST_KINDS
 from veil.core.media_types import kind_of
@@ -42,8 +43,8 @@ SQL_MEMORY = 512 * 1024**2
 SQL_TIMEOUT = 25.0  # A little more than the worker allows itself.
 SQL_ANSWER = 24 * 1024**2
 STEPS_TIMEOUT = 300.0
-FULL = "The library of this addon is full. Delete something in it first."
-NO_SPACE = "There is not enough free disk space."
+FULL = N("The library of this addon is full. Delete something in it first.")
+NO_SPACE = N("There is not enough free disk space.")
 _ID = re.compile(r"[0-9a-f]{32}")
 
 
@@ -88,7 +89,7 @@ class Databases:
         if not isinstance(statements, list) or not 0 < len(statements) <= MAX_STATEMENTS or any(
             not isinstance(item, list) or len(item) != 2 for item in statements
         ):  # fmt: skip
-            raise Problem(f"Give up to {MAX_STATEMENTS} statements with their values.")
+            raise Problem(t("Give up to {most} statements with their values.", most=MAX_STATEMENTS))
         with self._lock:
             lock = self._locks[addon]
         with lock:
@@ -219,7 +220,7 @@ class Library:
         found = self.about(addon, file_id)
         path = resolve_inside(self._folder / addon, found["id"])
         if path is None:
-            raise Problem(f"“{found['name']}” is not there any more.", status=404)
+            raise Problem(t("“{name}” is not there any more.", name=found["name"]), status=404)
         return path
 
     # --- Changing ---
@@ -228,7 +229,7 @@ class Library:
         """Begin a new file. Those that nobody finishes end with their ``task``. Of others only the newest stay open."""
         clean = safe_name(str(name or "").strip()[:200], "file.txt").lstrip(".") or "file.txt"
         if kind_of(clean) not in GUEST_KINDS:
-            raise Problem(f"Veil does not know this kind of file: “{clean}”.", status=415)
+            raise Problem(t("Veil does not know this kind of file: “{clean}”.", clean=clean), status=415)
         if not 0 <= expected <= MAX_FILE:
             raise Problem("This file is larger than it may be.", status=413)
         with self._lock:

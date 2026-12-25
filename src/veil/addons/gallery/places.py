@@ -13,13 +13,14 @@ from typing import Any
 
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import N
 from veil.core.naming import natural
 
 MAX_PLACES = 50_000  # With more, only the ones with files are known.
 BATCH = 500
 COVERS = 4
 MOVING = "moving"  # Pictures that move, next to the kinds of files that core/media_types.py knows.
-GONE = "This folder no longer exists."
+GONE = N("This folder no longer exists.")
 # ruff: noqa: S608 - only fixed names and question marks are put together here.
 
 

@@ -15,6 +15,7 @@ from veil.addons.gallery.links import Links, check_addresses
 from veil.addons.gallery.marks import Marks, check_ids
 from veil.core.contract import MAX_LIST_BODY, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.jobs import Job
 from veil.core.zipping import MAX_ITEMS
 
@@ -63,7 +64,7 @@ class Desk:
             "inside": inside,
             "copy": copy,
         }
-        title = "Copying files" if copy else "Moving files"
+        title = t("Copying files") if copy else t("Moving files")
         return {"job": self._context.submit("move", params, title=title, total=len(items)).snapshot()}
 
     def _place(self, call: Call) -> int:
@@ -79,7 +80,7 @@ class Desk:
         """Take a finished move back."""
         moved = self._changes.take_back(call.text("job", 64))
         params = {"back": [astuple(record) for record in moved]}
-        title = "Moving files back"
+        title = t("Moving files back")
         return {"job": self._context.submit("move", params, title=title, total=len(moved)).snapshot()}
 
     def run_move(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
@@ -99,7 +100,7 @@ class Desk:
         """Bring deleted files back, or delete them for good."""
         ids = call.data.get("ids")
         if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_ITEMS:
-            raise Problem(f"Choose between 1 and {MAX_ITEMS} files.")
+            raise Problem(t("Choose between 1 and {most} files.", most=MAX_ITEMS))
         forever = call.data.get("forever") is True
         try:
             count = self._changes.purge(ids) if forever else self._changes.restore(ids)

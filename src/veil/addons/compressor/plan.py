@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.media.animated import Moving
 from veil.core.media.ffmpeg import Info, Picture
 
@@ -119,7 +120,7 @@ def plan_target(info: Info, target: int) -> TargetPlan:
 
 def too_long(info: Info, bits: int) -> str:
     smallest = max(1, round(bits * info.duration / 8 / MUXING / MEGABYTE + 0.5))
-    return f"This file is too long for this size. It needs at least {smallest} MB."
+    return t("This file is too long for this size. It needs at least {smallest} MB.", smallest=smallest)
 
 
 def guess(info: Info, preset: Preset) -> int:

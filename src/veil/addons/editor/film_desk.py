@@ -18,6 +18,7 @@ from veil.addons.editor.hearing import heard_file, window
 from veil.addons.editor.recipe import number_between
 from veil.core.contract import AddonContext, Call, FileReply, Reply, Route, StreamReply
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.inputs import MAX_FILES, InputFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.media.ffmpeg import Info, Picture
@@ -37,10 +38,10 @@ TRY = "film-try"
 _WANTED = ("parts", "format", "side", "together", "quick", "look", "details", "tags")
 _HEARD = ("parts", "look")
 _SOUND_HELP = {
-    "mp3": "Plays everywhere.",
-    "m4a": "For phones.",
+    "mp3": N("Plays everywhere."),
+    "m4a": N("For phones."),
     "opus": "Small files.",
-    "wav": "Not compressed.",
+    "wav": N("Not compressed."),
 }
 
 
@@ -84,15 +85,15 @@ class FilmDesk:
     def _look(self, file: InputFile, job: Job | None = None) -> tuple[Info, Picture]:
         info = self.ffmpeg.look_at(file.path, job)
         if info.picture is None:
-            raise Problem(f"“{file.name}” has no picture.")
+            raise Problem(t("“{name}” has no picture.", name=file.name))
         if not info.duration:
-            raise Problem(f"The length of “{file.name}” is unknown, so it cannot be cut.")
+            raise Problem(t("The length of “{name}” is unknown, so it cannot be cut.", name=file.name))
         return info, info.picture
 
     # --- For the page ---
 
     def options(self, call: Call) -> Reply:
-        films = {"mp4": "Plays almost everywhere.", "webm": "For websites. Takes much longer to make."}
+        films = {"mp4": t("Plays almost everywhere."), "webm": t("For websites. Takes much longer to make.")}
         return {
             "ready": self.ffmpeg.ready,
             "films": [{"id": key, "name": name, "help": films[key]} for key, name in FILMS.items()],
@@ -135,7 +136,7 @@ class FilmDesk:
         """Work out what to do: one plan for each file that is made."""
         refs = list(dict.fromkeys(part.ref for part in film.parts))
         if len(refs) > MAX_FILES:
-            raise Problem(f"Choose up to {MAX_FILES} files at once.")
+            raise Problem(t("Choose up to {most} files at once.", most=MAX_FILES))
         files = {file.ref: file for file in self.context.inputs.open_all(refs, KINDS)}
         sources = sources_of(film, {ref: (file, self._look(file, job)[0]) for ref, file in files.items()})
         groups = [sources] if film.together else [[source] for source in sources]
@@ -163,7 +164,11 @@ class FilmDesk:
         if params["subtitles"] not in ("", *WRITTEN):
             raise Problem("Choose a kind of subtitles.")
         first = plans[0].sources[0].file.name
-        title = f"Editing “{first}”" if len(film.parts) == 1 else f"Editing {len(film.parts)} parts"
+        title = (
+            t("Editing “{first}”", first=first)
+            if len(film.parts) == 1
+            else t("Editing {count} parts", count=len(film.parts))
+        )
         return {"job": self.context.submit("film", params, title=title, total=len(plans)).snapshot()}
 
     def run(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
@@ -202,11 +207,11 @@ class FilmDesk:
         parts = [(one.file, one.part.start, one.part.end, one.part.speed) for one in plan.sources]
         text = self._subtitles(parts, form)
         if not text:
-            return "There are no subtitles, because no speech was written down for this video."
+            return t("There are no subtitles, because no speech was written down for this video.")
         made = work / f"subtitles.{form}"
         made.write_text(text, encoding="utf-8", newline="\n")
         delivery.add(made, f"{Path(name).stem}.{form}")
-        return "The subtitles are next to it."
+        return t("The subtitles are next to it.")
 
     # --- Hearing the changes of the sound before ---
 
@@ -253,7 +258,7 @@ class FilmDesk:
         folder = call.text("folder", 64)
         check_folder(self.context, folder, 0)
         params = {"part": call.data["part"], "format": form, "folder": folder}
-        title = f"Saving a picture of “{plan.sources[0].file.name}”"
+        title = t("Saving a picture of “{name}”", name=plan.sources[0].file.name)
         return {"job": self.context.submit("still", params, title=title, total=1).snapshot()}
 
     def run_still(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
@@ -263,7 +268,12 @@ class FilmDesk:
             (plan,) = self._plans(clean_film({"parts": [params["part"]], "format": "mp4"}), job)
             source = plan.sources[0]
             minutes, seconds = divmod(source.part.start, 60)
-            row["name"] = f"{Path(source.file.name).stem} {int(minutes)}m{seconds:04.1f}s"
+            row["name"] = t(
+                "{stem} {minutes}m{seconds}s",
+                stem=Path(source.file.name).stem,
+                minutes=int(minutes),
+                seconds=format(seconds, "04.1f"),
+            )
             target = work / f"result.{params['format']}"
             make_still(self.ffmpeg, job, source, target)
             size = target.stat().st_size

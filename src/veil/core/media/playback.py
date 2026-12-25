@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from veil.core.errors import Problem
+from veil.core.i18n import N
 from veil.core.inputs import InputFile, InputFiles
 from veil.core.media.animated import AnimatedPictures, Moving
 from veil.core.media.cache import PictureCache
@@ -23,7 +24,7 @@ SHEET_POINTS = 4_000_000  # 16 MB in the memory of a browser.
 SHEET_HEIGHT = 16_000
 SHEET_FRAMES = 24
 MAX_CACHE = 256 * 1024**2
-GONE = "This moving picture has changed. Please open it again."
+GONE = N("This moving picture has changed. Please open it again.")
 
 
 class Playback:

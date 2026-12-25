@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 from typing import Literal, TypeVar
 
 from veil.core.glances import shorten
+from veil.core.i18n import N
 
 MAX_TITLE, MAX_BODY = 120, 300
 MAX_ACTIONS = 3
@@ -47,7 +48,7 @@ class Action:
     label: str
 
 
-DONE = Action("done", "Done")
+DONE = Action("done", N("Done"))
 
 
 @dataclass(frozen=True)
@@ -79,7 +80,7 @@ class Reminder(Note):
     at: float = 0.0
 
 
-N = TypeVar("N", bound=Note)
+Told = TypeVar("Told", bound=Note)
 
 
 @dataclass(frozen=True)
@@ -123,7 +124,7 @@ def check_key(key: str) -> str:
     return key
 
 
-def clean(note: N, name: str) -> N:
+def clean(note: Told, name: str) -> Told:
     """Return a note whose texts are short and harmless. Keys, paths and actions come from the program and have to be right."""
     if note.key or isinstance(note, Reminder):
         check_key(note.key)

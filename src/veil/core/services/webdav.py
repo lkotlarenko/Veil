@@ -10,6 +10,7 @@ from email.utils import parsedate_to_datetime
 from typing import Any, BinaryIO
 from urllib.parse import quote, unquote, urlsplit
 
+from veil.core.i18n import N, t
 from veil.core.markup import tokens
 from veil.core.services.base import (
     BUSY,
@@ -41,24 +42,26 @@ _QUESTION = (
 class WebDavStorage(StorageService):
     type = "webdav"
     name = "WebDAV"
-    note = "Nextcloud, many network drives and some clouds offer it. You need its address, your name and a password."
+    note = N(
+        "Nextcloud, many network drives and some clouds offer it. You need its address, your name and a password."
+    )
     config_schema = (
-        Field("url", "address", "Address", placeholder="https://cloud.example.com/dav"),
-        Field("user", "text", "Name"),
-        Field("password", "secret", "Password", help="If the service offers passwords for apps, make one for Veil."),
+        Field("url", "address", N("Address"), placeholder=N("https://cloud.example.com/dav")),
+        Field("user", "text", N("Name")),
+        Field("password", "secret", N("Password"), help=N("If the service offers passwords for apps, make one for Veil.")),
         FOLDER, HOME, PLAIN,
     )  # fmt: skip
     presets = (
         Preset(
-            "nextcloud", "Nextcloud", "Make an app password in your settings there, under “Security”.",
-            helps={"url": "In “Files”, open the settings at the bottom left and copy the WebDAV address."},
-            labels={"password": "App password"},
+            "nextcloud", N("Nextcloud"), N("Make an app password in your settings there, under “Security”."),
+            helps={"url": N("In “Files”, open the settings at the bottom left and copy the WebDAV address.")},
+            labels={"password": N("App password")},
         ),
         Preset(
-            "nas", "Network drive at home", "Switch on WebDAV on the device first.", {"home": True},
-            helps={"url": "For example https://nas.local:5006/home."},
+            "nas", N("Network drive at home"), N("Switch on WebDAV on the device first."), {"home": True},
+            helps={"url": N("For example https://nas.local:5006/home.")},
         ),
-        Preset("webdav", "Other WebDAV service", note),
+        Preset("webdav", N("Other WebDAV service"), note),
     )  # fmt: skip
 
     def __init__(self, client: Any, values: Mapping[str, Any], **options: Any) -> None:
@@ -97,7 +100,7 @@ class WebDavStorage(StorageService):
             return ServiceProblem("The server sends Veil to another address. Enter the address that is right for WebDAV.")  # fmt: skip
         if status in BUSY or status == 423:
             return ServiceProblem("The service is busy or out of order. Veil tries again later.", later=True)
-        return ServiceProblem(f"The service answered with an error ({status}).")
+        return ServiceProblem(t("The service answered with an error ({status}).", status=status))
 
     def _do(self, method: str, name: str, *, fine: frozenset[int], headers: Mapping[str, str] = {}) -> int:
         def once() -> int:

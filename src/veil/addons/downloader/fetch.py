@@ -12,6 +12,7 @@ from typing import Any
 
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.jobs import Job, Stopped
 from veil.core.process import ProcessError
 from veil.security.outbound import OutboundError, page_address
@@ -25,14 +26,16 @@ MAX_BYTES = 8 * 1024**3
 MAX_LINE = 64 * 1024
 REASONS = {
     "nothing": "Veil found no video on this page. Open the page of the video itself and copy its address.",
-    "protected": "This video is protected against copying. Veil does not get around such protection.",
-    "country": "This video is not offered in your country.",
-    "live": "This is a live broadcast. Try again when it is over.",
-    "login": "Only people who are logged in can see this video. Veil does not use your accounts.",
-    "robot": "The website wants proof that a person is watching. Veil does not get around that. Try again later.",
-    "unreachable": "The page did not answer correctly. Check the address, or try again later.",
-    "large": f"This video is larger than {MAX_BYTES // 1024**3} GB. Choose a smaller size.",
-    "other": "This video could not be loaded. The website may have changed, or it does not allow it.",
+    "protected": N("This video is protected against copying. Veil does not get around such protection."),
+    "country": N("This video is not offered in your country."),
+    "live": N("This is a live broadcast. Try again when it is over."),
+    "login": N("Only people who are logged in can see this video. Veil does not use your accounts."),
+    "robot": N(
+        "The website wants proof that a person is watching. Veil does not get around that. Try again later."
+    ),
+    "unreachable": N("The page did not answer correctly. Check the address, or try again later."),
+    "large": N("This video is larger than {most} GB. Choose a smaller size.", most=MAX_BYTES // 1024**3),
+    "other": N("This video could not be loaded. The website may have changed, or it does not allow it."),
 }
 
 
@@ -129,7 +132,7 @@ class Fetcher:
         if not sizes and not sound:
             raise Problem(REASONS["nothing"])
         return {
-            "url": url, "title": text(found.get("title")) or "Video", "site": text(found.get("site"), 60),
+            "url": url, "title": text(found.get("title")) or t("Video"), "site": text(found.get("site"), 60),
             "by": text(found.get("by"), 100), "duration": number(found.get("duration")),
             "several": found.get("several") is True, "sizes": sizes,
             "sound": {"bytes": int(number(sound[0]))} if isinstance(sound, list) and sound else None,
@@ -160,4 +163,4 @@ class Fetcher:
             path.is_file() and not path.is_symlink() for path in paths
         ):
             raise Problem(REASONS["other"])
-        return facts["title"] or "Video", paths
+        return facts["title"] or t("Video"), paths

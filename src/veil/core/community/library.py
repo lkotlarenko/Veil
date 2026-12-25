@@ -24,6 +24,7 @@ from veil.core.community.tables import MAX_PACKAGE, MAX_UNPACKED, OWNER
 from veil.core.database import Database
 from veil.core.described import Described
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.jobs import UNFINISHED, Job, JobEngine, JobHandler
 from veil.core.manifest import Manifest, check_manifest, describe, version_number
 from veil.core.settings import Setting, Settings
@@ -42,8 +43,8 @@ MAX_REPOSITORIES = 30
 MAX_ADDONS = 50
 MAX_ALL = 400 * 1024**2
 KEEP_INDEX = 10 * 60.0
-NOT_ALLOWED = "Allow addons by other people in the settings first."
-CRASHING = f"It stopped working {MAX_CRASHES} times in a row, so Veil switched it off."
+NOT_ALLOWED = N("Allow addons by other people in the settings first.")
+CRASHING = N("It stopped working {most} times in a row, so Veil switched it off.", most=MAX_CRASHES)
 
 
 class Community:
@@ -61,7 +62,7 @@ class Community:
         self._folder = folder
         self.taken = [text for addon in own for text in (addon.id, addon.name)]
         self._clock = clock
-        self._settings = Settings(database, secret_store, OWNER, (Setting("allowed", "switch", "Addons by other people", default=False),))  # fmt: skip
+        self._settings = Settings(database, secret_store, OWNER, (Setting("allowed", "switch", N("Addons by other people"), default=False),))  # fmt: skip
         self._known: dict[str, tuple[float, Index]] = {}
         self._lock = threading.RLock()
         jobs.register(OWNER, {KIND: JobHandler(run=self._install, needs_space=MAX_PACKAGE + MAX_UNPACKED, keep=3600.0, max_bytes=MAX_PACKAGE + MAX_UNPACKED)})  # fmt: skip
@@ -185,7 +186,13 @@ class Community:
             self._set_trouble(addon_id, "")
             self._start_for_all(item)
             if trouble := self._find(addon_id).trouble:
-                raise Problem(f"“{item.package.manifest.name}” still does not work. {trouble}")
+                raise Problem(
+                    t(
+                        "“{name}” still does not work. {trouble}",
+                        name=item.package.manifest.name,
+                        trouble=trouble,
+                    )
+                )
 
     def remove(self, addon_id: str, *, keep_data: bool) -> None:
         with self._lock:
@@ -218,7 +225,9 @@ class Community:
 
         self._need_permission()
         if len(self.repositories()) >= MAX_REPOSITORIES:
-            raise Problem(f"Veil can remember up to {MAX_REPOSITORIES} repositories. Remove one first.")
+            raise Problem(
+                t("Veil can remember up to {most} repositories. Remove one first.", most=MAX_REPOSITORIES)
+            )
         index = find_index(self._outbound, address, self.taken)
         self._remember(index)
         shown = address.strip() if "://" in address else f"https://{address.strip()}"
@@ -315,18 +324,24 @@ class Community:
         items = self._installed()
         old = next((item for item in items if item.id == addon_id), None)
         if old and old.source != source:
-            raise Problem(f"“{old.package.manifest.name}” with the same id came from another place. Uninstall it first.")  # fmt: skip
+            raise Problem(t("“{name}” with the same id came from another place. Uninstall it first.", name=old.package.manifest.name))  # fmt: skip
         if (
             old
             and not again
             and version_number(manifest.version) <= version_number(old.package.manifest.version)
         ):
-            raise Problem(f"“{manifest.name}” {old.package.manifest.version} is installed already.")
+            raise Problem(
+                t(
+                    "“{name}” {version} is installed already.",
+                    name=manifest.name,
+                    version=old.package.manifest.version,
+                )
+            )
         if not old and len(items) >= MAX_ADDONS:
-            raise Problem(f"Veil can hold up to {MAX_ADDONS} addons by other people.")
+            raise Problem(t("Veil can hold up to {most} addons by other people.", most=MAX_ADDONS))
         kept = self._kept().get(addon_id)
         if kept and kept[1] != source:
-            raise Problem(f"There is still saved data of “{kept[0]}”, which has the same id but came from another place. Delete that data first.")  # fmt: skip
+            raise Problem(t("There is still saved data of “{name}”, which has the same id but came from another place. Delete that data first.", name=kept[0]))  # fmt: skip
 
     def install(self, repository: str, addon_id: str, sha256: str) -> Job:
         """Install or update exactly the package that the owner saw and confirmed."""
@@ -383,7 +398,7 @@ class Community:
                 if job.addon == OWNER and job.state in UNFINISHED:
                     raise Problem("Another addon is being installed. Wait until that is done.", status=409)
             return self._jobs.submit(
-                OWNER, KIND, params, title=f"Installing {manifest.name}", total=params["size"]
+                OWNER, KIND, params, title=t("Installing {name}", name=manifest.name), total=params["size"]
             )
 
     def _install(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
@@ -395,7 +410,7 @@ class Community:
         file, source, sha256 = job.folder / "package", params["source"], params["sha256"]
         if params["package"]:
             received = 0
-            for size in fetch_exactly(job, self._outbound, params["package"], file, name="The addon", size=params["size"], sha256=sha256, allow=lambda _url: True):  # fmt: skip
+            for size in fetch_exactly(job, self._outbound, params["package"], file, name=t("The addon"), size=params["size"], sha256=sha256, allow=lambda _url: True):  # fmt: skip
                 received += size
                 job.progress(received, current="Downloading")
         else:
@@ -454,7 +469,9 @@ class Community:
                 if not known:
                     self._people[0].forget(addon_id)
             shutil.rmtree(folder, ignore_errors=True)
-            raise Problem(f"“{package.manifest.name}” does not work here. {trouble}")
+            raise Problem(
+                t("“{name}” does not work here. {trouble}", name=package.manifest.name, trouble=trouble)
+            )
         for guests in self._people[1:]:
             self._start(item, guests)
         if old:

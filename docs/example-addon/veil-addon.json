@@ -2,7 +2,7 @@
   "sdk_version": 1,
   "id": "word-count",
   "name": "Word count",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "author": "Elly (lkotlarenko)",
   "license": "AGPL-3.0-or-later",
   "description": "Counts the words of texts, says how long they take to read, and remembers the results.",

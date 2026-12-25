@@ -23,6 +23,7 @@ from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.household.host import HOSTS, NAME
 from veil.core.household.people import COLOURS, MAX_GRANTS, MAX_PEOPLE, MEMBER, OWNER, People, clean_name
+from veil.core.i18n import t
 from veil.security.files import private_folder
 from veil.security.secrets import KeyKeeper, SecretStore
 
@@ -221,7 +222,7 @@ def _bring(database: Database, said: dict[str, Any], brought: Sequence[str]) -> 
             name, number = f"{person['name'][:36]} {number}", number + 1
         if old is None:
             if len(known) >= MAX_PEOPLE:
-                raise Problem(f"Veil can hold up to {MAX_PEOPLE} profiles. Delete one first.")
+                raise Problem(t("Veil can hold up to {most} profiles. Delete one first.", most=MAX_PEOPLE))
             here.admit(person["id"], name, person["colour"], person["active"])
         else:
             here.change(old.id, name, person["colour"])

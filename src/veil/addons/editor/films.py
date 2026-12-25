@@ -22,6 +22,7 @@ from veil.addons.editor.cleaning import Tell, drop, improve, tempo
 from veil.addons.editor.film_recipe import MAX_RATE, SOUNDS, Film, Part
 from veil.addons.editor.sound_recipe import Look
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.inputs import InputFile
 from veil.core.jobs import Job
 from veil.core.media.encoding import FILM, FILM_SOUND, SOUND, SOUND_BITS
@@ -30,7 +31,7 @@ from veil.core.media.listening import Listening
 from veil.core.media.metadata import metadata_options, without_notes
 
 SOUND_RATE = 48000
-SAME = "Only cut. The picture is exactly as before."
+SAME = N("Only cut. The picture is exactly as before.")
 _PLAIN_SOUND = ["-c:a", "pcm_s16le"]
 _PLAIN_SOUND_BITS = SOUND_RATE * 32
 _BITS_PER_POINT = 0.1  # What x264 usually needs with this quality, see Compressor.
@@ -52,7 +53,7 @@ class Source:
     @property
     def picture(self) -> Picture:
         if self.info.picture is None:
-            raise Problem(f"“{self.file.name}” has no picture.")
+            raise Problem(t("“{name}” has no picture.", name=self.file.name))
         return self.info.picture
 
     @property
@@ -82,11 +83,11 @@ def sources_of(film: Film, files: Mapping[str, tuple[InputFile, Info]]) -> list[
     for part in film.parts:
         file, info = files[part.ref]
         if not info.duration:
-            raise Problem(f"The length of “{file.name}” is unknown, so it cannot be cut.")
+            raise Problem(t("The length of “{name}” is unknown, so it cannot be cut.", name=file.name))
         # The page knows the length from the browser, which rounds it differently.
         end = min(part.end, info.duration)
         if end - part.start < min(0.05, part.end - part.start):
-            raise Problem(f"One of the parts lies behind the end of “{file.name}”.")
+            raise Problem(t("One of the parts lies behind the end of “{name}”.", name=file.name))
         found.append(Source(replace(part, end=end), file, info))
     return found
 

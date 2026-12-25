@@ -36,6 +36,7 @@ from veil.addons.fetch.store import (
 from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
+from veil.core.i18n import in_this_language, many, number_text, t
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.media_types import kind_of
@@ -132,7 +133,7 @@ class FetchAddon(AboutFetch, Addon):
         if row["keeper"]:
             return next(
                 (one["name"] for one in self.context.inputs.keepers() if one["id"] == row["keeper"]),
-                "Another addon",
+                t("Another addon"),
             )
         if not row["root"]:
             return ""
@@ -176,7 +177,7 @@ class FetchAddon(AboutFetch, Addon):
         if not links:
             raise Problem("There are no links in this text. They begin with https:// or http://.")
         params = {"links": [[link.url, link.checksum] for link in links]}
-        title = "Looking at one link" if len(links) == 1 else f"Looking at {len(links)} links"
+        title = many(len(links), "Looking at one link", "Looking at {n} links")
         return {"job": self.context.submit("look", params, title=title, total=len(links)).snapshot()}
 
     def _look(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
@@ -185,7 +186,7 @@ class FetchAddon(AboutFetch, Addon):
         pool = ThreadPoolExecutor(min(LOOKING, len(links)), "fetch-look")
         try:
             waiting = {
-                pool.submit(look_at, self.context.outbound, url): number
+                pool.submit(in_this_language(look_at), self.context.outbound, url): number
                 for number, (url, _sum) in enumerate(links)
             }
             for done, future in enumerate(as_completed(waiting), 1):
@@ -204,7 +205,7 @@ class FetchAddon(AboutFetch, Addon):
             or not 0 < len(links) <= MAX_LINKS
             or not all(isinstance(link, dict) for link in links)
         ):
-            raise Problem(f"Choose between 1 and {MAX_LINKS} files.")
+            raise Problem(t("Choose between 1 and {most} files.", most=MAX_LINKS))
         items = []
         for link in links:
             size = link.get("size")
@@ -216,7 +217,7 @@ class FetchAddon(AboutFetch, Addon):
                 )
             )  # fmt: skip
         name = " ".join(call.text("name", 200).split())[:100] or (
-            items[0].name if len(items) == 1 else f"{len(items)} files"
+            items[0].name if len(items) == 1 else many(len(items), "{n} file", "{n} files")
         )
         goal = self._goal(call)
         start = call.data.get("start") is not False
@@ -294,7 +295,7 @@ class FetchAddon(AboutFetch, Addon):
             raise Problem("Paste the checksum from the website first.")
         self.store.set(item.id, checksum=wanted, checked="")
         if item.state == DONE:
-            title = f"Checking “{item.name}”"
+            title = t("Checking “{name}”", name=item.name)
             return {"job": self.context.submit("check", {"id": item.id}, title=title, total=100).snapshot()}
         if item.state == FAILED and item.checked == WRONG:
             self.store.set(item.id, state=WAITING, note="")
@@ -339,7 +340,9 @@ class FetchAddon(AboutFetch, Addon):
         """Change the highest speed of one download, or of all together."""
         speed = call.data.get("speed")
         if not isinstance(speed, int) or isinstance(speed, bool) or not 0 <= speed <= MAX_SPEED:
-            raise Problem(f"Choose a speed between 0 and {MAX_SPEED:,} KB per second.")
+            raise Problem(
+                t("Choose a speed between 0 and {most} KB per second.", most=number_text(MAX_SPEED))
+            )
         if call.data.get("id") is None:
             self.context.settings.set("speed", speed)
         else:

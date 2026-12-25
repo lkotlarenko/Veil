@@ -17,7 +17,7 @@ import { attempt, section } from './settings-parts.js';
 
 /** The form for a new service, or for one that is there. @param {ServiceType} type @param {Preset | null} preset @param {Service | null} service @param {(services: Service[]) => void} saved */
 function openForm(type, preset, service, saved) {
-  const name = textField({ label: t('Name'), help: t('How you want to call it in Veil.'), value: service?.name || (preset && !preset.name.startsWith('Other') ? preset.name : type.name), maxLength: 60, first: !service });
+  const name = textField({ label: t('Name'), help: t('How you want to call it in Veil.'), value: service?.name || (preset && preset.id !== type.type ? preset.name : type.name), maxLength: 60, first: !service });
   const fields = type.fields.map(field => {
     const label = preset?.labels[field.name] || field.label;
     const value = service ? service.values[field.name] ?? '' : preset?.values[field.name] ?? field.default;

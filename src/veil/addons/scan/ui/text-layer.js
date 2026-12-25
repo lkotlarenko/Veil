@@ -114,7 +114,7 @@ export async function textLayer(pages) {
   for (const { paper, words } of pages) texts.push(words?.lines.length ? await packed('<<', encode(pageText(words, paper, code))) : null);
   const signs = [...known];
   const groups = Array.from({ length: Math.ceil(signs.length / 100) }, (_, at) => signs.slice(at * 100, at * 100 + 100));
-  const table = `/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n${groups.map(group => t`${group.length} beginbfchar\n${group.map(([sign, value]) => `<${hex(value)}> <${Array.from({ length: sign.length }, (_, at) => hex(sign.charCodeAt(at))).join('')}>`).join('\n')}\nendbfchar\n`).join('')}endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n`;
+  const table = `/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n${groups.map(group => `${group.length} beginbfchar\n${group.map(([sign, value]) => `<${hex(value)}> <${Array.from({ length: sign.length }, (_, at) => hex(sign.charCodeAt(at))).join('')}>`).join('\n')}\nendbfchar\n`).join('')}endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n`;
   const glyphs = new Uint8Array((signs.length + 1) * 2).map((_, at) => at % 2); // Every number shows the same sign.
   const font = thinFont();
   const streams = [await packed('<<', encode(table)), await packed('<<', glyphs), await packed(`<< /Length1 ${font.length}`, font)];

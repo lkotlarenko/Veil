@@ -23,6 +23,7 @@ from pathlib import Path
 from veil.addons.cards.content import Media
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import number_text, t
 from veil.core.jobs import DISK_RESERVE
 from veil.core.media_types import picture_type
 from veil.core.zipping import safe_name, unique
@@ -150,9 +151,15 @@ class MediaStore:
         with path.open("rb") as file:
             media_type = type_of(file.read(16))
         if not media_type:
-            raise Problem(f"Cards can hold pictures and sound. “{name[:100]}” is something else.", status=415)
+            raise Problem(
+                t("Cards can hold pictures and sound. “{name}” is something else.", name=name[:100]),
+                status=415,
+            )
         if size > MAX_FILE:
-            raise Problem(f"“{name[:100]}” is too large. A file of a card can have up to 100 MB.", status=413)
+            raise Problem(
+                t("“{name}” is too large. A file of a card can have up to 100 MB.", name=name[:100]),
+                status=413,
+            )
         media_id = uuid.uuid4().hex
         target = self._folder / f"{media_id}.part"
         with self._lock:
@@ -180,7 +187,9 @@ class MediaStore:
             if same:
                 return same[0]["name"], False
             if self._database.read("SELECT COUNT(*) AS n FROM cards_media")[0]["n"] >= MAX_FILES:
-                raise Problem(f"Cards can hold up to {MAX_FILES:,} files.", status=507)
+                raise Problem(
+                    t("Cards can hold up to {most} files.", most=number_text(MAX_FILES)), status=507
+                )
             chosen = self._free_name(clean_media_name(name, media_type))
             replace(target, self._folder / media_id)
             self._database.write(

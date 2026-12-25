@@ -16,6 +16,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from veil.core.errors import Problem
+from veil.core.i18n import number_text, t
 
 FREQUENCIES = ("daily", "weekly", "monthly", "yearly")
 MAX_INTERVAL = 1000
@@ -61,9 +62,9 @@ def check_rule(given: object) -> dict[str, Any] | None:
         raise Problem(_WRONG)
     interval, count, until = given.get("interval", 1), given.get("count", 0), given.get("until", "")
     if type(interval) is not int or not 1 <= interval <= MAX_INTERVAL:
-        raise Problem(f"It can repeat every 1 to {MAX_INTERVAL}.")
+        raise Problem(t("It can repeat every 1 to {most}.", most=MAX_INTERVAL))
     if type(count) is not int or not 0 <= count <= MAX_COUNT:
-        raise Problem(f"It can repeat up to {MAX_COUNT:,} times.")
+        raise Problem(t("It can repeat up to {most} times.", most=number_text(MAX_COUNT)))
     try:
         until = date.fromisoformat(until).isoformat() if until else ""
     except (TypeError, ValueError):

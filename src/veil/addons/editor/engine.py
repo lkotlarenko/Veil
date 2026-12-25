@@ -13,6 +13,7 @@ from typing import Any
 from veil.addons.editor.recipe import PLAIN
 from veil.addons.editor.shape import result_size
 from veil.core.errors import Problem
+from veil.core.i18n import N
 from veil.core.inputs import InputFiles
 from veil.core.jobs import Job
 from veil.core.media.metadata import Details
@@ -25,9 +26,9 @@ PREVIEW_MEMORY = 2 * 1024**3
 SAME = "same"
 _OWN_FORMATS = {".png": "png", ".webp": "webp", ".avif": "avif"}
 PROBLEMS = {
-    b"?stamp": "The picture for the watermark could not be read. Choose another one.",
-    b"?details": "These details are too long for a picture. Please make the texts shorter.",
-    b"?letters": "This computer has no font with all letters of your watermark. Please change the text.",
+    b"?stamp": N("The picture for the watermark could not be read. Choose another one."),
+    b"?details": N("These details are too long for a picture. Please make the texts shorter."),
+    b"?letters": N("This computer has no font with all letters of your watermark. Please change the text."),
 }
 
 

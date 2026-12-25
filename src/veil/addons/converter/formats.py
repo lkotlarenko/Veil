@@ -7,13 +7,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.jobs import Job
 from veil.core.media.animated import OUTPUTS, Moving
 from veil.core.media.encoding import FILM, FILM_SOUND, SOUND, SOUND_BITS
 from veil.core.media.ffmpeg import FFmpeg, Info
 from veil.core.media.pictures import PICTURE_FORMATS, PictureFormat
 
-COPIED = "Only the wrapping was changed, so nothing was lost."
+COPIED = N("Only the wrapping was changed, so nothing was lost.")
 
 
 @dataclass(frozen=True)
@@ -24,21 +25,21 @@ class Format:
 
 FORMATS: dict[str, Format | PictureFormat] = {
     **PICTURE_FORMATS,
-    "mp4": Format("MP4", "Plays almost everywhere. The best choice for phones, TVs and messages."),
-    "webm": Format("WebM", "A free format for websites. Small files, but it takes much longer to make."),
-    "mkv": Format("MKV", "Keeps picture and sound exactly as they are. For video players on computers."),
-    "mp3": Format("MP3", "Plays on every device, also on old ones."),
-    "m4a": Format("M4A", "Sounds a little better than MP3 at the same size. Made for phones."),
-    "opus": Format("Opus", "The smallest files with good sound. For newer devices."),
-    "flac": Format("FLAC", "Keeps every detail of the sound. Large files."),
-    "wav": Format("WAV", "Not compressed at all. For editing sound. Very large files."),
+    "mp4": Format("MP4", N("Plays almost everywhere. The best choice for phones, TVs and messages.")),
+    "webm": Format("WebM", N("A free format for websites. Small files, but it takes much longer to make.")),
+    "mkv": Format("MKV", N("Keeps picture and sound exactly as they are. For video players on computers.")),
+    "mp3": Format("MP3", N("Plays on every device, also on old ones.")),
+    "m4a": Format("M4A", N("Sounds a little better than MP3 at the same size. Made for phones.")),
+    "opus": Format("Opus", N("The smallest files with good sound. For newer devices.")),
+    "flac": Format("FLAC", N("Keeps every detail of the sound. Large files.")),
+    "wav": Format("WAV", N("Not compressed at all. For editing sound. Very large files.")),
 }
 _SOUND = ("mp3", "m4a", "opus", "flac", "wav")
 MOVING = "moving"  # Pictures that move have formats of their own.
 # A film without sound that plays like a picture, by itself and again and again.
 FROM_FILM = ("gif", "webp", "apng")
 STILL = {"jpg": "JPG", "png": "PNG", "avif": "AVIF"}
-ONLY_FIRST = "Only the first picture was kept, because this format does not move."
+ONLY_FIRST = N("Only the first picture was kept, because this format does not move.")
 BY_KIND: dict[str, tuple[str, ...]] = {
     "video": ("mp4", "webm", "mkv", *FROM_FILM, *_SOUND),
     "audio": _SOUND,
@@ -63,10 +64,16 @@ class Motion:
 def describe(kind: str, name: str) -> dict[str, str]:
     """One choice of the page."""
     if kind == MOVING and name in STILL:
-        return {"id": name, "name": STILL[name], "help": "Only the first picture. The result does not move."}
+        return {
+            "id": name,
+            "name": STILL[name],
+            "help": t("Only the first picture. The result does not move."),
+        }
     if name in OUTPUTS and (kind == MOVING or (name in FROM_FILM and kind == "video")):
         text = (
-            f"A moving picture without sound. {OUTPUTS[name].help}" if kind == "video" else OUTPUTS[name].help
+            t("A moving picture without sound. {help}", help=OUTPUTS[name].help)
+            if kind == "video"
+            else OUTPUTS[name].help
         )
         return {"id": name, "name": OUTPUTS[name].name, "help": text}
     return {"id": name, "name": FORMATS[name].name, "help": FORMATS[name].help}

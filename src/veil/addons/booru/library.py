@@ -11,6 +11,7 @@ from typing import Any
 from veil.addons.booru.definition import SourceDefinition, normalize_search_tags
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import t
 
 MAX_SAVED = 1000
 MAX_PINNED = 50
@@ -74,7 +75,7 @@ class Library:
                 "SELECT COUNT(*) AS n FROM booru_saved WHERE source = ?", definition.id
             )[0]["n"]
             if count > MAX_SAVED:
-                raise Problem(f"You can save up to {MAX_SAVED} posts of each source.")
+                raise Problem(t("You can save up to {most} posts of each source.", most=MAX_SAVED))
         return added
 
     def unsave(self, source: str, urls: Iterable[object]) -> None:
@@ -95,7 +96,7 @@ class Library:
         if not text:
             raise Problem("Enter a tag first.")
         if len(self.pinned(source)) >= MAX_PINNED:
-            raise Problem(f"You can pin up to {MAX_PINNED} searches of each source.")
+            raise Problem(t("You can pin up to {most} searches of each source.", most=MAX_PINNED))
         with self._database.transaction():
             (created,) = self._database.next_times("booru_pinned")
             self._database.write("INSERT OR IGNORE INTO booru_pinned VALUES (?, ?, ?)", source, text, created)

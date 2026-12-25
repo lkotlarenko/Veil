@@ -5,7 +5,7 @@
 import { sizeText } from '../components/job-card.js';
 import { openDialog } from '../kit/dialog.js';
 import { button, h, icon } from '../kit/dom.js';
-import { t } from '../kit/i18n.js';
+import { sentences, t } from '../kit/i18n.js';
 
 /**
  * @typedef {{ icon: string, title: string, text: string, new: boolean, strong: boolean, risk: 'low' | 'some' | 'high', risk_name: string }} Want
@@ -34,7 +34,7 @@ export async function confirmInstall(offer) {
   const dialog = openDialog({ title: update ? t`Update “${offer.name}” to ${offer.version}?` : t`Install “${offer.name}”?`, className: 'large', content: [
     h('div', { class: 'warning' }, icon('triangle-exclamation-point'), h('div', { class: 'grow' }, h('p', {}, h('strong', {}, t('This addon was made by somebody else. It is not part of Veil, and nobody at Veil checked it.'))),
       h('p', {}, t('Only go on if you know and trust its author. Never type passwords of other services into it.')))),
-    update && h('p', {}, t`You have version ${offer.before}.`, offer.new_program && t(' The new version also brings a program.'), offer.wants.some(want => want.new) && t(' It wants more than before.')),
+    update && h('p', {}, sentences(t`You have version ${offer.before}.`, offer.new_program && t('The new version also brings a program.'), offer.wants.some(want => want.new) && t('It wants more than before.'))),
     ...factsOf(offer),
     h('details', {}, h('summary', {}, t('Technical details')), h('p', { class: 'small any-name' }, `${sizeText(offer.size)}, SHA-256 ${offer.sha256}`)),
     h('div', { class: 'dialog-actions sticky' }, button({ label: t('Cancel'), first: true, onClick: () => dialog.close() }),

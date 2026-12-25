@@ -20,6 +20,7 @@ from veil.addons.folio.names import Name, is_picture, parse
 from veil.addons.folio.schema import MAX_CHAPTERS
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import number_text, t
 from veil.security.paths import resolve_inside
 
 KINDS = {".cbz": "zip", ".zip": "zip", ".pdf": "pdf"}
@@ -94,7 +95,7 @@ def _series_folder(folder: int, root: Path, path: str) -> tuple[str, str, Name |
     "Series/Volume 2" is part of "Series", and says which volume its files are.
     """
     if not path:
-        return f"{folder}/.", root.name or "Books", None
+        return f"{folder}/.", root.name or t("Books"), None
     parent, _, name = path.rpartition("/")
     parts = parse(name)
     if parent and not parts.series:
@@ -111,7 +112,7 @@ def chapters_in(folder: int, root: Path, directory: Directory) -> Iterator[Found
             if part and name.volume is None:
                 name = Name(name.series, part.volume or part.number, name.number, name.title)
         else:
-            title = name.series or root.name or "Books"
+            title = name.series or root.name or t("Books")
             work = f"{folder}/~{title.casefold()}"
         yield Found(
             work,
@@ -179,7 +180,12 @@ class FolderScan:
                     found[item.work, item.key] = item
                     seen += 1
                 if seen > MAX_CHAPTERS:
-                    raise Problem(f"Folio can hold up to {MAX_CHAPTERS:,} chapters. Choose smaller folders.")
+                    raise Problem(
+                        t(
+                            "Folio can hold up to {most} chapters. Choose smaller folders.",
+                            most=number_text(MAX_CHAPTERS),
+                        )
+                    )
                 progress(seen)
             if "" not in hidden:
                 changed += self._compare(folder, found, hidden, check)

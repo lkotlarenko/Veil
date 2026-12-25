@@ -20,12 +20,12 @@ from veil.core.community.packages import Package
 from veil.core.community.runner import Crash, Runner
 from veil.core.community.services import Services
 from veil.core.contract import Addon, AddonContext, Call, FileReply, Receiver, Reply, Route
-from veil.core.described import Frame
+from veil.core.described import Frame, in_every_language
 from veil.core.errors import Problem
 from veil.core.glances import Glance
+from veil.core.i18n import by_others, language, languages, t
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import Job, JobHandler
-from veil.core.manifest import Manifest
 from veil.core.media_types import FILE_KINDS, local_type
 
 PREFIX = "x-"  # No addon of Veil begins like this, so none can ever have the same id.
@@ -117,7 +117,9 @@ class Guest(Addon):
         title = " ".join(call.text("title", 100).split()) or self.name
         seconds = call.number("seconds", USUAL_TIME)
         if not LEAST_TIME <= seconds <= MAX_TIME:
-            raise Problem(f"“seconds” is a number from {LEAST_TIME} to {MAX_TIME}.")
+            raise Problem(
+                t("“seconds” is a number from {least_time} to {most}.", least_time=LEAST_TIME, most=MAX_TIME)
+            )
         params = {
             "name": name,
             "data": data,
@@ -151,7 +153,7 @@ class Guest(Addon):
             raise Problem("This addon has no program.")
         question = {
             "group": group, "name": name, "data": data, "files": files,
-            "settings": self._settings(),
+            "settings": self._settings(), "language": language(),
         }  # fmt: skip
         try:
             result = self.runner.run(self.context, self.name, program, self._services, question, {file["ref"] for file in files}, job, seconds)  # fmt: skip
@@ -213,13 +215,18 @@ def read_steps(package: Package) -> list[str]:
         try:
             steps.append((data or b"").decode())
         except UnicodeDecodeError as exc:
-            raise Problem(f"“{name}” is no text with SQL.") from exc
+            raise Problem(t("“{name}” is no text with SQL.", name=name)) from exc
     return steps
 
 
 def make(package: Package, runner: Runner, places: Places, crashed: Callable[[str, bool], None]) -> type[Guest]:  # fmt: skip
     """Create the class for an installed addon."""
-    manifest: Manifest = package.manifest
+    catalogs = {
+        language: package.words(language, "program")
+        for language in languages()
+        if f"locales/{language}.json" in package.files
+    }
+    manifest = in_every_language(package.manifest, lambda text: by_others(text, catalogs))
     wants = manifest.capabilities
     programs: tuple[str, ...] = ("deno",) if manifest.entry_backend else ()
     if "ffmpeg" in wants.required_binaries:
@@ -227,7 +234,7 @@ def make(package: Package, runner: Runner, places: Places, crashed: Callable[[st
     members = {
         "package": package, "runner": runner, "places": places, "crashed": staticmethod(crashed),
         "id": PREFIX + manifest.id, "service_place": f"veil-addon-{manifest.id}",
-        "frame": Frame(secrets.token_urlsafe(24), manifest.entry_frontend.rpartition("/")[2], package.page_file, f"{package.page_folder}/style.css" in package.files, tuple(action.public() for action in manifest.pad_actions)),
+        "frame": Frame(secrets.token_urlsafe(24), manifest.entry_frontend.rpartition("/")[2], package.page_file, f"{package.page_folder}/style.css" in package.files, package.page_words, tuple(action.public() for action in manifest.pad_actions)),
     }  # fmt: skip
     addon = cast(type[Guest], type("InstalledAddon", (Guest,), members))
     addon.use(replace(

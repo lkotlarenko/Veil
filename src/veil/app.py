@@ -44,6 +44,7 @@ from veil.core.governor import LIMITS, MAX_NAMES, Governor
 from veil.core.governor import USUAL as USUAL_ROOM
 from veil.core.household.copies import Copies
 from veil.core.household.host import open_host
+from veil.core.i18n import N, said, t
 from veil.core.jobs import Lanes
 from veil.core.lifecycle import PATIENCE, USUAL, Lifecycle
 from veil.core.notifications import host as host_notes
@@ -98,13 +99,17 @@ ADDONS: tuple[type[Described], ...] = (
     AboutGuide,
 )
 SETTINGS = (
-    Setting("network", "switch", "Network access", default=False),
-    Setting("look_for_updates", "switch", "Look for new versions once a day", default=False),
-    Setting("rest", "choice", "Put unused parts to rest", default=USUAL, choices=tuple(PATIENCE)),
+    Setting("network", "switch", N("Network access"), default=False),
+    Setting("look_for_updates", "switch", N("Look for new versions once a day"), default=False),
+    Setting("rest", "choice", N("Put unused parts to rest"), default=USUAL, choices=tuple(PATIENCE)),
     Setting(
-        "room", "choice", "Step back while this computer is busy", default=USUAL_ROOM, choices=tuple(LIMITS)
+        "room",
+        "choice",
+        N("Step back while this computer is busy"),
+        default=USUAL_ROOM,
+        choices=tuple(LIMITS),
     ),
-    Setting("room_for", "text", "Programs that need the whole computer", default=""),
+    Setting("room_for", "text", N("Programs that need the whole computer"), default=""),
 )
 LOOPBACK, EVERYWHERE = "127.0.0.1", "0.0.0.0"  # noqa: S104 - used only after an opt-in
 SETUP_LINK_PAUSE = 5.0
@@ -178,7 +183,8 @@ class Network:
             except PortTakenError as exc:
                 self._app.options = before.write(self._app.folders.data)
                 free = self._free_port(wanted)
-                raise Problem(f"{exc} {f'{free} is free.' if free else ''}".strip(), status=409) from None
+                also = [t("{port} is free.", port=free)] if free else []
+                raise Problem(" ".join([said(exc), *also]), status=409) from None
             except Exception:
                 self._app.options = before.write(self._app.folders.data)
                 raise

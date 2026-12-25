@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The sections next to the picture. Each has an element and learns about every change.
 
-import { t } from '../../kit/i18n.js';
+import { sentences, t } from '../../kit/i18n.js';
 import { fold } from './bench.js';
 import { followsPreset, HUES, presetValues, same } from './edits.js';
 import { createRow } from './row.js';
@@ -123,7 +123,7 @@ export function cropSection({ host, set, recipe: now, moving }, { turn, flip, re
       h('div', { class: 'ed-pairs' },
         button({ label: t('Turn left'), icon: 'rotate-ccw', onClick: () => turn(-1) }), button({ label: t('Turn right'), icon: 'rotate-cw', onClick: () => turn(1) }),
         button({ label: t('Mirror'), icon: 'arrow-left-right', onClick: () => flip(false) }), button({ label: t('Upside down'), icon: 'arrow-up-down', onClick: () => flip(true) })),
-      h('p', { class: 'soft small' }, t('Drag the corners of the frame. With keys or a gamepad: choose a corner, press it, move it with the arrows, and press again. ') + (moving ? t('The crop counts for the whole moving picture.') : t('The frame always counts for this picture only.'))),
+      h('p', { class: 'soft small' }, sentences(t('Drag the corners of the frame. With keys or a gamepad: choose a corner, press it, move it with the arrows, and press again.'), moving ? t('The crop counts for the whole moving picture.') : t('The frame always counts for this picture only.'))),
       h('div', {}, button({ label: t('Reset this section'), icon: 'rotate-ccw', kind: 'quiet', onClick: reset }))),
     update: ({ ratio: value, angle }) => {
       const lying = value && [value[1], value[0]];

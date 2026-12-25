@@ -19,6 +19,7 @@ from typing import Any
 from veil.addons.cards import fsrs
 from veil.addons.cards.fsrs import AGAIN, EASY, GOOD, HARD, Memory
 from veil.core.errors import Problem
+from veil.core.i18n import many, t
 
 NEW, LEARNING, REVIEW, RELEARNING = 0, 1, 2, 3
 MINUTE, DAY = 60.0, 86400.0
@@ -82,14 +83,16 @@ class Options:
                 raise Problem("Veil could not read these options.")
         found = replace(base, **data)
         for value, least, most, name in (
-            (found.new, 0, 9999, "New cards a day"),
-            (found.reviews, 0, 9999, "Reviews a day"),
-            (found.retention, 70, 97, "How much you want to remember"),
-            (found.longest, 1, fsrs.MAX_INTERVAL, "The longest pause"),
-            (found.leech, 0, 99, "Difficult cards"),
+            (found.new, 0, 9999, t("New cards a day")),
+            (found.reviews, 0, 9999, t("Reviews a day")),
+            (found.retention, 70, 97, t("How much you want to remember")),
+            (found.longest, 1, fsrs.MAX_INTERVAL, t("The longest pause")),
+            (found.leech, 0, 99, t("Difficult cards")),
         ):
             if not least <= value <= most:
-                raise Problem(f"“{name}” must be between {least} and {most}.")
+                raise Problem(
+                    t("“{name}” must be between {least} and {most}.", name=name, least=least, most=most)
+                )
         read_steps(found.steps)
         read_steps(found.again_steps)
         return found
@@ -209,10 +212,10 @@ class Scheduler:
 
 def days_text(days: int) -> str:
     if days < 30:
-        return "1 day" if days == 1 else f"{days} days"
-    value, unit = (days / 30.4, "month") if days < 365 else (days / 365, "year")
-    text = f"{value:.1f}".removesuffix(".0")
-    return f"{text} {unit}{'' if text == '1' else 's'}"
+        return many(days, "{n} day", "{n} days")
+    if days < 365:
+        return many(round(days / 30.4, 1), "{n} month", "{n} months")
+    return many(round(days / 365, 1), "{n} year", "{n} years")
 
 
 __all__ = ["AGAIN", "EASY", "GOOD", "HARD", "Options", "Scheduler", "State", "day_of", "start_of"]

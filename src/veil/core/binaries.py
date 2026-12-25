@@ -26,6 +26,7 @@ from urllib.parse import urlsplit
 
 from veil.core.binary_catalog import ANY, PACKAGES, Package, Source
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.jobs import DISK_RESERVE, UNFINISHED, Job, JobEngine, JobHandler
 from veil.core.packaged import part_command
 from veil.core.process import ProcessError, find_binary, run
@@ -148,7 +149,9 @@ class Binaries:
             except OSError:
                 intact = False
             if not intact:
-                raise Problem(f"{package.name} is missing or damaged. Set it up again in the settings.")
+                raise Problem(
+                    t("{name} is missing or damaged. Set it up again in the settings.", name=package.name)
+                )
         return paths
 
     def parts(self, package_id: str) -> list[Package]:
@@ -176,18 +179,20 @@ class Binaries:
             return self._unavailable(self._packages[package.part_of])
         if not self._sources(package):
             if not package.from_system:
-                return f"There is no copy of {package.name} for this kind of computer."
-            return (
-                f"There is no ready-made copy of {package.name} for this kind of computer."
-                " Install it with the software manager of your system. Veil finds it then."
+                return t("There is no copy of {name} for this kind of computer.", name=package.name)
+            return t(
+                "There is no ready-made copy of {name} for this kind of computer. Install it with the software manager of your system. Veil finds it then.",
+                name=package.name,
             )
         kind = self._computer.split("-")[0]
         oldest = package.systems.get(kind, ())
         if self._system >= oldest:
             return ""
         if kind == "macos":
-            return f"{package.name} needs macOS {'.'.join(map(str, oldest))} or newer."
-        return f"{package.name} does not work with the version of Linux on this computer."
+            return t(
+                "{name} needs macOS {join} or newer.", name=package.name, join=".".join(map(str, oldest))
+            )
+        return t("{name} does not work with the version of Linux on this computer.", name=package.name)
 
     def _own_version(self, package: Package) -> str:
         """Return the version of Veil's own copy, or an empty text."""
@@ -319,7 +324,11 @@ class Binaries:
             names = [self._packages[item].name for item in missing]
             title = " and ".join(filter(None, [", ".join(names[:-1]), names[-1]]))
             job = self._jobs.submit(
-                OWNER, KIND, {"programs": missing}, title=f"Setting up {title}", total=len(missing)
+                OWNER,
+                KIND,
+                {"programs": missing},
+                title=t("Setting up {title}", title=title),
+                total=len(missing),
             )
             self._asked[job.id] = missing
             return job
@@ -448,9 +457,11 @@ class Binaries:
             EOFError,
             RuntimeError,
         ) as exc:
-            raise Problem(f"The download of {package.name} is damaged. Please try again.") from exc
+            raise Problem(
+                t("The download of {name} is damaged. Please try again.", name=package.name)
+            ) from exc
         if missing:
-            raise Problem(f"The download of {package.name} is not complete. Please try again.")
+            raise Problem(t("The download of {name} is not complete. Please try again.", name=package.name))
 
     def _try_out(self, job: Job, package: Package, folder: Path) -> None:
         """Start the new programs or load the new library once, before they replace anything."""
@@ -461,9 +472,14 @@ class Binaries:
                 job.pause(1.0)  # A virus scanner may still hold the new file.
                 answer = self._first_words(package, path)
             if not answer:
-                raise Problem(f"{package.name} does not work on this computer.")
+                raise Problem(t("{name} does not work on this computer.", name=package.name))
             if "--enable-nonfree" in answer:
-                raise Problem(f"This copy of {package.name} must not be passed on, so Veil does not use it.")
+                raise Problem(
+                    t(
+                        "This copy of {name} must not be passed on, so Veil does not use it.",
+                        name=package.name,
+                    )
+                )
 
     def _first_words(self, package: Package, path: Path) -> str:
         """Return what a program, or the helper that loaded a library, says about its version."""
@@ -482,7 +498,9 @@ class Binaries:
         try:
             _rename(folder, old)
         except OSError as exc:
-            raise Problem(f"{package.name} is being used. Try again when no task is running.") from exc
+            raise Problem(
+                t("{name} is being used. Try again when no task is running.", name=package.name)
+            ) from exc
         if keep:
             shutil.rmtree(self._before(package.id), ignore_errors=True)
             _rename(old, self._before(package.id))

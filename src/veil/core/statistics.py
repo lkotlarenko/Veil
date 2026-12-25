@@ -21,6 +21,7 @@ from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.figures import Figures
 from veil.core.folders import Folders
+from veil.core.i18n import t
 from veil.core.jobs import SUCCEEDED, Job
 from veil.core.stands import Stand
 
@@ -154,9 +155,9 @@ class Statistics:
         data = folders.data
         database = sum(_size_of(data / f"veil.db{end}") for end in ("", "-wal", "-shm"))
         others = (
-            ("database", "Texts, lists and settings", "database", "What you write and choose, in one database", database),
-            ("jobs", "Finished tasks", "list-checks", "Files that are ready to be downloaded, also backups. They are deleted after a while", meter.measure(folders.cache / "jobs")),
-            ("previews", "Previews", "image", "Small pictures that can be made again at any time", meter.measure(folders.cache, without="jobs")),
+            ("database", t("Texts, lists and settings"), "database", t("What you write and choose, in one database"), database),
+            ("jobs", t("Finished tasks"), "list-checks", t("Files that are ready to be downloaded, also backups. They are deleted after a while"), meter.measure(folders.cache / "jobs")),
+            ("previews", t("Previews"), "image", t("Small pictures that can be made again at any time"), meter.measure(folders.cache, without="jobs")),
         )  # fmt: skip
         items += [
             {"id": "", "key": key, "name": name, "icon": icon, "text": text, "size": size}

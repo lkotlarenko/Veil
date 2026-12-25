@@ -13,6 +13,7 @@ from typing import Any
 from veil.core.backup.swap import Group
 from veil.core.described import Described, OwnFiles
 from veil.core.errors import Problem
+from veil.core.i18n import N
 
 EVERY_ROW = "1"
 # Never part of a backup. After a restore, this computer keeps its own.
@@ -33,10 +34,10 @@ PRIVATE_SECRETS = ("tls/",)  # Private keys never leave the computer, not even e
 
 
 # What addons by other people keep. They are not known when Veil starts, so all of them share these.
-OTHERS, OTHERS_NAME = "community", "Addons by other people"
+OTHERS, OTHERS_NAME = "community", N("Addons by other people")
 OTHERS_FILES = (
-    OwnFiles("databases", "Their lists", "databases"),
-    OwnFiles("files", "Their files", "files", tables=("community_files",)),
+    OwnFiles("databases", N("Their lists"), "databases"),
+    OwnFiles("files", N("Their files"), "files", tables=("community_files",)),
 )
 
 

@@ -12,6 +12,7 @@ from veil.addons.downloader.about import AboutDownloader
 from veil.addons.downloader.fetch import MAX_BYTES, Fetcher, check_address
 from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.jobs import Job, JobHandler
 from veil.core.media.ffmpeg import FFmpeg, Info
 from veil.core.media.work import Delivery
@@ -49,7 +50,9 @@ class DownloaderAddon(AboutDownloader, Addon):
 
     def look(self, call: Call) -> Reply:
         url = self._checked(call)
-        return {"job": self._submit("look", {"url": url}, f"Looking at {page_address(url).name}")}
+        return {
+            "job": self._submit("look", {"url": url}, t("Looking at {name}", name=page_address(url).name))
+        }
 
     def start(self, call: Call) -> Reply:
         url = self._checked(call)
@@ -60,7 +63,7 @@ class DownloaderAddon(AboutDownloader, Addon):
             self.context.shared.find(folder)
         title = call.text("title", 200).strip() or page_address(url).name
         params = {"url": url, "height": height, "sound": sound, "folder": folder}
-        return {"job": self._submit("load", params, f"Saving “{title}”")}
+        return {"job": self._submit("load", params, t("Saving “{title}”", title=title))}
 
     def _submit(self, kind: str, params: dict[str, Any], title: str) -> dict[str, Any]:
         for name in self.capabilities.required_binaries:

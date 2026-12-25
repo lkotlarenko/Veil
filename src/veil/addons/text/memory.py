@@ -11,6 +11,7 @@ from typing import Any
 
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
+from veil.core.i18n import t
 
 MIGRATIONS: tuple[Migration, ...] = (
     ("CREATE TABLE text_prefs (name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID",),
@@ -97,12 +98,12 @@ def _check_recipes(recipes: object) -> None:
     ):
         raise Problem("Veil could not read these recipes.")
     if len(recipes) > MAX_RECIPES:
-        raise Problem(f"Veil keeps up to {MAX_RECIPES} recipes. Delete one first.")
+        raise Problem(t("Veil keeps up to {most} recipes. Delete one first.", most=MAX_RECIPES))
     if not _are_ids([item["id"] for item in recipes], MAX_RECIPES):
         raise Problem("Veil could not read these recipes.")
     for item in recipes:
         name, steps = item["name"], item["steps"]
         if not isinstance(name, str) or not name.strip() or len(name) > MAX_NAME or not name.isprintable():
-            raise Problem(f"A recipe needs a name with up to {MAX_NAME} characters.")
+            raise Problem(t("A recipe needs a name with up to {most} characters.", most=MAX_NAME))
         if not isinstance(steps, list) or not 0 < len(steps) <= MAX_STEPS or not all(map(_is_step, steps)):
-            raise Problem(f"A recipe needs between one and {MAX_STEPS} steps.")
+            raise Problem(t("A recipe needs between one and {most} steps.", most=MAX_STEPS))

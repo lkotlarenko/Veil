@@ -20,6 +20,7 @@ from veil import __version__
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.events import EventBus
+from veil.core.i18n import ENGLISH, N, many, speaking, t
 from veil.core.notifications.host import HostNotes
 from veil.core.notifications.notes import Note, NoteError, Reminder, Source, check_key, clean
 from veil.core.notifications.quiet import disturb_until, in_hours, is_undisturbed, next_morning
@@ -33,13 +34,13 @@ log = logging.getLogger("veil")
 OWNER = "notifications"
 VEIL = "veil"  # What Veil itself says, such as about its backups.
 SCHEMA = (
-    Setting("on", "switch", "Notifications", default=False),
-    Setting("host", "switch", "Show them on this computer", default=True),
-    Setting("details", "switch", "Show what it is about", default=True),
-    Setting("quiet", "switch", "Quiet hours", default=False),
-    Setting("from", "text", "From", default="22:00"),
-    Setting("to", "text", "Until", default="07:00"),
-    Setting("disturb", "number", "Do not disturb", default=0, maximum=2**40),
+    Setting("on", "switch", N("Notifications"), default=False),
+    Setting("host", "switch", N("Show them on this computer"), default=True),
+    Setting("details", "switch", N("Show what it is about"), default=True),
+    Setting("quiet", "switch", N("Quiet hours"), default=False),
+    Setting("from", "text", N("From"), default="22:00"),
+    Setting("to", "text", N("Until"), default="07:00"),
+    Setting("disturb", "number", N("Do not disturb"), default=0, maximum=2**40),
 )
 CHANGES = frozenset({"on", "host", "details", "quiet", "from", "to"})
 # What one part of Veil may say in an hour. Everything above becomes one single note that only counts.
@@ -49,7 +50,7 @@ SNOOZES = ("minutes", "hour", "morning")
 MAX_POPUPS = 20
 STOP_TIMEOUT = 3.0
 _AGAIN = 60.0  # A reminder that is planned while another one is due comes a minute later at the earliest.
-_GONE = "This notification is not there any more."
+_GONE = N("This notification is not there any more.")
 
 
 def _stamp() -> str:
@@ -112,6 +113,7 @@ class Notifications:
         self._store = Store(database)
         self.settings = Settings(database, secrets, OWNER, SCHEMA)
         self.busy: Callable[[], bool] | None = None
+        self.voice: Callable[[], str] = lambda: ENGLISH
         # Addons may plan something inside of a transaction, so there must not be a second lock.
         self._lock = database.lock
         self._sources: dict[str, Source] = {}
@@ -228,8 +230,8 @@ class Notifications:
         else:
             old = self._store.find(source.id, MORE)
             more = (old.more if old else 0) + 1
-            title = f"{more:,} more notification{'' if more == 1 else 's'}"
-            self._store.put(source.id, Note(note.topic, title, "There were too many to show all of them.", key=MORE), now, due=now, more=more)  # fmt: skip
+            title = many(more, "{n} more notification", "{n} more notifications")
+            self._store.put(source.id, Note(note.topic, title, t("There were too many to show all of them."), key=MORE), now, due=now, more=more)  # fmt: skip
         if over & (over - 1) == 0:
             self._changed()
 
@@ -251,7 +253,7 @@ class Notifications:
     def _outside(self, source: Source, kept: Kept) -> tuple[str, str]:
         """What may be read by everybody who sees the screen. Never what is private."""
         if not self.settings.get("details"):
-            return source.name, "There is something new. Open Veil to see it."
+            return source.name, t("There is something new. Open Veil to see it.")
         return source.name, f"{kept.title}: {kept.text}" if kept.text else kept.title
 
     def quiet(self) -> bool:
@@ -291,7 +293,7 @@ class Notifications:
         with self._lock:
             self._sleeper = sleeper
         try:
-            while (at := self._work()) is not None:
+            while (at := self._work_in_language()) is not None:
                 sleeper.until(at)
         except Exception:
             if not self._closed:
@@ -305,6 +307,10 @@ class Notifications:
     def _end(self) -> None:
         """From now on, ``_wake`` starts a new thread. Needs the lock."""
         self._thread = self._sleeper = self._next = None
+
+    def _work_in_language(self) -> float | None:
+        with speaking(self.voice()):
+            return self._work()
 
     def _work(self) -> float | None:
         """Do everything that is due. Return the next moment, or nothing if the thread is no longer needed."""
@@ -393,7 +399,7 @@ class Notifications:
             problem = str(exc)
         except Exception:
             log.exception("This computer did not show a message")
-            problem = "This computer did not show the message."
+            problem = t("This computer did not show the message.")
         self._problem = problem
         return problem
 
@@ -534,7 +540,7 @@ class Notifications:
         if not self._tests.spend():
             raise Problem("These were many tests. Wait a while before the next one.", status=429)
         note = Note(
-            source.topics[0].id, "This is a test", "Notifications of Veil look like this.", key="test"
+            source.topics[0].id, t("This is a test"), t("Notifications of Veil look like this."), key="test"
         )
         now = self._clock()
         kept = self._store.put(source.id, note, now, due=now)

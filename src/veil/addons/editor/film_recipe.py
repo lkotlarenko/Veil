@@ -16,6 +16,7 @@ from veil.addons.editor.recipe import PLAIN, check_part, number_between, wrong_e
 from veil.addons.editor.shape import frame, upright_size
 from veil.addons.editor.sound_recipe import Look, clean_look
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.media.metadata import Details, clean_fields
 
 MAX_PARTS = 100
@@ -105,7 +106,7 @@ def clean_film(data: Mapping[str, Any]) -> Film:
     if not isinstance(parts, list) or not parts:
         raise Problem("There is nothing left to export. Undo brings the parts back.")
     if len(parts) > MAX_PARTS:
-        raise Problem(f"A video can have up to {MAX_PARTS} parts.")
+        raise Problem(t("A video can have up to {most} parts.", most=MAX_PARTS))
     if not isinstance(form, str) or form not in {*FILMS, *SOUNDS}:
         raise Problem("Choose a format.")
     if isinstance(side, bool) or side not in SIDES:

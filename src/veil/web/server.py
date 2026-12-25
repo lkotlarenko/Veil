@@ -23,6 +23,7 @@ import uvicorn
 from uvicorn.protocols.http.h11_impl import H11Protocol
 
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.security.requests import is_loopback
 from veil.security.tls import CertificateManager
 from veil.web.exchange import ACCEPTED
@@ -264,7 +265,7 @@ class WebServer(uvicorn.Server):
             listener = open_socket(host, port)  # Only then the old one is given up.
         except (OSError, OverflowError) as exc:
             log.debug("Could not listen on port %s: %s", port, exc)
-            raise PortTakenError(f"Another program is using {port}.") from exc
+            raise PortTakenError(t("Another program is using {port}.", port=port)) from exc
         await self._leave_old_port()
 
         def leave() -> None:

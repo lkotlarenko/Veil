@@ -14,6 +14,7 @@ from veil.core.contract import AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
 from veil.core.filing import has_room
 from veil.core.finding import Found, Query
+from veil.core.i18n import N, number_text, t
 from veil.core.media_types import KINDS
 from veil.security.paths import MAX_FOLDER_NAME, exact_folder, make_folder, portable_name
 
@@ -21,11 +22,11 @@ TOP = 0  # Above all chosen folders.
 MAX_PAGE = 200
 _ICONS = {"video": "film", "audio": "file-music"}
 REFUSED = "Veil cannot change anything in this folder."
-BAD_NAME = (
-    f"This name cannot be used. Use up to {MAX_FOLDER_NAME} letters, no dot at the beginning or end,"
-    ' and none of these signs: / \\ : * ? " < > |'
+BAD_NAME = N(
+    'This name cannot be used. Use up to {most} letters, no dot at the beginning or end, and none of these signs: / \\ : * ? " < > |',
+    most=MAX_FOLDER_NAME,
 )
-TAKEN = "There is something with this name already. Choose another name."
+TAKEN = N("There is something with this name already. Choose another name.")
 
 
 class Explorer:
@@ -49,12 +50,17 @@ class Explorer:
         """Return folders with a fitting name, for the search over everything."""
         roots = self._index.folders()
         chosen = [
-            Found(root.name, f"folder/{self._places.add(folder, '')}", "Folder", "folder")
+            Found(root.name, f"folder/{self._places.add(folder, '')}", t("Folder"), "folder")
             for folder, root in roots.items()
             if query.fits(root.name)
         ]
         inner = [
-            Found(directory.rpartition("/")[2], f"folder/{place}", f"Folder · {directory}", "folder")
+            Found(
+                directory.rpartition("/")[2],
+                f"folder/{place}",
+                t("Folder · {directory}", directory=directory),
+                "folder",
+            )
             for place, directory in self._places.named(roots, query.fits)
         ]
         return [*chosen, *inner]
@@ -99,7 +105,7 @@ class Explorer:
         """Return what a page shows of a folder. It never learns where the folder is on the disk."""
         if place == FROM_WEB:
             folder, directory = WEB, ""
-            found = {"id": place, "name": "From the web", "inside": False, "count": self._places.count(WEB, "", kinds)}  # fmt: skip
+            found = {"id": place, "name": t("From the web"), "inside": False, "count": self._places.count(WEB, "", kinds)}  # fmt: skip
         else:
             folder, directory = self._places.find(place)
             found = self._places.describe(place, kinds)
@@ -128,9 +134,9 @@ class Explorer:
     def trail(self, place: int) -> list[dict[str, Any]]:
         """Return the way to a folder, from the outside to the inside."""
         top = self._top()
-        first = [{"id": TOP, "name": "All folders"}] if len(top) > 1 else []
+        first = [{"id": TOP, "name": t("All folders")}] if len(top) > 1 else []
         if place in {TOP, FROM_WEB}:
-            return first if place == TOP else [*first, {"id": FROM_WEB, "name": "From the web"}]
+            return first if place == TOP else [*first, {"id": FROM_WEB, "name": t("From the web")}]
         folder, directory = self._places.find(place)
         root = self._index.folders()[folder]
         names = [root.name or str(root), *(directory.split("/") if directory else [])]
@@ -163,7 +169,7 @@ class Explorer:
         if not portable_name(name):
             raise Problem(BAD_NAME)
         if self._places.full():
-            raise Problem(f"The Gallery can show up to {MAX_PLACES:,} folders.")
+            raise Problem(t("The Gallery can show up to {most} folders.", most=number_text(MAX_PLACES)))
         folder, directory = self.where(place)
         root = self._index.folders()[folder]
         self._context.rights.check_change(root)

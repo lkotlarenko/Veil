@@ -19,6 +19,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.security.trusted_keys import RELEASES, YT_DLP, TrustedKey, key_id
 
 SCHEMA = 1
@@ -77,7 +78,7 @@ def signed_bytes(domain: str, data: bytes) -> bytes:
 
 
 def _refuse(code: str, message: str = "") -> UpdateRefused:
-    text = message or "The information about the update is not genuine, so Veil did not use it."
+    text = message or t("The information about the update is not genuine, so Veil did not use it.")
     return UpdateRefused(text, status=502, code=code)
 
 

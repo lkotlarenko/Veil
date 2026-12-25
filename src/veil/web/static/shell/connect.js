@@ -6,7 +6,7 @@ import { api } from '../kit/api.js';
 import { openDialog, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon, svg } from '../kit/dom.js';
 import { choiceField, switchField } from '../kit/form.js';
-import { t } from '../kit/i18n.js';
+import { t, woven } from '../kit/i18n.js';
 import { setPrefs } from '../kit/prefs.js';
 import { onNews } from '../kit/events.js';
 
@@ -76,9 +76,9 @@ export async function openConnect(changed = () => {}) {
         left -= 1;
       };
       fill(area, h('p', {}, t('Scan this with the camera of the other device. It must be in the same Wi-Fi.')), qrPicture(pairing.qr),
-        h('p', { class: 'soft' }, t('No camera? Open '), h('strong', {}, pairing.address), t(', choose “Use a code instead” and enter:')),
+        h('p', { class: 'soft' }, woven(t('No camera? Open {0}, choose “Use a code instead” and enter:'), h('strong', {}, pairing.address))),
         h('p', { class: 'code' }, `${pairing.code.slice(0, 3)} ${pairing.code.slice(3)}`),
-        h('p', { class: 'soft small' }, t('Works once. Ends in '), clock),
+        h('p', { class: 'soft small' }, woven(t('Works once. Ends in {0}'), clock)),
         pairing.more && button({ label: t('Page does not open? Try another address'), icon: 'refresh-cw', kind: 'quiet', onClick: () => { turn += 1; void offer(); } }),
         h('details', {}, h('summary', {}, t('The device shows a warning. Is that normal?')),
           h('p', { class: 'soft' }, t('Yes, the first time. The connection is encrypted with a certificate that your own computer made, so the device does not know it yet. Choose “Advanced” or “Show details” and continue. Veil then shows how to get rid of the warning for good.'))));

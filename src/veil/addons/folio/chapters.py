@@ -8,6 +8,8 @@ import zlib
 from dataclasses import dataclass
 from typing import Any
 
+from veil.core.i18n import t
+
 
 @dataclass(frozen=True)
 class Chapter:
@@ -35,10 +37,10 @@ def chapter_name(row: Any, *, short: bool = False) -> str:
     """Name a chapter for people. The same as chapterName in ui/parts.js."""
     parts = [
         f"{word} {row[name]:g}"
-        for name, word in (("volume", "Volume"), ("number", "Chapter"))
+        for name, word in (("volume", t("Volume")), ("number", t("Chapter")))
         if row[name] is not None
     ]
-    return " – ".join(filter(None, (", ".join(parts), row["title"]))) or ("" if short else "All pages")
+    return " – ".join(filter(None, (", ".join(parts), row["title"]))) or ("" if short else t("All pages"))
 
 
 def entry(row: Any) -> dict[str, Any]:

@@ -7,11 +7,14 @@ from __future__ import annotations
 import os
 import sys
 
+from veil.core.i18n import N
 from veil.core.process import ProcessError, find_binary, run
 
 _MAC = (
     "on run argv",
-    'display dialog (item 2 of argv) with title (item 1 of argv) buttons {"OK"} default button 1 with icon caution',
+    N(
+        'display dialog (item 2 of argv) with title (item 1 of argv) buttons {"OK"} default button 1 with icon caution'
+    ),
     "end run",
 )
 _SCREEN = ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")

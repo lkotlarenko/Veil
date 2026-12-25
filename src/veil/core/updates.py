@@ -21,6 +21,7 @@ from typing import Any
 from veil import __version__
 from veil.core.binaries import this_computer
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.jobs import DISK_RESERVE, UNFINISHED, Job, JobEngine, JobHandler
 from veil.core.process import ProcessError, run
 from veil.core.versions import PROGRAM, PROTOCOL, WARM_UP, Versions
@@ -178,7 +179,9 @@ class Updates:
             for job in self._jobs.all():
                 if (job.addon, job.kind) == (OWNER, KIND) and job.state in UNFINISHED:
                     return job  # A second click changes nothing.
-            return self._jobs.submit(OWNER, KIND, {}, title=f"Getting Veil {found.version}")
+            return self._jobs.submit(
+                OWNER, KIND, {}, title=t("Getting Veil {version}", version=found.version)
+            )
 
     def _install(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         from veil.core.fetch import fetch_exactly
@@ -193,7 +196,7 @@ class Updates:
             raise Problem("There is not enough free disk space for the new version.")
         archive, received = job.folder / file.name, 0
         for count in fetch_exactly(
-            job, self._outbound, file.url, archive, name=f"Veil {manifest.version}", size=file.size,
+            job, self._outbound, file.url, archive, name=t("Veil {version}", version=manifest.version), size=file.size,
             sha256=file.sha256, allow=only(file.url),
         ):  # fmt: skip
             received += count

@@ -19,6 +19,7 @@ from urllib import parse
 from veil.addons.booru.adapters import adapter_for
 from veil.addons.booru.adapters.base import Page
 from veil.addons.booru.definition import NoSuchFile, SourceDefinition, SourceError, normalize_search_tags
+from veil.core.i18n import t
 from veil.core.media_types import safe_media_type
 from veil.security.outbound import OutboundClient, OutboundError, OutboundResponse
 
@@ -279,7 +280,10 @@ class SourceClient:
             ) as response:
                 if not 200 <= response.status < 300:
                     raise SourceError(
-                        f"The site refused the request (status {response.status}). Try again later."
+                        t(
+                            "The site refused the request (status {status}). Try again later.",
+                            status=response.status,
+                        )
                     )
                 body = response.read_decoded(MAX_PAGE_BYTES)
         except OutboundError as exc:
@@ -307,7 +311,10 @@ class SourceClient:
             credentials = self._api_credentials()
             if credentials is None:
                 raise SourceError(
-                    f"{self.definition.alias} needs a user ID and an API key. Add them under Settings."
+                    t(
+                        "{alias} needs a user ID and an API key. Add them under Settings.",
+                        alias=self.definition.alias,
+                    )
                 )
         address = self.adapter.address(tags, offset, credentials)
         page = self.adapter.read(self._get(address, LISTING_TIMEOUT, self.adapter.accept))
@@ -391,7 +398,7 @@ class SourceClient:
         if response.status in {403, 404, 410}:  # Some storage services answer 403 for missing files.
             problem = NoSuchFile("The site does not have this file.")
         elif response.status not in ({200, 206, 416} if byte_range else {200}):
-            problem = SourceError(f"The site refused the file (status {response.status}).")
+            problem = SourceError(t("The site refused the file (status {status}).", status=response.status))
         elif (response.headers.get("Content-Encoding") or "identity").strip().lower() != "identity":
             problem = SourceError("The site sent the file in a form that Veil cannot show.")
         elif response.status != 416 and safe_media_type(response.media_type, response.url) is None:

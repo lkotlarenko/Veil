@@ -78,7 +78,7 @@ export function programCards({ version, person }) {
     return [background(), section(t('Updates'), 'refresh-cw', updates.element)];
   };
   return [...(person.owner ? forOwner() : []),
-    section(t('About'), 'info', h('p', {}, t`Veil ${version}`), h('p', { class: 'soft' }, t('Free software by Elly and contributors, under the AGPL-3.0. '),
+    section(t('About'), 'info', h('p', {}, t`Veil ${version}`), h('p', { class: 'soft' }, t('Free software by Elly and contributors, under the AGPL-3.0.'), ' ',
       h('a', { href: 'https://github.com/lkotlarenko/Veil', target: '_blank', rel: 'noopener noreferrer' }, t('Source code'))))];
 }
 

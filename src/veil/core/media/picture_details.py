@@ -18,6 +18,7 @@ from xml.etree import ElementTree
 from PIL import ExifTags, Image
 from PIL.PngImagePlugin import PngInfo
 
+from veil.core.i18n import N, t
 from veil.core.media.metadata import (
     MAX_LABEL,
     MAX_LINE,
@@ -78,26 +79,26 @@ _XMP_FIELDS = {
     "description": (f"{{{_DC}}}description",), "date": (f"{{{_PS}}}DateCreated", f"{{{_XMP}}}CreateDate"),
 }  # fmt: skip
 _PNG = {
-    "title": "Title",
-    "author": "Author",
-    "description": "Description",
-    "copyright": "Copyright",
-    "date": "Creation Time",
+    "title": N("Title"),
+    "author": N("Author"),
+    "description": N("Description"),
+    "copyright": N("Copyright"),
+    "date": N("Creation Time"),
 }
 _PNG_ALSO = {"comment": "description"}
 _WORDS = {
-    "Make": "Maker of the camera", "Model": "Camera", "Software": "Program", "DateTime": "Changed on",
-    "DateTimeOriginal": "Taken on", "DateTimeDigitized": "Saved on", "ImageDescription": "Description",
-    "Artist": "Author", "BodySerialNumber": "Serial number of the camera", "LensSerialNumber": "Serial number of the lens",
-    "CameraOwnerName": "Owner of the camera", "LensModel": "Lens", "LensMake": "Maker of the lens",
-    "ISOSpeedRatings": "Light sensitivity (ISO)", "FNumber": "Aperture", "ExposureTime": "Exposure in seconds",
-    "FocalLength": "Focal length in mm", "FocalLengthIn35mmFilm": "Focal length in 35 mm film", "UserComment": "Comment",
-    "XPTitle": "Title", "XPComment": "Comment", "XPAuthor": "Author", "XPKeywords": "Keywords", "XPSubject": "Subject",
-    "MakerNote": "Private notes of the camera", "HostComputer": "Device", "ImageUniqueID": "Number of the picture",
-    "GPSLatitude": "Latitude", "GPSLongitude": "Longitude", "GPSAltitude": "Height in metres", "GPSDateStamp": "Date of the place",
-    "GPSTimeStamp": "Time of the place", "GPSImgDirection": "Direction of view", "GPSSpeed": "Speed",
-    "GPSLatitudeRef": "North or south", "GPSLongitudeRef": "East or west", "GPSAltitudeRef": "Above or below the sea",
-    "GPSImgDirectionRef": "Kind of direction", "GPSSpeedRef": "Unit of the speed", "GPSProcessingMethod": "Found with",
+    "Make": N("Maker of the camera"), "Model": N("Camera"), "Software": N("Program"), "DateTime": N("Changed on"),
+    "DateTimeOriginal": N("Taken on"), "DateTimeDigitized": N("Saved on"), "ImageDescription": N("Description"),
+    "Artist": N("Author"), "BodySerialNumber": N("Serial number of the camera"), "LensSerialNumber": N("Serial number of the lens"),
+    "CameraOwnerName": N("Owner of the camera"), "LensModel": N("Lens"), "LensMake": N("Maker of the lens"),
+    "ISOSpeedRatings": N("Light sensitivity (ISO)"), "FNumber": N("Aperture"), "ExposureTime": N("Exposure in seconds"),
+    "FocalLength": N("Focal length in mm"), "FocalLengthIn35mmFilm": N("Focal length in 35 mm film"), "UserComment": "Comment",
+    "XPTitle": N("Title"), "XPComment": N("Comment"), "XPAuthor": N("Author"), "XPKeywords": N("Keywords"), "XPSubject": N("Subject"),
+    "MakerNote": N("Private notes of the camera"), "HostComputer": N("Device"), "ImageUniqueID": N("Number of the picture"),
+    "GPSLatitude": N("Latitude"), "GPSLongitude": N("Longitude"), "GPSAltitude": N("Height in metres"), "GPSDateStamp": N("Date of the place"),
+    "GPSTimeStamp": N("Time of the place"), "GPSImgDirection": N("Direction of view"), "GPSSpeed": N("Speed"),
+    "GPSLatitudeRef": N("North or south"), "GPSLongitudeRef": N("East or west"), "GPSAltitudeRef": N("Above or below the sea"),
+    "GPSImgDirectionRef": N("Kind of direction"), "GPSSpeedRef": N("Unit of the speed"), "GPSProcessingMethod": N("Found with"),
 }  # fmt: skip
 
 
@@ -135,7 +136,7 @@ def _words(name: str) -> str:
     found = "".join(
         f" {sign}" if sign.isupper() and name[at - 1 : at].islower() else sign for at, sign in enumerate(name)
     )
-    return plain_text(found, MAX_LABEL)[:MAX_LABEL] or "Unnamed"
+    return plain_text(found, MAX_LABEL)[:MAX_LABEL] or t("Unnamed")
 
 
 def _angle(value: object, side: object, limit: int) -> float | None:
@@ -271,11 +272,11 @@ def inspect(path: str) -> bytes:
             if tag not in pointers
         ]
         add(
-            "Camera and picture (EXIF)",
+            t("Camera and picture (EXIF)"),
             [(_words(name), _text(value, tag in _WIDE)) for name, tag, value in camera],
         )
         add(
-            "Place (GPS)",
+            t("Place (GPS)"),
             [
                 (_words(ExifTags.GPSTAGS.get(tag, f"Number {tag}")), _text(value))
                 for tag, value in gps.items()
@@ -284,15 +285,18 @@ def inspect(path: str) -> bytes:
         root = _xmp_of(image)
         if root is not None:
             add(
-                "More details (XMP)",
+                t("More details (XMP)"),
                 [
                     (_words(name.rpartition("}")[2][:1].upper() + name.rpartition("}")[2][1:]), _text(value))
                     for name, value in _xmp_values(root)
                 ],
             )
-        add("Texts in the file", [(_words(name), _text(value)) for name, value in _png_texts(image).items()])
+        add(
+            t("Texts in the file"),
+            [(_words(name), _text(value)) for name, value in _png_texts(image).items()],
+        )
         if small := exif.get_ifd(_IFD.IFD1):
-            add("Small copy", [("Small copy of the picture", "Yes")] if small else [])
+            add(t("Small copy"), [(t("Small copy of the picture"), t("Yes"))] if small else [])
         result = {
             "groups": groups, "more": max(0, count - MAX_ROWS), "fields": _known(image), "place": _place(gps),
             "format": image.format, "moving": _pictures(image) > 1,

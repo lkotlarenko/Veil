@@ -18,6 +18,7 @@ from typing import Any
 
 from veil.core.errors import Problem
 from veil.core.filing import has_room
+from veil.core.i18n import N, number_text
 from veil.core.jobs import Job
 from veil.core.media.animated_files import (
     FOREVER,
@@ -54,21 +55,31 @@ FILM_LENGTH = 60.0  # Seconds of a film that become a moving picture.
 FILM_RATE = 30.0
 FILM_EDGE = 1920
 _PAPER = re.compile(r"#[0-9a-fA-F]{6}")
-_SMALLER = "Make it smaller first, or use a part of it."
-DAMAGED = "This moving picture could not be read. It may be damaged."
+_SMALLER = N("Make it smaller first, or use a part of it.")
+DAMAGED = N("This moving picture could not be read. It may be damaged.")
 PROBLEMS: Mapping[bytes, str] = {
     b"": DAMAGED,
     b"?broken": DAMAGED,
-    b"?large": f"This moving picture is too large. Up to {MAX_CANVAS // 10**6} megapixels are possible.",
-    b"?many": f"This moving picture has too many frames. Up to {MAX_FRAMES:,} are possible.",
-    b"?much": f"This moving picture is too large and too long at the same time. {_SMALLER}",
-    b"?long": f"This moving picture takes too long. Up to {MAX_LENGTH // 60_000} minutes are possible.",
-    b"?file": f"This moving picture is larger than {MAX_FILE // 1000**2} MB.",
-    b"?disk": "There is not enough free disk space.",
-    b"?missing": "This frame does not exist.",
-    b"?still": "This picture does not move.",
-    b"?unlike": "The new moving picture was not complete, so Veil did not keep it. Please try another format.",
-    b"?target": "This moving picture cannot be made that small.",
+    b"?large": N(
+        "This moving picture is too large. Up to {most} megapixels are possible.", most=MAX_CANVAS // 10**6
+    ),
+    b"?many": N(
+        "This moving picture has too many frames. Up to {most} are possible.", most=number_text(MAX_FRAMES)
+    ),
+    b"?much": N(
+        "This moving picture is too large and too long at the same time. {smaller}", smaller=_SMALLER
+    ),
+    b"?long": N(
+        "This moving picture takes too long. Up to {most} minutes are possible.", most=MAX_LENGTH // 60000
+    ),
+    b"?file": N("This moving picture is larger than {most} MB.", most=MAX_FILE // 1000**2),
+    b"?disk": N("There is not enough free disk space."),
+    b"?missing": N("This frame does not exist."),
+    b"?still": N("This picture does not move."),
+    b"?unlike": N(
+        "The new moving picture was not complete, so Veil did not keep it. Please try another format."
+    ),
+    b"?target": N("This moving picture cannot be made that small."),
 }
 
 
@@ -120,11 +131,15 @@ class Output:
 
 # What Veil can make of a moving picture.
 OUTPUTS = {
-    "gif": Output("GIF", "Moves everywhere, also in old programs. Up to 256 colours.", "gif"),
-    "webp": Output("WebP", "Much smaller than GIF, with all colours. Moves in every browser.", "webp"),
-    "apng": Output("APNG", "Keeps every detail and soft edges. Large files. Moves in every browser.", "png"),
-    "mp4": Output("MP4", "A film without sound. Small, and right for phones and messages.", "mp4", True),
-    "webm": Output("WebM", "A free film format for websites. Small, but takes longer to make.", "webm", True),
+    "gif": Output("GIF", N("Moves everywhere, also in old programs. Up to 256 colours."), "gif"),
+    "webp": Output("WebP", N("Much smaller than GIF, with all colours. Moves in every browser."), "webp"),
+    "apng": Output(
+        "APNG", N("Keeps every detail and soft edges. Large files. Moves in every browser."), "png"
+    ),
+    "mp4": Output("MP4", N("A film without sound. Small, and right for phones and messages."), "mp4", True),
+    "webm": Output(
+        "WebM", N("A free film format for websites. Small, but takes longer to make."), "webm", True
+    ),
 }
 
 

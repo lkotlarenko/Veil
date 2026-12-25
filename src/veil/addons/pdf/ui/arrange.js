@@ -148,7 +148,7 @@ export function createArrange(host, { start }) {
     /** @param {OpenFile[]} next */
     use: next => {
       files = next;
-      const usual = next.length ? `${next[0].name.replace(/\.[^.]+$/, '')}${next.length > 1 ? t(' and more') : ''}` : '';
+      const usual = next.length ? `${next[0].name.replace(/\.[^.]+$/, '')}${next.length > 1 ? ` ${t('and more')}` : ''}` : '';
       if (name.input.value === title) name.input.value = usual;
       title = usual;
       model.use(next);

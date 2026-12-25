@@ -39,3 +39,4 @@ addEventListener('message', async ({ origin, data: { id, task, args } }) => {
   if (origin !== '') return; // Only the page that started this can write here, and such messages have no origin.
   try { postMessage({ id, result: await /** @type {any} */ (TASKS)[task](...args) }); } catch (error) { postMessage({ id, problem: error instanceof TextProblem ? error.message : t('This did not work with this text.') }); }
 });
+postMessage('ready');

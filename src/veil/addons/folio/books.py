@@ -18,6 +18,7 @@ from veil.addons.folio.schema import LOCAL, MAX_PAGES
 from veil.addons.folio.store import BookStore
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
+from veil.core.i18n import N
 from veil.core.jobs import Job
 from veil.core.media.cache import PictureCache
 from veil.core.media.pictures import ask_for_picture
@@ -33,14 +34,14 @@ THUMB = 320
 # The longer sides that a page may have. 0 is the picture as it is.
 EDGES = (0, THUMB, 1200, 1800, 2200, 3200, 4400)
 PROBLEMS = {
-    b"": "This file could not be opened. It may be damaged.",
-    b"?broken": "This file is damaged or no comic.",
-    b"?locked": "This file is protected with a password. Veil cannot open it.",
-    b"?packed": "This file is packed in a way that Veil does not know.",
-    b"?crowded": "This file has too many pages.",
-    b"?empty": "There are no pages in this file.",
-    b"?large": "This page is too large.",
-    b"?missing": "This page does not exist.",
+    b"": N("This file could not be opened. It may be damaged."),
+    b"?broken": N("This file is damaged or no comic."),
+    b"?locked": N("This file is protected with a password. Veil cannot open it."),
+    b"?packed": N("This file is packed in a way that Veil does not know."),
+    b"?crowded": N("This file has too many pages."),
+    b"?empty": N("There are no pages in this file."),
+    b"?large": N("This page is too large."),
+    b"?missing": N("This page does not exist."),
 }
 
 

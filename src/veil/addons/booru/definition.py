@@ -12,6 +12,7 @@ from typing import Any
 from urllib import parse
 
 from veil.core.errors import Problem
+from veil.core.i18n import t
 
 MAX_CANDIDATES = 12
 FILE_ENDINGS = ("png", "jpg", "jpeg", "webp", "gif", "avif", "webm", "mp4", "m4v", "mov")
@@ -129,13 +130,13 @@ class SourceDefinition:
             if parts.scheme != "https" or not parts.netloc:
                 raise Problem(f"The addresses of {self.alias} must start with https://.")
         if not source_parts.path:
-            raise Problem(f"The address of {self.alias} does not lead to a list of posts.")
+            raise Problem(t("The address of {alias} does not lead to a list of posts.", alias=self.alias))
         if not image_parts.path or image_parts.path == "/":
-            raise Problem(f"The picture address of {self.alias} does not lead to a folder.")
+            raise Problem(t("The picture address of {alias} does not lead to a folder.", alias=self.alias))
         if not image_parts.path.endswith("/"):
             image_parts = image_parts._replace(path=image_parts.path + "/")
         if self.api not in {"", "dapi"}:
-            raise Problem(f"Veil does not know the kind of access that {self.alias} uses.")
+            raise Problem(t("Veil does not know the kind of access that {alias} uses.", alias=self.alias))
         object.__setattr__(self, "_source_parts", source_parts)
         object.__setattr__(self, "_image_parts", image_parts)
         if self.api:
@@ -144,7 +145,7 @@ class SourceDefinition:
             if not api_host:
                 api_host = f"api.{domain}" if self.api_requires_key else (source_parts.hostname or "")
             if api_host != domain and not api_host.endswith("." + domain):
-                raise Problem(f"The access address of {self.alias} belongs to another site.")
+                raise Problem(t("The access address of {alias} belongs to another site.", alias=self.alias))
             object.__setattr__(self, "api_host", api_host)
         object.__setattr__(
             self,

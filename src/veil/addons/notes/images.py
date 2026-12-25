@@ -23,6 +23,7 @@ from veil.addons.notes.attached import AttachedStore, clean_name
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.filing import has_room
+from veil.core.i18n import N
 from veil.core.media.animated import AnimatedPictures, Moving, Options
 from veil.core.media.ffmpeg import TooLarge
 from veil.core.media.frame_plan import Shape
@@ -41,8 +42,8 @@ MOVING_POINTS = 60_000_000
 MOVING_SOURCE = 600_000_000  # And the frames that have to be read for it.
 MOVING_TIME = 45.0  # Seconds for one attempt.
 _FORMS = {"gif": "gif", "webp": "webp", "png": "apng", "avif": "webp"}
-_PROBLEMS = {b"?moving": "This moving picture could not be read. It may be damaged."}
-_TOO_MUCH = "This moving picture is too large for Notes. Make it smaller first, or pass it on with Drop."
+_PROBLEMS = {b"?moving": N("This moving picture could not be read. It may be damaged.")}
+_TOO_MUCH = N("This moving picture is too large for Notes. Make it smaller first, or pass it on with Drop.")
 _COLUMNS = "id, name, ending, size, width, height, moving"
 
 
@@ -71,7 +72,7 @@ class ImageStore(AttachedStore):
     word = "image"
     table = "notes_images"
     links = "notes_shown"
-    missing = "This picture no longer exists."
+    missing = N("This picture no longer exists.")
 
     def __init__(self, database: Database, folder: Path, workers: WorkerPool, animated: AnimatedPictures) -> None:  # fmt: skip
         super().__init__(database, folder)

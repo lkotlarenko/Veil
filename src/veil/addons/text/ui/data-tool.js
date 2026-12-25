@@ -31,7 +31,7 @@ export function dataTool(desk) {
     try {
       const { from: was, head, rows, count, columns, more } = await desk.tasks.run('table', text, wish());
       shown = desk.text();
-      fill(status, `${NAMES[was]}: ${many(count, '{n} row', '{n} rows')}, ${many(columns, '{n} column', '{n} columns')}.${more ? t(' This is the beginning.') : ''}`);
+      fill(status, `${NAMES[was]}: ${many(count, '{n} row', '{n} rows')}, ${many(columns, '{n} column', '{n} columns')}.${more ? ` ${t('This is the beginning.')}` : ''}`);
       fill(preview, table(host, t('Table'), head, rows));
     } catch (error) { if (!(error instanceof Error && !error.message)) { status.className = 'problem'; fill(status, host.explain(error)); fill(preview); } }
   } });

@@ -29,6 +29,8 @@ from types import TracebackType
 from typing import Any
 from urllib.parse import urljoin, urlsplit
 
+from veil.core.i18n import t
+
 MAX_REDIRECTS = 5
 CHUNK = 64 * 1024
 # Windows does not wake a waiting read when the connection is shut down, so look regularly.
@@ -316,9 +318,9 @@ class OutboundClient:
         try:
             addresses = list(dict.fromkeys(self._resolve(host)))
         except (OSError, UnicodeError) as exc:
-            raise OutboundError(f"{host} could not be found.") from exc
+            raise OutboundError(t("{host} could not be found.", host=host)) from exc
         if not addresses:
-            raise OutboundError(f"{host} could not be found.")
+            raise OutboundError(t("{host} could not be found.", host=host))
         if not all(is_public_address(address) for address in addresses):
             raise OutboundError("Private and local network addresses are not allowed.")
         return addresses
@@ -343,7 +345,7 @@ class OutboundClient:
                 return self._connect(address, min(idle, remaining), port)
             except OSError as exc:
                 problem = exc
-        raise OutboundError(f"{host} could not be reached.") from problem
+        raise OutboundError(t("{host} could not be reached.", host=host)) from problem
 
     def _send(self, url: str, host: str, method: str, body: bytes, headers: Mapping[str, str], idle: float,
               deadline: float, limit: int, secure: bool) -> OutboundResponse:  # fmt: skip
@@ -389,8 +391,8 @@ class OutboundClient:
         except (OSError, ValueError, http.client.HTTPException) as exc:
             connection.close()
             if isinstance(exc, ssl.SSLCertVerificationError):
-                raise OutboundError(f"The certificate of {host} is not valid.") from exc
-            raise OutboundError(f"{host} did not answer correctly.") from exc
+                raise OutboundError(t("The certificate of {host} is not valid.", host=host)) from exc
+            raise OutboundError(t("{host} did not answer correctly.", host=host)) from exc
         except BaseException:
             connection.close()
             raise
@@ -426,7 +428,7 @@ class OutboundClient:
             host, secure = self._host(url, plain)
             plain = not secure
             if not allow(url):
-                raise OutboundError(f"{host} is not an allowed address for this request.")
+                raise OutboundError(t("{host} is not an allowed address for this request.", host=host))
             response = self._send(
                 url, host, method, body, headers(url) if callable(headers) else headers,
                 idle_timeout, started + min(connect_deadline, total_timeout), max_bytes, secure,
@@ -438,7 +440,7 @@ class OutboundClient:
             location = response.headers.get("Location")
             response.close()
             if not location:
-                raise OutboundError(f"{host} sent an invalid redirect.")
+                raise OutboundError(t("{host} sent an invalid redirect.", host=host))
             url = urljoin(url, location)
             if response.status == 303 or (response.status in {301, 302} and method == "POST"):
                 method, body = ("HEAD" if method == "HEAD" else "GET"), b""

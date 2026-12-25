@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
+from veil.core.i18n import N
 from veil.core.lifecycle import COLD, PAUSE, RESTING, RETRY, WARM, Rhythm
 
 if TYPE_CHECKING:
@@ -39,7 +40,7 @@ MIGRATIONS: tuple[Migration, ...] = (
      " strain INTEGER NOT NULL DEFAULT 0, wakes INTEGER NOT NULL DEFAULT 0, used REAL NOT NULL DEFAULT 0, pinned INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID",),
 )  # fmt: skip
 CLOSING_TIME = 10.0  # How long to wait for an addon that is just going to rest.
-SWITCHED_OFF = "This addon is switched off."
+SWITCHED_OFF = N("This addon is switched off.")
 
 
 def forget_times(database: Database) -> None:

@@ -14,6 +14,7 @@ import threading
 from collections.abc import Iterator
 from typing import BinaryIO
 
+from veil.core.i18n import t
 from veil.core.services.base import Download, Entry, ServiceProblem, StorageService, Tell
 
 MARK = "veil-marker.json"
@@ -58,13 +59,13 @@ class ScopedFolder:
                 except ValueError:
                     said = None
                 if not isinstance(said, dict) or said.get("veil") != self._purpose:
-                    raise ServiceProblem(f"The folder “{self.path}” does not belong to Veil. Choose another folder for this service.")  # fmt: skip
+                    raise ServiceProblem(t("The folder “{path}” does not belong to Veil. Choose another folder for this service.", path=self.path))  # fmt: skip
                 if self._owner and said.get("owner") != self._owner:
-                    raise ServiceProblem(f"Another Veil uses the folder “{self.path}”. Choose another folder for this service.")  # fmt: skip
+                    raise ServiceProblem(t("Another Veil uses the folder “{path}”. Choose another folder for this service.", path=self.path))  # fmt: skip
                 self._checked = True
                 return True
             if next(self._service.list(self.path, 1), None) is not None:
-                raise ServiceProblem(f"The folder “{self.path}” has files that are not from Veil. Choose another folder for this service.")  # fmt: skip
+                raise ServiceProblem(t("The folder “{path}” has files that are not from Veil. Choose another folder for this service.", path=self.path))  # fmt: skip
             if not create:
                 return False
             text = json.dumps({"veil": self._purpose, "owner": self._owner, "about": "Veil keeps its files here. Please do not change them."}).encode()  # fmt: skip

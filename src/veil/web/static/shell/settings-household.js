@@ -9,7 +9,7 @@ import { ask, openDialog, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { onNews } from '../kit/events.js';
 import { choiceField, settingsForm, switchField, textField } from '../kit/form.js';
-import { many, t } from '../kit/i18n.js';
+import { many, t, woven } from '../kit/i18n.js';
 import { forgetOthers } from '../kit/memory.js';
 import { qrPicture } from './connect.js';
 import { avatar } from './person.js';
@@ -38,7 +38,7 @@ function showInvitation({ profile, code, hours, address, link, qr }) {
   const copy = button({ label: t('Copy the link'), icon: 'copy', onClick: () => { void attempt(async () => { await copyText(link); toast(t('Copied.')); }); } });
   openDialog({ title: t`A code for ${profile.name}`, content: [
     qr ? h('div', { class: 'pairing' }, h('p', {}, t`${profile.name} scans this with the camera of a phone in your Wi-Fi, and chooses a password.`), qrPicture(qr),
-      h('p', { class: 'soft' }, t('No camera? Open '), h('strong', {}, address), t`, choose ${profile.name} and enter:`), h('p', { class: 'code' }, code), copy)
+      h('p', { class: 'soft' }, woven(t('No camera? Open {0}, choose {1} and enter:'), h('strong', {}, address), profile.name)), h('p', { class: 'code' }, code), copy)
       : h('div', { class: 'pairing' }, h('p', {}, t`${profile.name} opens Veil on this computer, chooses the own name and enters this code:`), h('p', { class: 'code' }, code),
         h('p', { class: 'soft' }, t('To let other devices in, switch on “Allow devices on my Wi-Fi” under “Privacy & Security”.')), copy),
     h('p', { class: 'soft small' }, t`The code works once and ends after ${hours} hours. Veil does not show it again, but you can always make a new one.`)] });

@@ -19,11 +19,12 @@ from urllib.parse import urlsplit
 from veil.core.errors import Problem
 from veil.core.finding import Shortcut
 from veil.core.glances import Widget
+from veil.core.i18n import N, t
 from veil.core.media_types import FILE_KINDS, kind_of
 from veil.core.settings import Setting
 
 SDK_VERSION = 1
-SDK = "1.5"  # What addons read as ``host.sdk``. The second number grows with each addition.
+SDK = "1.6"  # What addons read as ``host.sdk``. The second number grows with each addition.
 FILE = "veil-addon.json"
 MAX_MANIFEST = 64 * 1024
 MAX_SETTINGS = 30
@@ -39,8 +40,8 @@ GUEST_KINDS = ("image", "video", "audio", "text", "deck", "book", "subtitle")
 
 # Shown as groups on the homepage, in this order, as soon as addons use more than one.
 CATEGORIES = {
-    "browse": "Browse", "devices": "Between your devices", "life": "Everyday life", "words": "Words, numbers and learning", "media-tools": "Media tools",
-    "more": "More",
+    "browse": N("Browse"), "devices": N("Between your devices"), "life": N("Everyday life"), "words": N("Words, numbers and learning"), "media-tools": N("Media tools"),
+    "more": N("More"),
 }  # fmt: skip
 SETTING_KINDS = ("switch", "number", "text", "choice", "secret")
 ADDON_ID = re.compile(r"[a-z][a-z0-9-]{1,30}")
@@ -190,7 +191,9 @@ def version_number(version: str) -> tuple[int, ...]:
 
 
 def _wrong(place: str, text: str) -> NoReturn:
-    raise ManifestError(f"The description of the addon is wrong at “{place}”: {text}")
+    raise ManifestError(
+        t("The description of the addon is wrong at “{place}”: {text}", place=place, text=text)
+    )
 
 
 def _text(data: Mapping[str, Any], name: str, limit: int, *, needed: bool = True) -> str:
@@ -486,7 +489,7 @@ def own_manifest(module: Path) -> Manifest | None:
 
 
 # How far a right reaches, for the signs next to it. The first word is for programs, the second for people.
-RISKS = {"low": "Low risk", "some": "Some risk", "high": "High risk"}
+RISKS = {"low": N("Low risk"), "some": N("Some risk"), "high": N("High risk")}
 
 
 def describe(manifest: Manifest, known: Capabilities | None = None) -> list[dict[str, Any]]:
@@ -503,28 +506,28 @@ def describe(manifest: Manifest, known: Capabilities | None = None) -> list[dict
     if wants.network:
         fresh = not all(before.reaches(host) for host in wants.network)
         if EVERYWHERE in wants.network:
-            add("high", "globe", "Use the whole internet", "It can ask every public website, and send there what you type into it or hand to it.", new=fresh)  # fmt: skip
+            add("high", "globe", t("Use the whole internet"), t("It can ask every public website, and send there what you type into it or hand to it."), new=fresh)  # fmt: skip
         else:
-            add("some", "globe", "Use the internet", f"It can talk with {', '.join(wants.network)}, and send there what you type into it or hand to it.", new=fresh)  # fmt: skip
+            add("some", "globe", t("Use the internet"), t("It can talk with {join}, and send there what you type into it or hand to it.", join=', '.join(wants.network)), new=fresh)  # fmt: skip
     if wants.services:
-        add("some", "cloud", "Keep files at a service of yours", f"Only if you choose one in its settings. It gets one folder there, “veil-addon-{manifest.id}”, and never sees your password or other files.", new=not before.services)  # fmt: skip
+        add("some", "cloud", t("Keep files at a service of yours"), t("Only if you choose one in its settings. It gets one folder there, “veil-addon-{id}”, and never sees your password or other files.", id=manifest.id), new=not before.services)  # fmt: skip
     if wants.input_files:
-        add("some", "folder-open", "Read files that you hand to it", "Only those that you choose for it. It cannot look for others.", new=not before.input_files)  # fmt: skip
+        add("some", "folder-open", t("Read files that you hand to it"), t("Only those that you choose for it. It cannot look for others."), new=not before.input_files)  # fmt: skip
     if wants.keep_files:
-        add("some", "inbox", "Take files from other tools", "You can send files from other tools to it, and it can read those.", new=not before.keep_files)  # fmt: skip
+        add("some", "inbox", t("Take files from other tools"), t("You can send files from other tools to it, and it can read those."), new=not before.keep_files)  # fmt: skip
     if wants.offer_files:
-        add("some", "share-2", "Offer files to other tools", "Files that it made can be chosen in other tools, such as the Gallery. Nothing goes there by itself.", new=bool(set(wants.offer_files) - set(before.offer_files)))  # fmt: skip
+        add("some", "share-2", t("Offer files to other tools"), t("Files that it made can be chosen in other tools, such as the Gallery. Nothing goes there by itself."), new=bool(set(wants.offer_files) - set(before.offer_files)))  # fmt: skip
     for program in wants.required_binaries:
         if program in GUEST_PROGRAMS:
-            add("some", "clapperboard", f"Work with {GUEST_PROGRAMS[program]}", "It can convert videos, music and pictures that it may read. Veil checks every step, and nothing else can be started.", new=program not in before.required_binaries)  # fmt: skip
+            add("some", "clapperboard", t("Work with {guest_programs}", guest_programs=GUEST_PROGRAMS[program]), t("It can convert videos, music and pictures that it may read. Veil checks every step, and nothing else can be started."), new=program not in before.required_binaries)  # fmt: skip
     if wants.study_cards:
-        add("low", "layers", "Make cards for learning", "It can add cards to an addon such as Cards, and change those that it made.", new=not before.study_cards)  # fmt: skip
+        add("low", "layers", t("Make cards for learning"), t("It can add cards to an addon such as Cards, and change those that it made."), new=not before.study_cards)  # fmt: skip
     if wants.library:
-        add("low", "folder", "Keep files of its own", "It can keep up to 10 GB in a folder of its own on this computer. It cannot see other files.", new=not before.library)  # fmt: skip
+        add("low", "folder", t("Keep files of its own"), t("It can keep up to 10 GB in a folder of its own on this computer. It cannot see other files."), new=not before.library)  # fmt: skip
     if wants.database:
-        add("low", "database", "Keep a list of its own", "It can keep up to 500 MB of its own entries on this computer, apart from everything else.", new=not before.database)  # fmt: skip
+        add("low", "database", t("Keep a list of its own"), t("It can keep up to 500 MB of its own entries on this computer, apart from everything else."), new=not before.database)  # fmt: skip
     if wants.storage:
-        add("low", "hard-drive", "Remember things", "It can keep up to 5 MB of its own data on this computer.", new=not before.storage)  # fmt: skip
+        add("low", "hard-drive", t("Remember things"), t("It can keep up to 5 MB of its own data on this computer."), new=not before.storage)  # fmt: skip
     if wants.badge or manifest.widgets:
-        add("low", "bell", "Show you something outside of its page", "A small number next to its name, and short texts on the homepage if you switch them on.", new=wants.badge and not before.badge)  # fmt: skip
+        add("low", "bell", t("Show you something outside of its page"), t("A small number next to its name, and short texts on the homepage if you switch them on."), new=wants.badge and not before.badge)  # fmt: skip
     return found

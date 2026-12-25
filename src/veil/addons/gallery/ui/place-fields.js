@@ -23,7 +23,7 @@ export function placeFields(host, library, here) {
   const inside = host.textField({ label: t('New folder inside'), help: t('Leave this empty to use the chosen folder itself.'), maxLength: 80, autocapitalize: 'sentences' });
   void tree.reload().then(async () => { target.textContent = await tree.choose(chosen) || target.textContent; });
   return {
-    element: h('div', { class: 'stack fill' }, tree.element, h('p', { role: 'status' }, t('Chosen folder: '), target), inside.element),
+    element: h('div', { class: 'stack fill' }, tree.element, h('p', { role: 'status' }, t('Chosen folder:'), ' ', target), inside.element),
     read: () => ({ place: chosen.at(-1), inside: inside.input.value }),
   };
 }

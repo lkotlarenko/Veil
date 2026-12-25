@@ -28,6 +28,7 @@ from veil.core.contract import AddonContext
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.filing import has_room
+from veil.core.i18n import N, t
 from veil.core.jobs import Job, Stopped
 from veil.core.process import ProcessError
 
@@ -35,14 +36,18 @@ MEMORY = 2 * 1024**3  # The same as in reader.py.
 MAX_WRITTEN = 12 * 1024**3
 MAX_LINE = 100_000
 PROBLEMS = {
-    "strange": "This package contains something that a package of cards never has, so Veil did not open it.",
-    "large": "This package is too large, or there is not enough room for its pictures and sounds.",
-    "many": "This package has too many cards. Veil takes up to 1,000,000 at once.",
-    "damaged": "This package is damaged and could not be read.",
-    "other": "This file is not a package of cards from Anki.",
-    "modern": "This package uses a newer format that this Veil cannot open. In Anki, export it again and"
-    " switch on “Support older Anki versions”.",
-    "disk": "There is not enough free disk space.",
+    "strange": N(
+        "This package contains something that a package of cards never has, so Veil did not open it."
+    ),
+    "large": N("This package is too large, or there is not enough room for its pictures and sounds."),
+    "many": N("This package has too many cards. Veil takes up to 1,000,000 at once."),
+    "damaged": N("This package is damaged and could not be read."),
+    "other": N("This file is not a package of cards from Anki."),
+    "modern": N(
+        "This package uses a newer format that this Veil cannot open. In Anki, export it again and"
+        " switch on “Support older Anki versions”."
+    ),
+    "disk": N("There is not enough free disk space."),
 }
 _WORDS = re.compile(r"\s+id=\"?answer\"?|\s+")
 
@@ -274,7 +279,7 @@ class Importer:
         try:
             cleaned = clean_deck_name(name)
         except Problem:
-            cleaned = "Imported"
+            cleaned = t("Imported")
         result.decks.append(cleaned)
         return self._decks.ensure(cleaned)
 

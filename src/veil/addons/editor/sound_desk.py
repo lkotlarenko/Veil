@@ -31,6 +31,7 @@ from veil.addons.editor.sounds import (
 )  # fmt: skip
 from veil.core.contract import AddonContext, Call, FileReply, Reply, Route, StreamReply
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.inputs import InputFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.media.ffmpeg import Info
@@ -43,8 +44,8 @@ KEPT_WAVES = 12
 MAX_SOUND_BODY = 256 * 1024  # 500 parts.
 _WANTED = ("parts", "look", "format", "together", "keep_tags", "tags")
 _HELP = {
-    "mp3": "Plays everywhere.", "m4a": "Good on phones.", "opus": "Small files with a good sound.",
-    "flac": "Loses nothing. Large.", "wav": "Not compressed. Very large.",
+    "mp3": N("Plays everywhere."), "m4a": N("Good on phones."), "opus": "Small files with a good sound.",
+    "flac": N("Loses nothing. Large."), "wav": N("Not compressed. Very large."),
 }  # fmt: skip
 
 
@@ -113,11 +114,11 @@ class SoundDesk:
     def _look(self, file: InputFile, job: Job | None = None) -> Info:
         info = self.ffmpeg.look_at(file.path, job)
         if not info.sound:
-            raise Problem(f"There is no sound in “{file.name}”.")
+            raise Problem(t("There is no sound in “{name}”.", name=file.name))
         if not info.duration:
-            raise Problem(f"The length of “{file.name}” is unknown, so it cannot be cut.")
+            raise Problem(t("The length of “{name}” is unknown, so it cannot be cut.", name=file.name))
         if info.duration > LONGEST:
-            raise Problem(f"“{file.name}” is longer than a day. Veil cannot edit it.")
+            raise Problem(t("“{name}” is longer than a day. Veil cannot edit it.", name=file.name))
         return info
 
     # --- For the page ---
@@ -162,7 +163,7 @@ class SoundDesk:
         self._look(file)
         if self._key(file) in self._waves:
             return {"job": None}
-        title = f"Reading “{file.name}”"
+        title = t("Reading “{name}”", name=file.name)
         return {"job": self.context.submit("wave", {"file": file.ref}, title=title, total=100).snapshot()}
 
     def run_wave(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
@@ -170,7 +171,7 @@ class SoundDesk:
         points = _Points(job, self._look(file, job).duration)
         self.ffmpeg.samples(job, file.path, WAVE_RATE, LONGEST, points.take)
         if not points.points:
-            raise Problem(f"There is no sound in “{file.name}”.")
+            raise Problem(t("There is no sound in “{name}”.", name=file.name))
         self._waves[self._key(file)] = bytes(points.points)
         while len(self._waves) > KEPT_WAVES:
             self._waves.popitem(last=False)
@@ -208,7 +209,7 @@ class SoundDesk:
         params = {"song": {key: call.data[key] for key in _WANTED if key in call.data}, "folder": folder}
         name = plans[0].sources[0].file.name
         files = len({piece.ref for piece in song.pieces})
-        title = f"Editing “{name}”" if files == 1 else f"Editing {files} sounds"
+        title = t("Editing “{name}”", name=name) if files == 1 else t("Editing {files} sounds", files=files)
         return {"job": self.context.submit("sound", params, title=title, total=len(plans)).snapshot()}
 
     def run(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:

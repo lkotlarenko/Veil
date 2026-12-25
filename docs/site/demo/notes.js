@@ -4,6 +4,7 @@
 
 import { VeilError } from '../kit/api.js';
 import { isDay } from '../kit/days.js';
+import { t } from '../kit/i18n.js';
 import { plainText } from '../kit/markdown.js';
 import { keep } from './store.js';
 
@@ -18,7 +19,7 @@ const MAX_PICTURES = 12;
 const EDGE = 1280; // The browser gives a website little room, so the demo keeps smaller pictures.
 /** @type {Record<string, number>} */
 const TIMES = { '1 hour': 3600, '24 hours': 86400 };
-const WELCOME = `**Notes** keeps texts and lists. Try it: tick something off, or press **Edit**.
+const WELCOME = t(`**Notes** keeps texts and lists. Try it: tick something off, or press **Edit**.
 
 - [x] Look at the demo
 - [ ] Install Veil
@@ -28,12 +29,12 @@ const WELCOME = `**Notes** keeps texts and lists. Try it: tick something off, or
 
 \`\`\`
 Code has a button for copying.
-\`\`\``;
+\`\`\``);
 
 const now = () => Date.now() / 1000;
 const kept = keep('notes', () => ({
   last: 1, keep: 'Until I delete them', clips: /** @type {Clip[]} */ ([]), pictures: /** @type {Picture[]} */ ([]),
-  notes: /** @type {Note[]} */ ([{ id: 1, title: 'Welcome', body: WELCOME, folder: '', tags: ['demo'], pinned: true, created: now(), changed: now(), version: 1 }]),
+  notes: /** @type {Note[]} */ ([{ id: 1, title: t('Welcome'), body: WELCOME, folder: '', tags: [t('demo')], pinned: true, created: now(), changed: now(), version: 1 }]),
 }));
 
 /** @param {string} text */
@@ -54,8 +55,8 @@ const ACTIONS = {
   note: (state, query) => opened(state, one(state.notes, Number(query.get('id')))),
   save: (state, _, { id, version, ...data }) => {
     const old = id ? one(state.notes, id) : { id: 0, title: '', body: '', folder: '', tags: [], pinned: false, created: now(), changed: now(), version: 0 };
-    if (id && old.version !== version) throw new VeilError('This note was changed on another device.', 'changed');
-    if (!id && state.notes.length >= MAX_NOTES) throw new VeilError(`The demo holds up to ${MAX_NOTES} notes.`, '');
+    if (id && old.version !== version) throw new VeilError(t('This note was changed on another device.'), 'changed');
+    if (!id && state.notes.length >= MAX_NOTES) throw new VeilError(t`The demo holds up to ${MAX_NOTES} notes.`, '');
     const note = { ...old, ...data, id: id || (state.last += 1), version: old.version + 1, changed: 'body' in data || 'title' in data ? now() : old.changed };
     note.title = note.title.replace(/\s+/g, ' ').trim();
     state.notes = [note, ...state.notes.filter(item => item.id !== note.id)];
@@ -78,7 +79,7 @@ const opened = (state, note) => ({ note: { ...note, pictures: state.pictures.fil
 
 /** Keep a smaller version of a picture. @param {File} file @param {string} name @returns {Promise<Picture>} */
 async function shrink(file, name) {
-  const bitmap = await createImageBitmap(file).catch(() => { throw new VeilError('This picture could not be read. It may be damaged.', ''); });
+  const bitmap = await createImageBitmap(file).catch(() => { throw new VeilError(t('This picture could not be read. It may be damaged.'), ''); });
   const scale = Math.min(1, EDGE / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale))];
@@ -95,7 +96,7 @@ async function take(query, file) {
   const state = kept.read();
   // Pictures that nothing shows any more make room.
   state.pictures = state.pictures.filter(({ id }) => state.clips.some(clip => clip.image?.id === id) || state.notes.some(note => note.body.includes(id)));
-  if (state.pictures.length >= MAX_PICTURES) throw new VeilError(`The demo holds up to ${MAX_PICTURES} pictures.`, '');
+  if (state.pictures.length >= MAX_PICTURES) throw new VeilError(t`The demo holds up to ${MAX_PICTURES} pictures.`, '');
   state.pictures.push(picture);
   if (query.get('share')) state.clips = [{ id: state.last += 1, text: '', image: picture, pinned: false, created: now(), expires: expiry(state) }, ...state.clips].slice(0, MAX_CLIPS);
   kept.write(state);
@@ -105,7 +106,7 @@ async function take(query, file) {
 /** @param {Note[]} notes @param {number} id */
 function one(notes, id) {
   const note = notes.find(item => item.id === id);
-  if (!note) throw new VeilError('This note no longer exists.', 'gone');
+  if (!note) throw new VeilError(t('This note no longer exists.'), 'gone');
   return note;
 }
 

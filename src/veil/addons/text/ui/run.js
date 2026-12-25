@@ -3,7 +3,7 @@
 // Asks a worker. A task that takes too long is stopped together with its worker. This is what makes
 // patterns safe: some need years for a short text, and nothing else could interrupt them.
 
-import { t } from '../../kit/i18n.js';
+import { t, workerAddress } from '../../kit/i18n.js';
 
 /** @typedef {import('./worker.js').Tasks} Tasks */
 
@@ -21,6 +21,10 @@ export function createRunner(patience, reason) {
   /** @type {Map<number, { done: (result: any) => void, fail: (problem: Error) => void }>} */
   const waiting = new Map();
 
+  /** What was asked before the worker had its words. @type {{ id: number, task: string, args: any[] }[]} */
+  const early = [];
+  let ready = false;
+
   const stop = (problem = /** @type {Error} */ (new Stopped())) => {
     clearTimeout(resting);
     worker?.terminate();
@@ -30,15 +34,17 @@ export function createRunner(patience, reason) {
     for (const { fail } of tasks) fail(problem);
   };
   const start = () => {
-    const fresh = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+    const fresh = new Worker(workerAddress('./worker.js', import.meta.url, 'text'), { type: 'module' });
     fresh.addEventListener('message', ({ data }) => {
+      if (data === 'ready') { ready = true; early.splice(0).forEach(message => fresh.postMessage(message)); return; }
       const task = waiting.get(data.id);
       waiting.delete(data.id);
       if (data.problem) task?.fail(new Error(data.problem)); else task?.done(data.result);
     });
     fresh.addEventListener('error', () => { if (worker === fresh) stop(new Error(t('This did not work. Please load the page again.'))); });
     worker = fresh;
-    return fresh;
+    ready = false;
+    early.length = 0;
   };
   return {
     /**
@@ -52,7 +58,8 @@ export function createRunner(patience, reason) {
       // An idle worker needs memory, so it goes after a while.
       const over = () => { clearTimeout(timer); clearTimeout(resting); if (!waiting.size && worker) resting = window.setTimeout(() => stop(), REST_AFTER); };
       waiting.set(id, { done: result => { over(); resolve(result); }, fail: problem => { over(); reject(problem); } });
-      (worker || start()).postMessage({ id, task, args });
+      if (!worker) start();
+      if (ready) worker?.postMessage({ id, task, args }); else early.push({ id, task, args });
     }),
     stop: () => stop(),
     busy: () => waiting.size > 0,

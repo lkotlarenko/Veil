@@ -19,6 +19,7 @@ from typing import BinaryIO
 
 from veil.addons.fetch.links import HEADERS, content_range, refusal, whole_size
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.security.outbound import OutboundClient, OutboundError, OutboundResponse
 from veil.security.paths import new_file_flags, open_for_changes
 
@@ -218,7 +219,7 @@ class Download:
                         return
                     self._start_more(file, run)
                     if not self._workers:
-                        raise self._problem or _Again("The connection was interrupted.")
+                        raise self._problem or _Again(t("The connection was interrupted."))
                     self._woken.wait(0.5)
                 if time.monotonic() - saved > SAVE_EVERY:
                     saved = time.monotonic()
@@ -336,7 +337,7 @@ class Download:
                 at and answer.status == 200
             ):  # The whole file from its start: this server knows no pieces, or not always.
                 raise (
-                    _Again("The connection was interrupted.")
+                    _Again(t("The connection was interrupted."))
                     if known == size and self._workers > 1
                     else _Changed
                 )
@@ -364,7 +365,7 @@ class Download:
                 return False
             if not data:
                 if part[2] >= 0:
-                    raise _Again("The connection was interrupted.")
+                    raise _Again(t("The connection was interrupted."))
                 self.state.size = part[2] = part[1]  # Only now it is known how large the file is.
                 return False
             if part[2] >= 0:

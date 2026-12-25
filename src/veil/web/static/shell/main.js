@@ -10,7 +10,7 @@ import { api, onLoginNeeded } from '../kit/api.js';
 import { attempt } from '../kit/attempt.js';
 import { closeAll, currentScope, emptyState, showLoading } from '../kit/dialog.js';
 import { button, explain, fill, h, icon, loadStyle } from '../kit/dom.js';
-import { t } from '../kit/i18n.js';
+import { learn, t } from '../kit/i18n.js';
 import { applyPrefs, reloadPrefs } from '../kit/prefs.js';
 import { onNews, startEvents } from '../kit/events.js';
 import { createLive } from '../kit/live.js';
@@ -28,7 +28,7 @@ import { refreshTheme } from './theme-now.js';
 
 const main = h('main', { id: 'main', tabIndex: -1, data: { region: 'main' } });
 /** @type {AddonList} */
-let list = { version: '', categories: {}, addons: [], all: [], person: { id: '', name: '', colour: 'teal', owner: true }, household: false, bar: { mode: 'fixed', order: [], hidden: [], pinned: [] },
+let list = { version: '', language: 'auto', languages: {}, categories: {}, addons: [], all: [], person: { id: '', name: '', colour: 'teal', owner: true }, household: false, bar: { mode: 'fixed', order: [], hidden: [], pinned: [] },
   home: { layout: 'grid', greeting: 'question', title: '', subtitle: '', grouped: true, order: [], pinned: [], start: '', widgets: [], density: 'theme', corners: 'theme', pattern: 'none', sidebar: 'device' } };
 /** Files on their way to the page of an addon. @type {Map<string, import('../components/send-to.js').InputFile[]>} */
 const incoming = new Map();
@@ -117,6 +117,7 @@ async function show() {
     else if (id === 'settings') {
       if (!settings) {
         showLoading(main);
+        await learn('shell');
         const { settingsPage } = await import('./settings.js');
         if (mine !== turn) return; // The newer address waits for the same files, and shows them.
         settings = settingsPage(() => list, { changed: settingsChanged, use: useAddons });
@@ -153,7 +154,7 @@ async function showHome() {
   // How Veil is updated is for the owner.
   const [network, update] = await Promise.all([api('/api/network'), list.person.owner ? api('/api/update') : null]);
   // A card about updates is rare.
-  const notice = update?.notice?.kind ? await import('./upkeep.js') : null;
+  const notice = update?.notice?.kind ? await learn('shell').then(() => import('./upkeep.js')) : null;
   if (current) return;
   leave();
   const page = homePage({ list: () => list, use: useAddons, search }, network, () => { void showHome(); });
@@ -227,6 +228,7 @@ async function showAddon(addon, path, mine) {
   if (!entry) {
     const root = h('div', { class: `addon addon-${addon.id}` });
     if (addon.frame) {
+      await learn('shell');
       const { guestPage } = await import('./guest.js');
       if (mine !== turn) return;
       const page = guestPage(addon, root, { ...shell, switchTab, back, search });
@@ -257,7 +259,7 @@ function loadAddon(addon) {
   // What all addons share comes with the first one.
   const styles = Promise.all([loadStyle(`kit/viewer.css?v=${list.version}`), addon.has_style && loadStyle(`addons/${addon.id}/style.css?v=${list.version}`)]);
   /** @type {Promise<[{ default: import('./host.js').StartPage }, typeof import('./host.js')]>} */
-  const files = Promise.all([import(`../addons/${addon.id}/index.js`), import('./host.js'), styles]).then(([page, host]) => /** @type {[any, any]} */ ([page, host])).finally(() => { loading.delete(addon.id); });
+  const files = Promise.all([learn('shell'), learn(addon.id)]).then(() => Promise.all([import(`../addons/${addon.id}/index.js`), import('./host.js'), styles])).then(([page, host]) => /** @type {[any, any]} */ ([page, host])).finally(() => { loading.delete(addon.id); });
   loading.set(addon.id, files);
   return files;
 }
@@ -278,7 +280,7 @@ function search() {
   searching = true;
   const typing = keepTyping(); // Nobody waits for the field before they type.
   void attempt(async () => {
-    try { ({ openSearch } = await import('./search.js')); } finally {
+    try { await learn('shell'); ({ openSearch } = await import('./search.js')); } finally {
       searching = false;
       const begun = typing.stop();
       openSearch?.(inside, begun);

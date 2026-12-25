@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The page of the Gallery.
 
-import { LOCALE, many, t } from '../../kit/i18n.js';
+import { LOCALE, many, sentences, t } from '../../kit/i18n.js';
 import { createChanges } from './changes.js';
 import { describeItem } from './details.js';
 import { createFilters } from './filters.js';
@@ -135,8 +135,8 @@ export default function start(host) {
     const inside = places.count();
     const limits = filters.limits();
     const open = place > TOP && !view ? places.trail().at(-1)?.name : '';
-    const everything = state.deep && open ? t` in “${open}” and the folders inside it` : '';
-    note.textContent = [inside ? foldersText(inside) : '', count ? `${filesText(count)}${everything}` : '', scanning ? t`Looking for files… ${found ? t`${found.toLocaleString(LOCALE)} found` : ''}` : '', measuring ? t`${measuring === 'measure' ? t('Reading the size of your pictures') : t('Looking for moving pictures')}. Until then some are missing here.` : ''].filter(Boolean).join(' · ');
+    const everything = state.deep && open ? t`in “${open}” and the folders inside it` : '';
+    note.textContent = [inside ? foldersText(inside) : '', count ? `${filesText(count)}${everything && ` ${everything}`}` : '', scanning ? sentences(t('Looking for files…'), found > 0 && t`${found.toLocaleString(LOCALE)} found`) : '', measuring ? measuring === 'measure' ? t('Reading the size of your pictures. Until then some are missing here.') : t('Looking for moving pictures. Until then some are missing here.') : ''].filter(Boolean).join(' · ');
     fill(chips, limits.map(([label, change]) => h('button', { type: 'button', class: 'chip', 'aria-label': t`Remove: ${label}`, on: { click: () => { filters.set(change); focusSoon(); } } }, label, host.icon('x'))),
       limits.length > 1 && button({ label: t('Remove all filters'), kind: 'quiet', onClick: () => { filters.clear(); focusSoon(); } }));
     chips.hidden = !limits.length;
@@ -147,7 +147,7 @@ export default function start(host) {
     if (count || inside) fill(message);
     else if (problem) fill(message, host.emptyState({ icon: 'triangle-exclamation-point', title: t('That did not work'), text: problem, action: { label: t('Try again'), icon: 'refresh-cw', run: () => { void find(); } } }));
     else if (measuring) host.showLoading(message);
-    else if (filtered && (state.total || view)) fill(message, host.emptyState({ icon: 'search', title: t('No file matches'), text: everything ? t`There is nothing like this${everything}.` : t('Try another word or another filter.'), action: { label: t('Show all files'), run: () => { search.value = ''; filters.clear(); } } }));
+    else if (filtered && (state.total || view)) fill(message, host.emptyState({ icon: 'search', title: t('No file matches'), text: everything ? t`There is nothing like this in “${open}” and the folders inside it.` : t('Try another word or another filter.'), action: { label: t('Show all files'), run: () => { search.value = ''; filters.clear(); } } }));
     else if (view === 'album') fill(message, host.emptyState({ icon: 'images', title: t('This album is empty'), text: t('Go to all files, choose “Select”, and add some to this album.'), action: { label: t('Show all files'), icon: 'images', run: () => host.go('') } }));
     else if (view === 'saved') fill(message, host.emptyState({ icon: 'star', title: t('Nothing saved yet'), text: t('Open a picture or video and choose the star to find it here.') }));
     else if (!state.chosen && !host.isOwner) fill(message, host.emptyState({ icon: 'folder-open', title: t('No folder is open to you yet'), text: t('The owner of this Veil can open folders with pictures and videos for you, in the settings under “Household”.') }));

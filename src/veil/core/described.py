@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, overload
 
@@ -19,6 +19,7 @@ from veil.core.database import Database, Migration
 from veil.core.finding import Shortcut
 from veil.core.glances import Widget
 from veil.core.household.common import Together
+from veil.core.i18n import N
 from veil.core.manifest import (
     ADDON_ID,
     CATEGORIES,
@@ -86,6 +87,7 @@ class Frame:
     entry: str
     read: Callable[[str], tuple[bytes, str] | None]
     has_style: bool = False
+    words: Callable[[str], bytes] = lambda _language: b"export default {};"  # Its own translations.
     pad_actions: tuple[
         Mapping[str, str], ...
     ] = ()  # What buttons of a gamepad do there: name, label and button.
@@ -104,6 +106,26 @@ class OwnFiles:
     folder: str = ""
     large: bool = False
     tables: tuple[str, ...] = ()
+
+
+def in_every_language(manifest: Manifest, name: Callable[[str], str] = N) -> Manifest:
+    """Mark what an addon says about itself with ``name``, so that it gets translated on its way to a page."""
+
+    def mark(text: str) -> str:
+        return name(text) if text else ""
+
+    accepts, links = manifest.accepts, manifest.accepts_links
+
+    return replace(
+        manifest, name=mark(manifest.name), description=mark(manifest.description), short_name=mark(manifest.short_name),
+        settings=tuple(replace(item, label=mark(item.label), help=mark(item.help), choices=tuple(map(mark, item.choices))) for item in manifest.settings),
+        widgets=tuple(replace(item, name=mark(item.name)) for item in manifest.widgets),
+        shortcuts=tuple(replace(item, title=mark(item.title), text=mark(item.text), words=mark(item.words)) for item in manifest.shortcuts),
+        tips=tuple(map(mark, manifest.tips)),
+        pad_actions=tuple(replace(item, label=mark(item.label)) for item in manifest.pad_actions),
+        accepts=accepts and replace(accepts, action=mark(accepts.action), actions={kind: mark(action) for kind, action in accepts.actions.items()}),
+        accepts_links=links and replace(links, action=mark(links.action)),
+    )  # fmt: skip
 
 
 class Described:
@@ -163,7 +185,7 @@ class Described:
         if "id" in cls.__dict__ or not module or cls._described_in == Path(module).parent:
             return  # The addon itself knows everything from its class in ``about.py``.
         if manifest := own_manifest(Path(module)):
-            cls.use(manifest)
+            cls.use(in_every_language(manifest))
             cls._described_in = Path(module).parent
 
     @classmethod

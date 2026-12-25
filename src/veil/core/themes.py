@@ -13,6 +13,7 @@ from typing import Any
 
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
+from veil.core.i18n import t
 
 MIGRATIONS: tuple[Migration, ...] = (
     ("CREATE TABLE themes (id TEXT PRIMARY KEY, theme TEXT NOT NULL, created REAL NOT NULL) WITHOUT ROWID",),
@@ -33,7 +34,7 @@ def check_theme(value: Any) -> dict[str, Any]:
         raise Problem("This is not a theme that Veil can use.")
     name = value["name"]
     if not isinstance(name, str) or not name.strip() or len(name.strip()) > MAX_NAME:
-        raise Problem(f"Give the theme a name with up to {MAX_NAME} characters.")
+        raise Problem(t("Give the theme a name with up to {most} characters.", most=MAX_NAME))
     if not name.isprintable():
         raise Problem("The name of the theme contains characters that cannot be shown.")
     theme: dict[str, Any] = {"name": name.strip()}
@@ -82,7 +83,7 @@ class Themes:
                     raise Problem("This theme does not exist any more.", status=404)
                 return theme_id
             if self._database.read("SELECT COUNT(*) AS n FROM themes")[0]["n"] >= MAX_THEMES:
-                raise Problem(f"You can keep up to {MAX_THEMES} themes. Delete one first.")
+                raise Problem(t("You can keep up to {most} themes. Delete one first.", most=MAX_THEMES))
             theme_id = secrets.token_hex(8)
             self._database.write("INSERT INTO themes VALUES (?, ?, ?)", theme_id, theme, time.time())
             return theme_id

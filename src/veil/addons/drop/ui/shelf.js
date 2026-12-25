@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // One Drop: put files in, and get them on another device. There is the own one, and perhaps one for the whole household.
 
-import { LOCALE, many, t } from '../../kit/i18n.js';
+import { LOCALE, many, sentences, t, woven } from '../../kit/i18n.js';
 import { createSender } from './sender.js';
 
 /**
@@ -157,7 +157,7 @@ export function createShelf(host, { together, learned }) {
     const { files: all, used, arriving, capacity, room } = state;
     meter.max = capacity;
     meter.value = used + arriving;
-    fill(usage, h('strong', {}, sizeText(used)), t` of ${sizeText(capacity)} used${arriving ? t` · ${sizeText(arriving)} arriving` : ''}`);
+    fill(usage, woven(t('{0} of {1} used'), h('strong', {}, sizeText(used)), sizeText(capacity)), arriving > 0 && ` · ${t`${sizeText(arriving)} arriving`}`);
     const fits = Math.max(0, capacity - used - arriving);
     tight.hidden = room >= fits;
     const { service } = state;
@@ -209,13 +209,13 @@ export function createShelf(host, { together, learned }) {
   };
   /** @param {DropFile} file */
   const remove = async file => {
-    if (await ask({ title: t('Delete this file?'), text: t`“${file.name}” is removed from Drop${together ? t(' for everybody') : ''}. Copies on your devices stay.`, confirm: t('Delete') })) await removeAll([file.id]);
+    if (await ask({ title: t('Delete this file?'), text: together ? t`“${file.name}” is removed from Drop for everybody. Copies on your devices stay.` : t`“${file.name}” is removed from Drop. Copies on your devices stay.`, confirm: t('Delete') })) await removeAll([file.id]);
   };
   const clearAll = async () => {
     // Only what the owner sees now. Another device may be adding files meanwhile.
     const ids = state?.files.filter(file => file.mine !== false).map(file => file.id) || [];
     const every = ids.length === state?.files.length;
-    if (await ask({ title: !every ? t`Delete what you added? (${ids.length})` : ids.length === 1 ? t('Delete the file in Drop?') : t`Delete all ${ids.length} files in Drop?`, text: t`${together ? t('It is gone for everybody. ') : ''}Copies on your devices stay.`, confirm: every ? t('Delete all') : t('Delete') })) await removeAll(ids);
+    if (await ask({ title: !every ? t`Delete what you added? (${ids.length})` : ids.length === 1 ? t('Delete the file in Drop?') : t`Delete all ${ids.length} files in Drop?`, text: sentences(together && t('It is gone for everybody.'), t('Copies on your devices stay.')), confirm: every ? t('Delete all') : t('Delete') })) await removeAll(ids);
   };
 
   // --- Other addons ---
@@ -271,7 +271,7 @@ export function createShelf(host, { together, learned }) {
   /** @param {DropFile} file */
   const use = async file => { if (await bring(file)) await pass(file); };
   /** @param {DropFile} file */
-  const pass = file => host.sendTo([{ ...file, id: nameOutside(file), thumb: '' }], !SHOWN.includes(file.kind) ? [] : [{ icon: 'folder-down', action: 'Save to a folder', description: t('Keep it in one of the folders of your Gallery.'), run: () => { void save(file); } }]);
+  const pass = file => host.sendTo([{ ...file, id: nameOutside(file), thumb: '' }], !SHOWN.includes(file.kind) ? [] : [{ icon: 'folder-down', action: t('Save to a folder'), description: t('Keep it in one of the folders of your Gallery.'), run: () => { void save(file); } }]);
 
   // --- Dragging, anywhere on the page ---
 

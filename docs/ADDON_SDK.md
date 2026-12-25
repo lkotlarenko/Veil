@@ -262,6 +262,30 @@ The bar above your page belongs to Veil. It names you and says that the addon is
 | `saveFile(name, content)` | Saves a text or a `Blob` as a file of this device, after Veil asked the user |
 | `shareFile({ name, kind, content })` | Lets the user save a file that your page made, put it into another addon, or open it there. `kind` has to fit the ending of `name`. Resolves to `true` if something was done with it |
 
+### Languages
+
+People choose the language of Veil, and your addon can speak it, too. The English text in your code is the key, so nothing changes for an
+addon without translations. The words of each language lie in one file, such as `locales/es.json` or `locales/pt-BR.json`:
+
+```json
+{
+  "page": { "Count": "Contar", "Hello, {0}": "Hola, {0}", "{n} words": { "one": "{n} palabra", "other": "{n} palabras" } },
+  "program": { "Counts the words of texts.": "Cuenta las palabras de los textos.", "Words per minute": "Palabras por minuto" }
+}
+```
+
+`page` is for your page, and `program` for what your description says: name, description, settings, tips and everything else. A text
+that is missing stays in English. Each file has up to 1 MB. Your words only ever count for your addon.
+
+| Function | What it does |
+|---|---|
+| `t(text, ...values)` | The text in the language of Veil. ``t`Hello, ${name}` `` has the key `Hello, {0}`. Without values, write `t('Count')` |
+| `many(count, one, other)` | A text about a number, which stands where the text has `{n}`: `many(5, '{n} word', '{n} words')`. The key is the text for many |
+| `number(value, options)` | A number as people write it there. `options` are those of `toLocaleString` |
+| `language` | The language, such as `es`. The program finds it in `veil.language` |
+
+Mark whole sentences instead of pieces, because other languages put words in another order. All of this is there since Veil 1.8.0.
+
 ### The place in Veil
 
 | Function | What it does |
@@ -736,3 +760,4 @@ if (host.has('shareFile')) actions.append(button({ label: 'Share', onClick: shar
 | 1.3 | Veil 1.3.0 | `db`, `library`, `service`, `ffmpeg`, `badge`, `widget`, `onGamepad`, `needSpace`, `seconds` of tasks, `data` of `tellPages`, the fields `migrations`, `widgets` and `gamepad_actions`, settings of the kind `service`, the levels of risk, and many icons |
 | 1.4 | Veil 1.4.0 | The fields `short_name` and `shortcuts`. A field with `data-search` is still the search of your page, and pressing the search button again leads to everything |
 | 1.5 | Veil 1.5.0 | The field `tips`, the category `life`, and the kind of files `calendar`, which `accepts` can name |
+| 1.6 | Veil 1.8.0 | Languages: the folder `locales`, `t`, `many`, `number` and `language`, also `veil.language` |

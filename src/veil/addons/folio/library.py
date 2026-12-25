@@ -29,6 +29,7 @@ from veil.addons.folio.schema import (
 )
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import number_text, t
 from veil.core.naming import natural
 
 MAX_WORDS = 10
@@ -67,8 +68,8 @@ class Library:
         if rows:
             return int(rows[0]["id"])
         if self._database.read("SELECT COUNT(*) AS n FROM folio_works")[0]["n"] >= MAX_WORKS:
-            raise Problem(f"Folio can hold up to {MAX_WORKS:,} works.")
-        title = title.strip()[:MAX_TITLE] or "Untitled"
+            raise Problem(t("Folio can hold up to {most} works.", most=number_text(MAX_WORKS)))
+        title = title.strip()[:MAX_TITLE] or t("Untitled")
         self._database.write(
             "INSERT INTO folio_works (origin, key, title, sort, search, added, kept) VALUES (?, ?, ?, ?, ?, ?, ?)",
             origin, key, title, natural(title), title.casefold(), now or self._clock(), kept,
@@ -413,7 +414,7 @@ class Library:
                     raise Problem("This shelf no longer exists.", status=404)
                 return shelf
             if len(rows) >= MAX_SHELVES:
-                raise Problem(f"Folio can hold up to {MAX_SHELVES} shelves.")
+                raise Problem(t("Folio can hold up to {most} shelves.", most=MAX_SHELVES))
             self._database.write(
                 "INSERT INTO folio_shelves (name, place) SELECT ?, COALESCE(MAX(place), 0) + 1 FROM folio_shelves",
                 name,
@@ -440,7 +441,7 @@ class Library:
         if page < 0 or (row["pages"] and page >= row["pages"]):
             raise Problem("This page does not exist.")
         if self._database.read("SELECT COUNT(*) AS n FROM folio_marks")[0]["n"] >= MAX_MARKS:
-            raise Problem(f"Folio can hold up to {MAX_MARKS:,} bookmarks.")
+            raise Problem(t("Folio can hold up to {most} bookmarks.", most=number_text(MAX_MARKS)))
         self._database.write(
             "INSERT INTO folio_marks (chapter, page, note, created) VALUES (?, ?, ?, ?)"
             " ON CONFLICT (chapter, page) DO UPDATE SET note = excluded.note",

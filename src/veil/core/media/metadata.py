@@ -16,6 +16,7 @@ from datetime import datetime
 from typing import Any
 
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 
 LINES = ("title", "artist", "album", "author", "copyright")
 FIELDS = (*LINES, "description", "date")
@@ -39,19 +40,19 @@ _MISSING = {"wav": ("author",), "mov": ("author",)}  # What a kind of file has n
 _AT_THE_SOUND = {"opus", "ogg", "oga"}
 _KNOWN = {name: known for known, names in _NAMES.items() for name in names}
 _WORDS = {
-    "album_artist": "Artist of the album", "performer": "Performer", "composer": "Author", "writer": "Writer",
-    "comment": "Comment", "synopsis": "Long description", "summary": "Summary", "creation_time": "Made on",
-    "year": "Year", "genre": "Genre", "track": "Track", "disc": "Disc", "encoder": "Program that made it",
-    "encoded_by": "Encoded by", "language": "Language", "lyrics": "Lyrics", "make": "Maker of the camera",
-    "model": "Camera", "software": "Program", "location": "Place", "location-eng": "Place", "publisher": "Publisher",
-    "tsrc": "Recording number", "isrc": "Recording number", "handler_name": "Name of the track", "rating": "Rating",
-    "show": "Show", "episode_id": "Episode", "season_number": "Season", "major_brand": "Kind of container",
-    "minor_version": "Version of the container", "compatible_brands": "Plays like", "vendor_id": "Maker of the program",
-    "lyrics-eng": "Lyrics", "bpm": "Beats per minute", "tbpm": "Beats per minute",
-    "com.apple.quicktime.make": "Maker of the camera", "com.apple.quicktime.model": "Camera",
-    "com.apple.quicktime.software": "Program", "com.apple.quicktime.creationdate": "Made on",
-    "com.apple.quicktime.location.iso6709": "Place", "com.android.version": "Version of Android",
-    "com.android.manufacturer": "Maker of the phone", "com.android.model": "Phone",
+    "album_artist": N("Artist of the album"), "performer": N("Performer"), "composer": N("Author"), "writer": N("Writer"),
+    "comment": N("Comment"), "synopsis": N("Long description"), "summary": N("Summary"), "creation_time": N("Made on"),
+    "year": N("Year"), "genre": N("Genre"), "track": N("Track"), "disc": N("Disc"), "encoder": N("Program that made it"),
+    "encoded_by": N("Encoded by"), "language": N("Language"), "lyrics": N("Lyrics"), "make": N("Maker of the camera"),
+    "model": N("Camera"), "software": N("Program"), "location": N("Place"), "location-eng": N("Place"), "publisher": N("Publisher"),
+    "tsrc": N("Recording number"), "isrc": N("Recording number"), "handler_name": N("Name of the track"), "rating": N("Rating"),
+    "show": N("Show"), "episode_id": N("Episode"), "season_number": N("Season"), "major_brand": N("Kind of container"),
+    "minor_version": N("Version of the container"), "compatible_brands": N("Plays like"), "vendor_id": N("Maker of the program"),
+    "lyrics-eng": N("Lyrics"), "bpm": N("Beats per minute"), "tbpm": N("Beats per minute"),
+    "com.apple.quicktime.make": N("Maker of the camera"), "com.apple.quicktime.model": N("Camera"),
+    "com.apple.quicktime.software": N("Program"), "com.apple.quicktime.creationdate": N("Made on"),
+    "com.apple.quicktime.location.iso6709": N("Place"), "com.android.version": N("Version of Android"),
+    "com.android.manufacturer": N("Maker of the phone"), "com.android.model": N("Phone"),
 }  # fmt: skip
 _PLACES = ("location", "location-eng", "com.apple.quicktime.location.iso6709")
 _PLACE = re.compile(r"([+-]\d{2}(?:\.\d+)?)([+-]\d{3}(?:\.\d+)?)", re.ASCII)
@@ -87,7 +88,7 @@ def clean_line(value: object, what: str = "a field") -> str:
         raise Problem("Veil does not understand these details. Please load the page again.")
     text = plain_text(value, MAX_LINE * 2)
     if len(text) > MAX_LINE:
-        raise Problem(f"Use up to {MAX_LINE} characters for {what}.")
+        raise Problem(t("Use up to {most} characters for {what}.", most=MAX_LINE, what=what))
     return text
 
 
@@ -97,7 +98,7 @@ def _date(text: str, whole: bool) -> str:
         return ""
     if (found := _DATE.fullmatch(text)) is None or (whole and not found[3]):
         example = "2026-07-31 or 2026-07-31 18:30" if whole else "2026, 2026-07-31 or 2026-07-31 18:30"
-        raise Problem(f"Write the date like this: {example}.")
+        raise Problem(t("Write the date like this: {example}.", example=example))
     parts = [int(part or default) for part, default in zip(found.groups(), (1, 1, 1, 0, 0, 0), strict=True)]
     try:
         date = datetime(parts[0], parts[1], parts[2], parts[3], parts[4], parts[5])
@@ -124,7 +125,7 @@ def clean_fields(data: object, allowed: tuple[str, ...] = FIELDS) -> dict[str, s
         else:
             found[name] = plain_text(value, MAX_TEXT * 2, lines=True)
             if len(found[name]) > MAX_TEXT:
-                raise Problem(f"Use up to {MAX_TEXT} characters for the description.")
+                raise Problem(t("Use up to {most} characters for the description.", most=MAX_TEXT))
     if "date" in found:
         found["date"] = _date(found["date"], whole=allowed == PICTURE_FIELDS)
     return found
@@ -198,7 +199,7 @@ def label_for(name: str) -> str:
     if known in _KNOWN:
         return _KNOWN[known].capitalize()
     short = plain_text(name, MAX_LABEL).replace("_", " ").strip()[:MAX_LABEL]
-    return short[:1].upper() + short[1:] if short else "Unnamed"
+    return short[:1].upper() + short[1:] if short else t("Unnamed")
 
 
 def read_place(text: str) -> dict[str, float] | None:
@@ -219,10 +220,10 @@ def describe(answer: Mapping[str, Any]) -> dict[str, Any]:
     """Turn what ffprobe found into groups for people, the known fields and the place of the recording."""
     streams = [item for item in answer.get("streams") or () if isinstance(item, Mapping)]
     chapters = [item for item in answer.get("chapters") or () if isinstance(item, Mapping)]
-    groups: list[tuple[str, dict[str, str]]] = [("The file", _all(answer.get("format")))]
-    names = {"video": "Picture", "audio": "Sound", "subtitle": "Subtitles", "data": "Other data"}
+    groups: list[tuple[str, dict[str, str]]] = [(t("The file"), _all(answer.get("format")))]
+    names = {"video": t("Picture"), "audio": t("Sound"), "subtitle": t("Subtitles"), "data": t("Other data")}
     groups += [(names.get(str(item.get("codec_type")), "Attachment"), _all(item)) for item in streams]
-    groups += [(f"Chapter {number}", _all(item)) for number, item in enumerate(chapters, 1)]
+    groups += [(t("Chapter {number}", number=number), _all(item)) for number, item in enumerate(chapters, 1)]
     found: dict[str, list[dict[str, str]]] = {}
     raw: dict[str, str] = {}
     fields: dict[str, str] = {}

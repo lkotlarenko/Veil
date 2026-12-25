@@ -21,6 +21,7 @@ from pathlib import Path
 
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import N
 from veil.core.jobs import DISK_RESERVE
 from veil.security.files import replace
 from veil.security.paths import new_file_flags, resolve_inside
@@ -32,7 +33,7 @@ MAX_FILES = 100_000
 OLD = 24 * 3600.0
 ENDING = ".part"
 _ID = re.compile(r"[0-9a-f]{32}")
-NO_SPACE = "The computer with Veil does not have enough free disk space."
+NO_SPACE = N("The computer with Veil does not have enough free disk space.")
 
 
 class BookStore:

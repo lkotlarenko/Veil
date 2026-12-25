@@ -22,6 +22,7 @@ from typing import Any
 
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import number_text, t
 from veil.security.files import private_folder, replace, write_private
 
 MAX_DOCUMENTS = 2000
@@ -77,7 +78,13 @@ class ScanStore:
     def create(self, name: str) -> dict[str, Any]:
         with self._lock:
             if self._database.read("SELECT COUNT(*) AS n FROM scan_documents")[0]["n"] >= MAX_DOCUMENTS:
-                raise Problem(f"Scan holds up to {MAX_DOCUMENTS:,} documents. Delete some first.", status=507)
+                raise Problem(
+                    t(
+                        "Scan holds up to {most} documents. Delete some first.",
+                        most=number_text(MAX_DOCUMENTS),
+                    ),
+                    status=507,
+                )
             now = time.time()
             made = self._database.read(
                 "INSERT INTO scan_documents (name, created, changed) VALUES (?, ?, ?) RETURNING id",
@@ -124,7 +131,9 @@ class ScanStore:
     def check_room(self, document: int) -> None:
         self.document(document)
         if len(self.pages(document)) >= MAX_PAGES:
-            raise Problem(f"A document can have up to {MAX_PAGES} pages. Start another one.", status=507)
+            raise Problem(
+                t("A document can have up to {most} pages. Start another one.", most=MAX_PAGES), status=507
+            )
 
     def add(self, document: int, photo: Pictures) -> dict[str, Any]:
         """Add a page at the end. At first it only has a photo."""

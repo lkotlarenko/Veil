@@ -96,7 +96,10 @@
     width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: var(--space-4); border: 0; background: var(--surface); color: var(--text); overflow: auto;
   }
   .login[open] { display: grid; }
-  .login-card { display: grid; gap: var(--space-4); width: 100%; max-width: 25rem; margin: auto; }
+  .login-inside { display: grid; gap: var(--space-6); width: 100%; max-width: 25rem; margin: auto; }
+  .login-card { display: grid; gap: var(--space-4); width: 100%; }
+  .login-language { display: flex; align-items: center; justify-content: center; gap: var(--space-2); color: var(--soft); }
+  .login-language .input { width: auto; }
   .login-card .logo { width: var(--space-7); height: var(--space-7); }
   .login-card .button.primary { width: 100%; }
   .login-card > .avatar { width: var(--space-7); height: var(--space-7); font-size: var(--text-title); }

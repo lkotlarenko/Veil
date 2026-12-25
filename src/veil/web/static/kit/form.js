@@ -9,7 +9,7 @@ import { LOCALE, t } from './i18n.js';
 
 /**
  * @typedef {{ name: string, kind: 'switch' | 'number' | 'text' | 'choice' | 'folders' | 'secret' | 'service', label: string,
- *   help: string, choices: string[], minimum: number, maximum: number, presets: number[], unit: string, needs?: string }} Setting
+ *   help: string, choices: string[], labels?: string[], minimum: number, maximum: number, presets: number[], unit: string, needs?: string }} Setting
  */
 
 let fields = 0;
@@ -79,7 +79,7 @@ function foldersField({ label, help, maximum }, value) {
   const change = next => { folders = next; ids = next.map(folder => folder.id); draw(); };
   const draw = () => {
     fill(list, folders.map(folder => h('li', { class: 'row row-apart' },
-      h('span', { class: 'row grow' }, icon(folder.missing ? 'triangle-exclamation-point' : 'folder'), h('span', {}, folder.name, folder.missing && h('span', { class: 'soft small' }, t(' – cannot be opened now')))),
+      h('span', { class: 'row grow' }, icon(folder.missing ? 'triangle-exclamation-point' : 'folder'), h('span', {}, folder.name, folder.missing && h('span', { class: 'soft small' }, ` – ${t('cannot be opened now')}`))),
       button({ label: t`Remove ${folder.name}`, icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { change(folders.filter(item => item !== folder)); add.focus(); } }))));
     add.hidden = maximum > 1 && folders.length >= maximum;
   };
@@ -127,7 +127,7 @@ function field(setting, value, changed) {
   if (setting.kind === 'choice') {
     let chosen = String(value);
     const { id, note } = helpText(help);
-    const element = choiceField({ label, options: setting.choices.map(choice => [choice, choice]), value: chosen, onChange: next => { chosen = next; } });
+    const element = choiceField({ label, options: setting.choices.map((choice, index) => [choice, setting.labels?.[index] || choice]), value: chosen, onChange: next => { chosen = next; } });
     if (note) { element.append(note); element.querySelector('[role=group]')?.setAttribute('aria-describedby', `${id}-help`); }
     return { element, read: () => chosen };
   }

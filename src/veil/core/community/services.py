@@ -21,6 +21,7 @@ from veil.core.community.extras import Extras, Places
 from veil.core.contract import AddonContext
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.jobs import Job
 from veil.core.learning import MAX_CARDS, StudyCard
 from veil.core.manifest import Manifest
@@ -128,7 +129,7 @@ class Services:
             raise Problem("Veil has no such service for addons.")
         right, function = known
         if right and not getattr(self._rights, right):
-            raise Problem(f"This addon has no permission for “{right}”.", status=403)
+            raise Problem(t("This addon has no permission for “{right}”.", right=right), status=403)
         return function(given, files, job)
 
     # --- Values ---
@@ -168,8 +169,8 @@ class Services:
         ):  # fmt: skip
             raise Problem("One of the headers of this request is not possible.")
         if not self._may_open(url):
-            host = urlsplit(url).hostname or "this address"
-            raise Problem(f"This addon has no permission to talk with {host}.", status=403)
+            host = urlsplit(url).hostname or t("this address")
+            raise Problem(t("This addon has no permission to talk with {host}.", host=host), status=403)
         if not self._places.acquire(timeout=TIMEOUT):
             raise Problem("Too many requests at once. Please try again.", status=429)
         withdraw: Callable[[], None] | None = None
@@ -211,7 +212,7 @@ class Services:
             or len(cards) > MAX_CARDS
             or not all(isinstance(card, dict) for card in cards)
         ):
-            raise Problem(f"Give up to {MAX_CARDS} cards at once.")
+            raise Problem(t("Give up to {most} cards at once.", most=MAX_CARDS))
         if not isinstance(keeper, str) or not isinstance(deck, str) or not deck.strip() or len(deck) > 200:
             raise Problem("Say to which addon the cards go, and into which deck.")
         made = []

@@ -24,6 +24,7 @@ from veil.addons.folio.fetching import BROWSER_CHECK
 from veil.addons.folio.visits import Trip, Visitor, pause
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.jobs import Job
 from veil.core.media_types import picture_type
 from veil.core.process import ProcessError, RunningProcess
@@ -41,18 +42,18 @@ MAX_SCRIPTS = 4
 MAX_SCRIPT_TIME = 10.0
 MAX_DRAWN = 64
 MAX_SLEEP = 30.0
-STUCK = "This extension stopped working in the middle. Try again, or look for an update of it."
-NO_DENO = "Extensions need the small program Deno. Set it up first."
+STUCK = N("This extension stopped working in the middle. Try again, or look for an update of it.")
+NO_DENO = N("Extensions need the small program Deno. Set it up first.")
 TROUBLE = {
-    "unsupported": "This extension cannot do that.",
-    "network": "The site could not be reached.",
-    "page": "The site answered in a way that this extension does not know. Look for an update of it.",
-    "script": "The site needs scripts that this extension could not run.",
-    "drawing": "This page could not be put together.",
-    "version": "This extension was made for another version of Aidoku and does not work here.",
+    "unsupported": N("This extension cannot do that."),
+    "network": N("The site could not be reached."),
+    "page": N("The site answered in a way that this extension does not know. Look for an update of it."),
+    "script": N("The site needs scripts that this extension could not run."),
+    "drawing": N("This page could not be put together."),
+    "version": N("This extension was made for another version of Aidoku and does not work here."),
     "crash": STUCK,
 }
-OTHER = "This extension did not get what it was looking for. Try again later, or look for an update of it."
+OTHER = N("This extension did not get what it was looking for. Try again later, or look for an update of it.")
 Ask = Callable[[dict[str, Any], Job | None], bytes]
 
 
@@ -232,7 +233,7 @@ def _refusal(trouble: object, trip: Trip, changes: Mapping[str, Any]) -> Refusal
     if trip.trouble == BROWSER_CHECK:
         return Refusal(BROWSER_CHECK, "browser", changes)
     if kind == "message" and text:
-        return Refusal(f"The extension says: “{text}”", kind, changes)
+        return Refusal(t("The extension says: “{text}”", text=text), kind, changes)
     if trip.trouble and kind != "version":
         return Refusal(trip.trouble, kind, changes)
     return Refusal(TROUBLE.get(kind, OTHER), kind, changes)

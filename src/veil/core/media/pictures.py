@@ -11,6 +11,7 @@ from types import MappingProxyType
 from typing import Any
 
 from veil.core.errors import Problem
+from veil.core.i18n import N
 from veil.core.jobs import Job
 from veil.core.workers import WorkerCrash, WorkerPool
 
@@ -21,9 +22,9 @@ SCRIPT = Path(__file__).resolve().with_name("picture_worker.py")
 MEMORY = 3 * 1024**3
 TIMEOUT = 180.0
 _PROBLEMS = {
-    b"?moving": "Moving pictures cannot be changed here.",
-    b"?large": "This picture is too large for this format.",
-    b"?target": "This picture cannot be made that small.",
+    b"?moving": N("Moving pictures cannot be changed here."),
+    b"?large": N("This picture is too large for this format."),
+    b"?target": N("This picture cannot be made that small."),
 }
 
 
@@ -36,12 +37,12 @@ class PictureFormat:
 
 # What Veil writes. The keys are the endings.
 PICTURE_FORMATS = {
-    "jpg": PictureFormat("JPG", "Opens everywhere. The best choice for photos.", 92),
+    "jpg": PictureFormat("JPG", N("Opens everywhere. The best choice for photos."), 92),
     "png": PictureFormat(
-        "PNG", "Keeps every detail and see-through parts. Good for drawings and screenshots.", 100
+        "PNG", N("Keeps every detail and see-through parts. Good for drawings and screenshots."), 100
     ),
-    "webp": PictureFormat("WebP", "Smaller than JPG, and can be see-through. Opens in every browser.", 88),
-    "avif": PictureFormat("AVIF", "The smallest files. For new browsers and phones.", 70),
+    "webp": PictureFormat("WebP", N("Smaller than JPG, and can be see-through. Opens in every browser."), 88),
+    "avif": PictureFormat("AVIF", N("The smallest files. For new browsers and phones."), 70),
 }
 
 

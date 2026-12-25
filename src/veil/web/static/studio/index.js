@@ -21,7 +21,7 @@ export function studioPage(demo) {
   const tabs = h('nav', { class: 'choice', 'aria-label': t('Parts of the studio') }, PARTS.map(([name, label]) => h('a', { href: `#/settings/studio${name && `/${name}`}` }, label)));
   const place = h('div', {});
   const element = h('div', { class: 'studio stack fill' }, h('a', { class: 'button quiet studio-back', href: '#/settings/advanced' }, icon('arrow-left'), t('Back to the settings')), h('h2', { class: 'studio-title' }, t('Build an addon')),
-    h('p', { class: 'soft' }, t('Make a tool of your own for Veil. You need some JavaScript, and nothing else. '), h('a', { href: GUIDE, target: '_blank', rel: 'noopener noreferrer' }, t('The whole guide'))), tabs, place);
+    h('p', { class: 'soft' }, t('Make a tool of your own for Veil. You need some JavaScript, and nothing else.'), ' ', h('a', { href: GUIDE, target: '_blank', rel: 'noopener noreferrer' }, t('The whole guide'))), tabs, place);
 
   /** @returns {Promise<{ element: HTMLElement, stop?: () => void }>} */
   async function build() {

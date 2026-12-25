@@ -19,6 +19,7 @@ from veil.addons.folio.store import BookStore
 from veil.core.batch import Batch
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
+from veil.core.i18n import in_this_language, t
 from veil.core.inputs import InputFile
 from veil.core.jobs import Job
 
@@ -90,7 +91,9 @@ class Taker:
                 PART,
             ):
                 last = rows[-1]["id"]
-                for _ in pool.map(lambda chapter: self._learn(job, chapter), [row["id"] for row in rows]):
+                for _ in pool.map(
+                    in_this_language(lambda chapter: self._learn(job, chapter)), [row["id"] for row in rows]
+                ):
                     done += 1
                     job.progress(done=done, total=max(total, done))
                 job.check()
@@ -160,7 +163,7 @@ class Taker:
     def _take(self, job: Job, file: InputFile) -> int:
         kind = KINDS.get(Path(file.name).suffix.lower())
         if kind is None:
-            raise Problem(f"“{file.name}” is no comic that Folio can open.")
+            raise Problem(t("“{name}” is no comic that Folio can open.", name=file.name))
         self._store.check_room(file.size)
         found = self._books.look(file.path, kind, job=job)
         name = parse(Path(file.name).stem)

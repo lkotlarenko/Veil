@@ -19,6 +19,7 @@ from pathlib import Path
 from veil.addons.notes.attached import AttachedStore, clean_name
 from veil.core.errors import Problem
 from veil.core.filing import has_room
+from veil.core.i18n import N, t
 from veil.core.jobs import Job
 from veil.core.media.ffmpeg import Cut, TooLarge
 from veil.core.media.listening import Listening
@@ -58,7 +59,7 @@ class SoundStore(AttachedStore):
     word = "sound"
     table = "notes_sounds"
     links = "notes_heard"
-    missing = "This sound no longer exists."
+    missing = N("This sound no longer exists.")
     most_in_note = MAX_IN_NOTE
 
     # --- Reading ---
@@ -112,7 +113,12 @@ class SoundStore(AttachedStore):
         if not info.sound:
             raise Problem("There is no sound in this file.")
         if info.duration > LONGEST:
-            raise Problem(f"This sound is longer than {LONGEST // 3600} hours. Cut it into parts first.")
+            raise Problem(
+                t(
+                    "This sound is longer than {longest} hours. Cut it into parts first.",
+                    longest=LONGEST // 3600,
+                )
+            )
         ending = _COPIED.get(info.sound, ".m4a")
         made = job.folder / f"{secrets.token_hex(8)}{ending}"
         if info.sound == "flac":
@@ -128,10 +134,15 @@ class SoundStore(AttachedStore):
             # Recordings of a browser do not say how long they are, so the limit is also part of the work.
             ffmpeg.write(job, Cut(path, 0, LONGEST + 1), made, [*_CLEAN, *how], duration=info.duration, tell=tell, limit=MAX_SOUND)  # fmt: skip
         except TooLarge:
-            raise Problem(f"This sound is larger than {MAX_SOUND // 1000**2} MB.") from None
+            raise Problem(t("This sound is larger than {most} MB.", most=MAX_SOUND // 1000**2)) from None
         kept = ffmpeg.look_at(made, job)
         if kept.duration > LONGEST + 0.5:
-            raise Problem(f"This sound is longer than {LONGEST // 3600} hours. Cut it into parts first.")
+            raise Problem(
+                t(
+                    "This sound is longer than {longest} hours. Cut it into parts first.",
+                    longest=LONGEST // 3600,
+                )
+            )
         if not kept.sound or kept.duration < 0.05:
             raise Problem("There is nothing to hear in this file.")
         if info.duration > 2 and kept.duration < info.duration * 0.9 - 1:

@@ -16,6 +16,7 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
+from veil.core.i18n import t
 from veil.security.outbound import OutboundClient, OutboundError, OutboundResponse, is_public_address
 
 METHODS = {"GET", "HEAD", "PUT", "POST", "DELETE", "PROPFIND", "REPORT", "MKCOL", "MOVE"}
@@ -116,9 +117,9 @@ class ServiceClient:
         try:
             addresses = list(dict.fromkeys(self._outbound.resolve(place.host)))
         except (OSError, UnicodeError) as exc:
-            raise OutboundError(f"{place.host} could not be found.") from exc
+            raise OutboundError(t("{host} could not be found.", host=place.host)) from exc
         if not addresses:
-            raise OutboundError(f"{place.host} could not be found.")
+            raise OutboundError(t("{host} could not be found.", host=place.host))
         for address in addresses:
             if self._own(address, place.port):
                 raise OutboundError("This is the address of Veil itself.")

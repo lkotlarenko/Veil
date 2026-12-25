@@ -10,13 +10,14 @@ from typing import TYPE_CHECKING, ClassVar
 from veil.core.database import Migration
 from veil.core.described import Described, Later
 from veil.core.household.common import Common, Part, Together
+from veil.core.i18n import N
 from veil.core.settings import Setting
 
 if TYPE_CHECKING:
     from veil.core.contract import Addon
 
 DAY = 86400.0
-KEEP: dict[str, float | None] = {"Until I delete them": None, "24 hours": DAY, "7 days": 7 * DAY}
+KEEP: dict[str, float | None] = {N("Until I delete them"): None, N("24 hours"): DAY, N("7 days"): 7 * DAY}
 
 
 def _tables() -> Sequence[Migration]:
@@ -32,14 +33,14 @@ def _begin(common: Common) -> Part:
 
 
 TOGETHER = Together(
-    "Household Drop",
-    "A second Drop that everybody in the household can use. Everyone sees all files in it. The own Drop of each person stays private.",
+    N("Household Drop"),
+    N("A second Drop that everybody in the household can use. Everyone sees all files in it. The own Drop of each person stays private."),
     Later(3, _tables),
     _begin,
     (
-        Setting("capacity", "number", "Room for the files", default=5, minimum=1, maximum=10000, presets=(2, 5, 10, 50), unit="GB",
-                help="Veil always leaves at least 1 GB of the disk free, even if less fits then."),
-        Setting("keep", "choice", "Delete files", default="7 days", choices=tuple(KEEP)),
+        Setting("capacity", "number", N("Room for the files"), default=5, minimum=1, maximum=10000, presets=(2, 5, 10, 50), unit=N("GB"),
+                help=N("Veil always leaves at least 1 GB of the disk free, even if less fits then.")),
+        Setting("keep", "choice", N("Delete files"), default="7 days", choices=tuple(KEEP)),
     ),
 )  # fmt: skip
 

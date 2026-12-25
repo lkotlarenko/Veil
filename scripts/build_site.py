@@ -23,10 +23,22 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+from i18n_check import script_texts  # noqa: E402 - lies next to this file
+
 from veil import __version__  # noqa: E402 - needs the path above
 from veil.addons.kana.content import public as kana_content  # noqa: E402
 from veil.app import ADDONS  # noqa: E402
 from veil.core.home import USUAL  # noqa: E402
+from veil.core.i18n import (  # noqa: E402  # fmt: skip
+    ENGLISH,
+    languages,
+    page_words,
+    program_words,
+    read_catalog,
+    speaking,
+    spoken,
+    words_script,
+)
 from veil.core.manifest import CATEGORIES  # noqa: E402
 
 REPOSITORY = "https://github.com/lkotlarenko/Veil"
@@ -114,6 +126,23 @@ def write_json(path: Path, data: Any) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 
+def write_words(folder: Path, language: str) -> None:
+    """The translations for the pages. The demo says much that the program would say, so it borrows its words."""
+    folder.mkdir(parents=True)
+    for part in ("home", "shell", *LIVE):
+        (folder / f"{part}.js").write_bytes(page_words(language, part) or words_script({}))
+    said = {
+        text
+        for file in (SITE / "demo").glob("*.js")
+        for text, _, _ in script_texts(file.read_text(encoding="utf-8"))
+    }
+    own = SITE / "demo" / "locales" / f"{language}.json"
+    known = {**program_words(language), **(read_catalog(own)["page"] if own.is_file() else {})}
+    (folder / "demo.js").write_bytes(
+        words_script({text: known[text] for text in sorted(said) if text in known})
+    )
+
+
 def demo_page() -> str:
     """The start page of Veil, for any folder and with answers from the browser."""
     page = (STATIC / "index.html").read_text(encoding="utf-8")
@@ -123,6 +152,8 @@ def demo_page() -> str:
         "Your own media toolbox": "Try Veil, a free toolbox for your own computer, right in your browser.",
         "<title>Veil</title>": f"<title>Veil – Demo</title>\n{CARD}",
         "__VEIL_VERSION__": __version__,
+        "__VEIL_LANGUAGE__": "en",
+        "__VEIL_NEEDS_SCRIPTS__": "Veil needs JavaScript. Please allow it for this page.",
         'href="/': 'href="',
     }
     for before, after in changes.items():
@@ -176,7 +207,7 @@ def build(folder: Path, release: tuple[str, dict[str, int]] | None = None) -> No
     for addon in ADDONS:
         if addon.id in LIVE:
             shutil.copytree(addon.ui(), folder / "addons" / addon.id)
-    shutil.copytree(SITE / "demo", folder / "demo")
+    shutil.copytree(SITE / "demo", folder / "demo", ignore=shutil.ignore_patterns("locales"))
     shutil.copytree(SITE / "download", folder / "download")
     shutil.copytree(ROOT / "docs" / "images", folder / "images")
     shutil.copy2(ROOT / "docs" / "assets" / "social-preview.png", folder / "images")
@@ -184,8 +215,14 @@ def build(folder: Path, release: tuple[str, dict[str, int]] | None = None) -> No
     manifest = json.loads((STATIC / "manifest.webmanifest").read_text(encoding="utf-8"))
     icons = [{**icon, "src": icon["src"].removeprefix("/")} for icon in manifest["icons"]]
     write_json(folder / "manifest.webmanifest", {**manifest, "name": "Veil – Demo", "start_url": ".", "icons": icons})  # fmt: skip
-    write_json(folder / "demo" / "addons.json", demo_addons())
-    write_json(folder / "demo" / "kana.json", kana_content())
+    for language in languages():
+        with speaking(language):
+            write_json(folder / "demo" / f"addons.{language}.json", spoken(demo_addons()))
+            write_json(folder / "demo" / f"kana.{language}.json", spoken(kana_content()))
+        if language != ENGLISH:
+            write_words(folder / "words" / language, language)
+    names = json.dumps(dict(languages()), ensure_ascii=False)
+    (folder / "demo" / "languages.js").write_text(f"export default {names};\n", encoding="utf-8")
     (folder / "index.html").write_text(demo_page(), encoding="utf-8")
     (folder / "download" / "index.html").write_text(download_page(release), encoding="utf-8")
 

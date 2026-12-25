@@ -13,6 +13,7 @@ from urllib import parse
 from veil.addons.booru.client import USER_AGENT
 from veil.addons.booru.definition import dedupe, host_matches_source
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.markup import tokens
 from veil.core.media_types import safe_media_type
 from veil.security.outbound import CHUNK, OutboundClient, OutboundError
@@ -95,7 +96,7 @@ def _probe_request(
             idle_timeout=BOORU_PROBE_TIMEOUT,
         ) as response:
             if not 200 <= response.status < 300:
-                raise Problem(f"The site refused the request (status {response.status}).")
+                raise Problem(t("The site refused the request (status {status}).", status=response.status))
             headers = {name.title(): value for name, value in response.headers.items()}
             body = response.read() if first_part_only else response.read_decoded(max_bytes)
             return headers, body, response.url
@@ -419,4 +420,4 @@ def discover_booru_source(
             }
         except ValueError as exc:
             last_error = str(exc)
-    raise Problem(f"Veil cannot use this site. {last_error}")
+    raise Problem(t("Veil cannot use this site. {last_error}", last_error=last_error))

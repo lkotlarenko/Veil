@@ -20,6 +20,7 @@ from veil.addons.cards.schema import CLOZE, Model, forget_unused
 from veil.addons.cards.template import Sides, Template, fields_in, gap_numbers, without_gaps
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import many, number_text, t
 
 MAX_FIELD = 65_536  # Characters
 MAX_NOTES = 500_000
@@ -43,7 +44,7 @@ def clean_tags(value: object) -> str:
         if tag:
             tags.setdefault(tag.casefold(), tag)
     if len(tags) > MAX_TAGS:
-        raise Problem(f"A note can have up to {MAX_TAGS} tags.")
+        raise Problem(t("A note can have up to {most} tags.", most=MAX_TAGS))
     return f" {' '.join(sorted(tags.values(), key=str.casefold))} " if tags else ""
 
 
@@ -83,7 +84,7 @@ def write(model: Model, values: Sequence[str], html: bool, tags: object) -> Writ
     if len(values) != len(model.fields) or not all(isinstance(value, str) for value in values):
         raise Problem("Veil could not read this card.")
     if any(len(value) > MAX_FIELD for value in values):
-        raise Problem(f"A field can have up to {MAX_FIELD:,} characters.")
+        raise Problem(t("A field can have up to {most} characters.", most=number_text(MAX_FIELD)))
     kept = tuple(without_control(value).replace("\r\n", "\n") for value in values)
     fields = {name: to_html(value, html) for name, value in zip(model.fields, kept, strict=True)}
     filled = fields if model.kind != CLOZE else {name: without_gaps(text) for name, text in fields.items()}
@@ -202,7 +203,7 @@ class Notes:
 
     def check_room(self, new: int = 1) -> None:
         if self._database.read("SELECT COUNT(*) AS n FROM cards_notes")[0]["n"] + new > MAX_NOTES:
-            raise Problem(f"Veil keeps up to {MAX_NOTES:,} notes.")
+            raise Problem(t("Veil keeps up to {most} notes.", most=number_text(MAX_NOTES)))
 
     @staticmethod
     def _check(model: Model, written: Written) -> None:
@@ -210,7 +211,7 @@ class Notes:
             return
         if model.kind == CLOZE:
             raise Problem("Mark at least one gap first. Choose the words and press “Gap”.")
-        raise Problem(f"Write something in “{model.fields[0]}” first.")
+        raise Problem(t("Write something in “{name}” first.", name=model.fields[0]))
 
     def insert(self, guid: str, model_id: int, written: Written, now: float) -> int:
         """Store a new note. Call this inside a transaction."""
@@ -269,9 +270,14 @@ class Notes:
         present = {row["number"] for row in rows}
         gone, new = present - set(numbers), [number for number in numbers if number not in present]
         if gone and not remove:
-            what = "card has" if len(gone) == 1 else "cards have"
             raise Problem(
-                f"{len(gone)} {what} no content any more and would be deleted.", status=409, code="removes"
+                many(
+                    len(gone),
+                    "{n} card has no content any more and would be deleted.",
+                    "{n} cards have no content any more and would be deleted.",
+                ),
+                status=409,
+                code="removes",
             )
         for number in gone:
             self._database.write("DELETE FROM cards_cards WHERE note = ? AND number = ?", note_id, number)

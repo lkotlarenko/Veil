@@ -542,7 +542,7 @@ def test_the_example_works(open_page: OpenPage, example: str, tmp_path: Path) ->
     frame = frame_of(page)
     frame.get_by_label("Your text").fill("It’s a well-known fact: 3 words.")
     frame.get_by_role("button", name="Count", exact=True).click()
-    expect(frame.locator(".numbers")).to_have_text("6 words, 32 letters, about 1 min to read")
+    expect(frame.locator(".numbers")).to_have_text("6 words · 32 letters · about 1 min to read")
     frame.get_by_role("button", name="Choose files").click()
     text = tmp_path / "story.txt"
     text.write_text("Once upon a time")
@@ -551,7 +551,7 @@ def test_the_example_works(open_page: OpenPage, example: str, tmp_path: Path) ->
     chooser.value.set_files([str(text)])
     page.get_by_role("button", name="Hand to Word count").click()
     frame.get_by_role("button", name="Count words").click()
-    expect(frame.get_by_text("4 words in 1 file.")).to_be_visible()
+    expect(frame.get_by_text("4 words · 1 file")).to_be_visible()
     look(page, "community-example")
     assert inside(page).evaluate(CHECK_DESIGN) == []
     with page.expect_download() as download:

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from veil.core.calendar_feeds import Feed
 from veil.core.database import Migration
 from veil.core.described import Described, Later, OwnFiles
+from veil.core.i18n import N
 from veil.core.notifications.notes import Topic
 
 if TYPE_CHECKING:
@@ -27,14 +28,16 @@ def _tables() -> Sequence[Migration]:
 
 class AboutMeds(Described):
     migrations = Later(1, _tables)
-    own_files = (OwnFiles("photos", "Photos of medicines", folder="photos"),)
+    own_files = (OwnFiles("photos", N("Photos of medicines"), folder="photos"),)
     notifies = (
-        Topic(DOSE, "Time to take something", "At the planned time, with a button to say that you took it. The names of medicines are only shown inside of Veil."),
-        Topic(SUPPLY, "Running low", "When the supply of a medicine falls to the number that you chose for it."),
+        Topic(DOSE, N("Time to take something"), N("At the planned time, with a button to say that you took it. The names of medicines are only shown inside of Veil.")),
+        Topic(SUPPLY, N("Running low"), N("When the supply of a medicine falls to the number that you chose for it.")),
     )  # fmt: skip
     calendar_feeds = (
-        Feed("doses", "Doses", "When to take something, and what you took."),
-        Feed(REFILLS, "Refills", "The day on which a supply will run low, if you keep to your schedule."),
+        Feed("doses", N("Doses"), N("When to take something, and what you took.")),
+        Feed(
+            REFILLS, N("Refills"), N("The day on which a supply will run low, if you keep to your schedule.")
+        ),
     )
     tells_figures = True
     can_search = True

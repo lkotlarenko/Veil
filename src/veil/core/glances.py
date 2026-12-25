@@ -8,6 +8,8 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from veil.core.i18n import said
+
 MAX_VALUE, MAX_TEXT = 80, 160
 # Signs that join emoji stay. Surrogates cannot be stored.
 _ODD = re.compile("[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069\ud800-\udfff]")
@@ -61,5 +63,5 @@ def one_line(text: str) -> str:
 
 def shorten(text: str, most: int) -> str:
     """One line that is not too long."""
-    text = one_line(text)
+    text = one_line(said(text))
     return text if len(text) <= most else f"{text[: most - 1].rstrip()}…"

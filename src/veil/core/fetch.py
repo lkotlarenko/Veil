@@ -10,6 +10,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.jobs import Job
 from veil.security.outbound import OutboundClient, OutboundError
 
@@ -32,7 +33,7 @@ def fetch_small(
                 parts.append(chunk)
             return b"".join(parts)
     except OutboundError as exc:
-        raise Problem(f"{exc} Check the internet connection and try again.", status=502) from exc
+        raise Problem(t("{exc} Check the internet connection and try again.", exc=exc), status=502) from exc
 
 
 def fetch_exactly(job: Job, outbound: OutboundClient, url: str, target: Path, *, name: str, size: int, sha256: str,
@@ -49,13 +50,17 @@ def fetch_exactly(job: Job, outbound: OutboundClient, url: str, target: Path, *,
         )  # fmt: skip
     except OutboundError as exc:
         raise Problem(
-            f"{name} could not be downloaded. {exc} Check the internet connection and try again."
+            t(
+                "{name} could not be downloaded. {exc} Check the internet connection and try again.",
+                name=name,
+                exc=exc,
+            )
         ) from exc
     withdraw = job.on_stop(response.abort)
     try:
         with response, target.open("xb") as file:
             if response.status != 200:
-                raise Problem(f"{name} is not available at the moment. Try again later.")
+                raise Problem(t("{name} is not available at the moment. Try again later.", name=name))
             while chunk := response.read(CHUNK):
                 job.check(len(chunk))
                 digest.update(chunk)
@@ -65,11 +70,14 @@ def fetch_exactly(job: Job, outbound: OutboundClient, url: str, target: Path, *,
             job.check()
     except OutboundError as exc:
         job.check()
-        raise Problem(f"The download of {name} was interrupted. Please try again.") from exc
+        raise Problem(t("The download of {name} was interrupted. Please try again.", name=name)) from exc
     finally:
         withdraw()
     if received != size or not secrets.compare_digest(digest.hexdigest(), sha256):
         target.unlink()
         raise Problem(
-            f"The download of {name} is not the expected file, so Veil deleted it. Please try again later."
+            t(
+                "The download of {name} is not the expected file, so Veil deleted it. Please try again later.",
+                name=name,
+            )
         )

@@ -19,6 +19,7 @@ from typing import ClassVar
 from veil.addons.notes.texts import line
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.security.files import private_folder
 
 GRACE = 86400.0
@@ -80,7 +81,14 @@ class AttachedStore:
         """Remember what a note shows. Call this inside of the transaction that saves it."""
         now, before = self.shown_in(body), self.of_note(note)
         if self.most_in_note and len(now) > self.most_in_note and len(now) > len(before):
-            raise Problem(f"A note can have up to {self.most_in_note} {self.word}s.", status=413)
+            raise Problem(
+                t(
+                    "A note can have up to {most_in_note} {word}s.",
+                    most_in_note=self.most_in_note,
+                    word=self.word,
+                ),
+                status=413,
+            )
         for file_id in now - before:
             if self._exists(file_id):
                 self._database.write(

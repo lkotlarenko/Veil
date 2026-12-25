@@ -18,6 +18,7 @@ from veil.addons.scan.store import ScanStore
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, plain
+from veil.core.i18n import number_text, t
 from veil.core.jobs import Job
 from veil.core.learning import MAX_TEXT as MAX_SIDE
 from veil.core.learning import StudyCard
@@ -113,7 +114,7 @@ class PageTexts:
             " ORDER BY d.changed DESC, d.id DESC, number LIMIT ?", json.dumps(words), query.limit,
         )  # fmt: skip
         return [
-            Found(row["name"], f"document/{row['id']}/{row['page']}", f"Page {row['number']}: {_near(row['text'], words)}")
+            Found(row["name"], f"document/{row['id']}/{row['page']}", t("Page {number}: {near}", number=row['number'], near=_near(row['text'], words)))
             for row in rows
         ]  # fmt: skip
 
@@ -148,7 +149,9 @@ class PageTexts:
         with reader.open(job, pictures, languages) as reading:
             for at, page in enumerate(pages):
                 job.check()
-                job.progress(done=at, total=len(pages), current=f"Page {at + 1} of {len(pages)}")
+                job.progress(
+                    done=at, total=len(pages), current=t("Page {at} of {count}", at=at + 1, count=len(pages))
+                )
                 try:
                     version = self._store.page(page)["version"]
                     found = reading.read(self._store.file(page, "page"))
@@ -191,7 +194,12 @@ class PageTexts:
         if not cards:
             raise Problem("No line has a question and an answer, such as “word = meaning”." if pairs else "There is no text yet.")  # fmt: skip
         if len(cards) > MAX_CARDS:
-            raise Problem(f"This would be more than {MAX_CARDS:,} cards. Use a smaller document.")
+            raise Problem(
+                t(
+                    "This would be more than {most} cards. Use a smaller document.",
+                    most=number_text(MAX_CARDS),
+                )
+            )
         return list(cards.values())
 
 

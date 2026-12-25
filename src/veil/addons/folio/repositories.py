@@ -19,6 +19,7 @@ from veil.addons.folio.packages import MAX_PACKAGE, RATINGS, fitting, is_id, lan
 from veil.addons.folio.schema import MAX_NAME, MAX_REPOSITORIES
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
+from veil.core.i18n import N, in_this_language, t
 from veil.core.jobs import Job
 
 INDEX = "index.min.json"
@@ -26,8 +27,8 @@ MAX_INDEX = 8 * 1024**2
 MAX_OFFERS = 5000
 KEEP = 10 * 60.0
 PLAIN: Mapping[str, str] = {"User-Agent": "Veil", "Accept": "*/*", "Accept-Encoding": "gzip"}
-NO_REPOSITORY = "There is no list of extensions at this address. Check it, or ask where you got it."
-OLD_REPOSITORY = "This list is for an old version of Aidoku, and Folio cannot use it."
+NO_REPOSITORY = N("There is no list of extensions at this address. Check it, or ask where you got it.")
+OLD_REPOSITORY = N("This list is for an old version of Aidoku, and Folio cannot use it.")
 
 
 def repository_id(url: str) -> str:
@@ -98,7 +99,7 @@ class Repositories:
     def remember(self, url: str, name: str) -> None:
         """Add an address without opening it."""
         if len(self.all()) >= MAX_REPOSITORIES:
-            raise Problem(f"Folio can hold up to {MAX_REPOSITORIES} repositories.")
+            raise Problem(t("Folio can hold up to {most} repositories.", most=MAX_REPOSITORIES))
         self._database.write(
             "INSERT INTO folio_repositories VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name",
             repository_id(url), name or urlsplit(url).hostname or "Repository", url, self._clock(),
@@ -135,7 +136,7 @@ class Repositories:
         problems: list[dict[str, str]] = []
         if rows:
             with ThreadPoolExecutor(4, "folio-list") as pool:
-                for row, (offers, problem) in zip(rows, pool.map(ask, rows), strict=True):
+                for row, (offers, problem) in zip(rows, pool.map(in_this_language(ask), rows), strict=True):
                     found += [{**offer, "repository": row["id"]} for offer in offers]
                     if problem:
                         problems.append({"name": row["name"], "text": problem})

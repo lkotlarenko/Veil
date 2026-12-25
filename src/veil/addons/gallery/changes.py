@@ -27,6 +27,7 @@ from veil.core.batch import Batch
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import clean_up, has_room, move_new, save_new
+from veil.core.i18n import N, t
 from veil.core.jobs import Job
 from veil.core.subtitles import neighbours
 from veil.core.zipping import safe_name
@@ -44,9 +45,9 @@ KEEP_DELETED = 30 * 24 * 3600.0
 MAX_NUMBER = 999
 MAX_LISTED = 1000
 _ID = re.compile(r"[0-9a-f]{32}")
-GONE = "The file no longer exists."
+GONE = N("The file no longer exists.")
 REFUSED = "Veil cannot change files in this folder."
-TOO_MANY = "There are too many files with this name in the folder."
+TOO_MANY = N("There are too many files with this name in the folder.")
 MAX_UNDO = 10  # Moves that can be taken back, with up to 1,000 files each.
 
 
@@ -277,7 +278,7 @@ class Changes:
                     raise Problem("The file changed in the meantime, so Veil left it where it was.")
 
             for final in target.names(name or path.name):
-                if save_new(target.path, final.name, fill, refusal="The file is empty."):
+                if save_new(target.path, final.name, fill, refusal=t("The file is empty.")):
                     os.utime(final, ns=(info.st_atime_ns, info.st_mtime_ns))
                     return target.keep(final)
         raise Problem(TOO_MANY)

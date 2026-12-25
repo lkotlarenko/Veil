@@ -8,6 +8,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from veil.core.errors import Problem
+from veil.core.i18n import N
 from veil.security.requests import is_loopback
 from veil.web.exchange import Endpoint, Exchange
 
@@ -22,7 +23,7 @@ def _switch(exchange: Exchange) -> bool:
 # --- Other programs, such as FFmpeg ---
 
 
-ASK = "Only the owner of this Veil can set up helper programs. Ask them for it."
+ASK = N("Only the owner of this Veil can set up helper programs. Ask them for it.")
 _FOR_MEMBERS: dict[str, Any] = {
     "offered": False, "unavailable": ASK, "job": "", "version": "", "outdated": False, "can_look": False,
     "previous": "", "from": [],

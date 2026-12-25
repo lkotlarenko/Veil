@@ -22,6 +22,7 @@ from urllib.request import Request
 
 from veil.addons.folio.fetching import BROWSER_CHECK, Fetcher, is_browser_check
 from veil.core.contract import AddonContext
+from veil.core.i18n import in_this_language, t
 from veil.core.jobs import Job
 from veil.security.outbound import OutboundError
 
@@ -167,7 +168,7 @@ class Visitor:
             found = [self._one(requests[0], bodies, trip)]
         else:
             with ThreadPoolExecutor(PARALLEL) as pool:
-                found = list(pool.map(lambda item: self._one(item, bodies, trip), requests))
+                found = list(pool.map(in_this_language(lambda item: self._one(item, bodies, trip)), requests))
         answers: list[dict[str, Any]] = []
         parts: list[bytes] = []
         for answer, body in found:
@@ -188,7 +189,7 @@ class Visitor:
         with trip.lock:
             trip.requests += 1
             if trip.requests > MAX_REQUESTS or trip.received > MAX_BODIES:
-                trip.trouble = "It asked for too much at once."
+                trip.trouble = t("It asked for too much at once.")
                 return {"error": True}, None
         wanted = float(request["timeout"] or 0)
         try:

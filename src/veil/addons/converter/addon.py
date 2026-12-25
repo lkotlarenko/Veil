@@ -28,6 +28,7 @@ from veil.addons.converter.formats import (
 )
 from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.inputs import InputFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.media.animated import DITHERS, FILM_LENGTH, OUTPUTS, AnimatedPictures, Options
@@ -38,7 +39,7 @@ from veil.core.media.work import FileTool, Made
 
 KINDS = ("image", "video", "audio")
 FILM_EDGE, FILM_RATE = 480, 15  # A film as a moving picture gets very large without a limit.
-FFMPEG_NEEDED = "Videos and sound need FFmpeg. Set it up first."
+FFMPEG_NEEDED = N("Videos and sound need FFmpeg. Set it up first.")
 
 
 class ConverterAddon(AboutConverter, Addon):
@@ -47,7 +48,7 @@ class ConverterAddon(AboutConverter, Addon):
         self.ffmpeg = FFmpeg(context)
         self.pictures = picture_workers(2)
         self.animated = AnimatedPictures(self.ffmpeg)
-        self.tool = FileTool(context, "convert", "Converting", "Converted", KINDS, self._make)
+        self.tool = FileTool(context, "convert", N("Converting {what}"), "Converted", KINDS, self._make)
 
     @property
     def routes(self) -> Sequence[Route]:
@@ -191,7 +192,7 @@ class ConverterAddon(AboutConverter, Addon):
         finally:
             reel.unlink(missing_ok=True)
         if info.duration > FILM_LENGTH + 0.5:
-            return Made(made.path, made.ending, f"Only the first {FILM_LENGTH:.0f} seconds were used. Cut the video first to choose another part.")  # fmt: skip
+            return Made(made.path, made.ending, t("Only the first {film_length} seconds were used. Cut the video first to choose another part.", film_length=format(FILM_LENGTH, '.0f')))  # fmt: skip
         return made
 
     def _write_moving(self, job: Job, path: Path, folder: Path, name: str, motion: Motion,

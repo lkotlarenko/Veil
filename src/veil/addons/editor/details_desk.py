@@ -14,6 +14,7 @@ from typing import Any
 from veil.addons.editor.engine import SAME, Engine, form_for
 from veil.core.contract import AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
+from veil.core.i18n import N
 from veil.core.inputs import InputFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.media.listening import Listening
@@ -32,7 +33,7 @@ _FILMS = {".mp4", ".m4v", ".mov", ".mkv", ".webm"}
 _SOUNDS = {".mp3", ".m4a", ".flac", ".ogg", ".opus", ".wav"}
 _WITH_COVER = {".mp3", ".m4a", ".flac"}
 _QUICK_START = {".mp4", ".m4v", ".mov", ".m4a"}
-AGAIN = "This kind of picture had to be saved again."
+AGAIN = N("This kind of picture had to be saved again.")
 
 
 def allowed_fields(file: InputFile) -> tuple[str, ...]:
@@ -47,7 +48,9 @@ class DetailsDesk:
         self.context = context
         self.engine = engine
         self.ffmpeg = ffmpeg
-        self.tool = FileTool(context, "details", "Changing the details of", "Edited", KINDS, self._make)
+        self.tool = FileTool(
+            context, "details", N("Changing the details of {what}"), "Edited", KINDS, self._make
+        )
 
     @property
     def routes(self) -> Sequence[Route]:

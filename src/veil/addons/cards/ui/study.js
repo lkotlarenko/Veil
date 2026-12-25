@@ -155,7 +155,7 @@ export function createStudy(host, setTitle) {
     /** @param {[string, string][]} parts */
     const line = parts => parts.map(([kind, text]) => (kind === 'same' ? h('span', {}, text) : h(kind === 'wrong' ? 'del' : 'ins', { class: `cd-${kind}` }, text)));
     return h('div', { class: 'cd-compare' }, compared.right
-      ? h('p', { class: 'cd-green row' }, icon('check'), h('span', {}, h('span', { class: 'hidden-label' }, t('Right: ')), compared.typed.map(([, text]) => text).join('')))
+      ? h('p', { class: 'cd-green row' }, icon('check'), h('span', {}, h('span', { class: 'hidden-label' }, `${t('Right:')} `), compared.typed.map(([, text]) => text).join('')))
       : [h('p', { class: 'small soft' }, t('You wrote')), h('p', { class: 'cd-line' }, compared.typed.length ? line(compared.typed) : '–'), h('p', { class: 'small soft' }, t('Right is')), h('p', { class: 'cd-line' }, line(compared.wanted))]);
   };
 

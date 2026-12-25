@@ -18,6 +18,7 @@ from veil.core.contract import Call, FileReply, Receiver, Reply
 from veil.core.contract import Route as AddonRoute
 from veil.core.errors import Problem
 from veil.core.finding import MAX_QUERY, find_everywhere
+from veil.core.i18n import languages, spoken
 from veil.core.jobs import SUCCEEDED, Job
 from veil.core.manifest import CATEGORIES
 from veil.core.media_types import KINDS, local_type
@@ -42,7 +43,7 @@ def get_addons(exchange: Exchange) -> dict[str, Any]:
     exchange.app.backups.look()  # Every page starts with this question.
     exchange.app.notifications.look()
     return {
-        "version": __version__, "categories": CATEGORIES, "addons": addons.public(), "all": addons.overview(),
+        "version": __version__, "language": exchange.app.person.get("language"), "languages": languages(), "categories": CATEGORIES, "addons": addons.public(), "all": addons.overview(),
         "bar": exchange.app.navigation.public(), "home": exchange.app.home.public(), "person": exchange.app.profile.public(),
         "counts": exchange.app.statistics.counts,
         "household": sum(profile.active for profile in exchange.door.household.people.all()) > 1,
@@ -365,7 +366,7 @@ class EventStream(Response):
 
 def _event(kind: str, data: dict[str, Any], event_id: str) -> str:
     prefix = f"id: {event_id}\n" if event_id else ""
-    return f"{prefix}event: {kind}\ndata: {json.dumps(data, separators=(',', ':'))}\n\n"
+    return f"{prefix}event: {kind}\ndata: {json.dumps(spoken(data), separators=(',', ':'))}\n\n"
 
 
 def get_events(exchange: Exchange) -> Response:

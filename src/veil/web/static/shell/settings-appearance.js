@@ -2,9 +2,11 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // How Veil looks on this device.
 
+import { api } from '../kit/api.js';
+import { attempt } from '../kit/attempt.js';
 import { h } from '../kit/dom.js';
 import { choiceField, switchField } from '../kit/form.js';
-import { t } from '../kit/i18n.js';
+import { speak, t } from '../kit/i18n.js';
 import { prefs, setPrefs, TEXT_SIZES } from '../kit/prefs.js';
 import { section } from './settings-parts.js';
 import { themeStudio } from './themes.js';
@@ -29,8 +31,18 @@ function pictures() {
     h('p', { class: 'soft small' }, t('These choices apply only to this device.')));
 }
 
-/** The cards about how Veil looks. ``shape`` holds on all devices, the others on this one. @param {HTMLElement} shape */
-export function lookCards(shape) {
+/** @param {import('./settings-addons.js').AddonList} list */
+function languageCard({ language, languages }) {
+  return section(t('Language'), 'languages',
+    choiceField({ label: t('Language of Veil'), options: [['auto', t('Like this browser')], .../** @type {[string, string][]} */ (Object.entries(languages))], value: language, onChange: chosen => attempt(async () => {
+      await api('/api/language', { language: chosen });
+      speak(chosen);
+    }) }),
+    h('p', { class: 'soft small' }, t('This choice is for you, on all your devices. Everybody else in Veil has an own one.')));
+}
+
+/** The cards about how Veil looks. ``shape`` holds on all devices, the others on this one. @param {import('./settings-addons.js').AddonList} list @param {HTMLElement} shape */
+export function lookCards(list, shape) {
   const themes = themeStudio();
-  return { elements: [themes.element, comfort(), shape, pictures()], stop: themes.stop };
+  return { elements: [themes.element, languageCard(list), comfort(), shape, pictures()], stop: themes.stop };
 }

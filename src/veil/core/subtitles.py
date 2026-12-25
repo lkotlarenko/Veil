@@ -19,6 +19,7 @@ from pathlib import Path, PurePath
 from typing import Any
 
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.inputs import InputFiles
 from veil.core.letters import is_dense
 from veil.core.media_types import SUBTITLES
@@ -134,7 +135,7 @@ def _events(lines: list[str]) -> Iterator[Cue]:
 def parse(data: bytes, ending: str) -> list[Cue]:
     """Return the subtitles of a file in their order."""
     if len(data) > MAX_SIZE:
-        raise Problem(f"A subtitle file can have up to {MAX_SIZE // 1024**2} MB.")
+        raise Problem(t("A subtitle file can have up to {most} MB.", most=MAX_SIZE // 1024**2))
     # Some programs write a line end of Windows as if it was only half of one, which doubles the first sign.
     lines = re.split(r"\r{0,2}\n|\r", decode(data))
     found = _events(lines) if ending.lower() in {".ass", ".ssa"} else _blocks(lines)
@@ -265,7 +266,7 @@ class Subtitles:
                 raise Problem("These subtitles are not there any more.", status=404)
             path, ending = found[0], found[0].suffix
         elif file.kind != "subtitle":
-            raise Problem(f"“{file.name}” is not a subtitle file.")
+            raise Problem(t("“{name}” is not a subtitle file.", name=file.name))
         try:
             stream, _info = open_regular(path)
             with stream:

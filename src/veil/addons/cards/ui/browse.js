@@ -7,7 +7,7 @@ import { createContent, createPlayer } from './content.js';
 import { askText, attempt, choose, chooseDeck, FLAGS, flagSign, focusLost } from './parts.js';
 
 /**
- * @typedef {{ id: number, note: number, title: string, deck: string, tags: string[], flag: number, state: string, when: string, number: number, lapses: number }} Item
+ * @typedef {{ id: number, note: number, title: string, deck: string, tags: string[], flag: number, state: string, when: string, now: boolean, number: number, lapses: number }} Item
  */
 
 /** @type {[string, string][]} */
@@ -84,7 +84,7 @@ export function createBrowser(host) {
     if (!chosen.delete(item.id)) chosen.add(item.id);
     mark();
   } } }, icon('circle-check', 'tick'), h('span', { class: 'grow stack stack-none fill' }, h('span', { class: 'cd-title' }, item.title || t('Only pictures or sound'), item.number > 0 && h('span', { class: 'soft small' }, ` · ${item.number}`)),
-    h('span', { class: 'soft small cut' }, [item.deck.replaceAll('::', ' › '), ...item.tags].join(' · '))), flagSign(host, item.flag), h('span', { class: `small cd-when ${item.when === 'Due now' ? 'cd-due' : 'soft'}` }, item.when)));
+    h('span', { class: 'soft small cut' }, [item.deck.replaceAll('::', ' › '), ...item.tags].join(' · '))), flagSign(host, item.flag), h('span', { class: `small cd-when ${item.now ? 'cd-due' : 'soft'}` }, item.when)));
 
   const address = (/** @type {number} */ start) => `find?${new URLSearchParams({ ...query, deck: String(query.deck), start: String(start) })}`;
   const find = async (/** @type {boolean} */ keep = false) => {

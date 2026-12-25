@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The sections next to a video: cut, shape, speed and sound, export.
 
-import { t } from '../../kit/i18n.js';
+import { many, sentences, t } from '../../kit/i18n.js';
 import { fold } from './bench.js';
 import { readTime, timeText, toSend, totalOf } from './cuts.js';
 import { createDetails } from './details.js';
@@ -194,7 +194,7 @@ export function filmExport(host, { now, started, changed, made }) {
         const moved = now().parts.filter((part, index) => part.from - reply.starts[index] > 0.05).length;
         host.fill(guess,
           h('p', {}, [t`About ${timeText(reply.seconds, 0)}`, host.sizeText(reply.bytes), !onlySound && reply.files === 1 && t`${reply.width} × ${reply.height} pixels`].filter(Boolean).join(' · ')),
-          !onlySound && h('p', { class: 'soft small' }, reply.copied ? t`The picture is copied, so it stays exactly as it is.${moved ? t` ${moved === 1 ? t('One part begins') : t`${moved} parts begin`} a little earlier.` : ''}` : t('The picture is made anew in good quality. That takes a while for long videos.')));
+          !onlySound && h('p', { class: 'soft small' }, reply.copied ? sentences(t('The picture is copied, so it stays exactly as it is.'), moved > 0 && many(moved, 'One part begins a little earlier.', '{n} parts begin a little earlier.')) : t('The picture is made anew in good quality. That takes a while for long videos.')));
       } catch (error) { asked = ''; host.fill(guess, h('p', { class: 'soft small' }, host.explain(error))); }
     }, PAUSE);
   };

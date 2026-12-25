@@ -8,6 +8,7 @@ import re
 from typing import Any
 
 from veil.core.errors import Problem
+from veil.core.i18n import languages, t
 from veil.security.auth import check_new_password
 from veil.security.pairing import LIFETIME
 from veil.security.requests import is_loopback
@@ -28,6 +29,8 @@ def get_session(exchange: Exchange) -> dict[str, Any]:
         "can_reset": not setup and app.opens_browser and is_loopback(exchange.address),
         "csrf": session.csrf if session else "",
         "profile": exchange.app.profile.public() if session else None,
+        "language": exchange.app.person.get("language") if session else "",
+        "languages": languages(),
         "household": len(people) > 1,
         # As long as there is only the owner, nobody has to choose who they are.
         "profiles": [{**profile.public(), "waiting": not profile.is_owner and not profile.has_password} for profile in people]
@@ -39,7 +42,7 @@ def _count_attempt(exchange: Exchange, who: str = "") -> None:
     wait = exchange.door.limiter.begin(exchange.address, who)
     if wait > 0:
         raise Problem(
-            f"Too many attempts. Try again in {round(wait + 0.5)} seconds.",
+            t("Too many attempts. Try again in {wait} seconds.", wait=round(wait + 0.5)),
             status=429, code="too_many_attempts", retry_after=wait,
         )  # fmt: skip
 
@@ -56,7 +59,24 @@ def _open_session(exchange: Exchange, profile: str, who: str = "") -> dict[str, 
     exchange.session_or_none, exchange.space = session, space
     if not space.is_owner:
         app.events.publish("household", {})  # The owner sees who is logged in.
-    return {"authenticated": True, "csrf": session.csrf, "profile": space.profile.public()}
+    return {
+        "authenticated": True,
+        "csrf": session.csrf,
+        "profile": space.profile.public(),
+        "language": space.person.get("language"),
+    }
+
+
+def _keep_language(exchange: Exchange) -> None:
+    """Whoever comes for the first time may have chosen a language on the page for that."""
+    if chosen := exchange.text("language", 20):
+        exchange.app.person.set("language", chosen)
+
+
+def post_language(exchange: Exchange) -> dict[str, Any]:
+    """Choose a language for all devices of this person, or ``auto`` for that of each browser."""
+    exchange.app.person.set("language", exchange.text("language", 20))
+    return {"language": exchange.app.person.get("language")}
 
 
 def _check_not_set_up(exchange: Exchange) -> None:
@@ -72,7 +92,9 @@ def post_setup(exchange: Exchange) -> dict[str, Any]:
     if not exchange.door.setup_code.redeem(exchange.text("code", 100)):
         raise Problem("This setup link is too old.", status=401, code="wrong_code")
     exchange.door.owner.set(password)
-    return _open_session(exchange, exchange.door.household.people.owner.id)
+    reply = _open_session(exchange, exchange.door.household.people.owner.id)
+    _keep_language(exchange)
+    return {**reply, "language": exchange.app.person.get("language")}
 
 
 def post_setup_link(exchange: Exchange) -> dict[str, Any]:
@@ -163,7 +185,9 @@ def post_join(exchange: Exchange) -> dict[str, Any]:
     with household.lock:
         if not household.people.accept(profile, exchange.text("code", 100), password):
             raise Problem("This code is wrong or too old. Ask the owner of this Veil for a new one.", status=401, code="wrong_code")  # fmt: skip
-        return _log_in_again(exchange, profile, who)
+        reply = _log_in_again(exchange, profile, who)
+        _keep_language(exchange)
+        return {**reply, "language": exchange.app.person.get("language")}
 
 
 def post_pair(exchange: Exchange) -> dict[str, Any]:
@@ -245,6 +269,7 @@ ENDPOINTS = (
     Endpoint("POST", "/api/setup/link", post_setup_link, public=True),
     Endpoint("POST", "/api/login", post_login, public=True),
     Endpoint("POST", "/api/join", post_join, public=True),
+    Endpoint("POST", "/api/language", post_language),
     Endpoint("POST", "/api/password", post_password),
     Endpoint("POST", "/api/password/reset", post_reset, public=True),
     Endpoint("POST", "/api/password/reset/link", post_reset_link, public=True),

@@ -28,6 +28,7 @@ from veil.addons.meds.schema import (
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.glances import one_line
+from veil.core.i18n import t
 
 _WRONG = "Veil could not read this request."
 _OPEN = ""  # A schedule that has not ended.
@@ -148,7 +149,7 @@ class Cabinet:
         with self._database.transaction():
             if medicine_id is None:
                 if self._database.read("SELECT COUNT(*) AS n FROM meds_medicines")[0]["n"] >= MAX_MEDICINES:
-                    raise Problem(f"Meds holds up to {MAX_MEDICINES} medicines. Delete old ones first.", status=507)  # fmt: skip
+                    raise Problem(t("Meds holds up to {most} medicines. Delete old ones first.", most=MAX_MEDICINES), status=507)  # fmt: skip
                 rows = self._database.read(
                     "INSERT INTO meds_medicines (name, strength, unit, form, colour, note, photo, stock, low, remind, archived, created, version)"
                     " VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, ?, 0, ?, 1) RETURNING id",
@@ -236,7 +237,7 @@ class Cabinet:
 
     def refill(self, medicine_id: int, count: object) -> Medicine:
         """Add new pieces to the supply. Without one so far, counting starts now."""
-        more = _count(count, "Enter how many you got.")
+        more = _count(count, t("Enter how many you got."))
         with self._database.transaction():
             medicine = self.get(medicine_id)
             stock = min(MAX_STOCK, max(0.0, medicine.stock or 0.0) + more)
@@ -257,7 +258,7 @@ def _count(value: object, problem: str, digits: int = 2) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
         raise Problem(problem)
     if not 0 <= value <= MAX_STOCK:
-        raise Problem(f"Use a number between 0 and {MAX_STOCK:,.0f}.")
+        raise Problem(t("Use a number between 0 and {most}.", most=format(MAX_STOCK, ",.0f")))
     return round(float(value), digits)
 
 
@@ -275,14 +276,14 @@ def _checked(data: dict[str, Any]) -> tuple[Any, ...]:
         raise Problem(_WRONG)
     strength = data.get("strength")
     if strength is not None:
-        strength = _count(strength, "Enter the dose as a number.", 4)  # Such as 0.125 mg.
+        strength = _count(strength, t("Enter the dose as a number."), 4)  # Such as 0.125 mg.
     stock = data.get("stock")
     if stock is not None:
-        stock = _count(stock, "Enter the supply as a number.")
+        stock = _count(stock, t("Enter the supply as a number."))
     note = "\n".join(one_line(line) for line in texts["note"].splitlines()).strip()
     return (
         name, strength or None, unit if strength else "", texts["form"], texts["colour"], note, stock,
-        _count(data.get("low", 0), "Enter as a number when you want to be reminded."), data.get("remind") is not False,
+        _count(data.get("low", 0), t("Enter as a number when you want to be reminded.")), data.get("remind") is not False,
     )  # fmt: skip
 
 

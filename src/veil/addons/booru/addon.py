@@ -31,6 +31,7 @@ from veil.core.contract import (
 )
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
+from veil.core.i18n import t
 from veil.core.jobs import Job, JobHandler
 from veil.core.media_types import safe_media_type
 from veil.core.zipping import check_count, safe_name, unique, zip_name
@@ -86,7 +87,7 @@ class BooruAddon(AboutBooru, Addon):
         return state
 
     def find_items(self, query: Query) -> Sequence[Found]:
-        sources = (Found(source.alias, source.id, "Source") for source in self.sources.definitions())
+        sources = (Found(source.alias, source.id, t("Source")) for source in self.sources.definitions())
         return best_first((source for source in sources if query.fits(source.title)), query)
 
     def close(self) -> None:
@@ -119,7 +120,7 @@ class BooruAddon(AboutBooru, Addon):
     def save(self, call: Call) -> Reply:
         items = call.data.get("items")
         if not isinstance(items, list) or not 1 <= len(items) <= MAX_SAVED:
-            raise Problem(f"Choose between 1 and {MAX_SAVED} posts.")
+            raise Problem(t("Choose between 1 and {most} posts.", most=MAX_SAVED))
         definition = self.sources.client(call.text("source", 64)).definition
         return {"added": self.library.save(definition, items)}
 
@@ -254,7 +255,9 @@ class BooruAddon(AboutBooru, Addon):
                 items.append([name, url])
                 names.add(name.casefold())
         params = {"source": client.source_id, "folder": str(folder.path), "items": items}
-        job = self.context.submit("keep", params, title=f"Saving to “{folder.name}”", total=len(items))
+        job = self.context.submit(
+            "keep", params, title=t("Saving to “{name}”", name=folder.name), total=len(items)
+        )
         return {"job": job.snapshot()}
 
     def _run_keep(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:

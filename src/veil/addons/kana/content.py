@@ -11,8 +11,10 @@ from dataclasses import asdict, dataclass
 from functools import cache
 from typing import Any
 
+from veil.core.i18n import N, glossary
+
 HIRAGANA, KATAKANA = "h", "k"
-SCRIPTS = {HIRAGANA: "Hiragana", KATAKANA: "Katakana"}
+SCRIPTS = {HIRAGANA: N("Hiragana"), KATAKANA: N("Katakana")}
 _SHIFT = ord("ア") - ord("あ")
 
 # Group, row, the hiragana of the row, and how each is written in Latin letters. "-" is a gap in the table.
@@ -52,10 +54,10 @@ _NEW_ROWS: tuple[tuple[str, str, str, str], ...] = (
     ("new", "she", "シェ ジェ チェ ヴァ ヴ", "she je che va vu"),
 )
 GROUPS = {
-    "basic": ("Basic characters", "All others are made from these 46."),
-    "voiced": ("With marks", "Two small strokes or a small circle change the sound: か ka becomes が ga, and は ha becomes ぱ pa."),
-    "joined": ("Joined", "A small や, ゆ or よ melts into the character in front of it: き ki and ゃ ya become きゃ kya."),
-    "new": ("For words from other languages", "Small vowels make sounds that Japanese did not have before."),
+    "basic": (N("Basic characters"), N("All others are made from these 46.")),
+    "voiced": (N("With marks"), N("Two small strokes or a small circle change the sound: か ka becomes が ga, and は ha becomes ぱ pa.")),
+    "joined": (N("Joined"), N("A small や, ゆ or よ melts into the character in front of it: き ki and ゃ ya become きゃ kya.")),
+    "new": (N("For words from other languages"), N("Small vowels make sounds that Japanese did not have before.")),
 }  # fmt: skip
 # How a syllable is really written in Latin letters, where the name above is only there to tell two apart.
 _SHOWN = {"di": "ji", "du": "zu", "wo": "o", "dhi": "di", "dhu": "du", "who": "wo"}
@@ -67,119 +69,119 @@ _ALSO = {
 }  # fmt: skip
 
 _VOWELS = {
-    "a": "like the a in “father”", "i": "like the ee in “see”, but short", "u": "like the oo in “food”, with flat lips",
-    "e": "like the e in “bed”", "o": "like the o in “more”, but short",
+    "a": N("like the a in “father”"), "i": N("like the ee in “see”, but short"), "u": N("like the oo in “food”, with flat lips"),
+    "e": N("like the e in “bed”"), "o": N("like the o in “more”, but short"),
 }  # fmt: skip
 _SOUNDS = {
-    "shi": "like “she”, but short", "chi": "like the chee in “cheese”, but short",
-    "tsu": "like the ts in “cats”, followed by a short u",
-    "fu": "between “who” and “foo”: blow softly through both lips",
-    "n": "like the n in “sing”. It is a beat of its own",
-    "wo": "today just like お. It only marks the object of a sentence",
-    "di": "just like じ. It is rare", "du": "just like ず. It is rare",
+    "shi": N("like “she”, but short"), "chi": N("like the chee in “cheese”, but short"),
+    "tsu": N("like the ts in “cats”, followed by a short u"),
+    "fu": N("between “who” and “foo”: blow softly through both lips"),
+    "n": N("like the n in “sing”. It is a beat of its own"),
+    "wo": N("today just like お. It only marks the object of a sentence"),
+    "di": N("just like じ. It is rare"), "du": N("just like ず. It is rare"),
 }  # fmt: skip
 _STARTS = {
-    "r": "a quick tap of the tongue, between r, l and d", "sh": "sh as in “ship”", "ch": "ch as in “cheese”", "j": "j as in “jeep”",
-    "g": "g as in “go”", "h": "h as in “home”", "y": "y as in “yes”", "ts": "ts as in “cats”", "f": "a soft f with both lips",
-    "w": "w as in “we”", "v": "v as in “very”", "k": "k as in “key”", "s": "s as in “sun”", "t": "t as in “ten”", "n": "n as in “no”",
-    "m": "m as in “me”", "z": "z as in “zoo”", "d": "d as in “day”", "b": "b as in “bed”", "p": "p as in “pen”",
+    "r": N("a quick tap of the tongue, between r, l and d"), "sh": N("sh as in “ship”"), "ch": N("ch as in “cheese”"), "j": N("j as in “jeep”"),
+    "g": N("g as in “go”"), "h": N("h as in “home”"), "y": N("y as in “yes”"), "ts": N("ts as in “cats”"), "f": N("a soft f with both lips"),
+    "w": N("w as in “we”"), "v": N("v as in “very”"), "k": N("k as in “key”"), "s": N("s as in “sun”"), "t": N("t as in “ten”"), "n": N("n as in “no”"),
+    "m": N("m as in “me”"), "z": N("z as in “zoo”"), "d": N("d as in “day”"), "b": N("b as in “bed”"), "p": N("p as in “pen”"),
 }  # fmt: skip
 
 _AIDS_H = {
-    "a": "An antenna on a curly apple: a is for apple.",
-    "i": "Two eels swimming side by side.",
-    "u": "Somebody bends forward and says “ooh”, with a hat floating above.",
-    "e": "An elegant bird with a feather on its head stands on one leg.",
-    "o": "A golf ball flies over the green next to the flag: “oh!”",
-    "ka": "A kite with its tail, and a small bird that gets out of the way.",
-    "ki": "A key with two teeth and a round handle.",
-    "ku": "The open beak of a cuckoo.",
-    "ke": "A keg seen from the side, with a tap at the top.",
-    "ko": "Two short cords that belong together.",
-    "sa": "A sad smile under a cross. It has one line less than き.",
-    "shi": "A fishing hook. She caught a fish with it.",
-    "su": "A swing with a loop in its rope.",
-    "se": "Somebody sits with a child on the lap and says something.",
-    "so": "One long zigzag, like a thread when you sew.",
-    "ta": "A t on the left, and a small “a” made of two lines next to it.",
-    "chi": "A cheerful face seen from the side, with a cheeky chin. It looks to the right.",
-    "tsu": "One big wave: a tsunami.",
-    "te": "The hand of a waiter with a tray: “Tea?”",
-    "to": "A toe with a splinter in it.",
-    "na": "Somebody kneels in front of a cross and ties a knot.",
-    "ni": "A knee next to a needle and thread.",
-    "nu": "Noodles that end in a loop. め has no loop.",
-    "ne": "A cat next to a post. Its tail ends in a neat curl.",
-    "no": "A no-entry sign.",
-    "ha": "A harp on the left, and somebody who plays it: “ha!”",
-    "hi": "A wide grin: “hee hee!”",
-    "fu": "Mount Fuji with a small cloud above.",
-    "he": "A hill. Head up on one side, and down on the other.",
-    "ho": "は with a hat on: “ho ho ho!”",
-    "ma": "A mast with two sails and a rope with a loop: “Ma, look!”",
-    "mi": "The number 21. Who is 21? Me!",
-    "mu": "A cow with a curly tail and a horn: “moo!”",
-    "me": "An eye with make-up on a messy morning. It has no loop, unlike ぬ.",
-    "mo": "A hook with two worms. That way you catch more.",
-    "ya": "A yak with its horns.",
-    "yu": "A unique fish that swims to the left.",
-    "yo": "A thumb that points up, with a yo-yo on its string.",
-    "ra": "A rabbit that sits up, with one ear bent.",
-    "ri": "Two reeds in the river.",
-    "ru": "A road with a loop at its end. ろ has none.",
-    "re": "Somebody leans on a post and stretches one leg out to relax.",
-    "ro": "A road without a loop.",
-    "wa": "A wasp next to a post, with a round body. Nothing curls at its end.",
-    "n": "Just like a handwritten n.",
-    "wo": "Somebody with bent knees steps into cold water: “Oh!”",
+    "a": N("An antenna on a curly apple: a is for apple."),
+    "i": N("Two eels swimming side by side."),
+    "u": N("Somebody bends forward and says “ooh”, with a hat floating above."),
+    "e": N("An elegant bird with a feather on its head stands on one leg."),
+    "o": N("A golf ball flies over the green next to the flag: “oh!”"),
+    "ka": N("A kite with its tail, and a small bird that gets out of the way."),
+    "ki": N("A key with two teeth and a round handle."),
+    "ku": N("The open beak of a cuckoo."),
+    "ke": N("A keg seen from the side, with a tap at the top."),
+    "ko": N("Two short cords that belong together."),
+    "sa": N("A sad smile under a cross. It has one line less than き."),
+    "shi": N("A fishing hook. She caught a fish with it."),
+    "su": N("A swing with a loop in its rope."),
+    "se": N("Somebody sits with a child on the lap and says something."),
+    "so": N("One long zigzag, like a thread when you sew."),
+    "ta": N("A t on the left, and a small “a” made of two lines next to it."),
+    "chi": N("A cheerful face seen from the side, with a cheeky chin. It looks to the right."),
+    "tsu": N("One big wave: a tsunami."),
+    "te": N("The hand of a waiter with a tray: “Tea?”"),
+    "to": N("A toe with a splinter in it."),
+    "na": N("Somebody kneels in front of a cross and ties a knot."),
+    "ni": N("A knee next to a needle and thread."),
+    "nu": N("Noodles that end in a loop. め has no loop."),
+    "ne": N("A cat next to a post. Its tail ends in a neat curl."),
+    "no": N("A no-entry sign."),
+    "ha": N("A harp on the left, and somebody who plays it: “ha!”"),
+    "hi": N("A wide grin: “hee hee!”"),
+    "fu": N("Mount Fuji with a small cloud above."),
+    "he": N("A hill. Head up on one side, and down on the other."),
+    "ho": N("は with a hat on: “ho ho ho!”"),
+    "ma": N("A mast with two sails and a rope with a loop: “Ma, look!”"),
+    "mi": N("The number 21. Who is 21? Me!"),
+    "mu": N("A cow with a curly tail and a horn: “moo!”"),
+    "me": N("An eye with make-up on a messy morning. It has no loop, unlike ぬ."),
+    "mo": N("A hook with two worms. That way you catch more."),
+    "ya": N("A yak with its horns."),
+    "yu": N("A unique fish that swims to the left."),
+    "yo": N("A thumb that points up, with a yo-yo on its string."),
+    "ra": N("A rabbit that sits up, with one ear bent."),
+    "ri": N("Two reeds in the river."),
+    "ru": N("A road with a loop at its end. ろ has none."),
+    "re": N("Somebody leans on a post and stretches one leg out to relax."),
+    "ro": N("A road without a loop."),
+    "wa": N("A wasp next to a post, with a round body. Nothing curls at its end."),
+    "n": N("Just like a handwritten n."),
+    "wo": N("Somebody with bent knees steps into cold water: “Oh!”"),
 }
 _AIDS_K = {
-    "a": "An axe that cuts from above.",
-    "i": "An easel from the side.",
-    "u": "う with straight corners, like a hood.",
-    "e": "The steel beam of an elevator, seen from the front.",
-    "o": "A dancer on one leg who opens the arms: “olé!”",
-    "ka": "か without the small bird, and with sharp corners.",
-    "ki": "The upper part of き: a key without its handle.",
-    "ku": "The long hat of a cook.",
-    "ke": "A K that fell a little to the side.",
-    "ko": "Two corners of a box: a corner store.",
-    "sa": "Three sardines on two sticks and a rack.",
-    "shi": "A face that looks up. Its eyes lie flat, and the smile rises to the right: she smiles.",
-    "su": "A hanger for your suit.",
-    "se": "せ without the inner line. Somebody who sells something.",
-    "so": "One needle and a long thread that comes down. Sewing goes from top to bottom.",
-    "ta": "ク with a line inside: a tag on the hat.",
-    "chi": "A cheerleader with both arms up.",
-    "tsu": "Two eyes stand upright, and the long line falls down like a wave: tsunami.",
-    "te": "A telephone pole with its wires.",
-    "to": "A totem pole with one arm.",
-    "na": "A knife, held upright.",
-    "ni": "Two lines. In Japanese, ni means two.",
-    "nu": "A crossing with a new road through the middle.",
-    "ne": "A necktie on a hanger, with a dot.",
-    "no": "One long nose.",
-    "ha": "Two halves that lean away from each other.",
-    "hi": "A heel that rests on the floor.",
-    "fu": "A flag without its pole, blowing in the wind.",
-    "he": "The same hill as in hiragana.",
-    "ho": "A holy cross with rays of light.",
-    "ma": "A mama's arm around a small child.",
-    "mi": "Do, re, mi: three notes that ring out.",
-    "mu": "The nose and mouth of a cow: “moo!”",
-    "me": "An X that marks where the treasure is. Meet me there.",
-    "mo": "も with straight lines. More worms on a bent hook.",
-    "ya": "や without the small line: a yak with one horn.",
-    "yu": "A U-boat with its tower.",
-    "yo": "The letter E, seen in a mirror: “Yo, wrong way!”",
-    "ra": "A rack with a rounded shelf.",
-    "ri": "り again, with straighter reeds.",
-    "ru": "Two roots of a tree. One turns up.",
-    "re": "A ray of light that bounces off the floor.",
-    "ro": "A square robot mouth.",
-    "wa": "A wine glass without its stem.",
-    "n": "One eye lies flat, and the line rises to the right. It looks up and ends high.",
-    "wo": "A flag フ with one more line: “Oh, two of them!”",
+    "a": N("An axe that cuts from above."),
+    "i": N("An easel from the side."),
+    "u": N("う with straight corners, like a hood."),
+    "e": N("The steel beam of an elevator, seen from the front."),
+    "o": N("A dancer on one leg who opens the arms: “olé!”"),
+    "ka": N("か without the small bird, and with sharp corners."),
+    "ki": N("The upper part of き: a key without its handle."),
+    "ku": N("The long hat of a cook."),
+    "ke": N("A K that fell a little to the side."),
+    "ko": N("Two corners of a box: a corner store."),
+    "sa": N("Three sardines on two sticks and a rack."),
+    "shi": N("A face that looks up. Its eyes lie flat, and the smile rises to the right: she smiles."),
+    "su": N("A hanger for your suit."),
+    "se": N("せ without the inner line. Somebody who sells something."),
+    "so": N("One needle and a long thread that comes down. Sewing goes from top to bottom."),
+    "ta": N("ク with a line inside: a tag on the hat."),
+    "chi": N("A cheerleader with both arms up."),
+    "tsu": N("Two eyes stand upright, and the long line falls down like a wave: tsunami."),
+    "te": N("A telephone pole with its wires."),
+    "to": N("A totem pole with one arm."),
+    "na": N("A knife, held upright."),
+    "ni": N("Two lines. In Japanese, ni means two."),
+    "nu": N("A crossing with a new road through the middle."),
+    "ne": N("A necktie on a hanger, with a dot."),
+    "no": N("One long nose."),
+    "ha": N("Two halves that lean away from each other."),
+    "hi": N("A heel that rests on the floor."),
+    "fu": N("A flag without its pole, blowing in the wind."),
+    "he": N("The same hill as in hiragana."),
+    "ho": N("A holy cross with rays of light."),
+    "ma": N("A mama's arm around a small child."),
+    "mi": N("Do, re, mi: three notes that ring out."),
+    "mu": N("The nose and mouth of a cow: “moo!”"),
+    "me": N("An X that marks where the treasure is. Meet me there."),
+    "mo": N("も with straight lines. More worms on a bent hook."),
+    "ya": N("や without the small line: a yak with one horn."),
+    "yu": N("A U-boat with its tower."),
+    "yo": N("The letter E, seen in a mirror: “Yo, wrong way!”"),
+    "ra": N("A rack with a rounded shelf."),
+    "ri": N("り again, with straighter reeds."),
+    "ru": N("Two roots of a tree. One turns up."),
+    "re": N("A ray of light that bounces off the floor."),
+    "ro": N("A square robot mouth."),
+    "wa": N("A wine glass without its stem."),
+    "n": N("One eye lies flat, and the line rises to the right. It looks up and ends high."),
+    "wo": N("A flag フ with one more line: “Oh, two of them!”"),
 }
 AIDS = {HIRAGANA: _AIDS_H, KATAKANA: _AIDS_K}
 
@@ -204,7 +206,7 @@ PAIRS: tuple[tuple[str, str], ...] = (
 )  # fmt: skip
 
 # Words of beginners. Every basic character is in at least one of them.
-_WORDS = """
+_WORDS = glossary("""
 あい love|いえ house|うえ above|あお blue|え picture|かお face|かき persimmon|きく chrysanthemum; to listen|いけ pond|こえ voice
 あき autumn|えき station|くうき air|おおきい big|かさ umbrella|しお salt|すし sushi|せき seat; cough|そこ there|あさ morning|いす chair
 うそ lie|さけ salmon; rice wine|すき liking something|おいしい tasty|くさ grass|せかい world|たこ octopus; kite|ちち father|つき moon
@@ -235,7 +237,7 @@ _WORDS = """
 てをあらう to wash one's hands|みずをのむ to drink water|かぐ furniture|げんき healthy; lively|へび snake|くび neck|きゃく guest|ぎゃく opposite|じょうず skilled|ひょう hail
 さんびゃく three hundred|りゃくご abbreviation|ひゅうひゅう whistling, like the wind|りんご apple|げつようび Monday|バーベキュー barbecue|ティッシュ tissue|チューリップ tulip|ミュージック music|インタビュー interview
 ゾーン zone|レギュラー regular|ダイビング diving|ビタミン vitamin|ペット pet|ガソリン petrol|グループ group|ゴール goal|ズーム zoom|ゼリー jelly
-"""
+""")
 
 
 @dataclass(frozen=True)
@@ -279,9 +281,9 @@ def _sound(name: str) -> str:
     shown = _SHOWN.get(name, name)
     start = shown.rstrip("aiueo")
     if len(start) > 1 and start.endswith("y"):
-        return f"{start[:-1]} and y in one breath, then {_VOWELS[shown[-1]]}"
-    parts = [_STARTS[start]] if start in _STARTS else []
-    return ", then ".join([*parts, _VOWELS[shown[-1]]])
+        return N("{start} and y in one breath, then {vowel}", start=start[:-1], vowel=_VOWELS[shown[-1]])
+    vowel = _VOWELS[shown[-1]]
+    return N("{start}, then {vowel}", start=_STARTS[start], vowel=vowel) if start in _STARTS else vowel
 
 
 def _aid(script: str, group: str, name: str, sign: str, names: dict[str, str]) -> str:
@@ -290,12 +292,22 @@ def _aid(script: str, group: str, name: str, sign: str, names: dict[str, str]) -
     if group == "voiced":
         base = _plain(sign if script == HIRAGANA else chr(ord(sign) - _SHIFT))
         shown = _katakana(base) if script == KATAKANA else base
-        mark = "a small circle" if name.startswith("p") else "two small strokes"
-        return f"{shown} {names[base]} with {mark} becomes {sign} {_SHOWN.get(name, name)}."
-    small = "a small vowel" if group == "new" else f"a small {sign[1]}"
+        values = {"base": f"{shown} {names[base]}", "made": f"{sign} {_SHOWN.get(name, name)}"}
+        if name.startswith("p"):
+            return N("{base} with a small circle becomes {made}.", **values)
+        return N("{base} with two small strokes becomes {made}.", **values)
     if len(sign) == 1:
-        return f"ウ with two small strokes becomes {sign}."
-    return f"{sign[0]} and {small} are said as one: {_SHOWN.get(name, name)}."
+        return N("ウ with two small strokes becomes {sign}.", sign=sign)
+    if group == "new":
+        return N(
+            "{first} and a small vowel are said as one: {sound}.", first=sign[0], sound=_SHOWN.get(name, name)
+        )
+    return N(
+        "{first} and a small {small} are said as one: {sound}.",
+        first=sign[0],
+        small=sign[1],
+        sound=_SHOWN.get(name, name),
+    )
 
 
 def _make() -> dict[str, Kana]:
@@ -355,11 +367,9 @@ def romaji(text: str) -> str:
 @cache
 def words() -> tuple[Word, ...]:
     found = []
-    for line in _WORDS.replace("\n", "|").split("|"):
-        if line:
-            text, _space, meaning = line.partition(" ")
-            parts = dict.fromkeys(_BY_SIGN[part].id for part in split(text) if part in _BY_SIGN)
-            found.append(Word(text, romaji(text), meaning, tuple(parts)))
+    for text, meaning in _WORDS.items():
+        parts = dict.fromkeys(_BY_SIGN[part].id for part in split(text) if part in _BY_SIGN)
+        found.append(Word(text, romaji(text), meaning, tuple(parts)))
     return tuple(found)
 
 

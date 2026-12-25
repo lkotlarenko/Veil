@@ -19,6 +19,7 @@ from typing import Any
 from veil.addons.editor.recipe import number_between, wrong_edits
 from veil.core.contract import AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.inputs import MAX_FILES, InputFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.letters import visible
@@ -33,7 +34,7 @@ MAX_PARTS = 500
 MAX_BODY = 128 * 1024
 LONGEST = 100 * 3600
 Key = tuple[str, int, int]
-_GONE = "The text is not there any more. Write down what is said once more."
+_GONE = N("The text is not there any more. Write down what is said once more.")
 
 
 @dataclass(frozen=True)
@@ -150,7 +151,9 @@ class SpeechDesk:
             self.ffmpeg.check_speech(file.path, file.name)
         params = {"files": [file.ref for file in files], "model": model, "language": language}
         what = f"“{files[0].name}”" if len(files) == 1 else f"{len(files)} files"
-        job = self.context.submit("speech", params, title=f"Transcribing {what}", total=len(files))
+        job = self.context.submit(
+            "speech", params, title=t("Transcribing {what}", what=what), total=len(files)
+        )
         return {"job": job.snapshot()}
 
     def run(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
@@ -177,7 +180,7 @@ class SpeechDesk:
         if isinstance(line, bool) or not isinstance(line, int) or not isinstance(text, str):
             raise wrong_edits()
         if len(text) > MAX_SEGMENT:
-            raise Problem(f"A line can have up to {MAX_SEGMENT} letters.")
+            raise Problem(t("A line can have up to {most} letters.", most=MAX_SEGMENT))
         with self._lock:
             said = self._said.get(self._key(file))
             if said is None:

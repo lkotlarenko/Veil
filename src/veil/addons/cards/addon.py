@@ -21,6 +21,7 @@ from veil.core.errors import Problem
 from veil.core.figures import Columns, Figures, Number, Point
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
+from veil.core.i18n import many, t
 from veil.core.jobs import JobHandler
 from veil.core.learning import KeptCards, StudyCard
 from veil.core.notifications.notes import Note, Reminder
@@ -114,12 +115,12 @@ class CardsAddon(AboutCards, Addon):
         recent = found["days"][-DAYS:]
         return Figures(
             (
-                Number("Days in a row", str(found["streak"])),
-                Number("Longest time in a row", days_text(found["longest"])),
-                Number("Remembered in the last 30 days", "Nothing to say yet" if retention is None else f"{retention:.0f} %"),
-                Number("Answers in all", f"{found['answers']:,}"),
+                Number(t("Days in a row"), str(found["streak"])),
+                Number(t("Longest time in a row"), days_text(found["longest"])),
+                Number(t("Remembered in the last 30 days"), t("Nothing to say yet") if retention is None else f"{retention:.0f} %"),
+                Number(t("Answers in all"), f"{found['answers']:,}"),
             ),
-            Columns("Answers on each day", [
+            Columns(t("Answers on each day"), [
                 Point((last - timedelta(days=len(recent) - 1 - index)).isoformat(), count) for index, count in enumerate(recent)
             ], "answers"),
         )  # fmt: skip
@@ -128,17 +129,17 @@ class CardsAddon(AboutCards, Addon):
         """The cards that are waiting now."""
         count = self._waiting()
         if not count:
-            return Glance("All done", "Nothing to learn right now")
-        return Glance(f"{count} card{'' if count == 1 else 's'}", "Ready to learn")
+            return Glance(t("All done"), t("Nothing to learn right now"))
+        return Glance(many(count, "{n} card", "{n} cards"), t("Ready to learn"))
 
     def dated_items(self, feed: str, first: date, last: date) -> Sequence[DatedItem]:
         days = self.stats.due_days(first.toordinal(), last.toordinal())
-        return [DatedItem(f"{count:,} card{'' if count == 1 else 's'} to learn", date.fromordinal(day), icon="layers") for day, count in sorted(days.items())]  # fmt: skip
+        return [DatedItem(many(count, "{n} card to learn", "{n} cards to learn"), date.fromordinal(day), icon="layers") for day, count in sorted(days.items())]  # fmt: skip
 
     def find_items(self, query: Query) -> Sequence[Found]:
         """Decks first, and then cards. Several cards of one note are one result."""
         decks = [
-            Found(deck.name.replace("::", " › "), f"browse/{deck.id}", "Deck", "layers")
+            Found(deck.name.replace("::", " › "), f"browse/{deck.id}", t("Deck"), "layers")
             for deck in self.decks.all()
             if query.fits(deck.name)
         ]
@@ -158,7 +159,7 @@ class CardsAddon(AboutCards, Addon):
 
     def plan_reminders(self, now: float) -> None:
         at = read_time(self.context.settings.get("remind_at")) or (19, 0)
-        self.context.remind(Reminder(DAILY, "Time to learn", "Cards are waiting.", key=DAILY, at=next_time(now, at)))  # fmt: skip
+        self.context.remind(Reminder(DAILY, t("Time to learn"), t("Cards are waiting."), key=DAILY, at=next_time(now, at)))  # fmt: skip
 
     def reminder_due(self, reminder: Reminder) -> Note | None:
         """The cards are only counted now. If there are none, nobody is disturbed."""
@@ -166,7 +167,7 @@ class CardsAddon(AboutCards, Addon):
         count = self._waiting()
         if not count:
             return None
-        return replace(reminder, text=f"{count:,} card{' is' if count == 1 else 's are'} waiting.")
+        return replace(reminder, text=many(count, "{n} card is waiting.", "{n} cards are waiting."))
 
     @property
     def routes(self) -> Sequence[Route]:
@@ -290,7 +291,7 @@ class CardsAddon(AboutCards, Addon):
         """Keep a copy of files that the user chose. The card then names them."""
         files = self.context.inputs.open_all(call.data.get("files"), ("image", "audio"))
         if len(files) > MAX_FILES:
-            raise Problem(f"Choose up to {MAX_FILES} files at once.")
+            raise Problem(t("Choose up to {most} files at once.", most=MAX_FILES))
         self.media.tidy()
         return {
             "files": [{"name": self.media.add(file.path, file.name)[0], "kind": file.kind} for file in files]
@@ -301,7 +302,11 @@ class CardsAddon(AboutCards, Addon):
     def _import(self, call: Call) -> Reply:
         (file, *_) = self.context.inputs.open_all(call.data.get("files"), ("deck",))
         params = {"ref": file.ref, "progress": call.data.get("progress") is True}
-        return {"job": self.context.submit("import", params, title=f"Import “{file.name[:100]}”").snapshot()}
+        return {
+            "job": self.context.submit(
+                "import", params, title=t("Import “{name}”", name=file.name[:100])
+            ).snapshot()
+        }
 
     def keep_cards(self, source: str, deck: str, cards: Sequence[StudyCard]) -> KeptCards:
         kept = self._parts().receiver.keep(source, deck, cards)
@@ -317,12 +322,14 @@ class CardsAddon(AboutCards, Addon):
 
     def _export(self, call: Call) -> Reply:
         deck = max(0, call.number("deck", 0))
-        name = self.decks.get(deck).name if deck else "all cards"
+        name = self.decks.get(deck).name if deck else t("all cards")
         params = {
             "deck": deck, "progress": call.data.get("progress") is True, "media": call.data.get("media") is not False,
             "to": call.text("to", 50),
         }  # fmt: skip
-        return {"job": self.context.submit("export", params, title=f"Export {name[:100]}").snapshot()}
+        return {
+            "job": self.context.submit("export", params, title=t("Export {name}", name=name[:100])).snapshot()
+        }
 
 
 def _check_time(value: str) -> None:

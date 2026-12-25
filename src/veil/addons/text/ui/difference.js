@@ -23,7 +23,7 @@ export function createDifference(host) {
     if (!row) return h('div', { class: 'tx-line none' });
     const sign = { less: '−', more: '+', same: '', gap: '' }[row.kind];
     return h('div', { class: `tx-line ${row.kind}` }, h('span', { class: 'tx-number', 'aria-hidden': 'true' }, String((left ? row.left : row.right) || '')),
-      h('span', { class: 'tx-sign', 'aria-hidden': 'true' }, sign), sign && h('span', { class: 'hidden-label' }, row.kind === 'less' ? t('Only in the other text: ') : t('Only in your text: ')),
+      h('span', { class: 'tx-sign', 'aria-hidden': 'true' }, sign), sign && h('span', { class: 'hidden-label' }, row.kind === 'less' ? `${t('Only in the other text:')} ` : `${t('Only in your text:')} `),
       h('span', { class: 'tx-words' }, row.pieces.map(({ text, changed }) => (changed ? h('mark', {}, text) : text))));
   };
   const draw = () => {
@@ -54,7 +54,7 @@ export function createDifference(host) {
       rows = result.rows;
       const { less, more, rough, cut } = result;
       fill(summary, less + more ? t`${many(less, '{n} line is', '{n} lines are')} only in the other text (−), and ${more.toLocaleString(LOCALE)} only in yours (+).` : t('Both texts are the same.'),
-        rough && t(' They are very different, so everything between their equal beginning and end is listed.'), cut && t(' The first 2,000 lines are shown.'));
+        rough && ' ', t('They are very different, so everything between their equal beginning and end is listed.'), cut && ' ', t('The first 2,000 lines are shown.'));
       view.hidden = list.hidden = !(less + more);
       element.hidden = false;
       draw();

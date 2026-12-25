@@ -13,6 +13,7 @@ from typing import Any
 
 from veil.addons.booru.sources import SourceStore
 from veil.core.errors import Problem
+from veil.core.i18n import in_this_language, t
 from veil.core.jobs import Job, JobHandler, Stopped
 
 log = logging.getLogger("veil")
@@ -30,7 +31,7 @@ def clean_urls(value: object) -> list[str]:
         raise Problem("Enter one address per line.")
     urls = list(dict.fromkeys(str(line).strip()[:2000] for line in lines if str(line).strip()))
     if not 1 <= len(urls) <= MAX_URLS:
-        raise Problem(f"Enter between 1 and {MAX_URLS} addresses.")
+        raise Problem(t("Enter between 1 and {most} addresses.", most=MAX_URLS))
     return urls
 
 
@@ -39,7 +40,7 @@ def add_handler(store: SourceStore, discover: Discover) -> JobHandler:
         urls = [str(url) for url in params["urls"]]
         lock = threading.Lock()
         results: list[dict[str, Any]] = [
-            {"url": url, "status": "queued", "message": "Waiting…"} for url in urls
+            {"url": url, "status": "queued", "message": t("Waiting…")} for url in urls
         ]
 
         def update(index: int, **changes: Any) -> None:
@@ -73,11 +74,15 @@ def add_handler(store: SourceStore, discover: Discover) -> JobHandler:
                 update(index, status="failed", message="Something went wrong. Please try again.")
             else:
                 update(
-                    index, status="valid", id=source.id, alias=source.alias, message=f"Added {source.alias}"
+                    index,
+                    status="valid",
+                    id=source.id,
+                    alias=source.alias,
+                    message=t("Added {alias}", alias=source.alias),
                 )
 
         with ThreadPoolExecutor(min(WORKERS, len(urls)), "source-add") as pool:
-            list(pool.map(add, range(len(urls))))
+            list(pool.map(in_this_language(add), range(len(urls))))
         return job.result
 
     return JobHandler(run=run, parallel=2, timeout=MAX_URLS * SITE_TIMEOUT / WORKERS, keep=900.0)

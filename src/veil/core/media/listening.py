@@ -12,6 +12,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.jobs import Job
 from veil.core.media.ffmpeg import UNREADABLE, Cut, FFmpeg, TooLarge, _open, _Progress
 from veil.core.process import ProcessError, ProcessResult
@@ -68,7 +69,7 @@ class Listening(FFmpeg):
         """Return how long a sound is that shall be written down, or explain why that is not possible."""
         info = self.look_at(path, job)
         if not info.sound:
-            raise Problem(f"There is no sound in “{name}”.")
+            raise Problem(t("There is no sound in “{name}”.", name=name))
         check_length(info.duration)
         return info.duration
 

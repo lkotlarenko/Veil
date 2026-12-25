@@ -20,6 +20,7 @@ from typing import Any
 
 from veil.core.binaries import Binaries
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.jobs import Job
 from veil.core.letters import is_dense, visible
 from veil.core.media.pictures import ask_for_picture
@@ -81,7 +82,7 @@ class TextReader:
             raise Problem("Choose at least one language that is set up.")
         chosen = list(dict.fromkeys(languages))
         if len(chosen) > MAX_LANGUAGES:
-            raise Problem(f"Choose up to {MAX_LANGUAGES} languages at once.")
+            raise Problem(t("Choose up to {most} languages at once.", most=MAX_LANGUAGES))
         return chosen
 
     @contextmanager

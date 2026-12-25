@@ -31,7 +31,7 @@ const link = (id, name, iconName, { extra = '', short = name } = {}) => h('a', {
 /** @param {{ list: () => AddonList, current: () => string }} shell */
 export function createBar({ list, current }) {
   const bottom = matchMedia('(max-width: 47.99rem)');
-  const home = link('', 'Home', 'house');
+  const home = link('', t('Home'), 'house');
   const tools = h('div', { class: 'rail-tools' });
   const jobs = jobsButton();
   const more = h('button', { type: 'button', class: 'nav-item phone', on: { click: () => openMore() } }, icon('ellipsis'), h('span', { class: 'cut' }, t('More')));

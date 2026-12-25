@@ -40,7 +40,7 @@ export function createDecks(host) {
     else if (chosen === 'options') await deckOptions(host, deck);
     else if (chosen === 'rename') await askText(host, t('Rename or move'), t('Name. Two colons put a deck into another one, such as Language::Words.'), deck.name, t('Save'), name => host.api('rename', { id: deck.id, name }));
     else if (chosen === 'export') await exportCards(host, deck);
-    else if (chosen === 'delete' && await host.ask({ title: t`Delete “${deck.short}”?`, text: t`All cards in it${deck.inside ? t(' and in the decks inside of it') : ''} are deleted, with everything you learned about them. This cannot be undone.`, confirm: t('Delete') })) {
+    else if (chosen === 'delete' && await host.ask({ title: t`Delete “${deck.short}”?`, text: deck.inside ? t('All cards in it and in the decks inside of it are deleted, with everything you learned about them. This cannot be undone.') : t('All cards in it are deleted, with everything you learned about them. This cannot be undone.'), confirm: t('Delete') })) {
       await attempt(host, async () => { host.toast(t`Deleted, with ${many((await host.api('delete', { id: deck.id })).cards, '{n} card', '{n} cards')}.`); });
     }
     await load();

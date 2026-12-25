@@ -14,6 +14,7 @@ from typing import Any
 
 from veil.addons.editor.recipe import number_between, wrong_edits
 from veil.core.errors import Problem
+from veil.core.i18n import t
 from veil.core.media.metadata import Details, clean_fields
 
 MAX_CUTS = 500  # A long talk without its pauses has many parts.
@@ -136,7 +137,7 @@ def clean_song(data: Mapping[str, Any]) -> Song:
     if not isinstance(parts, list) or not parts:
         raise Problem("There is nothing left to export. Undo brings the parts back.")
     if len(parts) > MAX_CUTS:
-        raise Problem(f"A sound can have up to {MAX_CUTS} parts.")
+        raise Problem(t("A sound can have up to {most} parts.", most=MAX_CUTS))
     if not isinstance(form, str) or form not in FORMATS:
         raise Problem("Choose a format.")
     return Song(

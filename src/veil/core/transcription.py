@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING, Any
 
 from veil.core.binaries import Binaries
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.jobs import Job
 from veil.core.letters import is_dense, visible
 from veil.core.memory import free_memory
@@ -52,22 +53,22 @@ PARAGRAPH = 2000  # Thousandths of a second without speech.
 AUTOMATIC = "auto"
 USUAL = ("en", "ja", "pt")  # At the top of the list.
 NAMES = {
-    "af": "Afrikaans", "sq": "Albanian", "am": "Amharic", "ar": "Arabic", "hy": "Armenian", "as": "Assamese",
-    "az": "Azerbaijani", "ba": "Bashkir", "eu": "Basque", "be": "Belarusian", "bn": "Bengali", "bs": "Bosnian",
-    "br": "Breton", "bg": "Bulgarian", "ca": "Catalan", "zh": "Chinese", "hr": "Croatian", "cs": "Czech", "da": "Danish",
-    "nl": "Dutch", "en": "English", "et": "Estonian", "fo": "Faroese", "fi": "Finnish", "fr": "French", "gl": "Galician",
-    "ka": "Georgian", "de": "German", "el": "Greek", "gu": "Gujarati", "ht": "Haitian Creole", "ha": "Hausa",
-    "haw": "Hawaiian", "he": "Hebrew", "hi": "Hindi", "hu": "Hungarian", "is": "Icelandic", "id": "Indonesian",
-    "it": "Italian", "ja": "Japanese", "jw": "Javanese", "kn": "Kannada", "kk": "Kazakh", "km": "Khmer", "ko": "Korean",
-    "lo": "Lao", "la": "Latin", "lv": "Latvian", "ln": "Lingala", "lt": "Lithuanian", "lb": "Luxembourgish",
-    "mk": "Macedonian", "mg": "Malagasy", "ms": "Malay", "ml": "Malayalam", "mt": "Maltese", "mi": "Maori",
-    "mr": "Marathi", "mn": "Mongolian", "my": "Burmese", "ne": "Nepali", "no": "Norwegian", "nn": "Norwegian Nynorsk",
-    "oc": "Occitan", "ps": "Pashto", "fa": "Persian", "pl": "Polish", "pt": "Portuguese", "pa": "Punjabi",
-    "ro": "Romanian", "ru": "Russian", "sa": "Sanskrit", "sr": "Serbian", "sn": "Shona", "sd": "Sindhi", "si": "Sinhala",
-    "sk": "Slovak", "sl": "Slovenian", "so": "Somali", "es": "Spanish", "su": "Sundanese", "sw": "Swahili",
-    "sv": "Swedish", "tl": "Tagalog", "tg": "Tajik", "ta": "Tamil", "tt": "Tatar", "te": "Telugu", "th": "Thai",
-    "bo": "Tibetan", "tr": "Turkish", "tk": "Turkmen", "uk": "Ukrainian", "ur": "Urdu", "uz": "Uzbek",
-    "vi": "Vietnamese", "cy": "Welsh", "yi": "Yiddish", "yo": "Yoruba",
+    "af": N("Afrikaans"), "sq": N("Albanian"), "am": N("Amharic"), "ar": N("Arabic"), "hy": N("Armenian"), "as": N("Assamese"),
+    "az": N("Azerbaijani"), "ba": N("Bashkir"), "eu": N("Basque"), "be": N("Belarusian"), "bn": N("Bengali"), "bs": N("Bosnian"),
+    "br": N("Breton"), "bg": N("Bulgarian"), "ca": N("Catalan"), "zh": N("Chinese"), "hr": N("Croatian"), "cs": N("Czech"), "da": N("Danish"),
+    "nl": N("Dutch"), "en": N("English"), "et": N("Estonian"), "fo": N("Faroese"), "fi": N("Finnish"), "fr": N("French"), "gl": N("Galician"),
+    "ka": N("Georgian"), "de": N("German"), "el": N("Greek"), "gu": N("Gujarati"), "ht": N("Haitian Creole"), "ha": N("Hausa"),
+    "haw": N("Hawaiian"), "he": N("Hebrew"), "hi": N("Hindi"), "hu": N("Hungarian"), "is": N("Icelandic"), "id": N("Indonesian"),
+    "it": N("Italian"), "ja": N("Japanese"), "jw": N("Javanese"), "kn": N("Kannada"), "kk": N("Kazakh"), "km": N("Khmer"), "ko": N("Korean"),
+    "lo": N("Lao"), "la": N("Latin"), "lv": N("Latvian"), "ln": N("Lingala"), "lt": N("Lithuanian"), "lb": N("Luxembourgish"),
+    "mk": N("Macedonian"), "mg": N("Malagasy"), "ms": N("Malay"), "ml": N("Malayalam"), "mt": N("Maltese"), "mi": N("Maori"),
+    "mr": N("Marathi"), "mn": N("Mongolian"), "my": N("Burmese"), "ne": N("Nepali"), "no": N("Norwegian"), "nn": N("Norwegian Nynorsk"),
+    "oc": N("Occitan"), "ps": N("Pashto"), "fa": N("Persian"), "pl": N("Polish"), "pt": N("Portuguese"), "pa": N("Punjabi"),
+    "ro": N("Romanian"), "ru": N("Russian"), "sa": N("Sanskrit"), "sr": N("Serbian"), "sn": N("Shona"), "sd": N("Sindhi"), "si": N("Sinhala"),
+    "sk": N("Slovak"), "sl": N("Slovenian"), "so": N("Somali"), "es": N("Spanish"), "su": N("Sundanese"), "sw": N("Swahili"),
+    "sv": N("Swedish"), "tl": N("Tagalog"), "tg": N("Tajik"), "ta": N("Tamil"), "tt": N("Tatar"), "te": N("Telugu"), "th": N("Thai"),
+    "bo": N("Tibetan"), "tr": N("Turkish"), "tk": N("Turkmen"), "uk": N("Ukrainian"), "ur": N("Urdu"), "uz": N("Uzbek"),
+    "vi": N("Vietnamese"), "cy": N("Welsh"), "yi": N("Yiddish"), "yo": N("Yoruba"),
 }  # fmt: skip
 _NOT_UNDERSTOOD = "The speech could not be written down. Try again, or choose another model."
 
@@ -136,8 +137,10 @@ class Transcriber:
         free = self._free()
         if free is not None and free < parts[model].memory:
             raise Problem(
-                f"This computer has too little free memory for the model “{parts[model].name}”."
-                " Close other programs or choose a smaller model."
+                t(
+                    "This computer has too little free memory for the model “{name}”. Close other programs or choose a smaller model.",
+                    name=parts[model].name,
+                )
             )
         return model, language
 
@@ -182,7 +185,7 @@ class Transcriber:
 
 
 def _too_long() -> str:
-    return f"This is longer than {LONGEST // 3600} hours. Cut it into parts first."
+    return t("This is longer than {longest} hours. Cut it into parts first.", longest=LONGEST // 3600)
 
 
 def check_length(seconds: float) -> None:

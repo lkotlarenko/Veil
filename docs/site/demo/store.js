@@ -3,9 +3,10 @@
 // What the demo remembers. It stays in this browser.
 
 import { VeilError } from '../kit/api.js';
+import { t } from '../kit/i18n.js';
 
 /** The answer to everything that only the program can do. */
-export const notHere = () => new VeilError('This works in the desktop app. The demo has no program behind it.', 'demo');
+export const notHere = () => new VeilError(t('This works in the desktop app. The demo has no program behind it.'), 'demo');
 
 /**
  * Keep something under a name.
