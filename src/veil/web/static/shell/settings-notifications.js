@@ -86,7 +86,7 @@ export function notificationsPart(list, changed) {
     const { computer, problem, quiet: silent } = await api(`${API}/test`, {});
     const said = [{ shown: t('The computer that runs Veil accepted the message. If you do not see it there, its own quiet mode may be on.'), problem, off: list().person.owner ? t('Messages of the computer are off.') : '' }[/** @type {'shown' | 'problem' | 'off'} */ (computer)]].filter(Boolean);
     if (alertsOn()) {
-      await showAlert('test', 'settings/notifications', { title: 'Veil', text: t('This is a test: Notifications of Veil look like this.') });
+      await showAlert('test', 'settings/notifications', { title: 'Veil', text: t('Notifications look like this.') });
       said.push(t('This browser got one, too.'));
     }
     said.push(t('It is also in the list behind the bell.'));
@@ -139,7 +139,7 @@ export function notificationsPart(list, changed) {
       try { const next = await api(`${API}/options`, { options: { from: from.input.value.trim(), to: to.input.value.trim() } }); toast(t('Saved.')); options = next; } catch (error) { fill(problem, explain(error)); }
     } } }, h('div', { class: 'row hours' }, from.element, to.element), problem, h('div', {}, button({ label: t('Save'), type: 'submit', kind: 'primary' })));
     /** @type {[string, string][]} */
-    const choices = [['off', t('Off')], ...(disturb > 1 ? [/** @type {[string, string]} */ (['', t`Until ${moment(disturb)}`])] : []), ['hour', '1 hour'], ['tomorrow', t('Until tomorrow')], ['always', t('Until I switch it off')]];
+    const choices = [['off', t('Off')], ...(disturb > 1 ? [/** @type {[string, string]} */ (['', t`Until ${moment(disturb)}`])] : []), ['hour', t('1 hour')], ['tomorrow', t('Until tomorrow')], ['always', t('Until I switch it off')]];
     return section(t('Quiet times'), 'moon',
       h('p', { class: 'soft' }, t('Notifications are still collected in the list, but nothing pops up on any device.')),
       choiceField({ label: t('Do not disturb'), options: choices, value: disturb > 1 ? '' : disturb ? 'always' : 'off', onChange: until => { if (until) void change('disturb', { until }); } }),

@@ -433,7 +433,7 @@ class DropStore:
                     # This happens if somebody brings back an older copy of the database. Lose nothing.
                     self._database.write(
                         "INSERT INTO drop_files (id, name, size, state, created, expires) VALUES (?, ?, ?, ?, ?, ?)",
-                        name, "Recovered file", entry.stat().st_size, READY, time.time(), self._expiry(),
+                        name, t("Recovered file"), entry.stat().st_size, READY, time.time(), self._expiry(),
                     )  # fmt: skip
             for file_id in known - set(found):
                 self._database.write(

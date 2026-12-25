@@ -49,7 +49,7 @@ export const OPS = Object.fromEntries(/** @type {[string, Op][]} */ ([
   ['repeated', { name: t('List repeated lines'), group: t('Lines'), run: repeated }],
   ...plain(t('Sort the lines'), ACTIONS, [['a-z', t('A to Z')], ['z-a', t('Z to A')], ['natural', t('By number')], ['length', t('By length')]]),
   ...QUICK.map(({ id, name }) => /** @type {[string, Op]} */ ([`list-${id}`, { name, group: t('Find and list'), run: (text, { once }) => extractQuick(text, id, once), fields: [{ name: 'once', label: t('Everything only once'), value: true }] }])),
-  ...plain(t('Letters'), ACTIONS, [['lower', t('all small')], ['upper', 'ALL CAPITALS'], ['sentence', t('Like in a sentence')], ['title', t('Every Word Capital')], ['camel', 'camelCase'], ['snake', 'snake_case'], ['kebab', 'kebab-case'], ['slug', 'web-address']]),
+  ...plain(t('Letters'), ACTIONS, [['lower', t('all small')], ['upper', t('ALL CAPITALS')], ['sentence', t('Like in a sentence')], ['title', t('Every Word Capital')], ['camel', 'camelCase'], ['snake', 'snake_case'], ['kebab', 'kebab-case'], ['slug', 'web-address']]),
   ...plain(t('Convert'), CONVERSIONS, [['base64', t('Text to Base64')], ['from-base64', t('Base64 to text')], ['address', t('Encode for web addresses')], ['from-address', t('Decode web addresses')], ['html', t('Write as HTML signs')], ['from-html', t('Read HTML signs')], ['json', t('Tidy up JSON')], ['json-short', t('Shorten JSON')]]),
 ]));
 

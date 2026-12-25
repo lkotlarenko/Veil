@@ -267,7 +267,7 @@ def inspect(path: str) -> bytes:
         inner, gps = exif.get_ifd(_IFD.Exif), exif.get_ifd(_IFD.GPSInfo)
         pointers = {_IFD.Exif, _IFD.GPSInfo, _IFD.Interop}
         camera = [
-            (ExifTags.TAGS.get(tag, f"Number {tag}"), tag, value)
+            (ExifTags.TAGS.get(tag, t("Number {number}", number=tag)), tag, value)
             for tag, value in [*exif.items(), *inner.items()]
             if tag not in pointers
         ]
@@ -278,7 +278,7 @@ def inspect(path: str) -> bytes:
         add(
             t("Place (GPS)"),
             [
-                (_words(ExifTags.GPSTAGS.get(tag, f"Number {tag}")), _text(value))
+                (_words(ExifTags.GPSTAGS.get(tag, t("Number {number}", number=tag))), _text(value))
                 for tag, value in gps.items()
             ],
         )

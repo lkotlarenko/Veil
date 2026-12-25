@@ -348,7 +348,7 @@ class Backups:
                 raise  # The next start notices that it is still due.
             # Whoever cancels a backup does not want it again in a few minutes.
             self._failed(
-                str(exc) if isinstance(exc, Problem) else "The backup could not be made.",
+                str(exc) if isinstance(exc, Problem) else N("The backup could not be made."),
                 again=not job.stopping, tell=job.told and not job.cancelled,
             )  # fmt: skip
             raise
@@ -367,7 +367,7 @@ class Backups:
         failures = self._state()["failures"] + 1 if again else len(PAUSES) + 1
         if tell:
             # The first time and the last time count. What happens in between only changes the list.
-            text = "Veil tries again soon." if failures <= len(PAUSES) else t("Look at it in the settings. Veil tries again at the next regular time.")  # fmt: skip
+            text = t("Veil tries again soon.") if failures <= len(PAUSES) else t("Look at it in the settings. Veil tries again at the next regular time.")  # fmt: skip
             self._sender.notify(
                 Note(TOPIC.id, t("An automatic backup did not work"), text, private=problem, path="settings/backup", key=TOPIC.id,
                      silent=1 < failures <= len(PAUSES), told=True)

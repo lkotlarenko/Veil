@@ -81,7 +81,9 @@ class KanaAddon(AboutKana, Addon):
         for script, name in ((HIRAGANA, t("Hiragana")), (KATAKANA, t("Katakana"))):
             all_ = [kana for kana, info in KANA.items() if info.script == script]
             strong = sum(kana in known and known[kana]["score"] >= STRONG for kana in all_)
-            parts.append(Part(name, strong / len(all_), f"{strong} of {len(all_)} mastered"))
+            parts.append(
+                Part(name, strong / len(all_), t("{done} of {all} mastered", done=strong, all=len(all_)))
+            )
         seen, right = (sum(entry[name] for entry in known.values()) for name in ("seen", "correct"))
         return Figures(
             (Number(t("Answers in all"), f"{seen:,}"), Number(t("Right answers"), f"{100 * right // max(1, seen)} %")), parts=parts

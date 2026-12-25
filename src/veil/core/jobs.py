@@ -51,7 +51,7 @@ EVENT_INTERVAL = 0.25
 STOP_TIMEOUT = 8.0
 PATIENCE = 12 * 3600.0  # For so long, work in the background waits for a computer with time.
 _CANCELLED, _TIMEOUT = N("Cancelled."), N("This took too long and was stopped.")
-_CLOSING = "Veil was closed before this was finished. Please start it again."
+_CLOSING = N("Veil was closed before this was finished. Please start it again.")
 
 
 class Stopped(Exception):

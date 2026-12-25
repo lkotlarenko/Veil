@@ -366,7 +366,7 @@ class AnimatedPictures:
             self._ask(task, job, timeout, tell)
         except Problem as exc:
             target.unlink(missing_ok=True)
-            if str(exc) == PROBLEMS[b"?target"]:
+            if exc.args[0] == PROBLEMS[b"?target"]:
                 raise TooLarge from exc
             raise
         finally:

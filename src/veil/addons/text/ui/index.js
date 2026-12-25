@@ -232,7 +232,7 @@ export default function start(host) {
     let keepers = [];
     try { keepers = await host.keepers(); } catch { /* Then only this device is offered. */ }
     let crlf = windows;
-    const field = host.textField({ label: t('Name'), value: name || 'Text.txt', maxLength: 200, first: true });
+    const field = host.textField({ label: t('Name'), value: name || `${t('Text')}.txt`, maxLength: 200, first: true });
     const problem = h('p', { class: 'problem', role: 'alert' });
     const content = () => (crlf ? text.replace(/\n/g, '\r\n') : text);
     const fileName = () => { const wanted = field.input.value.trim() || t('Text'); return /\.(txt|md|csv|json|log)$/i.test(wanted) ? wanted : `${wanted}.txt`; };

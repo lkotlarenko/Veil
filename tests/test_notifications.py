@@ -765,7 +765,7 @@ def test_the_settings_refuse_nonsense_and_keep_what_was_there(desk: Desk) -> Non
 
 def test_the_test_says_honestly_what_happened(desk: Desk) -> None:
     assert desk.center.test() == {"computer": "shown", "problem": "", "quiet": False}
-    assert desk.screen.shown == [("Veil", "This is a test: Notifications of Veil look like this.")]
+    assert desk.screen.shown == [("Veil", "This is a test: Notifications look like this.")]
     desk.center.disturb("always")
     desk.screen.problem = "Nobody is logged in."
     assert desk.center.test() == {"computer": "problem", "problem": "Nobody is logged in.", "quiet": True}

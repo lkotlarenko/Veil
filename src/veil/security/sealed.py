@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from veil.core.errors import Problem
-from veil.core.i18n import t
+from veil.core.i18n import N, t
 
 MAGIC = b"veil-sealed-1\n"
 SALT, PIECE, TAG = 16, 64 * 1024, 16
@@ -32,7 +32,7 @@ class WrongPassphrase(Problem):
     code = "passphrase"
 
     def __init__(self) -> None:
-        super().__init__("The passphrase does not fit, or the file is damaged.")
+        super().__init__(N("The passphrase does not fit, or the file is damaged."))
 
 
 def check_passphrase(value: str) -> str:

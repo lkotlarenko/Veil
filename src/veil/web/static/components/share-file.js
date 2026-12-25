@@ -25,7 +25,7 @@ export async function shareFile({ name, kind, content }, { addons, self, open, n
     let keeper = null;
     const shown = { ref: '', name, kind, size: content.size, thumb: '' };
     const chosen = await chooseReceiver(receivers(addons, [shown], self), [shown], [
-      { icon: 'download', action: 'Save on this device', description: name, run: () => { saveFile(name, content); saved = true; } },
+      { icon: 'download', action: t('Save on this device'), description: name, run: () => { saveFile(name, content); saved = true; } },
       ...keepers.filter(({ id }) => id !== self).map(item => ({ icon: 'inbox', action: t`Save in ${item.name}`, description: t('It stays there until you delete it.'), run: () => { keeper = item; } })),
     ], note);
     const target = /** @type {{ id: string, name: string } | null} */ (keeper);

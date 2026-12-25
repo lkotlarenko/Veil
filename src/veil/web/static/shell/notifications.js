@@ -19,7 +19,7 @@ import { alertsOn, followAlerts, isWatched, showAlert, shownAlerts, tidyAlerts }
  */
 
 const API = '/api/notifications';
-const WAITS = /** @type {const} */ ([['minutes', '10 minutes'], ['hour', '1 hour'], ['morning', t('Tomorrow morning')]]);
+const WAITS = /** @type {const} */ ([['minutes', t('10 minutes')], ['hour', t('1 hour')], ['morning', t('Tomorrow morning')]]);
 
 /** @param {number} seconds */
 export function moment(seconds) {

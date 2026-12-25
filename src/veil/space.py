@@ -172,6 +172,11 @@ class Space:
         chosen: str = self.person.get("language")
         return self.person.get("heard") if chosen == AUTOMATIC else chosen
 
+    def chosen_language(self) -> str:
+        """The language that this person chose, or nothing for the one of the browser and the computer."""
+        chosen: str = self.person.get("language")
+        return "" if chosen == AUTOMATIC else chosen
+
     def hear(self, language: str) -> None:
         """A page of this person is open in this language."""
         if language != self._heard:

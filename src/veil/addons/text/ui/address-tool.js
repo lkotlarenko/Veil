@@ -26,7 +26,7 @@ export function addressTool(desk) {
     fill(status, t`${many(count, '{n} part', '{n} parts')} removed.`);
   } });
   const add = button({ label: t('Add a part'), icon: 'plus', onClick: () => { address.parts.push({ name: '', value: '' }); draw(); host.focusElement(/** @type {HTMLElement} */ (list.lastElementChild?.querySelector('input'))); } });
-  const put = button({ label: t('Put it into the text'), icon: 'corner-down-left', kind: 'primary', onClick: () => desk.set(writeAddress(address), 'The address is your text now. Undo brings the other one back.') });
+  const put = button({ label: t('Put it into the text'), icon: 'corner-down-left', kind: 'primary', onClick: () => desk.set(writeAddress(address), t('The address is your text now. Undo brings the other one back.')) });
   const result = () => {
     const text = writeAddress(address);
     const count = address.parts.filter(isTracker).length;

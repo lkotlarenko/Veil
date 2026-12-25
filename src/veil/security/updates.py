@@ -19,7 +19,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from veil.core.errors import Problem
-from veil.core.i18n import t
+from veil.core.i18n import N, t
 from veil.security.trusted_keys import RELEASES, YT_DLP, TrustedKey, key_id
 
 SCHEMA = 1
@@ -188,11 +188,14 @@ def read_manifest(
         if now > expires + CLOCK_TOLERANCE:
             raise _refuse(
                 "expired",
-                "The information about updates is too old to be trusted. "
-                "Check the date of this computer, or try again in a few days.",
+                N(
+                    "The information about updates is too old to be trusted. Check the date of this computer, or try again in a few days."
+                ),
             )
         if now < published - CLOCK_TOLERANCE:
-            raise _refuse("future", "The date of this computer seems to be wrong. Correct it and try again.")
+            raise _refuse(
+                "future", N("The date of this computer seems to be wrong. Correct it and try again.")
+            )
     return Manifest(domain, signer, version, sequence, published, expires, files, launcher, notes)
 
 
@@ -202,7 +205,7 @@ def require_newer(manifest: Manifest, version: str, sequence: int) -> None:
         version_numbers(manifest.version) <= version_numbers(version)
         or manifest.sequence <= sequence
     ):  # fmt: skip
-        raise _refuse("old", "This version is not newer than the one you have.")
+        raise _refuse("old", N("This version is not newer than the one you have."))
 
 
 def only(*addresses: str) -> Callable[[str], bool]:

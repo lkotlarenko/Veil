@@ -128,7 +128,7 @@ class SourceDefinition:
         image_parts = parse.urlsplit(self.source_img_path)
         for parts in (source_parts, image_parts):
             if parts.scheme != "https" or not parts.netloc:
-                raise Problem(f"The addresses of {self.alias} must start with https://.")
+                raise Problem(t("The addresses of {name} must start with https://.", name=self.alias))
         if not source_parts.path:
             raise Problem(t("The address of {alias} does not lead to a list of posts.", alias=self.alias))
         if not image_parts.path or image_parts.path == "/":

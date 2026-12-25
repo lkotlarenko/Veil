@@ -39,7 +39,7 @@ PROBLEMS = {
     b"?crowded": N("This PDF has more than 3,000 pages."),
     b"?large": N("This would become too large. Choose fewer pages or a smaller size."),
     b"?missing": N("This page does not exist."),
-    b"?unclean": "Veil could not take out all hidden details of this PDF, so it made no copy.",
+    b"?unclean": N("Veil could not take out all hidden details of this PDF, so it made no copy."),
     b"?moving": N("Moving pictures cannot become a page."),
 }
 

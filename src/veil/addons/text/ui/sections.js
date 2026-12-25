@@ -78,7 +78,7 @@ export function formatSection(host, change) {
 export function lettersSection(host, change) {
   return {
     element: host.h('div', { class: 'stack fill' },
-      buttons(host, t('Capital letters'), [['lower', t('all small')], ['upper', 'ALL CAPITALS'], ['sentence', t('Like in a sentence')], ['title', t('Every Word Capital')]], change),
+      buttons(host, t('Capital letters'), [['lower', t('all small')], ['upper', t('ALL CAPITALS')], ['sentence', t('Like in a sentence')], ['title', t('Every Word Capital')]], change),
       buttons(host, t('Names for files, links and code'), [['camel', 'camelCase'], ['snake', 'snake_case'], ['kebab', 'kebab-case'], ['slug', 'web-address']], change),
       host.h('p', { class: 'soft small' }, t('Every line becomes a name of its own.'))),
     update: () => {},

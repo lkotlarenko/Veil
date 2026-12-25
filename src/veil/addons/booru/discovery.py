@@ -13,7 +13,7 @@ from urllib import parse
 from veil.addons.booru.client import USER_AGENT
 from veil.addons.booru.definition import dedupe, host_matches_source
 from veil.core.errors import Problem
-from veil.core.i18n import t
+from veil.core.i18n import N, t
 from veil.core.markup import tokens
 from veil.core.media_types import safe_media_type
 from veil.security.outbound import CHUNK, OutboundClient, OutboundError
@@ -285,7 +285,7 @@ def discover_booru_source(
     source_parts = parse.urlsplit(listing_url)
     host = (source_parts.hostname or "").casefold().rstrip(".")
     if progress:
-        progress("Checking the list of posts…")
+        progress(N("Checking the list of posts…"))
     _headers, body, _final = _probe_request(
         outbound,
         listing_url,
@@ -309,7 +309,7 @@ def discover_booru_source(
         if not thumb:
             continue
         if progress:
-            progress("Checking a preview picture…")
+            progress(N("Checking a preview picture…"))
         thumb_result = _probe_thumb_candidate(outbound, thumb, host)
         if thumb_result:
             image_root, image_final = thumb_result
@@ -340,7 +340,7 @@ def discover_booru_source(
             seen_ids.add(pid)
         if len(ids) >= BOORU_PROBE_POST_ATTEMPTS * 2:
             break
-    last_error = "No matching pictures were found."
+    last_error: str = N("No matching pictures were found.")
     seen_post_urls = set()
     for pid, _thumb in ids[: BOORU_PROBE_POST_ATTEMPTS * 2]:
         post_url = parse.urlunsplit(
@@ -357,7 +357,7 @@ def discover_booru_source(
         seen_post_urls.add(post_url)
         try:
             if progress:
-                progress("Checking a post…")
+                progress(N("Checking a post…"))
             _ph, post_body, post_final = _probe_request(
                 outbound,
                 post_url,
@@ -369,16 +369,16 @@ def discover_booru_source(
             post_text = post_body.decode("utf-8", "replace")
             image = find_picture(post_text)
             if not image:
-                last_error = "Its posts have no picture that Veil can find."
+                last_error = N("Its posts have no picture that Veil can find.")
                 continue
             image = parse.urljoin(post_final, image)
             image_parts = parse.urlsplit(image)
             image_host = (image_parts.hostname or "").casefold().rstrip(".")
             if image_parts.scheme != "https" or not image_host:
-                last_error = "Its pictures are not encrypted (https)."
+                last_error = N("Its pictures are not encrypted (https).")
                 continue
             if progress:
-                progress("Checking a picture…")
+                progress(N("Checking a picture…"))
             _ih, image_body, image_final = _probe_request(
                 outbound,
                 image,
@@ -389,7 +389,7 @@ def discover_booru_source(
                 first_part_only=True,
             )
             if not _is_image(_ih, image_final, image_body):
-                last_error = "Its pictures could not be loaded."
+                last_error = N("Its pictures could not be loaded.")
                 continue
             root_info = _image_root(image_final, host)
             if not root_info:
@@ -397,11 +397,11 @@ def discover_booru_source(
                 final_parts = parse.urlsplit(image_final)
                 final_host = (final_parts.hostname or "").casefold().rstrip(".")
                 if not host_matches_source(final_host, host):
-                    last_error = "Its pictures are stored on another site."
+                    last_error = N("Its pictures are stored on another site.")
                     continue
                 match = re.search(r"/images/", final_parts.path, re.I)
                 if not match:
-                    last_error = "Its pictures have unusual addresses."
+                    last_error = N("Its pictures have unusual addresses.")
                     continue
                 image_root = parse.urlunsplit(
                     ("https", final_parts.netloc, final_parts.path[: match.end()], "", "")

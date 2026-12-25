@@ -26,7 +26,7 @@ from veil.addons.fetch.store import DONE, FAILED, RIGHT, WRONG, Goal, Item, Stor
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import MAX_NUMBER, has_room, move_new
-from veil.core.i18n import in_this_language, many, number_text, t
+from veil.core.i18n import N, in_this_language, many, number_text, t
 from veil.core.jobs import UNFINISHED, Job
 from veil.core.notifications.notes import Note
 from veil.core.shared import SharedFolder
@@ -277,7 +277,7 @@ class Runner:
             self._fail(active, str(exc))
         except OSError as exc:
             log.warning("A download could not be written: %s", type(exc).__name__)
-            self._fail(active, "Veil cannot write into the folder for this file. Look whether there is room and whether you may change it.")  # fmt: skip
+            self._fail(active, N("Veil cannot write into the folder for this file. Look whether there is room and whether you may change it."))  # fmt: skip
         except Exception:
             log.exception("A download failed")
             self._fail(active, "Something went wrong. Please try again.")

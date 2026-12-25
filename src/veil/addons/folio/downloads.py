@@ -93,7 +93,7 @@ class Downloader:
                 "SELECT c.*, w.title AS work_title FROM folio_chapters c JOIN folio_works w ON w.id = c.work WHERE c.id = ?",
                 chapter,
             )
-            name = f"{rows[0]['work_title']}: {chapter_name(rows[0])}" if rows else "A chapter"
+            name = f"{rows[0]['work_title']}: {chapter_name(rows[0])}" if rows else t("A chapter")
             job.progress(current=name)
             batch.count(name, lambda chapter=chapter: self._download(job, chapter))  # type: ignore[misc]
             self._context.tell_pages()

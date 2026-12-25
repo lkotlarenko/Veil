@@ -15,14 +15,14 @@ from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from veil.core.errors import Problem
-from veil.core.i18n import t
+from veil.core.i18n import N, t
 from veil.core.times import read_time
 
 MAX_TIMES = 24  # In a day.
 MAX_AMOUNT = 1000.0
 MAX_HOURS = 72
 MAX_CYCLE = 366
-_WRONG = "Veil could not read this schedule."
+_WRONG = N("Veil could not read this schedule.")
 
 
 @dataclass(frozen=True)

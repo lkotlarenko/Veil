@@ -125,7 +125,7 @@ class NotesAddon(SharedNotes):
         notes = self.notes.find("", "", "", 0, 1)["notes"]
         note = notes[0] if notes and notes[0]["pinned"] else None
         if note and (clip is None or note["changed"] > clip[1]):
-            title = note["title"] or note["excerpt"] or "A note"
+            title = note["title"] or note["excerpt"] or t("A note")
             return Glance(title, note["excerpt"] if note["title"] else "", f"note/{note['id']}")
         return Glance(clip[0], t("Pinned for all your devices")) if clip else None
 

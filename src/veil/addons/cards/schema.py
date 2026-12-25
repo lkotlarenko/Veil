@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from veil.core.database import Database, Migration
+from veil.core.i18n import N
 
 NORMAL, CLOZE = "normal", "cloze"
 MAX_FIELDS = 100  # Of one note.
@@ -29,6 +30,9 @@ BUILT_IN: tuple[tuple[int, str, str, tuple[str, ...], tuple[tuple[str, str, str]
      (("Card 1", "{{Front}}{{type:Back}}", f"{{{{Front}}}}{SPLIT}{{{{type:Back}}}}"),)),
 )  # fmt: skip
 OWN_MODELS = len(BUILT_IN)
+# What people read of them. The names above are also part of the templates, so they stay in the database as they are.
+_SAID: dict[str, str] = {text: text for text in (N("Basic"), N("Basic and reversed"), N("Fill in the gaps"), N("Type the answer"),
+                                 N("Front"), N("Back"), N("Text"), N("More"))}  # fmt: skip
 
 
 def _quoted(value: object) -> str:
@@ -102,8 +106,11 @@ class Model:
         return self.id <= OWN_MODELS
 
     def public(self) -> dict[str, Any]:
+        name, fields = self.name, list(self.fields)
+        if self.own:
+            name, fields = _SAID.get(name, name), [_SAID.get(field, field) for field in fields]
         return {
-            "id": self.id, "name": self.name, "gaps": self.kind == CLOZE, "fields": list(self.fields),
+            "id": self.id, "name": name, "gaps": self.kind == CLOZE, "fields": fields,
             "own": self.own,
         }  # fmt: skip
 

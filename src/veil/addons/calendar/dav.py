@@ -102,7 +102,7 @@ class Dav:
                 if found := self._calendars_of(place):
                     return found
             except RemoteProblem as exc:
-                problem = exc if problem is None or "password" in str(exc) else problem
+                problem = exc if problem is None or "password" in exc.args[0] else problem
                 if exc.later:
                     break
         raise problem or NotThere(

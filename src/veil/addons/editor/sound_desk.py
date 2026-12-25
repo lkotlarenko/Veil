@@ -44,7 +44,7 @@ KEPT_WAVES = 12
 MAX_SOUND_BODY = 256 * 1024  # 500 parts.
 _WANTED = ("parts", "look", "format", "together", "keep_tags", "tags")
 _HELP = {
-    "mp3": N("Plays everywhere."), "m4a": N("Good on phones."), "opus": "Small files with a good sound.",
+    "mp3": N("Plays everywhere."), "m4a": N("Good on phones."), "opus": N("Small files with a good sound."),
     "flac": N("Loses nothing. Large."), "wav": N("Not compressed. Very large."),
 }  # fmt: skip
 

@@ -192,12 +192,14 @@ def loaded_first() -> set[Path]:
 
 # The first argument of these is a text for people, also without a mark. It is translated when it leaves Veil.
 SAYS_FIRST = {"stop", "Stopped"}
+# Other errors whose text reaches people, mostly as a part of a longer one.
+SAYS_WHY = {"Problem", "OutboundError", "ProcessError", "PlanError", "DatabaseError"}
 SAYS_NAMED = {("submit", "title"), ("progress", "current"), ("update", "message"), ("_submit", "title")}
 
 
 def _problems(trees: Iterable[ast.Module]) -> set[str]:
     """Return the names of all errors that are written for people."""
-    known = {"Problem"}
+    known = set(SAYS_WHY)
     bases = [
         (node.name, {base.id for base in node.bases if isinstance(base, ast.Name)})
         for tree in trees for node in ast.walk(tree) if isinstance(node, ast.ClassDef)

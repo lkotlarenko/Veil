@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import sys
 import threading
 from collections.abc import Iterator
 from datetime import date
@@ -17,6 +18,7 @@ from tests.community import Repository, allow, install, manifest
 from tests.helpers import PASSWORD, Browser, FakeWeb
 from tests.languages import spanish
 from veil.app import Application
+from veil.core import i18n
 from veil.core.errors import Problem
 from veil.core.i18n import (
     N,
@@ -33,6 +35,9 @@ from veil.core.i18n import (
     spoken,
     t,
 )
+from veil.core.system_language import system_language
+from veil.desktop.companion import Companion
+from veil.desktop.menu import View
 
 WORDS: dict[str, dict[str, Any]] = {
     "home": {"Settings": "Ajustes"},
@@ -215,3 +220,50 @@ def test_the_check_finds_mistakes(text: str, translation: i18n_check.Words, many
 def test_the_check_accepts_what_is_right() -> None:
     assert not list(i18n_check._faults("Save {name}", "Guardar {name}", "es", False))
     assert not list(i18n_check._faults("{n} files", {"one": "un archivo", "other": "{n} archivos"}, "es", True))  # fmt: skip
+
+
+@pytest.mark.skipif(sys.platform in {"win32", "darwin"}, reason="These systems are asked in another way")
+@pytest.mark.parametrize(
+    ("said", "expected"),
+    [
+        ({"LANG": "pt_BR.UTF-8"}, "pt-BR"), ({"LANG": "es_MX.UTF-8@x"}, "es"), ({"LANG": "C.UTF-8"}, "en"), ({}, "en"),
+        ({"LANG": "xx_XX"}, "en"), ({"LANG": "en_US.UTF-8", "LC_ALL": "es_ES"}, "es"),
+        ({"LANG": "de_DE.UTF-8", "LANGUAGE": "nn:pt_BR:en"}, "pt-BR"), ({"LANG": "C", "LANGUAGE": "es"}, "en"),
+    ],
+)  # fmt: skip
+def test_the_language_of_the_computer(
+    monkeypatch: pytest.MonkeyPatch, said: dict[str, str], expected: str
+) -> None:
+    for name in ("LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in said.items():
+        monkeypatch.setenv(name, value)
+    system_language.cache_clear()
+    assert system_language() == expected
+    system_language.cache_clear()
+
+
+def test_every_system_has_a_language() -> None:
+    assert system_language() in i18n.languages()
+
+
+def test_the_menu_of_the_icon_speaks_like_the_owner(tmp_path: Path) -> None:
+    trays: list[View] = []
+
+    class Shown:
+        def show(self, view: View) -> None:
+            trays.append(view)
+
+        def run(self) -> None: ...
+
+        def stop(self) -> None: ...
+
+    told: list[tuple[str, str]] = []
+    words = {"program": {"Open Veil": "Abrir Veil", "Veil has stopped": "Veil se detuvo"}}
+    with spanish(tmp_path / "veil", words):
+        companion = Companion([], tmp_path, lambda click: Shown(), tell=lambda *text: told.append(text))
+        companion._language, companion._state = "es", {}
+        companion._draw()
+        companion._tell(N("Veil has stopped"), "?")
+    assert trays[-1].items[0].label == "Abrir Veil"
+    assert told == [("Veil se detuvo", "?")]

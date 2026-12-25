@@ -33,10 +33,12 @@ from veil.core.diagnostics.trail import Trail
 from veil.core.errors import Problem
 from veil.core.folders import Folders
 from veil.core.household.keys import forget_all_keys
+from veil.core.i18n import speaking, t
 from veil.core.process import become
 from veil.core.shortcut import DesktopIcon, for_this_desktop, opening_command
 from veil.core.start_options import DEFAULT_PORT, StartOptions
 from veil.core.startup import BackgroundService, for_this_system, own_command
+from veil.core.system_language import system_language
 from veil.core.versions import READY, WARM_UP, Versions, launcher_command
 from veil.desktop import uninstall
 from veil.desktop.companion import RESTART, Companion, server_command
@@ -154,6 +156,12 @@ def start_again(args: argparse.Namespace) -> None:
 
 def main() -> None:
     args = parse_arguments()
+    with speaking(system_language()):
+        begin(args)
+
+
+def begin(args: argparse.Namespace) -> None:
+    """Do what the options say. Until a page is open, Veil speaks the language of this computer."""
     if args.warm_up:
         warm_up()
         return
@@ -288,7 +296,7 @@ def run(
             careful=careful,
         )
     except (OSError, ValueError, DatabaseError) as exc:
-        raise SystemExit(f"Veil could not start. {exc}") from exc
+        raise SystemExit(t("Veil could not start. {problem}", problem=exc)) from exc
     try:
         if args.lan and not app.owner.is_set:
             raise SystemExit("Set an owner password before using --lan: run Veil with --set-password.")
@@ -304,8 +312,10 @@ def run(
                 continue
         else:
             raise SystemExit(
-                f"Another program is using the port that Veil needs ({port}). "
-                "Close other programs or restart the computer, then open Veil again."
+                t(
+                    "Another program is using the port that Veil needs ({port}). Close other programs or restart the computer, then open Veil again.",
+                    port=port,
+                )
             )
         for note in app.notes:
             print(note)
@@ -369,7 +379,7 @@ def remove(everything: bool, folders: Folders, versions: Versions | None) -> Non
     else:
         uninstall.remove_program_files(folders)
     if problem:
-        dialogs.tell("One more step", problem)
+        dialogs.tell(t("One more step"), problem)
 
 
 if __name__ == "__main__":

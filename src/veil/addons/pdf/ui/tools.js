@@ -52,7 +52,7 @@ export function shrinkSection(host, { start }) {
     element: h('section', { class: 'card stack fill' }, h('h2', {}, t('Make smaller')), host.presetCards({ label: t('How small'), presets: LEVELS, value: level, onChange: id => { level = id; } }), go.element,
       h('p', { class: 'soft small' }, t('Hidden details are taken out as well. Your original files stay as they are.'))),
     /** @param {OpenFile[]} next */
-    use: next => { files = next; go.set(next.length ? '' : 'Choose a PDF first.'); },
+    use: next => { files = next; go.set(next.length ? '' : t('Choose a PDF first.')); },
   };
 }
 
@@ -82,7 +82,7 @@ export function cleanSection(host, { start }) {
   return {
     element: h('section', { class: 'card stack fill' }, h('h2', {}, t('Hidden details')), h('p', { class: 'soft' }, t('A PDF often tells more than its pages show. Look at it here, and make a copy without that before you share it.')), list, comments.element, go.element),
     /** @param {OpenFile[]} next */
-    use: next => { files = next; draw(); go.set(next.length ? '' : 'Choose a PDF first.'); },
+    use: next => { files = next; draw(); go.set(next.length ? '' : t('Choose a PDF first.')); },
     /** Look into the files, one after another. */
     look: async () => {
       if (busy) return;
@@ -118,7 +118,7 @@ export function picturesSection(host, { start }) {
   const go = starter(host, t('Make pictures'), () => start('pictures', { file: file?.ref, pages: chosen(), format, sharpness: Number(sharpness), folder: folder.value()?.id || '' }));
   const update = () => {
     const wish = chosen();
-    go.set(!file ? 'Choose a PDF first.' : typeof wish === 'string' ? wish : '');
+    go.set(!file ? t('Choose a PDF first.') : typeof wish === 'string' ? wish : '');
     fill(which, file && h('p', { class: 'grow cut' }, `${file.name}, ${many(file.pages, '{n} page', '{n} pages')}`), files.length > 1 && button({ label: t('Another file'), onClick: async () => {
       const next = await host.choose(t('Which PDF?'), files.map(item => ({ value: item, label: item.name, note: many(item.pages, '{n} page', '{n} pages') })), file);
       if (next) { file = next; update(); }

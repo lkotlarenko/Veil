@@ -12,6 +12,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from veil.core.errors import Problem
+from veil.core.i18n import N
 from veil.security.paths import new_file_flags
 
 if TYPE_CHECKING:
@@ -30,7 +31,7 @@ class BadArchive(Problem):
     """The archive holds something that an honest one never contains."""
 
     def __init__(self) -> None:
-        super().__init__("The update is damaged, so Veil did not install it. Please try again later.")
+        super().__init__(N("The update is damaged, so Veil did not install it. Please try again later."))
 
 
 def _checked(name: str) -> PurePosixPath:

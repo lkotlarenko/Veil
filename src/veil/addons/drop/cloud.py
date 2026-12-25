@@ -24,6 +24,7 @@ from typing import Any, BinaryIO
 
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.i18n import N, t
 from veil.core.services.base import Download
 from veil.core.services.folder import ScopedFolder
 from veil.security.files import replace
@@ -142,7 +143,7 @@ class Cloud:
                 self._failed(service, str(exc), gone=exc.code == "no_service")
             except Exception:
                 log.exception("Drop could not work with a service")
-                self._failed(service, "Something unexpected happened at the service.")
+                self._failed(service, N("Something unexpected happened at the service."))
             finally:
                 self.current = ""
             self._changed()
@@ -178,7 +179,7 @@ class Cloud:
                     # This happens if somebody brings back an older copy of the database. Lose nothing.
                     self._database.write(
                         "INSERT INTO drop_files (id, name, size, state, created, service, stored, here) VALUES (?, ?, ?, ?, ?, ?, ?, 0)",
-                        entry.name, "Recovered file", max(0, entry.size), READY, time.time(), service, STORED,
+                        entry.name, t("Recovered file"), max(0, entry.size), READY, time.time(), service, STORED,
                     )  # fmt: skip
         for entry in found:
             if _ID.fullmatch(entry.name.removesuffix(".part")) and entry.name.endswith(".part"):

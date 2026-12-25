@@ -19,9 +19,10 @@ from typing import Any
 
 from veil import __version__
 from veil.core.diagnostics.crash import GIVE_UP_AFTER, CrashBook
-from veil.core.i18n import t
+from veil.core.i18n import N, speaking, t
 from veil.core.process import ProcessError, RunningProcess
 from veil.core.start_options import StartOptions
+from veil.core.system_language import system_language
 from veil.core.versions import READY
 from veil.desktop import dialogs
 from veil.desktop.control import read_line, write_line
@@ -44,12 +45,13 @@ class Companion:
     ) -> None:  # fmt: skip
         self._command = list(command)
         self._instance = Instance(data)
-        self._tell = tell
+        self._show_message = tell
         self._book = book
         self._called = threading.Event()  # Ends the wait before another try.
         self._lock = threading.RLock()
         self._veil: RunningProcess | None = None
         self._state: dict[str, Any] | None = None
+        self._language = system_language()  # Until the owner chooses another one.
         self._stopping = False  # Somebody asked Veil to end, so its end is no surprise.
         self._again = False
         # What to open as soon as Veil runs.
@@ -103,6 +105,7 @@ class Companion:
                 continue
             with self._lock:
                 self._state, answered = message, True
+                self._language = str(message.get("language") or "") or system_language()
                 place, self._place = self._place, None
                 os.environ.pop(READY, None)  # Veil answered the launcher. Later starts are normal ones.
             self._draw()
@@ -127,7 +130,7 @@ class Companion:
         elif not answered:
             # It never worked. If the launcher is trying a new version, it has to know.
             if not self._tried:
-                self._tell(t("Veil could not start"), problem or t("Restart the computer and try again."))
+                self._tell(N("Veil could not start"), problem or N("Restart the computer and try again."))
             self._leave(1)
         else:
             self._draw()
@@ -139,7 +142,7 @@ class Companion:
         times = self._book.in_a_row()
         if times >= GIVE_UP_AFTER:
             self._draw()
-            self._tell(t("Veil has stopped"), t("It stopped several times in a row, also in safe mode. Restart the computer, then open Veil again. If that does not help, install the newest version. Your data stays as it is."))  # fmt: skip
+            self._tell(N("Veil has stopped"), N("It stopped several times in a row, also in safe mode. Restart the computer, then open Veil again. If that does not help, install the newest version. Your data stays as it is."))  # fmt: skip
             return True
         with self._lock:
             called = self._called
@@ -177,7 +180,12 @@ class Companion:
             if state is not None:
                 self._shown = state.get("icon") is not False
             shown = self._shown
-        self._tray.show(replace(view(state, __version__, busy=busy), shown=shown))
+        with speaking(self._language):
+            self._tray.show(replace(view(state, __version__, busy=busy), shown=shown))
+
+    def _tell(self, title: str, text: str) -> None:
+        with speaking(self._language):
+            self._show_message(t(title), t(text))
 
     def click(self, item: str) -> None:
         """Do what a line of the menu says. May be called from any thread."""

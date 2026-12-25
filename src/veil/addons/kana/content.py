@@ -187,22 +187,22 @@ AIDS = {HIRAGANA: _AIDS_H, KATAKANA: _AIDS_K}
 
 # Characters that people mix up, and what tells them apart.
 PAIRS: tuple[tuple[str, str], ...] = (
-    ("シ ツ", "The short lines of シ lie flat, and its long line goes up. In ツ they stand, and the long line comes down."),
-    ("ソ ン", "ソ comes down from the top. ン goes up from the bottom."),
-    ("ぬ め", "ぬ ends in a loop. め stays open."),
-    ("わ れ ね", "The end of わ turns in, that of れ turns out, and ね makes a loop."),
-    ("さ き ち", "き has two lines at the top and さ has one. ち looks to the other side."),
-    ("ろ る", "る ends in a loop. ろ stays open."),
-    ("ク ケ タ ヌ", "ク is open, タ has a line inside, ヌ is crossed, and the line of ケ sticks out to the right."),
-    ("は ほ", "ほ has one line more at the top, and nothing sticks out above it."),
-    ("い り", "The left line of い is the longer one. In り, it is the right one."),
-    ("ア マ", "The second line of ア bends to the left. That of マ is only a short stroke."),
-    ("ウ ワ フ", "ウ has a line on its top, ワ has a short left side, and フ has none."),
-    ("コ ユ ヨ", "コ has two sides, ユ has a longer floor, and ヨ has a line in the middle."),
-    ("ナ メ", "ナ has a level line. メ is crossed from the side."),
-    ("ラ テ", "The long line of ラ starts at the end of the line above, that of テ in its middle."),
-    ("す む", "The loop of す hangs in the middle. む has a tail and a dot at the side."),
-    ("ま ほ", "ま has no line at its left."),
+    ("シ ツ", N("The short lines of シ lie flat, and its long line goes up. In ツ they stand, and the long line comes down.")),
+    ("ソ ン", N("ソ comes down from the top. ン goes up from the bottom.")),
+    ("ぬ め", N("ぬ ends in a loop. め stays open.")),
+    ("わ れ ね", N("The end of わ turns in, that of れ turns out, and ね makes a loop.")),
+    ("さ き ち", N("き has two lines at the top and さ has one. ち looks to the other side.")),
+    ("ろ る", N("る ends in a loop. ろ stays open.")),
+    ("ク ケ タ ヌ", N("ク is open, タ has a line inside, ヌ is crossed, and the line of ケ sticks out to the right.")),
+    ("は ほ", N("ほ has one line more at the top, and nothing sticks out above it.")),
+    ("い り", N("The left line of い is the longer one. In り, it is the right one.")),
+    ("ア マ", N("The second line of ア bends to the left. That of マ is only a short stroke.")),
+    ("ウ ワ フ", N("ウ has a line on its top, ワ has a short left side, and フ has none.")),
+    ("コ ユ ヨ", N("コ has two sides, ユ has a longer floor, and ヨ has a line in the middle.")),
+    ("ナ メ", N("ナ has a level line. メ is crossed from the side.")),
+    ("ラ テ", N("The long line of ラ starts at the end of the line above, that of テ in its middle.")),
+    ("す む", N("The loop of す hangs in the middle. む has a tail and a dot at the side.")),
+    ("ま ほ", N("ま has no line at its left.")),
 )  # fmt: skip
 
 # Words of beginners. Every basic character is in at least one of them.

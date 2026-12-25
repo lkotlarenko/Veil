@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import IO
 
 from veil.core.errors import Problem
+from veil.core.i18n import N
 from veil.core.jobs import DISK_RESERVE
 from veil.security.paths import usable_name
 
@@ -32,7 +33,7 @@ def save_new(
     name: str,
     fill: Callable[[IO[bytes]], object],
     check: Callable[[bytes], bool] = lambda head: True,
-    refusal: str = "The site did not send a picture or video.",
+    refusal: str = N("The site did not send a picture or video."),
 ) -> bool:
     """Write a new file, or return False if there is one with this name already.
 

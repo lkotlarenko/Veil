@@ -40,7 +40,7 @@ _HEARD = ("parts", "look")
 _SOUND_HELP = {
     "mp3": N("Plays everywhere."),
     "m4a": N("For phones."),
-    "opus": "Small files.",
+    "opus": N("Small files."),
     "wav": N("Not compressed."),
 }
 

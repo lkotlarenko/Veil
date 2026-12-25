@@ -245,6 +245,7 @@ class FakeApp:
             public=lambda: {"enabled": self.on, "can_change": True}, switch=self._switch, usual_port=8765
         )
         self.options, self.has_icon = StartOptions(), False
+        self.own = SimpleNamespace(chosen_language=lambda: "")
         self.updates = SimpleNamespace(
             public=lambda: {"version": "0.16.0", "state": "current", "newest": "", "installed": True}
         )

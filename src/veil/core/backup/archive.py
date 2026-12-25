@@ -25,6 +25,7 @@ from typing import IO, Any, BinaryIO
 from veil import __version__
 from veil.core.backup.arriving import ENDING as ENDING
 from veil.core.errors import Problem
+from veil.core.i18n import N
 from veil.security.paths import new_file_flags
 from veil.security.sealed import SealedReader, SealedWriter, is_sealed
 
@@ -45,7 +46,7 @@ _VERSION = re.compile(r"\d{1,4}\.\d{1,4}\.\d{1,4}")
 
 class Damaged(Problem):
     def __init__(self) -> None:
-        super().__init__("This is not a backup of Veil, or it is damaged. Nothing was changed.")
+        super().__init__(N("This is not a backup of Veil, or it is damaged. Nothing was changed."))
 
 
 @dataclass(frozen=True)

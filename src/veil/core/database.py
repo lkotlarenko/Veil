@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from veil.core.errors import Problem
+from veil.core.i18n import N
 from veil.security.files import make_private, private_folder, replace
 
 MAX_BACKUPS = 5
@@ -24,7 +25,7 @@ BUSY_TIMEOUT = 5.0
 Migration = tuple[str, ...]
 
 
-NEWER = "Your data was saved by a newer version of Veil. Install the newest version again."
+NEWER = N("Your data was saved by a newer version of Veil. Install the newest version again.")
 
 
 class DatabaseError(RuntimeError):
@@ -91,7 +92,7 @@ class Database:
         except sqlite3.DatabaseError as exc:
             self._connection.close()
             raise DatabaseError(
-                f"Veil's database is damaged. Restore a copy from {self._backup_folder}."
+                N("Veil's database is damaged. Restore a copy from {folder}.", folder=self._backup_folder)
             ) from exc
 
     @property

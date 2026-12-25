@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from veil.core.errors import Problem
 from veil.core.folders import Folders
+from veil.core.i18n import N
 from veil.security.files import write_private
 
 if TYPE_CHECKING:
@@ -80,7 +81,7 @@ class OldInstallation:
             raw = read_sources_file(file) if file.is_file() else {}
         except (OSError, ValueError):
             # Do not start without the user's sources as if nothing had happened.
-            return ["Your old sources.json is damaged and could not be imported. It was not changed."]
+            return [N("Your old sources.json is damaged and could not be imported. It was not changed.")]
         local = raw.get("local")
         local = local if isinstance(local, dict) else {}
         notes = self._import_password(app, local)
@@ -89,7 +90,7 @@ class OldInstallation:
             notes += self._import_folder(app, local)
             app.database.write("INSERT INTO settings VALUES ('veil', ?, '\"done\"')", _MARK)
         self._remove_secrets()
-        return [*notes, "Your settings from the previous version were taken over."]
+        return [*notes, N("Your settings from the previous version were taken over.")]
 
     def _import_password(self, app: Application, local: dict[str, Any]) -> list[str]:
         password = local.get("local_password")
@@ -100,7 +101,7 @@ class OldInstallation:
         app.owner.set(password)
         notes = ["Your Local password is now the owner password of Veil."]
         if len(password) < 8:
-            notes.append("It is short. Please choose a longer one.")
+            notes.append(N("It is short. Please choose a longer one."))
         return notes
 
     def _first_line(self, name: str) -> str:
@@ -121,7 +122,7 @@ class OldInstallation:
             try:
                 settings.set("folders", [folder])
             except Problem:
-                return ["The folder with your files was not found. Choose it again under Settings."]
+                return [N("The folder with your files was not found. Choose it again under Settings.")]
         return []
 
     @staticmethod
@@ -133,7 +134,7 @@ class OldInstallation:
         booru = app.addons.addons.get("booru")
         if not isinstance(booru, BooruAddon):
             return []
-        notes = []
+        notes: list[str] = []
         for key, entry in raw.items():
             source_id = str(key).strip().lower()
             if source_id == "local":
@@ -145,7 +146,9 @@ class OldInstallation:
                 if user_id and api_key and not api_key.lower().startswith(_PLACEHOLDER):
                     booru.sources.set_credentials(source_id, user_id, api_key)
             except Problem as exc:
-                notes.append(f"The source {source_id[:40]} needs your attention: {exc}")
+                notes.append(
+                    N("The source {name} needs your attention: {problem}", name=source_id[:40], problem=exc)
+                )
         return notes
 
     def _remove_secrets(self) -> None:

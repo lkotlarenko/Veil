@@ -567,9 +567,7 @@ class Notifications:
             raise Problem("Switch notifications on first.")
         if not self._tests.spend():
             raise Problem("These were many tests. Wait a while before the next one.", status=429)
-        note = Note(
-            source.topics[0].id, t("This is a test"), t("Notifications of Veil look like this."), key="test"
-        )
+        note = Note(source.topics[0].id, t("This is a test"), t("Notifications look like this."), key="test")
         now = self._clock()
         kept = self._store.put(source.id, note, now, due=now)
         outside, host = self._outside(source, kept), bool(self.settings.get("host"))

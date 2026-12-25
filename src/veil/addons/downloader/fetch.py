@@ -25,7 +25,7 @@ LOAD_TIMEOUT = 6 * 3600.0
 MAX_BYTES = 8 * 1024**3
 MAX_LINE = 64 * 1024
 REASONS = {
-    "nothing": "Veil found no video on this page. Open the page of the video itself and copy its address.",
+    "nothing": N("Veil found no video on this page. Open the page of the video itself and copy its address."),
     "protected": N("This video is protected against copying. Veil does not get around such protection."),
     "country": N("This video is not offered in your country."),
     "live": N("This is a live broadcast. Try again when it is over."),

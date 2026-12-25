@@ -184,7 +184,7 @@ def test_a_pattern_that_never_ends_is_stopped(open_page: OpenPage) -> None:
     expect(page.get_by_text("This pattern takes too long", exact=False)).to_be_visible(timeout=8000)
     expect(page.get_by_role("button", name="Replace all")).to_be_disabled()
     page.get_by_role("textbox", name="Find", exact=True).fill("a!")
-    expect(page.get_by_text("Found 1 time.")).to_be_visible()
+    expect(page.get_by_text("Found once.")).to_be_visible()
 
 
 def test_a_text_can_never_become_a_part_of_the_page(open_page: OpenPage) -> None:
@@ -458,7 +458,7 @@ def test_nothing_but_a_gamepad(open_page: OpenPage) -> None:
     pad.press("A")
     pad.type("b")
     pad.press("START")
-    expect(page.get_by_text("Found 1 time.")).to_be_visible()
+    expect(page.get_by_text("Found once.")).to_be_visible()
     pad.press("X")
     expect(page.get_by_role("region", name="Text with its hidden characters")).to_be_focused()
     pad.press("X")

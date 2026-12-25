@@ -16,7 +16,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Any
 
 from veil.core.errors import Problem
-from veil.core.i18n import number_text, t
+from veil.core.i18n import N, number_text, t
 
 FREQUENCIES = ("daily", "weekly", "monthly", "yearly")
 MAX_INTERVAL = 1000
@@ -27,7 +27,7 @@ LAST_YEAR = 2200
 DAYS = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")
 _DAY = re.compile(r"([+-]?\d{1,2})?(MO|TU|WE|TH|FR|SA|SU)")
 _KNOWN = {"FREQ", "INTERVAL", "COUNT", "UNTIL", "BYDAY", "BYMONTHDAY", "BYMONTH", "BYSETPOS", "WKST"}
-_WRONG = "Veil could not read how this repeats."
+_WRONG = N("Veil could not read how this repeats.")
 
 
 class Unknown(ValueError):

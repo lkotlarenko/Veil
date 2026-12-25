@@ -192,7 +192,7 @@ export function createLinks(host, added) {
 
 /** @param {import('../../../web/static/shell/host.js').Host} host @param {string} value @param {(value: string) => Promise<unknown>} save */
 export function askSum(host, value, save) {
-  return host.askText({ title: t('Checksum'), label: 'SHA-256 or MD5', value, confirm: t('Use it'), maxLength: 200, help: t('A long row of digits and letters from a to f. Copy it from the website that offers the file.') }, async text => {
+  return host.askText({ title: t('Checksum'), label: t('SHA-256 or MD5'), value, confirm: t('Use it'), maxLength: 200, help: t('A long row of digits and letters from a to f. Copy it from the website that offers the file.') }, async text => {
     const sum = text.trim().toLowerCase();
     if (!/^([0-9a-f]{64}|[0-9a-f]{32})$/.test(sum)) throw new Error(t('This is not a SHA-256 or MD5 checksum. They have 64 or 32 characters: digits, and letters from a to f.'));
     await save(sum);

@@ -49,7 +49,7 @@ _BY_CODE = {
     "NoSuchBucket": N(
         "There is no bucket with this name. Check its name, or create it at the service first."
     ),
-    "AuthorizationHeaderMalformed": "The region does not fit this bucket. Check the region.",
+    "AuthorizationHeaderMalformed": N("The region does not fit this bucket. Check the region."),
     "PermanentRedirect": N("The bucket is somewhere else. Check the address and the region."),
     "RequestTimeTooSkewed": N("The clock of this computer is wrong. Correct it and try again."),
     "QuotaExceeded": N("There is no room left at the service."),

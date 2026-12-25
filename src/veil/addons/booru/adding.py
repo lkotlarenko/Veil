@@ -13,7 +13,7 @@ from typing import Any
 
 from veil.addons.booru.sources import SourceStore
 from veil.core.errors import Problem
-from veil.core.i18n import in_this_language, t
+from veil.core.i18n import N, in_this_language, t
 from veil.core.jobs import Job, JobHandler, Stopped
 
 log = logging.getLogger("veil")
@@ -63,7 +63,7 @@ def add_handler(store: SourceStore, discover: Discover) -> JobHandler:
                 update(index, status="validating", message=message)
 
             try:
-                progress("Checking the site…")
+                progress(N("Checking the site…"))
                 source = store.add_found(discover(urls[index], progress))
             except Stopped:
                 raise

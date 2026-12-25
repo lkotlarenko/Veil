@@ -45,7 +45,7 @@ export async function placesFor(files, { self, inside }) {
     toast(files.length === 1 ? t`Saved in ${name}.` : t`${files.length} files saved in ${name}.`);
   }) }));
   if (files.every(({ kind }) => ['image', 'video', 'audio'].includes(kind))) {
-    places.unshift({ icon: 'folder-down', action: 'Save to a folder', description: t('Keep it in one of the folders of your Gallery.'), run: calm(async () => {
+    places.unshift({ icon: 'folder-down', action: t('Save to a folder'), description: t('Keep it in one of the folders of your Gallery.'), run: calm(async () => {
       const place = await chooseSharedFolder({ inside });
       if (!place) return;
       const { names, folder } = await api('/api/files/save', { refs: files.map(({ ref }) => ref), folder: place.folder.id });

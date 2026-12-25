@@ -24,8 +24,9 @@ from typing import Any
 
 from veil.core import snapshot
 from veil.core.folders import Folders
-from veil.core.i18n import t
+from veil.core.i18n import N, speaking, t
 from veil.core.process import OwnProgram, ProcessError, become, end_process
+from veil.core.system_language import system_language
 from veil.core.versions import BUNDLED, HOME, LAUNCHER, PROGRAM, PROTOCOL, READY, State, Versions
 from veil.desktop import dialogs, uninstall
 from veil.desktop.instance import Instance
@@ -251,8 +252,9 @@ def main() -> None:
         code = launcher.run([option for option in options if option != INSTALLED] or ["--open"])
     except (OSError, ProcessError) as exc:
         log.exception("Veil could not start.")
-        text = str(exc) if isinstance(exc, ProcessError) else t("Restart the computer and try again.")
-        dialogs.tell("Veil could not start", text)
+        text = str(exc) if isinstance(exc, ProcessError) else N("Restart the computer and try again.")
+        with speaking(system_language()):
+            dialogs.tell(t("Veil could not start"), t(text))
         raise SystemExit(1) from exc
     raise SystemExit(code)
 

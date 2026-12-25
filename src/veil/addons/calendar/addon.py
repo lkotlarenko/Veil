@@ -22,7 +22,7 @@ from veil.core.contract import AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
-from veil.core.i18n import many, number_text, t
+from veil.core.i18n import day_text, many, number_text, t
 from veil.core.jobs import UNFINISHED, Job, JobHandler
 from veil.core.notifications.notes import Note, Reminder
 
@@ -408,7 +408,7 @@ def _how_soon(begins: datetime, now: datetime, all_day: bool) -> str:
 
 
 def _spoken(at: datetime) -> str:
-    return f"{at:%B} {at.day}, {at.year}"
+    return day_text(at, year=True)
 
 
 def _id(value: object) -> int:

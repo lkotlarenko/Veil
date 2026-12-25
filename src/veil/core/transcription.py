@@ -70,7 +70,7 @@ NAMES = {
     "bo": N("Tibetan"), "tr": N("Turkish"), "tk": N("Turkmen"), "uk": N("Ukrainian"), "ur": N("Urdu"), "uz": N("Uzbek"),
     "vi": N("Vietnamese"), "cy": N("Welsh"), "yi": N("Yiddish"), "yo": N("Yoruba"),
 }  # fmt: skip
-_NOT_UNDERSTOOD = "The speech could not be written down. Try again, or choose another model."
+_NOT_UNDERSTOOD = N("The speech could not be written down. Try again, or choose another model.")
 
 
 @dataclass(frozen=True)

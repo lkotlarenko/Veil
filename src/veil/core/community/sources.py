@@ -14,7 +14,7 @@ from urllib.parse import urljoin, urlsplit
 from veil.core.community.tables import MAX_PACKAGE
 from veil.core.errors import Problem
 from veil.core.fetch import fetch_small
-from veil.core.i18n import t
+from veil.core.i18n import N, t
 from veil.core.manifest import FILE, Manifest, ManifestError, check_manifest, parse_json
 from veil.security.outbound import OutboundClient, OutboundError, page_address
 
@@ -24,7 +24,7 @@ MAX_INDEX = 1024**2
 MAX_OFFERS = 200
 MAX_ADDRESS = 500
 MAX_ID = 28  # Veil puts two characters before it.
-NOTHING_THERE = "There are no addons for Veil at this address. Check it, or ask the author."
+NOTHING_THERE = N("There are no addons for Veil at this address. Check it, or ask the author.")
 WRONG_ADDRESS = "Enter the address of a repository. It begins with https://"
 _GITHUB = re.compile(r"/([A-Za-z0-9-]{1,39})/([A-Za-z0-9._-]{1,100}?)(?:\.git)?(?:/tree/([A-Za-z0-9._-]{1,100})((?:/[A-Za-z0-9._-]{1,100}){0,8}))?/?")  # fmt: skip
 _SHA256 = re.compile(r"[0-9a-f]{64}")

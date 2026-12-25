@@ -89,6 +89,8 @@ def _keep_language(exchange: Exchange) -> None:
 def post_language(exchange: Exchange) -> dict[str, Any]:
     """Choose a language for all devices of this person, or ``auto`` for that of each browser."""
     exchange.app.person.set("language", exchange.text("language", 20))
+    if exchange.app.is_owner:
+        exchange.host.changed()  # The menu of the icon speaks like the owner.
     return {"language": exchange.app.person.get("language")}
 
 

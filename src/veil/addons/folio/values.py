@@ -56,7 +56,7 @@ def checked(item: Mapping[str, Any], value: Any) -> list[Any] | None:
     """Return a value as extensions read it. Nothing means the standard one."""
     kind = item["type"]
     known = [option["id"] for option in item.get("options") or ()]
-    wrong = Problem(t("{title}: choose one of the options.", title=item["title"] or "This setting"))
+    wrong = Problem(t("{title}: choose one of the options.", title=item["title"] or t("This setting")))
     if value is None:
         return None
     if kind == "switch":

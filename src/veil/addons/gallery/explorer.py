@@ -21,7 +21,7 @@ from veil.security.paths import MAX_FOLDER_NAME, exact_folder, make_folder, port
 TOP = 0  # Above all chosen folders.
 MAX_PAGE = 200
 _ICONS = {"video": "film", "audio": "file-music"}
-REFUSED = "Veil cannot change anything in this folder."
+REFUSED = N("Veil cannot change anything in this folder.")
 BAD_NAME = N(
     'This name cannot be used. Use up to {most} letters, no dot at the beginning or end, and none of these signs: / \\ : * ? " < > |',
     most=MAX_FOLDER_NAME,

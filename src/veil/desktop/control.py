@@ -82,7 +82,7 @@ class Control:
                 "address": app.local_url, "network": network["enabled"], "can_change_network": network["can_change"],
                 "startup": app.background.state(), "version": update["version"], "update": update["state"],
                 "newest": update["newest"], "installed": update["installed"], "other_port": port if port != usual else 0,
-                "icon": app.options.icon,
+                "icon": app.options.icon, "language": app.own.chosen_language(),
             })  # fmt: skip
 
         def do(message: dict[str, Any]) -> None:

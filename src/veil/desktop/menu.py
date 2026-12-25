@@ -50,7 +50,7 @@ def view(state: dict[str, Any] | None, version: str, *, busy: bool = False) -> V
     """Describe the icon and its menu. ``state`` is the last message of Veil, None if it does not run."""
     leave = Item("quit", t("Quit Veil"))
     if state is None:
-        status = "Veil is starting…" if busy else "Veil is stopped"
+        status = t("Veil is starting…") if busy else t("Veil is stopped")
         start = Item("start", t("Start Veil"), enabled=not busy)
         return View(
             status, (Item(label=f"{status} · {version}", enabled=False), SEPARATOR, start, SEPARATOR, leave)

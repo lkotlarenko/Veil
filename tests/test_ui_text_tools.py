@@ -143,7 +143,7 @@ def test_a_pattern_that_never_ends_is_stopped(page: Any) -> None:
     expect(page.locator(".problem[role='status']")).to_contain_text("too long", timeout=6000)
     # The page works all the time, and the next pattern too.
     page.get_by_role("textbox", name="Pattern", exact=True).fill("a+")
-    expect(page.get_by_text("Found 1 time.")).to_be_visible()
+    expect(page.get_by_text("Found once.")).to_be_visible()
 
 
 def test_data_is_converted_and_shown_as_a_table(page: Any) -> None:
