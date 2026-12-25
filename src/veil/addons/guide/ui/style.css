@@ -1,0 +1,26 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+@layer addon {
+  .gd { max-width: 64rem; }
+  .gd-top { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; }
+  .gd-top > .button { flex: none; }
+  .gd-sign { display: grid; place-items: center; flex: none; width: var(--tap); height: var(--tap); border-radius: var(--radius-1); background: var(--accent-soft); color: var(--accent); }
+  .gd-sign.small { width: var(--space-6); height: var(--space-6); }
+  .gd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+  .gd-head { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+  .gd-tool { display: flex; flex-direction: column; }
+  .gd-way { margin-top: auto; }
+  .gd-tool.off .gd-sign { background: var(--surface-sunken); color: var(--text-soft); }
+  .gd-tips { display: grid; gap: var(--space-2); margin: 0; padding: var(--space-2) 0 0; list-style: none; }
+  .gd-tips > li { display: flex; align-items: flex-start; gap: var(--space-2); }
+  .gd-tips .icon { flex: none; width: 1.25em; height: 1.25em; margin-top: 0.125em; color: var(--accent); }
+  .gd-page { display: flex; align-items: center; gap: var(--space-3); height: 100%; color: var(--text); text-decoration: none; }
+  .gd-page > .grow { display: grid; gap: var(--space-1); }
+  .gd-page > .icon { flex: none; color: var(--text-soft); }
+  .gd-page:hover strong { text-decoration: underline; }
+  .gd-list, .gd-parts { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+  .gd-step { display: flex; align-items: flex-start; gap: var(--space-4); }
+  .gd-step.done > .gd-sign { background: var(--surface-sunken); color: var(--good); }
+  .gd-parts > li { display: flex; align-items: flex-start; gap: var(--space-3); }
+  @media (max-width: 30rem) { .gd-step { flex-direction: column; } }
+}

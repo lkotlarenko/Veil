@@ -50,5 +50,9 @@
       "words": "images convert jpg png",
       "icon": "images"
     }
+  ],
+  "tips": [
+    "Photos and PDFs can become one file. Drag them into the right order.",
+    "Make clean copies leaves out names, dates and other hidden details."
   ]
 }

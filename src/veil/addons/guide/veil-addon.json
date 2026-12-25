@@ -1,0 +1,56 @@
+{
+  "sdk_version": 1,
+  "id": "guide",
+  "name": "Guide",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "See what every tool can do, set up your devices step by step, and find tips.",
+  "category": "more",
+  "icon": "life-buoy",
+  "entry_frontend": "ui/index.js",
+  "shortcuts": [
+    {
+      "title": "First steps with Veil",
+      "path": "start",
+      "text": "The most useful things to set up, one after the other.",
+      "words": "begin setup tour help introduction tutorial welcome",
+      "icon": "rocket"
+    },
+    {
+      "title": "Connect a phone, step by step",
+      "path": "phone",
+      "text": "Use Veil on a phone, a tablet or a TV in your home.",
+      "words": "pair pairing qr code lan wifi network tablet help",
+      "icon": "smartphone"
+    },
+    {
+      "title": "Tools that work together",
+      "path": "together",
+      "text": "From a paper to a card, from a voice memo to a clean text.",
+      "words": "workflow ideas examples combine help",
+      "icon": "workflow"
+    },
+    {
+      "title": "What the gamepad does",
+      "path": "gamepad",
+      "text": "Every button as you have set it, and the pointer.",
+      "words": "controller buttons cheat sheet cursor joystick help",
+      "icon": "gamepad-2"
+    },
+    {
+      "title": "Shortcuts of the keyboard",
+      "path": "keyboard",
+      "text": "Keys that work on every page.",
+      "words": "keys hotkeys cheat sheet help",
+      "icon": "keyboard"
+    },
+    {
+      "title": "Privacy and security at a glance",
+      "path": "privacy",
+      "text": "Where your data is, and who can see it.",
+      "words": "safe data encryption internet help",
+      "icon": "shield-check"
+    }
+  ]
+}

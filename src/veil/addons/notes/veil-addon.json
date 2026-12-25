@@ -69,5 +69,10 @@
       "words": "write add create memo todo checklist",
       "icon": "plus"
     }
+  ],
+  "tips": [
+    "Paste a picture with Ctrl+V, or record a voice memo with the button for sound.",
+    "Write a day such as 2026-03-31 behind a line. Calendar can show it.",
+    "Pin a shared text, and it stays on top on all your devices."
   ]
 }

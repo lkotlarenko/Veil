@@ -85,7 +85,7 @@ def demo_addons() -> dict[str, Any]:
     """Describe the addons like the program does. Those that need it are off."""
     described = [
         {"id": addon.id, "name": addon.name, "description": addon.description, "icon": addon.icon, "category": addon.category,
-         "enabled": addon.id in LIVE, "by_others": False}
+         "enabled": addon.id in LIVE, "by_others": False, "tips": list(addon.tips)}
         for addon in ADDONS
     ]  # fmt: skip
     live: list[dict[str, Any]] = [

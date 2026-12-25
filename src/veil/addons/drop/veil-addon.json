@@ -87,5 +87,10 @@
       "id": "meter",
       "name": "Files in Drop"
     }
+  ],
+  "tips": [
+    "Open Drop on both devices. A file that you add on one appears on the other at once.",
+    "In the settings of Drop, you choose whether files disappear after a day or a week.",
+    "Drop can keep its files in your own cloud or on a network drive."
   ]
 }

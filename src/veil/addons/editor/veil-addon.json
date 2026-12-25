@@ -25,5 +25,10 @@
       "video",
       "audio"
     ]
-  }
+  },
+  "tips": [
+    "Hide a place covers passwords and numbers in a picture before you share it.",
+    "Under Speech, a video gets subtitles. You can correct each line.",
+    "Under Export, you see and remove hidden details, such as the place of a photo."
+  ]
 }

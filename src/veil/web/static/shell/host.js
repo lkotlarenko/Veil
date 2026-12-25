@@ -4,6 +4,7 @@
 // people get the host in ``guest/host.js``.
 
 import { movingPreview } from '../components/animated-player.js';
+import { keySheets, padSheet } from '../components/controls.js';
 import { fileField, pickOne } from '../components/file-picker.js';
 import { fileTool } from '../components/file-tool.js';
 import { folderField } from '../components/folder-field.js';
@@ -51,7 +52,7 @@ import { createLive } from '../kit/live.js';
 /**
  * @param {AddonInfo} addon
  * @param {HTMLElement} root where the page draws itself
- * @param {{ addons: () => AddonInfo[], open: (id: string, files: import('../components/send-to.js').InputFile[]) => void, openLink: (id: string, url: string) => void }} shell
+ * @param {{ addons: () => AddonInfo[], list: () => import('./settings-addons.js').AddonList, open: (id: string, files: import('../components/send-to.js').InputFile[]) => void, openLink: (id: string, url: string) => void }} shell
  */
 export function createHost(addon, root, shell) {
   const base = `/api/addons/${addon.id}/`;
@@ -136,6 +137,15 @@ export function createHost(addon, root, shell) {
       const chosen = await chooseReceiver(receivers(shell.addons(), files, addon.id), files, [...extras, ...(save ? await placesFor(files, { self: addon.id, inside: addon.name }) : [])]);
       if (chosen) shell.open(chosen.id, files);
     },
+    /** Every tool in its group, also those that are off. ``demo`` leads to the downloads, and is only there on the website. */
+    tools: () => {
+      const { all, categories, demo } = shell.list();
+      return { demo: demo?.href || '', groups: Object.entries(categories).map(([id, name]) => ({ name, tools: all.filter(item => item.category === id && item.id !== addon.id).map(item => ({ ...item, open: !!shell.addons().find(({ id: own }) => own === item.id)?.has_page })) })).filter(group => group.tools.length) };
+    },
+    /** What the buttons of the gamepad do now. It follows every change until the page ends. */
+    padSheet: () => { const sheet = padSheet(); stops.push(sheet.end); return sheet.element; },
+    /** What the keys do on every page. */
+    keySheets,
     /** The addons that can do something with the address of a web page now. */
     linkTools: () => shell.addons().flatMap(({ id, icon, links }) => (links && id !== addon.id ? [{ id, icon, action: links.action }] : [])),
     /** Hand an address to another addon. @param {string} id @param {string} url */

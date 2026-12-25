@@ -34,5 +34,9 @@
       "help": "Only for videos that you may copy, such as your own or freely licensed ones.",
       "default": false
     }
+  ],
+  "tips": [
+    "It is off at first. Switch it on inside of the tool.",
+    "Choose sound to keep only the music or the talk of a video."
   ]
 }

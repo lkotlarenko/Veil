@@ -25,6 +25,7 @@ from veil.addons.editor.addon import EditorAddon
 from veil.addons.fetch.addon import FetchAddon
 from veil.addons.folio.addon import FolioAddon
 from veil.addons.gallery.addon import GalleryAddon
+from veil.addons.guide.addon import GuideAddon
 from veil.addons.kana.addon import KanaAddon
 from veil.addons.math.addon import MathAddon
 from veil.addons.meds.addon import MedsAddon
@@ -100,6 +101,7 @@ ADDONS: tuple[type[Addon], ...] = (
     EditorAddon,
     PdfAddon,
     DownloaderAddon,
+    GuideAddon,
 )
 SETTINGS = (
     Setting("network", "switch", "Network access", default=False),

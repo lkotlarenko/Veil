@@ -41,5 +41,10 @@
       "words": "medicine history statistics adherence missed streak export",
       "icon": "chart-column"
     }
+  ],
+  "tips": [
+    "Meds can remind you at the time of each dose. Switch that on in the settings, under Notifications.",
+    "Write down how many you have, and Meds tells you when it is time to refill.",
+    "The summary for your doctor can be printed or saved as a file."
   ]
 }

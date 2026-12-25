@@ -138,5 +138,10 @@
       "words": "uuid guid v4 v7 unique id random generator",
       "icon": "fingerprint-pattern"
     }
+  ],
+  "tips": [
+    "Pin the tools that you use, and they stay above the text.",
+    "A recipe does several steps with one press. Try one of the ready ones first.",
+    "Passwords are made on your device and shown only there."
   ]
 }

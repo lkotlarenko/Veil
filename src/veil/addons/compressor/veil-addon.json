@@ -24,5 +24,9 @@
       "video",
       "audio"
     ]
-  }
+  },
+  "tips": [
+    "Type a size such as 10 MB, and Veil works out the rest.",
+    "Your own files never change. Every result is a new file."
+  ]
 }

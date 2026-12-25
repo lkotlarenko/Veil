@@ -487,6 +487,7 @@ class Addon:
     settings_schema: ClassVar[tuple[Setting, ...]] = ()
     widgets: ClassVar[tuple[Widget, ...]] = ()
     shortcuts: ClassVar[tuple[Shortcut, ...]] = ()  # What the search always finds.
+    tips: ClassVar[tuple[str, ...]] = ()
     capabilities: ClassVar[Capabilities] = Capabilities()
     migrations: ClassVar[tuple[Migration, ...]] = ()
     own_files: ClassVar[tuple[OwnFiles, ...]] = ()
@@ -521,7 +522,7 @@ class Addon:
         )
         cls.offers_files, cls.offered_kinds = bool(manifest.offered_kinds), manifest.offered_kinds or KINDS
         cls.keeps_files, cls.keeps_cards = manifest.keeps_files, manifest.keeps_cards
-        cls.widgets, cls.shortcuts = manifest.widgets, manifest.shortcuts
+        cls.widgets, cls.shortcuts, cls.tips = manifest.widgets, manifest.shortcuts, manifest.tips
 
     def __init__(self, context: AddonContext) -> None:
         self.context = context

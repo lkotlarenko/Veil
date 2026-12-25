@@ -54,5 +54,10 @@
       "words": "collections",
       "icon": "images"
     }
+  ],
+  "tips": [
+    "Choose Select to give many files a tag, stars or an album at once. The files themselves do not change.",
+    "What you delete waits under Sort and filter, Recently deleted, for 30 days.",
+    "Point at a moving picture, or walk to it, and it moves before you open it."
   ]
 }

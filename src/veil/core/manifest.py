@@ -23,13 +23,14 @@ from veil.core.media_types import FILE_KINDS, kind_of
 from veil.core.settings import Setting
 
 SDK_VERSION = 1
-SDK = "1.4"  # What addons read as ``host.sdk``. The second number grows with each addition.
+SDK = "1.5"  # What addons read as ``host.sdk``. The second number grows with each addition.
 FILE = "veil-addon.json"
 MAX_MANIFEST = 64 * 1024
 MAX_SETTINGS = 30
 MAX_HOSTS = 20
 MAX_WIDGETS = 5
 MAX_SHORTCUTS = 40
+MAX_TIPS = 6
 MAX_MIGRATIONS = 200
 MAX_LONG = 300
 EVERYWHERE = "*"
@@ -55,7 +56,7 @@ _PART = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,99}")
 _FIELDS = {
     "sdk_version", "id", "name", "version", "author", "license", "homepage", "description", "category", "icon",
     "entry_frontend", "entry_backend", "permissions", "accepts", "settings_schema", "widgets",
-    "migrations", "gamepad_actions", "short_name", "shortcuts",
+    "migrations", "gamepad_actions", "short_name", "shortcuts", "tips",
 }  # fmt: skip
 # The rights of addons by other people. The second line came with version 1.3 of the kit.
 _PERMISSIONS = {"network", "storage", "input_files", "study_cards"} | {
@@ -174,6 +175,7 @@ class Manifest:
     settings: tuple[Setting, ...] = ()
     widgets: tuple[Widget, ...] = ()
     shortcuts: tuple[Shortcut, ...] = ()
+    tips: tuple[str, ...] = ()  # What people may not find by themselves, for a page that explains the tools.
     migrations: tuple[str, ...] = ()  # Files with SQL, one for each step of its own database.
     pad_actions: tuple[PadAction, ...] = ()
     offered_kinds: tuple[str, ...] = ()
@@ -357,6 +359,12 @@ def _shortcuts(data: object) -> tuple[Shortcut, ...]:
     return tuple(found)
 
 
+def _tips(data: object) -> tuple[str, ...]:
+    if not isinstance(data, list) or len(data) > MAX_TIPS:
+        _wrong("tips", f"use a list with up to {MAX_TIPS} short texts.")
+    return tuple(_text({"tips": tip}, "tips", 200) for tip in data)
+
+
 def _capabilities(data: object, own: bool) -> Capabilities:
     item = _only(data, (_PERMISSIONS - _GUEST_PERMISSIONS) | _OWN_PERMISSIONS if own else _PERMISSIONS, "permissions")  # fmt: skip
     hosts = item.get("network", [])
@@ -448,7 +456,7 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
         license=_text(item, "license", 60), description=_text(item, "description", 200), icon=icon,
         homepage=homepage, category=category, short_name=_text(item, "short_name", 14, needed=False), entry_frontend=frontend, entry_backend=backend,
         capabilities=capabilities, accepts=accepts, accepts_links=links, settings=settings,
-        widgets=_widgets(item.get("widgets", [])), shortcuts=_shortcuts(item.get("shortcuts", [])),
+        widgets=_widgets(item.get("widgets", [])), shortcuts=_shortcuts(item.get("shortcuts", [])), tips=_tips(item.get("tips", [])),
         migrations=_migrations(item.get("migrations", []), capabilities.database),
         pad_actions=_pad_actions(item.get("gamepad_actions", [])),
         offered_kinds=_names(provides["files"], "files", FILE_KINDS) if "files" in provides else (),

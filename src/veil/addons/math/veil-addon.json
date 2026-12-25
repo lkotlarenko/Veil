@@ -129,5 +129,10 @@
       "words": "days between time hours age calendar",
       "icon": "rotate-ccw-clock"
     }
+  ],
+  "tips": [
+    "Fields for numbers also take small calculations, such as 3/4 or 12*5.",
+    "Step by step shows how a result comes about.",
+    "Under Customize tools, you pin what you need and hide the rest."
   ]
 }

@@ -2,10 +2,10 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Which button of a gamepad does what, how the sticks feel, and a picture that shows what arrives.
 
+import { keySheets, padFamilyNow, padKey } from '../components/controls.js';
 import { sliderField } from '../components/slider-field.js';
 import { waitForButton, watchPads } from '../input/gamepad.js';
-import { assign, buttonName, conflictOf, isFree, JOBS, padFamily, padSettings, PLACES, USUAL } from '../input/pad.js';
-import { glyph } from '../input/prompts.js';
+import { assign, buttonName, conflictOf, isFree, JOBS, padSettings, USUAL } from '../input/pad.js';
 import { openDialog, toast } from '../kit/dialog.js';
 import { button, fill, h } from '../kit/dom.js';
 import { choiceField, switchField } from '../kit/form.js';
@@ -20,14 +20,6 @@ const PATIENCE = 6000;
 const settings = () => padSettings(prefs.pad);
 /** @param {Partial<PadSettings>} changes */
 const save = changes => setPrefs({ pad: { ...settings(), ...changes } });
-
-/** The letters of the gamepad that is connected, or of the chosen kind. */
-function family() {
-  const { glyphs } = settings();
-  if (glyphs !== 'auto') return glyphs;
-  const pad = 'getGamepads' in navigator ? [...navigator.getGamepads()].find(item => item?.connected) : null;
-  return pad ? padFamily(pad.id) : 'generic';
-}
 
 /** Ask for a button and give it to a job. @param {Job} job @param {() => void} done */
 function change(job, done) {
@@ -44,7 +36,7 @@ function change(job, done) {
       if (!isFree(index)) { dialog.close(); return false; }
       const other = conflictOf(settings().buttons, job, index);
       if (!other) { use(index); return false; }
-      const name = buttonName(index, family());
+      const name = buttonName(index, padFamilyNow());
       fill(place, h('p', {}, `“${name}” already does “${JOBS[other]}”.`), h('p', {}, `If you use it here, “${JOBS[other]}” gets the button that this had before.`));
       const swap = button({ label: 'Swap them', kind: 'primary', onClick: () => use(index) });
       fill(actions, button({ label: 'Press another one', onClick: () => { listen(); /** @type {HTMLElement | null} */ (actions.querySelector('button'))?.focus(); } }), swap);
@@ -61,11 +53,11 @@ function buttonsSection() {
   const list = h('ul', { class: 'list pad-jobs' });
   const draw = () => {
     const { buttons } = settings();
-    const kind = family();
+    const kind = padFamilyNow();
     fill(list, /** @type {Job[]} */ (Object.keys(JOBS)).map(job => h('li', {},
       h('span', { class: 'grow' }, JOBS[job]),
-      h('span', { class: 'pad-key', role: 'img', 'aria-label': buttonName(buttons[job], kind) }, glyph(PLACES[buttons[job]] || `${buttons[job] + 1}`, kind)),
-      button({ label: 'Change', about: JOBS[job], onClick: () => change(job, () => { draw(); toast(`“${JOBS[job]}” is now on “${buttonName(settings().buttons[job], family())}”.`); /** @type {HTMLElement | null} */ (list.querySelector(`[data-job="${job}"] button`))?.focus(); }) }))));
+      padKey(buttons[job], kind),
+      button({ label: 'Change', about: JOBS[job], onClick: () => change(job, () => { draw(); toast(`“${JOBS[job]}” is now on “${buttonName(settings().buttons[job], padFamilyNow())}”.`); /** @type {HTMLElement | null} */ (list.querySelector(`[data-job="${job}"] button`))?.focus(); }) }))));
     [...list.children].forEach((row, index) => { /** @type {HTMLElement} */ (row).dataset.job = Object.keys(JOBS)[index]; });
   };
   draw();
@@ -95,11 +87,9 @@ function feelSection(again) {
 }
 
 function keyboardSection() {
-  const keys = [['Arrow keys', 'Move'], ['Enter', 'Open or press'], ['Escape', 'Back'], ['/', 'Search'], ['[ and ]', 'Previous or next page'], ['+ and −', 'Scroll or zoom'],
-    ['S, I, B, C, F, M', 'In the viewer: save, details, blur, subtitles, full screen, sound'], ['Space', 'In the viewer: play or pause']];
   return section('Keyboard', 'keyboard',
     choiceField({ label: 'On-screen keyboard', options: [['auto', 'With a gamepad'], ['always', 'Always'], ['never', 'Never']], value: prefs.keyboard, onChange: keyboard => setPrefs({ keyboard }) }),
-    h('details', {}, h('summary', {}, 'Keyboard shortcuts'), h('ul', { class: 'list' }, keys.map(([key, text]) => h('li', {}, h('strong', { class: 'grow' }, key), h('span', { class: 'grow' }, text))))));
+    h('details', {}, h('summary', {}, 'Keyboard shortcuts'), keySheets().flatMap(([title, list]) => [h('h3', {}, title), list])));
 }
 
 function testSection() {
@@ -140,8 +130,8 @@ function testSection() {
   caption();
   return {
     /** @param {() => void} run */
-    onOther: run => { redraw = () => { picture.name(family()); run(); }; redraw(); },
-    letters: () => picture.name(family()),
+    onOther: run => { redraw = () => { picture.name(padFamilyNow()); run(); }; redraw(); },
+    letters: () => picture.name(padFamilyNow()),
     element: section('Your gamepad', 'gamepad-2', picture.element, say, values, h('div', { class: 'row' }, start)),
     stop: () => { end(); stop(); },
   };

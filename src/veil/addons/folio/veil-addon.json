@@ -101,5 +101,10 @@
       "words": "repository sources",
       "icon": "blocks"
     }
+  ],
+  "tips": [
+    "Under Display, you choose the direction and the size. Veil remembers that for each work.",
+    "Tap the middle of a page for chapters, bookmarks and the display.",
+    "You can go on reading on another device, at the same page."
   ]
 }

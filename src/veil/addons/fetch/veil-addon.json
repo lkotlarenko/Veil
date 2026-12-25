@@ -80,5 +80,10 @@
       "default": 0,
       "help": "0 means as fast as possible. 1,000 KB are 1 MB."
     }
+  ],
+  "tips": [
+    "Paste any text. Veil finds the links in it.",
+    "You can close the page. Downloads go on, also after a restart of Veil.",
+    "Paste the checksum of a website behind the link, and Veil tells you whether the file is exactly the right one."
   ]
 }

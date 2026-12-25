@@ -29,5 +29,9 @@
       "help": "Sites rate their posts themselves. Posts without a rating only appear under “Everything”.",
       "default": "Everything"
     }
+  ],
+  "tips": [
+    "Paste several addresses at once. Veil checks each site before it saves it.",
+    "If a site needs a user ID and a key, enter them under Sources. They are stored encrypted."
   ]
 }

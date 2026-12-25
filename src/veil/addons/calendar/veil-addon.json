@@ -57,5 +57,10 @@
       "words": "caldav ical ics subscribe subscription sync nextcloud import export webcal",
       "icon": "refresh-cw"
     }
+  ],
+  "tips": [
+    "Under Calendars, switch on the dates of your other tools, such as doses, cards and notes.",
+    "Calendars that you already have at a service stay the same on all your devices.",
+    "Open an .ics file from an e-mail to add its events."
   ]
 }

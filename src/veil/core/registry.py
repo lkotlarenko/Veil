@@ -186,7 +186,7 @@ class AddonRegistry:
         """Describe all addons for the settings, also those that are off."""
         return [
             {"id": addon.id, "name": addon.name, "description": addon.description, "icon": addon.icon,
-             "category": addon.category, "enabled": addon.id in self.addons, "by_others": addon.frame is not None}
+             "category": addon.category, "enabled": addon.id in self.addons, "by_others": addon.frame is not None, "tips": list(addon.tips)}
             for addon in self._known.values()
         ]  # fmt: skip
 

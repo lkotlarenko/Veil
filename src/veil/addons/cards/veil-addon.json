@@ -81,5 +81,10 @@
       "words": "chart progress streak",
       "icon": "chart-column"
     }
+  ],
+  "tips": [
+    "Be honest about how well you knew a card. Veil plans the next time from that.",
+    "Decks from Anki can be imported.",
+    "Scan and Kana can make cards for you."
   ]
 }
