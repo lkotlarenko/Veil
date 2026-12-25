@@ -3,6 +3,7 @@
 // The notes of the demo, like addons/notes/store.py and clips.py. They stay in this browser.
 
 import { VeilError } from '../kit/api.js';
+import { isDay } from '../kit/days.js';
 import { plainText } from '../kit/markdown.js';
 import { keep } from './store.js';
 
@@ -135,4 +136,17 @@ export function notes(path, query, data) {
   const answer = action(state, query, data);
   kept.write(state);
   return answer;
+}
+
+const DAY = /(?<![\w./-])@?(\d{4}-\d\d-\d\d)(?:(?: |, |T)([01]?\d|2[0-3]):([0-5]\d))?(?![\w/-])/g;
+/** The days in notes, which Calendar shows, like addons/notes/dates.py. @param {string} feed @param {string} first @param {string} last */
+export function notesDates(feed, first, last) {
+  return kept.read().notes.flatMap(note => [note.title, ...note.body.split('\n')].flatMap((text, at) => {
+    const task = at ? /^[ \t]*[-*+][ \t]+\[([ xX])\][ \t]/.exec(text) : null;
+    if (!!task !== (feed === 'tasks')) return [];
+    const rest = plainText(task ? text.slice(task[0].length) : text).replace(DAY, '').replace(/\(\s*\)|\s+(?=[,.;:!?)])|[\s,;:–-]+$|^[\s,;:–-]+/g, '').trim();
+    const title = note.title || 'Note';
+    return [...text.matchAll(DAY)].filter(([, day]) => isDay(day) && day >= first && day <= last).map(([, day, hour, minute]) => ({ title: rest || title, day, time: hour ? `${hour.padStart(2, '0')}:${minute}` : '', until: '',
+      text: rest && rest !== title ? title : '', path: `note/${note.id}`, icon: task ? 'list-checks' : 'notebook-pen', done: !!task && task[1] !== ' ' }));
+  }));
 }

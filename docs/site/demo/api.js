@@ -4,9 +4,11 @@
 
 import { VeilError } from '../kit/api.js';
 import { isTheme } from '../kit/theme.js';
+import { calendar, findEvents } from './calendar.js';
 import { cards } from './cards.js';
 import { kana } from './kana.js';
 import { math } from './math.js';
+import { findMedicines, meds } from './meds.js';
 import { keepNotes, notes } from './notes.js';
 import { scan } from './scan.js';
 import { keep, notHere } from './store.js';
@@ -15,7 +17,7 @@ import { text } from './text.js';
 /** @typedef {(path: string, query: URLSearchParams, data: any) => any} Tool */
 
 /** @type {Record<string, Tool>} */
-const TOOLS = { cards, kana, math, notes, scan, text };
+const TOOLS = { calendar, cards, kana, math, meds, notes, scan, text };
 /** @type {Promise<any> | null} */
 let list = null;
 const themes = keep('themes', () => /** @type {{ id: string, theme: any }[]} */ ([]));
@@ -54,6 +56,7 @@ async function search(text) {
   const fits = (/** @type {string[]} */ ...texts) => { const all = texts.join('\n').toLowerCase(); return words.every(word => all.includes(word)); };
   const [noted, shared, decks, found, signs] = await Promise.all([notes('list', query, undefined), notes('clips', query, undefined), cards('overview', query, undefined), cards('find', query, undefined), kana('content', query, undefined)]);
   const inside = {
+    calendar: findEvents(fits), meds: findMedicines(fits),
     notes: [...noted.notes.map((/** @type {any} */ note) => ({ title: note.title || note.excerpt, text: note.title ? note.excerpt : '', path: `note/${note.id}` })),
       ...shared.clips.filter((/** @type {any} */ clip) => clip.text && fits(clip.text)).map((/** @type {any} */ clip) => ({ title: clip.text.slice(0, 120), text: 'On all your devices', icon: 'clipboard', path: `clip/${clip.id}` }))],
     cards: [...decks.decks.filter((/** @type {any} */ deck) => fits(deck.name)).map((/** @type {any} */ deck) => ({ title: deck.name, text: 'Deck', icon: 'layers', path: `browse/${deck.id}` })),

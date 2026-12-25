@@ -17,6 +17,7 @@ import re
 import shutil
 import string
 import sys
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -36,10 +37,13 @@ SHARED = ("components", "input", "kit", "shell", "studio", "base.css", "tokens.c
 LIVE = (
     "notes",
     "scan",
+    "meds",
+    "calendar",
     "text",
     "cards",
     "kana",
     "math",
+    "guide",
 )  # They work without the program, see docs/site/demo.
 POLICY = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src blob:; "
@@ -91,10 +95,15 @@ def demo_addons() -> dict[str, Any]:
     live: list[dict[str, Any]] = [
         {"id": addon.id, "name": addon.name, "description": addon.description, "icon": addon.icon, "category": addon.category,
          "has_page": True, "has_style": (addon.ui() / "style.css").is_file(), "frame": None, "accepts": None, "links": None, "programs": [],
+         "shortcuts": [asdict(shortcut) for shortcut in addon.shortcuts],
          "settings": [], "values": {}}
         for addon in ADDONS if addon.id in LIVE
     ]  # fmt: skip
-    return {"version": __version__, "categories": CATEGORIES, "addons": live, "all": described, "demo": {"href": "download/"},
+    feeds = [
+        {"source": addon.id, "feed": feed.id, "name": addon.name, "icon": addon.icon, "label": feed.label, "help": feed.help}
+        for addon in ADDONS if addon.id in {"meds", "notes"} for feed in addon.calendar_feeds
+    ]  # fmt: skip
+    return {"version": __version__, "feeds": feeds, "categories": CATEGORIES, "addons": live, "all": described, "demo": {"href": "download/"},
             "bar": {"mode": "fixed", "order": [item["id"] for item in described], "hidden": [], "pinned": []},
             "home": {**USUAL, "order": [item["id"] for item in described]}}  # fmt: skip
 
