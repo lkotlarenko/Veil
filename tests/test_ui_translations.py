@@ -48,6 +48,8 @@ def test_what_only_a_screen_reader_says_is_translated_too(
     expect(page.get_by_role("heading", name="Evento", exact=True)).to_be_visible()
     page.evaluate("location.hash = '#/gallery'")
     page.locator(".tile").first.click()
+    expect(page.locator("dialog.viewer")).to_be_visible()
     page.keyboard.press("s")
+    expect(page.get_by_role("button", name="Quitar de guardados")).to_be_visible()
     page.keyboard.press("Escape")
     expect(page.get_by_role("button", name=", guardado").first).to_be_visible()
