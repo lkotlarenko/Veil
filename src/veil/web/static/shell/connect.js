@@ -6,7 +6,7 @@ import { api } from '../kit/api.js';
 import { openDialog, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon, svg } from '../kit/dom.js';
 import { choiceField, switchField } from '../kit/form.js';
-import { prefs, setPrefs } from '../kit/prefs.js';
+import { setPrefs } from '../kit/prefs.js';
 import { onNews } from '../kit/events.js';
 
 /** @typedef {{ enabled: boolean, can_change: boolean, address: string, port: number, usual_port: number, can_change_port: boolean, for_owner?: boolean }} Network ``for_owner`` means that somebody else decides. */
@@ -143,13 +143,11 @@ export async function openCertificateGuide() {
   try { fill(print, (await api('/api/certificate/status')).fingerprint); } catch { /* Only extra information. */ }
 }
 
-/** Offer the guide once on a device that came over the network. */
-export function offerCertificateGuide() {
-  if (location.protocol !== 'https:' || prefs.guideSeen) return null;
-  const card = h('section', { class: 'card stack' }, h('h2', {}, 'This device is connected'),
+/** Offer the guide once on a device that came over the network. @param {() => void} done */
+export function certificateOffer(done) {
+  return h('section', { class: 'card stack' }, h('h2', {}, 'This device is connected'),
     h('p', { class: 'soft' }, 'If your browser showed a warning, three short steps make it go away for good.'),
     h('div', { class: 'row' },
-      button({ label: 'Show me how', icon: 'shield-check', kind: 'primary', onClick: () => { card.remove(); void openCertificateGuide(); } }),
-      button({ label: 'No, thanks', kind: 'quiet', onClick: () => { card.remove(); setPrefs({ guideSeen: true }); } })));
-  return card;
+      button({ label: 'Show me how', icon: 'shield-check', kind: 'primary', onClick: () => { done(); void openCertificateGuide(); } }),
+      button({ label: 'No, thanks', kind: 'quiet', onClick: () => { done(); setPrefs({ guideSeen: true }); } })));
 }

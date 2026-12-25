@@ -2,12 +2,11 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // First setup, login, and joining with a code. Nothing else is visible until then.
 
-import { apiWithoutLogin, setCsrf } from '../kit/api.js';
+import { apiWithoutLogin } from '../kit/api.js';
 import { showModal } from '../kit/dialog.js';
 import { button, explain, fill, h } from '../kit/dom.js';
 import { textField } from '../kit/form.js';
-import { rememberFor, WHO } from '../kit/memory.js';
-import { reloadPrefs } from '../kit/prefs.js';
+import { WHO } from '../kit/memory.js';
 import { avatar } from './person.js';
 
 /** @typedef {import('./settings-addons.js').Person & { waiting: boolean }} Person ``waiting`` people have no password yet. */
@@ -17,44 +16,18 @@ import { avatar } from './person.js';
  */
 /** @typedef {{ show: (title: string, step: Step) => void, canReset: boolean, people: Person[] }} Door ``people`` is empty as long as there is only the owner. */
 
-/** Take one-time codes out of the address, so that they stay in no history. */
-function takeCodes() {
-  const values = new URLSearchParams(location.hash.slice(1));
-  const codes = { setup: values.get('setup') || '', reset: values.get('reset') || '', pair: values.get('pair') || '', join: values.get('join') || '' };
-  if (codes.setup || codes.reset || codes.pair || codes.join) history.replaceState(null, '', location.pathname);
-  return codes;
-}
-let codes = takeCodes();
+/** @typedef {{ setup: string, reset: string, pair: string, join: string }} Codes one-time codes from the address */
 
-/** @type {Promise<void> | null} */
-let running = null;
-
-// This page only chooses which question to show. Whether somebody may log in is decided by Veil alone, for every request.
-
-/** Who has used this page since it was loaded. */
+/** Who used this page before somebody had to log in again. */
 let here = '';
-// Somebody else logged in with another window of this browser.
-addEventListener('storage', event => { if (event.key === WHO) location.reload(); });
 
-/** The page belongs to whoever is logged in now. What it still shows of somebody else goes away. @param {import('./settings-addons.js').Person} person @returns {Promise<void>} */
-function welcome(person) {
-  const other = rememberFor(person);
-  if (here && here !== person.id) { location.reload(); return new Promise(() => {}); } // Nothing that somebody else began goes on.
-  here = person.id;
-  if (other) reloadPrefs();
-  return Promise.resolve();
-}
-
-/** Return once somebody is logged in. */
-export function ensureSession() {
-  running ||= start().finally(() => { running = null; });
-  return running;
-}
-
-async function start() {
-  const info = await apiWithoutLogin('/api/session');
-  setCsrf(info.csrf);
-  if (info.authenticated && !codes.reset && !codes.join) { await welcome(info.profile); return; }
+/**
+ * Ask until somebody is logged in. The dialog stays until ``close``.
+ * @param {any} info what Veil said about this session @param {Codes} codes @param {string} before
+ * @returns {Promise<{ csrf: string, profile: import('./settings-addons.js').Person, close: () => void }>}
+ */
+export async function logIn(info, codes, before) {
+  here = before;
   const card = h('form', { class: 'login-card', noValidate: true });
   const dialog = h('dialog', { class: 'login', 'aria-label': 'Log in', data: { locked: '' } }, card);
   const reply = await new Promise(resolve => {
@@ -70,14 +43,11 @@ async function start() {
       const [id, code = ''] = codes.join.split('.');
       const person = door.people.find(item => item.id === id);
       show(person ? `Hello, ${person.name}` : 'Welcome to Veil', join(door, id, code, person));
-    } else if (codes.pair) show('Connect to Veil', askForName(door));
+    } else if (codes.pair) show('Connect to Veil', askForName(door, codes.pair));
     else begin(door);
     void showModal(dialog, { dismissible: false });
   });
-  codes = { setup: '', reset: '', pair: '', join: '' };
-  setCsrf(reply.csrf);
-  await welcome(reply.profile);
-  dialog.close();
+  return { csrf: reply.csrf, profile: reply.profile, close: () => dialog.close() };
 }
 
 /** Ask for the password, or first for the person. @param {Door} door */
@@ -214,11 +184,11 @@ function joinWithCode(door) {
   };
 }
 
-/** @param {Door} door @returns {Step} */
-function askForName(door) {
+/** @param {Door} door @param {string} code from the address @returns {Step} */
+function askForName(door, code) {
   return {
     text: 'This device will be able to use Veil until you log it out.', submit: 'Connect this device', fields: [],
     extra: [{ label: 'Use the password', run: () => begin(door) }],
-    run: () => apiWithoutLogin('/api/pair', { code: codes.pair }),
+    run: () => apiWithoutLogin('/api/pair', { code }),
   };
 }

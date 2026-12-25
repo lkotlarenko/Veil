@@ -4,7 +4,7 @@
 
 import { keySheets, padFamilyNow, padKey } from '../components/controls.js';
 import { sliderField } from '../components/slider-field.js';
-import { waitForButton, watchPads } from '../input/gamepad.js';
+import { startGamepad, waitForButton, watchPads } from '../input/gamepad.js';
 import { assign, buttonName, conflictOf, isFree, JOBS, padSettings, USUAL } from '../input/pad.js';
 import { openDialog, toast } from '../kit/dialog.js';
 import { button, fill, h } from '../kit/dom.js';
@@ -139,6 +139,7 @@ function testSection() {
 
 /** @returns {import('./settings.js').Part} */
 export function gamepadPart() {
+  startGamepad(); // The picture shows what arrives, also from one that is connected now.
   const test = testSection();
   const place = h('div', { class: 'settings-part' });
   const draw = () => {

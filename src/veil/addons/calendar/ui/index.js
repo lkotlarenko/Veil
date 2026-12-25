@@ -134,6 +134,7 @@ export default function start(host) {
       if (period(view).element.parentElement !== place) fill(place, period(view).element);
       await live.reload();
     },
+    canClose: () => !['new', 'edit', 'connect'].includes(current),
     hide: () => { pages.get(current)?.hide?.(); },
     receive: files => { waiting = files; if (current === 'calendars') { waiting = []; void page('calendars').importFile?.(files); } else host.go('calendars'); },
     settingsChanged: () => {},

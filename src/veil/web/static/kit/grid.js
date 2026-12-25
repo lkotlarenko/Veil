@@ -25,9 +25,9 @@ const STAY = 350;
 /**
  * ``ratio`` is the height of a picture for a width of 1. With ``titled``, the names stand below the pictures.
  * With ``moved``, a mouse can drag a tile to another place. Offer buttons for that too.
- * @param {{ label: string, ratio?: number, titled?: boolean, prompts?: string, tile: (index: number) => Tile, open: (index: number) => void, extra?: (index: number) => void, need?: (last: number, first: number) => void, moved?: (from: number, to: number) => void }} options
+ * @param {{ label: string, ratio?: number, titled?: boolean, prompts?: string, tile: (index: number) => Tile, open: (index: number) => void, extra?: (index: number) => void, need?: (last: number, first: number) => void, moved?: (from: number, to: number) => void, signal?: AbortSignal }} options ``signal`` ends it
  */
-export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid', tile, open, extra, need, moved }) {
+export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid', tile, open, extra, need, moved, signal }) {
   const element = h('div', { class: 'grid', role: 'group', 'aria-label': label, data: { prompts } });
   /** @type {Map<number, HTMLButtonElement>} */
   const shown = new Map();
@@ -207,7 +207,7 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
     return true;
   });
   if (moved) dragToMove(element, moved);
-  addEventListener('scroll', later, { passive: true });
+  addEventListener('scroll', later, { passive: true, signal });
   new ResizeObserver(later).observe(element);
 
   return {

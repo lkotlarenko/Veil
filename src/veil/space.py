@@ -124,6 +124,8 @@ class Space:
             self.jobs = JobEngine(self.database, self.events, folders.cache / "jobs", lanes=lanes)
             self.picker = FolderPicker()
             self.notifications = Notifications(self.database, self.secrets, self.events, messages)
+            # A game or a recording is not disturbed by anything that can wait.
+            self.notifications.busy = lambda: lanes.governor.look().busy
             if restoring:
                 self.notifications.forget_plans()
         except BaseException:

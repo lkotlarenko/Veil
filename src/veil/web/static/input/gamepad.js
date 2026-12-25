@@ -204,8 +204,12 @@ export function waitForButton(found) {
   return () => { if (waiting === found) waiting = null; };
 }
 
+let started = false;
+
+/** Read the gamepads from now on. It starts once, however often somebody asks. */
 export function startGamepad() {
-  if (!('getGamepads' in navigator)) return;
+  if (started || !('getGamepads' in navigator)) return;
+  started = true;
   addEventListener('gamepadconnected', start);
   document.addEventListener('visibilitychange', start);
   document.addEventListener('veil:prefs', () => {

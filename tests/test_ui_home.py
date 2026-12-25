@@ -106,6 +106,7 @@ def test_it_is_arranged_right_here(open_page: OpenPage, filled: Application) -> 
 def test_quick_clicks_all_count(open_page: OpenPage, filled: Application) -> None:
     page = open_page("")
     page.get_by_role("button", name="Arrange", exact=True).click()
+    expect(page.locator(".arranging")).to_be_visible()
     # Faster than any answer of Veil.
     page.evaluate(
         "for (let time = 0; time < 5; time += 1) document.querySelector('[aria-label=\"Down: Gallery\"]').click()"

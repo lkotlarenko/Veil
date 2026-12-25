@@ -36,7 +36,7 @@ export function createSoundPlayer(host, { moved, played, unknown }) {
   const strange = new Set();
   const part = () => /** @type {Part | undefined} */ (parts[spot.index]);
 
-  const desk = createDesk(audio);
+  const desk = createDesk(audio, host.signal);
   const build = () => {
     audio.preservesPitch = !look.tape;
     audio.defaultPlaybackRate = look.speed;
@@ -116,7 +116,7 @@ export function createSoundPlayer(host, { moved, played, unknown }) {
     audio.removeAttribute('src');
     if (playing) { pause(); unknown(ref); }
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }, { signal: host.signal });
 
   return {
     element: audio, play, pause,

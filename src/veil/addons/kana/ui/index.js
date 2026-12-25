@@ -84,6 +84,7 @@ export default function start(host) {
       if (now.element.parentElement !== place) fill(place, now.element);
       await now.show(mode);
     },
+    canClose: () => true,
     hide: () => { if (current === 'practise') drill?.hide(); else views.get(current)?.hide?.(); },
     settingsChanged: () => {},
   };

@@ -3,16 +3,16 @@
 // The homepage. Every card comes from the list of addons, and people choose how it looks.
 
 import { api } from '../kit/api.js';
+import { attempt } from '../kit/attempt.js';
 import { emptyState } from '../kit/dialog.js';
 import { button, fill, h, icon } from '../kit/dom.js';
 import { isFinished, jobs, onNews } from '../kit/events.js';
-import { choiceField, switchField } from '../kit/form.js';
 import { createLive } from '../kit/live.js';
-import { offerCertificateGuide, openConnect } from './connect.js';
-import { arrangeTools, createChanger, inOrder, LAYOUTS } from './home-choices.js';
+import { prefs } from '../kit/prefs.js';
+import { inOrder } from './home-choices.js';
 import { openJobs } from './jobs.js';
 import { personButton } from './person.js';
-import { searchBar } from './search.js';
+import { searchBar } from './search-bar.js';
 import { signOf } from './sign.js';
 
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
@@ -106,20 +106,6 @@ function glanceStrip(list) {
   return { element, reload, stop: () => stops.forEach(stop => stop()) };
 }
 
-/** Everything that can be changed right here. @param {import('./home-choices.js').Shell} shell @param {() => void} done */
-function arranging(shell, done) {
-  const change = createChanger(shell, () => {});
-  const { home } = shell.list();
-  const tools = arrangeTools(shell);
-  const element = h('section', { class: 'card arranging', 'aria-label': 'Arrange the homepage' },
-    h('div', { class: 'row row-apart' }, h('h2', {}, 'Arrange the homepage'), button({ label: 'Done', kind: 'primary', first: true, onClick: done })),
-    choiceField({ label: 'Tools', options: LAYOUTS, value: home.layout, onChange: layout => { void change({ layout }); } }),
-    !shell.list().demo && switchField({ label: 'In groups', help: 'Otherwise all tools are in one list, in your own order.', checked: home.grouped, onChange: grouped => { void change({ grouped }); } }).element,
-    h('p', { class: 'soft small' }, 'Move the tools with the arrows, or drag them with a mouse. Tools with a pin come first.'), tools.element,
-    h('div', {}, h('a', { class: 'button', href: '#/settings/navigation' }, icon('sliders-horizontal'), 'Greeting, summaries and more')));
-  return { element, draw: tools.draw };
-}
-
 /**
  * @param {import('./home-choices.js').Shell & { search: () => void }} shell
  * @param {import('./connect.js').Network} network
@@ -128,24 +114,28 @@ function arranging(shell, done) {
 export function homePage(shell, network, refresh) {
   const { list } = shell;
   const { demo } = list();
-  const open = () => { void openConnect(refresh); };
+  const open = () => attempt(async () => { await (await import('./connect.js')).openConnect(refresh); });
   const title = h('h1', { tabIndex: -1 });
   const subtitle = h('p', { class: 'soft home-subtitle' });
   const strip = glanceStrip(list);
   const tools = h('div', { class: 'home-tools' });
   const place = h('div', { class: 'home-arrange' });
-  /** @type {ReturnType<typeof arranging> | null} */
+  /** @type {ReturnType<typeof import('./home-arrange.js').arranging> | null} */
   let open_ = null;
-  const arrange = button({ label: 'Arrange', icon: 'sliders-horizontal', onClick: () => {
+  const arrange = button({ label: 'Arrange', icon: 'sliders-horizontal', onClick: () => attempt(async () => {
+    const { arranging } = await import('./home-arrange.js');
     open_ = open_ ? null : arranging(shell, () => arrange.click());
     arrange.setAttribute('aria-expanded', String(!!open_));
     fill(place, open_?.element);
     if (open_) /** @type {HTMLElement | null} */ (place.querySelector('[data-first]'))?.focus(); else arrange.focus();
-  } });
+  }) });
   arrange.className = 'pill';
   arrange.setAttribute('aria-expanded', 'false');
   const connect = button({ label: 'Connect a phone', icon: 'smartphone', onClick: open });
   connect.className = 'pill';
+  // Offered once on a device that came over the network.
+  const guide = h('div', { hidden: true });
+  if (!demo && location.protocol === 'https:' && !prefs.guideSeen) void import('./connect.js').then(({ certificateOffer }) => { guide.append(certificateOffer(() => { guide.hidden = true; })); guide.hidden = false; }, () => {});
   const element = h('div', { class: 'home' },
     h('header', { class: 'home-head' }, h('div', { class: 'home-title' }, title, subtitle), searchBar(shell.search),
       h('div', { class: 'status' },
@@ -154,7 +144,7 @@ export function homePage(shell, network, refresh) {
           connect, h('a', { class: 'pill', href: '#/settings/addons' }, icon('blocks'), 'Manage addons')], arrange)),
     demo ? h('section', { class: 'card demo-note', 'aria-label': 'About this demo' }, h('div', { class: 'stack stack-tight' }, h('h2', {}, 'This is Veil in your browser'),
       h('p', { class: 'soft' }, 'These are the real tools. What you do here stays in this browser. Tools for your own files need the free desktop app.')),
-    h('a', { class: 'button primary', href: demo.href }, icon('download'), 'Get Veil')) : offerCertificateGuide(),
+    h('a', { class: 'button primary', href: demo.href }, icon('download'), 'Get Veil')) : guide,
     place, strip.element, tools);
   const draw = () => {
     const now = list();

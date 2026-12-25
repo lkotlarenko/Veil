@@ -295,7 +295,7 @@ export function createShelf(host, { together, learned }) {
   };
   /** @param {BeforeUnloadEvent} event */
   const leaving = event => { if (sender.active()) event.preventDefault(); };
-  addEventListener('beforeunload', leaving);
+  addEventListener('beforeunload', leaving, { signal: host.signal });
 
   const element = h('div', { class: 'stack fill' }, zone, sending, h('section', { class: 'stack stack-tight fill', 'aria-label': 'Room' }, h('div', { class: 'row' }, usage, badge), meter, tight, elsewhere, problem), files);
 
@@ -312,5 +312,7 @@ export function createShelf(host, { together, learned }) {
       document.removeEventListener('drop', dropped);
     },
     element, load,
+    /** Whether files are on their way. */
+    busy: () => sender.active(),
   };
 }

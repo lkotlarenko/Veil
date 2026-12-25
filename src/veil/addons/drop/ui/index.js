@@ -37,6 +37,7 @@ export default function start(host) {
       }
       await next.show();
     },
+    canClose: () => !own.busy() && !shared?.busy(),
     hide: () => open?.hide(),
     settingsChanged: () => {}, // Files may be on their way. The next visit loads everything again.
   };

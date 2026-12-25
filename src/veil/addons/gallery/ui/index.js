@@ -437,5 +437,5 @@ export default function start(host) {
       return undefined;
     },
   };
-  return page;
+  return { ...page, canClose: () => true };
 }

@@ -43,7 +43,7 @@ export default function start(host) {
   });
   host.onChange(() => { if (host.root.isConnected) views.get(current)?.changed?.(); });
 
-  return { show: async next => {
+  return { canClose: () => current !== 'edit', show: async next => {
     const [first = '', ...rest] = next.split('/');
     const name = first === 'day' ? 'today' : INNER[first] || TABS.some(([key]) => key === first) ? first : 'today';
     if (INNER[name] && !INNER[current]) from = path || 'today';

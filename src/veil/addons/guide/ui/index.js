@@ -136,7 +136,7 @@ export default function start(host) {
     return true;
   });
 
-  return { show: path => {
+  return { canClose: () => true, show: path => {
     const [name = ''] = path.split('/');
     current = Object.hasOwn(draws, name) ? name : '';
     fill(title, PAGES.find(page => page.id === current)?.title || host.addon.name);

@@ -4,8 +4,9 @@
 
 import { jobCard, jobProblem, sizeText } from '../components/job-card.js';
 import { api } from '../kit/api.js';
-import { openDialog, toast } from '../kit/dialog.js';
-import { button, explain, fill, h, icon } from '../kit/dom.js';
+import { attempt } from '../kit/attempt.js';
+import { openDialog } from '../kit/dialog.js';
+import { button, fill, h, icon } from '../kit/dom.js';
 import { jobs } from '../kit/events.js';
 import { switchField } from '../kit/form.js';
 
@@ -17,11 +18,6 @@ import { switchField } from '../kit/form.js';
 
 const RELEASES = 'https://github.com/lkotlarenko/Veil/releases/latest';
 const PATIENCE = 120; // Tries, one each second. A new version that does not answer is replaced before that.
-
-/** @param {() => Promise<unknown>} action */
-async function attempt(action) {
-  try { await action(); } catch (error) { toast(explain(error), { problem: true }); }
-}
 
 /** Replace everything by one message. @param {string} name @param {string} title @param {string} text @param {HTMLElement} [action] */
 function farewell(name, title, text, action) {

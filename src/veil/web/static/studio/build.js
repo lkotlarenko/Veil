@@ -2,13 +2,13 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Plan an addon with fields and switches, see what others will see, and take the first files home.
 
+import { attempt } from '../kit/attempt.js';
 import { api } from '../kit/api.js';
 import { copyText, saveFile } from '../kit/clipboard.js';
 import { openDialog, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { choiceField, switchField, textField } from '../kit/form.js';
 import { tagInput } from '../kit/tags.js';
-import { attempt } from '../shell/settings-parts.js';
 import { confirmInstall } from '../shell/stranger.js';
 import { askField, KINDS } from './field.js';
 import { iconList } from './icon-list.js';

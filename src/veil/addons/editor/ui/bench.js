@@ -94,7 +94,7 @@ export function createBench(host, { sections, first, parts, steps, above = [], b
       if (key !== 'z' && key !== 'y') return;
       event.preventDefault();
       if (key === 'y' || event.shiftKey) steps.redo(); else steps.undo();
-    }),
+    }, { signal: host.signal }),
   };
 }
 

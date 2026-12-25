@@ -43,10 +43,11 @@ import { memory } from '../kit/memory.js';
  * The page of an addon is ``ui/index.js``. Its default export receives this host
  * and returns ``show``, which is called every time the page appears. If it needs
  * time until there is something to focus, it returns a promise. ``receive`` gets
- * files that another addon handed over, after ``show``, and ``receiveLink`` an address. ``settingsChanged`` is called after a
+ * files that another addon handed over, after ``show``, and ``receiveLink`` an address. ``canClose`` says that nothing would be
+ * lost if the hidden page is closed. Then it makes room for others and is made again by the next visit. ``settingsChanged`` is called after a
  * change on the settings page. Without it, the page is made again.
  * @typedef {ReturnType<typeof createHost>} Host
- * @typedef {{ show: (path: string) => void | Promise<unknown>, hide?: () => void, receive?: (files: import('../components/send-to.js').InputFile[]) => void, receiveLink?: (url: string) => void, settingsChanged?: () => void }} Page
+ * @typedef {{ show: (path: string) => void | Promise<unknown>, hide?: () => void, canClose?: () => boolean, receive?: (files: import('../components/send-to.js').InputFile[]) => void, receiveLink?: (url: string) => void, settingsChanged?: () => void }} Page
  * @typedef {(host: Host) => Page} StartPage
  */
 
@@ -58,6 +59,7 @@ import { memory } from '../kit/memory.js';
 export function createHost(addon, root, shell) {
   const base = `/api/addons/${addon.id}/`;
   let prompts = 0;
+  const life = new AbortController();
   /** What ends together with the page. @type {(() => void)[]} */
   const stops = [];
   /** @type {typeof onNews} */
@@ -73,6 +75,8 @@ export function createHost(addon, root, shell) {
   const next = job => (receivers(shell.addons(), finished(job), addon.id).length ? () => sendJob(job) : undefined);
   const host = {
     addon, root,
+    /** It is aborted when the page is closed for good. Everything that listens outside of ``root`` gets it. */
+    signal: life.signal,
     /** Whether the owner of this Veil is logged in. Only the owner chooses folders and services. */
     get isOwner() { return shell.list().person.owner; },
     /** What this browser remembers for the person who is logged in, like ``localStorage``. */
@@ -100,8 +104,14 @@ export function createHost(addon, root, shell) {
       host.onChange(() => { void live.reload(); });
       return live;
     },
-    /** The addon was switched off: hear nothing any more. */
-    end: () => { stops.forEach(stop => stop()); },
+    /** The page is closed for good: hear nothing any more, and let go of sound, films and drawings. */
+    end: () => {
+      life.abort();
+      stops.forEach(stop => stop());
+      for (const media of /** @type {NodeListOf<HTMLMediaElement>} */ (root.querySelectorAll('video, audio'))) { media.pause(); media.removeAttribute('src'); media.load(); }
+      for (const canvas of root.querySelectorAll('canvas')) canvas.width = 0; // Some phones only give the memory back this way.
+      root.replaceChildren();
+    },
     /** The address of an own route, for pictures and downloads. @param {string} path @param {Record<string, string>} [query] */
     url: (path, query = {}) => `${base}${path}${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ''}`,
     /** Change the part of the address behind the name of the addon. @param {string} path */
@@ -185,6 +195,8 @@ export function createHost(addon, root, shell) {
     /** Say what the buttons of a gamepad do while the focus is inside an element. @param {HTMLElement} element @param {[string[], string][]} set */
     showPrompts: (element, set) => { const id = `${addon.id}-${prompts += 1}`; definePrompts(id, set); element.dataset.prompts = id; },
     ...hostKit,
+    /** @param {Parameters<typeof hostKit.createGrid>[0]} options */
+    createGrid: options => hostKit.createGrid({ ...options, signal: life.signal }),
     settingsForm, downloadJob, stopJob, folderField, fileField, manyField, createSubtitles, movingPreview, askSpeech,
     /** Days and times as texts, see kit/days.js, and how to choose them. */
     days, askDay, askTime, dayField, timeField, colourField,

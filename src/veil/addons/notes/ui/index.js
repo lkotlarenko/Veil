@@ -80,6 +80,7 @@ export default function start(host) {
       if (id) { clips.sounds.quiet(); await note.open(id === 'new' ? null : Number(id)); if (!live.value()) void live.reload(); return; }
       await Promise.all([live.reload(), clips.load(path.startsWith('clip/'))]);
     },
+    canClose: () => !note.writing(),
     hide: () => { clips.sounds.quiet(); void note.leave(); },
     settingsChanged: () => { void clips.load(); },
     receive: async files => {

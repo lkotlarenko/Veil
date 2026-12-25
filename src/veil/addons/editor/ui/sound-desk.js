@@ -10,8 +10,8 @@ import { BANDS } from './sound-look.js';
 const WIDTH = 1.1;
 const SMOOTH = 0.02;
 
-/** @param {HTMLMediaElement} element */
-export function createDesk(element) {
+/** @param {HTMLMediaElement} element @param {AbortSignal} signal ends it */
+export function createDesk(element, signal) {
   /** @type {{ context: AudioContext, source: MediaElementAudioSourceNode, steps: AudioNode[], fade: GainNode } | null} */
   let desk = null;
   let built = '';
@@ -44,6 +44,7 @@ export function createDesk(element) {
         fade.connect(context.destination);
         desk = { context, source, steps: [], fade };
         built = '';
+        signal.addEventListener('abort', () => { void context.close(); }, { once: true });
       } catch { desk = null; }
     },
     /** ``boost`` is how much louder than the original this part is. @param {Look} look @param {number} [boost] */

@@ -14,6 +14,7 @@ import { choiceField, switchField, textField } from '../kit/form.js';
 import { OWN, prefs, setPrefs, tryTheme } from '../kit/prefs.js';
 import { PRESETS, corrected, derive, propertiesOf } from '../kit/theme.js';
 import { attempt, section } from './settings-parts.js';
+import { useOwn } from './theme-now.js';
 
 /** @typedef {import('../kit/theme.js').Theme} Theme */
 /** @typedef {{ id: string, theme: Theme }} OwnTheme */
@@ -23,20 +24,6 @@ const PARTS = /** @type {const} */ ([
   ['accent', 'Accent', 'Buttons, links and what is selected.'], ['surface', 'Background', 'Behind everything. It also decides whether the theme is light or dark.'],
   ['raised', 'Cards', 'What lies on the background, such as cards and dialogs.'], ['text', 'Text', 'Everything you read.'],
 ]);
-
-/** An own theme may have been changed or deleted on another device. */
-export async function refreshTheme() {
-  if (!prefs.theme.startsWith(OWN)) return;
-  const { themes } = await api('/api/themes');
-  useOwn(themes);
-}
-
-/** @param {OwnTheme[]} themes */
-function useOwn(themes) {
-  if (!prefs.theme.startsWith(OWN)) return;
-  const found = themes.find(item => OWN + item.id === prefs.theme);
-  setPrefs(found ? { look: found.theme } : { theme: 'system', look: null });
-}
 
 /** Paint a small piece of the page with a theme. @param {HTMLElement} element @param {Theme} theme */
 function paint(element, theme) {

@@ -230,7 +230,7 @@ export function createStudy(host, setTitle) {
     else if (revealed && ['1', '2', '3', '4'].includes(key)) void answer(Number(key));
     else if (key === ' ' && !onButton) { if (revealed) { if (document.activeElement?.closest('.cd-rates')) return; void answer(3); } else void reveal(); } else return;
     event.preventDefault();
-  });
+  }, { signal: host.signal });
 
   return {
     element,

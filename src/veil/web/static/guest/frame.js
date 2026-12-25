@@ -5,7 +5,7 @@
 import { perform, setInputKind, setPageActions, startKeyboardAndPointer } from '../input/actions.js';
 import { focusElement, focusFirst } from '../input/focus.js';
 import { gesture } from '../input/pointer.js';
-import { startScreenKeyboard } from '../input/keyboard.js';
+import { keyboardLater } from '../input/later.js';
 import { startPrompts } from '../input/prompts.js';
 import { askThrough, VeilError } from '../kit/api.js';
 import { closeAll } from '../kit/dialog.js';
@@ -74,7 +74,7 @@ async function start({ addon, entry, has_style: hasStyle, path, prefs: chosen, k
   showInput({ kind, pad, pointer });
   askThrough((address, data) => (address === '/api/jobs/cancel' ? ask('jobs.stop', data) : Promise.reject(new VeilError('Addons cannot ask Veil for this.', ''))));
   startKeyboardAndPointer();
-  startScreenKeyboard();
+  keyboardLater();
   startPrompts();
   setPageActions({
     switchTab: step => { void ask('tab', { step }); }, menu: () => { void ask('menu'); }, back: () => { void ask('back'); },

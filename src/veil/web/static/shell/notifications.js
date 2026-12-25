@@ -2,12 +2,12 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The bell in the navigation and the list behind it. Every device shows the same list.
 
+import { attempt } from '../kit/attempt.js';
 import { api } from '../kit/api.js';
 import { openDialog, toast } from '../kit/dialog.js';
 import { button, fill, h, icon } from '../kit/dom.js';
 import { onNews } from '../kit/events.js';
 import { alertsOn, followAlerts, isWatched, showAlert, shownAlerts, tidyAlerts } from './alerts.js';
-import { attempt } from './settings-parts.js';
 
 /**
  * @typedef {{ id: string, source: string, name: string, icon: string, title: string, text: string, private: string, href: string, more: number,

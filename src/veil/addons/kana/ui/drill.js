@@ -252,7 +252,7 @@ export function createDrill(desk, page) {
   document.addEventListener('keydown', event => {
     if (!shown || event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || document.querySelector('dialog[open]') || host.isTextField(event.target)) return;
     if (/^[1-9]$/.test(event.key) && choose) { event.preventDefault(); choose(Number(event.key) - 1); }
-  });
+  }, { signal: host.signal });
 
   return {
     element,

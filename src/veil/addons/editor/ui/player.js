@@ -50,7 +50,7 @@ export function createPlayer(host, { source, moved, played, subtitles, cropped }
   let playing = false;
   /** What is done to the sound of the whole film. */
   let tone = PLAIN;
-  const desk = createDesk(video);
+  const desk = createDesk(video, host.signal);
   let loaded = '';
   /** How often it may still be loaded again. Nobody knows before it was there once. */
   let tries = 0;
@@ -228,7 +228,7 @@ export function createPlayer(host, { source, moved, played, subtitles, cropped }
     host.fill(status);
     draw();
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }, { signal: host.signal });
   new ResizeObserver(place).observe(element);
 
   return {

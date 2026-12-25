@@ -75,6 +75,7 @@ export default function start(host) {
       if (kind === 'page') { fill(single, editor.element); return editor.show(Number(id)); }
       return live.reload();
     },
+    canClose: () => true,
     hide: () => { editor.leave(); document_.leave(); },
     receive: async files => {
       await host.attempt(async () => {

@@ -89,6 +89,7 @@ export default function start(host) {
       if (now.element.parentElement !== place) { fill(place, now.element); scrollTo(0, returned ? scrolls.get(known) || 0 : 0); }
       await now.show(number, next.split('/').slice(1).join('/'));
     },
+    canClose: () => !reading,
     receive: files => { void /** @type {ReturnType<typeof createLibrary>} */ (view('')).take(files); },
   };
 }

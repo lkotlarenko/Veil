@@ -6,7 +6,8 @@ import { api } from '../kit/api.js';
 import { ask, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { choiceField, switchField, textField } from '../kit/form.js';
-import { arrangeTools, createChanger, LAYOUTS } from './home-choices.js';
+import { createChanger, LAYOUTS } from './home-choices.js';
+import { arrangeTools } from './home-tools.js';
 import { barSection } from './settings-bar.js';
 import { section } from './settings-parts.js';
 

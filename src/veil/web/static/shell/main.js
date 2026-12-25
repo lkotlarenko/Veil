@@ -4,28 +4,23 @@
 
 import { setPageActions, startKeyboardAndPointer } from '../input/actions.js';
 import { focusFirst } from '../input/focus.js';
-import { startGamepad } from '../input/gamepad.js';
-import { startScreenKeyboard } from '../input/keyboard.js';
+import { gamepadLater, keepTyping, keyboardLater } from '../input/later.js';
 import { startPrompts } from '../input/prompts.js';
 import { api, onLoginNeeded } from '../kit/api.js';
+import { attempt } from '../kit/attempt.js';
 import { closeAll, currentScope, emptyState, showLoading } from '../kit/dialog.js';
 import { button, explain, fill, h, icon, loadStyle } from '../kit/dom.js';
 import { applyPrefs, reloadPrefs } from '../kit/prefs.js';
 import { onNews, startEvents } from '../kit/events.js';
 import { createLive } from '../kit/live.js';
 import { createBar, inBar } from './bar.js';
-import { guestPage } from './guest.js';
 import { homePage } from './home.js';
 import { pointAt } from './point.js';
-import { openSearch } from './search.js';
 import { useShape } from './home-choices.js';
-import { createHost } from './host.js';
-import { ensureSession } from './login.js';
 import { followMoves, takeAlong } from './moving.js';
-import { settingsPage } from './settings.js';
+import { ensureSession } from './session.js';
 import { showSigns, watchSigns } from './sign.js';
-import { refreshTheme } from './themes.js';
-import { updateNotice } from './upkeep.js';
+import { refreshTheme } from './theme-now.js';
 
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
 /** @typedef {import('./settings-addons.js').AddonList} AddonList */
@@ -40,7 +35,7 @@ const incoming = new Map();
 const links = new Map();
 /** Pages stay in memory, so that switching is instant. @type {Map<string, { root: HTMLElement, page: import('./host.js').Page, end: () => void, scroll: number }>} */
 const pages = new Map();
-/** The files of addons that are being loaded. @type {Map<string, Promise<{ default: import('./host.js').StartPage }>>} */
+/** The files of addons that are being loaded. @type {Map<string, Promise<[{ default: import('./host.js').StartPage }, typeof import('./host.js')]>>} */
 const loading = new Map();
 let current = '';
 /** Counts the changes of the address. Only the last one decides what is shown. */
@@ -49,9 +44,14 @@ let turn = 0;
 let stopPointing = () => {};
 /** Whether the first view of the current place is not finished yet. */
 let settling = false;
+/** @type {typeof import('./search.js').openSearch | null} */
+let openSearch = null;
+let searching = false;
+/** So many pages stay in memory behind the one that is open, if nothing would be lost without them. */
+const KEPT = 3;
 /** @type {() => void} */
 let leave = () => {};
-/** @type {ReturnType<typeof settingsPage> | null} */
+/** @type {ReturnType<typeof import('./settings.js').settingsPage> | null} */
 let settings = null;
 
 /** @type {ReturnType<typeof homePage> | null} */
@@ -99,6 +99,7 @@ async function show() {
     leave = () => {};
     current = id;
     settling = true;
+    tidy();
   }
   if (!id && nextBar) { list.bar = nextBar; nextBar = null; bar.update(); }
   bar.mark();
@@ -111,7 +112,10 @@ async function show() {
   try {
     if (addon) await showAddon(addon, path, mine);
     else if (id === 'settings') {
-      if (isNew) {
+      if (!settings) {
+        showLoading(main);
+        const { settingsPage } = await import('./settings.js');
+        if (mine !== turn) return; // The newer address waits for the same files, and shows them.
         settings = settingsPage(() => list, { changed: settingsChanged, use: useAddons });
         leave = () => { settings?.stop(); settings = null; };
         fill(main, settings.element);
@@ -145,12 +149,14 @@ async function show() {
 async function showHome() {
   // How Veil is updated is for the owner.
   const [network, update] = await Promise.all([api('/api/network'), list.person.owner ? api('/api/update') : null]);
+  // A card about updates is rare.
+  const notice = update?.notice?.kind ? await import('./upkeep.js') : null;
   if (current) return;
   leave();
   const page = homePage({ list: () => list, use: useAddons, search }, network, () => { void showHome(); });
   home = page;
   leave = () => { page.stop(); home = null; };
-  fill(main, update && updateNotice(update), page.element);
+  fill(main, notice && notice.updateNotice(update), page.element);
 }
 
 /** @param {string} id */
@@ -159,6 +165,14 @@ function closePage(id) {
   entry?.page.hide?.();
   entry?.end();
   pages.delete(id);
+}
+
+/** Close pages that nobody has looked at for the longest time. Those with unsaved things stay. */
+function tidy() {
+  const open = pages.get(current);
+  if (open) { pages.delete(current); pages.set(current, open); } // The last one was used last.
+  const old = [...pages].filter(([id, { page }]) => id !== current && page.canClose?.());
+  for (const [id] of old.slice(0, Math.max(0, old.length - KEPT))) closePage(id);
 }
 
 /** @param {AddonInfo} addon */
@@ -210,11 +224,13 @@ async function showAddon(addon, path, mine) {
   if (!entry) {
     const root = h('div', { class: `addon addon-${addon.id}` });
     if (addon.frame) {
+      const { guestPage } = await import('./guest.js');
+      if (mine !== turn) return;
       const page = guestPage(addon, root, { ...shell, switchTab, back, search });
       entry = { root, page, end: page.end, scroll: 0 };
     } else {
       showLoading(main);
-      const module = await loadAddon(addon);
+      const [module, { createHost }] = await loadAddon(addon);
       if (mine !== turn) return; // The newer address waits for the same files, and shows them.
       const host = createHost(addon, root, shell);
       entry = { root, page: module.default(host), end: host.end, scroll: 0 };
@@ -235,8 +251,10 @@ async function showAddon(addon, path, mine) {
 function loadAddon(addon) {
   const known = loading.get(addon.id);
   if (known) return known;
-  const files = (addon.has_style ? loadStyle(`addons/${addon.id}/style.css?v=${list.version}`) : Promise.resolve())
-    .then(() => import(`../addons/${addon.id}/index.js`)).finally(() => { loading.delete(addon.id); });
+  // What all addons share comes with the first one.
+  const styles = Promise.all([loadStyle(`kit/viewer.css?v=${list.version}`), addon.has_style && loadStyle(`addons/${addon.id}/style.css?v=${list.version}`)]);
+  /** @type {Promise<[{ default: import('./host.js').StartPage }, typeof import('./host.js')]>} */
+  const files = Promise.all([import(`../addons/${addon.id}/index.js`), import('./host.js'), styles]).then(([page, host]) => /** @type {[any, any]} */ ([page, host])).finally(() => { loading.delete(addon.id); });
   loading.set(addon.id, files);
   return files;
 }
@@ -251,7 +269,18 @@ function switchTab(step) {
 /** Search in everything. An address that is open already is shown again. */
 function search() {
   if (!main.isConnected) return;
-  openSearch({ list: () => list, go: path => { if (location.hash === `#/${path}`) void show(); else location.hash = `#/${path}`; } });
+  const inside = { list: () => list, go: (/** @type {string} */ path) => { if (location.hash === `#/${path}`) void show(); else location.hash = `#/${path}`; } };
+  if (openSearch) { openSearch(inside); return; }
+  if (searching) return;
+  searching = true;
+  const typing = keepTyping(); // Nobody waits for the field before they type.
+  void attempt(async () => {
+    try { ({ openSearch } = await import('./search.js')); } finally {
+      searching = false;
+      const begun = typing.stop();
+      openSearch?.(inside, begun);
+    }
+  });
 }
 
 function back() {
@@ -263,9 +292,9 @@ function back() {
 async function start() {
   applyPrefs();
   startKeyboardAndPointer();
-  startScreenKeyboard();
+  keyboardLater();
   startPrompts();
-  startGamepad();
+  gamepadLater();
   onLoginNeeded(ensureSession);
   setPageActions({
     switchTab,

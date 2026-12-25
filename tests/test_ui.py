@@ -32,7 +32,7 @@ from veil.core import picker
 from veil.core.binary_catalog import Package, Source
 from veil.core.folders import Folders
 from veil.core.startup import BackgroundService, MacStartup
-from veil.web import account
+from veil.web import qr
 
 expect = playwright.expect
 DESKTOP = {"viewport": {"width": 1280, "height": 800}}
@@ -682,13 +682,13 @@ def test_a_phone_joins_with_the_qr_code_and_gets_help(
     open_page: OpenPage, filled: Application, chromium: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     links: list[str] = []
-    draw = account.qr_code  # type: ignore[attr-defined]
+    draw = qr.qr_code
 
     def keep(text: str) -> Any:
         links.append(text)
         return draw(text)
 
-    monkeypatch.setattr(account, "qr_code", keep)
+    monkeypatch.setattr(qr, "qr_code", keep)
     page = open_page()
     page.get_by_role("button", name="Connect a phone").click()
     page.get_by_text("Allow devices on my Wi-Fi").click()

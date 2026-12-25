@@ -111,6 +111,7 @@ def test_results_that_come_later_do_not_take_the_focus_away(open_page: OpenPage,
     waiting: list[Any] = []
     page.route("**/api/search?*", lambda route: waiting.append(route))
     page.keyboard.press("Control+k")
+    expect(field(page)).to_be_focused()
     page.keyboard.type("text")
     page.keyboard.press("ArrowDown")
     expect(page.locator(".find-hit").first).to_be_focused()

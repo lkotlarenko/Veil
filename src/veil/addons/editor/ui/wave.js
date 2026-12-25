@@ -125,8 +125,10 @@ export function createWave(host, { seek, trim, stepOf }) {
   scroller.addEventListener('scroll', later, { passive: true });
   new ResizeObserver(later).observe(element);
   // Other colours are needed as soon as the design changes.
-  new MutationObserver(later).observe(document.documentElement, { attributes: true });
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', later);
+  const design = new MutationObserver(later);
+  design.observe(document.documentElement, { attributes: true });
+  host.signal.addEventListener('abort', () => design.disconnect(), { once: true });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', later, { signal: host.signal });
   scroller.addEventListener('wheel', event => {
     if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();

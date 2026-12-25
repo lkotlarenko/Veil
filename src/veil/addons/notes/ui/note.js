@@ -240,9 +240,11 @@ export function createNote(host, place, folders) {
       if (active && note.id === id && next.version > version && !saving && !dirty()) take(next);
     } catch (error) { if (/** @type {{ code?: string }} */ (error).code === 'gone' && active && note.id === id && !saving && !dirty()) { active = false; host.toast('This note was deleted on another device.'); host.go(''); } }
   });
-  addEventListener('beforeunload', event => { if (active && dirty()) event.preventDefault(); });
+  addEventListener('beforeunload', event => { if (active && dirty()) event.preventDefault(); }, { signal: host.signal });
 
   return {
+    /** Whether a note is open that is not saved. */
+    writing: () => active,
     /** @param {number | null} id */
     open: async id => {
       if (active && id === note.id) return;

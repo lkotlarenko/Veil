@@ -133,7 +133,7 @@ export function createMotion(host, { started, add, lost, named }) {
     update();
   };
   const toggle = () => { if (playing) pause(); else play(); };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }, { signal: host.signal });
 
   // --- Parts of the page ---
 

@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The search over everything: tools and settings are found right here, and what is inside of the addons by asking them.
 
-import { isMac, perform } from '../input/actions.js';
+import { perform } from '../input/actions.js';
 import { api } from '../kit/api.js';
 import { showModal } from '../kit/dialog.js';
 import { button, fill, h, icon } from '../kit/dom.js';
@@ -17,9 +17,6 @@ const PAUSE = 120;
 const MOST_TOOLS = 8;
 const MOST_SETTINGS = 6;
 const LONGEST = 100;
-
-/** What to press, for people. */
-export const SHORTCUT = isMac ? '⌘ K' : 'Ctrl K';
 
 /** Addons and the places in them that are always there. @param {AddonList} list @param {string} text @returns {Hit[]} */
 export function findTools(list, text) {
@@ -48,8 +45,9 @@ function fieldOfPage() {
 
 /**
  * @param {{ list: () => AddonList, go: (path: string) => void }} shell
+ * @param {{ text: string, enter: boolean }} [begun] what somebody typed before this was there
  */
-export function openSearch({ list, go }) {
+export function openSearch({ list, go }, begun) {
   const own = fieldOfPage();
   let over = false;
   /** @type {number | undefined} */
@@ -168,12 +166,10 @@ export function openSearch({ list, go }) {
     useField(field.value.trim());
   });
   element.addEventListener('click', event => { if (event.target === element) element.close(); });
+  field.value = (begun?.text || '').slice(0, LONGEST);
   draw();
   void showModal(element).then(() => { over = true; clearTimeout(timer); next?.(); });
+  if (field.value) void ask();
+  if (begun?.enter) openFirst();
   if (document.documentElement.dataset.input === 'gamepad') perform('keyboard');
-}
-
-/** What looks like a field on the homepage opens the search. @param {() => void} open */
-export function searchBar(open) {
-  return h('button', { type: 'button', class: 'find-open', 'aria-keyshortcuts': isMac ? 'Meta+K /' : 'Control+K /', on: { click: open } }, icon('search'), h('span', { class: 'grow cut' }, 'Search in Veil'), h('kbd', { 'aria-hidden': 'true' }, SHORTCUT));
 }

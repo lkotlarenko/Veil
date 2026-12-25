@@ -70,6 +70,7 @@ export default function start(host) {
       if (known === 'add' && waiting.length) { const files = waiting; waiting = []; await now.attach?.(files); }
       if (writing) /** @type {HTMLElement | null} */ (host.root.querySelector('.cd-edit textarea'))?.focus({ preventScroll: true });
     },
+    canClose: () => ![...views.values()].some(item => item.writing?.()),
     hide: () => { views.get(current)?.hide?.(); },
     receive: files => {
       const decks = files.filter(({ kind }) => kind === 'deck');

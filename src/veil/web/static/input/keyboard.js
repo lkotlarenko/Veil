@@ -189,7 +189,12 @@ export function closeKeyboard(returnFocus) {
   closing = false;
 }
 
+let started = false;
+
+/** Follow the fields. It does so once, however often somebody asks. */
 export function startScreenKeyboard() {
+  if (started) return;
+  started = true;
   setKeyboard(openKeyboard);
   document.addEventListener('focusin', event => {
     const field = event.target;

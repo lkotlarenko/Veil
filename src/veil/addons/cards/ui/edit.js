@@ -167,10 +167,12 @@ export function createEditor(host, isNew, leave) {
   form.addEventListener('keydown', event => { if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void save(); } });
   tags.input.addEventListener('keydown', event => { if (event.key === 'Enter' && tags.input.value.trim()) { event.preventDefault(); tags.take(); } });
   const element = h('div', { class: 'cd-edit' }, form, h('section', { class: 'stack fill', 'aria-label': 'Preview' }, h('h2', {}, 'Preview'), views));
-  addEventListener('beforeunload', event => { if (areas.some(area => area.value) && saved !== now()) event.preventDefault(); });
+  addEventListener('beforeunload', event => { if (areas.some(area => area.value) && saved !== now()) event.preventDefault(); }, { signal: host.signal });
 
   return {
     element, attach,
+    /** Whether something is written that is not saved. */
+    writing: () => areas.some(area => area.value) && saved !== now(),
     show: async id => {
       if (isNew) {
         if (!kinds.length) { ({ kinds } = await host.api('kinds')); kind = kinds[0]; drawKinds(); drawFields(); saved = now(); }

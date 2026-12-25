@@ -384,10 +384,11 @@ export default function start(host) {
     event.preventDefault();
     void openFile(file);
   });
-  addEventListener('beforeunload', event => { if (area.value && area.value !== safe) event.preventDefault(); });
+  addEventListener('beforeunload', event => { if (area.value && area.value !== safe) event.preventDefault(); }, { signal: host.signal });
 
   return {
     show: path => { void load.reload().catch(() => {}); if (path) void choose(path); if (!info) void look(); },
+    canClose: () => !area.value,
     hide: () => { commit(); tools.get(current)?.stop?.(); tasks.stop(); patterns.stop(); },
     receive: files => { if (files.length > 1) toast('One file can be open at a time. This is the first one.'); void openFile(files[0]); },
   };
