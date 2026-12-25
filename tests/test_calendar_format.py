@@ -4,15 +4,14 @@
 
 from __future__ import annotations
 
-import sys
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
 
+from tests.helpers import living_in
 from veil.addons.calendar import ics, rules, zones
 from veil.core.errors import Problem
 
@@ -206,17 +205,6 @@ TZOFFSETTO:+0100
 END:STANDARD
 END:VTIMEZONE
 END:VCALENDAR"""
-
-
-@contextmanager
-def living_in(zone: str) -> Iterator[None]:
-    if sys.platform == "win32":
-        pytest.skip("Windows cannot change the zone of one program.")
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setenv("TZ", zone)
-        time.tzset()
-        yield
-    time.tzset()
 
 
 @pytest.fixture

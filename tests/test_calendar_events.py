@@ -9,6 +9,7 @@ from datetime import date, datetime
 
 import pytest
 
+from tests.helpers import living_in
 from veil.addons.calendar import events, ics
 from veil.addons.calendar.events import Event
 
@@ -109,10 +110,21 @@ def test_what_was_read_is_written_again() -> None:
     assert (again.events, again.zones, again.name) == (first.events, first.zones, first.name)
 
 
-def test_an_event_of_this_computer_has_the_same_time_everywhere() -> None:
+@pytest.mark.parametrize("zone", ["", "America/New_York", "UTC"])
+def test_an_event_of_this_computer_has_the_same_time_everywhere(zone: str) -> None:
+    with living_in(zone):
+        _same_time_everywhere(zone)
+
+
+def _same_time_everywhere(zone: str) -> None:
     event = Event("1", "Here", datetime(2026, 7, 1, 9), datetime(2026, 7, 1, 10), rule=one("DTSTART:20260701T090000", "RRULE:FREQ=DAILY;COUNT=3").rule)  # fmt: skip
     data = events.write([event], {}, NOW)
-    assert b"BEGIN:VTIMEZONE" in data and b"COUNT=3" in data
+    assert b"COUNT=3" in data
+    if zone:  # Everybody knows UTC, so nothing has to be described.
+        assert (b"BEGIN:VTIMEZONE" in data, b"DTSTART:20260701T090000Z" in data) == (
+            zone != "UTC",
+            zone == "UTC",
+        )
     (again,) = events.load(data).events
     assert (again.start, again.finish, again.rule) == (event.start, event.finish, event.rule)
     day = Event("2", "Day", datetime(2026, 7, 1), datetime(2026, 7, 2), all_day=True)
