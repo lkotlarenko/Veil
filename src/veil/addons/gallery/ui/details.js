@@ -19,7 +19,7 @@ function describeFacts(facts) {
   /** @type {[string, string][]} */
   const rows = [];
   if (facts.width) rows.push([t('Size in pixels'), `${facts.width.toLocaleString(LOCALE)} × ${facts.height.toLocaleString(LOCALE)}`]);
-  if (facts.format) rows.push([t('Format'), `${String(facts.format).toUpperCase()}${facts.moving ? ', moving' : ''}`]);
+  if (facts.format) rows.push([t('Format'), `${String(facts.format).toUpperCase()}${facts.moving ? `, ${t('moving')}` : ''}`]);
   if (facts.seconds) rows.push([t('Duration'), clock(facts.seconds)]);
   if (facts.frames) rows.push([t('Movement'), t`${facts.frames.toLocaleString(LOCALE)} frames in ${(facts.milliseconds / 1000).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} seconds`]);
   if (facts.rate) rows.push([t('Pictures per second'), String(Math.round(facts.rate * 100) / 100)]);

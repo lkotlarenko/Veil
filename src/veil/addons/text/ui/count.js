@@ -35,7 +35,7 @@ export function characters(text, most) {
     if (list.length >= most) break;
     const code = /** @type {number} */ (char.codePointAt(0));
     const bytes = [...new TextEncoder().encode(char)].map(byte => byte.toString(16).toUpperCase().padStart(2, '0')).join(' ');
-    list.push({ char: /[\p{C}\p{Z}]/u.test(char) ? '' : /\p{M}/u.test(char) ? `\u25cc${char}` : char, code: codeText(code), kind: KINDS.find(([test]) => test.test(char))?.[1] || 'Hidden', bytes });
+    list.push({ char: /[\p{C}\p{Z}]/u.test(char) ? '' : /\p{M}/u.test(char) ? `\u25cc${char}` : char, code: codeText(code), kind: KINDS.find(([test]) => test.test(char))?.[1] || t('Hidden'), bytes });
   }
   return list;
 }

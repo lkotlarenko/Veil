@@ -67,6 +67,7 @@
   "“{0}” cannot be brought back afterwards.": "“{0}” não pode ser trazido de volta depois.",
   "Size in pixels": "Tamanho em pixels",
   "Format": "Formato",
+  "moving": "animado",
   "Duration": "Duração",
   "Movement": "Movimento",
   "{0} frames in {1} seconds": "{0} quadros em {1} segundos",

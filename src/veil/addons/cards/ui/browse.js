@@ -89,9 +89,9 @@ export function createBrowser(host) {
   const address = (/** @type {number} */ start) => `find?${new URLSearchParams({ ...query, deck: String(query.deck), start: String(start) })}`;
   const find = async (/** @type {boolean} */ keep = false) => {
     const mine = turn += 1;
-    byDeck.set(query.deck ? deckName.replaceAll('::', ' › ') : 'All decks', !!query.deck);
+    byDeck.set(query.deck ? deckName.replaceAll('::', ' › ') : t('All decks'), !!query.deck);
     byState.set(STATES.find(([value]) => value === query.state)?.[1] || '', !!query.state);
-    byTag.set(query.tag || 'All tags', !!query.tag);
+    byTag.set(query.tag || t('All tags'), !!query.tag);
     byOrder.set(ORDERS.find(([value]) => value === query.order)?.[1] || '', false);
     const reply = await host.api(address(0));
     if (mine !== turn) return;

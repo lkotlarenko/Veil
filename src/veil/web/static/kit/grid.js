@@ -4,6 +4,7 @@
 
 import { onAction } from '../input/actions.js';
 import { h, icon } from './dom.js';
+import { t } from './i18n.js';
 import { dragToMove } from './order.js';
 
 /** @type {Record<string, string>} */
@@ -63,7 +64,7 @@ export function createGrid({ label, ratio = 1, titled = false, prompts = 'grid',
   const create = index => {
     const { name, thumb, kind, saved, selected, note, noteLabel, turn, thumbs = [], mark, markLabel, moving } = tile(index);
     const picture = (/** @type {string} */ src) => h('img', { class: 'private', alt: '', decoding: 'async', draggable: false, data: { src } });
-    const button = h('button', { type: 'button', class: `tile ${titled ? 'titled' : ''}`, tabIndex: index === active ? 0 : -1, 'aria-label': `${name}${mark ? `, ${markLabel || mark}` : ''}${saved ? ', saved' : ''}${noteLabel ? `, ${noteLabel}` : ''}`, 'aria-pressed': selected, data: { index }, on: {
+    const button = h('button', { type: 'button', class: `tile ${titled ? 'titled' : ''}`, tabIndex: index === active ? 0 : -1, 'aria-label': `${name}${mark ? `, ${markLabel || mark}` : ''}${saved ? `, ${t('saved')}` : ''}${noteLabel ? `, ${noteLabel}` : ''}`, 'aria-pressed': selected, data: { index }, on: {
       click: () => { setActive(index); open(index); },
       focus: () => { setActive(index); if (moving && !selected) move(button, moving); },
       blur: () => rest(button),

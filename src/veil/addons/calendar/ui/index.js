@@ -14,7 +14,7 @@ import { createHours } from './week.js';
 /** @type {[string, string][]} */
 const VIEWS = [['month', t('Month')], ['week', t('Week')], ['day', t('Day')], ['agenda', t('Agenda')]];
 /** The pages behind, with their titles. @type {Record<string, string>} */
-const INNER = { event: 'Event', edit: t('Change event'), new: t('New event'), calendars: t('Calendars'), connect: t('Connect a calendar') };
+const INNER = { event: t('Event'), edit: t('Change event'), new: t('New event'), calendars: t('Calendars'), connect: t('Connect a calendar') };
 const LAST = 'veil.calendar.view';
 
 /** @type {import('../../../web/static/shell/host.js').StartPage} */

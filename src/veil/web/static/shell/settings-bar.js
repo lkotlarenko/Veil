@@ -59,7 +59,7 @@ export function barSection(list, use) {
     if (waiting) return;
     const { bar } = list();
     const active = place.contains(document.activeElement) ? document.activeElement : null;
-    const name = active?.getAttribute('aria-label')?.replace('Do not keep in front', t('Keep in front'));
+    const name = active?.getAttribute('aria-label')?.replace(t('Do not keep in front'), t('Keep in front'));
     if (mode !== bar.mode || bar.mode === 'smart') {
       mode = bar.mode;
       fill(place,
@@ -75,7 +75,7 @@ export function barSection(list, use) {
     }
     if (bar.mode === 'fixed') order.set(all());
     if (!active || active.isConnected) return;
-    const same = [...place.querySelectorAll('[aria-label]')].find(item => item.getAttribute('aria-label')?.replace('Do not keep in front', t('Keep in front')) === name);
+    const same = [...place.querySelectorAll('[aria-label]')].find(item => item.getAttribute('aria-label')?.replace(t('Do not keep in front'), t('Keep in front')) === name);
     /** @type {HTMLElement | null} */ (name && same || place.querySelector('.choice [aria-pressed="true"]'))?.focus({ preventScroll: true });
   };
   draw();
