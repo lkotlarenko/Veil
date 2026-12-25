@@ -10,14 +10,14 @@ from typing import Any
 
 import pytest
 from PIL import Image
-from playwright.sync_api import expect
 
-from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad
+from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad, playwright  # type: ignore[attr-defined]
 from tests.helpers import PASSWORD, Browser
 from tests.household import Person, invite, open_folders
 from tests.test_ui_screens import SCREENS
 from veil.app import Application
 
+expect = playwright.expect
 DESKTOP = {"viewport": {"width": 1280, "height": 800}}
 PHONE = {"viewport": {"width": 320, "height": 640}, "has_touch": True, "is_mobile": True}
 

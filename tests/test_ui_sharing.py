@@ -8,15 +8,15 @@ import os
 from typing import Any
 
 import pytest
-from playwright.sync_api import expect
 
-from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad
+from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad, playwright  # type: ignore[attr-defined]
 from tests.helpers import Browser, finish
 from tests.household import Person, invite
 from tests.test_drop import put
 from veil.addons.calendar.addon import CalendarAddon
 from veil.app import Application
 
+expect = playwright.expect
 DESKTOP: dict[str, Any] = {"viewport": {"width": 1280, "height": 800}}
 PHONE: dict[str, Any] = {"viewport": {"width": 320, "height": 640}, "has_touch": True, "is_mobile": True}
 
