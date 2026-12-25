@@ -28,7 +28,12 @@ the [changelog](../CHANGELOG.md).
 | 1.4 Find, hear and read | 1.4.0 | A search over everything, straight rows and ordered settings, notifications, moving pictures everywhere, a stronger Editor, folders in the Gallery, text recognition in Scan, speech to text | Done |
 | 1.5 Day by day | 1.5.0 | A logbook for medicine, a calendar that can also show what other addons plan, and a guide inside Veil | Done |
 | 1.6 A Veil for the household | 1.6.0 | Own profiles with own passwords and completely separate data, an owner and members | Done |
-| 1.7 Quiet and quick | 1.7.0 | Graphs for addons and the computer, tools that rest while nobody needs them, room for games, new pages on the website | Done | Planned |
+| 1.7 Quiet and quick | 1.7.0 | Graphs for addons and the computer, tools that rest while nobody needs them, room for games, new pages on the website | Done |
+| 1.8 In your language | 1.8.0 | Portuguese and Spanish, stronger protection of the login, recovery after a crash, users who share, simpler themes, a warm first start | In progress |
+| 1.9 Listen, read and write | 1.9.0 | Tunes, Books and Docs, and more from the Media Downloader | Planned |
+| 1.10 Life and learning | 1.10.0 | Finances and Health, more in Meds and Kana, deeper statistics | Planned |
+| 1.11 Together | 1.11.0 | Addons by others to discover inside Veil, the second version of the SDK, credits, sharing everywhere | Planned |
+| 2.0 One whole | 2.0.0 | A pass over every screen in every language, a deep search for mistakes, tidy code and documents, a new website | Planned |
 
 ## What the principles mean for each milestone
 
@@ -233,6 +238,125 @@ installer still finds, saves and deletes everything. Sessions still only live in
 
 In the end, most of the gain came from not loading things at all: Veil starts with fewer parts, and a page fetches a tool when somebody opens it. Going to rest closes databases, helpers and
 kept lists. It gives back little memory by itself, because Python keeps the parts of a program that it has loaded once. [ARCHITECTURE.md](../ARCHITECTURE.md#cost) has the numbers.
+
+## From 1.8.0 to 2.0.0
+
+Five releases, one after the other. Every one keeps the laws in [CLAUDE.md](../CLAUDE.md): layers, nothing to do while idle, 1 GB of free space, own files stay as they are,
+touch, mouse, keyboard and gamepad, all themes, WCAG 2.2 AA. From 1.8.0 on, every text exists in English, Brazilian Portuguese and Spanish. A box is ticked when its part is built **and** tested.
+
+### 1.8.0 — Core Foundation: Multi-Language (i18n), Hardened Security, Self-Healing Supervisor, Smarter Hibernation, Users Overhaul & UX Foundations
+
+Build these core upgrades first so every new addon in `v1.9.0`–`v1.11.0` inherits them natively:
+
+- [ ] **1.** **Multi-Language System (i18n Modulation SDK) & Full Copy Polish:**
+  - [ ] Build a clean, modular localization engine (`core/i18n.py` + lightweight frontend loader) supporting structured locale catalogs, variable interpolation, pluralization rules, localized dates/numbers/currencies, automatic fallback to English, RTL readiness, and SDK support so community addons ship their own translations cleanly.
+  - [ ] **Copy Audit:** While porting every existing Veil string into the English catalog (`en`), tighten and polish wording across the entire app so every label, helper text, error, and empty state sounds clear, natural, warm, and consistent.
+  - [ ] Ship complete, natural, carefully checked translations for **English (`en`)**, **Brazilian Portuguese (`pt-BR`)**, and **Spanish (`es`)**, selectable per user in Settings (and during first-run setup).
+  - [ ] Add automated CI validation (`scripts/i18n_check.py`: missing keys, broken placeholders, orphan keys, wide-string layout checks in `pt-BR`/`es`) and a clear **`docs/TRANSLATING.md`** guide so community contributors can add new languages effortlessly.
+- [ ] **2.** **Security Hardening (Brute-Force & Attack Resistance):**
+  - [ ] Add robust **password brute-force protection**: per-IP and per-user progressive exponential backoff, rate limiting, constant-time password verification, bounded lockout with safe local-host owner recovery path (never permanently locking out the machine's own owner), and a clean **Security Activity Log** in Settings showing recent failed login attempts and active sessions.
+  - [ ] Audit session rotation, CSRF/Origin checks, password strength guidance, and token entropy across all endpoints.
+- [ ] **3.** **Self-Healing Server Supervisor, Crash Recovery & Auto-Attached Bug Report Builder:**
+  - [ ] Wrap Veil's server process inside the launcher/supervisor so if the server crashes unexpectedly, the supervisor catches the exit, restarts Veil cleanly (with bounded crash-loop protection + automatic fallback to safe mode if repeated crashes occur), and writes a structured **Crash Report** on disk.
+  - [ ] Surface a calm, helpful recovery notice in the UI (and under `Settings → Advanced → Diagnostics & Bug Reports`) explaining what happened in plain language, suggested recovery steps, and a **"Create Bug Report"** flow that automatically gathers **strictly redacted** logs, crash traceback, Veil version, OS/Python info, enabled addons, and memory/disk summary—**guaranteed zero secrets, passwords, tokens, session IDs, personal paths, or filenames** (proven by automated redaction tests)—with 1-click Copy or Download bundle + pre-filled GitHub Issue link.
+- [ ] **4.** **Hibernation, Scheduled Tasks & Preload Top-3 Addons:**
+  - [ ] Guarantee hibernation **never** cancels or interrupts an active job, active upload/download, or active media stream (reference-counted leases).
+  - [ ] Guarantee scheduled tasks (Meds reminders, Calendar reminders, Cards/Kana reminders, Auto Cloud Backups, CalDAV syncs) **never** get missed when an addon is hibernated—core's persisted alarm registry wakes only the exact handler needed at the exact due time, keeping **0 ms CPU / 0 wake-ups** otherwise.
+  - [ ] Add a per-user setting: **"Preload my top 3 most-used addons on login"** (opt-in/toggleable, powered by local usage rankings) so favorite tools open instantaneously while unused tools stay cold.
+- [ ] **5.** **Granular Notifications Settings:**
+  - [ ] Upgrade `Settings → Notifications` into a dedicated, super clear control center where each user controls **per-addon** and **per-event-type** notification toggles (e.g., *Cards daily study*, *Kana streak reminder*, *Meds dose & refill alerts*, *Calendar event alerts*, *Health reminders*, *Fetch/Downloader completed*, *Backup failures*), delivery channels (OS / Browser / In-App), Quiet Hours, Gaming DND, and Test Notification.
+- [ ] **6.** **Users Overhaul (Rename "Household" → "Users") & Multi-User Sharing Foundation:**
+  - [ ] Rename *"Household"* to **"Users"** cleanly across the entire UI, settings, routes (keeping backward-compatible migration), and docs.
+  - [ ] Give every user customizable **Display Name**, **Avatar** (cropped photo upload, Gallery pick, or sharp color/initials badge), and **Personalized Homescreen Greeting** (e.g., *"Good evening, Elly"*, toggleable per user).
+  - [ ] Build a clean, secure core **User-to-User Sharing** contract (`core/sharing.py`) with strict Owner/Member isolation preserved by default: users can intentionally share specific items (Notes, Gallery albums/files, Drop files, Cards decks, Calendar events, and upcoming Tunes/Books/Docs/Finances items) with another local user, with explicit **Read-only** vs. **Collaborate/Copy** modes, incoming share inbox/accept, and instant revoke (verified with two-user security & IDOR tests).
+- [ ] **7.** **Redesigned, Effortless Theme Selector & Theme Creator:**
+  - [ ] Rebuild the **Theme Creator** so anyone can make a good-looking theme in seconds without getting confused:
+    - [ ] **Easy Mode (Default):** Pick a base (*Light / Dark / AMOLED / Sepia*), pick 1–2 colors (Accent + optional Surface tint), choose corner style & contrast feel → Veil auto-generates a full, harmonious, WCAG 2.2 AA-guaranteed palette with a **live interactive preview** showing real Veil cards, buttons, inputs, switches, and nav bar side-by-side.
+    - [ ] **Fine-Tune Mode (Optional collapsible section):** Adjust individual semantic groups cleanly with live contrast meters and automatic contrast guard.
+- [ ] **8.** **First-Run Wizard, Uninstall Safety, Desktop Shortcut / PWA, Update UX & Installer Metadata Audit:**
+  - [ ] **First Screen After Install:** Build a warm, polished, responsive onboarding flow on first launch (choose Language, Theme, Owner Name & Avatar, password setup, optional quick links to add a Gallery folder / pair phone / create desktop shortcut).
+  - [ ] **Move Uninstall Out of Tray:** Remove the **Uninstall** button from the system tray completely. Place **Uninstall Veil** exclusively under **`Settings → Advanced`** (Owner-only), requiring explicit confirmation, **offering to create a full Backup right before uninstalling**, and asking clearly whether to keep or delete Veil's data (never touching external Gallery folders).
+  - [ ] **Desktop Shortcut & Install as Web App (PWA):**
+    - [ ] Add a one-click **"Create Desktop Shortcut"** button in Settings (cross-platform: `.desktop` on Linux, `.lnk` on Windows, `.webloc`/alias on macOS) pointing straight to Veil's UI.
+    - [ ] Add full **PWA support** (`manifest.webmanifest`, sharp maskable icons, `theme-color`, clean service worker strictly respecting auth/offline safety without caching private data unsafely) + an in-app *"Install as Web App"* guide/button that triggers the browser install prompt when eligible (and explains calmly if browser trust/CA setup is needed on LAN).
+  - [ ] **Upgraded Update Detection & Changelog Dialog:** Let Veil check for updates cleanly (opt-in check + subtle badge/banner when a verified signed release is available) and open a **"Update Available"** sheet showing the version, human-readable **What's New** highlights from the signed manifest/notes, and a 1-click **Update Now** button—strictly AV-safe (signed Ed25519 manifests, zero suspicious packer/self-overwrite behavior).
+  - [ ] **Complete Installer & Binary Metadata Audit:** Audit every built artifact on Windows (`.exe` PE `VERSIONINFO`, multi-res `.ico`, Inno Setup metadata), macOS (`.app` `Info.plist`, `.icns`, `.dmg`), and Linux (AppImage, `.deb`, `.desktop`, AppStream `.metainfo.xml`, hicolor icons) plus update manifests to verify 100% complete metadata and sharp icons everywhere.
+- [ ] **9.** **Clean Addon Renames:**
+  - [ ] Rename **Booru Explorer** → **`Boards`** (display subtitle *"Media Boards"* so the nav bar stays single-line and crisp) and **Video Downloader** → **`Media Downloader`** (short nav label *"Downloader"*), keeping all existing data, routes/bookmarks, and settings migrating seamlessly.
+
+### 1.9.0 — Media & Creation: `Tunes`, Upgraded `Media Downloader`, `Books` & `Docs` (With Full Visual PDF Editor)
+
+*(Every addon built natively with i18n `en`/`pt-BR`/`es`, lazy on-demand loading, hibernation leases, Global Search, and Multi-User Sharing)*
+
+- [ ] **1.** **New Addon — `Tunes` (Creative Music & Podcast Player):**
+  - [ ] **Music Library:** Scan configured audio folders (via `security/paths.py`, reading embedded tags & cover art cleanly—MP3, FLAC, Opus, OGG, M4A/AAC, WAV), organize by Songs, Albums, Artists, Genres, Folders, Favorites, and custom **Playlists** (plus `.m3u` import/export and multi-user playlist sharing).
+  - [ ] **Rich Playback & Visual Polish:** Clear player UI with smooth theme-harmonized album-art ambient glow & subtle visualizer/progress animations (strictly honoring `prefers-reduced-motion` and **0 idle CPU** when paused), persistent mini-player bar while browsing Tunes, queue reordering, shuffle/repeat, **synced & unsynced lyrics** (embedded tags or sidecar `.lrc`), **audio equalizer presets**, playback speed, crossfade/gapless polish, and a **Sleep Timer**.
+  - [ ] **Podcasts Built In:** Opt-in RSS podcast subscriptions (strictly via `security/outbound.py`, XXE/size-hardened XML parser), episode streaming or local downloading via the job engine, per-episode resume position, playback speed (`0.75×`–`2.5×`), skip-forward/back buttons, and chapter markers.
+  - [ ] **Smart Local Discovery & Listening Stats:** Auto-generated local mixes (*Most Played*, *Recently Added*, *Rediscover Forgotten Gems*, *Artist/Genre Mix*, *On Repeat*), plus a rich **Tunes Statistics** tab (total listening time, top tracks/artists/albums/genres, listening streak, SVG charts).
+  - [ ] **Deep Cross-Addon Integrations (Via Core Intents):**
+    - [ ] **1-Click "Open in Editor"** button on any track in Tunes (so you can trim intros/end credits, normalize volume, or denoise in Editor and save right back cleanly).
+    - [ ] Seamless intake from **Media Downloader** (audio extracted from videos lands directly in Tunes with cover art & metadata embedded) and **Fetch** (downloaded music/podcasts).
+- [ ] **2.** **Upgraded `Media Downloader`:**
+  - [ ] Expand capabilities cleanly on top of Veil's sandboxed `yt-dlp`/FFmpeg runner: **Audio-Only Mode** with automatic embedded cover art + metadata tags + 1-click **"Send to Tunes"** destination, playlist/channel batch queue with item selection, subtitle & chapter embedding, custom quality/format presets, and smooth 1-click handoff to **Gallery**, **Tunes**, **Editor**, or **Drop**.
+- [ ] **3.** **New Addon — `Books` (Fully Fledged All-Format Book Reader):**
+  - [ ] Dedicated personal e-book library & reader supporting **EPUB**, **PDF**, **FB2**, **DRM-free MOBI/AZW**, **TXT**, **Markdown**, and **CBZ** (strictly zero DRM circumvention; safe zip-slip/XXE/XSS sanitization on every EPUB/FB2 HTML chapter).
+  - [ ] **Library & Reading Tracker:** Bookshelves, collections, series grouping, reading status (*Want to Read, Reading, Finished, On Hold*), progress %, reading time tracker, yearly reading goal, ratings & short personal reviews, cover grid/list view, and multi-user book/shelf sharing.
+  - [ ] **Reader Experience:** Customizable font family, font size, line height, margins, justification, Light/Dark/Sepia/AMOLED themes, paginated or continuous scroll mode, Table of Contents, bookmarks, **color highlights & margin notes** (with 1-click *"Export highlights to Notes"* or *"Turn highlight into Flashcard in Cards"* via core intents), in-book search, optional browser Read-Aloud / TTS, and full mobile tap-zones + gamepad controls.
+- [ ] **4.** **New Addon — `Docs` (Rich Document Editor + Full Visual PDF Editor):**
+  - [ ] **Rich Document Workspace (Word / Google Docs-like):** Create and edit formatted documents locally (headings, bold/italic/underline/strike, text/highlight colors, lists, interactive checklists, tables, links, aligned embedded images, page-view vs. continuous view, live word/character/page count, named version snapshots, multi-user document sharing).
+  - [ ] **Broad Document Interoperability:** Safe import & export for **`.docx`**, **`.odt`** (if cleanly supported without heavy deps), **`.md`**, **`.txt`**, sanitized **`.html`**, and print-ready **`.pdf`**—strictly XSS- and XXE-hardened.
+  - [ ] **Full Visual PDF Editor Mode:** Open any PDF (from Gallery, Drop, Scan, or upload) onto an interactive visual page editor where users can **add, drag/move, resize, and rotate text blocks, images, handwritten/drawn signatures or stamps, highlights, and shapes directly on PDF pages**, reorder/rotate/delete/insert/merge pages, fill interactive PDF form fields, and export a sharp saved PDF—reusing Veil's existing PDF engine/libs cleanly with full memory/timeout/attack protection.
+
+### 1.10.0 — Life, Learning & Wellness: `Finances`, `Health`, Upgraded `Meds`, Upgraded `Kana` & Deeper `Statistics`
+
+- [ ] **1.** **New Addon — `Finances` (Personal Finance & Budget):**
+  - [ ] **Complete Tracking:** Accounts (checking, savings, cash, credit cards, wallets), multi-currency support (formatted cleanly via i18n, e.g., `R$`, `$`, `€`), income/expense/transfer entries, recurring bills & subscriptions (with optional Calendar overlay & due-date Notifications), split transactions, custom categories/tags, and receipt photo attachment (from Gallery/Scan).
+  - [ ] **Budgets, Goals & Insights:** Monthly/category budgets with visual progress & overspend warnings, savings goals, installment/debt tracker, optional **shared household/multi-user budgets** via `core/sharing.py`, and sharp **native SVG charts** (monthly cashflow, category donut/bars, net worth trend, budget vs. actual).
+  - [ ] **Spreadsheet Power (`.csv` & `.xlsx`):** Full import (interactive column mapper + duplicate detection) and export to `.csv` and `.xlsx`—with **strict CSV/Excel formula-injection neutralization** (`=`, `+`, `-`, `@`, `\t`, `\r` safely escaped on export, verified by attack tests).
+- [ ] **2.** **New Addon — `Health` (Holistic Wellness Hub + Open-Health Interoperability):**
+  - [ ] **Water Intake Tracker:** Crisp visual daily hydration progress ring, 1-tap customizable cup/mL presets, streak tracking, and gentle opt-in hydration reminders via Notifications.
+  - [ ] **Weight & Body Metrics Tracker:** Fast logging (`kg`/`lb`), trend chart with 7-day moving average, optional gentle target range, and notes.
+  - [ ] **Addiction & Habit Support:** Compassionate, private streak & sobriety counters, milestone celebrations, trigger/craving quick-log & coping-note space, and non-judgmental reset keeping past streak progress visible.
+  - [ ] **Daily Check-In (Sleep, Mood, Energy & Custom Trackers):** Quick 10-second daily wellness check-in with trend graphs.
+  - [ ] **Open-Health Import/Export:** Clean local import/export for open standards (CSV, structured open JSON, and safe XXE-protected Apple Health / Health Connect export parsing) so the user always owns 100% of their health data.
+  - [ ] **Deep Integrations:** Tight decoupled links with **Meds** (view dose adherence beside wellness trends), **Calendar** (opt-in wellness/hydration/milestone overlays), and **Notifications** (gentle customizable reminders).
+- [ ] **3.** **Upgraded `Meds` Addon:**
+  - [ ] Add **every-N-days schedules** (e.g., once every 5 days, every 10 days, every 14 days, custom multi-day cycles from a start date) alongside fixed times, every-N-hours, weekdays, and PRN.
+  - [ ] Polish Meds UI/UX (clearer timeline cards, quick refill log, dose history filters, adherence insights) and deepen **Calendar**, **Health**, and **Notifications** integration.
+- [ ] **4.** **Upgraded `Kana` (Japanese Learning) + Audio Fix:**
+  - [ ] **Audit & Fix Audio Pronunciation:** Test and guarantee that Kana audio pronunciation genuinely works reliably across desktop & phone browsers—keep `ja-JP` Web Speech when present AND provide a crisp, reliable offline pronunciation fallback (e.g., lightweight synthesized/bundled permissive open audio or clean Web Audio fallback—verify exact AGPL-3.0 compatibility and small size) so clicking any kana **never** fails silently.
+  - [ ] **Expanded Japanese Learning Material:** Add dedicated **Katakana Loanwords** practice, **Dakuten/Handakuten & Yōon drills**, **Long Vowels (`ー`) & Sokuon (`っ`/`ッ`) listening/contrast drills**, **Real Reading Practice** (short Japanese phrases/sentences filtered to kana you've already learned, with toggleable romaji & meaning), **IME-Style Romaji Typing Speed Drill**, built-in **Spaced-Repetition weak-spot review queue**, deeper `Cards` deck sync, and **opt-in daily Learning Reminders** via Notifications.
+  - [ ] Upgrade **Cards** notifications too (smart daily due-card summary reminder on the user's chosen schedule, respecting Quiet Hours & Gaming DND).
+- [ ] **5.** **Deeper `Statistics` (`Settings → Statistics`):**
+  - [ ] Expand Statistics with rich per-addon drill-down views and timeframe filters (`7 days / 30 days / Year / All time`): Tunes listening time & top genres, Books pages/hours & reading goal, Finances savings/budget overview (respecting privacy toggle), Health hydration/streaks, Meds adherence, Cards retention, Kana mastery, Gallery/Drop/Fetch/Docs/Notes usage—all native SVG, per-user isolated, and **0 idle cost**.
+
+### 1.11.0 — Community Addons Explorer, SDK v2, Modular `Credits` & Cross-Addon Sharing Polish
+
+- [ ] **1.** **Community Addons Explorer & Developer Submission Pipeline:**
+  - [ ] Add a **"Discover / Community Addons"** browser right inside Addon Manager: fetches an opt-in, schema-verified community catalog JSON (via `security/outbound.py`), showing searchable categories, descriptions, author, license, version, verified-registry vs. custom-URL badge, full permissions preview, and 1-click install/update (still showing the mandatory plain-language security warning before installing third-party code).
+  - [ ] Build a clean, transparent **developer submission workflow** directly in the repo (catalog folder/schema + automated submission validation script + GitHub Actions PR check verifying manifest schema, AGPL/OSS license, SHA-256 checksums, and security checks) with crystal-clear step-by-step docs in `docs/ADDON_SDK.md` and inside the in-app **Addon Studio**.
+- [ ] **2.** **SDK v2 Full-Parity Upgrade:**
+  - [ ] Extend the Addon SDK cleanly (backward-compatible with `v1` manifests) to expose **i18n catalogs**, **per-addon Notification events**, **Multi-User Sharing**, **Calendar feeds**, **Global Search**, **Statistics cards**, **Hibernation leases**, and **File Offers**—updating the reference example addon, scaffold generator, author test CLI, and `docs/ADDON_SDK.md`.
+- [ ] **3.** **Modular `Credits` Page (`Settings → Credits & About` + linked from `Guide`):**
+  - [ ] Build a warm, well-designed **Credits** page powered by a clean modular `credits.json` manifest listing Veil's creator, code/design/translation/addon contributors (with roles and links), a direct link to the open-source repository and bug-report tool, and a searchable, nicely formatted **Third-Party Libraries & Licenses** viewer generated from `THIRD_PARTY_NOTICES.md`.
+- [ ] **4.** **Full Multi-User Sharing & Integration Sweep:**
+  - [ ] Ensure smooth, secure sharing and cross-addon handoffs across **Notes, Gallery, Drop, Cards, Books, Tunes, Docs, Calendar, Finances, Meds, Health, Media Downloader, Fetch, Scan, Text, and Editor**.
+
+### 2.0.0 — Polish: Deep Bug Hunt, UI/UX Consistency Pass, Repo & Codebase Cleanup, Docs & GitHub Pages Sync
+
+Before tagging **`v2.0.0`**, perform an exhaustive, top-to-bottom quality pass so the entire app and repository look like a flagship open-source project anyone can pick up and understand immediately:
+- [ ] **1.** **App-Wide UI/UX Consistency & Localization Sweep:**
+  - [ ] Visually inspect screens across **all** addons in **English, `pt-BR`, and `es`** (catching longer Portuguese/Spanish strings before they wrap or clip), desktop, 320px phone, wide fonts, 200% zoom, Light/Dark/High-Contrast/Custom themes, keyboard, and gamepad + virtual cursor. Fix every alignment, spacing, button-height, contrast, or UX inconsistency.
+- [ ] **2.** **Deep Bug Hunt, Security Audit & Upgrade Chain:**
+  - [ ] Adversarial security & fuzz pass across every new surface (brute-force protection, crash-report redaction, multi-user sharing IDOR/BOLA, `.docx`/`.epub`/PDF/CSV-formula/Open-Health XML/Podcast RSS attacks, Community Explorer catalog validation), protection-removal checks on all new defenses, randomized browser monkey pass, and complete upgrade migration test (`0.11.0` → `1.0.0` → `1.7.0` → `2.0.0`).
+- [ ] **3.** **Codebase, Repo & Documentation Cleanup:**
+  - [ ] Clean up dead code, split oversized modules cleanly, verify crystal-clear folder structure and contributor onboarding (`README.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md`, `SECURITY.md`, `PRIVACY.md`, `docs/USER_GUIDE.md`, `docs/ADDON_SDK.md`, `docs/TRANSLATING.md`, `docs/TESTER_GUIDE.md`, `docs/SIGNING_AND_RELEASES.md`, `THIRD_PARTY_NOTICES.md`, `CHANGELOG.md`), with sharp up-to-date screenshots and visual diagrams.
+- [ ] **4.** **Full GitHub Pages Refresh:**
+  - [ ] Update the interactive GitHub Pages frontend to `v2.0.0` with **all** browser-capable addons running cleanly (including `Docs`, `Finances`, `Health`, `Books`, `Credits`, the `en`/`pt-BR`/`es` language switcher, redesigned Theme Studio, and upgraded Download & Info Hub).
+- [ ] **5.** **Final Benchmarks & Release Gate:**
+  - [ ] Compare cold start, idle RAM, warm RAM, hibernated RAM, **0 ms CPU / 0 wake-ups while idle**, and Homepage JS/CSS size against `1.7.0`.
+  - [ ] Run full Ruff, strict `mypy` (Linux/macOS/Windows), `pytest`, `tsc --checkJs`, Playwright, `tests/test_workflow_security.py`, `scripts/i18n_check.py`, and full secret + private-key content scan.
+  - [ ] Push, verify CI + all four installers (Linux, Windows, Intel Mac, Apple Silicon), tag **`v2.0.0`** on that exact verified commit, verify built files against the manifest, and list every release that waits for approval.
 
 ## Shared parts of the milestones before 1.0.0
 
