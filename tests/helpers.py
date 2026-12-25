@@ -248,7 +248,7 @@ def wait_for(ready: Callable[[], object], seconds: float = 15) -> None:
         time.sleep(0.005)
 
 
-def finish(engine: JobEngine, job_id: str) -> Job:
+def finish(engine: JobEngine, job_id: str, seconds: float = 15) -> Job:
     """Wait for the end of a job."""
 
     def current() -> Job:
@@ -256,5 +256,5 @@ def finish(engine: JobEngine, job_id: str) -> Job:
         assert job is not None
         return job
 
-    wait_for(lambda: current().state not in UNFINISHED and job_id not in engine._running)
+    wait_for(lambda: current().state not in UNFINISHED and job_id not in engine._running, seconds)
     return current()

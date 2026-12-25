@@ -22,6 +22,7 @@ from veil.security.outbound import OutboundClient
 
 # Of all languages and other parts, the tests only need these.
 PARTS = {"tesseract-eng", "tesseract-por", "tesseract-jpn", "whisper-tiny"}
+PAUSES = (5, 20, 0)  # Seconds after each try. A server may be busy for a moment.
 
 
 def main(folder: Path, only: list[str]) -> int:
@@ -39,9 +40,13 @@ def main(folder: Path, only: list[str]) -> int:
                 print(f"{package.name} {package.version}: {offered[package.id]}")
                 continue
             started = time.monotonic()
-            job = binaries.install([package.id])
-            while (now := jobs.get(job.id)) and now.state in UNFINISHED:
-                time.sleep(0.1)
+            for pause in PAUSES:
+                job = binaries.install([package.id])
+                while (now := jobs.get(job.id)) and now.state in UNFINISHED:
+                    time.sleep(0.1)
+                if now and now.state == SUCCEEDED:
+                    break
+                time.sleep(pause)
             state = f"{now.state} {now.error}" if now else "lost"
             print(f"{package.name} {package.version}: {state} ({time.monotonic() - started:.0f} s)")
             failed |= not now or now.state != SUCCEEDED

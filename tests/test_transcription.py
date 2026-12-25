@@ -211,20 +211,23 @@ def test_another_library_is_refused(tmp_path: Path) -> None:
 
 
 @needs_whisper
-def test_hostile_sounds(real: Bench, tmp_path: Path) -> None:
-    """Noise, a hum and very short sounds may give no text or a wrong one, but nothing breaks."""
+@pytest.mark.parametrize(
+    "source",
+    [
+        "anoisesrc=d=40:a=1",
+        "sine=f=50:d=40",
+        "sine=f=900:d=0.01",
+        "aevalsrc='sgn(sin(9*t))':d=30",
+    ],
+    ids=["noise", "hum", "moment", "square"],
+)
+def test_hostile_sounds(real: Bench, tmp_path: Path, source: str) -> None:
+    """They may give no text or a wrong one, but nothing breaks. All together take too long on a slow computer."""
+    path = tmp_path / "sound.wav"
     ffmpeg = [program("ffmpeg"), "-v", "error", "-f", "lavfi", "-i"]
-    made = {
-        "noise": "anoisesrc=d=40:a=1",
-        "hum": "sine=f=50:d=40",
-        "moment": "sine=f=900:d=0.01",
-        "square": "aevalsrc='sgn(sin(9*t))':d=30",
-    }
-    for name, source in made.items():
-        path = tmp_path / f"{name}.wav"
-        subprocess.run([*ffmpeg, source, str(path)], check=True, timeout=60)
-        job = real.end(real.start(path))
-        assert job.state == SUCCEEDED or job.error == "Veil heard no speech in this sound.", (name, job.error)
+    subprocess.run([*ffmpeg, source, str(path)], check=True, timeout=60)
+    job = real.end(real.start(path))
+    assert job.state == SUCCEEDED or job.error == "Veil heard no speech in this sound.", job.error
 
 
 @needs_tools

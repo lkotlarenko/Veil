@@ -25,6 +25,7 @@ from veil.app import Application
 from veil.core.notifications.notes import DONE, Note
 
 expect = playwright.expect
+WATCHED = "veil-watched"  # The lock of a page that somebody can see.
 DESKTOP: dict[str, Any] = {"viewport": {"width": 1366, "height": 768}}
 PHONE: dict[str, Any] = {"viewport": {"width": 320, "height": 640}, "has_touch": True, "is_mobile": True}
 FAULTS = "status of 4"  # The browser writes refused requests down.
@@ -344,7 +345,8 @@ def test_an_old_list_never_takes_back_a_new_message(open_page: OpenPage, on: App
     page = open_page("#/settings/notifications", **DESKTOP)
     allow(page)
     page.evaluate(AWAY, True)
-    wait_for(lambda: len(on.events._subscriptions) == 1)
+    unseen = f"navigator.locks.query().then(all => !all.held.some(lock => lock.name === '{WATCHED}'))"
+    wait_for(lambda: page.evaluate(unseen) and len(on.events._subscriptions) == 1)
     say(on, "First", key="a")
     wait_for(lambda: len(outside(page)) == 1)
     page.wait_for_timeout(300)

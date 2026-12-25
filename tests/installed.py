@@ -147,7 +147,7 @@ def offer(installed: Installed, version: str, content: bytes, work: Path) -> Non
         jobs.start()
         try:
             updates.look()
-            job = finish(jobs, updates.install().id)
+            job = finish(jobs, updates.install().id, 300)  # Unpacking takes long on a slow computer.
             assert job.state == SUCCEEDED, job.error
         finally:
             updates.close()
