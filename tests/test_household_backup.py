@@ -20,6 +20,7 @@ from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 from veil.core.backup.archive import Archive
 from veil.core.backup.swap import DONE, FAILED, READY
+from veil.core.household.people import MAX_GRANTS
 from veil.space import Space
 
 PHRASE = "correct horse battery"
@@ -235,7 +236,20 @@ def test_the_backup_of_a_member_says_nothing_about_the_computer(
 
 
 @pytest.mark.parametrize(
-    "fault", ["id", "owner", "name", "stranger", "too many", "folders", "nothing", "escape"]
+    "fault",
+    [
+        "id",
+        "owner",
+        "name",
+        "stranger",
+        "too many",
+        "folders",
+        "very many folders",
+        "colour",
+        "twice",
+        "nothing",
+        "escape",
+    ],
 )
 def test_lies_about_people_are_refused(
     veil: Application, browser: Browser, home: tuple[Person, Person], tmp_path: Path, fault: str
@@ -247,7 +261,9 @@ def test_lies_about_people_are_refused(
         said = json.loads(files["household.json"])
         first = said["people"][0]
         if fault == "id":
-            first["id"] = "../../../outside"
+            said["people"].append(
+                {**first, "name": "Eve", "id": "../../../outside"}
+            )  # Somebody without any data yet.
         elif fault == "owner":
             first["id"] = veil.own.profile.id
             files[f"people/{first['id']}/veil.db"] = files["veil.db"]
@@ -259,6 +275,12 @@ def test_lies_about_people_are_refused(
             said["people"] = [{**first, "id": f"{number:032}"} for number in range(100)]
         elif fault == "folders":
             first["folders"] = [["gallery", 5, True]]
+        elif fault == "very many folders":
+            first["folders"] = [["gallery", f"/{number}", True] for number in range(MAX_GRANTS + 1)]
+        elif fault == "colour":
+            first["colour"] = "url(https://evil.example)"
+        elif fault == "twice":
+            said["people"].append(first)
         elif fault == "nothing":
             said = []
         elif fault == "escape":

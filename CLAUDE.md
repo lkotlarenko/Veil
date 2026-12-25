@@ -17,7 +17,7 @@ Assume the user is not technical. These laws come first.
 3. Phones and browsers are paired visually. One switch allows devices in the network,
    a locally made QR code or a short code logs a device in, and a guide shows only the
    steps that this device needs to trust the certificate. Pairing codes work once, for two
-   minutes, only when a logged-in owner asked for them, and guesses are limited.
+   minutes, only when somebody who is logged in asked for them, only for the own profile, and guesses are limited.
 4. Install, start, stop, restart, network access, update and uninstall are clicks
    on Windows, macOS and Linux. Uninstalling removes Veil and its background
    service, and asks whether to keep or delete the user's data.
