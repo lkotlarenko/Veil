@@ -33,7 +33,7 @@ export default function start(host) {
       try { await host.saveSettings({ enabled: true }); await draw(); host.focusElement(/** @type {HTMLElement} */ (area.querySelector('input, button'))); } catch (error) { allow.disabled = false; toast(explain(error), { problem: true }); }
     } });
     fill(area, h('section', { class: 'card stack fill' }, h('h2', { class: 'row' }, icon('info'), t('Before you start')),
-      h('p', {}, t('The Video Downloader is switched off until you want it.')),
+      h('p', {}, t('The Media Downloader is switched off until you want it.')),
       h('ul', { class: 'stack stack-tight' },
         h('li', {}, t('Only save videos that you may copy, such as your own, freely licensed ones, or with permission.')),
         h('li', {}, t('Veil does not get around copy protection and does not use your accounts.')),
@@ -108,7 +108,7 @@ export default function start(host) {
   fill(host.root, h('div', { class: 'tool' }, h('div', { class: 'stack stack-tight' }, h('h1', { tabIndex: -1 }, host.addon.name), h('p', { class: 'soft' }, host.addon.description)), area));
   return {
     receiveLink: url => {
-      if (following || !host.addon.values.enabled) { toast(t('The Video Downloader is still busy. Try again in a moment.')); return; }
+      if (following || !host.addon.values.enabled) { toast(t('The Media Downloader is still busy. Try again in a moment.')); return; }
       address = url;
       drawForm();
     },

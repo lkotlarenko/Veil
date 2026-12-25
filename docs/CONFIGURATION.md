@@ -136,7 +136,7 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Fetch | 2,000 files in the list, 500 links at once, 4 TB each. 1 to 6 files at the same time with 1 to 8 connections each. An archive can have 20,000 files and unpack to 200 GB |
 | Notes | 10,000 notes with 400,000 characters each, 100 shared texts. 5,000 pictures, 4 GB together, 60 MB each, and 30 MB if they move. 2,000 sounds, 4 GB together, 300 MB and 4 hours each, 100 in one note |
 | Text | 2,000,000 characters or 8 MB, and 400,000 for HTML. Patterns are stopped after 2 seconds, everything else after 8. 50 recipes with 20 steps each |
-| Video Downloader | 2 at a time, 8 GB and 6 hours each |
+| Media Downloader | 2 at a time, 8 GB and 6 hours each |
 | Uploads to Veil | 4 GiB each, 200 files and 8 GiB together. They are removed after a day |
 | Cards | 500,000 notes, 5,000 decks, 65,536 characters in a field. Pictures and sounds: 100 MB each, 2 GB together, or what you choose. A package can have 500,000 notes and 100,000 files, and unpack to 12 GB. An import ends after an hour |
 | Cards from other addons | 1,000 at once, with 5,000 characters and a picture of 64 KB each |
@@ -166,7 +166,7 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Programs that need the whole computer | 10 names |
 | Subtitles next to a video | 8 MB for each file |
 | Notifications | 200 in the list, 50 from each tool, for 30 days. 12 notifications and 30 reminders from each tool in an hour. More of them become a single one that counts. 2,000 planned reminders for each tool |
-| Search in the Booru Explorer | 2 pages ahead, 10,000 pages in total, 20 pages in a row that your filters hide |
+| Search in Boards | 2 pages ahead, 10,000 pages in total, 20 pages in a row that your filters hide |
 | Saved items | 1000 files, and 1000 posts of each source |
 | Pinned searches | 50 for each source |
 | New sources | 32 addresses at a time |

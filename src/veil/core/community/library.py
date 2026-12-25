@@ -24,7 +24,7 @@ from veil.core.community.tables import MAX_PACKAGE, MAX_UNPACKED, OWNER
 from veil.core.database import Database
 from veil.core.described import Described
 from veil.core.errors import Problem
-from veil.core.i18n import N, t
+from veil.core.i18n import N, languages, program_words, t
 from veil.core.jobs import UNFINISHED, Job, JobEngine, JobHandler
 from veil.core.manifest import Manifest, check_manifest, describe, version_number
 from veil.core.settings import Setting, Settings
@@ -61,7 +61,7 @@ class Community:
         self.careful = False  # In safe mode, no addon by others starts.
         owner.on_crash = lambda addon_id: self.block(addon_id, CRASHING)
         self._folder = folder
-        self.taken = [text for addon in own for text in (addon.id, addon.name)]
+        self._own = [(addon.id, addon.name) for addon in own]
         self._clock = clock
         self._settings = Settings(database, secret_store, OWNER, (Setting("allowed", "switch", N("Addons by other people"), default=False),))  # fmt: skip
         self._known: dict[str, tuple[float, Index]] = {}
@@ -69,6 +69,15 @@ class Community:
         jobs.register(OWNER, {KIND: JobHandler(run=self._install, needs_space=MAX_PACKAGE + MAX_UNPACKED, keep=3600.0, max_bytes=MAX_PACKAGE + MAX_UNPACKED)})  # fmt: skip
 
     # --- Starting ---
+
+    @property
+    def taken(self) -> list[str]:
+        """The names that belong to Veil, in every language that it speaks. Only looked up when an addon by others is there."""
+        found = [text for pair in self._own for text in pair]
+        for language in languages():
+            words = program_words(language)
+            found += [word for _, name in self._own if isinstance(word := words.get(name), str)]
+        return found
 
     @property
     def allowed(self) -> bool:

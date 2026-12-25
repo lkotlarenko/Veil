@@ -47,7 +47,7 @@ flowchart TB
       guests["Addons by other people<br>page in a frame, program in Deno"]
       ext["Extensions of Folio<br>WebAssembly in Deno"]
       readers["Readers of pictures,<br>PDFs and archives"]
-      dl["Video Downloader"]
+      dl["Media Downloader"]
     end
     out["One way out<br>public addresses only"]
   end
@@ -115,7 +115,7 @@ flowchart TB
 | A stolen certificate authority | It can only vouch for local names and private addresses, never for public websites |
 | Someone else choosing the password first | Setup and resetting a forgotten password need a one-time code that only appears on this computer |
 | Somebody copying the QR code or guessing the short code | Both work once and for two minutes, only while the owner is connecting a device. Five wrong guesses end them. Veil draws the QR code itself and keeps only hashes |
-| Password and code guessing | Waiting times per address and for all addresses together. They end by themselves, so nobody can lock you out for good |
+| Password and code guessing | Waiting times for each person, for each address and for all addresses together. Each one is twice as long as the one before, up to a limit. They end by themselves. Those for a person and for all addresses do not hold on the computer where Veil runs, or for devices from which this person logged in before, so nobody can lock you out. New passwords that are easy to guess are refused with a reason. **Security** in the settings shows who logged in and who tried |
 | Stolen data files | API keys and private keys are encrypted, see below. Passwords are stored as salted scrypt hashes, session cookies as SHA-256 hashes in memory |
 | Hostile websites in your browser | Checks of `Host` and `Origin`, a CSRF token, and `HttpOnly`, `SameSite=Strict` cookies. This also stops DNS rebinding |
 | Sources that point Veil at your private network | Only public addresses are contacted, every redirect is checked again, and the connection goes to the checked address |

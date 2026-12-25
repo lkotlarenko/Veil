@@ -296,7 +296,7 @@ class AddonRegistry:
     def public(self) -> list[dict[str, Any]]:
         return [
             {
-                "id": addon.id, "name": addon.name, "short_name": addon.short_name, "description": addon.description, "icon": addon.icon,
+                "id": addon.id, "name": addon.name, "short_name": addon.short_name, "words": addon.words, "description": addon.description, "icon": addon.icon,
                 "category": addon.category, "has_page": bool(addon.frame) or (addon.ui() / "index.js").is_file(),
                 "frame": addon.frame and {"token": addon.frame.token, "entry": addon.frame.entry, "has_style": addon.frame.has_style, "author": addon.author, "version": addon.version, "pad_actions": list(addon.frame.pad_actions)},
                 "badge": addon.sign(),

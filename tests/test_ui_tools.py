@@ -232,7 +232,7 @@ def test_the_tools_can_be_used_with_a_gamepad_alone(
     page.reload()
     expect(page.locator(".addon-card").first).to_be_visible()
     pad = Pad(page)
-    pad.go_to("Video Downloader", ("DOWN", "RIGHT", "LEFT"))
+    pad.go_to("Media Downloader", ("DOWN", "RIGHT", "LEFT"))
     pad.press("A")
     expect(page.get_by_role("button", name="Switch it on")).to_be_focused()
     pad.press("A")

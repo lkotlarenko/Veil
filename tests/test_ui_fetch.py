@@ -196,7 +196,7 @@ def test_a_web_page_goes_to_the_video_downloader(desk: Desk, open_page: OpenPage
     page.reload()
     look_up(page, "https://pages.example/watch?v=1")
     page.get_by_role("button", name="Look for a video").click()
-    expect(page.get_by_role("heading", name="Video Downloader")).to_be_visible()
+    expect(page.get_by_role("heading", name="Media Downloader")).to_be_visible()
 
 
 @pytest.mark.parametrize("size", [{}, PHONE], ids=["desktop", "phone"])

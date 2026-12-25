@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Saved posts, pinned searches and avoided tags of the Booru Explorer."""
+"""Saved posts, pinned searches and avoided tags of Boards."""
 
 from __future__ import annotations
 

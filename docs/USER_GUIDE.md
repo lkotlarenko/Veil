@@ -79,9 +79,9 @@ Open a video and choose **Subtitles**, or press C. Files with the same name next
 themselves, such as `Film.en.srt` for `Film.mp4`. You can also open one from your device or from Drop. Veil reads SRT, VTT, SSA and
 ASS, and you choose size, colour, background, place and timing.
 
-## Booru Explorer: add an online source
+## Boards: add an online source
 
-Open the Booru Explorer, choose **Add a source** and paste one or more HTTPS addresses.
+Open Boards, choose **Add a source** and paste one or more HTTPS addresses.
 Veil checks each site before saving it. If a site needs a user ID and an API key, enter them
 under **Sources**. They are stored encrypted. You are responsible for following the rules of
 the sites you add and the law where you live.
@@ -338,7 +338,7 @@ once: names, numbers and quiet voices are often misheard.
 New files never replace old ones. Everything that this tool makes is free of hidden details. Bookmarks are lost, and what is written in a
 form becomes a normal part of the page. Veil does not open PDFs with a password and does not remove the protection of an author.
 
-## Video Downloader
+## Media Downloader
 
 It is off at first. Switch it on in the tool, paste the address of a page and choose video or sound. It never gets around copy
 protection. Only save what you are allowed to.

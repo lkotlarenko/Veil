@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Attacks on the Video Downloader, and its work, with the real yt-dlp and a pretended internet."""
+"""Attacks on the Media Downloader, and its work, with the real yt-dlp and a pretended internet."""
 
 from __future__ import annotations
 

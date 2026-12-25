@@ -74,7 +74,7 @@ def test_the_addons_of_veil_use_the_same_description(addon: Any) -> None:
         ({"shortcuts": [{"title": "A", "path": "a?b"}]}, "a path consists"), ({"shortcuts": [{"title": "A", "path": "javascript:alert(1)"}]}, "a path consists"),
         ({"shortcuts": [{"title": "A", "path": "a", "icon": "<svg>"}]}, "name of an icon"), ({"shortcuts": [{"title": "x" * 41, "path": "a"}]}, "up to 40"),
         ({"tips": "One"}, "list with up to"), ({"tips": ["A tip."] * 7}, "up to 6"), ({"tips": ["x" * 201]}, "up to 200"), ({"tips": [""]}, "missing"), ({"tips": [{"text": "A"}]}, "plain text"), ({"tips": ["a\nb"]}, "plain text"),
-        ({"short_name": "x" * 15}, "up to 14"),
+        ({"short_name": "x" * 15}, "up to 14"), ({"words": "x" * 201}, "up to 200"), ({"words": ["a"]}, "plain text"),
     ],
 )  # fmt: skip
 def test_mistakes_are_explained(changes: dict[str, Any], words: str) -> None:

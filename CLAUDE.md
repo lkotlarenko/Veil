@@ -76,7 +76,7 @@ Assume the user is not technical. These laws come first.
 5. Write to a temp file, verify, then rename. Never overwrite originals.
 
 ## 3. Architecture
-Everything a user can do is an addon: Gallery, Booru Explorer and every later utility.
+Everything a user can do is an addon: Gallery, Boards and every later utility.
 Dependencies point inward: `web -> addons -> core/security`. Core never imports
 an addon. Addons never import each other. No import cycles. `tests/test_layers.py`
 enforces this.

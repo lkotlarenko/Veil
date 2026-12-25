@@ -51,7 +51,7 @@ on a phone, a tablet, a TV or the computer itself.
 | Addon | What it does |
 |---|---|
 | **Gallery** | Shows the pictures and videos in your folders, also tens of thousands. Albums, tags, stars and filters, and moving pictures that move. Adds pictures from the web. Reads HEIC photos |
-| **Booru Explorer** | Searches image boards that you add yourself, filters by rating and saves posts into your Gallery. Veil ships with no sites |
+| **Boards** | Searches image boards that you add yourself, filters by rating and saves posts into your Gallery. Veil ships with no sites |
 | **Folio** | Reads comics, manga and books: CBZ, PDF and folders with pictures, catalogues, and extensions that you add. Keeps your place on every device. Veil ships with no sites |
 | **Drop** | Passes files of any kind between your devices. Put them in on one, get them on another at once. You choose how much fits, and whether they wait on your computer or in your own cloud storage. A second Drop can be there for everybody who uses this Veil |
 | **Meds** | A logbook for medicines and supplements: when to take what, what you took, how much is left, and a summary for your doctor. Reminds you if you like. It gives no advice |
@@ -67,7 +67,7 @@ on a phone, a tablet, a TV or the computer itself.
 | **Scan** | Photograph letters and receipts with the phone, and get clean, straight pages and PDFs on every device |
 | **PDF** | Join, split, sort and turn pages, make files smaller, take out hidden details, pictures to PDF and back |
 | **Editor** | Pictures: crop, light and colours, hide private places, up to 100 at once. GIFs: frame by frame, also from photos and videos. Videos: cut, join, crop, change speed, subtitles from speech. Sound: cut, join, remove noise and silence. Shows and removes hidden details of all files |
-| **Video Downloader** | Saves videos or their sound from web pages. Off until you switch it on, and never gets around copy protection |
+| **Media Downloader** | Saves videos or their sound from web pages. Off until you switch it on, and never gets around copy protection |
 | **Guide** | Explains all of this inside Veil: every tool with tips, first steps, ways through several tools, and your keys and buttons |
 
 Switch off what you do not need, or add tools by other people. Those are [locked in](SECURITY.md#where-the-walls-are) and only get what

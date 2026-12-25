@@ -74,7 +74,7 @@ def test_every_screen_is_readable_and_easy_to_touch(
     check("details")
     page.get_by_role("button", name="Close details").click()
     page.get_by_role("button", name="Close", exact=True).click()
-    page.get_by_role("navigation", name="Main").get_by_role("link", name="Booru Explorer").click()
+    page.get_by_role("navigation", name="Main").get_by_role("link", name="Boards").click()
     expect(page.get_by_role("button", name="Open API")).to_be_visible()
     check("sources")
     page.get_by_role("button", name="Open API").click()
@@ -225,7 +225,7 @@ def test_first_setup_and_a_forgotten_password(chromium: Any, folders: Folders, s
         page.get_by_role("button", name="Next").click()
         expect(page.get_by_label("Your name")).to_be_focused()
         page.get_by_label("Your name").fill("Robin")
-        page.get_by_role("radio", name="Rose").check()
+        page.get_by_role("button", name="Pink").click()
         assert page.evaluate(CHECK_DESIGN) == []
         page.get_by_label("Password", exact=True).fill(PASSWORD)
         page.get_by_label("Repeat the password").fill("something else")
@@ -236,7 +236,7 @@ def test_first_setup_and_a_forgotten_password(chromium: Any, folders: Folders, s
         expect(page.get_by_role("heading", name="Welcome, Robin")).to_be_visible()
         assert "setup" not in page.url
         owner = app.household.people.owner
-        assert (owner.name, owner.colour) == ("Robin", "rose")
+        assert (owner.name, owner.colour) == ("Robin", "pink")
         assert page.evaluate(CHECK_DESIGN) == []
         page.reload()
         expect(page.get_by_role("heading", name="Welcome, Robin")).to_be_visible()
@@ -284,7 +284,7 @@ def test_a_new_login_continues_where_the_user_was(open_page: OpenPage, filled: A
 def test_the_back_button_does_not_take_the_login_away(open_page: OpenPage, filled: Application) -> None:
     page = open_page("#/gallery", expect="responded with a status of 4")
     page.evaluate("location.hash = '#/booru'")
-    expect(page.get_by_role("heading", name="Booru Explorer", level=1)).to_be_visible()
+    expect(page.get_by_role("heading", name="Boards", level=1)).to_be_visible()
     filled.end_session(None, filled.own.profile.id)
     page.evaluate("fetch('/api/addons').then(() => {})")
     page.evaluate("location.hash = '#/gallery'")
@@ -300,10 +300,10 @@ def test_the_menu_fits_into_a_low_window(open_page: OpenPage) -> None:
     menu = page.get_by_role("navigation", name="Main")
     box = menu.get_by_role("link", name="Settings").bounding_box()
     assert box is not None and box["y"] >= 0 and box["y"] + box["height"] <= 480
-    link = menu.get_by_role("link", name="Video Downloader")
+    link = menu.get_by_role("link", name="Media Downloader")
     link.scroll_into_view_if_needed()
     link.click()
-    expect(page.get_by_role("heading", name="Video Downloader")).to_be_visible()
+    expect(page.get_by_role("heading", name="Media Downloader")).to_be_visible()
     page.keyboard.press("Alt+ArrowLeft")
     # Whoever comes from somewhere else sees where they are.
     page.evaluate("location.hash = '#/editor'")
@@ -483,7 +483,7 @@ def test_touch_opens_swipes_and_zooms(open_page: OpenPage) -> None:
     expect(page.get_by_role("dialog")).to_have_count(0)
 
 
-# --- Booru Explorer ---
+# --- Boards ---
 
 
 def test_booru_from_search_to_saved(open_page: OpenPage, filled: Application) -> None:
@@ -826,7 +826,7 @@ def test_everything_works_with_the_keyboard(open_page: OpenPage) -> None:
     page.keyboard.press("Escape")
     expect(page.locator('.tile[data-index="8"]')).to_be_focused()
     page.keyboard.press("]")
-    expect(page.get_by_role("heading", name="Booru Explorer")).to_be_visible()
+    expect(page.get_by_role("heading", name="Boards")).to_be_visible()
     page.keyboard.press("Escape")
     expect(page.locator(".addon-card").first).to_be_focused()
 
@@ -897,7 +897,7 @@ def test_veil_can_be_used_with_a_gamepad_alone(chromium: Any, filled: Applicatio
         expect(page.get_by_role("dialog")).to_have_count(0)
         assert "beach.webm" in pad.focused()
 
-        # Booru Explorer: choose a source, search, open a picture and zoom.
+        # Boards: choose a source, search, open a picture and zoom.
         pad.press("RB")
         expect(page.get_by_role("button", name="Open API")).to_be_visible()
         pad.go_to("Open API")

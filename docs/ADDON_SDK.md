@@ -158,6 +158,7 @@ Change something, pack it again and install the file again. The same version may
 | `widgets` | no | Up to 5 short summaries for the homepage: `id` and `name`. People switch them on if they like. See [Outside of your page](#outside-of-your-page) |
 | `short_name` | no | Up to 14 characters for the bar, where long names do not fit. People and screen readers still get the whole name. Since Veil 1.4.0 |
 | `shortcuts` | no | Up to 40 places on your page that the search over everything finds: `title`, `path` as in the address behind your addon, and if you like `text`, `words` that mean the same, and `icon`. Opening one calls `show(path)`. Since Veil 1.4.0 |
+| `words` | no | Up to 200 characters with other names for your addon, separated by spaces. Only the search knows them. Since Veil 1.8.0 |
 | `tips` | no | Up to 6 short texts with up to 200 characters about what people may not find by themselves. The Guide shows them next to your addon. Since Veil 1.5.0 |
 | `gamepad_actions` | no | What the buttons `west`, `north`, `l2` and `r2` do on your page: `name`, `label` and `button`. See [Touch, mouse, keyboard and gamepad](#touch-mouse-keyboard-and-gamepad) |
 | `settings_schema` | no | See [Settings](#settings) |
@@ -282,7 +283,7 @@ that is missing stays in English. Each file has up to 1 MB. Your words only ever
 | `t(text, ...values)` | The text in the language of Veil. ``t`Hello, ${name}` `` has the key `Hello, {0}`. Without values, write `t('Count')` |
 | `many(count, one, other)` | A text about a number, which stands where the text has `{n}`: `many(5, '{n} word', '{n} words')`. The key is the text for many |
 | `number(value, options)` | A number as people write it there. `options` are those of `toLocaleString` |
-| `language` | The language, such as `es`. The program finds it in `veil.language` |
+| `language` | `host.language` is the language, such as `es`. The program finds it in `veil.language` |
 
 Mark whole sentences instead of pieces, because other languages put words in another order. All of this is there since Veil 1.8.0.
 
@@ -760,4 +761,4 @@ if (host.has('shareFile')) actions.append(button({ label: 'Share', onClick: shar
 | 1.3 | Veil 1.3.0 | `db`, `library`, `service`, `ffmpeg`, `badge`, `widget`, `onGamepad`, `needSpace`, `seconds` of tasks, `data` of `tellPages`, the fields `migrations`, `widgets` and `gamepad_actions`, settings of the kind `service`, the levels of risk, and many icons |
 | 1.4 | Veil 1.4.0 | The fields `short_name` and `shortcuts`. A field with `data-search` is still the search of your page, and pressing the search button again leads to everything |
 | 1.5 | Veil 1.5.0 | The field `tips`, the category `life`, and the kind of files `calendar`, which `accepts` can name |
-| 1.6 | Veil 1.8.0 | Languages: the folder `locales`, `t`, `many`, `number` and `language`, also `veil.language` |
+| 1.6 | Veil 1.8.0 | Languages: the folder `locales`, `t`, `many`, `number` and `language`, also `veil.language`. The field `words` |

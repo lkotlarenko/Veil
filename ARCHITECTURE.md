@@ -978,13 +978,13 @@ that turns a page wins, and a chapter that was read once stays read.
    with a text, so whatever it prints never counts as a question.
 5. The process ends with the answer. Nothing runs while nobody uses an extension.
 
-`wasmtime` was the other choice. Deno won because Veil already sets it up for the Video Downloader, because scripts of
+`wasmtime` was the other choice. Deno won because Veil already sets it up for the Media Downloader, because scripts of
 web pages need a JavaScript engine anyway, and because its isolation covers both. It costs one start of about
 70 ms for each question.
 
 The host is written for Veil after the public interface of Aidoku. `host/parse5.js` reads HTML like a browser.
 
-## Video Downloader
+## Media Downloader
 
 yt-dlp works with whatever a website sends, so Veil trusts neither of them.
 
@@ -1000,7 +1000,7 @@ yt-dlp works with whatever a website sends, so Veil trusts neither of them.
 Formats with copy protection are never offered or loaded. Without the lock, yt-dlp would hand some
 streams to FFmpeg, past the proxy. `tests/test_downloader.py` attacks each of these steps.
 
-## Booru Explorer
+## Boards
 
 | Part | Task |
 |---|---|

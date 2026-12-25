@@ -251,6 +251,7 @@ def described_texts(manifest: dict[str, Any]) -> Iterator[str]:
     """Return what an addon says about itself in ``veil-addon.json``."""
     yield from (manifest.get(name, "") for name in ("name", "short_name", "description"))
     yield from manifest.get("tips", ())
+    yield manifest.get("words", "")
     for name in ("accepts", "accepts_links"):
         accepts = manifest.get(name, {})
         yield accepts.get("action", "")

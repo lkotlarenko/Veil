@@ -124,7 +124,7 @@ def in_every_language(manifest: Manifest, name: Callable[[str], str] = N) -> Man
         settings=tuple(replace(item, label=mark(item.label), help=mark(item.help), choices=tuple(map(mark, item.choices))) for item in manifest.settings),
         widgets=tuple(replace(item, name=mark(item.name)) for item in manifest.widgets),
         shortcuts=tuple(replace(item, title=mark(item.title), text=mark(item.text), words=mark(item.words)) for item in manifest.shortcuts),
-        tips=tuple(map(mark, manifest.tips)),
+        tips=tuple(map(mark, manifest.tips)), words=mark(manifest.words),
         pad_actions=tuple(replace(item, label=mark(item.label)) for item in manifest.pad_actions),
         accepts=accepts and replace(accepts, action=mark(accepts.action), actions={kind: mark(action) for kind, action in accepts.actions.items()}),
         accepts_links=links and replace(links, action=mark(links.action)),
@@ -166,6 +166,7 @@ class Described:
     widgets: ClassVar[tuple[Widget, ...]] = ()
     shortcuts: ClassVar[tuple[Shortcut, ...]] = ()  # What the search always finds.
     tips: ClassVar[tuple[str, ...]] = ()
+    words: ClassVar[str] = ""  # Other names for it, such as an earlier one.
     capabilities: ClassVar[Capabilities] = Capabilities()
     migrations: ClassVar[Sequence[Migration]] = ()
     own_files: ClassVar[tuple[OwnFiles, ...]] = ()
@@ -218,6 +219,7 @@ class Described:
         cls.offers_files, cls.offered_kinds = bool(manifest.offered_kinds), manifest.offered_kinds or KINDS
         cls.keeps_files, cls.keeps_cards = manifest.keeps_files, manifest.keeps_cards
         cls.widgets, cls.shortcuts, cls.tips = manifest.widgets, manifest.shortcuts, manifest.tips
+        cls.words = manifest.words
 
     @classmethod
     def restored(cls, database: Database, storage: Path) -> None:

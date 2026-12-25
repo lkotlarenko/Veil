@@ -101,7 +101,7 @@ a source or post in a new tab visits that site directly.
 If you add something from the web to the Gallery, Veil contacts that address. If you keep only the link, Veil asks the
 site again whenever you look at the picture. The site sees your IP address, but not which device you use.
 
-The Video Downloader is off until you switch it on. Then it contacts the page whose address
+The Media Downloader is off until you switch it on. Then it contacts the page whose address
 you paste, and the servers from which that page gets its video. They see your IP address. Veil
 sends no cookies and uses none of your accounts. The addresses and titles are kept in the list
 of tasks on your computer, which holds the newest 64.

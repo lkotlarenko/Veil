@@ -255,3 +255,12 @@ def test_a_window_that_just_closed_is_not_in_the_way(open_page: OpenPage) -> Non
     expect(page.get_by_role("dialog", name="Search")).to_be_visible()
     page.keyboard.type("lake")
     expect(page.get_by_role("searchbox", name="Search in Veil")).to_have_value("lake")
+
+
+@pytest.mark.parametrize(("old", "new"), [("booru", "Boards"), ("video down", "Media Downloader")])
+def test_a_tool_is_found_under_its_earlier_name(open_page: OpenPage, old: str, new: str) -> None:
+    page = ready(open_page())
+    page.keyboard.press("Control+k")
+    field(page).fill(old)
+    page.get_by_role("dialog").get_by_role("link", name=new).first.click()
+    expect(page.get_by_role("heading", name=new, level=1)).to_be_visible()

@@ -34,7 +34,7 @@ import { createLive } from '../kit/live.js';
 import { memory } from '../kit/memory.js';
 
 /**
- * @typedef {{ id: string, name: string, short_name: string, description: string, icon: string, category: string, has_page: boolean, has_style: boolean, badge: string,
+ * @typedef {{ id: string, name: string, short_name: string, words?: string, description: string, icon: string, category: string, has_page: boolean, has_style: boolean, badge: string,
  *   frame: { token: string, entry: string, has_style: boolean, author: string, version: string, pad_actions: { name: string, label: string, button: string }[] } | null,
  *   accepts: { action: string, actions: Record<string, string>, kinds: string[], endings: string[] } | null, links: { action: string } | null, shortcuts: { title: string, path: string, text: string, words: string, icon: string }[], programs: string[],
  *   settings: import('../kit/form.js').Setting[], values: Record<string, any> }} AddonInfo

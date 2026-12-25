@@ -46,7 +46,7 @@ class DownloaderAddon(AboutDownloader, Addon):
 
     def _checked(self, call: Call) -> str:
         if self.context.settings.get("enabled") is not True:
-            raise Problem("The Video Downloader is switched off.", status=403)
+            raise Problem("The Media Downloader is switched off.", status=403)
         return check_address(self.context, call.data.get("url"))
 
     def look(self, call: Call) -> Reply:

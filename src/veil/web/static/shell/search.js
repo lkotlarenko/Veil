@@ -23,7 +23,7 @@ const LONGEST = 100;
 export function findTools(list, text) {
   const words = plain(text).split(/\s+/).filter(Boolean);
   const all = inOrder(list).filter(addon => addon.has_page).flatMap(addon => [
-    { title: addon.name, text: addon.description, icon: addon.icon, path: addon.id, words: '', level: 0 },
+    { title: addon.name, text: addon.description, icon: addon.icon, path: addon.id, words: addon.words || '', level: 0 },
     ...(addon.shortcuts || []).map(({ title, text: about, words: more, icon: sign, path }) => ({ title, text: about ? `${addon.name} · ${about}` : addon.name, icon: sign || addon.icon, path: `${addon.id}/${path}`, words: more, level: 1 })),
   ]);
   if (!words.length) return all.filter(item => !item.level);

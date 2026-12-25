@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The tables of the Booru Explorer. Released migrations never change."""
+"""The tables of Boards. Released migrations never change."""
 
 from __future__ import annotations
 

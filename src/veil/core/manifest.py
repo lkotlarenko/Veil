@@ -57,7 +57,7 @@ _PART = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,99}")
 _FIELDS = {
     "sdk_version", "id", "name", "version", "author", "license", "homepage", "description", "category", "icon",
     "entry_frontend", "entry_backend", "permissions", "accepts", "settings_schema", "widgets",
-    "migrations", "gamepad_actions", "short_name", "shortcuts", "tips",
+    "migrations", "gamepad_actions", "short_name", "shortcuts", "tips", "words",
 }  # fmt: skip
 # The rights of addons by other people. The second line came with version 1.3 of the kit.
 _PERMISSIONS = {"network", "storage", "input_files", "study_cards"} | {
@@ -177,6 +177,7 @@ class Manifest:
     widgets: tuple[Widget, ...] = ()
     shortcuts: tuple[Shortcut, ...] = ()
     tips: tuple[str, ...] = ()  # What people may not find by themselves, for a page that explains the tools.
+    words: str = ""  # Other names for it, which only the search knows.
     migrations: tuple[str, ...] = ()  # Files with SQL, one for each step of its own database.
     pad_actions: tuple[PadAction, ...] = ()
     offered_kinds: tuple[str, ...] = ()
@@ -460,6 +461,7 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
         homepage=homepage, category=category, short_name=_text(item, "short_name", 14, needed=False), entry_frontend=frontend, entry_backend=backend,
         capabilities=capabilities, accepts=accepts, accepts_links=links, settings=settings,
         widgets=_widgets(item.get("widgets", [])), shortcuts=_shortcuts(item.get("shortcuts", [])), tips=_tips(item.get("tips", [])),
+        words=_text(item, "words", 200, needed=False),
         migrations=_migrations(item.get("migrations", []), capabilities.database),
         pad_actions=_pad_actions(item.get("gamepad_actions", [])),
         offered_kinds=_names(provides["files"], "files", FILE_KINDS) if "files" in provides else (),

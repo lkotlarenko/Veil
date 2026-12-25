@@ -67,8 +67,8 @@ def test_the_bar_of_a_phone_shows_what_fits(
     dialog = page.get_by_role("dialog", name="All tools")
     expect(dialog.get_by_role("link")).to_have_count(len(order) + 2)
     assert page.evaluate(CHECK_DESIGN) == []
-    dialog.get_by_role("link", name="Video Downloader").click()
-    expect(page.get_by_role("heading", name="Video Downloader")).to_be_visible()
+    dialog.get_by_role("link", name="Media Downloader").click()
+    expect(page.get_by_role("heading", name="Media Downloader")).to_be_visible()
     expect(dialog).to_be_hidden()
     expect(bar.get_by_role("button", name="More")).to_have_attribute("aria-current", "true")
 
@@ -121,7 +121,7 @@ def test_the_bar_follows_the_window(open_page: OpenPage) -> None:
     menu = page.get_by_role("navigation", name="Main")
     for name in ("Home", "Settings"):
         expect(menu.get_by_role("link", name=name)).to_be_in_viewport(ratio=0.99)
-    menu.get_by_role("link", name="Video Downloader").scroll_into_view_if_needed()
+    menu.get_by_role("link", name="Media Downloader").scroll_into_view_if_needed()
     for name in ("Home", "Settings"):  # These never scroll away.
         expect(menu.get_by_role("link", name=name)).to_be_in_viewport(ratio=0.99)
 

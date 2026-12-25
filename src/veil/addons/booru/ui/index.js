@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
-// The page of the Booru Explorer.
+// The page of Boards.
 
 import { LOCALE, t } from '../../kit/i18n.js';
 import { sourceDialogs } from './sources.js';

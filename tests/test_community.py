@@ -17,6 +17,7 @@ import pytest
 
 from tests.community import INDEX, SITE, Repository, allow, ask, install, manifest, package
 from tests.helpers import Answer, Browser, FakeWeb, Seen, finish, wait_for
+from tests.languages import spanish
 from veil.app import Application
 from veil.core.community import guest, sources
 from veil.core.community.guests import DAMAGED
@@ -120,7 +121,7 @@ def test_lists_have_limits(web: FakeWeb, shop: Repository) -> None:
         {"id": "gallery"}, {"id": "gal1ery"}, {"id": "ga-llery"}, {"id": "x-hello"}, {"id": "a" * 29}, {"name": "Gallery"},
         {"name": "GALLERY"}, {"name": "G\u00e1llery"}, {"name": "Gal\uff4cery"}, {"name": "Gallery."}, {"name": "Settings"}, {"name": "Veil"},
         {"name": "V\u0435il Helper"},  # A Cyrillic letter.
-        {"id": "booru"}, {"name": "Booru Explorer"},
+        {"id": "booru"}, {"name": "Boards"},
     ],
 )  # fmt: skip
 def test_nobody_can_pretend_to_be_a_part_of_veil(
@@ -130,6 +131,17 @@ def test_nobody_can_pretend_to_be_a_part_of_veil(
     shop.offer(manifest(**changes))
     veil.community.add_repository(INDEX)
     assert veil.community.offers()["offers"] == []
+
+
+def test_the_translated_names_of_veil_belong_to_veil(
+    shop: Repository, veil: Application, tmp_path: Path
+) -> None:
+    gallery = {"locales": {"program": {"Gallery": "Galería"}}}
+    with spanish(tmp_path / "veil", {}, gallery=gallery["locales"]):
+        shop.entries.clear()
+        shop.offer(manifest(name="Galeria"))
+        veil.community.add_repository(INDEX)
+        assert veil.community.offers()["offers"] == []
 
 
 def test_private_addresses_are_never_asked(web: FakeWeb, veil: Application, shop: Repository) -> None:
