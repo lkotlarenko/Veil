@@ -228,7 +228,7 @@ def pretend(bench: Bench, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Ca
 
     def play(action: str) -> None:
         script = tmp_path / "helper.py"
-        script.write_text(HELPER.replace("ACTION", action))
+        script.write_text(HELPER.replace("ACTION", action), "utf-8")
         monkeypatch.setattr(recognition, "SCRIPT", script)
 
     return play
