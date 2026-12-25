@@ -521,8 +521,8 @@ If Veil cannot be reached, the app says so. It never keeps your things on the de
 
 ## See who logged in
 
-**Settings**, **Privacy & Security**, **Security activity** shows when and from where somebody logged in with your profile, and who tried with a wrong password or code. You see only your own list. If something there was
-not you, change your password and choose **Log out all devices**.
+**Settings**, **Privacy & Security**, **Security activity** shows when and from where somebody logged in with your profile, and who tried with a wrong password or code. You see only your own list. The owner also sees wrong attempts at the profiles
+of others. If something there was not you, change your password and choose **Log out all devices**.
 
 After wrong passwords, Veil waits longer each time. On the computer where Veil runs, and on devices that you used before, others cannot make you wait.
 
