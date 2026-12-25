@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The frame for cropping, on top of a picture or a video.
 
+import { t } from '../../kit/i18n.js';
 import { createBox } from './box.js';
 import { middleFrame } from './edits.js';
 
@@ -15,8 +16,8 @@ import { middleFrame } from './edits.js';
 export function createFrame(host, { cropped, aspect }) {
   /** @type {[number, number] | null} */
   let ratio = null;
-  const layer = host.h('div', { class: 'ed-crop', role: 'group', 'aria-label': 'Crop', hidden: true });
-  const box = createBox(host, { layer, label: 'Move the frame', moved: cropped, ratio: () => (ratio ? aspect() * (ratio[1] / ratio[0]) : 0) });
+  const layer = host.h('div', { class: 'ed-crop', role: 'group', 'aria-label': t('Crop'), hidden: true });
+  const box = createBox(host, { layer, label: t('Move the frame'), moved: cropped, ratio: () => (ratio ? aspect() * (ratio[1] / ratio[0]) : 0) });
   layer.append(box.element);
 
   return {

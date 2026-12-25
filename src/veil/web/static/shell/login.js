@@ -6,6 +6,7 @@ import { apiWithoutLogin } from '../kit/api.js';
 import { showModal } from '../kit/dialog.js';
 import { button, explain, fill, h } from '../kit/dom.js';
 import { textField } from '../kit/form.js';
+import { t } from '../kit/i18n.js';
 import { WHO } from '../kit/memory.js';
 import { avatar } from './person.js';
 
@@ -29,21 +30,21 @@ let here = '';
 export async function logIn(info, codes, before) {
   here = before;
   const card = h('form', { class: 'login-card', noValidate: true });
-  const dialog = h('dialog', { class: 'login', 'aria-label': 'Log in', data: { locked: '' } }, card);
+  const dialog = h('dialog', { class: 'login', 'aria-label': t('Log in'), data: { locked: '' } }, card);
   const reply = await new Promise(resolve => {
     /** @param {string} title @param {Step} step */
     const show = (title, step) => draw(card, title, step, resolve);
     /** @type {Door} */
     const door = { show, canReset: info.can_reset, people: info.profiles };
-    if (codes.reset) show('Choose a new password', askNewPassword('/api/password/reset', codes.reset));
+    if (codes.reset) show(t('Choose a new password'), askNewPassword('/api/password/reset', codes.reset));
     else if (info.setup_required) {
-      if (info.setup_in_browser && !codes.setup) show('Welcome to Veil', askToOpen('/api/setup/link', 'To set up Veil, open the setup page on the computer where Veil is running.', 'Open setup page'));
-      else show('Welcome to Veil', askNewPassword('/api/setup', codes.setup));
+      if (info.setup_in_browser && !codes.setup) show(t('Welcome to Veil'), askToOpen('/api/setup/link', t('To set up Veil, open the setup page on the computer where Veil is running.'), t('Open setup page')));
+      else show(t('Welcome to Veil'), askNewPassword('/api/setup', codes.setup));
     } else if (codes.join) {
       const [id, code = ''] = codes.join.split('.');
       const person = door.people.find(item => item.id === id);
-      show(person ? `Hello, ${person.name}` : 'Welcome to Veil', join(door, id, code, person));
-    } else if (codes.pair) show('Connect to Veil', askForName(door, codes.pair));
+      show(person ? t`Hello, ${person.name}` : t('Welcome to Veil'), join(door, id, code, person));
+    } else if (codes.pair) show(t('Connect to Veil'), askForName(door, codes.pair));
     else begin(door);
     void showModal(dialog, { dismissible: false });
   });
@@ -52,8 +53,8 @@ export async function logIn(info, codes, before) {
 
 /** Ask for the password, or first for the person. @param {Door} door */
 function begin(door) {
-  if (door.people.length) door.show('Who is using Veil?', choosePerson(door));
-  else door.show('Log in to Veil', askPassword(door));
+  if (door.people.length) door.show(t('Who is using Veil?'), choosePerson(door));
+  else door.show(t('Log in to Veil'), askPassword(door));
 }
 
 /** @param {Door} door @returns {Step} */
@@ -61,23 +62,23 @@ function choosePerson(door) {
   let last = here;
   try { last ||= localStorage.getItem(WHO) || ''; } catch { /* Then the first one is selected. */ }
   const first = door.people.find(person => person.id === last) || door.people[0];
-  const list = h('ul', { class: 'people', 'aria-label': 'People who use this Veil' }, door.people.map(person => h('li', {},
+  const list = h('ul', { class: 'people', 'aria-label': t('People who use this Veil') }, door.people.map(person => h('li', {},
     h('button', { type: 'button', class: 'person-card', data: person === first ? { first: '' } : {}, on: { click: () => enter(door, person) } }, avatar(person), h('span', { class: 'cut' }, person.name)))));
-  return { text: 'Everybody has an own password and own things in Veil.', fields: [{ element: list }],
-    extra: [{ label: 'Use a code from another device', run: () => door.show('Connect with a code', joinWithCode(door)) }] };
+  return { text: t('Everybody has an own password and own things in Veil.'), fields: [{ element: list }],
+    extra: [{ label: t('Use a code from another device'), run: () => door.show(t('Connect with a code'), joinWithCode(door)) }] };
 }
 
 /** @param {Door} door @param {Person} person */
 function enter(door, person) {
-  if (person.waiting) door.show(`Hello, ${person.name}`, join(door, person.id, '', person));
-  else door.show(`Hello, ${person.name}`, askPassword(door, person));
+  if (person.waiting) door.show(t`Hello, ${person.name}`, join(door, person.id, '', person));
+  else door.show(t`Hello, ${person.name}`, askPassword(door, person));
 }
 
 /** Choose the first password, or a new one, with a code from the owner. @param {Door} door @param {string} profile @param {string} code @param {Person} [person] @returns {Step} */
 function join(door, profile, code, person) {
   const step = askNewPassword('/api/join', code, { profile });
-  return { ...step, person, text: code ? 'Choose a password that only you know. You need it to open Veil.' : 'Choose a password that only you know. The owner of this Veil gives you the code for it.',
-    extra: door.people.length ? [{ label: 'Somebody else', run: () => begin(door) }] : [] };
+  return { ...step, person, text: code ? t('Choose a password that only you know. You need it to open Veil.') : t('Choose a password that only you know. The owner of this Veil gives you the code for it.'),
+    extra: door.people.length ? [{ label: t('Somebody else'), run: () => begin(door) }] : [] };
 }
 
 /**
@@ -122,14 +123,14 @@ function draw(card, title, step, done) {
  * @returns {Step}
  */
 function askNewPassword(path, code, about = {}) {
-  const typed = textField({ label: 'Code', help: about.profile ? 'It looks like ABCDE-FGHJK and works once.' : 'It is shown in the window where Veil is running.', first: !code, autocomplete: 'off', autocapitalize: about.profile ? 'characters' : 'off', spellcheck: false });
-  const password = textField({ label: 'Password', type: 'password', autocomplete: 'new-password', help: 'At least 8 characters.', first: !!code });
-  const repeat = textField({ label: 'Repeat the password', type: 'password', autocomplete: 'new-password' });
+  const typed = textField({ label: t('Code'), help: about.profile ? t('It looks like ABCDE-FGHJK and works once.') : t('It is shown in the window where Veil is running.'), first: !code, autocomplete: 'off', autocapitalize: about.profile ? 'characters' : 'off', spellcheck: false });
+  const password = textField({ label: t('Password'), type: 'password', autocomplete: 'new-password', help: t('At least 8 characters.'), first: !!code });
+  const repeat = textField({ label: t('Repeat the password'), type: 'password', autocomplete: 'new-password' });
   return {
-    text: 'Choose a password. You need it to open Veil in a browser.', submit: 'Save password',
+    text: t('Choose a password. You need it to open Veil in a browser.'), submit: t('Save password'),
     fields: code ? [password, repeat] : [typed, password, repeat],
     run: async () => {
-      if (password.input.value !== repeat.input.value) throw new Error('The two passwords are different.');
+      if (password.input.value !== repeat.input.value) throw new Error(t('The two passwords are different.'));
       return apiWithoutLogin(path, { ...about, code: code || typed.input.value, password: password.input.value });
     },
   };
@@ -147,7 +148,7 @@ function askToOpen(path, text, submit) {
     text, submit, fields: [],
     run: async () => {
       await apiWithoutLogin(path, {});
-      return { note: 'The page has opened in a new tab. You can close this one.' };
+      return { note: t('The page has opened in a new tab. You can close this one.') };
     },
   };
 }
@@ -155,31 +156,31 @@ function askToOpen(path, text, submit) {
 /** @param {Door} door @param {Person} [person] @returns {Step} */
 function askPassword(door, person) {
   const { show, canReset } = door;
-  const password = textField({ label: 'Password', type: 'password', autocomplete: 'current-password', first: true });
-  const again = { label: 'Back', run: () => (person ? enter(door, person) : begin(door)) };
-  const extra = person ? [{ label: 'Somebody else', run: () => begin(door) }] : [{ label: 'Use a code instead', run: () => show('Connect with a code', joinWithCode(door)) }];
+  const password = textField({ label: t('Password'), type: 'password', autocomplete: 'current-password', first: true });
+  const again = { label: t('Back'), run: () => (person ? enter(door, person) : begin(door)) };
+  const extra = person ? [{ label: t('Somebody else'), run: () => begin(door) }] : [{ label: t('Use a code instead'), run: () => show(t('Connect with a code'), joinWithCode(door)) }];
   if (person && !person.owner) {
-    extra.push({ label: 'Forgot your password?', run: () => show('Forgot your password?', {
-      ...join(door, person.id, '', person), text: 'Ask the owner of this Veil for a new code. It is in the settings, under “Household”. Then choose a new password here.', extra: [again],
+    extra.push({ label: t('Forgot your password?'), run: () => show(t('Forgot your password?'), {
+      ...join(door, person.id, '', person), text: t('Ask the owner of this Veil for a new code. It is in the settings, under “Household”. Then choose a new password here.'), extra: [again],
     }) });
   } else if (canReset) {
-    extra.push({ label: 'Forgot your password?', run: () => show('Forgot your password?', {
-      ...askToOpen('/api/password/reset/link', 'Veil can open a page on this computer where you choose a new one. All your other devices are logged out then.', 'Choose a new password'),
+    extra.push({ label: t('Forgot your password?'), run: () => show(t('Forgot your password?'), {
+      ...askToOpen('/api/password/reset/link', t('Veil can open a page on this computer where you choose a new one. All your other devices are logged out then.'), t('Choose a new password')),
       extra: [again],
     }) });
   }
   return {
-    text: person ? 'Enter your password.' : 'Enter the password you chose for Veil.', submit: 'Log in', fields: [password], extra, person,
+    text: person ? t('Enter your password.') : t('Enter the password you chose for Veil.'), submit: t('Log in'), fields: [password], extra, person,
     run: () => apiWithoutLogin('/api/login', { password: password.input.value, ...(person ? { profile: person.id } : {}) }),
   };
 }
 
 /** @param {Door} door @returns {Step} */
 function joinWithCode(door) {
-  const code = textField({ label: 'Six-digit code', inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 7, first: true });
+  const code = textField({ label: t('Six-digit code'), inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 7, first: true });
   return {
-    text: 'On a device that is already logged in, choose “Connect a phone”. Then enter the code shown there.', submit: 'Connect', fields: [code],
-    extra: [{ label: 'Use the password', run: () => begin(door) }],
+    text: t('On a device that is already logged in, choose “Connect a phone”. Then enter the code shown there.'), submit: t('Connect'), fields: [code],
+    extra: [{ label: t('Use the password'), run: () => begin(door) }],
     run: () => apiWithoutLogin('/api/pair', { code: code.input.value }),
   };
 }
@@ -187,8 +188,8 @@ function joinWithCode(door) {
 /** @param {Door} door @param {string} code from the address @returns {Step} */
 function askForName(door, code) {
   return {
-    text: 'This device will be able to use Veil until you log it out.', submit: 'Connect this device', fields: [],
-    extra: [{ label: 'Use the password', run: () => begin(door) }],
+    text: t('This device will be able to use Veil until you log it out.'), submit: t('Connect this device'), fields: [],
+    extra: [{ label: t('Use the password'), run: () => begin(door) }],
     run: () => apiWithoutLogin('/api/pair', { code }),
   };
 }

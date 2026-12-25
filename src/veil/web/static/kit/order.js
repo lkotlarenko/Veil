@@ -3,6 +3,7 @@
 // A list that people put in order: with buttons, which work with everything, or by dragging with a mouse.
 
 import { button, fill, h } from './dom.js';
+import { t } from './i18n.js';
 
 /** Take something out of a list and put it in somewhere else. @template T @param {T[]} list @param {number} from @param {number} to @returns {T[]} */
 export function moveItem(list, from, to) {
@@ -58,7 +59,7 @@ export function createOrder({ label, name, row, changed }) {
     const moved = items[from];
     items = moveItem(items, from, to);
     draw();
-    fill(status, `${name(moved)}: place ${to + 1} of ${items.length}.`);
+    fill(status, t`${name(moved)}: place ${to + 1} of ${items.length}.`);
     const buttons = /** @type {NodeListOf<HTMLButtonElement>} */ (list.children[to]?.querySelectorAll('[data-way]'));
     if (way) ([...buttons].find(item => item.dataset.way === way && !item.disabled) || [...buttons].find(item => !item.disabled))?.focus();
     changed(items);
@@ -70,7 +71,7 @@ export function createOrder({ label, name, row, changed }) {
         made.dataset.way = way;
         return made;
       };
-      return h('li', { data: { index }, draggable: items.length > 1 }, row(item, index), items.length > 1 && h('div', { class: 'row order-buttons' }, step('up', 'Up', index - 1), step('down', 'Down', index + 1)));
+      return h('li', { data: { index }, draggable: items.length > 1 }, row(item, index), items.length > 1 && h('div', { class: 'row order-buttons' }, step('up', t('Up'), index - 1), step('down', t('Down'), index + 1)));
     }));
   };
   dragToMove(list, (from, to) => move(from, to));

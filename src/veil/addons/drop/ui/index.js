@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The page of Drop. If the owner wants it, there is a second Drop that the whole household shares.
 
+import { t } from '../../kit/i18n.js';
 import { createShelf } from './shelf.js';
 
 const SHARED = 'household';
@@ -9,10 +10,10 @@ const SHARED = 'household';
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
 export default function start(host) {
   const { h, fill, button } = host;
-  const [ownTab, sharedTab] = [h('a', { href: `#/${host.addon.id}` }, 'Only you'), h('a', { href: `#/${host.addon.id}/${SHARED}` }, 'Household')];
-  const tabs = h('nav', { class: 'choice', 'aria-label': 'Which Drop', hidden: true }, ownTab, sharedTab);
+  const [ownTab, sharedTab] = [h('a', { href: `#/${host.addon.id}` }, t('Only you')), h('a', { href: `#/${host.addon.id}/${SHARED}` }, t('Household'))];
+  const tabs = h('nav', { class: 'choice', 'aria-label': t('Which Drop'), hidden: true }, ownTab, sharedTab);
   const place = h('div', { class: 'fill' });
-  const settings = button({ label: 'Drop settings', icon: 'settings', iconOnly: true, kind: 'quiet', onClick: () => { void host.openSettings().then(saved => (saved ? own.load() : undefined)).catch(() => {}); } });
+  const settings = button({ label: t('Drop settings'), icon: 'settings', iconOnly: true, kind: 'quiet', onClick: () => { void host.openSettings().then(saved => (saved ? own.load() : undefined)).catch(() => {}); } });
   const own = createShelf(host, { together: false, learned: ({ household }) => { tabs.hidden = !household; } });
   /** @type {ReturnType<typeof createShelf> | null} */
   let shared = null;

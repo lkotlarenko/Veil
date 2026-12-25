@@ -3,6 +3,7 @@
 // Reads and writes YAML 1.2, without the parts that make programs run something or make small files huge: tags,
 // anchors and merging. Whatever this cannot read exactly, it refuses with the line in which it is.
 
+import { t } from '../../kit/i18n.js';
 import { TextProblem } from './convert.js';
 import { DEEPEST, isStamp, Num, Stamp, writer } from './values.js';
 
@@ -32,15 +33,15 @@ export function readYaml(text) {
   const lines = (text[0] === '\ufeff' ? text.slice(1) : text).split('\n');
   let row = 0;
   let col = 0;
-  const fail = (/** @type {string} */ what, line = row) => new TextProblem(`${what} Look at line ${line + 1}.`);
-  if (/[\0-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text)) throw new TextProblem('This holds characters that YAML does not allow. “Hidden” can remove them.');
+  const fail = (/** @type {string} */ what, line = row) => new TextProblem(t`${what} Look at line ${line + 1}.`);
+  if (/[\0-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text)) throw new TextProblem(t('This holds characters that YAML does not allow. “Hidden” can remove them.'));
 
   /** How far a line is moved in, or -1 if there is nothing in it. @param {number} at */
   const indentOf = at => {
     const line = lines[at];
     if (EMPTY.test(line)) return -1;
     const indent = /^ */.exec(line)?.[0].length || 0;
-    if (line[indent] === '\t') throw fail('YAML needs spaces at the beginning of a line, not tabs.', at);
+    if (line[indent] === '\t') throw fail(t('YAML needs spaces at the beginning of a line, not tabs.'), at);
     return indent;
   };
   const isMark = (/** @type {number} */ at) => /^(?:---|\.\.\.)(?:\s|$)/.test(lines[at]);
@@ -51,9 +52,9 @@ export function readYaml(text) {
   };
   /** @param {string} rest @param {number} [at] */
   const refuse = (rest, at = row) => {
-    if (/^[&*]/.test(rest)) throw fail('Veil does not read links inside of YAML, which begin with “&” or “*”.', at);
-    if (rest[0] === '!') throw fail('Veil does not read types in YAML, which begin with “!”.', at);
-    if (/^[@`%]/.test(rest) || /^[?](?:\s|$)/.test(rest)) throw fail(`A value cannot begin with “${rest[0]}”. Put it in quotes.`, at);
+    if (/^[&*]/.test(rest)) throw fail(t('Veil does not read links inside of YAML, which begin with “&” or “*”.'), at);
+    if (rest[0] === '!') throw fail(t('Veil does not read types in YAML, which begin with “!”.'), at);
+    if (/^[@`%]/.test(rest) || /^[?](?:\s|$)/.test(rest)) throw fail(t`A value cannot begin with “${rest[0]}”. Put it in quotes.`, at);
   };
 
   // --- Quotes and brackets: they may go on over several lines ---
@@ -63,7 +64,7 @@ export function readYaml(text) {
     let breaks = 0;
     for (;;) {
       row += 1;
-      if (row >= lines.length || isMark(row)) throw fail('A quote or a bracket is not closed.', Math.min(row, lines.length) - 1);
+      if (row >= lines.length || isMark(row)) throw fail(t('A quote or a bracket is not closed.'), Math.min(row, lines.length) - 1);
       if (lines[row].trim()) break;
       breaks += 1;
     }
@@ -96,11 +97,11 @@ export function readYaml(text) {
       if (size) {
         const code = line.slice(col + 2, col + 2 + size);
         const value = parseInt(code, 16);
-        if (!/^[0-9a-fA-F]+$/.test(code) || code.length < size || value > 0x10ffff) throw fail('A character after a “\\” is not complete.');
+        if (!/^[0-9a-fA-F]+$/.test(code) || code.length < size || value > 0x10ffff) throw fail(t('A character after a “\\” is not complete.'));
         result += String.fromCodePoint(value);
         col += 2 + size;
       } else if (Object.hasOwn(ESCAPES, sign)) { result += ESCAPES[sign]; col += 2; }
-      else throw fail('A “\\” must be written twice if you mean the sign itself.');
+      else throw fail(t('A “\\” must be written twice if you mean the sign itself.'));
       fixed = result.length;
     }
   };
@@ -112,12 +113,12 @@ export function readYaml(text) {
       if (col < line.length && !(line[col] === '#' && (col === 0 || /[ \t]/.test(line[col - 1])))) return line[col];
       row += 1;
       col = 0;
-      if (row >= lines.length || isMark(row)) throw fail('A bracket is not closed.', Math.min(row, lines.length) - 1);
+      if (row >= lines.length || isMark(row)) throw fail(t('A bracket is not closed.'), Math.min(row, lines.length) - 1);
     }
   };
   /** @param {number} depth @returns {{ value: Value, isText: boolean }} */
   const flow = depth => {
-    if (depth > DEEPEST) throw fail('There are too many brackets inside each other.');
+    if (depth > DEEPEST) throw fail(t('There are too many brackets inside each other.'));
     const char = gap();
     if (char === '"' || char === "'") return { value: quoted(), isText: true };
     if (char === '[' || char === '{') {
@@ -128,21 +129,21 @@ export function readYaml(text) {
       for (;;) {
         const sign = gap();
         if (sign === (char === '[' ? ']' : '}')) { col += 1; return { value: char === '[' ? list : map, isText: false }; }
-        if (sign === ',') throw fail('There is a comma too many.');
+        if (sign === ',') throw fail(t('There is a comma too many.'));
         const at = row;
         const { value, isText } = flow(depth + 1);
         const name = isText ? /** @type {string} */ (value) : word;
         const after = gap();
         if (after === ':' && (isText || /[\s,[\]{}]|^$/.test(lines[row][col + 1] ?? ''))) {
-          if (value !== null && typeof value === 'object' && !(value instanceof Num) && !(value instanceof Stamp)) throw fail('A list cannot be a name here.');
-          if (row !== at && char === '[') throw fail('A name must be in the same line as its “:”.');
+          if (value !== null && typeof value === 'object' && !(value instanceof Num) && !(value instanceof Stamp)) throw fail(t('A list cannot be a name here.'));
+          if (row !== at && char === '[') throw fail(t('A name must be in the same line as its “:”.'));
           col += 1;
           const inside = gap();
           const item = inside === ',' || inside === ']' || inside === '}' ? null : flow(depth + 1).value;
           put(char === '[' ? (list[list.push(new Map()) - 1]) : map, name, item, isText);
         } else if (char === '[') list.push(value); else put(map, name, null, isText);
         const end = gap();
-        if (end === ',') col += 1; else if (end !== (char === '[' ? ']' : '}')) throw fail(`A comma or “${char === '[' ? ']' : '}'}” is missing.`);
+        if (end === ',') col += 1; else if (end !== (char === '[' ? ']' : '}')) throw fail(t`A comma or “${char === '[' ? ']' : '}'}” is missing.`);
       }
     }
     refuse(lines[row].slice(col));
@@ -158,10 +159,10 @@ export function readYaml(text) {
       const at = row;
       const sign = gap();
       if (/[,[\]{}#:]/.test(sign)) break;
-      if (lines.slice(at + 1, row).some(between => between.trim())) throw fail('A remark cannot be inside of a text.');
+      if (lines.slice(at + 1, row).some(between => between.trim())) throw fail(t('A remark cannot be inside of a text.'));
       breaks = row - at - 1;
     }
-    if (!result || /^[-?](?:\s|$)/.test(result)) throw fail('A value is missing.');
+    if (!result || /^[-?](?:\s|$)/.test(result)) throw fail(t('A value is missing.'));
     word = result;
     return { value: meaning(result), isText: false };
   };
@@ -170,8 +171,8 @@ export function readYaml(text) {
 
   /** @param {any} map @param {string} key @param {Value} value @param {boolean} isQuoted */
   const put = (map, key, value, isQuoted) => {
-    if (key === '<<' && !isQuoted) throw fail('Veil does not read YAML that merges with “<<”.');
-    if (map.has(key)) throw fail(`The name “${key.slice(0, 60)}” is there twice.`);
+    if (key === '<<' && !isQuoted) throw fail(t('Veil does not read YAML that merges with “<<”.'));
+    if (map.has(key)) throw fail(t`The name “${key.slice(0, 60)}” is there twice.`);
     map.set(key, value);
   };
 
@@ -179,7 +180,7 @@ export function readYaml(text) {
 
   /** After a value, only a remark may follow. */
   const lineEnd = () => {
-    if (!/^(?:[ \t]+#.*|[ \t]*)$/.test(lines[row].slice(col))) throw fail('There is something after the value.');
+    if (!/^(?:[ \t]+#.*|[ \t]*)$/.test(lines[row].slice(col))) throw fail(t('There is something after the value.'));
     row += 1;
     col = 0;
   };
@@ -214,7 +215,7 @@ export function readYaml(text) {
         if (!indent && isMark(row)) break;
       }
       if (own < indent || (indent === 0 && isMark(row))) break;
-      if (line[own] === '\t' && own < indent) throw fail('YAML needs spaces at the beginning of a line, not tabs.');
+      if (line[own] === '\t' && own < indent) throw fail(t('YAML needs spaces at the beginning of a line, not tabs.'));
       all.push(line.slice(indent));
       indent ||= 0;
     }
@@ -250,15 +251,15 @@ export function readYaml(text) {
     if (/^["'[{]/.test(rest)) { const { value } = flow(depth); lineEnd(); return value; }
     const head = BLOCK.exec(rest);
     if (head) return block(head, parent);
-    if (/^[|>]/.test(rest)) throw fail('Veil does not understand what is behind “|” or “>”.');
-    if (/^[\]},]/.test(rest)) throw fail(`A value cannot begin with “${rest[0]}”. Put it in quotes.`);
+    if (/^[|>]/.test(rest)) throw fail(t('Veil does not understand what is behind “|” or “>”.'));
+    if (/^[\]},]/.test(rest)) throw fail(t`A value cannot begin with “${rest[0]}”. Put it in quotes.`);
     // A text without quotes may go on in lines that are moved in further.
     let result = '';
     let breaks = 0;
     for (let first = true; ; first = false) {
       const part = (first ? rest : lines[row]).replace(/(^|[ \t])#.*$/, (all, before, at, whole) => (first && at === 0 && !before ? whole : '')).trim();
       const cut = part !== (first ? rest : lines[row]).trim();
-      if (nameEnd(part, true) >= 0) throw fail('There are two names in one line, or a line is moved in too far.');
+      if (nameEnd(part, true) >= 0) throw fail(t('There are two names in one line, or a line is moved in too far.'));
       result += (breaks ? '\n'.repeat(breaks) : result && ' ') + part;
       breaks = 0;
       row += 1;
@@ -271,14 +272,14 @@ export function readYaml(text) {
       breaks = ahead - row;
       row = ahead;
     }
-    if (breaks && !result) throw fail('A value is missing.');
+    if (breaks && !result) throw fail(t('A value is missing.'));
     col = 0;
     return meaning(result);
   };
 
   /** Everything that is moved in further than its parent. @param {number} parent @param {number} depth @returns {Value} */
   const node = (parent, depth) => {
-    if (depth > DEEPEST) throw fail('There are too many levels inside each other.');
+    if (depth > DEEPEST) throw fail(t('There are too many levels inside each other.'));
     const indent = next();
     if (indent <= parent) return null;
     const rest = lines[row].slice(indent);
@@ -297,7 +298,7 @@ export function readYaml(text) {
       const start = indent + 1 + (/^[ \t]*/.exec(rest)?.[0].length || 0);
       const content = lines[row].slice(start);
       if (isItem(content) || nameEnd(content) >= 0) {
-        if (/\t/.test(rest.slice(0, start - indent - 1))) throw fail('YAML needs spaces after the “-”, not tabs.');
+        if (/\t/.test(rest.slice(0, start - indent - 1))) throw fail(t('YAML needs spaces after the “-”, not tabs.'));
         lines[row] = ' '.repeat(start) + content; // Now it looks like something that begins in its own line.
         all.push(node(indent, depth + 1));
       } else { col = start; all.push(inLine(indent, depth + 1)); }
@@ -312,8 +313,8 @@ export function readYaml(text) {
       const rest = lines[row].slice(indent);
       const end = nameEnd(rest);
       refuse(rest);
-      if (end < 0 || isItem(rest)) throw fail(isItem(rest) ? 'A list and names cannot be mixed.' : 'A “:” with a space is missing after the name.');
-      if (/^[:,\]}]/.test(rest)) throw fail('A name is missing.');
+      if (end < 0 || isItem(rest)) throw fail(isItem(rest) ? t('A list and names cannot be mixed.') : t('A “:” with a space is missing after the name.'));
+      if (/^[:,\]}]/.test(rest)) throw fail(t('A name is missing.'));
       let key = rest.slice(0, end).trim();
       if (/^["']/.test(rest)) { col = indent; key = quoted(); }
       const at = row;
@@ -327,7 +328,7 @@ export function readYaml(text) {
         keep(value);
       } else {
         col = indent + end + 1 + (/^[ \t]*/.exec(after)?.[0].length || 0);
-        if (isItem(lines[row].slice(col))) throw fail('A list must begin in a line of its own.');
+        if (isItem(lines[row].slice(col))) throw fail(t('A list must begin in a line of its own.'));
         const value = inLine(indent, depth + 1);
         keep(value);
       }
@@ -338,20 +339,20 @@ export function readYaml(text) {
   // --- The whole text ---
 
   while (row < lines.length && (EMPTY.test(lines[row]) || /^%YAML /.test(lines[row]))) row += 1;
-  if (row < lines.length && lines[row][0] === '%') throw fail('Veil does not know this instruction.');
+  if (row < lines.length && lines[row][0] === '%') throw fail(t('Veil does not know this instruction.'));
   if (row < lines.length && /^---(?:\s|$)/.test(lines[row])) {
     lines[row] = `   ${lines[row].slice(3)}`;
     if (EMPTY.test(lines[row])) row += 1;
-    else if (nameEnd(lines[row].trim()) >= 0) throw fail('Names must begin in a line of their own.');
+    else if (nameEnd(lines[row].trim()) >= 0) throw fail(t('Names must begin in a line of their own.'));
   }
-  if (next() < 0) throw new TextProblem('There is no YAML yet.');
+  if (next() < 0) throw new TextProblem(t('There is no YAML yet.'));
   const value = node(-1, 0);
-  if (next() >= 0) throw fail('This line does not belong to what is above. Check how far it is moved in.');
+  if (next() >= 0) throw fail(t('This line does not belong to what is above. Check how far it is moved in.'));
   if (row < lines.length) {
     const end = /^\.\.\.\s*(?:#.*)?$/.test(lines[row]);
     if (end) row += 1;
     while (row < lines.length && EMPTY.test(lines[row])) row += 1;
-    if (row < lines.length) throw fail('There is a second document. Veil reads one at a time.');
+    if (row < lines.length) throw fail(t('There is a second document. Veil reads one at a time.'));
   }
   return value;
 }

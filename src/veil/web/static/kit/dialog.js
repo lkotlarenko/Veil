@@ -3,6 +3,7 @@
 // Dialogs, messages, and which of them is on top.
 
 import { button, fill, h, icon } from './dom.js';
+import { t } from './i18n.js';
 
 /** @typedef {{ element: HTMLDialogElement, body: HTMLElement, close: () => void, closed: Promise<void> }} Dialog */
 
@@ -86,7 +87,7 @@ export function openDialog({ title, content, className = '' }) {
   const body = h('div', { class: 'dialog-body' }, content);
   const element = h('dialog', { class: `dialog ${className}`, 'aria-labelledby': id },
     h('div', { class: 'dialog-head' }, h('h2', { id }, title),
-      button({ label: 'Close', icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => element.close() })),
+      button({ label: t('Close'), icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => element.close() })),
     body);
   element.addEventListener('click', event => { if (event.target === element) element.close(); });
   return { element, body, close: () => element.close(), closed: showModal(element) };
@@ -102,7 +103,7 @@ export async function ask({ title, text, confirm }) {
   const dialog = openDialog({ title, content: [
     h('p', {}, text),
     h('div', { class: 'dialog-actions' },
-      button({ label: 'Cancel', first: true, onClick: () => dialog.close() }),
+      button({ label: t('Cancel'), first: true, onClick: () => dialog.close() }),
       button({ label: confirm, kind: 'danger', onClick: () => { answer = true; dialog.close(); } })),
   ] });
   await dialog.closed;
@@ -141,5 +142,5 @@ export function emptyState({ icon: name, title, text, action, page = false }) {
 
 /** @param {Element} element */
 export function showLoading(element) {
-  fill(element, h('div', { class: 'empty', role: 'status' }, icon('loader-circle', 'spinner'), h('p', { class: 'soft' }, 'Loading…')));
+  fill(element, h('div', { class: 'empty', role: 'status' }, icon('loader-circle', 'spinner'), h('p', { class: 'soft' }, t('Loading…'))));
 }

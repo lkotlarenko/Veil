@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The reader: a full screen with the pages, and bars that only show when somebody wants them.
 
+import { t } from '../../kit/i18n.js';
 import { displayPanel } from './display.js';
 import { createPaged } from './paged.js';
 import { looksLikeStrip } from './pages.js';
@@ -49,28 +50,28 @@ export async function openReader(host, first, page) {
 
   // --- Parts of the screen ---
 
-  const area = h('div', { class: 'fo-area', tabIndex: 0, role: 'group', 'aria-label': 'Pages', data: { first: '' } });
+  const area = h('div', { class: 'fo-area', tabIndex: 0, role: 'group', 'aria-label': t('Pages'), data: { first: '' } });
   const title = h('strong', { class: 'cut' });
   const subtitle = h('span', { class: 'cut small soft' });
   const position = h('output', { class: 'small fo-position' });
-  const range = h('input', { type: 'range', class: 'range', min: 0, max: 0, value: 0, 'aria-label': 'Page', on: { input: () => { position.textContent = `${Number(range.value) + 1} / ${book?.sizes.length || 0}`; clearTimeout(slide); slide = window.setTimeout(() => way().go(Number(range.value)), 120); } } });
+  const range = h('input', { type: 'range', class: 'range', min: 0, max: 0, value: 0, 'aria-label': t('Page'), on: { input: () => { position.textContent = `${Number(range.value) + 1} / ${book?.sizes.length || 0}`; clearTimeout(slide); slide = window.setTimeout(() => way().go(Number(range.value)), 120); } } });
   let slide = 0;
   /** @param {string} label @param {string} name @param {() => void} onClick @param {boolean} [pressed] */
   const tool = (label, name, onClick, pressed) => button({ label, icon: name, iconOnly: true, onClick, pressed });
-  const previous = tool('Previous chapter', 'chevron-left', () => jump(-1));
-  const next = tool('Next chapter', 'chevron-right', () => jump(1));
-  const markButton = tool('Bookmark', 'bookmark', () => { void toggleMark(); }, false);
-  const listButton = tool('Chapters', 'list', () => { void toggleList(); }, false);
-  const lookButton = tool('Display', 'sliders-horizontal', () => toggleLook(), false);
-  const fullButton = tool('Full screen', 'maximize', () => { void toggleFullScreen(); });
-  const zoomButtons = [tool('Zoom out', 'zoom-out', () => way().zoom(1 / 1.4)), tool('Zoom in', 'zoom-in', () => way().zoom(1.4))];
+  const previous = tool(t('Previous chapter'), 'chevron-left', () => jump(-1));
+  const next = tool(t('Next chapter'), 'chevron-right', () => jump(1));
+  const markButton = tool(t('Bookmark'), 'bookmark', () => { void toggleMark(); }, false);
+  const listButton = tool(t('Chapters'), 'list', () => { void toggleList(); }, false);
+  const lookButton = tool(t('Display'), 'sliders-horizontal', () => toggleLook(), false);
+  const fullButton = tool(t('Full screen'), 'maximize', () => { void toggleFullScreen(); });
+  const zoomButtons = [tool(t('Zoom out'), 'zoom-out', () => way().zoom(1 / 1.4)), tool(t('Zoom in'), 'zoom-in', () => way().zoom(1.4))];
   for (const item of [...zoomButtons, fullButton]) item.classList.add('wide-only');
   const scrubber = h('div', { class: 'fo-scrubber' }, previous, range, position, next);
-  const top = h('div', { class: 'stage-bar top' }, tool('Close', 'arrow-left', () => dialog.close()), h('div', { class: 'fo-text grow' }, title, subtitle), markButton);
+  const top = h('div', { class: 'stage-bar top' }, tool(t('Close'), 'arrow-left', () => dialog.close()), h('div', { class: 'fo-text grow' }, title, subtitle), markButton);
   const bottom = h('div', { class: 'stage-bar' }, scrubber, h('div', { class: 'stage-buttons' }, listButton, lookButton, zoomButtons, document.fullscreenEnabled && fullButton));
   const stage = h('div', { class: 'stage fo-stage' }, area, top, bottom);
-  const dialog = h('dialog', { class: 'viewer', 'aria-label': 'Reader' }, stage);
-  host.showPrompts(dialog, [[['l1', 'r1'], 'Turn page'], [['l2', 'r2'], 'Zoom'], [['stick'], 'Move'], [['south'], 'Menu'], [['west'], 'Bookmark'], [['north'], 'Chapters'], [['east'], 'Close']]);
+  const dialog = h('dialog', { class: 'viewer', 'aria-label': t('Reader') }, stage);
+  host.showPrompts(dialog, [[['l1', 'r1'], t('Turn page')], [['l2', 'r2'], t('Zoom')], [['stick'], t('Move')], [['south'], t('Menu')], [['west'], t('Bookmark')], [['north'], t('Chapters')], [['east'], t('Close')]]);
   const panel = h('aside', { class: 'stage-panel' });
 
   const wake = () => {
@@ -114,8 +115,8 @@ export async function openReader(host, first, page) {
       wake();
       const again = () => { void open(id, place); };
       const first = /** @type {{ code?: string }} */ (error).code === 'download_first';
-      const action = first ? button({ label: 'Download', icon: 'download', kind: 'primary', onClick: () => { void downloadThen(id, again); } }) : button({ label: 'Try again', icon: 'refresh-cw', onClick: again });
-      fill(area, h('div', { class: 'fo-sheet' }, h('div', { class: 'fo-note' }, icon(first ? 'cloud-download' : 'triangle-exclamation-point'), h('p', {}, host.explain(error)), action, button({ label: 'Close', icon: 'x', onClick: () => dialog.close() }))));
+      const action = first ? button({ label: t('Download'), icon: 'download', kind: 'primary', onClick: () => { void downloadThen(id, again); } }) : button({ label: t('Try again'), icon: 'refresh-cw', onClick: again });
+      fill(area, h('div', { class: 'fo-sheet' }, h('div', { class: 'fo-note' }, icon(first ? 'cloud-download' : 'triangle-exclamation-point'), h('p', {}, host.explain(error)), action, button({ label: t('Close'), icon: 'x', onClick: () => dialog.close() }))));
       if (document.activeElement === area) action.focus();
     }
   };
@@ -123,20 +124,20 @@ export async function openReader(host, first, page) {
   const downloadThen = (id, then) => host.attempt(async () => {
     const mine = run;
     const { job } = await host.api('download', { ids: [id] });
-    const card = host.jobCard(job, done => { if (done.state === 'succeeded') { if (mine === run) then(); return []; } return host.jobProblem(done, { label: 'Close', run: () => dialog.close() }); });
+    const card = host.jobCard(job, done => { if (done.state === 'succeeded') { if (mine === run) then(); return []; } return host.jobProblem(done, { label: t('Close'), run: () => dialog.close() }); });
     fill(area, h('div', { class: 'fo-sheet' }, h('div', { class: 'fo-note' }, card.element)));
     /** @type {HTMLElement | null} */ (card.element.querySelector('button'))?.focus();
   });
   /** The card before the first and after the last page. @param {Book} from @param {number} step */
   const border = (from, step) => {
     const other = step > 0 ? from.next : from.previous;
-    return h('div', { class: 'fo-note' }, h('p', { class: 'soft small' }, step > 0 ? (other ? 'Next' : 'You have reached the end') : other ? 'Before this' : 'This is the beginning'), h('p', { class: 'any-name' }, h('strong', {}, other ? chapterName(other) : from.work_title)),
-      other ? button({ label: step > 0 ? 'Next chapter' : 'Previous chapter', icon: step > 0 ? 'arrow-right' : 'arrow-left', onClick: () => { void open(other.id, step > 0 ? 0 : -2); area.focus(); } }) : button({ label: 'Close', icon: 'x', onClick: () => dialog.close() }));
+    return h('div', { class: 'fo-note' }, h('p', { class: 'soft small' }, step > 0 ? (other ? t('Next') : t('You have reached the end')) : other ? t('Before this') : t('This is the beginning')), h('p', { class: 'any-name' }, h('strong', {}, other ? chapterName(other) : from.work_title)),
+      other ? button({ label: step > 0 ? t('Next chapter') : t('Previous chapter'), icon: step > 0 ? 'arrow-right' : 'arrow-left', onClick: () => { void open(other.id, step > 0 ? 0 : -2); area.focus(); } }) : button({ label: t('Close'), icon: 'x', onClick: () => dialog.close() }));
   };
   /** @param {number} step */
   const jump = step => {
     const other = step > 0 ? book?.next : book?.previous;
-    if (other) void open(other.id, 0); else host.toast(step > 0 ? 'This is the last chapter.' : 'This is the first chapter.');
+    if (other) void open(other.id, 0); else host.toast(step > 0 ? t('This is the last chapter.') : t('This is the first chapter.'));
   };
 
   // --- Where somebody is ---
@@ -152,9 +153,9 @@ export async function openReader(host, first, page) {
     subtitle.textContent = chapterName(now);
     range.max = String(count - 1);
     range.value = String(from);
-    range.setAttribute('aria-valuetext', `Page ${from + 1} of ${count}`);
+    range.setAttribute('aria-valuetext', t`Page ${from + 1} of ${count}`);
     position.textContent = `${from === to ? from + 1 : `${from + 1}–${to + 1}`} / ${count}`;
-    area.setAttribute('aria-label', `${chapterName(now)}, page ${from + 1} of ${count}`);
+    area.setAttribute('aria-label', t`${chapterName(now)}, page ${from + 1} of ${count}`);
     previous.disabled = !now.previous;
     next.disabled = !now.next;
     showMark();
@@ -205,12 +206,12 @@ export async function openReader(host, first, page) {
     if (!book) return;
     const now = book;
     const own = now.marks.find(mark => mark.page >= at && mark.page <= last);
-    if (own?.note && !await host.ask({ title: 'Remove this bookmark?', text: `Its note is deleted, too: “${own.note}”`, confirm: 'Remove' })) return;
+    if (own?.note && !await host.ask({ title: t('Remove this bookmark?'), text: t`Its note is deleted, too: “${own.note}”`, confirm: t('Remove') })) return;
     const target = own ? own.page : at;
     await host.attempt(async () => { now.marks = (await host.api('mark', { id: now.id, page: target, note: own ? null : '' })).marks; });
     showMark();
-    if (!own) host.toast(`Bookmark set on page ${target + 1}.`, { action: { label: 'Add a note', run: () => {
-      void host.askText({ title: 'Note', label: 'What is on this page?', confirm: 'Save' }, async note => { now.marks = (await host.api('mark', { id: now.id, page: target, note })).marks; });
+    if (!own) host.toast(t`Bookmark set on page ${target + 1}.`, { action: { label: t('Add a note'), run: () => {
+      void host.askText({ title: t('Note'), label: t('What is on this page?'), confirm: t('Save') }, async note => { now.marks = (await host.api('mark', { id: now.id, page: target, note })).marks; });
     } } });
   };
 
@@ -229,13 +230,13 @@ export async function openReader(host, first, page) {
     await host.attempt(async () => { inside = await content(); });
     if (shownPanel !== name || !dialog.open) return;
     panel.setAttribute('aria-label', label);
-    fill(panel, h('div', { class: 'dialog-head' }, h('h2', {}, label), button({ label: `Close ${label.toLowerCase()}`, icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { void togglePanel(name, label, content); } })), h('div', { class: 'dialog-body fill' }, inside));
+    fill(panel, h('div', { class: 'dialog-head' }, h('h2', {}, label), button({ label: t`Close ${label.toLowerCase()}`, icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { void togglePanel(name, label, content); } })), h('div', { class: 'dialog-body fill' }, inside));
     stage.append(panel);
     wake();
     host.focusElement(/** @type {HTMLElement} */ (panel.querySelector('[data-first]') || panel.querySelector('button')));
   };
   const closePanel = () => { if (shownPanel === 'list') void toggleList(); else if (shownPanel) toggleLook(); };
-  const toggleList = () => togglePanel('list', 'Chapters', async () => {
+  const toggleList = () => togglePanel('list', t('Chapters'), async () => {
     if (!book) return [];
     const now = book;
     /** @type {{ list: import('./parts.js').Chapter[] }} */
@@ -245,10 +246,10 @@ export async function openReader(host, first, page) {
     return [h('ul', { class: 'fo-chapters' }, list.slice(from, place + NEAR + 1).map(chapter => h('li', {}, h('button', {
       type: 'button', class: 'fo-open', 'aria-current': chapter.id === now.id ? 'true' : null, data: chapter.id === now.id ? { first: '' } : {}, on: { click: () => { closePanel(); if (chapter.id !== now.id) void open(chapter.id, -1); } },
     }, icon(chapter.id === now.id ? 'book-open' : chapter.read ? 'circle-check' : 'circle'), h('span', { class: 'fo-text' }, h('span', { class: 'any-name' }, chapterName(chapter)), h('span', { class: 'soft small' }, progressText(chapter))))))),
-    now.marks.length > 0 && h('h3', {}, 'Bookmarks in this chapter'), now.marks.length > 0 && h('ul', { class: 'fo-chapters' }, now.marks.map(mark => h('li', {}, h('button', { type: 'button', class: 'fo-open', on: { click: () => { closePanel(); way().go(mark.page); } } }, icon('bookmark'), h('span', { class: 'fo-text' }, h('span', {}, `Page ${mark.page + 1}`), mark.note && h('span', { class: 'soft small any-name' }, mark.note)))))),
-    list.length > 1 && h('div', {}, button({ label: 'Show the whole list', icon: 'list', onClick: () => { dialog.close(); location.replace(`#/${host.addon.id}/work/${now.work}`); } }))];
+    now.marks.length > 0 && h('h3', {}, t('Bookmarks in this chapter')), now.marks.length > 0 && h('ul', { class: 'fo-chapters' }, now.marks.map(mark => h('li', {}, h('button', { type: 'button', class: 'fo-open', on: { click: () => { closePanel(); way().go(mark.page); } } }, icon('bookmark'), h('span', { class: 'fo-text' }, h('span', {}, t`Page ${mark.page + 1}`), mark.note && h('span', { class: 'soft small any-name' }, mark.note)))))),
+    list.length > 1 && h('div', {}, button({ label: t('Show the whole list'), icon: 'list', onClick: () => { dialog.close(); location.replace(`#/${host.addon.id}/work/${now.work}`); } }))];
   });
-  const toggleLook = () => { void togglePanel('look', 'Display', () => displayPanel(host, look, { mode: book?.chosen_mode || '', strip: mode === 'strip', changed, choose: chooseMode })); };
+  const toggleLook = () => { void togglePanel('look', t('Display'), () => displayPanel(host, look, { mode: book?.chosen_mode || '', strip: mode === 'strip', changed, choose: chooseMode })); };
   const paint = () => { stage.dataset.paper = look.paper; };
   /** @param {boolean} pictures whether other pictures are needed */
   const changed = pictures => {

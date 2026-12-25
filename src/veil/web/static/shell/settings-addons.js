@@ -7,6 +7,7 @@ import { ask, toast } from '../kit/dialog.js';
 import { fill, h, icon } from '../kit/dom.js';
 import { isFinished, jobs } from '../kit/events.js';
 import { settingsForm, switchField } from '../kit/form.js';
+import { t } from '../kit/i18n.js';
 import { communitySection } from './settings-community.js';
 import { section } from './settings-parts.js';
 import { attempt } from './settings-parts.js';
@@ -36,20 +37,20 @@ export function addonsPart(list, shell) {
   const row = (item, addon) => {
     const control = switchField({ label: item.name, help: item.description, checked: item.enabled, onChange: enabled => { void attempt(async () => {
       const working = [...jobs.values()].some(job => job.addon === item.id && !isFinished(job));
-      const sure = enabled || !working || await ask({ title: `Switch off ${item.name}?`, text: 'It is still working on something. That work is cancelled.', confirm: 'Switch off' });
+      const sure = enabled || !working || await ask({ title: t`Switch off ${item.name}?`, text: t('It is still working on something. That work is cancelled.'), confirm: t('Switch off') });
       control.input.checked = item.enabled;
       if (!sure || busy) return;
       busy = true;
       try { shell.use(await api('/api/addons/switch', { addon: item.id, enabled })); } finally { busy = false; }
-      toast(enabled ? `${item.name} is on.` : `${item.name} is off. Its settings and data stay.`);
+      toast(enabled ? t`${item.name} is on.` : t`${item.name} is off. Its settings and data stay.`);
     }); } });
     control.input.dataset.addon = item.id;
-    return h('li', { class: 'card stack fill', data: { option: item.id } }, h('div', { class: 'row' }, icon(item.icon), h('div', { class: 'grow' }, control.element)), h('p', { class: 'small' }, h('span', { class: 'badge' }, item.by_others ? 'By others' : 'Built-in')),
-      addon && addon.settings.length > 0 && h('details', { data: { addon: item.id } }, h('summary', {}, `Settings of ${item.name}`),
+    return h('li', { class: 'card stack fill', data: { option: item.id } }, h('div', { class: 'row' }, icon(item.icon), h('div', { class: 'grow' }, control.element)), h('p', { class: 'small' }, h('span', { class: 'badge' }, item.by_others ? t('By others') : t('Built-in'))),
+      addon && addon.settings.length > 0 && h('details', { data: { addon: item.id } }, h('summary', {}, t`Settings of ${item.name}`),
         settingsForm({ settings: addon.settings, values: addon.values, save: async values => {
           addon.values = (await api('/api/settings', { addon: addon.id, values })).values;
           shell.changed(addon);
-          toast('Saved.');
+          toast(t('Saved.'));
         } })));
   };
 
@@ -62,14 +63,14 @@ export function addonsPart(list, shell) {
     fill(place, rows(false));
     if (!community) {
       const found = rows(true);
-      fill(others, found.length ? [h('p', { class: 'soft' }, 'The owner of this Veil decides which ones there are. You can switch them off for yourself.'), h('ul', { class: 'stack fill' }, found)] : h('p', { class: 'soft' }, 'There are none. Only the owner of this Veil can add some.'));
+      fill(others, found.length ? [h('p', { class: 'soft' }, t('The owner of this Veil decides which ones there are. You can switch them off for yourself.')), h('ul', { class: 'stack fill' }, found)] : h('p', { class: 'soft' }, t('There are none. Only the owner of this Veil can add some.')));
     }
     for (const item of [...place.querySelectorAll('details'), ...others.querySelectorAll('details')]) item.open = open.includes(item.dataset.addon);
     if (focused) /** @type {HTMLElement | null} */ (place.querySelector(`input[data-addon="${focused}"]`) || others.querySelector(`input[data-addon="${focused}"]`))?.focus();
     if (community) void attempt(community.load);
   };
   show(list);
-  const element = h('div', { class: 'settings-part' }, h('p', { class: 'soft' }, 'An addon that is off disappears from the homepage and the menus and does nothing. Its settings and data stay on this computer.'),
-    h('section', { class: 'stack fill', data: { card: 'built-in-addons' } }, h('h2', {}, 'Built-in addons'), place), community ? community.element : section('Addons by other people', 'blocks', others));
+  const element = h('div', { class: 'settings-part' }, h('p', { class: 'soft' }, t('An addon that is off disappears from the homepage and the menus and does nothing. Its settings and data stay on this computer.')),
+    h('section', { class: 'stack fill', data: { card: 'built-in-addons' } }, h('h2', {}, t('Built-in addons')), place), community ? community.element : section(t('Addons by other people'), 'blocks', others));
   return { element, show };
 }

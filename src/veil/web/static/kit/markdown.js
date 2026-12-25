@@ -6,6 +6,7 @@
 // ![Name](sound:id).
 
 import { button, h } from './dom.js';
+import { t } from './i18n.js';
 
 /**
  * ``check`` gets the line of a box and whether it is ticked now. Without it, boxes cannot be changed.
@@ -181,7 +182,7 @@ function blocks(lines, depth, options) {
       const head = cells(line);
       const rows = [];
       for (at += 2; at < lines.length && text(at).includes('|'); at += 1) rows.push(cells(text(at)).slice(0, head.length));
-      made.push(h('div', { class: 'md-table', tabIndex: 0, role: 'group', 'aria-label': 'Table' }, h('table', {}, h('thead', {}, h('tr', {}, head.map(cell => h('th', { scope: 'col' }, inline(cell, options))))),
+      made.push(h('div', { class: 'md-table', tabIndex: 0, role: 'group', 'aria-label': t('Table') }, h('table', {}, h('thead', {}, h('tr', {}, head.map(cell => h('th', { scope: 'col' }, inline(cell, options))))),
         h('tbody', {}, rows.map(row => h('tr', {}, head.map((_, index) => h('td', {}, inline(row[index] || '', options)))))))));
       continue;
     }
@@ -195,7 +196,7 @@ function blocks(lines, depth, options) {
 
 /** @param {string} text @param {Options} options */
 function code(text, { copy }) {
-  return h('div', { class: 'md-code' }, h('pre', { tabIndex: 0 }, h('code', {}, text)), copy && button({ label: 'Copy code', icon: 'copy', iconOnly: true, kind: 'quiet', onClick: () => copy(text) }));
+  return h('div', { class: 'md-code' }, h('pre', { tabIndex: 0 }, h('code', {}, text)), copy && button({ label: t('Copy code'), icon: 'copy', iconOnly: true, kind: 'quiet', onClick: () => copy(text) }));
 }
 
 /** @param {Line[]} lines @param {number} at @param {number} depth @param {Options} options @param {Child[]} made @returns {number} the line after the list */
@@ -242,7 +243,7 @@ export function markdown(text, options = {}) {
   const start = text.slice(0, MOST);
   const lines = start.replace(/\r\n?/g, '\n').split('\n').map((item, line) => ({ text: item.replace(/^\t+/, tabs => '    '.repeat(tabs.length)), line }));
   const element = h('div', { class: 'markdown' }, blocks(lines, 0, options), text.length > MOST && h('pre', {}, text.slice(MOST)));
-  for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (element.querySelectorAll('.md-check input'))) input.setAttribute('aria-label', input.nextElementSibling?.textContent || 'Without a text');
+  for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (element.querySelectorAll('.md-check input'))) input.setAttribute('aria-label', input.nextElementSibling?.textContent || t('Without a text'));
   return element;
 }
 

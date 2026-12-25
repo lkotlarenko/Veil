@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Below the player: the whole video of the chosen part with two handles, and all parts in their order.
 
+import { t } from '../../kit/i18n.js';
 import { clamp, lengthOf, timeText } from './cuts.js';
 
 /**
@@ -72,15 +73,15 @@ export function createTimeline(host, { source, name, seek, choose, trim, stepOf 
   const canvases = Array.from({ length: PICTURES }, () => h('canvas', { class: 'private', width: 1, height: 1 }));
   /** @param {string} label @param {string} className */
   const slider = (label, className) => h('div', { class: className, role: 'slider', tabIndex: 0, 'aria-label': label, 'aria-valuemin': 0 });
-  const handles = { from: slider('Beginning of this part', 'ed-handle from'), to: slider('End of this part', 'ed-handle to') };
-  const head = slider('Position in the video', 'ed-head-mark');
+  const handles = { from: slider(t('Beginning of this part'), 'ed-handle from'), to: slider(t('End of this part'), 'ed-handle to') };
+  const head = slider(t('Position in the video'), 'ed-head-mark');
   const outside = { from: h('div', { class: 'ed-outside from' }), to: h('div', { class: 'ed-outside to' }) };
   const track = h('div', { class: 'ed-track' }, h('div', { class: 'ed-pictures' }, canvases), outside.from, outside.to, handles.from, handles.to, head);
   const bar = h('div', { class: 'ed-trim' }, track);
-  const row = h('div', { class: 'ed-parts', role: 'group', 'aria-label': 'Parts' });
+  const row = h('div', { class: 'ed-parts', role: 'group', 'aria-label': t('Parts') });
 
   /** @param {HTMLElement} item @param {number} at */
-  const tell = (item, at) => { item.setAttribute('aria-valuemax', seconds.toFixed(1)); item.setAttribute('aria-valuenow', at.toFixed(1)); item.setAttribute('aria-valuetext', `${timeText(at)} of ${timeText(seconds)}`); };
+  const tell = (item, at) => { item.setAttribute('aria-valuemax', seconds.toFixed(1)); item.setAttribute('aria-valuenow', at.toFixed(1)); item.setAttribute('aria-valuetext', t`${timeText(at)} of ${timeText(seconds)}`); };
   const draw = () => {
     if (!part) return;
     const [from, to] = [part.from, part.to].map(at => `${(at / seconds) * 100}%`);
@@ -123,7 +124,7 @@ export function createTimeline(host, { source, name, seek, choose, trim, stepOf 
     });
   }
 
-  host.showPrompts(bar, [[['south'], 'Next handle'], [['east'], 'Back'], [['l1', 'r1'], 'Next cut'], [['l2', 'r2'], 'Go back or forward'], [['west'], 'Before'], [['north'], 'Undo']]);
+  host.showPrompts(bar, [[['south'], t('Next handle')], [['east'], t('Back')], [['l1', 'r1'], t('Next cut')], [['l2', 'r2'], t('Go back or forward')], [['west'], t('Before')], [['north'], t('Undo')]]);
 
   /** @type {{ button: HTMLButtonElement, canvas: HTMLCanvasElement, time: HTMLElement }[]} */
   let tiles = [];
@@ -155,7 +156,7 @@ export function createTimeline(host, { source, name, seek, choose, trim, stepOf 
       parts.forEach((item, index) => {
         const { button, canvas, time } = tiles[index];
         button.setAttribute('aria-pressed', String(index === spot.index));
-        button.setAttribute('aria-label', `Part ${index + 1}: ${name(item.ref)}, ${timeText(lengthOf(item))}`);
+        button.setAttribute('aria-label', t`Part ${index + 1}: ${name(item.ref)}, ${timeText(lengthOf(item))}`);
         time.textContent = timeText(lengthOf(item));
         if (!row.hidden) picture(canvas, item.ref, Math.round(item.from * 2) / 2);
       });

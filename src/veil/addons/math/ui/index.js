@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The page of Math.
 
+import { t } from '../../kit/i18n.js';
 import { createCustomize, createHome } from './home.js';
 import { createDesk } from './parts.js';
 import { TOOLS } from './tools.js';
@@ -16,7 +17,7 @@ export default function start(host) {
   let current = '';
 
   const title = h('h1', { tabIndex: -1, class: 'grow' }, host.addon.name);
-  const back = button({ label: 'Back', icon: 'arrow-left', iconOnly: true, kind: 'quiet', onClick: () => host.go('') });
+  const back = button({ label: t('Back'), icon: 'arrow-left', iconOnly: true, kind: 'quiet', onClick: () => host.go('') });
   const place = h('div');
   fill(host.root, h('div', { class: 'stack fill mt-page' }, h('div', { class: 'row' }, back, title), place));
 
@@ -42,7 +43,7 @@ export default function start(host) {
       const before = current;
       current = known;
       back.hidden = !known;
-      fill(title, tool ? tool.name : known ? 'Customize tools' : host.addon.name);
+      fill(title, tool ? tool.name : known ? t('Customize tools') : host.addon.name);
       let view = views.get(known);
       if (view) view.changed?.(); else { view = tool ? tool.start(own) : known ? createCustomize(own) : createHome(own); views.set(known, view); }
       if (view.element.parentElement !== place) fill(place, view.element);

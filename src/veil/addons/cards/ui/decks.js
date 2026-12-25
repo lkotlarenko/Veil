@@ -2,7 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // All decks with what is due, and what can be done with a deck.
 
-import { askText, attempt, choose, duration, focusLost, newDeck, some } from './parts.js';
+import { LOCALE, many, t } from '../../kit/i18n.js';
+import { askText, attempt, choose, duration, focusLost, newDeck } from './parts.js';
 import { deckOptions } from './options.js';
 import { exportCards, importCards } from './transfer.js';
 
@@ -20,27 +21,27 @@ export function createDecks(host) {
   /** @param {import('../../../web/static/components/send-to.js').InputFile[]} [files] */
   const importFiles = files => { void importCards(host, files).then(load); };
   const actions = h('div', { class: 'row' },
-    button({ label: 'Add card', icon: 'plus', kind: 'primary', onClick: () => host.go('add') }),
-    button({ label: 'New deck', icon: 'layers', onClick: () => { void newDeck(host).then(load); } }),
-    button({ label: 'Import', icon: 'upload', onClick: () => importFiles() }),
-    button({ label: 'Export', icon: 'download', onClick: () => { void exportCards(host); } }));
-  const nothing = host.emptyState({ icon: 'layers', title: 'Learn with cards', text: 'Write a question and its answer. Veil shows each card again right before you would forget it. Packages from Anki work, too.', action: { label: 'Create a deck', icon: 'plus', run: () => { void newDeck(host).then(load); } } });
-  nothing.append(button({ label: 'Import cards', icon: 'upload', onClick: () => importFiles() }));
+    button({ label: t('Add card'), icon: 'plus', kind: 'primary', onClick: () => host.go('add') }),
+    button({ label: t('New deck'), icon: 'layers', onClick: () => { void newDeck(host).then(load); } }),
+    button({ label: t('Import'), icon: 'upload', onClick: () => importFiles() }),
+    button({ label: t('Export'), icon: 'download', onClick: () => { void exportCards(host); } }));
+  const nothing = host.emptyState({ icon: 'layers', title: t('Learn with cards'), text: t('Write a question and its answer. Veil shows each card again right before you would forget it. Packages from Anki work, too.'), action: { label: t('Create a deck'), icon: 'plus', run: () => { void newDeck(host).then(load); } } });
+  nothing.append(button({ label: t('Import cards'), icon: 'upload', onClick: () => importFiles() }));
   const element = h('div', { class: 'stack fill' }, actions, nothing, list, today);
 
   /** @param {Deck} deck */
   const menu = async deck => {
     const chosen = await choose(host, deck.name.replaceAll('::', ' › '), [
-      { value: 'add', label: 'Add a card', icon: 'plus' }, { value: 'browse', label: 'Show its cards', icon: 'search' }, { value: 'stats', label: 'Statistics', icon: 'chart-column' },
-      { value: 'options', label: 'Learning options', icon: 'sliders-horizontal' }, { value: 'rename', label: 'Rename or move', icon: 'pencil' }, { value: 'export', label: 'Export', icon: 'download' },
-      { value: 'delete', label: 'Delete', icon: 'trash', danger: true },
+      { value: 'add', label: t('Add a card'), icon: 'plus' }, { value: 'browse', label: t('Show its cards'), icon: 'search' }, { value: 'stats', label: t('Statistics'), icon: 'chart-column' },
+      { value: 'options', label: t('Learning options'), icon: 'sliders-horizontal' }, { value: 'rename', label: t('Rename or move'), icon: 'pencil' }, { value: 'export', label: t('Export'), icon: 'download' },
+      { value: 'delete', label: t('Delete'), icon: 'trash', danger: true },
     ]);
     if (chosen === 'add' || chosen === 'browse' || chosen === 'stats') host.go(`${chosen}/${deck.id}`);
     else if (chosen === 'options') await deckOptions(host, deck);
-    else if (chosen === 'rename') await askText(host, 'Rename or move', 'Name. Two colons put a deck into another one, such as Language::Words.', deck.name, 'Save', name => host.api('rename', { id: deck.id, name }));
+    else if (chosen === 'rename') await askText(host, t('Rename or move'), t('Name. Two colons put a deck into another one, such as Language::Words.'), deck.name, t('Save'), name => host.api('rename', { id: deck.id, name }));
     else if (chosen === 'export') await exportCards(host, deck);
-    else if (chosen === 'delete' && await host.ask({ title: `Delete “${deck.short}”?`, text: `All cards in it${deck.inside ? ' and in the decks inside of it' : ''} are deleted, with everything you learned about them. This cannot be undone.`, confirm: 'Delete' })) {
-      await attempt(host, async () => { host.toast(`Deleted, with ${some((await host.api('delete', { id: deck.id })).cards, 'card')}.`); });
+    else if (chosen === 'delete' && await host.ask({ title: t`Delete “${deck.short}”?`, text: t`All cards in it${deck.inside ? t(' and in the decks inside of it') : ''} are deleted, with everything you learned about them. This cannot be undone.`, confirm: t('Delete') })) {
+      await attempt(host, async () => { host.toast(t`Deleted, with ${many((await host.api('delete', { id: deck.id })).cards, '{n} card', '{n} cards')}.`); });
     }
     await load();
     const row = /** @type {HTMLElement | null} */ (list.querySelector(`[data-menu="${deck.id}"]`));
@@ -49,17 +50,17 @@ export function createDecks(host) {
 
   /** @param {Deck} deck */
   const row = deck => {
-    const counts = /** @type {[string, number, string][]} */ ([['new', deck.new, 'new'], ['learning', deck.learning, 'in learning'], ['review', deck.review, 'to review']]);
+    const counts = /** @type {[string, number, string][]} */ ([['new', deck.new, 'new'], ['learning', deck.learning, t('in learning')], ['review', deck.review, t('to review')]]);
     const due = counts.filter(([, count]) => count).map(([, count, text]) => `${count} ${text}`).join(', ');
     const item = h('li', { class: 'cd-deck' },
-      deck.inside ? button({ label: `${closed.has(deck.id) ? 'Show' : 'Hide'} the decks in ${deck.short}`, icon: closed.has(deck.id) ? 'chevron-right' : 'chevron-down', iconOnly: true, kind: 'quiet', onClick: () => {
+      deck.inside ? button({ label: t`${closed.has(deck.id) ? t('Show') : t('Hide')} the decks in ${deck.short}`, icon: closed.has(deck.id) ? 'chevron-right' : 'chevron-down', iconOnly: true, kind: 'quiet', onClick: () => {
         if (!closed.delete(deck.id)) closed.add(deck.id);
         draw();
         /** @type {HTMLElement | null} */ (list.querySelector(`[data-fold="${deck.id}"]`))?.focus();
       } }) : h('span', { class: 'cd-fold' }),
-      h('button', { type: 'button', class: 'cd-open', data: { deck: String(deck.id) }, 'aria-label': `Learn ${deck.name.replaceAll('::', ', ')}. ${due || 'Nothing is due'}`, on: { click: () => host.go(`study/${deck.id}`) } },
-        h('span', { class: 'cd-name grow' }, deck.short), h('span', { class: 'cd-counts', 'aria-hidden': 'true' }, due ? counts.map(([kind, count, text]) => h('span', { class: `cd-count ${count ? kind : 'none'}`, title: text }, count.toLocaleString(), h('span', { class: 'cd-word small' }, ` ${text}`))) : icon('check'))),
-      button({ label: `More for ${deck.short}`, icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: () => { void menu(deck); } }));
+      h('button', { type: 'button', class: 'cd-open', data: { deck: String(deck.id) }, 'aria-label': t`Learn ${deck.name.replaceAll('::', ', ')}. ${due || t('Nothing is due')}`, on: { click: () => host.go(`study/${deck.id}`) } },
+        h('span', { class: 'cd-name grow' }, deck.short), h('span', { class: 'cd-counts', 'aria-hidden': 'true' }, due ? counts.map(([kind, count, text]) => h('span', { class: `cd-count ${count ? kind : 'none'}`, title: text }, count.toLocaleString(LOCALE), h('span', { class: 'cd-word small' }, ` ${text}`))) : icon('check'))),
+      button({ label: t`More for ${deck.short}`, icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: () => { void menu(deck); } }));
     item.style.setProperty('--depth', String(Math.min(deck.depth, 5)));
     if (deck.inside) /** @type {HTMLElement} */ (item.firstElementChild).dataset.fold = String(deck.id);
     /** @type {HTMLElement} */ (item.lastElementChild).dataset.menu = String(deck.id);
@@ -72,14 +73,14 @@ export function createDecks(host) {
     actions.hidden = list.hidden = !decks.length;
     nothing.hidden = !!decks.length;
     let hiddenBelow = Infinity;
-    fill(list, decks.length > 0 && h('li', { class: 'cd-head small soft', 'aria-hidden': 'true' }, h('span', {}, 'New'), h('span', {}, 'Learning'), h('span', {}, 'Review')), decks.filter(deck => {
+    fill(list, decks.length > 0 && h('li', { class: 'cd-head small soft', 'aria-hidden': 'true' }, h('span', {}, t('New')), h('span', {}, t('Learning')), h('span', {}, t('Review'))), decks.filter(deck => {
       if (deck.depth > hiddenBelow) return false;
       hiddenBelow = closed.has(deck.id) ? deck.depth : Infinity;
       return true;
     }).map(row));
     const first = list.querySelector('.cd-open');
     if (first instanceof HTMLElement) first.dataset.first = '';
-    fill(today, state.today.answers > 0 && `Today: ${some(state.today.answers, 'answer')} in ${duration(state.today.seconds)}.`);
+    fill(today, state.today.answers > 0 && t`Today: ${many(state.today.answers, '{n} answer', '{n} answers')} in ${duration(state.today.seconds)}.`);
     // Another device may have changed something while somebody is in the list.
     const [key, value] = Object.entries(active || {}).find(([name]) => name !== 'first') || [];
     if (key) /** @type {HTMLElement | null} */ (list.querySelector(`[data-${key}="${value}"]`))?.focus({ preventScroll: true });

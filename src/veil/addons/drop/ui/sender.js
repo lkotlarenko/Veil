@@ -2,6 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Sends files one after another in small parts. A lost connection only costs the current part.
 
+import { t } from '../../kit/i18n.js';
+
 /**
  * @typedef {import('../../../web/static/shell/host.js').Host} Host
  * @typedef {{ file: File, id: string, sent: number, done: number, speed: number, state: 'waiting' | 'sending' | 'lost' | 'failed', problem: string, abort: AbortController }} Sending
@@ -82,7 +84,7 @@ export function createSender(host, base, changed) {
           const part = file.slice(entry.sent, entry.sent + PART);
           /** @type {ArrayBuffer} */
           let data;
-          try { data = await part.arrayBuffer(); } catch { throw new Error('This file can no longer be read. Choose it again.'); }
+          try { data = await part.arrayBuffer(); } catch { throw new Error(t('This file can no longer be read. Choose it again.')); }
           const start = entry.sent;
           const query = { from: String(start), sum: await checksum(data) };
           entry.sent = (await host.upload(`${base}part/${entry.id}`, query, new Blob([data]), done => moved(start + done * part.size), signal)).sent;

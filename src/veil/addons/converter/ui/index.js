@@ -2,15 +2,17 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The options of the Converter. Everything else is the shared page for tools.
 
+import { t } from '../../kit/i18n.js';
+
 /** @typedef {{ edge: number, rate: number, colours: number, dither: string }} Motion */
 /** @type {Record<string, string>} */
-const TITLES = { image: 'Pictures become', moving: 'Moving pictures become', video: 'Videos become', audio: 'Sound becomes' };
+const TITLES = { image: t('Pictures become'), moving: t('Moving pictures become'), video: t('Videos become'), audio: t('Sound becomes') };
 const KINDS = ['image', 'moving', 'video', 'audio'];
 const CAN_MOVE = /\.(gif|webp|png|apng|avif)$/i;
 const MOVES = ['gif', 'webp', 'apng'];
 const FILMS = ['mp4', 'webm'];
 /** @type {[string, string][]} */
-const DITHERS = [['fine', 'Finely, for photos'], ['pattern', 'With a pattern'], ['none', 'Not at all, for drawings']];
+const DITHERS = [['fine', t('Finely, for photos')], ['pattern', t('With a pattern')], ['none', t('Not at all, for drawings')]];
 
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
 export default function start(host) {
@@ -36,11 +38,11 @@ export default function start(host) {
     const format = chosen[kind];
     if (!values || (!MOVES.includes(format) && !(kind === 'moving' && FILMS.includes(format)))) return [];
     return [
-      kind === 'video' && h('p', { class: 'soft' }, `Without sound. The first ${film.seconds} seconds are used.`),
-      choiceField({ label: 'Longer side', options: numbers('As it is', [1280, 720, 480, 320], value => `${value} px`), value: String(values.edge), onChange: value => { values.edge = Number(value); } }),
-      choiceField({ label: 'Pictures each second', options: numbers('All', [25, 15, 10, 5], String), value: String(values.rate), onChange: value => { values.rate = Number(value); } }),
-      format === 'gif' && choiceField({ label: 'Colours', options: /** @type {[string, string][]} */ ([256, 128, 64, 32].map(value => [String(value), String(value)])), value: String(values.colours), onChange: value => { values.colours = Number(value); } }),
-      format === 'gif' && choiceField({ label: 'Mix missing colours', options: DITHERS, value: values.dither, onChange: value => { values.dither = value; } }),
+      kind === 'video' && h('p', { class: 'soft' }, t`Without sound. The first ${film.seconds} seconds are used.`),
+      choiceField({ label: t('Longer side'), options: numbers(t('As it is'), [1280, 720, 480, 320], value => `${value} px`), value: String(values.edge), onChange: value => { values.edge = Number(value); } }),
+      choiceField({ label: t('Pictures each second'), options: numbers(t('All'), [25, 15, 10, 5], String), value: String(values.rate), onChange: value => { values.rate = Number(value); } }),
+      format === 'gif' && choiceField({ label: t('Colours'), options: /** @type {[string, string][]} */ ([256, 128, 64, 32].map(value => [String(value), String(value)])), value: String(values.colours), onChange: value => { values.colours = Number(value); } }),
+      format === 'gif' && choiceField({ label: t('Mix missing colours'), options: DITHERS, value: values.dither, onChange: value => { values.dither = value; } }),
     ];
   };
   /** One choice for each kind of file. @param {string} kind */
@@ -53,7 +55,7 @@ export default function start(host) {
   const draw = kinds => {
     if (!formats.image || shown === kinds.join()) return; // Drawn as soon as the formats are known.
     shown = kinds.join();
-    fill(area, kinds.length ? kinds.map(choice) : h('p', { class: 'soft' }, 'Choose files, and the fitting formats appear here.'));
+    fill(area, kinds.length ? kinds.map(choice) : h('p', { class: 'soft' }, t('Choose files, and the fitting formats appear here.')));
   };
   /** Ask which files move. @param {import('../../../web/static/components/send-to.js').InputFile[]} files @param {() => void} changed */
   const look = async (files, changed) => {
@@ -70,9 +72,9 @@ export default function start(host) {
   };
   const page = host.fileTool({
     kinds: ['image', 'video', 'audio'],
-    inside: 'Converted',
+    inside: t('Converted'),
     action: 'Convert',
-    reason: 'Videos and sound need FFmpeg, a free program. Pictures work without it.',
+    reason: t('Videos and sound need FFmpeg, a free program. Pictures work without it.'),
     options: changed => ({
       element: area,
       update: files => {
@@ -81,7 +83,7 @@ export default function start(host) {
         const kinds = files.map(file => (known.get(file.ref) ? 'moving' : file.kind));
         draw(KINDS.filter(kind => kinds.includes(kind)));
       },
-      read: () => (asking ? 'Looking at the pictures…' : { formats: chosen, motion }),
+      read: () => (asking ? t('Looking at the pictures…') : { formats: chosen, motion }),
     }),
   });
   return { ...page, show: async path => {

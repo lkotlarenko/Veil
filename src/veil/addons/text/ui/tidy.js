@@ -2,13 +2,15 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Tidies up text: spaces, lines, quotes, HTML, capital letters and names for files or code.
 
+import { LOCALE } from '../../kit/i18n.js';
+
 import { decodeEntities } from './convert.js';
 import { lines } from './lines.js';
 
 /** @param {string} text @param {(a: string, b: string) => number} compare */
 const sorted = (text, compare) => lines(text, all => all.sort(compare));
-const plain = new Intl.Collator();
-const natural = new Intl.Collator(undefined, { numeric: true });
+const plain = new Intl.Collator(LOCALE);
+const natural = new Intl.Collator(LOCALE, { numeric: true });
 
 const BLOCKS = /^\/?(?:address|article|blockquote|br|dd|div|dl|dt|footer|h[1-6]|header|hr|li|main|ol|p|pre|section|table|tr|ul)\b/i;
 

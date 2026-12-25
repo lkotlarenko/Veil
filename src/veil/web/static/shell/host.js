@@ -28,6 +28,7 @@ import { explain } from '../kit/dom.js';
 import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
 import { pickFolder } from '../kit/folders.js';
 import { settingsForm } from '../kit/form.js';
+import { t } from '../kit/i18n.js';
 import { kindOf } from '../kit/kinds.js';
 import { createLive } from '../kit/live.js';
 import { memory } from '../kit/memory.js';
@@ -119,7 +120,7 @@ export function createHost(addon, root, shell) {
     /** Change the settings of this addon. @returns {Promise<boolean>} whether they were saved */
     openSettings: async () => {
       let saved = false;
-      const dialog = openDialog({ title: `${addon.name} settings`, content: [settingsForm({ settings: addon.settings, values: addon.values, save: async values => {
+      const dialog = openDialog({ title: t`${addon.name} settings`, content: [settingsForm({ settings: addon.settings, values: addon.values, save: async values => {
         addon.values = (await api('/api/settings', { addon: addon.id, values })).values;
         saved = true;
         dialog.close();

@@ -4,6 +4,7 @@
 
 import { NAMES, PLACES } from '../input/pad.js';
 import { h, svg } from '../kit/dom.js';
+import { t } from '../kit/i18n.js';
 
 /** Where the middle of each button is, and its size. @type {Record<string, [number, number, number, number]>} */
 const SPOTS = {
@@ -17,7 +18,7 @@ const REACH = 12;
 const RADIUS = 24;
 
 export function padPicture() {
-  const picture = svg('svg', { viewBox: '0 0 320 226', class: 'pad-picture', role: 'img', 'aria-label': 'A drawing of a gamepad. What you press lights up.' });
+  const picture = svg('svg', { viewBox: '0 0 320 226', class: 'pad-picture', role: 'img', 'aria-label': t('A drawing of a gamepad. What you press lights up.') });
   picture.append(svg('path', { class: 'pad-body', d: 'M84 54h152c34 0 54 18 62 52l12 66c5 28-6 44-24 44-15 0-24-9-34-26l-8-12H76l-8 12c-10 17-19 26-34 26-18 0-29-16-24-44l12-66c8-34 28-52 62-52z' }));
   /** @type {Map<string, SVGElement>} */
   const shapes = new Map();

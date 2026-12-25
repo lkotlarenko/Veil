@@ -7,6 +7,7 @@ import { api, upload } from '../kit/api.js';
 import { saveFile } from '../kit/clipboard.js';
 import { toast } from '../kit/dialog.js';
 import { explain } from '../kit/dom.js';
+import { t } from '../kit/i18n.js';
 import { chooseReceiver, receivers } from './send-to.js';
 
 /**
@@ -25,14 +26,14 @@ export async function shareFile({ name, kind, content }, { addons, self, open, n
     const shown = { ref: '', name, kind, size: content.size, thumb: '' };
     const chosen = await chooseReceiver(receivers(addons, [shown], self), [shown], [
       { icon: 'download', action: 'Save on this device', description: name, run: () => { saveFile(name, content); saved = true; } },
-      ...keepers.filter(({ id }) => id !== self).map(item => ({ icon: 'inbox', action: `Save in ${item.name}`, description: 'It stays there until you delete it.', run: () => { keeper = item; } })),
+      ...keepers.filter(({ id }) => id !== self).map(item => ({ icon: 'inbox', action: t`Save in ${item.name}`, description: t('It stays there until you delete it.'), run: () => { keeper = item; } })),
     ], note);
     const target = /** @type {{ id: string, name: string } | null} */ (keeper);
     if (target) {
       const { ref } = await send();
       const kept = await api('/api/files/keep', { ref, keeper: target.id });
       await api('/api/files/remove', { ref });
-      toast(`Saved as “${kept.name}” in ${target.name}.`);
+      toast(t`Saved as “${kept.name}” in ${target.name}.`);
     } else if (chosen) open(chosen.id, [await send()]);
     return saved || Boolean(target || chosen);
   } catch (error) { toast(explain(error), { problem: true }); return false; }

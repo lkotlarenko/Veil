@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The three pages around the questions: what to practise, all characters, and all words.
 
+import { many, t } from '../../kit/i18n.js';
 import { detailOf, openDetail, sayButton } from './detail.js';
 import { MODES } from './drill.js';
 import { characters, LEVELS, SCRIPTS } from './parts.js';
@@ -25,11 +26,11 @@ export function createPractise(desk) {
     const own = desk.rows.filter(row => row.script === script);
     const done = own.filter(desk.learned).length;
     return h('section', { class: 'card stack fill kn-next' },
-      h('div', { class: 'row row-apart' }, h('h2', {}, SCRIPTS[script]), h('span', { class: 'small soft' }, `${done} of ${own.length} rows known`)),
-      h('progress', { class: 'progress', max: own.length, value: done, 'aria-label': `${SCRIPTS[script]}: rows known` }),
-      next ? h('div', { class: 'row row-apart' }, h('div', {}, h('p', { class: 'small soft' }, next.kana.some(kana => desk.level(kana.id)) ? 'Go on with' : 'Learn next'), signs(next)),
-        button({ label: next.kana.some(kana => desk.level(kana.id)) ? 'Continue' : 'Start', icon: 'play', kind: 'primary', first: script === desk.scripts()[0], onClick: () => host.go(`learn/${next.id}`) }))
-        : h('p', { class: 'row' }, icon('circle-check'), 'You know all rows. Keep them fresh with a round now and then.'));
+      h('div', { class: 'row row-apart' }, h('h2', {}, SCRIPTS[script]), h('span', { class: 'small soft' }, t`${done} of ${own.length} rows known`)),
+      h('progress', { class: 'progress', max: own.length, value: done, 'aria-label': t`${SCRIPTS[script]}: rows known` }),
+      next ? h('div', { class: 'row row-apart' }, h('div', {}, h('p', { class: 'small soft' }, next.kana.some(kana => desk.level(kana.id)) ? t('Go on with') : t('Learn next')), signs(next)),
+        button({ label: next.kana.some(kana => desk.level(kana.id)) ? t('Continue') : t('Start'), icon: 'play', kind: 'primary', first: script === desk.scripts()[0], onClick: () => host.go(`learn/${next.id}`) }))
+        : h('p', { class: 'row' }, icon('circle-check'), t('You know all rows. Keep them fresh with a round now and then.')));
   });
 
   const free = () => {
@@ -39,13 +40,13 @@ export function createPractise(desk) {
       if (!rows.length) return h('span', { hidden: true });
       const all = rows.every(row => desk.state.prefs.rows.includes(row.id));
       return h('div', { class: 'stack stack-tight fill' }, h('div', { class: 'row row-apart' }, h('h3', {}, `${SCRIPTS[script]}: ${group.name}`),
-        button({ label: all ? 'None' : 'All', kind: 'quiet', onClick: () => { const ids = rows.map(row => row.id); prefer({ rows: all ? desk.state.prefs.rows.filter(id => !ids.includes(id)) : [...desk.state.prefs.rows, ...ids] }); } })),
+        button({ label: all ? t('None') : t('All'), kind: 'quiet', onClick: () => { const ids = rows.map(row => row.id); prefer({ rows: all ? desk.state.prefs.rows.filter(id => !ids.includes(id)) : [...desk.state.prefs.rows, ...ids] }); } })),
       h('div', { class: 'row' }, rows.map(row => {
         const on = desk.state.prefs.rows.includes(row.id);
         return h('button', { type: 'button', class: `chip ${on ? 'chosen' : ''}`, 'aria-pressed': on, data: { row: row.id }, on: { click: () => prefer({ rows: on ? desk.state.prefs.rows.filter(id => id !== row.id) : [...desk.state.prefs.rows, row.id] }) } }, on ? icon('check') : null, signs(row));
       })));
     }));
-    return [h('section', { class: 'card stack fill' }, h('h2', {}, 'Choose rows'), groups)];
+    return [h('section', { class: 'card stack fill' }, h('h2', {}, t('Choose rows')), groups)];
   };
 
   const draw = () => {
@@ -56,23 +57,23 @@ export function createPractise(desk) {
     const words = desk.readable().length;
     const twins = desk.chosen().some(row => row.kana.some(kana => kana.twin));
     /** @type {Record<string, string>} */
-    const closed = { listen: voice.ready() ? '' : 'Needs a Japanese voice.', words: words >= 5 ? '' : 'Opens when you know enough characters for five words.', match: twins ? '' : 'These sounds only exist in katakana.' };
+    const closed = { listen: voice.ready() ? '' : t('Needs a Japanese voice.'), words: words >= 5 ? '' : t('Opens when you know enough characters for five words.'), match: twins ? '' : t('These sounds only exist in katakana.') };
     fill(element,
       prefs.path === 'guided' ? path() : free(),
       h('div', { class: 'row kn-options' },
-        host.choiceField({ label: 'Script', options: [['h', 'Hiragana'], ['k', 'Katakana'], ['hk', 'Both']], value: prefs.script, onChange: script => prefer({ script }) }),
-        host.choiceField({ label: 'Way', options: [['guided', 'Row by row'], ['free', 'My choice']], value: prefs.path, onChange: way => prefer({ path: way }) }),
-        host.choiceField({ label: 'Questions', options: [['10', '10'], ['20', '20'], ['40', '40']], value: String(prefs.length), onChange: value => prefer({ length: Number(value) }) })),
-      h('section', { class: 'stack fill' }, h('div', { class: 'row row-apart' }, h('h2', {}, 'Practise'), h('span', { class: 'small soft' }, characters(count))),
+        host.choiceField({ label: t('Script'), options: [['h', t('Hiragana')], ['k', t('Katakana')], ['hk', t('Both')]], value: prefs.script, onChange: script => prefer({ script }) }),
+        host.choiceField({ label: t('Way'), options: [['guided', t('Row by row')], ['free', t('My choice')]], value: prefs.path, onChange: way => prefer({ path: way }) }),
+        host.choiceField({ label: t('Questions'), options: [['10', '10'], ['20', '20'], ['40', '40']], value: String(prefs.length), onChange: value => prefer({ length: Number(value) }) })),
+      h('section', { class: 'stack fill' }, h('div', { class: 'row row-apart' }, h('h2', {}, t('Practise')), h('span', { class: 'small soft' }, characters(count))),
         h('div', { class: 'presets' }, Object.entries(MODES).map(([mode, { name, note, icon: sign }]) => h('button', { type: 'button', class: 'preset kn-mode', data: { mode }, on: { click: () => {
           if (mode === 'listen' && !voice.ready()) { host.toast(voice.why()); return; }
           if (closed[mode]) { host.toast(closed[mode]); return; }
           host.go(`practise/${mode}`);
         } } }, icon(sign), h('span', { class: 'stack stack-tight' }, h('strong', {}, name), h('span', { class: 'small soft' }, closed[mode] || note)))))),
       h('div', { class: 'row' },
-        keepers.length ? button({ label: `Practise in ${keepers[0].name}`, icon: 'layers', onClick: () => { void openSend(desk); } }) : null,
-        Object.keys(progress).length ? button({ label: 'Start over', icon: 'rotate-ccw', kind: 'quiet', onClick: () => { void (async () => {
-          if (!await host.ask({ title: 'Start over?', text: 'Veil forgets how well you know each character. Your cards in other addons stay.', confirm: 'Start over' })) return;
+        keepers.length ? button({ label: t`Practise in ${keepers[0].name}`, icon: 'layers', onClick: () => { void openSend(desk); } }) : null,
+        Object.keys(progress).length ? button({ label: t('Start over'), icon: 'rotate-ccw', kind: 'quiet', onClick: () => { void (async () => {
+          if (!await host.ask({ title: t('Start over?'), text: t('Veil forgets how well you know each character. Your cards in other addons stay.'), confirm: t('Start over') })) return;
           if (await host.attempt(() => desk.reset())) { draw(); host.focusElement(/** @type {HTMLElement} */ (element.querySelector('[data-first], .preset'))); }
         })(); } }) : null));
     if (active && !active.isConnected) {
@@ -98,10 +99,10 @@ export function createLesson(desk) {
     const end = at === row.kana.length - 1;
     detail?.stop();
     detail = detailOf(desk, kana, id => { void openDetail(desk, id); });
-    const next = button({ label: end ? 'Practise this row' : 'Next', icon: end ? 'play' : 'arrow-right', kind: 'primary', onClick: () => { if (end) host.go(`practise/read/${row.id}`); else { at += 1; draw(); } } });
-    fill(element, h('div', { class: 'row kn-steps', role: 'group', 'aria-label': 'Characters of this row' }, row.kana.map((item, index) => h('button', { type: 'button', class: `chip kn-chip ${index === at ? 'chosen' : ''}`, lang: 'ja', 'aria-label': `${item.sign}, ${item.romaji}`, 'aria-current': index === at ? 'step' : undefined, on: { click: () => { at = index; draw(); } } }, item.sign))),
+    const next = button({ label: end ? t('Practise this row') : t('Next'), icon: end ? 'play' : 'arrow-right', kind: 'primary', onClick: () => { if (end) host.go(`practise/read/${row.id}`); else { at += 1; draw(); } } });
+    fill(element, h('div', { class: 'row kn-steps', role: 'group', 'aria-label': t('Characters of this row') }, row.kana.map((item, index) => h('button', { type: 'button', class: `chip kn-chip ${index === at ? 'chosen' : ''}`, lang: 'ja', 'aria-label': `${item.sign}, ${item.romaji}`, 'aria-current': index === at ? 'step' : undefined, on: { click: () => { at = index; draw(); } } }, item.sign))),
       h('section', { class: 'card' }, detail.element),
-      h('div', { class: 'row kn-steps' }, at ? button({ label: 'Back', icon: 'arrow-left', onClick: () => { at -= 1; draw(); } }) : null, next));
+      h('div', { class: 'row kn-steps' }, at ? button({ label: t('Back'), icon: 'arrow-left', onClick: () => { at -= 1; draw(); } }) : null, next));
     detail.play();
     voice.say(kana.sign);
     next.focus({ preventScroll: true });
@@ -139,15 +140,15 @@ export function createChart(desk) {
     }), extras());
     if (active) /** @type {HTMLElement | null} */ (place.querySelector(`[data-id="${active}"]`))?.focus({ preventScroll: true });
   };
-  const extras = () => h('section', { class: 'card stack' }, h('h2', {}, 'Two signs without a sound of their own'),
-    h('p', {}, h('span', { lang: 'ja', class: 'kn-word' }, 'っ ッ '), 'The small tsu is a short stop. It doubles the letter that follows: ', h('span', { lang: 'ja' }, 'きって'), ' kitte, stamp.'),
-    h('p', {}, h('span', { lang: 'ja', class: 'kn-word' }, 'ー '), 'In katakana, this line makes a vowel long: ', h('span', { lang: 'ja' }, 'ケーキ'), ' keeki, cake.'),
-    h('p', {}, 'Hiragana adds a vowel instead: ', h('span', { lang: 'ja' }, 'おかあさん'), ' okaasan, mother. A long o is mostly written with ', h('span', { lang: 'ja' }, 'う'), ': ', h('span', { lang: 'ja' }, 'がっこう'), ' gakkou, school.'),
-    h('p', {}, 'As small words, ', h('span', { lang: 'ja' }, 'は'), ' is read wa, ', h('span', { lang: 'ja' }, 'へ'), ' is read e, and ', h('span', { lang: 'ja' }, 'を'), ' is read o.'),
-    h('p', { class: 'small soft' }, 'The drawings of the strokes come from KanjiVG by Ulrich Apel, shared under CC BY-SA.'));
+  const extras = () => h('section', { class: 'card stack' }, h('h2', {}, t('Two signs without a sound of their own')),
+    h('p', {}, h('span', { lang: 'ja', class: 'kn-word' }, 'っ ッ '), t('The small tsu is a short stop. It doubles the letter that follows: '), h('span', { lang: 'ja' }, 'きって'), t(' kitte, stamp.')),
+    h('p', {}, h('span', { lang: 'ja', class: 'kn-word' }, 'ー '), t('In katakana, this line makes a vowel long: '), h('span', { lang: 'ja' }, 'ケーキ'), t(' keeki, cake.')),
+    h('p', {}, t('Hiragana adds a vowel instead: '), h('span', { lang: 'ja' }, 'おかあさん'), t(' okaasan, mother. A long o is mostly written with '), h('span', { lang: 'ja' }, 'う'), ': ', h('span', { lang: 'ja' }, 'がっこう'), t(' gakkou, school.')),
+    h('p', {}, t('As small words, '), h('span', { lang: 'ja' }, 'は'), t(' is read wa, '), h('span', { lang: 'ja' }, 'へ'), t(' is read e, and '), h('span', { lang: 'ja' }, 'を'), t(' is read o.')),
+    h('p', { class: 'small soft' }, t('The drawings of the strokes come from KanjiVG by Ulrich Apel, shared under CC BY-SA.')));
 
   fill(element, h('div', { class: 'row row-apart kn-options' },
-    host.choiceField({ label: 'Show', options: [['h', 'Hiragana'], ['k', 'Katakana'], ['hk', 'Side by side']], value: script, onChange: value => { script = value; draw(); } }),
+    host.choiceField({ label: t('Show'), options: [['h', t('Hiragana')], ['k', t('Katakana')], ['hk', t('Side by side')]], value: script, onChange: value => { script = value; draw(); } }),
     h('div', { class: 'row kn-legend', 'aria-hidden': 'true' }, LEVELS.map((name, level) => h('span', { class: 'row small' }, h('span', { class: `kn-swatch level-${level}` }), name)))), place);
   return { element, show: id => {
     const kana = desk.content.kana.some(item => item.id === id) ? desk.get(id) : null;
@@ -164,21 +165,21 @@ export function createWords(desk) {
   let only = false;
   let search = '';
   let hidden = false;
-  const field = h('input', { class: 'input', type: 'search', 'aria-label': 'Search words', placeholder: 'Search words', autocomplete: 'off', on: { input: () => { search = field.value.trim().toLowerCase(); draw(); } } });
+  const field = h('input', { class: 'input', type: 'search', 'aria-label': t('Search words'), placeholder: t('Search words'), autocomplete: 'off', on: { input: () => { search = field.value.trim().toLowerCase(); draw(); } } });
   const list = h('ul', { class: 'kn-words' });
   const count = h('p', { class: 'small soft', role: 'status' });
   const draw = () => {
     const known = new Set(desk.readable());
     const words = desk.content.words.filter(word => (!only || known.has(word)) && (!search || `${word.kana} ${word.romaji} ${word.meaning.toLowerCase()}`.includes(search)));
-    count.textContent = words.length ? `${words.length} ${words.length === 1 ? 'word' : 'words'}` : only && !search ? 'None yet. Practise a few rows first.' : 'No word matches.';
-    fill(list, words.map(word => h('li', {}, sayButton(host, word.kana, `Say ${word.romaji}`), h('span', { class: 'kn-word grow', lang: 'ja' }, word.kana),
-      hidden ? button({ label: 'Show', kind: 'quiet', onClick: event => { const item = /** @type {HTMLElement} */ (event.currentTarget); item.replaceWith(meaning(word)); } }) : meaning(word))));
+    count.textContent = words.length ? many(words.length, '{n} word', '{n} words') : only && !search ? t('None yet. Practise a few rows first.') : t('No word matches.');
+    fill(list, words.map(word => h('li', {}, sayButton(host, word.kana, t`Say ${word.romaji}`), h('span', { class: 'kn-word grow', lang: 'ja' }, word.kana),
+      hidden ? button({ label: t('Show'), kind: 'quiet', onClick: event => { const item = /** @type {HTMLElement} */ (event.currentTarget); item.replaceWith(meaning(word)); } }) : meaning(word))));
   };
   /** @param {import('./parts.js').Word} word */
   const meaning = word => h('span', { class: 'kn-meaning' }, h('span', {}, word.romaji), h('span', { class: 'soft small' }, word.meaning));
   const element = h('div', { class: 'stack fill' }, h('div', { class: 'search' }, host.icon('search'), field),
-    host.switchField({ label: 'Only words I can read', checked: only, onChange: value => { only = value; draw(); } }).element,
-    host.switchField({ label: 'Hide the answers', help: 'Read a word first, and then look.', checked: hidden, onChange: value => { hidden = value; draw(); } }).element, count, list);
+    host.switchField({ label: t('Only words I can read'), checked: only, onChange: value => { only = value; draw(); } }).element,
+    host.switchField({ label: t('Hide the answers'), help: t('Read a word first, and then look.'), checked: hidden, onChange: value => { hidden = value; draw(); } }).element, count, list);
   return { element, show: wanted => {
     if (wanted) { search = field.value = wanted; only = false; }
     draw();

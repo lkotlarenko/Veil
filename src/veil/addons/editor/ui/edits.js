@@ -5,6 +5,8 @@
 // ``shared`` counts for every picture. ``own`` holds what is different in single ones.
 // All of it is replaced and never changed in place, so an older state can be shown again.
 
+import { t } from '../../kit/i18n.js';
+
 /**
  * @typedef {'exposure' | 'contrast' | 'highlights' | 'shadows' | 'fade' | 'warmth' | 'saturation' | 'vibrance' | 'sharpen' | 'tint' | 'clarity' | 'structure' | 'vignette' | 'grain'} Slider
  * @typedef {'red' | 'orange' | 'yellow' | 'green' | 'aqua' | 'blue' | 'purple' | 'magenta'} Hue
@@ -19,7 +21,7 @@
 /** @type {Slider[]} */
 export const SLIDERS = ['exposure', 'contrast', 'highlights', 'shadows', 'fade', 'warmth', 'saturation', 'vibrance', 'sharpen', 'tint', 'clarity', 'structure', 'vignette', 'grain'];
 /** @type {[Hue, string, number][]} */
-export const HUES = [['red', 'Red', 0], ['orange', 'Orange', 30], ['yellow', 'Yellow', 55], ['green', 'Green', 120], ['aqua', 'Aqua', 180], ['blue', 'Blue', 225], ['purple', 'Purple', 275], ['magenta', 'Magenta', 320]];
+export const HUES = [['red', t('Red'), 0], ['orange', t('Orange'), 30], ['yellow', t('Yellow'), 55], ['green', t('Green'), 120], ['aqua', t('Aqua'), 180], ['blue', t('Blue'), 225], ['purple', t('Purple'), 275], ['magenta', t('Magenta'), 320]];
 /** What only fits one picture, so it is neither copied nor part of a preset. @type {(keyof Recipe)[]} */
 const SHAPE = ['turn', 'mirror', 'angle', 'crop', 'hide'];
 const NO_COLOURS = /** @type {Record<Slider, number>} */ (Object.fromEntries(SLIDERS.map(name => [name, 0])));

@@ -5,6 +5,7 @@
 
 import { openDialog } from '../kit/dialog.js';
 import { fill, h, icon } from '../kit/dom.js';
+import { t } from '../kit/i18n.js';
 import { prefs, setPrefs } from '../kit/prefs.js';
 import { jobsButton } from './jobs.js';
 import { notificationsButton } from './notifications.js';
@@ -33,15 +34,15 @@ export function createBar({ list, current }) {
   const home = link('', 'Home', 'house');
   const tools = h('div', { class: 'rail-tools' });
   const jobs = jobsButton();
-  const more = h('button', { type: 'button', class: 'nav-item phone', on: { click: () => openMore() } }, icon('ellipsis'), h('span', { class: 'cut' }, 'More'));
-  const settings = link('settings', 'Settings', 'settings', { extra: 'desktop' });
+  const more = h('button', { type: 'button', class: 'nav-item phone', on: { click: () => openMore() } }, icon('ellipsis'), h('span', { class: 'cut' }, t('More')));
+  const settings = link('settings', t('Settings'), 'settings', { extra: 'desktop' });
   const small = (/** @type {string} */ label, /** @type {string} */ sign, /** @type {() => void} */ run) => h('button', { type: 'button', class: 'button quiet icon-only', 'aria-label': label, title: label, on: { click: run } }, icon(sign));
   const { demo } = list();
   const alerts = notificationsButton(!demo);
-  const names = small('Show or hide names', 'panel-left', () => setPrefs({ wideRail: !prefs.wideRail }));
-  const element = h('nav', { class: 'rail', 'aria-label': 'Main', data: { region: 'nav' } }, home, tools,
-    h('div', { class: 'rail-end' }, demo && h('a', { class: 'nav-item desktop', href: demo.href }, icon('download'), h('span', { class: 'cut' }, 'Download')), alerts, jobs, more, settings,
-      h('div', { class: 'rail-row desktop' }, names, small('Arrange the bar', 'sliders-horizontal', () => { location.hash = ARRANGE; }))));
+  const names = small(t('Show or hide names'), 'panel-left', () => setPrefs({ wideRail: !prefs.wideRail }));
+  const element = h('nav', { class: 'rail', 'aria-label': t('Main'), data: { region: 'nav' } }, home, tools,
+    h('div', { class: 'rail-end' }, demo && h('a', { class: 'nav-item desktop', href: demo.href }, icon('download'), h('span', { class: 'cut' }, t('Download'))), alerts, jobs, more, settings,
+      h('div', { class: 'rail-row desktop' }, names, small(t('Arrange the bar'), 'sliders-horizontal', () => { location.hash = ARRANGE; }))));
 
   const mark = () => {
     let found = false;
@@ -98,9 +99,9 @@ export function createBar({ list, current }) {
     const usual = inBar(state);
     const all = [...usual.filter(addon => !shown.has(addon.id)), ...state.addons.filter(addon => addon.has_page && !usual.includes(addon)), ...usual.filter(addon => shown.has(addon.id))];
     const row = (/** @type {string} */ href, /** @type {string} */ sign, /** @type {string} */ name, /** @type {Element | null} */ mark = null) => h('a', { class: 'more-item', href, 'aria-current': href === `#/${current()}` ? 'page' : null, on: { click: () => dialog.close() } }, icon(sign), h('span', {}, name), mark);
-    const dialog = openDialog({ title: 'All tools', content: [h('div', { class: 'stack fill more' },
-      h('nav', { class: 'more-grid', 'aria-label': 'All tools' }, all.map(addon => row(`#/${addon.id}`, addon.icon, addon.name, signOf(addon)))),
-      h('nav', { class: 'more-grid', 'aria-label': 'Veil' }, row('#/settings', 'settings', 'Settings'), row(ARRANGE, 'sliders-horizontal', 'Arrange the bar'), demo && row(demo.href, 'download', 'Download')))] });
+    const dialog = openDialog({ title: t('All tools'), content: [h('div', { class: 'stack fill more' },
+      h('nav', { class: 'more-grid', 'aria-label': t('All tools') }, all.map(addon => row(`#/${addon.id}`, addon.icon, addon.name, signOf(addon)))),
+      h('nav', { class: 'more-grid', 'aria-label': 'Veil' }, row('#/settings', 'settings', t('Settings')), row(ARRANGE, 'sliders-horizontal', t('Arrange the bar')), demo && row(demo.href, 'download', t('Download'))))] });
     dialog.body.querySelector('a')?.focus();
   };
 

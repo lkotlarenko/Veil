@@ -3,6 +3,8 @@
 // Writes a PDF with one picture on each page. The pictures go in as they are. Pages in black and white become much
 // smaller and sharper, because they need only one bit for each pixel.
 
+import { t } from '../../kit/i18n.js';
+
 /** @typedef {{ width: number, height: number, bytes: Uint8Array<ArrayBuffer>, filter: 'DCTDecode' | 'FlateDecode', gray: boolean, bits: 1 | 8 }} Sheet */
 
 const A4 = [595.28, 841.89];
@@ -20,7 +22,7 @@ export function jpegSheet(bytes) {
     }
     at += 2 + bytes[at + 2] * 256 + bytes[at + 3];
   }
-  throw new Error('A page is damaged.');
+  throw new Error(t('A page is damaged.'));
 }
 
 /** @param {import('./find.js').Pixels} page @returns {Promise<Sheet>} */
@@ -70,7 +72,7 @@ export function makePdf(title, sheets, text = null) {
     object(`<< /Length ${content.length} >>`, content);
     object(`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /${gray ? 'DeviceGray' : 'DeviceRGB'} /BitsPerComponent ${bits} /Filter /${filter} /Length ${bytes.length} >>`, bytes);
   });
-  for (const part of text ? [...text.pages, ...text.font(after + sheets.length)] : []) object(part ? `${part.head}${part.bytes ? ` /Length ${part.bytes.length}` : ''} >>` : 'null', part?.bytes);
+  for (const part of text ? [...text.pages, ...text.font(after + sheets.length)] : []) object(part ? `${part.head}${part.bytes ? t` /Length ${part.bytes.length}` : ''} >>` : 'null', part?.bytes);
   const start = length;
   put(`xref\n0 ${places.length + 1}\n0000000000 65535 f \n${places.map(place => `${String(place).padStart(10, '0')} 00000 n \n`).join('')}`);
   put(`trailer\n<< /Size ${places.length + 1} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${start}\n%%EOF\n`);

@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The page of Calendar. Its parts are only made when somebody opens them.
 
+import { t } from '../../kit/i18n.js';
 import { createAgenda } from './agenda.js';
 import { createCalendars } from './calendars.js';
 import { createConnect } from './connect.js';
@@ -11,9 +12,9 @@ import { createMonth } from './month.js';
 import { createHours } from './week.js';
 
 /** @type {[string, string][]} */
-const VIEWS = [['month', 'Month'], ['week', 'Week'], ['day', 'Day'], ['agenda', 'Agenda']];
+const VIEWS = [['month', t('Month')], ['week', t('Week')], ['day', t('Day')], ['agenda', t('Agenda')]];
 /** The pages behind, with their titles. @type {Record<string, string>} */
-const INNER = { event: 'Event', edit: 'Change event', new: 'New event', calendars: 'Calendars', connect: 'Connect a calendar' };
+const INNER = { event: 'Event', edit: t('Change event'), new: t('New event'), calendars: t('Calendars'), connect: t('Connect a calendar') };
 const LAST = 'veil.calendar.view';
 
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
@@ -68,15 +69,15 @@ export default function start(host) {
   };
 
   const title = h('h1', { tabIndex: -1 }, host.addon.name);
-  const back = button({ label: 'Back', icon: 'arrow-left', iconOnly: true, kind: 'quiet', onClick: leave });
-  const calendars = button({ label: 'Calendars', icon: 'sliders-horizontal', onClick: () => host.go('calendars') });
-  const add = button({ label: 'New event', icon: 'plus', kind: 'primary', onClick: () => shared.add(shared.day) });
-  const tabs = h('div', { class: 'choice', role: 'group', 'aria-label': 'How to show it' }, VIEWS.map(([name, label]) => h('button', { type: 'button', on: { click: () => host.go(name) } }, label)));
+  const back = button({ label: t('Back'), icon: 'arrow-left', iconOnly: true, kind: 'quiet', onClick: leave });
+  const calendars = button({ label: t('Calendars'), icon: 'sliders-horizontal', onClick: () => host.go('calendars') });
+  const add = button({ label: t('New event'), icon: 'plus', kind: 'primary', onClick: () => shared.add(shared.day) });
+  const tabs = h('div', { class: 'choice', role: 'group', 'aria-label': t('How to show it') }, VIEWS.map(([name, label]) => h('button', { type: 'button', on: { click: () => host.go(name) } }, label)));
   const name = h('h2', { class: 'ca-period', 'aria-live': 'polite' });
   /** @param {number} count */
   const turn = count => { shared.day = period(shown).step(shared.day, count); void live.reload(); };
-  const now = button({ label: 'Today', onClick: () => { shared.day = today; void live.reload(); } });
-  const bar = h('div', { class: 'ca-bar-row' }, h('div', { class: 'row ca-turn' }, button({ label: 'Earlier', icon: 'chevron-left', iconOnly: true, kind: 'quiet', onClick: () => turn(-1) }), name, button({ label: 'Later', icon: 'chevron-right', iconOnly: true, kind: 'quiet', onClick: () => turn(1) })), now, tabs);
+  const now = button({ label: t('Today'), onClick: () => { shared.day = today; void live.reload(); } });
+  const bar = h('div', { class: 'ca-bar-row' }, h('div', { class: 'row ca-turn' }, button({ label: t('Earlier'), icon: 'chevron-left', iconOnly: true, kind: 'quiet', onClick: () => turn(-1) }), name, button({ label: t('Later'), icon: 'chevron-right', iconOnly: true, kind: 'quiet', onClick: () => turn(1) })), now, tabs);
   const notice = h('p', { class: 'soft small', role: 'status' });
   const place = h('div');
   const actions = h('div', { class: 'row' }, calendars, add);
@@ -91,14 +92,14 @@ export default function start(host) {
     if (view !== shown || day !== shared.day) return;
     fill(name, period(view).title(day));
     period(view).draw(data, day);
-    fill(notice, data.more && 'There is more than Veil can show at once. Choose a shorter time.', data.failed.length > 0 && `The dates of ${data.failed.join(', ')} cannot be shown at the moment.`);
+    fill(notice, data.more && t('There is more than Veil can show at once. Choose a shorter time.'), data.failed.length > 0 && t`The dates of ${data.failed.join(', ')} cannot be shown at the moment.`);
   });
   host.onAction(host.root, ({ action }) => {
     if (INNER[current]) { if (action !== 'back') return false; leave(); return true; }
     if (action === 'prevTab' || action === 'nextTab') { turn(action === 'prevTab' ? -1 : 1); return true; }
     return false;
   });
-  host.showPrompts(bar, [[['prevTab', 'nextTab'], 'Earlier or later']]);
+  host.showPrompts(bar, [[['prevTab', 'nextTab'], t('Earlier or later')]]);
 
   /** @type {import('../../../web/static/components/send-to.js').InputFile[]} */
   let waiting = [];

@@ -3,6 +3,7 @@
 // The list of all tools, to put them in order. The homepage and its settings use it.
 
 import { button, h, icon } from '../kit/dom.js';
+import { t } from '../kit/i18n.js';
 import { createOrder } from '../kit/order.js';
 import { createChanger, inOrder } from './home-choices.js';
 
@@ -17,12 +18,12 @@ export function arrangeTools(shell) {
   const row = addon => {
     const { pinned } = list().home;
     const on = pinned.includes(addon.id);
-    const pin = button({ label: on ? 'Do not pin' : 'Pin', about: addon.name, icon: 'pin', iconOnly: true, kind: 'quiet', pressed: on, onClick: () => { void change({ pinned: on ? pinned.filter(id => id !== addon.id) : [...pinned, addon.id] }); } });
+    const pin = button({ label: on ? t('Do not pin') : t('Pin'), about: addon.name, icon: 'pin', iconOnly: true, kind: 'quiet', pressed: on, onClick: () => { void change({ pinned: on ? pinned.filter(id => id !== addon.id) : [...pinned, addon.id] }); } });
     pin.dataset.pin = addon.id;
     return [icon(addon.icon), h('span', { class: 'grow' }, addon.name), pin];
   };
   /** @type {ReturnType<typeof createOrder<AddonInfo>>} */
-  const order = createOrder({ label: 'Tools on the homepage', name: addon => addon.name, row, changed: addons => {
+  const order = createOrder({ label: t('Tools on the homepage'), name: addon => addon.name, row, changed: addons => {
     // Addons without a page or that are off keep their place.
     const next = addons.map(addon => addon.id);
     const moved = new Set(next);

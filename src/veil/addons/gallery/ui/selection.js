@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Choosing several files and doing something with all of them.
 
+import { LOCALE, t } from '../../kit/i18n.js';
 import { MAX_CHANGED, filesText } from './parts.js';
 
 /** @typedef {import('./parts.js').GalleryItem} GalleryItem */
@@ -21,21 +22,21 @@ export function createSelection(host, { files, grid, list, album, library, chang
   /** The selected files, or null while files are opened as usual. @type {Map<number, GalleryItem> | null} */
   let selected = null;
 
-  const start = button({ label: 'Select', icon: 'circle-check', pressed: false, onClick: () => set(!selected) });
+  const start = button({ label: t('Select'), icon: 'circle-check', pressed: false, onClick: () => set(!selected) });
   const text = h('p', { class: 'grow', role: 'status' });
-  const useButton = button({ label: 'Use in another tool', icon: 'wrench', kind: 'primary', onClick: () => { if (selected) void host.sendTo([...selected.values()]); } });
+  const useButton = button({ label: t('Use in another tool'), icon: 'wrench', kind: 'primary', onClick: () => { if (selected) void host.sendTo([...selected.values()]); } });
   /** The same is under “More”, where small screens have it. */
   const quickButtons = [
-    button({ label: 'Tags', icon: 'tag', onClick: () => { void change(items => changes().tag(items)); } }),
-    button({ label: 'Add to an album', icon: 'images', onClick: () => { void change(items => changes().putIntoAlbum(items)); } })];
-  const moreButton = button({ label: 'More', icon: 'ellipsis', onClick: () => { void openMore(); } });
-  const element = h('div', { class: 'addon-selection', role: 'group', 'aria-label': 'Selected files', hidden: true }, button({ label: 'Stop selecting', icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => set(false) }), text, useButton, h('div', { class: 'row gallery-wide' }, quickButtons), moreButton);
+    button({ label: t('Tags'), icon: 'tag', onClick: () => { void change(items => changes().tag(items)); } }),
+    button({ label: t('Add to an album'), icon: 'images', onClick: () => { void change(items => changes().putIntoAlbum(items)); } })];
+  const moreButton = button({ label: t('More'), icon: 'ellipsis', onClick: () => { void openMore(); } });
+  const element = h('div', { class: 'addon-selection', role: 'group', 'aria-label': t('Selected files'), hidden: true }, button({ label: t('Stop selecting'), icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => set(false) }), text, useButton, h('div', { class: 'row gallery-wide' }, quickButtons), moreButton);
 
   const describe = () => {
     element.hidden = !selected;
     start.setAttribute('aria-pressed', String(!!selected));
     if (!selected) return;
-    text.textContent = selected.size ? `${selected.size} selected` : 'Choose the files that you want to use.';
+    text.textContent = selected.size ? t`${selected.size} selected` : t('Choose the files that you want to use.');
     const items = [...selected.values()];
     const kinds = [...new Set(items.map(item => item.kind))];
     useButton.hidden = !['image', 'video', 'audio'].some(kind => host.canSend([kind]));
@@ -59,7 +60,7 @@ export function createSelection(host, { files, grid, list, album, library, chang
     const item = files.item(index);
     if (!item || !selected) return;
     if (!selected.delete(item.id)) {
-      if (selected.size >= MAX_CHANGED) { toast(`You can select up to ${MAX_CHANGED.toLocaleString()} files.`); return; }
+      if (selected.size >= MAX_CHANGED) { toast(t`You can select up to ${MAX_CHANGED.toLocaleString(LOCALE)} files.`); return; }
       selected.set(item.id, item);
     }
     describe();
@@ -82,7 +83,7 @@ export function createSelection(host, { files, grid, list, album, library, chang
       selected = all;
       describe();
       grid().refreshAll();
-      if (files.count() > MAX_CHANGED) toast(`These are the first ${MAX_CHANGED.toLocaleString()} files.`);
+      if (files.count() > MAX_CHANGED) toast(t`These are the first ${MAX_CHANGED.toLocaleString(LOCALE)} files.`);
     } catch (error) { toast(explain(error), { problem: true }); }
   };
   const openMore = async () => {
@@ -90,18 +91,18 @@ export function createSelection(host, { files, grid, list, album, library, chang
     const own = items.some(item => !item.web);
     const { tag, putIntoAlbum, rate, save, mark, move, download, remove, hasPlace } = changes();
     const free = items.every(item => item.change);
-    const chosen = await host.choose(items.length ? filesText(items.length) : 'Select', [
-      { value: 'all', label: 'Select everything', icon: 'list-checks' },
+    const chosen = await host.choose(items.length ? filesText(items.length) : t('Select'), [
+      { value: 'all', label: t('Select everything'), icon: 'list-checks' },
       ...(items.length ? [
-        { value: 'tags', label: 'Tags', icon: 'tag' },
-        { value: 'album', label: 'Add to an album', icon: 'images' },
-        { value: 'stars', label: 'Give stars', icon: 'star' },
-        items.every(item => item.saved) ? { value: 'unsave', label: 'Remove from saved', icon: 'bookmark' } : { value: 'save', label: 'Add to saved', icon: 'bookmark' },
-        ...(album() ? [{ value: 'out', label: 'Remove from this album', icon: 'x' }] : []),
-        ...(own && hasPlace() && free ? [{ value: 'move', label: 'Move to a folder', icon: 'folder' }] : []),
-        ...(own && hasPlace() ? [{ value: 'copy', label: 'Copy to a folder', icon: 'copy' }] : []),
-        ...(items.some(item => item.web) && hasPlace() ? [{ value: 'download', label: 'Save links to a folder', icon: 'folder-down' }] : []),
-        ...(free ? [{ value: 'delete', label: 'Delete', icon: 'trash', danger: true }] : []),
+        { value: 'tags', label: t('Tags'), icon: 'tag' },
+        { value: 'album', label: t('Add to an album'), icon: 'images' },
+        { value: 'stars', label: t('Give stars'), icon: 'star' },
+        items.every(item => item.saved) ? { value: 'unsave', label: t('Remove from saved'), icon: 'bookmark' } : { value: 'save', label: t('Add to saved'), icon: 'bookmark' },
+        ...(album() ? [{ value: 'out', label: t('Remove from this album'), icon: 'x' }] : []),
+        ...(own && hasPlace() && free ? [{ value: 'move', label: t('Move to a folder'), icon: 'folder' }] : []),
+        ...(own && hasPlace() ? [{ value: 'copy', label: t('Copy to a folder'), icon: 'copy' }] : []),
+        ...(items.some(item => item.web) && hasPlace() ? [{ value: 'download', label: t('Save links to a folder'), icon: 'folder-down' }] : []),
+        ...(free ? [{ value: 'delete', label: t('Delete'), icon: 'trash', danger: true }] : []),
       ] : []),
     ]);
     if (chosen === 'all') await selectAll();

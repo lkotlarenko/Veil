@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The page of the Editor: choose files, edit pictures, moving pictures, videos or sound, and follow the export.
 
+import { t } from '../../kit/i18n.js';
 import { createFilm } from './film.js';
 import { createMotion } from './motion.js';
 import { createPictures } from './pictures.js';
@@ -14,7 +15,7 @@ import { createSound } from './sound.js';
  * @typedef {'motion' | 'image' | 'video' | 'audio'} Kind ``motion`` are pictures that move, or that shall
  */
 
-const REASON = 'Videos and sound need FFmpeg, a free program. Pictures work without it.';
+const REASON = t('Videos and sound need FFmpeg, a free program. Pictures work without it.');
 /** @type {Kind[]} */
 const KINDS = ['motion', 'image', 'video', 'audio'];
 const CAN_MOVE = /\.(gif|webp|png|apng|avif)$/i;
@@ -36,9 +37,9 @@ export default function start(host) {
   const addFiles = async kind => {
     const what = { motion: 'pictures', video: 'videos', audio: 'sounds' }[kind];
     let chosen = false;
-    const use = button({ label: `Add these ${what}`, kind: 'primary', disabled: true, onClick: () => { chosen = true; dialog.close(); } });
+    const use = button({ label: t`Add these ${what}`, kind: 'primary', disabled: true, onClick: () => { chosen = true; dialog.close(); } });
     const more = host.fileField({ kinds: [kind === 'motion' ? 'image' : kind], most: Math.max(1, 100 - field.files().length), changed: files => { use.disabled = !files.length; } });
-    const dialog = host.openDialog({ title: `Add ${what}`, content: [more.element, h('div', { class: 'dialog-actions' }, use)] });
+    const dialog = host.openDialog({ title: t`Add ${what}`, content: [more.element, h('div', { class: 'dialog-actions' }, use)] });
     dialog.body.classList.add('fill');
     try { await more.load(); } catch (error) { toast(host.explain(error), { problem: true }); }
     /** @type {HTMLElement | null} */ (more.element.querySelector('button'))?.focus();
@@ -59,31 +60,31 @@ export default function start(host) {
   const spaces = { motion, image: pictures, video: film, audio: sound };
   /** @type {Record<Kind, { page: string, one: string, many: string, open: () => void }>} */
   const kinds = {
-    motion: { page: 'moving', one: 'Edit moving picture', many: 'moving pictures', open: () => host.go('moving') },
-    image: { page: 'edit', one: 'Edit picture', many: 'pictures', open: () => host.go('edit') },
-    video: { page: 'film', one: 'Edit video', many: 'videos', open: () => host.go('film') },
-    audio: { page: 'sound', one: 'Edit sound', many: 'sounds', open: () => host.go('sound') },
+    motion: { page: 'moving', one: t('Edit moving picture'), many: t('moving pictures'), open: () => host.go('moving') },
+    image: { page: 'edit', one: t('Edit picture'), many: 'pictures', open: () => host.go('edit') },
+    video: { page: 'film', one: t('Edit video'), many: 'videos', open: () => host.go('film') },
+    audio: { page: 'sound', one: t('Edit sound'), many: 'sounds', open: () => host.go('sound') },
   };
   const edit = {
-    motion: button({ label: 'Edit', icon: 'image-play', kind: 'primary', onClick: kinds.motion.open }),
-    image: button({ label: 'Edit', icon: 'image', kind: 'primary', onClick: kinds.image.open }),
-    video: button({ label: 'Edit', icon: 'film', kind: 'primary', onClick: kinds.video.open }),
-    audio: button({ label: 'Edit', icon: 'file-music', kind: 'primary', onClick: kinds.audio.open }),
+    motion: button({ label: t('Edit'), icon: 'image-play', kind: 'primary', onClick: kinds.motion.open }),
+    image: button({ label: t('Edit'), icon: 'image', kind: 'primary', onClick: kinds.image.open }),
+    video: button({ label: t('Edit'), icon: 'film', kind: 'primary', onClick: kinds.video.open }),
+    audio: button({ label: t('Edit'), icon: 'file-music', kind: 'primary', onClick: kinds.audio.open }),
   };
   /** Use pictures as frames, next to those that are there already. Nobody is taken away from another page. @param {InputFile[]} files @param {boolean} [here] */
   const openFrames = async (files, here = true) => {
     framed = new Set([...framed, ...files.map(file => file.ref)]);
     field.set([...new Map([...field.files(), ...files].map(file => [file.ref, file])).values()]);
     await taking;
-    if (here) host.go('moving'); else toast('The frames are ready in the Editor.');
+    if (here) host.go('moving'); else toast(t('The frames are ready in the Editor.'));
   };
-  const join = button({ label: 'Make them move', icon: 'image-play', onClick: () => { void openFrames(only(field.files(), 'image')); } });
-  const none = button({ label: 'Edit', icon: 'sliders-horizontal', kind: 'primary', disabled: true });
+  const join = button({ label: t('Make them move'), icon: 'image-play', onClick: () => { void openFrames(only(field.files(), 'image')); } });
+  const none = button({ label: t('Edit'), icon: 'sliders-horizontal', kind: 'primary', disabled: true });
   const setup = h('div', { class: 'stack fill' });
   const choosing = h('div', { class: 'tool' }, h('p', { class: 'soft' }, host.addon.description), setup,
-    h('section', { class: 'card stack fill' }, h('h2', {}, 'Pictures, videos and sound'), field.element),
-    h('div', { class: 'stack stack-tight' }, h('div', { class: 'row' }, edit.motion, edit.image, edit.video, edit.audio, join, none), h('p', { class: 'soft small' }, 'Several videos or sounds can become one, and several pictures can become a moving one. Your original files always stay as they are.')));
-  const back = button({ label: 'Files', icon: 'arrow-left', iconOnly: true, kind: 'quiet', onClick: () => host.go('') });
+    h('section', { class: 'card stack fill' }, h('h2', {}, t('Pictures, videos and sound')), field.element),
+    h('div', { class: 'stack stack-tight' }, h('div', { class: 'row' }, edit.motion, edit.image, edit.video, edit.audio, join, none), h('p', { class: 'soft small' }, t('Several videos or sounds can become one, and several pictures can become a moving one. Your original files always stay as they are.'))));
+  const back = button({ label: t('Files'), icon: 'arrow-left', iconOnly: true, kind: 'quiet', onClick: () => host.go('') });
   const title = h('h1', { tabIndex: -1, class: 'cut grow' }, host.addon.name);
   const tools = h('div', { class: 'ed-tools' });
   const head = h('header', { class: 'ed-head' }, back, title, tools);
@@ -108,7 +109,7 @@ export default function start(host) {
     for (const kind of KINDS) {
       const count = only(files, kind).length;
       edit[kind].hidden = !count;
-      edit[kind].lastChild?.replaceWith(count > 1 ? `Edit ${count} ${kinds[kind].many}` : kinds[kind].one);
+      edit[kind].lastChild?.replaceWith(count > 1 ? t`Edit ${count} ${kinds[kind].many}` : kinds[kind].one);
     }
     join.hidden = !only(files, 'image').some(({ ref }) => !framed.has(ref)) || files.filter(({ kind }) => kind === 'image').length < 2;
     none.hidden = files.length > 0;
@@ -119,9 +120,9 @@ export default function start(host) {
   /** @param {Job} job @param {Kind} kind */
   function follow(job, kind) {
     const again = () => { work.hidden = true; delete work.dataset.job; fill(work); void show(only(field.files(), kind).length ? kinds[kind].page : ''); };
-    const other = kind === 'image' ? 'Other pictures' : 'Other files';
+    const other = kind === 'image' ? t('Other pictures') : t('Other files');
     work.dataset.job = job.id;
-    const { element } = host.resultCard(job, { owner: spaces[kind].owner, back: again, more: [{ label: 'Keep editing', run: again }, { label: other, run: () => { framed.clear(); field.set([]); host.go(''); again(); } }] });
+    const { element } = host.resultCard(job, { owner: spaces[kind].owner, back: again, more: [{ label: t('Keep editing'), run: again }, { label: other, run: () => { framed.clear(); field.set([]); host.go(''); again(); } }] });
     fill(work, element);
     work.hidden = false;
     for (const space of Object.values(spaces)) space.close();
@@ -192,12 +193,12 @@ export default function start(host) {
       if (!work.dataset.job) await show(path);
     },
     receive: async given => {
-      if (work.dataset.job) { toast('Wait until the export is finished.'); return; }
+      if (work.dataset.job) { toast(t('Wait until the export is finished.')); return; }
       const files = given.filter(({ kind }) => ['image', 'video', 'audio'].includes(kind));
       if (!files.length) return;
       const news = files.some(({ ref }) => !field.files().some(file => file.ref === ref));
       const dirty = KINDS.find(kind => spaces[kind].dirty());
-      if (news && dirty && !await host.ask({ title: 'Open the new files?', text: 'What you were editing is closed, and the edits are lost. Your files stay as they are.', confirm: 'Open new files' })) { host.go(kinds[dirty].page); return; }
+      if (news && dirty && !await host.ask({ title: t('Open the new files?'), text: t('What you were editing is closed, and the edits are lost. Your files stay as they are.'), confirm: t('Open new files') })) { host.go(kinds[dirty].page); return; }
       if (news) { framed.clear(); field.set([]); pictures.clear(); }
       field.set(files);
       await taking;

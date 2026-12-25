@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // What all tools share: how numbers are read and written, fields for them, and the card with the result.
 
+import { t } from '../../kit/i18n.js';
 import { calculate, write } from './evaluate.js';
 import { MathProblem } from './exact.js';
 
@@ -39,7 +40,7 @@ export function createDesk(host, state) {
 
   /** The card with the result. It is read aloud when it changes. */
   const answerCard = () => {
-    const element = h('section', { class: 'card stack fill mt-answer', 'aria-label': 'Result' });
+    const element = h('section', { class: 'card stack fill mt-answer', 'aria-label': t('Result') });
     const spoken = h('p', { class: 'hidden-label', role: 'status' });
     let last = '';
     let open = false;
@@ -51,13 +52,13 @@ export function createDesk(host, state) {
         const said = `${label}: ${text}`;
         if (said !== last) { last = said; fill(spoken, said); }
         element.classList.remove('waiting');
-        const details = steps.length > 0 && h('details', { open, on: { toggle: () => { open = /** @type {HTMLDetailsElement} */ (details).open; } } }, h('summary', {}, 'Step by step'), h('ol', { class: 'mt-steps' }, steps.map(step => h('li', {}, step))));
+        const details = steps.length > 0 && h('details', { open, on: { toggle: () => { open = /** @type {HTMLDetailsElement} */ (details).open; } } }, h('summary', {}, t('Step by step')), h('ol', { class: 'mt-steps' }, steps.map(step => h('li', {}, step))));
         fill(element,
-          h('div', { class: 'row row-apart mt-main' }, h('div', { class: 'grow' }, h('p', { class: 'soft small' }, label), h('p', { class: 'mt-result' }, text)), button({ label: 'Copy the result', icon: 'copy', iconOnly: true, kind: 'quiet', onClick: () => { void copy(text); } })),
+          h('div', { class: 'row row-apart mt-main' }, h('div', { class: 'grow' }, h('p', { class: 'soft small' }, label), h('p', { class: 'mt-result' }, text)), button({ label: t('Copy the result'), icon: 'copy', iconOnly: true, kind: 'quiet', onClick: () => { void copy(text); } })),
           others.length > 0 && h('dl', { class: 'mt-lines' }, others.map(([name, value]) => h('div', {}, h('dt', {}, name), h('dd', {}, value)))),
           note && h('p', { class: 'soft small' }, note),
           details,
-          table && h('details', {}, h('summary', {}, 'Table'), h('div', { class: 'mt-scroll', tabIndex: 0, role: 'region', 'aria-label': 'Table' }, h('table', { class: 'mt-table' }, h('thead', {}, h('tr', {}, table.head.map(name => h('th', { scope: 'col' }, name)))), h('tbody', {}, table.rows.map(row => h('tr', {}, row.map(cell => h('td', {}, cell)))))))));
+          table && h('details', {}, h('summary', {}, t('Table')), h('div', { class: 'mt-scroll', tabIndex: 0, role: 'region', 'aria-label': t('Table') }, h('table', { class: 'mt-table' }, h('thead', {}, h('tr', {}, table.head.map(name => h('th', { scope: 'col' }, name)))), h('tbody', {}, table.rows.map(row => h('tr', {}, row.map(cell => h('td', {}, cell)))))))));
       },
       /** Nothing to show yet, or something to correct. @param {string} text @param {boolean} [problem] */
       wait: (text, problem = false) => {

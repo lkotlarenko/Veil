@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The workspace for pictures: edit one or all of them, and export.
 
+import { t } from '../../kit/i18n.js';
 import { createBench } from './bench.js';
 import { change, createHistory, flip, lookOf, NOTHING, PLAIN, recipeOf, same, turn } from './edits.js';
 import { exportSection } from './export.js';
@@ -19,7 +20,7 @@ import { createStage } from './stage.js';
 /** Reloading the page keeps the work. It is gone when the tab is closed. */
 const KEPT = 'veil.editor.work';
 /** @type {[string, string, string][]} */
-const SECTIONS = [['crop', 'Crop', 'crop'], ['adjust', 'Adjust', 'sliders-horizontal'], ['effects', 'Effects', 'sparkles'], ['hide', 'Hide', 'eye-off'], ['export', 'Export', 'download']];
+const SECTIONS = [['crop', t('Crop'), 'crop'], ['adjust', t('Adjust'), 'sliders-horizontal'], ['effects', t('Effects'), 'sparkles'], ['hide', t('Hide'), 'eye-off'], ['export', t('Export'), 'download']];
 
 /**
  * ``named`` learns what is being edited.
@@ -54,7 +55,7 @@ export function createPictures(host, { started, named }) {
   // Hidden places belong to one picture: another one shows something else there.
   const hiding = createHiding({ ...editor, set: (values, name = '') => { bench.showBefore(false); history.set(change(history.now(), ref, values, false), name && `${name} ${ref}`); } }, { visible: stage.visible });
   stage.cover(hiding);
-  const strip = createRow(host, { label: 'Pictures', className: 'ed-strip', ask: key => ({ file: key, recipe: recipeOf(history.now(), key), format: output.format() }), choose: key => go(key) });
+  const strip = createRow(host, { label: t('Pictures'), className: 'ed-strip', ask: key => ({ file: key, recipe: recipeOf(history.now(), key), format: output.format() }), choose: key => go(key) });
   const effects = effectsSection(editor);
   const output = exportSection({ ...editor, set: (values, name) => history.set(change(history.now(), ref, values, true), name) }, { files: () => files, edits: () => history.now(), started, changed: () => update() });
   /** @type {Record<string, import('./sections.js').Section>} */
@@ -67,22 +68,22 @@ export function createPictures(host, { started, named }) {
     adjust: adjustSection(editor), effects, hide: hiding, export: output,
   };
 
-  const copy = button({ label: 'Copy edits', icon: 'copy', kind: 'quiet', onClick: () => { copied = lookOf(recipe()); update(); toast('Edits copied. Go to another picture and paste them.'); } });
-  const paste = button({ label: 'Paste edits', icon: 'clipboard-paste', kind: 'quiet', onClick: () => { if (copied) history.set(change(history.now(), ref, copied, false)); } });
-  const resetAll = button({ label: 'Reset everything', icon: 'rotate-ccw', kind: 'quiet', onClick: () => { history.set(NOTHING); toast('All edits are gone. Undo brings them back.'); } });
+  const copy = button({ label: t('Copy edits'), icon: 'copy', kind: 'quiet', onClick: () => { copied = lookOf(recipe()); update(); toast(t('Edits copied. Go to another picture and paste them.')); } });
+  const paste = button({ label: t('Paste edits'), icon: 'clipboard-paste', kind: 'quiet', onClick: () => { if (copied) history.set(change(history.now(), ref, copied, false)); } });
+  const resetAll = button({ label: t('Reset everything'), icon: 'rotate-ccw', kind: 'quiet', onClick: () => { history.set(NOTHING); toast(t('All edits are gone. Undo brings them back.')); } });
   let splitting = false;
-  const sides = button({ label: 'Before and after side by side', icon: 'columns-2', iconOnly: true, pressed: false, onClick: () => { splitting = !splitting; sides.setAttribute('aria-pressed', String(splitting)); bench.showBefore(false); stage.split(splitting); } });
-  const zoomButtons = h('div', { class: 'ed-zoom' }, sides, button({ label: 'Smaller', icon: 'zoom-out', iconOnly: true, onClick: () => stage.zoom.zoom(1 / 1.5) }), button({ label: 'Larger', icon: 'zoom-in', iconOnly: true, onClick: () => stage.zoom.zoom(1.5) }));
-  const scope = choices(host, { label: 'Changes count for', options: [['all', 'All pictures'], ['one', 'Only this one']], choose: key => { forAll = key === 'all'; update(); } });
-  const differs = h('div', { class: 'stack stack-tight' }, h('p', { class: 'small' }, 'This picture has its own edits.'), h('div', { class: 'row' },
-    button({ label: 'Use them for all', onClick: () => {
+  const sides = button({ label: t('Before and after side by side'), icon: 'columns-2', iconOnly: true, pressed: false, onClick: () => { splitting = !splitting; sides.setAttribute('aria-pressed', String(splitting)); bench.showBefore(false); stage.split(splitting); } });
+  const zoomButtons = h('div', { class: 'ed-zoom' }, sides, button({ label: t('Smaller'), icon: 'zoom-out', iconOnly: true, onClick: () => stage.zoom.zoom(1 / 1.5) }), button({ label: t('Larger'), icon: 'zoom-in', iconOnly: true, onClick: () => stage.zoom.zoom(1.5) }));
+  const scope = choices(host, { label: t('Changes count for'), options: [['all', t('All pictures')], ['one', t('Only this one')]], choose: key => { forAll = key === 'all'; update(); } });
+  const differs = h('div', { class: 'stack stack-tight' }, h('p', { class: 'small' }, t('This picture has its own edits.')), h('div', { class: 'row' },
+    button({ label: t('Use them for all'), onClick: () => {
       const { shared, own } = history.now();
       const look = lookOf(recipe());
       const shapes = Object.entries(own).map(([key, mine]) => [key, Object.fromEntries(Object.entries(mine).filter(([name]) => !(name in look)))]);
       history.set(change({ shared: { ...shared, ...look }, own: Object.fromEntries(shapes) }, ref, {}, false));
-      toast('All pictures use these edits now. Undo brings the others back.');
+      toast(t('All pictures use these edits now. Undo brings the others back.'));
     } }),
-    button({ label: 'Drop them', onClick: () => { const { shared, own } = history.now(); history.set({ shared, own: Object.fromEntries(Object.entries(own).filter(([key]) => key !== ref)) }); } })));
+    button({ label: t('Drop them'), onClick: () => { const { shared, own } = history.now(); history.set({ shared, own: Object.fromEntries(Object.entries(own).filter(([key]) => key !== ref)) }); } })));
   const batch = h('div', { class: 'stack fill' }, scope.element, differs);
 
   const others = h('div', { class: 'row ed-others' }, copy, paste, resetAll);
@@ -132,11 +133,11 @@ export function createPictures(host, { started, named }) {
     paste.disabled = !copied;
     differs.hidden = !own(ref);
     scope.set(forAll ? 'all' : 'one');
-    strip.mark(key => key === ref, own, 'with own edits');
+    strip.mark(key => key === ref, own, t('with own edits'));
     for (const part of Object.values(parts)) part.update(now);
     if (!open) return;
     const index = files.findIndex(file => file.ref === ref);
-    named(many() ? `${index + 1} of ${files.length}: ${files[index].name}` : files[index].name);
+    named(many() ? t`${index + 1} of ${files.length}: ${files[index].name}` : files[index].name);
     const section = bench.section();
     stage.whole(section === 'crop' ? 'crop' : section === 'hide' ? 'cover' : '');
     stage.show({ ref, name: files[index].name, recipe: now, format: output.format() });
@@ -147,7 +148,7 @@ export function createPictures(host, { started, named }) {
   const go = (next, focus = false) => { if (next !== ref) { ref = next; bench.showBefore(false); update(); } strip.reveal(ref, focus); };
   // --- Keys and gamepad ---
 
-  host.showPrompts(workspace, [[['south'], 'Select'], [['east'], 'Back'], [['l1', 'r1'], 'Next tool or picture'], [['l2', 'r2'], 'Fine step or zoom'], [['west'], 'Before'], [['north'], 'Undo']]);
+  host.showPrompts(workspace, [[['south'], t('Select')], [['east'], t('Back')], [['l1', 'r1'], t('Next tool or picture')], [['l2', 'r2'], t('Fine step or zoom')], [['west'], t('Before')], [['north'], t('Undo')]]);
   host.onAction(workspace, ({ action, x, y }) => {
     const active = document.activeElement;
     const zoomed = stage.zoom.scale() > 1;

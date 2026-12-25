@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The page of PDF: files are chosen once, and every tool works with them.
 
+import { t } from '../../kit/i18n.js';
 import { createArrange } from './arrange.js';
 import { cleanSection, picturesSection, shrinkSection } from './tools.js';
 
@@ -11,7 +12,7 @@ import { cleanSection, picturesSection, shrinkSection } from './tools.js';
  * @typedef {import('../../../web/static/kit/events.js').Job} Job
  */
 
-const TOOLS = [['pages', 'Pages', 'file-stack'], ['smaller', 'Make smaller', 'shrink'], ['details', 'Hidden details', 'eye-off'], ['pictures', 'To pictures', 'images']];
+const TOOLS = [['pages', t('Pages'), 'file-stack'], ['smaller', t('Make smaller'), 'shrink'], ['details', t('Hidden details'), 'eye-off'], ['pictures', t('To pictures'), 'images']];
 
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
 export default function start(host) {
@@ -32,7 +33,7 @@ export default function start(host) {
   const follow = job => {
     work.dataset.job = job.id;
     const back = () => { work.hidden = true; body.hidden = false; delete work.dataset.job; fill(work); host.focusElement(/** @type {HTMLElement} */ (tabs.querySelector('[aria-pressed="true"]'))); };
-    const { element } = host.resultCard(job, { owner: tools.pictures.owner, back, keep: () => host.attempt(() => host.keepJob(job)), more: [{ label: 'Back to the files', run: back }] });
+    const { element } = host.resultCard(job, { owner: tools.pictures.owner, back, keep: () => host.attempt(() => host.keepJob(job)), more: [{ label: t('Back to the files'), run: back }] });
     fill(work, element);
     body.hidden = true;
     work.hidden = false;
@@ -46,8 +47,8 @@ export default function start(host) {
   const tools = { smaller: shrinkSection(host, options), details: cleanSection(host, options), pictures: picturesSection(host, options) };
   /** @type {Record<string, HTMLElement>} */
   const sections = { pages: arrange.element, smaller: tools.smaller.element, details: tools.details.element, pictures: tools.pictures.element };
-  const tabs = h('div', { class: 'choice pdf-tabs', role: 'group', 'aria-label': 'Tools' }, TOOLS.map(([id, name, symbol]) => h('button', { type: 'button', 'aria-pressed': 'false', data: { tool: id }, on: { click: () => host.go(id === 'pages' ? '' : id) } }, host.icon(symbol), name)));
-  const body = h('div', { class: 'stack fill' }, h('section', { class: 'card stack fill' }, h('h2', {}, 'Files'), field.element, problems), tabs, Object.values(sections));
+  const tabs = h('div', { class: 'choice pdf-tabs', role: 'group', 'aria-label': t('Tools') }, TOOLS.map(([id, name, symbol]) => h('button', { type: 'button', 'aria-pressed': 'false', data: { tool: id }, on: { click: () => host.go(id === 'pages' ? '' : id) } }, host.icon(symbol), name)));
+  const body = h('div', { class: 'stack fill' }, h('section', { class: 'card stack fill' }, h('h2', {}, t('Files')), field.element, problems), tabs, Object.values(sections));
 
   const draw = () => {
     for (const tab of tabs.querySelectorAll('button')) tab.setAttribute('aria-pressed', String(tab.dataset.tool === tool));

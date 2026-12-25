@@ -17,6 +17,7 @@ import { ask, emptyState, openDialog, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { jobs, noteJob, onNews } from '../kit/events.js';
 import { settingsForm } from '../kit/form.js';
+import { t } from '../kit/i18n.js';
 import { ENDINGS, fits } from '../kit/kinds.js';
 import { prefs } from '../kit/prefs.js';
 import { memory } from '../kit/memory.js';
@@ -67,15 +68,15 @@ export function guestPage(addon, root, shell) {
   const waiting = new Map();
   const place = h('div', { class: 'guest-place' });
   root.classList.add('guest');
-  fill(root, h('div', { class: 'guest-bar' }, icon('blocks'), h('h1', { tabIndex: -1 }, addon.name), h('p', { class: 'grow cut' }, `by ${about.author}. Not part of Veil.`),
-    h('a', { href: '#/settings/addons' }, 'About')), place);
+  fill(root, h('div', { class: 'guest-bar' }, icon('blocks'), h('h1', { tabIndex: -1 }, addon.name), h('p', { class: 'grow cut' }, t`by ${about.author}. Not part of Veil.`),
+    h('a', { href: '#/settings/addons' }, t('About'))), place);
 
   /** Say something to the frame, and wait until it has done it. @param {string} say @param {Record<string, unknown>} given @returns {Promise<void>} */
   function tell(say, given) {
     asked += 1;
     const id = asked;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { waiting.delete(id); reject(new VeilError(`“${addon.name}” does not react.`, 'silent')); }, PATIENCE);
+      const timer = setTimeout(() => { waiting.delete(id); reject(new VeilError(t`“${addon.name}” does not react.`, 'silent')); }, PATIENCE);
       waiting.set(id, problem => { clearTimeout(timer); waiting.delete(id); if (problem === undefined) resolve(); else reject(new VeilError(problem, 'page')); });
       if (live) live.port.postMessage({ say, id, given }); else waiting.get(id)?.();
     });
@@ -96,21 +97,21 @@ export function guestPage(addon, root, shell) {
   /** Say calmly that the page does not work, and offer to get rid of it. @param {string} text @param {string} path @param {string} [detail] what its author may want to know */
   function refuse(text, path, detail) {
     close();
-    fill(place, h('div', { class: 'stack fill guest-notice' }, emptyState({ icon: 'triangle-exclamation-point', title: `“${addon.name}” could not be opened`, text: `${text} The rest of Veil is not affected.`,
-      action: { label: 'Try again', run: () => { void open(path).catch(error => refuseFor(error, path)); } } }),
-    h('div', { class: 'row guest-choice' }, button({ label: 'Switch this addon off', onClick: async () => { try { await (shell.list().person.owner ? api('/api/community/block', { addon: addon.id }) : api('/api/addons/switch', { addon: addon.id, enabled: false })); } catch (error) { toast(explain(error), { problem: true }); } } })),
-    detail && h('details', { class: 'guest-detail' }, h('summary', {}, 'Technical details'), h('p', { class: 'small any-name' }, detail.slice(0, 300)))));
+    fill(place, h('div', { class: 'stack fill guest-notice' }, emptyState({ icon: 'triangle-exclamation-point', title: t`“${addon.name}” could not be opened`, text: t`${text} The rest of Veil is not affected.`,
+      action: { label: t('Try again'), run: () => { void open(path).catch(error => refuseFor(error, path)); } } }),
+    h('div', { class: 'row guest-choice' }, button({ label: t('Switch this addon off'), onClick: async () => { try { await (shell.list().person.owner ? api('/api/community/block', { addon: addon.id }) : api('/api/addons/switch', { addon: addon.id, enabled: false })); } catch (error) { toast(explain(error), { problem: true }); } } })),
+    detail && h('details', { class: 'guest-detail' }, h('summary', {}, t('Technical details')), h('p', { class: 'small any-name' }, detail.slice(0, 300)))));
   }
 
   /** What a page says about its own mistakes is for its author. @param {unknown} error @param {string} path */
   function refuseFor(error, path) {
-    if (error instanceof VeilError && error.code === 'page') refuse('Something in it does not work. An update of the addon may help.', path, error.message);
+    if (error instanceof VeilError && error.code === 'page') refuse(t('Something in it does not work. An update of the addon may help.'), path, error.message);
     else refuse(explain(error), path);
   }
 
   /** Only one dialog at a time, so that a page cannot flood the screen. @template T @param {() => Promise<T>} show @returns {Promise<T>} */
   async function trusted(show) {
-    if (dialogOpen) throw new VeilError('Another question is open already.', '');
+    if (dialogOpen) throw new VeilError(t('Another question is open already.'), '');
     dialogOpen = true;
     try { return await show(); } finally { dialogOpen = false; }
   }
@@ -118,7 +119,7 @@ export function guestPage(addon, root, shell) {
   /** @param {unknown} id */
   const ownJob = id => {
     const job = jobs.get(String(id));
-    if (!job || job.addon !== addon.id) throw new VeilError('This task is not there any more.', '');
+    if (!job || job.addon !== addon.id) throw new VeilError(t('This task is not there any more.'), '');
     return job;
   };
 
@@ -127,9 +128,9 @@ export function guestPage(addon, root, shell) {
     /** @type {InputFile[]} */
     let chosen = [];
     let agreed = false;
-    const use = button({ label: `Hand to ${addon.name}`, kind: 'primary', disabled: true, onClick: () => { agreed = true; dialog.close(); } });
+    const use = button({ label: t`Hand to ${addon.name}`, kind: 'primary', disabled: true, onClick: () => { agreed = true; dialog.close(); } });
     const field = fileField({ kinds, endings, most, changed: files => { chosen = files; use.disabled = !files.length; } });
-    const dialog = openDialog({ title: most === 1 ? 'Choose a file' : 'Choose files', content: [h('p', { class: 'soft' }, `“${addon.name}” can read what you hand to it, and nothing else.`), field.element, h('div', { class: 'dialog-actions sticky' }, use)] });
+    const dialog = openDialog({ title: most === 1 ? t('Choose a file') : t('Choose files'), content: [h('p', { class: 'soft' }, t`“${addon.name}” can read what you hand to it, and nothing else.`), field.element, h('div', { class: 'dialog-actions sticky' }, use)] });
     dialog.body.classList.add('fill');
     await field.load();
     /** @type {HTMLElement | null} */ (field.element.querySelector('button'))?.focus();
@@ -142,7 +143,7 @@ export function guestPage(addon, root, shell) {
 
   async function changeSettings() {
     let saved = false;
-    const dialog = openDialog({ title: `${addon.name} settings`, content: [settingsForm({ settings: addon.settings, values: addon.values, save: async values => {
+    const dialog = openDialog({ title: t`${addon.name} settings`, content: [settingsForm({ settings: addon.settings, values: addon.values, save: async values => {
       addon.values = (await api('/api/settings', { addon: addon.id, values })).values;
       saved = true;
       dialog.close();
@@ -155,20 +156,20 @@ export function guestPage(addon, root, shell) {
   /** Ask what to do with a file that the page made. @param {string} name @param {string} kind @param {unknown} content */
   async function shareMade(name, kind, content) {
     const made = typeof content === 'string' ? new Blob([content]) : content;
-    if (!(made instanceof Blob) || made.size > MOST_SAVED) throw new VeilError('This file is too large to hand over.', '');
+    if (!(made instanceof Blob) || made.size > MOST_SAVED) throw new VeilError(t('This file is too large to hand over.'), '');
     // The ending decides what other addons do with the file, so it has to be true.
-    if (!SHARED.includes(kind) || !fits({ kind, name }, [kind], ENDINGS[kind])) throw new VeilError(`“${name}” is no file of the kind “${kind.slice(0, 20)}”.`, '');
-    return shareFile({ name, kind, content: made }, { addons: shell.addons(), self: addon.id, open: shell.open, note: `“${addon.name}” made “${name}”. Only use it if you expected it.` });
+    if (!SHARED.includes(kind) || !fits({ kind, name }, [kind], ENDINGS[kind])) throw new VeilError(t`“${name}” is no file of the kind “${kind.slice(0, 20)}”.`, '');
+    return shareFile({ name, kind, content: made }, { addons: shell.addons(), self: addon.id, open: shell.open, note: t`“${addon.name}” made “${name}”. Only use it if you expected it.` });
   }
 
   /** @param {string} url */
   async function openLink(url) {
     let address = null;
     try { address = new URL(url); } catch { /* Said below. */ }
-    if (!address || !['https:', 'http:'].includes(address.protocol)) throw new VeilError('This is no address of a website.', '');
-    const dialog = openDialog({ title: 'Open this website?', content: [h('p', {}, `“${addon.name}” wants to open a website in a new tab.`), h('p', { class: 'any-name' }, address.href.slice(0, 500)),
-      h('div', { class: 'dialog-actions' }, button({ label: 'Cancel', first: true, onClick: () => dialog.close() }),
-        h('a', { class: 'button primary', href: address.href, target: '_blank', rel: 'noopener noreferrer', on: { click: () => dialog.close() } }, 'Open'))] });
+    if (!address || !['https:', 'http:'].includes(address.protocol)) throw new VeilError(t('This is no address of a website.'), '');
+    const dialog = openDialog({ title: t('Open this website?'), content: [h('p', {}, t`“${addon.name}” wants to open a website in a new tab.`), h('p', { class: 'any-name' }, address.href.slice(0, 500)),
+      h('div', { class: 'dialog-actions' }, button({ label: t('Cancel'), first: true, onClick: () => dialog.close() }),
+        h('a', { class: 'button primary', href: address.href, target: '_blank', rel: 'noopener noreferrer', on: { click: () => dialog.close() } }, t('Open')))] });
     await dialog.closed;
   }
 
@@ -182,32 +183,32 @@ export function guestPage(addon, root, shell) {
     'jobs.keep': ({ id }) => { const job = ownJob(id); return trusted(() => keepJob(base, job)); },
     'files.choose': ({ kinds, endings, most }) => trusted(() => chooseFiles(words(kinds), words(endings), Math.max(1, Math.min(100, Number(most) || 1)))),
     'library.add': async ({ name, content }) => {
-      if (!(content instanceof Blob)) throw new VeilError('Give this file as a Blob.', '');
+      if (!(content instanceof Blob)) throw new VeilError(t('Give this file as a Blob.'), '');
       const { ok: _, ...file } = await upload(`${base}library?name=${encodeURIComponent(String(name).slice(0, 150))}`, content, () => {}, new AbortController().signal);
       return file;
     },
     'library.open': async ({ id }) => {
       const { answer } = await api(`${base}ask`, { service: 'library.about', given: { id: String(id) } });
-      if (answer.size > MOST_OPENED) throw new VeilError(`“${answer.name}” is too large to open as a whole. Read it in parts.`, '');
+      if (answer.size > MOST_OPENED) throw new VeilError(t`“${answer.name}” is too large to open as a whole. Read it in parts.`, '');
       return apiBlob(`${base}library/${answer.id}`);
     },
     'library.save': ({ id }) => trusted(async () => {
       const { answer } = await api(`${base}ask`, { service: 'library.about', given: { id: String(id) } });
-      const agreed = await ask({ title: `Save “${answer.name}”?`, text: `“${addon.name}” keeps this file. Only save it if you expected it.`, confirm: 'Save' });
+      const agreed = await ask({ title: t`Save “${answer.name}”?`, text: t`“${addon.name}” keeps this file. Only save it if you expected it.`, confirm: t('Save') });
       if (agreed) download(`${base}library/${answer.id}`, answer.name);
       return agreed;
     }),
     'text.copy': async ({ text }) => {
       // Otherwise an addon could change what somebody has copied, for example the number of an account.
-      if (!navigator.userActivation?.isActive) throw new VeilError('Copying needs a press on a button.', '');
-      if (typeof text !== 'string' || text.length > MOST_COPIED) throw new VeilError('This text is too long to copy.', '');
+      if (!navigator.userActivation?.isActive) throw new VeilError(t('Copying needs a press on a button.'), '');
+      if (typeof text !== 'string' || text.length > MOST_COPIED) throw new VeilError(t('This text is too long to copy.'), '');
       await navigator.clipboard.writeText(text);
     },
     'file.save': ({ name, content }) => trusted(async () => {
       const size = typeof content === 'string' ? content.length : content instanceof Blob ? content.size : Infinity;
-      if (size > MOST_SAVED) throw new VeilError('This file is too large to save.', '');
+      if (size > MOST_SAVED) throw new VeilError(t('This file is too large to save.'), '');
       const title = String(name).slice(0, 150);
-      const agreed = await ask({ title: `Save “${title}”?`, text: `“${addon.name}” made this file. Only save it if you expected it.`, confirm: 'Save' });
+      const agreed = await ask({ title: t`Save “${title}”?`, text: t`“${addon.name}” made this file. Only save it if you expected it.`, confirm: t('Save') });
       if (agreed) saveFile(title, content);
       return agreed;
     }),
@@ -215,7 +216,7 @@ export function guestPage(addon, root, shell) {
     'settings.open': () => trusted(changeSettings),
     'settings.save': async ({ values }) => {
       // Where the files of the owner go is a decision of the owner.
-      if (addon.settings.some(({ kind, name }) => kind === 'service' && Object.hasOwn(Object(values), name))) throw new VeilError('Only you can choose a service, in the settings of the addon.', '');
+      if (addon.settings.some(({ kind, name }) => kind === 'service' && Object.hasOwn(Object(values), name))) throw new VeilError(t('Only you can choose a service, in the settings of the addon.'), '');
       addon.values = (await api('/api/settings', { addon: addon.id, values })).values;
       return { values: seen() };
     },
@@ -240,8 +241,8 @@ export function guestPage(addon, root, shell) {
     let answer;
     busy += 1;
     try {
-      if (busy > MAX_WAITING) throw new VeilError('Too many questions at once.', 'busy');
-      if (!Object.hasOwn(allowed, data.ask)) throw new VeilError('Veil does not know this question.', '');
+      if (busy > MAX_WAITING) throw new VeilError(t('Too many questions at once.'), 'busy');
+      if (!Object.hasOwn(allowed, data.ask)) throw new VeilError(t('Veil does not know this question.'), '');
       answer = { answer: data.id, value: await allowed[data.ask](data.given && typeof data.given === 'object' ? data.given : {}) };
     } catch (error) { answer = { answer: data.id, problem: explain(error), code: error instanceof VeilError ? error.code : '' }; } finally { busy -= 1; }
     if (live?.port === port) port.postMessage(answer);
@@ -250,9 +251,9 @@ export function guestPage(addon, root, shell) {
   /** @param {string} path */
   async function open(path) {
     close();
-    const setup = addon.programs.length ? await setupCard({ programs: addon.programs, reason: `“${addon.name}” brings a program. Veil runs it locked in: it can only do what you confirmed when you installed it.`, ready: () => { void open(path).catch(error => refuseFor(error, path)); } }) : null;
+    const setup = addon.programs.length ? await setupCard({ programs: addon.programs, reason: t`“${addon.name}” brings a program. Veil runs it locked in: it can only do what you confirmed when you installed it.`, ready: () => { void open(path).catch(error => refuseFor(error, path)); } }) : null;
     if (setup) { fill(place, h('div', { class: 'guest-notice' }, setup)); return; }
-    const frame = h('iframe', { class: 'guest-frame', title: `${addon.name}, an addon by ${about.author}`, tabIndex: 0, data: { first: '' } });
+    const frame = h('iframe', { class: 'guest-frame', title: t`${addon.name}, an addon by ${about.author}`, tabIndex: 0, data: { first: '' } });
     // Before the address, or the first page would load without it.
     frame.setAttribute('sandbox', 'allow-scripts');
     frame.setAttribute('referrerpolicy', 'no-referrer');
@@ -261,11 +262,11 @@ export function guestPage(addon, root, shell) {
     opening.note(addon.id);
     /** @type {Promise<void>} */
     const ready = new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new VeilError('Its page does not answer.', 'silent')), PATIENCE);
+      const timer = setTimeout(() => reject(new VeilError(t('Its page does not answer.'), 'silent')), PATIENCE);
       port1.onmessage = event => { void hear(event, port1, problem => { clearTimeout(timer); if (problem === undefined) resolve(); else reject(new VeilError(problem, 'page')); }); };
       frame.addEventListener('load', () => {
         loads += 1;
-        if (loads > 1) { refuse('Its page tried to leave its place.', path); return; }
+        if (loads > 1) { refuse(t('Its page tried to leave its place.'), path); return; }
         const own = [...jobs.values()].filter(job => job.addon === addon.id);
         // The frame has no origin that could be named here. Only this window can receive the message.
         frame.contentWindow?.postMessage({ addon: { id: addon.id, name: addon.name, description: addon.description, icon: addon.icon, author: about.author, version: about.version, values: seen(), pad_actions: about.pad_actions },
@@ -306,14 +307,14 @@ export function guestPage(addon, root, shell) {
     show: async path => {
       try {
         if (live) { await tell('show', { path }); return; }
-        if (opening.read() === addon.id) { opening.clear(); refuse('The last time, its page did not finish opening.', path); return; }
+        if (opening.read() === addon.id) { opening.clear(); refuse(t('The last time, its page did not finish opening.'), path); return; }
         await open(path);
       } catch (error) { refuseFor(error, path); }
     },
     hide: () => { close(); fill(place); },
     receive: files => {
       api(`${base}give`, { refs: files.map(file => file.ref) }).then(reply => tell('receive', { files: reply.files }))
-        .then(() => { if (live) focusElement(live.frame); }).catch(error => toast(error instanceof VeilError && error.code === 'page' ? `“${addon.name}” could not open these files.` : explain(error), { problem: true }));
+        .then(() => { if (live) focusElement(live.frame); }).catch(error => toast(error instanceof VeilError && error.code === 'page' ? t`“${addon.name}” could not open these files.` : explain(error), { problem: true }));
     },
     settingsChanged: () => {}, // The page learns them when it opens.
     end: close,

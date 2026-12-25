@@ -2,6 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // What people can choose about their gamepad: which button does what, and how the sticks feel.
 
+import { t } from '../kit/i18n.js';
+
 /**
  * @typedef {'confirm' | 'back' | 'extra' | 'search' | 'prevTab' | 'nextTab' | 'zoomOut' | 'zoomIn' | 'cursor' | 'menu' | 'keyboard' | 'click'} Job
  * @typedef {'button' | 'stick' | 'off'} CursorWay
@@ -11,8 +13,8 @@
 
 /** What a button can do, and what people call it. @type {Record<Job, string>} */
 export const JOBS = {
-  confirm: 'Select', back: 'Back', extra: 'More, or save', search: 'Search', prevTab: 'Page before', nextTab: 'Next page', menu: 'Settings',
-  zoomIn: 'Zoom in, or scroll down', zoomOut: 'Zoom out, or scroll up', keyboard: 'On-screen keyboard', cursor: 'Show or hide the pointer', click: 'Click with the pointer',
+  confirm: t('Select'), back: t('Back'), extra: t('More, or save'), search: t('Search'), prevTab: t('Page before'), nextTab: t('Next page'), menu: t('Settings'),
+  zoomIn: t('Zoom in, or scroll down'), zoomOut: t('Zoom out, or scroll up'), keyboard: t('On-screen keyboard'), cursor: t('Show or hide the pointer'), click: t('Click with the pointer'),
 };
 /** Numbers of the standard layout, which browsers use for every known gamepad. */
 export const PLACES = ['south', 'east', 'west', 'north', 'l1', 'r1', 'l2', 'r2', 'select', 'start', 'l3', 'r3', 'up', 'down', 'left', 'right', 'home'];
@@ -89,14 +91,14 @@ export function padFamily(id) {
 }
 /** What is written on the buttons. A generic one has nothing on its four large buttons that Veil could know. @type {Record<Exclude<Glyphs, 'auto'>, Record<string, string>>} */
 export const NAMES = {
-  xbox: { south: 'A', east: 'B', west: 'X', north: 'Y', l1: 'LB', r1: 'RB', l2: 'LT', r2: 'RT', select: 'View', start: '☰', l3: 'LS', r3: 'RS', home: 'Xbox', l3stick: 'LS', r3stick: 'RS' },
-  playstation: { south: '✕', east: '○', west: '□', north: '△', l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', select: 'Create', start: '☰', l3: 'L3', r3: 'R3', home: 'PS', l3stick: 'L', r3stick: 'R' },
+  xbox: { south: 'A', east: 'B', west: 'X', north: 'Y', l1: 'LB', r1: 'RB', l2: 'LT', r2: 'RT', select: t('View'), start: '☰', l3: 'LS', r3: 'RS', home: 'Xbox', l3stick: 'LS', r3stick: 'RS' },
+  playstation: { south: '✕', east: '○', west: '□', north: '△', l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', select: t('Create'), start: '☰', l3: 'L3', r3: 'R3', home: 'PS', l3stick: 'L', r3stick: 'R' },
   nintendo: { south: 'B', east: 'A', west: 'Y', north: 'X', l1: 'L', r1: 'R', l2: 'ZL', r2: 'ZR', select: '−', start: '+', l3: 'LS', r3: 'RS', home: 'Home', l3stick: 'LS', r3stick: 'RS' },
-  generic: { l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', select: 'Select', start: '☰', l3: 'L3', r3: 'R3', home: 'Home', l3stick: 'L', r3stick: 'R' },
+  generic: { l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2', select: t('Select'), start: '☰', l3: 'L3', r3: 'R3', home: 'Home', l3stick: 'L', r3stick: 'R' },
 };
-const WORDS = /** @type {Record<string, string>} */ ({ south: 'Lower button', east: 'Right button', west: 'Left button', north: 'Upper button', up: 'Up', down: 'Down', left: 'Left', right: 'Right' });
+const WORDS = /** @type {Record<string, string>} */ ({ south: t('Lower button'), east: t('Right button'), west: t('Left button'), north: t('Upper button'), up: t('Up'), down: t('Down'), left: t('Left'), right: t('Right') });
 /** A button in words. @param {number} index @param {Exclude<Glyphs, 'auto'>} family */
-export const buttonName = (index, family) => { const place = PLACES[index]; return NAMES[family][place] || WORDS[place] || `Button ${index + 1}`; };
+export const buttonName = (index, family) => { const place = PLACES[index]; return NAMES[family][place] || WORDS[place] || t`Button ${index + 1}`; };
 
 /** Prompts name buttons by what they usually do. This finds the place where that is now. @param {string} place @param {PadSettings} settings */
 export function placeNow(place, { buttons }) {

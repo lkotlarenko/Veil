@@ -10,6 +10,7 @@ import { api, onLoginNeeded } from '../kit/api.js';
 import { attempt } from '../kit/attempt.js';
 import { closeAll, currentScope, emptyState, showLoading } from '../kit/dialog.js';
 import { button, explain, fill, h, icon, loadStyle } from '../kit/dom.js';
+import { t } from '../kit/i18n.js';
 import { applyPrefs, reloadPrefs } from '../kit/prefs.js';
 import { onNews, startEvents } from '../kit/events.js';
 import { createLive } from '../kit/live.js';
@@ -65,7 +66,7 @@ let nextBar = null;
 
 function drawShell() {
   bar = createBar({ list: () => list, current: () => current });
-  document.body.prepend(h('a', { class: 'button primary skip', href: '#main', on: { click: (/** @type {Event} */ event) => { event.preventDefault(); main.focus(); } } }, 'Skip to the page'),
+  document.body.prepend(h('a', { class: 'button primary skip', href: '#main', on: { click: (/** @type {Event} */ event) => { event.preventDefault(); main.focus(); } } }, t('Skip to the page')),
     h('div', { class: 'shell' }, bar.element, main));
   bar.update(); // It measures its room, so it has to be on the page.
 }
@@ -107,7 +108,7 @@ async function show() {
   bar.mark();
   if (list.demo && list.all.some(item => item.id === id && !item.enabled)) { location.replace(list.demo.href); return; }
   const addon = list.addons.find(item => item.id === id && item.has_page);
-  document.title = addon ? `${addon.name} – Veil` : id === 'settings' ? 'Settings – Veil' : 'Veil';
+  document.title = addon ? t`${addon.name} – Veil` : id === 'settings' ? t('Settings – Veil') : 'Veil';
   main.toggleAttribute('data-wide', !!addon);
   main.toggleAttribute('data-home', !id);
   if (addon && isNew) void countUse(addon.id);
@@ -125,10 +126,10 @@ async function show() {
       // An address of one place takes the focus there.
       if (settings?.show(path)) { settling = false; return; }
     } else if (id) {
-      fill(main, emptyState({ page: true, icon: 'compass', title: 'There is nothing at this address', text: 'Perhaps the addon that belongs here was switched off. You can switch it on again in the settings.', action: { label: 'Go to the homepage', run: () => { location.hash = '#/'; } } }));
+      fill(main, emptyState({ page: true, icon: 'compass', title: t('There is nothing at this address'), text: t('Perhaps the addon that belongs here was switched off. You can switch it on again in the settings.'), action: { label: t('Go to the homepage'), run: () => { location.hash = '#/'; } } }));
     } else if (isNew) await showHome();
   } catch (error) {
-    if (mine === turn) fill(main, emptyState({ page: true, icon: 'triangle-exclamation-point', title: 'This page could not be opened', text: explain(error), action: { label: 'Try again', run: () => { pages.delete(id); fill(main); void show(); } } }));
+    if (mine === turn) fill(main, emptyState({ page: true, icon: 'triangle-exclamation-point', title: t('This page could not be opened'), text: explain(error), action: { label: t('Try again'), run: () => { pages.delete(id); fill(main); void show(); } } }));
   }
   if (mine !== turn) return;
   const first = settling;
@@ -312,8 +313,8 @@ async function start() {
     if (await takeAlong()) reloadPrefs();
     list = await api('/api/addons');
   } catch (error) {
-    fill(document.body, h('div', { class: 'empty' }, icon('triangle-exclamation-point'), h('h1', {}, 'Veil does not answer'), h('p', { class: 'soft' }, explain(error)),
-      button({ label: 'Try again', kind: 'primary', first: true, onClick: () => location.reload() })));
+    fill(document.body, h('div', { class: 'empty' }, icon('triangle-exclamation-point'), h('h1', {}, t('Veil does not answer')), h('p', { class: 'soft' }, explain(error)),
+      button({ label: t('Try again'), kind: 'primary', first: true, onClick: () => location.reload() })));
     return;
   }
   dress();

@@ -11,6 +11,7 @@ import { ask, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { onNews } from '../kit/events.js';
 import { choiceField, switchField, textField } from '../kit/form.js';
+import { t } from '../kit/i18n.js';
 import { OWN, prefs, setPrefs, tryTheme } from '../kit/prefs.js';
 import { PRESETS, corrected, derive, propertiesOf } from '../kit/theme.js';
 import { attempt, section } from './settings-parts.js';
@@ -21,8 +22,8 @@ import { useOwn } from './theme-now.js';
 
 const MAX_FILE = 16 * 1024;
 const PARTS = /** @type {const} */ ([
-  ['accent', 'Accent', 'Buttons, links and what is selected.'], ['surface', 'Background', 'Behind everything. It also decides whether the theme is light or dark.'],
-  ['raised', 'Cards', 'What lies on the background, such as cards and dialogs.'], ['text', 'Text', 'Everything you read.'],
+  ['accent', t('Accent'), t('Buttons, links and what is selected.')], ['surface', t('Background'), t('Behind everything. It also decides whether the theme is light or dark.')],
+  ['raised', t('Cards'), t('What lies on the background, such as cards and dialogs.')], ['text', t('Text'), t('Everything you read.')],
 ]);
 
 /** Paint a small piece of the page with a theme. @param {HTMLElement} element @param {Theme} theme */
@@ -33,7 +34,7 @@ function paint(element, theme) {
 /** @param {string} key @param {string} name @param {Theme[]} looks one, or two for light and dark */
 function tile(key, name, looks) {
   const samples = looks.map(look => {
-    const sample = h('span', { class: 'theme-sample' }, h('span', { class: 'theme-card' }, h('span', { class: 'theme-word' }, 'Aa'), h('span', { class: 'theme-dot' })));
+    const sample = h('span', { class: 'theme-sample' }, h('span', { class: 'theme-card' }, h('span', { class: 'theme-word' }, t('Aa')), h('span', { class: 'theme-dot' })));
     paint(sample, look);
     return sample;
   });
@@ -43,10 +44,10 @@ function tile(key, name, looks) {
 
 /** Things to look at while the colours change. Nobody can press them. */
 function sample() {
-  const element = h('div', { class: 'card stack fill', 'aria-hidden': 'true' }, h('h3', {}, 'This is how it looks'), h('p', {}, 'Normal text, ', h('strong', {}, 'strong text'), ' and a ', h('a', { href: '#' }, 'link'), '.'),
-    h('p', { class: 'soft' }, 'Quiet text for details.'), h('p', { class: 'problem' }, 'A problem looks like this.'),
-    h('div', { class: 'row' }, button({ label: 'Main button', kind: 'primary' }), button({ label: 'Button' }), button({ label: 'Delete', kind: 'danger' })),
-    h('div', { class: 'choice' }, h('button', { type: 'button', 'aria-pressed': 'true' }, 'Chosen'), h('button', { type: 'button' }, 'Other')));
+  const element = h('div', { class: 'card stack fill', 'aria-hidden': 'true' }, h('h3', {}, t('This is how it looks')), h('p', {}, t('Normal text, '), h('strong', {}, t('strong text')), t(' and a '), h('a', { href: '#' }, 'link'), '.'),
+    h('p', { class: 'soft' }, t('Quiet text for details.')), h('p', { class: 'problem' }, t('A problem looks like this.')),
+    h('div', { class: 'row' }, button({ label: t('Main button'), kind: 'primary' }), button({ label: t('Button') }), button({ label: t('Delete'), kind: 'danger' })),
+    h('div', { class: 'choice' }, h('button', { type: 'button', 'aria-pressed': 'true' }, t('Chosen')), h('button', { type: 'button' }, t('Other'))));
   element.inert = true;
   return element;
 }
@@ -58,7 +59,7 @@ function sample() {
 function editor(start, { save, cancel }) {
   /** @type {Theme} */
   const theme = { ...start };
-  const name = textField({ label: 'Name', value: theme.name, maxLength: 40, first: true });
+  const name = textField({ label: t('Name'), value: theme.name, maxLength: 40, first: true });
   const facts = h('ul', { class: 'list' });
   const verdict = h('p', { class: 'row', role: 'status' });
   const note = h('div', { class: 'stack stack-tight fill' });
@@ -72,8 +73,8 @@ function editor(start, { save, cancel }) {
     const state = changed.join();
     if (state === told && told !== '') return; // The button stays where it is, so nobody loses the focus.
     told = state;
-    fill(verdict, icon(changed.length ? 'info' : 'circle-check'), h('span', { class: 'grow' }, changed.length ? `Some of your colours would be hard to read: ${PARTS.filter(([key]) => changed.includes(key)).map(([, label]) => label.toLowerCase()).join(', ')}. Veil shows them a little lighter or darker.` : 'Everything is easy to read.'));
-    fill(note, changed.length > 0 && h('div', {}, button({ label: 'Use the readable colours', icon: 'wand-sparkles', onClick: () => {
+    fill(verdict, icon(changed.length ? 'info' : 'circle-check'), h('span', { class: 'grow' }, changed.length ? t`Some of your colours would be hard to read: ${PARTS.filter(([key]) => changed.includes(key)).map(([, label]) => label.toLowerCase()).join(', ')}. Veil shows them a little lighter or darker.` : t('Everything is easy to read.')));
+    fill(note, changed.length > 0 && h('div', {}, button({ label: t('Use the readable colours'), icon: 'wand-sparkles', onClick: () => {
       const better = derive(theme).used;
       for (const [key] of PARTS) { theme[key] = better[key]; fields[key].set(better[key]); }
       show();
@@ -81,16 +82,16 @@ function editor(start, { save, cancel }) {
     } })));
   };
   const fields = /** @type {Record<'accent' | 'surface' | 'raised' | 'text', ReturnType<typeof colourField>>} */ (Object.fromEntries(PARTS.map(([key, label, help]) => [key, colourField({ label, help, value: theme[key], changed: hex => { theme[key] = hex; show(); } })])));
-  const element = section('Your theme', 'palette', h('form', { class: 'stack fill', noValidate: true, on: { submit: async (/** @type {Event} */ event) => {
+  const element = section(t('Your theme'), 'palette', h('form', { class: 'stack fill', noValidate: true, on: { submit: async (/** @type {Event} */ event) => {
     event.preventDefault();
     fill(problem);
     try { await save({ ...theme, name: name.input.value.trim() }); } catch (error) { fill(problem, explain(error)); }
   } } }, name.element, sample(), verdict, note, PARTS.map(([key]) => fields[key].element),
-  sliderField({ label: 'Round corners', min: 0, max: 200, step: 5, value: theme.roundness, usual: 100, text: value => `${value} %`, changed: value => { theme.roundness = value; show(); } }).element,
-  choiceField({ label: 'Space between things', options: [['comfortable', 'Comfortable'], ['compact', 'Compact']], value: theme.density, onChange: value => { theme.density = value; show(); } }),
-  switchField({ label: 'Extra strong contrast', help: 'Darker or lighter text and clear borders, for tired eyes and bright rooms.', checked: theme.contrast === 'high', onChange: on => { theme.contrast = on ? 'high' : 'normal'; show(); } }).element,
-  h('details', {}, h('summary', {}, 'How readable is it?'), h('p', { class: 'soft small' }, 'Text needs at least 4.5 : 1, borders 3 : 1.'), facts),
-  problem, h('div', { class: 'row' }, button({ label: 'Save theme', type: 'submit', kind: 'primary' }), button({ label: 'Cancel', onClick: cancel }))));
+  sliderField({ label: t('Round corners'), min: 0, max: 200, step: 5, value: theme.roundness, usual: 100, text: value => `${value} %`, changed: value => { theme.roundness = value; show(); } }).element,
+  choiceField({ label: t('Space between things'), options: [['comfortable', t('Comfortable')], ['compact', t('Compact')]], value: theme.density, onChange: value => { theme.density = value; show(); } }),
+  switchField({ label: t('Extra strong contrast'), help: t('Darker or lighter text and clear borders, for tired eyes and bright rooms.'), checked: theme.contrast === 'high', onChange: on => { theme.contrast = on ? 'high' : 'normal'; show(); } }).element,
+  h('details', {}, h('summary', {}, t('How readable is it?')), h('p', { class: 'soft small' }, t('Text needs at least 4.5 : 1, borders 3 : 1.')), facts),
+  problem, h('div', { class: 'row' }, button({ label: t('Save theme'), type: 'submit', kind: 'primary' }), button({ label: t('Cancel'), onClick: cancel }))));
   onAction(element, ({ action }) => { if (action !== 'back') return false; cancel(); return true; });
   show();
   return element;
@@ -133,7 +134,7 @@ export function themeStudio() {
         close();
         take(reply);
         choose(OWN + reply.id);
-        toast('Your theme is saved. All your devices can use it.');
+        toast(t('Your theme is saved. All your devices can use it.'));
       },
     });
     fill(place, element);
@@ -141,7 +142,7 @@ export function themeStudio() {
     scrollTo(0, 0);
   };
 
-  const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-label': 'Theme file', on: { change: () => { void attempt(async () => {
+  const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-label': t('Theme file'), on: { change: () => { void attempt(async () => {
     const [chosen] = file.files || [];
     file.value = '';
     if (!chosen) return;
@@ -156,27 +157,27 @@ export function themeStudio() {
     if (editing) return;
     const mine = current();
     const base = shownTheme();
-    const tiles = h('div', { class: 'themes', role: 'group', 'aria-label': 'Themes', on: { click: (/** @type {MouseEvent} */ event) => {
+    const tiles = h('div', { class: 'themes', role: 'group', 'aria-label': t('Themes'), on: { click: (/** @type {MouseEvent} */ event) => {
       const chosen = /** @type {HTMLElement} */ (event.target).closest('button')?.dataset.theme;
       if (chosen) choose(chosen);
-    } } }, tile('system', 'Like this device', [PRESETS.light, PRESETS.dark]), Object.entries(PRESETS).map(([key, theme]) => tile(key, theme.name, [theme])));
-    const mineTiles = own.length > 0 && h('div', { class: 'themes', role: 'group', 'aria-label': 'Your themes', on: { click: (/** @type {MouseEvent} */ event) => {
+    } } }, tile('system', t('Like this device'), [PRESETS.light, PRESETS.dark]), Object.entries(PRESETS).map(([key, theme]) => tile(key, theme.name, [theme])));
+    const mineTiles = own.length > 0 && h('div', { class: 'themes', role: 'group', 'aria-label': t('Your themes'), on: { click: (/** @type {MouseEvent} */ event) => {
       const chosen = /** @type {HTMLElement} */ (event.target).closest('button')?.dataset.theme;
       if (chosen) choose(chosen);
     } } }, own.map(item => tile(OWN + item.id, item.theme.name, [item.theme])));
-    fill(place, section('Theme', 'palette', tiles, own.length > 0 && h('h3', {}, 'Your themes'), mineTiles,
+    fill(place, section(t('Theme'), 'palette', tiles, own.length > 0 && h('h3', {}, t('Your themes')), mineTiles,
       mine && h('div', { class: 'row' },
-        button({ label: `Change ${mine.theme.name}`, icon: 'pencil', onClick: () => edit(mine.theme, mine.id) }),
-        button({ label: 'Copy', icon: 'copy', onClick: () => edit({ ...mine.theme, name: `${mine.theme.name} 2`.slice(0, 40) }) }),
-        button({ label: 'Save as a file', icon: 'download', onClick: () => saveFile(mine.theme, about) }),
-        button({ label: 'Delete', icon: 'trash', kind: 'danger', onClick: () => { void attempt(async () => {
-          if (!await ask({ title: `Delete ${mine.theme.name}?`, text: 'Devices that use this theme go back to the usual colours.', confirm: 'Delete' })) return;
+        button({ label: t`Change ${mine.theme.name}`, icon: 'pencil', onClick: () => edit(mine.theme, mine.id) }),
+        button({ label: t('Copy'), icon: 'copy', onClick: () => edit({ ...mine.theme, name: `${mine.theme.name} 2`.slice(0, 40) }) }),
+        button({ label: t('Save as a file'), icon: 'download', onClick: () => saveFile(mine.theme, about) }),
+        button({ label: t('Delete'), icon: 'trash', kind: 'danger', onClick: () => { void attempt(async () => {
+          if (!await ask({ title: t`Delete ${mine.theme.name}?`, text: t('Devices that use this theme go back to the usual colours.'), confirm: t('Delete') })) return;
           take(await api('/api/themes/remove', { id: mine.id }));
           choose('system');
         }); } })),
-      h('div', { class: 'row' }, button({ label: 'Make your own theme', icon: 'plus', kind: 'primary', onClick: () => edit({ ...base, name: '' }) }),
-        button({ label: 'Open a theme file', icon: 'folder', onClick: () => file.click() }), file),
-      h('p', { class: 'soft small' }, 'The choice applies only to this device. The themes you make are there on all your devices.')));
+      h('div', { class: 'row' }, button({ label: t('Make your own theme'), icon: 'plus', kind: 'primary', onClick: () => edit({ ...base, name: '' }) }),
+        button({ label: t('Open a theme file'), icon: 'folder', onClick: () => file.click() }), file),
+      h('p', { class: 'soft small' }, t('The choice applies only to this device. The themes you make are there on all your devices.'))));
   };
   const load = () => attempt(async () => { take(await api('/api/themes')); draw(); });
   draw();

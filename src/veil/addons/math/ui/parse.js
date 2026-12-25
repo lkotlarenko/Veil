@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Reads what somebody typed, and makes a tree of it. Nothing is ever run as code: the tree only knows the few kinds below.
 
+import { t } from '../../kit/i18n.js';
 import { MathProblem, read } from './exact.js';
 
 /**
@@ -32,7 +33,7 @@ const RAISED = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵':
  * @param {string} text @param {'.' | ','} decimal
  */
 export function tokens(text, decimal) {
-  if (text.length > MAX_LENGTH) throw new MathProblem(`This is too long. Use up to ${MAX_LENGTH} characters.`);
+  if (text.length > MAX_LENGTH) throw new MathProblem(t`This is too long. Use up to ${MAX_LENGTH} characters.`);
   /** @type {Token[]} */
   const found = [];
   const group = decimal === '.' ? ',' : '.';
@@ -71,7 +72,7 @@ export function tokens(text, decimal) {
         if (known === '(') inside.push(before?.type === 'name' && Object.hasOwn(FUNCTIONS, before.text));
         if (known === ')') inside.pop();
         found.push({ type: 'sign', text: known, at, end: at + 1 });
-      } else throw new MathProblem(`Veil does not know the sign “${sign}” here.`);
+      } else throw new MathProblem(t`Veil does not know the sign “${sign}” here.`);
       at += 1;
     }
   }
@@ -97,13 +98,13 @@ export function translate(text, from, to) {
  */
 export function parse(text, decimal = '.') {
   const list = tokens(text, decimal);
-  if (!list.length) throw new MathProblem('Type a calculation.');
+  if (!list.length) throw new MathProblem(t('Type a calculation.'));
   let at = 0;
   let name = '';
   if (list[0].type === 'name' && list[1]?.text === '=') {
     name = list[0].text;
-    if (CONSTANTS.includes(name) || name === 'ans' || name === 'mod' || Object.hasOwn(FUNCTIONS, name)) throw new MathProblem(`“${name}” has a meaning already. Choose another name.`);
-    if (name.length > 20) throw new MathProblem('A name can have up to 20 letters.');
+    if (CONSTANTS.includes(name) || name === 'ans' || name === 'mod' || Object.hasOwn(FUNCTIONS, name)) throw new MathProblem(t`“${name}” has a meaning already. Choose another name.`);
+    if (name.length > 20) throw new MathProblem(t('A name can have up to 20 letters.'));
     at = 2;
   }
   const now = () => list[at];
@@ -112,12 +113,12 @@ export function parse(text, decimal = '.') {
   /** @param {string} sign */
   const take = sign => { if (!is(sign)) return false; at += 1; return true; };
   /** @param {number} depth */
-  const deeper = depth => { if (depth > MAX_DEPTH) throw new MathProblem('There are too many brackets in each other.'); return depth + 1; };
+  const deeper = depth => { if (depth > MAX_DEPTH) throw new MathProblem(t('There are too many brackets in each other.')); return depth + 1; };
   const surprise = () => {
     const token = now();
-    if (!token) return new MathProblem('Something is missing at the end.');
-    if (token.text === ')' && list[at - 1]?.text === '(') return new MathProblem('There is nothing between the brackets.');
-    return new MathProblem(token.text === ')' ? 'There is a closing bracket too many.' : token.text === '=' ? 'Only a name can stand in front of “=”. For equations, use the tool Equations.' : `Something is missing before “${text[token.at]}”.`);
+    if (!token) return new MathProblem(t('Something is missing at the end.'));
+    if (token.text === ')' && list[at - 1]?.text === '(') return new MathProblem(t('There is nothing between the brackets.'));
+    return new MathProblem(token.text === ')' ? t('There is a closing bracket too many.') : token.text === '=' ? t('Only a name can stand in front of “=”. For equations, use the tool Equations.') : t`Something is missing before “${text[token.at]}”.`);
   };
 
   /** @param {number} depth @returns {Tree} */
@@ -140,7 +141,7 @@ export function parse(text, decimal = '.') {
       else if (token.type === 'name' && token.text === 'mod') { at += 1; left = { kind: 'mod', left, right: signed(deeper(depth)) }; }
       // 2π and 3(4 + 5): the sign between them is often left out. Two numbers in a row are a mistake.
       else if (token.type === 'name' || is('(') || is('√')) left = { kind: '*', left, right: raised(deeper(depth)) };
-      else if (token.type === 'number') throw new MathProblem('There is no sign between two numbers.');
+      else if (token.type === 'number') throw new MathProblem(t('There is no sign between two numbers.'));
       else return left;
     }
   };
@@ -185,7 +186,7 @@ export function parse(text, decimal = '.') {
       if (!take(')') && now()) throw surprise();
     } else parts.push(raised(deeper(depth))); // sin 30
     const [least, most] = FUNCTIONS[token.text];
-    if (parts.length < least || parts.length > most) throw new MathProblem(least === most ? `“${token.text}” needs ${least === 1 ? 'one value' : `${least} values, with “;” between them`}.` : `“${token.text}” needs between ${least} and ${most} values, with “;” between them.`);
+    if (parts.length < least || parts.length > most) throw new MathProblem(least === most ? t`“${token.text}” needs ${least === 1 ? t('one value') : t`${least} values, with “;” between them`}.` : t`“${token.text}” needs between ${least} and ${most} values, with “;” between them.`);
     return { kind: 'call', name: token.text, parts };
   };
 

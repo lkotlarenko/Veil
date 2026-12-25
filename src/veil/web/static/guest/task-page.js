@@ -5,6 +5,7 @@
 import { jobCard, jobProblem } from '../components/job-card.js';
 import { toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
+import { t } from '../kit/i18n.js';
 
 /**
  * ``task`` is a function of ``tasks`` in the backend. ``options`` returns more fields for the form, and ``read``
@@ -21,7 +22,7 @@ export function taskPage(host, { kinds, action, task, most = 100, describe, opti
   /** @type {{ element: HTMLElement, read: () => unknown } | undefined} */
   let chosen;
   const update = () => {
-    const values = files.files().length ? chosen?.read() : 'Choose files first.';
+    const values = files.files().length ? chosen?.read() : t('Choose files first.');
     start.disabled = typeof values === 'string';
     fill(hint, typeof values === 'string' ? values : '');
   };
@@ -29,16 +30,16 @@ export function taskPage(host, { kinds, action, task, most = 100, describe, opti
   let now = [];
   const files = host.fileField({ kinds, most, changed: next => { if (now.length || next.length) { now = next; update(); } } });
   chosen = options?.(update);
-  const form = h('div', { class: 'stack fill' }, h('section', { class: 'card stack fill' }, h('h2', {}, 'Files'), files.element),
-    chosen && h('section', { class: 'card stack fill' }, h('h2', {}, 'What you want'), chosen.element), h('div', { class: 'stack fill' }, hint, h('div', {}, start)));
+  const form = h('div', { class: 'stack fill' }, h('section', { class: 'card stack fill' }, h('h2', {}, t('Files')), files.element),
+    chosen && h('section', { class: 'card stack fill' }, h('h2', {}, t('What you want')), chosen.element), h('div', { class: 'stack fill' }, hint, h('div', {}, start)));
   const back = () => { form.hidden = false; work.hidden = true; fill(work); host.focusElement(start.disabled ? /** @type {HTMLElement} */ (form.querySelector('button')) : start); };
 
   /** @param {import('../kit/events.js').Job} job */
   const follow = job => {
-    const { element } = jobCard(job, done => (done.state !== 'succeeded' ? jobProblem(done, { label: 'Back', run: back }) : [
-      h('h2', { class: 'row' }, icon('circle-check'), 'Finished'), describe && h('p', {}, describe(done.result.answer)),
-      h('div', { class: 'row' }, done.file && button({ label: 'Download', icon: 'download', kind: 'primary', onClick: () => { void host.attempt(() => host.downloadJob(done)); } }),
-        done.file && button({ label: 'Save in Veil', icon: 'inbox', onClick: () => { void host.attempt(() => host.keepJob(done)); } }), button({ label: 'Back', onClick: back }))]));
+    const { element } = jobCard(job, done => (done.state !== 'succeeded' ? jobProblem(done, { label: t('Back'), run: back }) : [
+      h('h2', { class: 'row' }, icon('circle-check'), t('Finished')), describe && h('p', {}, describe(done.result.answer)),
+      h('div', { class: 'row' }, done.file && button({ label: t('Download'), icon: 'download', kind: 'primary', onClick: () => { void host.attempt(() => host.downloadJob(done)); } }),
+        done.file && button({ label: t('Save in Veil'), icon: 'inbox', onClick: () => { void host.attempt(() => host.keepJob(done)); } }), button({ label: t('Back'), onClick: back }))]));
     fill(work, element);
     form.hidden = true;
     work.hidden = false;

@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Creates elements. Text always goes in as text, never as HTML.
 
+import { t } from './i18n.js';
 import { ICONS } from './icons.js';
 
 /** @typedef {Node | string | number | null | undefined | false} Child */
@@ -84,5 +85,5 @@ export function loadStyle(href) {
 
 /** What went wrong, in words for people. Faults of the program, such as a TypeError, have no such words. @param {unknown} problem */
 export function explain(problem) {
-  return problem instanceof Error && problem.name === 'Error' ? problem.message : 'Something went wrong. Please try again.';
+  return problem instanceof Error && problem.name === 'Error' ? problem.message : t('Something went wrong. Please try again.');
 }

@@ -4,6 +4,7 @@
 
 import { attempt } from '../kit/attempt.js';
 import { api } from '../kit/api.js';
+import { t } from '../kit/i18n.js';
 import { prefs, setPrefs } from '../kit/prefs.js';
 
 /**
@@ -16,7 +17,7 @@ import { prefs, setPrefs } from '../kit/prefs.js';
  */
 
 /** @type {[Layout, string][]} */
-export const LAYOUTS = [['grid', 'Cards'], ['compact', 'Small cards'], ['list', 'List'], ['minimal', 'Only icons']];
+export const LAYOUTS = [['grid', t('Cards')], ['compact', t('Small cards')], ['list', t('List')], ['minimal', t('Only icons')]];
 
 /** Shape and navigation hold for every page, also before anybody logs in. @param {HomeChoices} home */
 export function useShape({ density, corners, sidebar }) {

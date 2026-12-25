@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Works that a catalog or an extension found, as covers with their titles.
 
-import { some } from './parts.js';
+import { many, t } from '../../kit/i18n.js';
 
 const COVER = 1.5;
 
@@ -16,11 +16,11 @@ export function createResults(host, label, more) {
   const amount = h('p', { class: 'soft small', role: 'status' });
   const grid = host.createGrid({
     label, ratio: COVER, titled: true, prompts: 'folio-library',
-    tile: index => { const work = works[index]; return { name: work.title, thumb: work.cover, kind: 'book', note: work.kept ? '✓' : '', noteLabel: work.kept ? 'in your library' : '' }; },
+    tile: index => { const work = works[index]; return { name: work.title, thumb: work.cover, kind: 'book', note: work.kept ? '✓' : '', noteLabel: work.kept ? t('in your library') : '' }; },
     open: index => host.go(`work/${works[index].id}`),
   });
   grid.element.classList.add('fo-grid');
-  const next = button({ label: 'Show more', icon: 'chevron-down', onClick: async () => {
+  const next = button({ label: t('Show more'), icon: 'chevron-down', onClick: async () => {
     const from = works.length;
     next.disabled = true;
     await host.attempt(more);
@@ -36,7 +36,7 @@ export function createResults(host, label, more) {
       works = add ? [...works, ...found.filter(work => !known.has(work.id))] : found;
       grid.setCount(works.length, true, add);
       next.hidden = !rest;
-      amount.textContent = works.length ? `${some(works.length, 'work')}${rest ? ' so far' : ''}` : '';
+      amount.textContent = works.length ? `${many(works.length, '{n} work', '{n} works')}${rest ? t(' so far') : ''}` : '';
       element.hidden = !works.length && !rest;
     },
     count: () => works.length,

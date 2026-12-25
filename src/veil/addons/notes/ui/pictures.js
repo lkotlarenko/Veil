@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Pictures in Notes: sending them, looking at them in full size, copying them and handing them to other tools.
 
+import { t } from '../../kit/i18n.js';
 import { soundsIn } from './sounds.js';
 
 /** @typedef {{ id: string, name: string, file: string, size: number, width: number, height: number, full: string, small: string, download: string, moving?: boolean }} Picture */
@@ -29,10 +30,10 @@ export function createPictures(host) {
 
   /** Send pictures, one after the other. @param {File[]} files @param {{ share?: boolean, sent?: (picture: Picture) => void }} options */
   const send = async (files, { share = false, sent = () => {} }) => {
-    if (files.length > MOST) { host.toast(`Choose up to ${MOST} pictures at once.`, { problem: true }); return; }
+    if (files.length > MOST) { host.toast(t`Choose up to ${MOST} pictures at once.`, { problem: true }); return; }
     for (const file of files) {
       const done = await host.attempt(async () => {
-        const { picture } = await host.upload('picture', { name: file.name || 'Picture', ...(share ? { share: '1' } : {}) }, file, () => {}, new AbortController().signal);
+        const { picture } = await host.upload('picture', { name: file.name || t('Picture'), ...(share ? { share: '1' } : {}) }, file, () => {}, new AbortController().signal);
         learn([picture]);
         sent(picture);
       });
@@ -63,7 +64,7 @@ export function createPictures(host) {
       const sounds = soundsIn(event.dataTransfer);
       if (files.length) chosen(files);
       if (sounds.length) heard(sounds);
-      if (!files.length && !sounds.length) host.toast('Notes takes pictures and sounds. Use Drop for other files.');
+      if (!files.length && !sounds.length) host.toast(t('Notes takes pictures and sounds. Use Drop for other files.'));
     });
   };
 
@@ -71,7 +72,7 @@ export function createPictures(host) {
   const pass = picture => host.sendTo([{ id: `image-${picture.id}`, name: picture.file, kind: 'image', size: picture.size, thumb: picture.small }], [], { save: true });
 
   /** Copy a picture. Other programs take only still ones from a browser. @param {Picture} picture */
-  const copy = picture => (picture.moving ? host.copyPicture(picture.full, 'The first picture was copied. Download the file to keep it moving.') : host.copyPicture(picture.full));
+  const copy = picture => (picture.moving ? host.copyPicture(picture.full, t('The first picture was copied. Download the file to keep it moving.')) : host.copyPicture(picture.full));
 
   /** Only a picture that moves needs more than its address. @param {Picture} picture */
   const motion = picture => (picture.moving ? { name: picture.file, ref: `${host.addon.id}:image-${picture.id}` } : { name: picture.name });
@@ -82,18 +83,18 @@ export function createPictures(host) {
     return host.openViewer({
       count: () => list.length,
       item: index => ({ ...motion(list[index]), sources: [{ url: list[index].full, kind: 'image' }], download: list[index].download }),
-      actions: [{ label: 'Copy', icon: 'copy', run: index => copy(list[index]) }, { label: 'Use in another tool', icon: 'wrench', run: index => pass(list[index]) }],
+      actions: [{ label: t('Copy'), icon: 'copy', run: index => copy(list[index]) }, { label: t('Use in another tool'), icon: 'wrench', run: index => pass(list[index]) }],
     }, Math.max(0, list.findIndex(({ id }) => id === first)));
   };
 
   /** A small picture that opens in full size. @param {string} id @param {string} name how the note calls it @param {() => string[]} others the ids of all pictures around it */
   const preview = (id, name, others) => {
     const picture = known.get(id);
-    if (!picture) return h('span', { class: 'notes-missing' }, host.icon('image-off'), `${name || 'Picture'}: this picture is missing.`);
+    if (!picture) return h('span', { class: 'notes-missing' }, host.icon('image-off'), t`${name || t('Picture')}: this picture is missing.`);
     const image = h('img', { src: picture.small, alt: '', width: picture.width, height: picture.height, loading: 'lazy' });
-    const show = h('button', { type: 'button', class: 'notes-picture', 'aria-label': `Show ${name || 'the picture'} in full size`, on: { click: () => { void open(others(), id); } } }, image);
+    const show = h('button', { type: 'button', class: 'notes-picture', 'aria-label': t`Show ${name || t('the picture')} in full size`, on: { click: () => { void open(others(), id); } } }, image);
     if (!picture.moving) return show;
-    return h('span', { class: 'notes-moving' }, show, host.movingPreview({ still: picture.small, moving: picture.full, name: name || 'the picture', image }).button);
+    return h('span', { class: 'notes-moving' }, show, host.movingPreview({ still: picture.small, moving: picture.full, name: name || t('the picture'), image }).button);
   };
   return { learn, send, picker, take, pass, copy, preview };
 }

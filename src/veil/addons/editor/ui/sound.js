@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The workspace for sound: waveform, player and tools.
 
+import { t } from '../../kit/i18n.js';
 import { createBench } from './bench.js';
 import * as cuts from './cuts.js';
 import { createHistory, same } from './edits.js';
@@ -26,7 +27,7 @@ import { createWave } from './wave.js';
 
 const KEPT = 'veil.editor.sound';
 /** @type {[string, string, string][]} */
-const SECTIONS = [['cut', 'Trim', 'scissors'], ['clean', 'Clean up', 'wand-sparkles'], ['tone', 'Sound', 'volume-2'], ['speech', 'Speech', 'captions'], ['export', 'Export', 'download']];
+const SECTIONS = [['cut', t('Trim'), 'scissors'], ['clean', t('Clean up'), 'wand-sparkles'], ['tone', t('Sound'), 'volume-2'], ['speech', t('Speech'), 'captions'], ['export', t('Export'), 'download']];
 const STEP = 0.05;
 
 /**
@@ -53,7 +54,7 @@ export function createSound(host, { started, add, lost, named }) {
   const parts = () => history.now().parts;
   const look = () => history.now().look;
   const source = (/** @type {string} */ ref) => sources.get(ref);
-  const name = (/** @type {string} */ ref) => files.find(file => file.ref === ref)?.name || 'Sound';
+  const name = (/** @type {string} */ ref) => files.find(file => file.ref === ref)?.name || t('Sound');
   const part = () => parts()[spot.index];
   const seconds = () => source(part()?.ref)?.seconds || 0;
 
@@ -97,7 +98,7 @@ export function createSound(host, { started, add, lost, named }) {
     update();
   };
   const splitHere = () => {
-    if (!cuts.canSplit(parts(), spot, MAX_CUTS)) { toast('Go to a place inside of this part first.'); return; }
+    if (!cuts.canSplit(parts(), spot, MAX_CUTS)) { toast(t('Go to a place inside of this part first.')); return; }
     player.pause();
     const next = cuts.split(parts(), spot, MAX_CUTS);
     spot = { index: spot.index + 1, at: spot.at };
@@ -111,20 +112,20 @@ export function createSound(host, { started, add, lost, named }) {
     const index = Math.min(spot.index, next.length - 1);
     spot = { index, at: next[index].from };
     set({ parts: next });
-    toast('Part deleted. Undo brings it back.');
+    toast(t('Part deleted. Undo brings it back.'));
     if (parts().length < 2) bench.focus();
   };
   /** @param {number} level @param {boolean} everywhere */
   const silence = (level, everywhere) => {
-    if (parts().some(item => !waves.has(item.ref))) { toast('Veil is still reading this sound. Try again in a moment.'); return; }
+    if (parts().some(item => !waves.has(item.ref))) { toast(t('Veil is still reading this sound. Try again in a moment.')); return; }
     const next = withoutSilence(parts(), ref => waves.get(ref), level, everywhere);
-    if (next === parts()) { toast('No silence was found.'); return; }
-    if (next.length > MAX_CUTS) { toast(`This would be more than ${MAX_CUTS} parts. Choose a lower value for silence.`); return; }
+    if (next === parts()) { toast(t('No silence was found.')); return; }
+    if (next.length > MAX_CUTS) { toast(t`This would be more than ${MAX_CUTS} parts. Choose a lower value for silence.`); return; }
     player.pause();
     const less = cuts.totalOf(parts()) - cuts.totalOf(next);
     spot = { index: 0, at: next[0].from };
     set({ parts: next });
-    toast(`${cuts.timeText(less)} of silence cut out. Undo brings it back.`);
+    toast(t`${cuts.timeText(less)} of silence cut out. Undo brings it back.`);
   };
 
   // --- Reading the sounds ---
@@ -148,10 +149,10 @@ export function createSound(host, { started, add, lost, named }) {
       const { job } = await host.api('sounds/measure', { file: ref });
       if (!job) { await take(); return; }
       const stop = host.watchJob(job, news => {
-        if (part()?.ref === ref && news.state === 'running') host.fill(wave.status, h('p', { class: 'small' }, `Reading the sound … ${Math.round((news.done / Math.max(1, news.total)) * 100)} %`));
+        if (part()?.ref === ref && news.state === 'running') host.fill(wave.status, h('p', { class: 'small' }, t`Reading the sound … ${Math.round((news.done / Math.max(1, news.total)) * 100)} %`));
         if (!['succeeded', 'failed', 'cancelled'].includes(news.state)) return;
         stop();
-        if (news.state === 'succeeded') take().catch(error => failed(host.explain(error))); else failed(news.error || 'The picture of this sound could not be made. You can still edit it.');
+        if (news.state === 'succeeded') take().catch(error => failed(host.explain(error))); else failed(news.error || t('The picture of this sound could not be made. You can still edit it.'));
       });
       reading.set(ref, stop);
     } catch (error) { failed(host.explain(error)); }
@@ -166,16 +167,16 @@ export function createSound(host, { started, add, lost, named }) {
 
   const player = createSoundPlayer(host, {
     moved: next => { const other = next.index !== spot.index; spot = next; if (other) { update(); reveal(); } else { wave.move(spot.at); showTime(); } },
-    played: on => { play.firstChild?.replaceWith(host.icon(on ? 'pause' : 'play', 'icon-filled')); play.setAttribute('aria-label', on ? 'Pause' : 'Play'); play.title = on ? 'Pause' : 'Play'; },
-    unknown: () => toast('This browser cannot play this kind of sound. “Listen with all changes” works, and so does the result.'),
+    played: on => { play.firstChild?.replaceWith(host.icon(on ? 'pause' : 'play', 'icon-filled')); play.setAttribute('aria-label', on ? t('Pause') : t('Play')); play.title = on ? t('Pause') : t('Play'); },
+    unknown: () => toast(t('This browser cannot play this kind of sound. “Listen with all changes” works, and so does the result.')),
   });
   const wave = createWave(host, { seek, trim, stepOf });
   const toggle = () => { trying.stop(); if (player.playing()) player.pause(); else player.play(); };
-  const play = button({ label: 'Play', icon: 'play', iconOnly: true, onClick: toggle });
-  const again = button({ label: 'Repeat this part', icon: 'repeat', iconOnly: true, pressed: false, onClick: () => { loop = !loop; again.setAttribute('aria-pressed', String(loop)); player.setLoop(loop); } });
+  const play = button({ label: t('Play'), icon: 'play', iconOnly: true, onClick: toggle });
+  const again = button({ label: t('Repeat this part'), icon: 'repeat', iconOnly: true, pressed: false, onClick: () => { loop = !loop; again.setAttribute('aria-pressed', String(loop)); player.setLoop(loop); } });
   const time = h('p', { class: 'soft small grow ed-time' });
-  const showTime = () => { const speed = before() ? 1 : look().speed; time.textContent = `${cuts.timeText(cuts.timeOf(parts(), spot) / speed)} of ${cuts.timeText(cuts.totalOf(parts()) / speed)}`; };
-  const row = h('div', { class: 'ed-parts', role: 'group', 'aria-label': 'Parts' });
+  const showTime = () => { const speed = before() ? 1 : look().speed; time.textContent = t`${cuts.timeText(cuts.timeOf(parts(), spot) / speed)} of ${cuts.timeText(cuts.totalOf(parts()) / speed)}`; };
+  const row = h('div', { class: 'ed-parts', role: 'group', 'aria-label': t('Parts') });
   /** @type {HTMLButtonElement[]} */
   let tiles = [];
   const drawRow = () => {
@@ -192,7 +193,7 @@ export function createSound(host, { started, add, lost, named }) {
       const tile = tiles[index];
       const length = cuts.timeText(cuts.lengthOf(item));
       tile.setAttribute('aria-pressed', String(index === spot.index));
-      tile.setAttribute('aria-label', `Part ${index + 1}: ${name(item.ref)}, ${length}`);
+      tile.setAttribute('aria-label', t`Part ${index + 1}: ${name(item.ref)}, ${length}`);
       /** @type {HTMLElement} */ (tile.firstChild).textContent = `${index + 1}. ${name(item.ref)}`;
       /** @type {HTMLElement} */ (tile.lastChild).textContent = length;
     });
@@ -209,7 +210,7 @@ export function createSound(host, { started, add, lost, named }) {
   const change = (values, step) => set({ look: { ...look(), ...values } }, step);
   const output = soundExport(host, { now: () => history.now(), started: job => { trying.stop(); started(job); }, changed: () => update() });
   const cut = cutSection(host, {
-    split: splitHere, remove: removePart, trim, add, here: () => spot.at, addLabel: 'Add sounds',
+    split: splitHere, remove: removePart, trim, add, here: () => spot.at, addLabel: t('Add sounds'),
     move: way => { player.pause(); const next = cuts.move(parts(), spot.index, way); if (next === parts()) return; spot = { index: spot.index + way, at: spot.at }; set({ parts: next }); reveal(); },
   });
   const clean = cleanSection(host, { change, silence });
@@ -222,7 +223,7 @@ export function createSound(host, { started, add, lost, named }) {
     sections: SECTIONS, first: 'cut', parts: { cut, clean, tone, speech, export: output }, steps: history, below: [trying.element],
     compared: () => update(), opened: section => { trying.element.classList.toggle('ed-quiet', section === 'cut' || section === 'speech'); update(); },
   });
-  const view = h('div', { class: 'ed-view' }, h('div', { class: 'ed-frame-area' }, wave.element, h('div', { class: 'ed-play', role: 'group', 'aria-label': 'Playing' }, play, again, time, wave.wider, wave.closer)), row, player.element);
+  const view = h('div', { class: 'ed-view' }, h('div', { class: 'ed-frame-area' }, wave.element, h('div', { class: 'ed-play', role: 'group', 'aria-label': t('Playing') }, play, again, time, wave.wider, wave.closer)), row, player.element);
   const element = h('div', { class: 'ed-work ed-sound', hidden: true }, view, bench.panel);
 
   // --- Showing ---
@@ -239,7 +240,7 @@ export function createSound(host, { started, add, lost, named }) {
     if (!open) return;
     const { ref } = part();
     const names = new Set(list.map(item => item.ref));
-    named(names.size > 1 ? `${names.size} sounds` : name(ref));
+    named(names.size > 1 ? t`${names.size} sounds` : name(ref));
     cut.update({ parts: list, spot, part: part(), seconds: seconds(), look: look() });
     for (const item of [clean, tone, output]) item.update(history.now());
     speech.update();
@@ -254,7 +255,7 @@ export function createSound(host, { started, add, lost, named }) {
 
   // --- Keys and gamepad ---
 
-  host.showPrompts(element, [[['south'], 'Select'], [['east'], 'Back'], [['l1', 'r1'], 'Next cut or tool'], [['l2', 'r2'], 'Go back or forward'], [['west'], 'Before'], [['north'], 'Undo']]);
+  host.showPrompts(element, [[['south'], t('Select')], [['east'], t('Back')], [['l1', 'r1'], t('Next cut or tool')], [['l2', 'r2'], t('Go back or forward')], [['west'], t('Before')], [['north'], t('Undo')]]);
   element.addEventListener('keydown', event => {
     if (event.key !== ' ' || event.target instanceof HTMLButtonElement || host.isTextField(event.target) || event.target instanceof HTMLInputElement || (event.target instanceof Element && event.target.closest('summary'))) return;
     event.preventDefault();
@@ -283,7 +284,7 @@ export function createSound(host, { started, add, lost, named }) {
       try {
         if (!sources.has(ref)) sources.set(ref, await host.api('sounds/look', { file: ref }));
         if (placed.has(ref)) continue;
-        if (list.length >= MAX_CUTS) { toast(`A sound can have up to ${MAX_CUTS} parts.`); break; }
+        if (list.length >= MAX_CUTS) { toast(t`A sound can have up to ${MAX_CUTS} parts.`); break; }
         placed.add(ref);
         list = cuts.append(list, ref, source(ref)?.seconds || 0);
       } catch (error) { toast(`${name(ref)}: ${host.explain(error)}`, { problem: true }); lost(ref); }

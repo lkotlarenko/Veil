@@ -2,6 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Builds what a card shows from the tree that Veil sends. No text of a card is ever read as HTML here.
 
+import { t } from '../../kit/i18n.js';
+
 /**
  * @typedef {string | [string, Record<string, any>, Node[]]} Node see content.py
  * @typedef {import('../../../web/static/shell/host.js').Host} Host
@@ -55,7 +57,7 @@ export function createContent(host, player) {
       if (name === 'sound') {
         const url = host.url(`media/${values.media}`);
         sounds.push(url);
-        return button({ label: 'Play sound', icon: 'volume-2', iconOnly: true, onClick: () => player.play([url]) });
+        return button({ label: t('Play sound'), icon: 'volume-2', iconOnly: true, onClick: () => player.play([url]) });
       }
       if (name === 'missing') return lost(values.name);
       if (values.look === 'typed') return typed || '';
@@ -74,7 +76,7 @@ export function createContent(host, player) {
     return { element: h('div', { class: 'cd-content', dir: 'auto' }, tree.map(make)), sounds };
   };
   /** @param {string} name */
-  const lost = name => h('span', { class: 'cd-lost small' }, icon('image'), name ? `Missing: ${name}` : 'A picture from the internet was left out');
+  const lost = name => h('span', { class: 'cd-lost small' }, icon('image'), name ? t`Missing: ${name}` : t('A picture from the internet was left out'));
 
   return { draw };
 }

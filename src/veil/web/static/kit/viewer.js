@@ -8,6 +8,7 @@ import { onAction } from '../input/actions.js';
 import { focusables, focusElement } from '../input/focus.js';
 import { showModal, toast } from './dialog.js';
 import { button, explain, fill, h, icon } from './dom.js';
+import { LOCALE, t } from './i18n.js';
 import { prefs, setPrefs } from './prefs.js';
 import { createZoom } from './zoom.js';
 
@@ -45,44 +46,44 @@ export async function openViewer(list, start) {
   let slideTimer = 0;
   let sliding = false;
 
-  const area = h('div', { class: 'stage-media', tabIndex: 0, role: 'group', 'aria-label': 'Picture or video', data: { first: '' } });
+  const area = h('div', { class: 'stage-media', tabIndex: 0, role: 'group', 'aria-label': t('Picture or video'), data: { first: '' } });
   const title = h('p', { class: 'grow cut' });
   const position = h('span', { class: 'soft small' });
   /** @param {string} label @param {string} name @param {() => void} onClick @param {boolean} [pressed] */
   const tool = (label, name, onClick, pressed) => button({ label, icon: name, iconOnly: true, onClick, pressed });
-  const saveButton = tool('Save', 'star', () => { void save(); }, false);
-  const downloadLink = h('a', { class: 'button icon-only', 'aria-label': 'Download', title: 'Download', download: '' }, icon('download'));
-  const postLink = h('a', { class: 'button icon-only', 'aria-label': 'Open the original page', title: 'Open the original page', target: '_blank', rel: 'noopener noreferrer' }, icon('external-link'));
-  const slideButton = tool('Slideshow', 'circle-play', () => slide(!sliding), false);
-  const blurButton = tool('Blur', 'eye-off', () => blur(), prefs.blur);
-  const fullButton = tool('Full screen', 'maximize', () => { void toggleFullScreen(); });
-  const detailsButton = tool('Details', 'info', () => togglePanel('details'), false);
-  const subtitleButton = tool('Subtitles', 'captions-off', () => togglePanel('subtitles'), false);
+  const saveButton = tool(t('Save'), 'star', () => { void save(); }, false);
+  const downloadLink = h('a', { class: 'button icon-only', 'aria-label': t('Download'), title: t('Download'), download: '' }, icon('download'));
+  const postLink = h('a', { class: 'button icon-only', 'aria-label': t('Open the original page'), title: t('Open the original page'), target: '_blank', rel: 'noopener noreferrer' }, icon('external-link'));
+  const slideButton = tool(t('Slideshow'), 'circle-play', () => slide(!sliding), false);
+  const blurButton = tool(t('Blur'), 'eye-off', () => blur(), prefs.blur);
+  const fullButton = tool(t('Full screen'), 'maximize', () => { void toggleFullScreen(); });
+  const detailsButton = tool(t('Details'), 'info', () => togglePanel('details'), false);
+  const subtitleButton = tool(t('Subtitles'), 'captions-off', () => togglePanel('subtitles'), false);
   subtitleButton.setAttribute('aria-expanded', 'false');
 
-  const playButton = tool('Play or pause', 'pause', () => togglePlay());
-  const muteButton = tool('Sound', 'volume-2', () => mute(), false);
-  const loopButton = tool('Repeat', 'repeat', () => { setPrefs({ loop: !prefs.loop }); applyVideo(); }, prefs.loop);
+  const playButton = tool(t('Play or pause'), 'pause', () => togglePlay());
+  const muteButton = tool(t('Sound'), 'volume-2', () => mute(), false);
+  const loopButton = tool(t('Repeat'), 'repeat', () => { setPrefs({ loop: !prefs.loop }); applyVideo(); }, prefs.loop);
   const time = h('span', {});
-  const seek = h('input', { type: 'range', class: 'range', min: 0, max: 1000, value: 0, 'aria-label': 'Position', on: { input: () => { if (media instanceof HTMLVideoElement && media.duration) media.currentTime = (Number(seek.value) / 1000) * media.duration; } } });
-  const volume = h('input', { type: 'range', class: 'range volume', min: 0, max: 100, step: 5, value: prefs.volume * 100, 'aria-label': 'Volume', on: { input: () => { setPrefs({ volume: Number(volume.value) / 100, muted: false }); applyVideo(); } } });
+  const seek = h('input', { type: 'range', class: 'range', min: 0, max: 1000, value: 0, 'aria-label': t('Position'), on: { input: () => { if (media instanceof HTMLVideoElement && media.duration) media.currentTime = (Number(seek.value) / 1000) * media.duration; } } });
+  const volume = h('input', { type: 'range', class: 'range volume', min: 0, max: 100, step: 5, value: prefs.volume * 100, 'aria-label': t('Volume'), on: { input: () => { setPrefs({ volume: Number(volume.value) / 100, muted: false }); applyVideo(); } } });
   const videoRow = h('div', { class: 'stage-video', hidden: true }, playButton, subtitleButton, time, seek, loopButton, muteButton, volume);
   const playerRow = h('div', { class: 'stage-player' });
   /** A picture that moves. @type {ReturnType<typeof createAnimatedPlayer> | null} */
   let player = null;
 
   // A phone has less room, and there two taps or two fingers zoom.
-  const zoomButtons = [tool('Zoom out', 'zoom-out', () => zoom(1 / 1.4)), tool('Zoom in', 'zoom-in', () => zoom(1.4))];
+  const zoomButtons = [tool(t('Zoom out'), 'zoom-out', () => zoom(1 / 1.4)), tool(t('Zoom in'), 'zoom-in', () => zoom(1.4))];
   for (const item of [...zoomButtons, fullButton]) item.classList.add('wide-only');
 
   const stage = h('div', { class: 'stage' }, area,
-    h('button', { type: 'button', class: 'button icon-only stage-step previous', tabIndex: -1, 'aria-label': 'Previous', on: { click: () => go(-1) } }, icon('chevron-left')),
-    h('button', { type: 'button', class: 'button icon-only stage-step next', tabIndex: -1, 'aria-label': 'Next', on: { click: () => go(1) } }, icon('chevron-right')),
-    h('div', { class: 'stage-bar top' }, title, position, blurButton, button({ label: 'Close', icon: 'x', iconOnly: true, onClick: () => dialog.close() })),
+    h('button', { type: 'button', class: 'button icon-only stage-step previous', tabIndex: -1, 'aria-label': t('Previous'), on: { click: () => go(-1) } }, icon('chevron-left')),
+    h('button', { type: 'button', class: 'button icon-only stage-step next', tabIndex: -1, 'aria-label': t('Next'), on: { click: () => go(1) } }, icon('chevron-right')),
+    h('div', { class: 'stage-bar top' }, title, position, blurButton, button({ label: t('Close'), icon: 'x', iconOnly: true, onClick: () => dialog.close() })),
     h('div', { class: 'stage-bar' }, videoRow, playerRow, h('div', { class: 'stage-buttons' },
-      tool('Previous', 'chevron-left', () => go(-1)), list.save && saveButton, (list.actions || []).map(action => tool(action.label, action.icon, () => action.run(index))), list.details && detailsButton, slideButton,
-      zoomButtons, downloadLink, postLink, document.fullscreenEnabled && fullButton, tool('Next', 'chevron-right', () => go(1)))));
-  const dialog = h('dialog', { class: 'viewer', 'aria-label': 'Viewer', data: { prompts: 'viewer' } }, stage);
+      tool(t('Previous'), 'chevron-left', () => go(-1)), list.save && saveButton, (list.actions || []).map(action => tool(action.label, action.icon, () => action.run(index))), list.details && detailsButton, slideButton,
+      zoomButtons, downloadLink, postLink, document.fullscreenEnabled && fullButton, tool(t('Next'), 'chevron-right', () => go(1)))));
+  const dialog = h('dialog', { class: 'viewer', 'aria-label': t('Viewer'), data: { prompts: 'viewer' } }, stage);
 
   // --- Showing ---
 
@@ -122,7 +123,7 @@ export async function openViewer(list, start) {
     const item = list.item(index);
     reset();
     title.textContent = item.name;
-    position.textContent = `${(index + 1).toLocaleString()} of ${list.count().toLocaleString()}`;
+    position.textContent = t`${(index + 1).toLocaleString(LOCALE)} of ${list.count().toLocaleString(LOCALE)}`;
     showSaved(!!item.saved);
     downloadLink.hidden = !item.download;
     if (item.download) downloadLink.href = item.download;
@@ -138,8 +139,8 @@ export async function openViewer(list, start) {
   /** @param {boolean} saved */
   const showSaved = saved => {
     saveButton.setAttribute('aria-pressed', String(saved));
-    saveButton.setAttribute('aria-label', saved ? 'Remove from saved' : 'Save');
-    saveButton.title = saved ? 'Remove from saved' : 'Save';
+    saveButton.setAttribute('aria-label', saved ? t('Remove from saved') : t('Save'));
+    saveButton.title = saved ? t('Remove from saved') : t('Save');
     fill(saveButton, icon('star', saved ? 'icon-filled' : ''));
   };
 
@@ -152,8 +153,8 @@ export async function openViewer(list, start) {
       media = null;
       const wasVideo = item.sources.at(-1)?.kind === 'video';
       fill(area, h('div', { class: 'empty' }, icon(wasVideo ? 'film' : 'image'),
-        h('p', {}, wasVideo ? 'This browser cannot play this video. It probably does not know the format.' : 'This file cannot be shown here. Your browser may not know its format, or it no longer exists.'),
-        item.download && h('p', { class: 'small' }, wasVideo ? 'Download it and open it with a video player such as the one of your system.' : 'You can still download it.')));
+        h('p', {}, wasVideo ? t('This browser cannot play this video. It probably does not know the format.') : t('This file cannot be shown here. Your browser may not know its format, or it no longer exists.')),
+        item.download && h('p', { class: 'small' }, wasVideo ? t('Download it and open it with a video player such as the one of your system.') : t('You can still download it.'))));
       if (sliding) slideTimer = setTimeout(() => go(1), prefs.slideSeconds * 1000);
       return;
     }
@@ -220,7 +221,7 @@ export async function openViewer(list, start) {
     const next = index + step;
     if (next >= 0 && next < list.count()) show(next);
     else if (sliding && list.count()) show(0);
-    else { wake(); toast(step > 0 ? 'This is the last one.' : 'This is the first one.'); }
+    else { wake(); toast(step > 0 ? t('This is the last one.') : t('This is the first one.')); }
   };
 
   // --- Video ---
@@ -263,7 +264,7 @@ export async function openViewer(list, start) {
     try { await list.save(mine); } catch (error) { toast(explain(error), { problem: true }); return; }
     const { saved } = list.item(mine);
     if (mine === index) showSaved(!!saved);
-    toast(saved ? 'Saved.' : 'Removed from saved.');
+    toast(saved ? t('Saved.') : t('Removed from saved.'));
   };
   /** @param {boolean} on */
   const slide = on => {
@@ -271,7 +272,7 @@ export async function openViewer(list, start) {
     slideButton.setAttribute('aria-pressed', String(on));
     clearTimeout(slideTimer);
     applyVideo();
-    if (on) { toast(`Slideshow: every ${prefs.slideSeconds} seconds.`); if (!(media instanceof HTMLVideoElement)) slideTimer = setTimeout(() => go(1), prefs.slideSeconds * 1000); }
+    if (on) { toast(t`Slideshow: every ${prefs.slideSeconds} seconds.`); if (!(media instanceof HTMLVideoElement)) slideTimer = setTimeout(() => go(1), prefs.slideSeconds * 1000); }
   };
   const blur = () => { setPrefs({ blur: !prefs.blur }); blurButton.setAttribute('aria-pressed', String(prefs.blur)); };
   const toggleFullScreen = async () => {
@@ -286,9 +287,9 @@ export async function openViewer(list, start) {
     const active = document.activeElement;
     const place = panel.contains(active) ? focusables(panel).findIndex(item => item === active) : -1;
     const details = shownPanel === 'details';
-    panel.setAttribute('aria-label', details ? 'Details' : 'Subtitles');
+    panel.setAttribute('aria-label', details ? t('Details') : t('Subtitles'));
     panel.classList.toggle('see-video', !details);
-    fill(panel, h('div', { class: 'dialog-head' }, h('h2', {}, details ? 'Details' : 'Subtitles'), button({ label: details ? 'Close details' : 'Close subtitles', icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => togglePanel() })),
+    fill(panel, h('div', { class: 'dialog-head' }, h('h2', {}, details ? t('Details') : t('Subtitles')), button({ label: details ? t('Close details') : t('Close subtitles'), icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => togglePanel() })),
       h('div', { class: 'dialog-body' }, details ? [h('p', { class: 'grow' }, list.item(index).name), ...list.details?.(index, () => dialog.close(), redraw) || [], slideChoice()] : subtitles.controls()));
     if (place >= 0) { const items = focusables(panel); (details ? items[0] : items[Math.min(place, items.length - 1)])?.focus(); }
   };
@@ -296,7 +297,7 @@ export async function openViewer(list, start) {
   const redraw = () => { title.textContent = list.item(index).name; drawPanel(); };
   const slideChoice = () => {
     const range = h('input', { type: 'range', class: 'range', min: 2, max: 30, value: prefs.slideSeconds, on: { input: () => { setPrefs({ slideSeconds: Number(range.value) }); label.textContent = text(); } } });
-    const text = () => `Slideshow: ${prefs.slideSeconds} seconds for each picture`;
+    const text = () => t`Slideshow: ${prefs.slideSeconds} seconds for each picture`;
     const label = h('span', { class: 'label' }, text());
     return h('label', { class: 'field' }, label, range);
   };

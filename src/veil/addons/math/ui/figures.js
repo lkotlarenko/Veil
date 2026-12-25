@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Lists of numbers, number bases, money and dates.
 
+import { LOCALE, t } from '../../kit/i18n.js';
 import { add, compare, divide, fraction, isZero, MathProblem, multiply, ONE, power, read, root, subtract, toNumber, whole, ZERO } from './exact.js';
 
 /** @typedef {import('./exact.js').Num} Num */
@@ -14,10 +15,10 @@ export const MAX_VALUES = 10_000;
 export function readList(text, decimal) {
   // Where the point is the decimal sign, a comma parts numbers as well.
   const parts = text.split(decimal === '.' ? /[\s;,]+/ : /[\s;]+/).filter(Boolean);
-  if (parts.length > MAX_VALUES) throw new MathProblem(`These are too many numbers. Use up to ${MAX_VALUES.toLocaleString()}.`);
+  if (parts.length > MAX_VALUES) throw new MathProblem(t`These are too many numbers. Use up to ${MAX_VALUES.toLocaleString(LOCALE)}.`);
   return parts.map(part => {
     const plain = part.replace(/^[−–]/, '-').replace(decimal, '.');
-    if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d{1,3})?$/i.test(plain) || plain.length > 50) throw new MathProblem(`“${part.slice(0, 30)}” is not a number.`);
+    if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d{1,3})?$/i.test(plain) || plain.length > 50) throw new MathProblem(t`“${part.slice(0, 30)}” is not a number.`);
     const value = read(plain.replace(/^[+-]/, ''));
     return plain.startsWith('-') ? subtract(ZERO, value) : value;
   });
@@ -25,7 +26,7 @@ export function readList(text, decimal) {
 
 /** @param {Num[]} values */
 export function statistics(values) {
-  if (!values.length) throw new MathProblem('Type or paste at least one number.');
+  if (!values.length) throw new MathProblem(t('Type or paste at least one number.'));
   const sorted = [...values].sort(compare);
   const count = whole(values.length);
   const sum = values.reduce(add, ZERO);
@@ -58,7 +59,7 @@ export function statistics(values) {
 // --- Number bases ---
 
 /** @type {[number, string, string][]} */
-export const BASES = [[2, 'Binary', '0b'], [8, 'Octal', '0o'], [10, 'Decimal', ''], [16, 'Hexadecimal', '0x']];
+export const BASES = [[2, t('Binary'), '0b'], [8, t('Octal'), '0o'], [10, t('Decimal'), ''], [16, t('Hexadecimal'), '0x']];
 const MAX_DIGITS = 256;
 
 /** @param {string} text @param {number} base @returns {bigint} */
@@ -68,12 +69,12 @@ export function readBase(text, base) {
   const start = BASES.find(([own]) => own === base)?.[2] || '';
   const unsigned = plain.replace(/^[+-]/, '');
   const digits = start && unsigned.startsWith(start) ? unsigned.slice(start.length) : unsigned;
-  if (!digits) throw new MathProblem('Type a number.');
-  if (digits.length > MAX_DIGITS) throw new MathProblem(`This number is too long. Use up to ${MAX_DIGITS} digits.`);
+  if (!digits) throw new MathProblem(t('Type a number.'));
+  if (digits.length > MAX_DIGITS) throw new MathProblem(t`This number is too long. Use up to ${MAX_DIGITS} digits.`);
   let value = 0n;
   for (const digit of digits) {
     const worth = '0123456789abcdef'.indexOf(digit);
-    if (worth < 0 || worth >= base) throw new MathProblem(`“${digit}” is no digit of a ${BASES.find(([own]) => own === base)?.[1].toLowerCase()} number.`);
+    if (worth < 0 || worth >= base) throw new MathProblem(t`“${digit}” is no digit of a ${BASES.find(([own]) => own === base)?.[1].toLowerCase()} number.`);
     value = value * BigInt(base) + BigInt(worth);
   }
   return minus ? -value : value;
@@ -91,9 +92,9 @@ const BIT_WORK = { and: (a, b) => a & b, or: (a, b) => a | b, xor: (a, b) => a ^
 
 /** @param {string} name @param {bigint} a @param {bigint} b @param {number} bits @returns {{ value: bigint, signed: bigint }} */
 export function bitwise(name, a, b, bits) {
-  for (const value of name === 'not' ? [a] : [a, b]) if (BigInt.asUintN(bits, value) !== value && BigInt.asIntN(bits, value) !== value) throw new MathProblem(`This number does not fit into ${bits} bits.`);
+  for (const value of name === 'not' ? [a] : [a, b]) if (BigInt.asUintN(bits, value) !== value && BigInt.asIntN(bits, value) !== value) throw new MathProblem(t`This number does not fit into ${bits} bits.`);
   const [left, right] = [BigInt.asUintN(bits, a), BigInt.asUintN(bits, b)];
-  if ((name === 'left' || name === 'right') && right > BigInt(bits)) throw new MathProblem(`Shift by up to ${bits} places.`);
+  if ((name === 'left' || name === 'right') && right > BigInt(bits)) throw new MathProblem(t`Shift by up to ${bits} places.`);
   const value = BigInt.asUintN(bits, BIT_WORK[name](left, right, BigInt(bits)));
   return { value, signed: BigInt.asIntN(bits, value) };
 }
@@ -105,14 +106,14 @@ const MAX_MONTHS = 1200;
 /** @param {Num} months */
 function monthsOf(months) {
   const count = toNumber(months);
-  if (!Number.isInteger(count) || count < 1 || count > MAX_MONTHS) throw new MathProblem('Use between 1 month and 100 years, in whole months.');
+  if (!Number.isInteger(count) || count < 1 || count > MAX_MONTHS) throw new MathProblem(t('Use between 1 month and 100 years, in whole months.'));
   return count;
 }
 
 /** Interest of a month: a twelfth of the year, or what makes up the year when it is added each time. @param {Num} yearly in percent @param {boolean} effective */
 function monthly(yearly, effective) {
   const rate = toNumber(yearly) / 100;
-  if (rate <= -1 || rate > 100) throw new MathProblem('Use an interest between 0 and 10 000 percent.');
+  if (rate <= -1 || rate > 100) throw new MathProblem(t('Use an interest between 0 and 10 000 percent.'));
   return effective ? (1 + rate) ** (1 / 12) - 1 : rate / 12;
 }
 
@@ -131,7 +132,7 @@ export function interest({ start, deposit, yearly, months, effective }) {
     paid += toNumber(deposit);
     if (month % 12 === 0 || month === count) years.push({ month, value, paid, earned: value - paid });
   }
-  if (!Number.isFinite(value)) throw new MathProblem('This number is too large.');
+  if (!Number.isFinite(value)) throw new MathProblem(t('This number is too large.'));
   return { value, paid, earned: value - paid, years, rate };
 }
 
@@ -143,7 +144,7 @@ export function loan({ amount, yearly, months, equal, effective }) {
   const count = monthsOf(months);
   const rate = monthly(yearly, effective);
   const debt = toNumber(amount);
-  if (debt <= 0) throw new MathProblem('Use an amount above 0.');
+  if (debt <= 0) throw new MathProblem(t('Use an amount above 0.'));
   const fixed = rate === 0 ? debt / count : debt * rate / (1 - (1 + rate) ** -count);
   let left = debt;
   let total = 0;
@@ -168,7 +169,7 @@ export function readDay(text) {
   const [year, month, day] = parts ? parts.slice(1).map(Number) : [0, 0, 0];
   const time = Date.UTC(year, month - 1, day);
   const found = new Date(time);
-  if (!parts || year < 100 || found.getUTCMonth() !== month - 1 || found.getUTCDate() !== day) throw new MathProblem('Write the date like 2026-12-31: year, month, day.');
+  if (!parts || year < 100 || found.getUTCMonth() !== month - 1 || found.getUTCDate() !== day) throw new MathProblem(t('Write the date like 2026-12-31: year, month, day.'));
   return time;
 }
 
@@ -185,7 +186,7 @@ export function addMonths(time, count) {
 
 /** @param {number} time */
 function inRange(time) {
-  if (!(time >= Date.UTC(100, 0, 1) && time <= Date.UTC(9999, 11, 31))) throw new MathProblem('Use dates between the years 100 and 9999.');
+  if (!(time >= Date.UTC(100, 0, 1) && time <= Date.UTC(9999, 11, 31))) throw new MathProblem(t('Use dates between the years 100 and 9999.'));
   return time;
 }
 
@@ -209,8 +210,8 @@ export function between(from, to) {
 /** Seconds of a time such as 1:30:15, 1:30 or 45 (minutes). @param {string} text @param {'.' | ','} decimal */
 export function readTime(text, decimal) {
   const parts = text.trim().replace(decimal, '.').split(':');
-  if (parts.length > 3 || !parts.every(part => /^\d{1,9}(\.\d{1,6})?$/.test(part)) || parts.slice(0, -1).some(part => part.includes('.'))) throw new MathProblem('Write the time like 1:30:00 (hours, minutes, seconds), 1:30 (hours, minutes) or 90 (minutes).');
-  if (parts.slice(1).some(part => Number(part) >= 60)) throw new MathProblem('Minutes and seconds go up to 59.');
+  if (parts.length > 3 || !parts.every(part => /^\d{1,9}(\.\d{1,6})?$/.test(part)) || parts.slice(0, -1).some(part => part.includes('.'))) throw new MathProblem(t('Write the time like 1:30:00 (hours, minutes, seconds), 1:30 (hours, minutes) or 90 (minutes).'));
+  if (parts.slice(1).some(part => Number(part) >= 60)) throw new MathProblem(t('Minutes and seconds go up to 59.'));
   const values = parts.map(read);
   const worth = parts.length === 1 ? [60] : [3600, 60, 1];
   return values.reduce((/** @type {Num} */ sum, value, index) => add(sum, multiply(value, whole(worth[index]))), ZERO);

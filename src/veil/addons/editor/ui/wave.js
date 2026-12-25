@@ -3,6 +3,7 @@
 // The picture of a sound: how loud it is over time, what of it is used, where a part begins and ends,
 // and where the player is. It can be made longer to see more, and then it scrolls.
 
+import { t } from '../../kit/i18n.js';
 import { clamp, timeText } from './cuts.js';
 import { levelOf } from './sound-look.js';
 
@@ -32,14 +33,14 @@ export function createWave(host, { seek, trim, stepOf }) {
   const canvas = h('canvas', { class: 'private', width: 1, height: 1, 'aria-hidden': 'true' });
   /** @param {string} label @param {string} className */
   const slider = (label, className) => h('div', { class: className, role: 'slider', tabIndex: 0, 'aria-label': label, 'aria-valuemin': 0 });
-  const handles = { from: slider('Beginning of this part', 'ed-handle from'), to: slider('End of this part', 'ed-handle to') };
-  const head = slider('Position in the sound', 'ed-head-mark');
+  const handles = { from: slider(t('Beginning of this part'), 'ed-handle from'), to: slider(t('End of this part'), 'ed-handle to') };
+  const head = slider(t('Position in the sound'), 'ed-head-mark');
   const track = h('div', { class: 'ed-track' }, handles.from, handles.to, head);
   const scroller = h('div', { class: 'ed-wave-scroll', tabIndex: -1 }, h('div', { class: 'ed-wave-long' }, track));
   const status = h('div', { class: 'ed-status', role: 'status' });
-  const element = h('div', { class: 'ed-wave', role: 'group', 'aria-label': 'Sound' }, canvas, scroller, status);
-  const closer = button({ label: 'Show less, but larger', icon: 'zoom-in', iconOnly: true, onClick: () => zoomTo(zoom * CLOSER) });
-  const wider = button({ label: 'Show more', icon: 'zoom-out', iconOnly: true, onClick: () => zoomTo(zoom / CLOSER) });
+  const element = h('div', { class: 'ed-wave', role: 'group', 'aria-label': t('Sound') }, canvas, scroller, status);
+  const closer = button({ label: t('Show less, but larger'), icon: 'zoom-in', iconOnly: true, onClick: () => zoomTo(zoom * CLOSER) });
+  const wider = button({ label: t('Show more'), icon: 'zoom-out', iconOnly: true, onClick: () => zoomTo(zoom / CLOSER) });
 
   // --- Drawing ---
 
@@ -90,7 +91,7 @@ export function createWave(host, { seek, trim, stepOf }) {
     item.style.left = `${(clamp(at, 0, now.seconds) / now.seconds) * 100}%`;
     item.setAttribute('aria-valuemax', now.seconds.toFixed(1));
     item.setAttribute('aria-valuenow', at.toFixed(1));
-    item.setAttribute('aria-valuetext', `${timeText(at)} of ${timeText(now.seconds)}`);
+    item.setAttribute('aria-valuetext', t`${timeText(at)} of ${timeText(now.seconds)}`);
   };
   /** Scroll as little as needed to see a time. @param {number} at @param {boolean} [middle] */
   const reveal = (at, middle = false) => {
@@ -178,7 +179,7 @@ export function createWave(host, { seek, trim, stepOf }) {
       return true;
     });
   }
-  host.showPrompts(track, [[['south'], 'Next handle'], [['east'], 'Back'], [['l1', 'r1'], 'Next cut'], [['l2', 'r2'], 'Go back or forward'], [['west'], 'Before'], [['north'], 'Undo']]);
+  host.showPrompts(track, [[['south'], t('Next handle')], [['east'], t('Back')], [['l1', 'r1'], t('Next cut')], [['l2', 'r2'], t('Go back or forward')], [['west'], t('Before')], [['north'], t('Undo')]]);
 
   return {
     element, closer, wider, status,

@@ -2,12 +2,13 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // All works, what somebody is reading, and ways to find something.
 
+import { LOCALE, many, t } from '../../kit/i18n.js';
 import { restoreBackup, saveBackup } from './files.js';
-import { STATUSES, chapterName, chooseShelves, chooseStatus, coverPicture, manageShelves, progressText, some, statusName } from './parts.js';
+import { STATUSES, chapterName, chooseShelves, chooseStatus, coverPicture, manageShelves, progressText, statusName } from './parts.js';
 
 const KEY = 'veil.folio.library';
 /** @type {[string, string][]} */
-const SORTS = [['title', 'Title'], ['read', 'Last read'], ['updated', 'New chapters first'], ['added', 'Added last']];
+const SORTS = [['title', t('Title')], ['read', t('Last read')], ['updated', t('New chapters first')], ['added', t('Added last')]];
 const COVER = 1.5;
 
 /** @typedef {import('./parts.js').Work} Work @typedef {import('./parts.js').Shelf} Shelf @typedef {import('./parts.js').Chapter} Chapter */
@@ -31,20 +32,20 @@ export function createLibrary(host) {
     changed: (from, to) => grid.refreshRange(from, to), failed: error => host.toast(host.explain(error), { problem: true }),
   });
   const grid = host.createGrid({
-    label: 'Works', ratio: COVER, titled: true, prompts: 'folio-library',
-    tile: index => { const work = list.item(index); return work ? { name: work.title, thumb: work.cover, kind: 'book', note: work.unread ? work.unread.toLocaleString() : '', noteLabel: work.unread ? some(work.unread, 'unread chapter') : 'all read' } : { name: '…', kind: 'book' }; },
+    label: t('Works'), ratio: COVER, titled: true, prompts: 'folio-library',
+    tile: index => { const work = list.item(index); return work ? { name: work.title, thumb: work.cover, kind: 'book', note: work.unread ? work.unread.toLocaleString(LOCALE) : '', noteLabel: work.unread ? many(work.unread, '{n} unread chapter', '{n} unread chapters') : t('all read') } : { name: '…', kind: 'book' }; },
     open: index => { const work = list.item(index); if (work) host.go(`work/${work.id}`); },
     extra: index => { const work = list.item(index); if (work) void menu(work, index); },
     need: (last, from) => list.need(from, last),
   });
   grid.element.classList.add('fo-grid');
-  host.showPrompts(grid.element, [[['south'], 'Open'], [['west'], 'More'], [['east'], 'Back'], [['l2', 'r2'], 'Scroll'], [['north'], 'Search']]);
+  host.showPrompts(grid.element, [[['south'], t('Open')], [['west'], t('More')], [['east'], t('Back')], [['l2', 'r2'], t('Scroll')], [['north'], t('Search')]]);
 
   /** @param {Work} work @param {number} index */
   const menu = async (work, index) => {
     const chosen = await host.choose(work.title, [
-      { value: 'open', label: 'Open', icon: 'book-open' }, { value: 'status', label: 'Status', note: statusName(work.status), icon: 'flag' }, { value: 'shelves', label: 'Shelves', icon: 'library' },
-      work.unread ? { value: 'read', label: 'Mark everything as read', icon: 'check' } : { value: 'unread', label: 'Mark everything as unread', icon: 'undo-2' },
+      { value: 'open', label: t('Open'), icon: 'book-open' }, { value: 'status', label: t('Status'), note: statusName(work.status), icon: 'flag' }, { value: 'shelves', label: t('Shelves'), icon: 'library' },
+      work.unread ? { value: 'read', label: t('Mark everything as read'), icon: 'check' } : { value: 'unread', label: t('Mark everything as unread'), icon: 'undo-2' },
     ]);
     if (chosen === 'open') { host.go(`work/${work.id}`); return; }
     if (chosen === 'status') await chooseStatus(host, work);
@@ -56,18 +57,18 @@ export function createLibrary(host) {
   // --- Finding ---
 
   let pause = 0;
-  const field = h('input', { class: 'input', type: 'search', placeholder: 'Search titles, people and tags', 'aria-label': 'Search your library', autocomplete: 'off', data: { search: '' }, on: { input: () => {
+  const field = h('input', { class: 'input', type: 'search', placeholder: t('Search titles, people and tags'), 'aria-label': t('Search your library'), autocomplete: 'off', data: { search: '' }, on: { input: () => {
     clearTimeout(pause);
     pause = window.setTimeout(() => { choice.search = field.value; void load(); }, 250);
   } } });
-  const filterButton = button({ label: 'Everything', icon: 'funnel', onClick: async () => {
+  const filterButton = button({ label: t('Everything'), icon: 'funnel', onClick: async () => {
     if (!await host.attempt(async () => { state = await host.api('overview'); }) || !state) return;
     const { shelves, statuses } = state;
-    const chosen = await host.choose('Show', [
-      { value: '', label: 'Everything', icon: 'library', note: some(state.total, 'work') },
-      ...STATUSES.map(([key, label, sign]) => ({ value: `s-${key}`, label, icon: sign, note: some(statuses[key] || 0, 'work') })),
-      ...shelves.map(shelf => ({ value: `${shelf.id}`, label: shelf.name, icon: 'folder', note: some(shelf.works, 'work') })),
-      { value: 'manage', label: shelves.length ? 'Change shelves…' : 'Make a shelf…', icon: 'pencil' },
+    const chosen = await host.choose(t('Show'), [
+      { value: '', label: t('Everything'), icon: 'library', note: many(state.total, '{n} work', '{n} works') },
+      ...STATUSES.map(([key, label, sign]) => ({ value: `s-${key}`, label, icon: sign, note: many(statuses[key] || 0, '{n} work', '{n} works') })),
+      ...shelves.map(shelf => ({ value: `${shelf.id}`, label: shelf.name, icon: 'folder', note: many(shelf.works, '{n} work', '{n} works') })),
+      { value: 'manage', label: shelves.length ? t('Change shelves…') : t('Make a shelf…'), icon: 'pencil' },
     ], choice.shelf ? `${choice.shelf}` : choice.status ? `s-${choice.status}` : '');
     if (chosen === undefined) return;
     if (chosen === 'manage') await manageShelves(host);
@@ -75,15 +76,15 @@ export function createLibrary(host) {
     await load();
     filterButton.focus();
   } });
-  const sortButton = button({ label: 'Sort', icon: 'arrow-up-down', onClick: async () => {
-    const chosen = await host.choose('Sort by', SORTS.map(([value, label]) => ({ value, label })), choice.sort);
+  const sortButton = button({ label: t('Sort'), icon: 'arrow-up-down', onClick: async () => {
+    const chosen = await host.choose(t('Sort by'), SORTS.map(([value, label]) => ({ value, label })), choice.sort);
     if (chosen === undefined) return;
     choice.sort = chosen;
     remember();
     await load();
     sortButton.focus();
   } });
-  const unreadButton = button({ label: 'Unread', icon: 'eye', pressed: choice.unread, onClick: () => { choice.unread = !choice.unread; unreadButton.setAttribute('aria-pressed', String(choice.unread)); remember(); void load(); } });
+  const unreadButton = button({ label: t('Unread'), icon: 'eye', pressed: choice.unread, onClick: () => { choice.unread = !choice.unread; unreadButton.setAttribute('aria-pressed', String(choice.unread)); remember(); void load(); } });
   const remember = () => { try { host.memory.setItem(KEY, JSON.stringify({ sort: choice.sort, unread: choice.unread })); } catch { /* A private window may refuse. */ } };
 
   // --- Files ---
@@ -99,32 +100,32 @@ export function createLibrary(host) {
       scanning = false;
       stop();
       fill(status);
-      if (now.state === 'failed') host.toast(now.error || 'The folders could not be read.', { problem: true });
+      if (now.state === 'failed') host.toast(now.error || t('The folders could not be read.'), { problem: true });
       void load(true);
     });
   };
   /** @param {any} job */
-  const note = job => fill(status, `Looking for comics and books… ${job.current || ''}`);
+  const note = job => fill(status, t`Looking for comics and books… ${job.current || ''}`);
   const scan = async () => { await host.attempt(async () => follow((await host.api('scan', {})).job)); };
   /** @param {import('../../../web/static/components/send-to.js').InputFile[]} files */
   const take = async files => {
     await host.attempt(async () => {
       const { job } = await host.api('take', { files: files.map(file => file.ref) });
-      host.toast(files.length === 1 ? 'The file is being added.' : `${files.length} files are being added.`);
+      host.toast(files.length === 1 ? t('The file is being added.') : t`${files.length} files are being added.`);
       const stop = host.watchJob(job, now => {
         if (now.state === 'succeeded') {
           stop();
           const result = /** @type {any} */ (now.result);
-          host.toast(result.failed ? `${some(result.failed, 'file')} could not be added: ${result.failures[0]?.error || ''}` : 'Added to your library.', { problem: result.failed > 0 });
+          host.toast(result.failed ? t`${many(result.failed, '{n} file', '{n} files')} could not be added: ${result.failures[0]?.error || ''}` : t('Added to your library.'), { problem: result.failed > 0 });
           void load(true);
-        } else if (['failed', 'cancelled', 'interrupted'].includes(now.state)) { stop(); if (now.state === 'failed') host.toast(now.error || 'The files could not be added.', { problem: true }); }
+        } else if (['failed', 'cancelled', 'interrupted'].includes(now.state)) { stop(); if (now.state === 'failed') host.toast(now.error || t('The files could not be added.'), { problem: true }); }
       });
     });
   };
   const addFiles = async () => {
-    const go = button({ label: 'Add to Folio', icon: 'plus', kind: 'primary', disabled: true, onClick: () => { const files = chosen.files(); dialog.close(); void take(files); } });
+    const go = button({ label: t('Add to Folio'), icon: 'plus', kind: 'primary', disabled: true, onClick: () => { const files = chosen.files(); dialog.close(); void take(files); } });
     const chosen = host.fileField({ kinds: ['book'], changed: files => { go.disabled = !files.length; } });
-    const dialog = host.openDialog({ title: 'Add comics and books', content: [h('p', { class: 'soft' }, 'Choose CBZ or PDF files. Folio keeps its own copy of them.'), chosen.element, h('div', { class: 'dialog-actions' }, go)] });
+    const dialog = host.openDialog({ title: t('Add comics and books'), content: [h('p', { class: 'soft' }, t('Choose CBZ or PDF files. Folio keeps its own copy of them.')), chosen.element, h('div', { class: 'dialog-actions' }, go)] });
     dialog.body.classList.add('fill');
     void chosen.load();
     await dialog.closed;
@@ -134,23 +135,23 @@ export function createLibrary(host) {
   const check = () => host.attempt(async () => {
     const { job } = await host.api('check', {});
     checkButton.disabled = true;
-    fill(status, 'Checking for new chapters…');
+    fill(status, t('Checking for new chapters…'));
     const stop = host.watchJob(job, now => {
-      if (now.state === 'running') { fill(status, `Checking for new chapters… ${now.done} of ${now.total}`); return; }
+      if (now.state === 'running') { fill(status, t`Checking for new chapters… ${now.done} of ${now.total}`); return; }
       if (!['succeeded', 'failed', 'cancelled', 'interrupted'].includes(now.state)) return;
       stop();
       checkButton.disabled = false;
       const result = /** @type {{ found: { id: number, title: string, fresh: number }[], failed: number, failures: { name: string, error: string }[] }} */ (/** @type {unknown} */ (now.result));
       if (now.state !== 'succeeded') { fill(status); if (now.state === 'failed') host.toast(now.error, { problem: true }); return; }
-      fill(status, result.found.length ? 'New: ' : 'There are no new chapters.', result.found.slice(0, 8).flatMap(({ id, title, fresh }, index) => [index > 0 && ', ', h('a', { href: `#/${host.addon.id}/work/${id}` }, `${title} (${fresh})`)]), result.found.length > 8 && ` and ${some(result.found.length - 8, 'more work')}`,
-        result.failed > 0 && h('span', { class: 'problem' }, ` ${some(result.failed, 'work')} could not be checked. ${result.failures[0]?.name}: ${result.failures[0]?.error}`));
+      fill(status, result.found.length ? t('New: ') : t('There are no new chapters.'), result.found.slice(0, 8).flatMap(({ id, title, fresh }, index) => [index > 0 && ', ', h('a', { href: `#/${host.addon.id}/work/${id}` }, `${title} (${fresh})`)]), result.found.length > 8 && t` and ${many(result.found.length - 8, '{n} more work', '{n} more works')}`,
+        result.failed > 0 && h('span', { class: 'problem' }, t` ${many(result.failed, '{n} work', '{n} works')} could not be checked. ${result.failures[0]?.name}: ${result.failures[0]?.error}`));
       void load(true);
     });
   });
   const more = async () => {
-    const chosen = await host.choose('Library', [
-      { value: 'save', label: 'Save a backup', note: 'What you read, shelves, notes and bookmarks', icon: 'download' },
-      { value: 'restore', label: 'Restore a backup', note: 'From Folio or the app Aidoku', icon: 'rotate-ccw-clock' },
+    const chosen = await host.choose(t('Library'), [
+      { value: 'save', label: t('Save a backup'), note: t('What you read, shelves, notes and bookmarks'), icon: 'download' },
+      { value: 'restore', label: t('Restore a backup'), note: t('From Folio or the app Aidoku'), icon: 'rotate-ccw-clock' },
     ]);
     if (chosen === 'save') await saveBackup(host);
     else if (chosen === 'restore') { await restoreBackup(host); await load(true); }
@@ -160,11 +161,11 @@ export function createLibrary(host) {
 
   const status = h('p', { class: 'soft small', role: 'status' });
   const amount = h('p', { class: 'soft small', role: 'status' });
-  const going = h('section', { class: 'stack stack-tight fill', 'aria-label': 'Continue reading', hidden: true });
+  const going = h('section', { class: 'stack stack-tight fill', 'aria-label': t('Continue reading'), hidden: true });
   const tools = h('div', { class: 'fo-tools' }, h('div', { class: 'search' }, icon('search'), field), h('div', { class: 'row fo-narrow' }, filterButton, sortButton, unreadButton));
-  const scanButton = button({ label: 'Look for new files', icon: 'folder-open', onClick: () => { void scan(); } });
-  const checkButton = button({ label: 'Check for new chapters', icon: 'refresh-cw', onClick: () => { void check(); } });
-  const actions = h('div', { class: 'row fo-narrow' }, button({ label: 'Add files', icon: 'plus', onClick: () => { void addFiles(); } }), scanButton, checkButton, button({ label: 'Backup', icon: 'file-archive', onClick: () => { void more(); } }));
+  const scanButton = button({ label: t('Look for new files'), icon: 'folder-open', onClick: () => { void scan(); } });
+  const checkButton = button({ label: t('Check for new chapters'), icon: 'refresh-cw', onClick: () => { void check(); } });
+  const actions = h('div', { class: 'row fo-narrow' }, button({ label: t('Add files'), icon: 'plus', onClick: () => { void addFiles(); } }), scanButton, checkButton, button({ label: t('Backup'), icon: 'file-archive', onClick: () => { void more(); } }));
   const message = h('div', { hidden: true });
   const element = h('div', { class: 'stack fill' }, going, tools, actions, status, message, amount, grid.element);
 
@@ -180,16 +181,16 @@ export function createLibrary(host) {
     actions.hidden = empty && !state.total && !state.chosen;
     if (!empty) return;
     const had = message.contains(document.activeElement);
-    if (state.total || filtered) fill(message, h('p', { class: 'soft' }, 'Nothing matches. Try another word, or show everything.'));
+    if (state.total || filtered) fill(message, h('p', { class: 'soft' }, t('Nothing matches. Try another word, or show everything.')));
     else if (scanning) host.showLoading(message);
     else if (!host.isOwner) {
-      const nothing = host.emptyState({ icon: 'book-open', title: 'Read your comics and books', text: 'Add CBZ and PDF files from this device. Veil keeps a copy that only you see.', action: { label: 'Add files', icon: 'plus', run: () => { void addFiles(); } } });
-      nothing.append(h('div', { class: 'row' }, button({ label: 'Look on the internet', icon: 'compass', onClick: () => host.go('discover') }), button({ label: 'Restore a backup', icon: 'rotate-ccw-clock', onClick: () => { void restoreBackup(host).then(() => load(true)); } })));
+      const nothing = host.emptyState({ icon: 'book-open', title: t('Read your comics and books'), text: t('Add CBZ and PDF files from this device. Veil keeps a copy that only you see.'), action: { label: t('Add files'), icon: 'plus', run: () => { void addFiles(); } } });
+      nothing.append(h('div', { class: 'row' }, button({ label: t('Look on the internet'), icon: 'compass', onClick: () => host.go('discover') }), button({ label: t('Restore a backup'), icon: 'rotate-ccw-clock', onClick: () => { void restoreBackup(host).then(() => load(true)); } })));
       fill(message, nothing);
-    } else if (state.chosen) fill(message, host.emptyState({ icon: 'book-open', title: 'No comics or books yet', text: state.available ? 'There are no CBZ or PDF files and no folders with pictures in the folders you chose.' : 'The folders you chose cannot be opened now. Maybe a drive is not connected.', action: { label: 'Choose another folder', icon: 'folder-open', run: () => { void chooseFolders(); } } }));
+    } else if (state.chosen) fill(message, host.emptyState({ icon: 'book-open', title: t('No comics or books yet'), text: state.available ? t('There are no CBZ or PDF files and no folders with pictures in the folders you chose.') : t('The folders you chose cannot be opened now. Maybe a drive is not connected.'), action: { label: t('Choose another folder'), icon: 'folder-open', run: () => { void chooseFolders(); } } }));
     else {
-      const nothing = host.emptyState({ icon: 'book-open', title: 'Read your comics and books', text: 'Choose the folder in which they are. Veil only reads it and never changes anything. CBZ and PDF files and folders with pictures work.', action: { label: 'Choose a folder', icon: 'folder-open', run: () => { void chooseFolders(); } } });
-      nothing.append(h('div', { class: 'row' }, button({ label: 'Add single files', icon: 'plus', onClick: () => { void addFiles(); } }), button({ label: 'Look on the internet', icon: 'compass', onClick: () => host.go('discover') }), button({ label: 'Restore a backup', icon: 'rotate-ccw-clock', onClick: () => { void restoreBackup(host).then(() => load(true)); } })));
+      const nothing = host.emptyState({ icon: 'book-open', title: t('Read your comics and books'), text: t('Choose the folder in which they are. Veil only reads it and never changes anything. CBZ and PDF files and folders with pictures work.'), action: { label: t('Choose a folder'), icon: 'folder-open', run: () => { void chooseFolders(); } } });
+      nothing.append(h('div', { class: 'row' }, button({ label: t('Add single files'), icon: 'plus', onClick: () => { void addFiles(); } }), button({ label: t('Look on the internet'), icon: 'compass', onClick: () => host.go('discover') }), button({ label: t('Restore a backup'), icon: 'rotate-ccw-clock', onClick: () => { void restoreBackup(host).then(() => load(true)); } })));
       fill(message, nothing);
     }
     if (had) /** @type {HTMLElement | null} */ (message.querySelector('button'))?.focus();
@@ -198,7 +199,7 @@ export function createLibrary(host) {
     const items = state?.unfinished || [];
     going.hidden = !items.length || !!choice.search;
     const active = document.activeElement instanceof HTMLElement && going.contains(document.activeElement) ? document.activeElement.dataset.work : '';
-    fill(going, h('h2', {}, 'Continue reading'), h('ul', { class: 'fo-going' }, items.map((item, index) => {
+    fill(going, h('h2', {}, t('Continue reading')), h('ul', { class: 'fo-going' }, items.map((item, index) => {
       const { chapter } = item;
       const open = h('button', { type: 'button', class: 'fo-go', data: { work: String(item.id), ...(index ? {} : { first: '' }) }, on: { click: () => host.go(`read/${chapter.id}`) } }, coverPicture(host, item.cover),
         h('span', { class: 'fo-text' }, h('strong', { class: 'cut' }, item.title), h('span', { class: 'cut small' }, chapterName(chapter)), h('span', { class: 'soft small' }, progressText(chapter)),
@@ -218,9 +219,9 @@ export function createLibrary(host) {
     if (overview.scan) follow(overview.scan);
     const shelf = overview.shelves.find((/** @type {Shelf} */ item) => item.id === choice.shelf);
     if (choice.shelf && !shelf) { choice.shelf = 0; void load(stay); return; }
-    fill(filterButton, icon('funnel'), shelf?.name || (choice.status ? statusName(choice.status) : 'Everything'));
-    fill(sortButton, icon('arrow-up-down'), SORTS.find(([key]) => key === choice.sort)?.[1] || 'Sort');
-    fill(amount, works.total > 0 && some(works.total, 'work'));
+    fill(filterButton, icon('funnel'), shelf?.name || (choice.status ? statusName(choice.status) : t('Everything')));
+    fill(sortButton, icon('arrow-up-down'), SORTS.find(([key]) => key === choice.sort)?.[1] || t('Sort'));
+    fill(amount, works.total > 0 && many(works.total, '{n} work', '{n} works'));
     drawGoing();
     drawMessage();
     grid.setCount(works.total, true, stay);

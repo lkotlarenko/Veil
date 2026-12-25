@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Everything that changes a text by itself, with the choices it needs. A recipe is a list of these.
 
+import { t } from '../../kit/i18n.js';
 import { CONVERSIONS, MAX_TEXT, TOO_LONG, TextProblem } from './convert.js';
 import { MAX_PATTERN, replaceAll } from './find.js';
 import { clean, OPTIONAL } from './hidden.js';
@@ -22,34 +23,34 @@ export const MAX_OPTION = 1000;
 /** @param {string} group @param {Record<string, (text: string) => string>} all @param {[string, string][]} names @returns {[string, Op][]} */
 const plain = (group, all, names) => names.map(([id, name]) => [id, { name, group, run: all[id] }]);
 /** @type {Field} */
-const EMPTY = { name: 'empty', label: 'Empty lines too', value: false };
+const EMPTY = { name: 'empty', label: t('Empty lines too'), value: false };
 
 /** @type {Record<string, Op>} */
 export const OPS = Object.fromEntries(/** @type {[string, Op][]} */ ([
-  ['hidden', { name: 'Remove hidden characters', group: 'Clean up', run: text => clean(text, OPTIONAL).text }],
-  ...plain('Clean up', ACTIONS, [['trim', 'Trim every line'], ['spaces', 'Single spaces'], ['empty', 'Remove empty lines'], ['twice', 'Remove repeated lines'], ['tags', 'Remove HTML'], ['straight', 'Straight quotes'], ['curly', 'Curly quotes']]),
-  ['replace', { name: 'Find and replace', group: 'Clean up', run: (text, options) => replaceAll(text, { words: false, ...options }).text, fields: [
-    { name: 'find', label: 'Find', value: '' }, { name: 'replace', label: 'Replace with', value: '' },
-    { name: 'exact', label: 'Same capital letters', value: false }, { name: 'pattern', label: 'Pattern', value: false, help: 'A regular expression, for people who know them.' }] }],
-  ['surround', { name: 'Add a beginning or an end', group: 'Lines', run: surround, fields: [
-    { name: 'before', label: 'Before every line', value: '' }, { name: 'after', label: 'After every line', value: '' }, EMPTY] }],
-  ['number', { name: 'Number the lines', group: 'Lines', run: numbered, fields: [
-    { name: 'start', label: 'Begin with', value: 1, min: 0, max: 1_000_000 }, { name: 'after', label: 'After the number', value: '. ' }, EMPTY] }],
-  ['unnumber', { name: 'Remove numbers and list signs', group: 'Lines', run: unnumbered }],
-  ['wrap', { name: 'Break long lines', group: 'Lines', run: (text, { columns }) => wrapped(text, columns), fields: [{ name: 'columns', label: 'Characters in a line', value: 80, min: 10, max: 1000 }] }],
-  ['unwrap', { name: 'Join broken lines', group: 'Lines', run: unwrapped }],
-  ['filter', { name: 'Keep or remove lines', group: 'Lines', run: filtered, fields: [
-    { name: 'find', label: 'Lines with', value: '' }, { name: 'how', label: 'What to do with them', value: 'keep', options: [['keep', 'Keep only these'], ['remove', 'Remove these']] },
-    { name: 'exact', label: 'Same capital letters', value: false }, { name: 'pattern', label: 'Pattern', value: false, help: 'A regular expression, for people who know them.' }] }],
-  ['split', { name: 'Split into lines', group: 'Lines', run: split, fields: [
-    { name: 'at', label: 'Split at', value: ',', help: '\\t is a tab.' }, { name: 'trim', label: 'Without spaces around', value: true }] }],
-  ['join', { name: 'Join all lines', group: 'Lines', run: join, fields: [{ name: 'between', label: 'Between the lines', value: ', ', help: '\\t is a tab, and \\n a new line.' }, EMPTY] }],
-  ['shuffle', { name: 'Mix the lines', group: 'Lines', run: shuffled }],
-  ['repeated', { name: 'List repeated lines', group: 'Lines', run: repeated }],
-  ...plain('Sort the lines', ACTIONS, [['a-z', 'A to Z'], ['z-a', 'Z to A'], ['natural', 'By number'], ['length', 'By length']]),
-  ...QUICK.map(({ id, name }) => /** @type {[string, Op]} */ ([`list-${id}`, { name, group: 'Find and list', run: (text, { once }) => extractQuick(text, id, once), fields: [{ name: 'once', label: 'Everything only once', value: true }] }])),
-  ...plain('Letters', ACTIONS, [['lower', 'all small'], ['upper', 'ALL CAPITALS'], ['sentence', 'Like in a sentence'], ['title', 'Every Word Capital'], ['camel', 'camelCase'], ['snake', 'snake_case'], ['kebab', 'kebab-case'], ['slug', 'web-address']]),
-  ...plain('Convert', CONVERSIONS, [['base64', 'Text to Base64'], ['from-base64', 'Base64 to text'], ['address', 'Encode for web addresses'], ['from-address', 'Decode web addresses'], ['html', 'Write as HTML signs'], ['from-html', 'Read HTML signs'], ['json', 'Tidy up JSON'], ['json-short', 'Shorten JSON']]),
+  ['hidden', { name: t('Remove hidden characters'), group: t('Clean up'), run: text => clean(text, OPTIONAL).text }],
+  ...plain(t('Clean up'), ACTIONS, [['trim', t('Trim every line')], ['spaces', t('Single spaces')], ['empty', t('Remove empty lines')], ['twice', t('Remove repeated lines')], ['tags', t('Remove HTML')], ['straight', t('Straight quotes')], ['curly', t('Curly quotes')]]),
+  ['replace', { name: t('Find and replace'), group: t('Clean up'), run: (text, options) => replaceAll(text, { words: false, ...options }).text, fields: [
+    { name: 'find', label: t('Find'), value: '' }, { name: 'replace', label: t('Replace with'), value: '' },
+    { name: 'exact', label: t('Same capital letters'), value: false }, { name: 'pattern', label: t('Pattern'), value: false, help: t('A regular expression, for people who know them.') }] }],
+  ['surround', { name: t('Add a beginning or an end'), group: t('Lines'), run: surround, fields: [
+    { name: 'before', label: t('Before every line'), value: '' }, { name: 'after', label: t('After every line'), value: '' }, EMPTY] }],
+  ['number', { name: t('Number the lines'), group: t('Lines'), run: numbered, fields: [
+    { name: 'start', label: t('Begin with'), value: 1, min: 0, max: 1_000_000 }, { name: 'after', label: t('After the number'), value: '. ' }, EMPTY] }],
+  ['unnumber', { name: t('Remove numbers and list signs'), group: t('Lines'), run: unnumbered }],
+  ['wrap', { name: t('Break long lines'), group: t('Lines'), run: (text, { columns }) => wrapped(text, columns), fields: [{ name: 'columns', label: t('Characters in a line'), value: 80, min: 10, max: 1000 }] }],
+  ['unwrap', { name: t('Join broken lines'), group: t('Lines'), run: unwrapped }],
+  ['filter', { name: t('Keep or remove lines'), group: t('Lines'), run: filtered, fields: [
+    { name: 'find', label: t('Lines with'), value: '' }, { name: 'how', label: t('What to do with them'), value: 'keep', options: [['keep', t('Keep only these')], ['remove', t('Remove these')]] },
+    { name: 'exact', label: t('Same capital letters'), value: false }, { name: 'pattern', label: t('Pattern'), value: false, help: t('A regular expression, for people who know them.') }] }],
+  ['split', { name: t('Split into lines'), group: t('Lines'), run: split, fields: [
+    { name: 'at', label: t('Split at'), value: ',', help: t('\\t is a tab.') }, { name: 'trim', label: t('Without spaces around'), value: true }] }],
+  ['join', { name: t('Join all lines'), group: t('Lines'), run: join, fields: [{ name: 'between', label: t('Between the lines'), value: ', ', help: t('\\t is a tab, and \\n a new line.') }, EMPTY] }],
+  ['shuffle', { name: t('Mix the lines'), group: t('Lines'), run: shuffled }],
+  ['repeated', { name: t('List repeated lines'), group: t('Lines'), run: repeated }],
+  ...plain(t('Sort the lines'), ACTIONS, [['a-z', t('A to Z')], ['z-a', t('Z to A')], ['natural', t('By number')], ['length', t('By length')]]),
+  ...QUICK.map(({ id, name }) => /** @type {[string, Op]} */ ([`list-${id}`, { name, group: t('Find and list'), run: (text, { once }) => extractQuick(text, id, once), fields: [{ name: 'once', label: t('Everything only once'), value: true }] }])),
+  ...plain(t('Letters'), ACTIONS, [['lower', t('all small')], ['upper', 'ALL CAPITALS'], ['sentence', t('Like in a sentence')], ['title', t('Every Word Capital')], ['camel', 'camelCase'], ['snake', 'snake_case'], ['kebab', 'kebab-case'], ['slug', 'web-address']]),
+  ...plain(t('Convert'), CONVERSIONS, [['base64', t('Text to Base64')], ['from-base64', t('Base64 to text')], ['address', t('Encode for web addresses')], ['from-address', t('Decode web addresses')], ['html', t('Write as HTML signs')], ['from-html', t('Read HTML signs')], ['json', t('Tidy up JSON')], ['json-short', t('Shorten JSON')]]),
 ]));
 
 /** The choices of a step: what somebody chose, as far as it fits, and the usual ones for the rest. @param {Step} step @returns {Record<string, Option>} */
@@ -66,10 +67,10 @@ export const isKnown = steps => steps.every(step => Object.hasOwn(OPS, step.do))
 
 /** Do one step after the other. @param {string} text @param {Step[]} steps */
 export function apply(text, steps) {
-  if (!isKnown(steps) || steps.length > MAX_STEPS) throw new TextProblem('Veil does not know a step of this recipe.');
+  if (!isKnown(steps) || steps.length > MAX_STEPS) throw new TextProblem(t('Veil does not know a step of this recipe.'));
   for (const [index, step] of steps.entries()) {
     try { text = OPS[step.do].run(text, optionsOf(step)); } catch (error) {
-      if (error instanceof TextProblem && steps.length > 1) throw new TextProblem(`Step ${index + 1}, “${OPS[step.do].name}”: ${error.message}`);
+      if (error instanceof TextProblem && steps.length > 1) throw new TextProblem(t`Step ${index + 1}, “${OPS[step.do].name}”: ${error.message}`);
       throw error;
     }
     if (text.length > MAX_TEXT) throw new TextProblem(TOO_LONG);

@@ -3,6 +3,8 @@
 // What editing pictures, videos and sound has in common: the bar at the top with undo, redo, before and
 // export, and the tools as a few tabs. Only one tool is shown at a time.
 
+import { t } from '../../kit/i18n.js';
+
 /**
  * @typedef {import('../../../web/static/shell/host.js').Host} Host
  * @typedef {{ undo: () => void, redo: () => void, canUndo: () => boolean, canRedo: () => boolean }} Steps
@@ -20,16 +22,16 @@ export function createBench(host, { sections, first, parts, steps, above = [], b
   let section = first;
   let before = false;
 
-  const undo = button({ label: 'Undo', icon: 'undo-2', iconOnly: true, onClick: steps.undo });
-  const redo = button({ label: 'Redo', icon: 'redo-2', iconOnly: true, onClick: steps.redo });
-  const compare = button({ label: 'Before', icon: 'contrast', iconOnly: true, pressed: false, onClick: () => showBefore(!before) });
-  const finish = button({ label: 'Export', icon: 'download', iconOnly: true, kind: 'primary', onClick: () => { open('export'); host.focusElement(firstOf('export') || tabOf('export')); } });
+  const undo = button({ label: t('Undo'), icon: 'undo-2', iconOnly: true, onClick: steps.undo });
+  const redo = button({ label: t('Redo'), icon: 'redo-2', iconOnly: true, onClick: steps.redo });
+  const compare = button({ label: t('Before'), icon: 'contrast', iconOnly: true, pressed: false, onClick: () => showBefore(!before) });
+  const finish = button({ label: t('Export'), icon: 'download', iconOnly: true, kind: 'primary', onClick: () => { open('export'); host.focusElement(firstOf('export') || tabOf('export')); } });
   finish.classList.add('ed-finish');
-  finish.append(h('span', {}, 'Export'));
-  const bar = h('div', { class: 'ed-bar', role: 'group', 'aria-label': 'Edits' }, undo, redo, compare, finish);
+  finish.append(h('span', {}, t('Export')));
+  const bar = h('div', { class: 'ed-bar', role: 'group', 'aria-label': t('Edits') }, undo, redo, compare, finish);
 
   const tabs = sections.map(([id, name, symbol]) => h('button', { type: 'button', 'aria-pressed': 'false', data: { section: id }, on: { click: () => open(id) } }, host.icon(symbol), h('span', {}, name)));
-  const row = h('div', { class: 'choice ed-tabs', role: 'group', 'aria-label': 'Tools' }, tabs);
+  const row = h('div', { class: 'choice ed-tabs', role: 'group', 'aria-label': t('Tools') }, tabs);
   const panel = h('div', { class: 'ed-panel stack fill', data: { column: '' } }, row, above, Object.values(parts).map(part => part.element), below);
 
   /** @param {string} id */

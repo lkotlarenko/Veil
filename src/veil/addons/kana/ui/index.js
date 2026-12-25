@@ -2,12 +2,13 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The page of Kana.
 
+import { t } from '../../kit/i18n.js';
 import { createDrill, MODES } from './drill.js';
 import { createChart, createLesson, createPractise, createWords } from './pages.js';
 import { createDesk } from './parts.js';
 
 /** @type {[string, string][]} */
-const TABS = [['', 'Practise'], ['chart', 'Characters'], ['words', 'Words']];
+const TABS = [['', t('Practise')], ['chart', t('Characters')], ['words', t('Words')]];
 
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
 export default function start(host) {
@@ -21,8 +22,8 @@ export default function start(host) {
   let current = '';
 
   const title = h('h1', { tabIndex: -1 }, host.addon.name);
-  const back = button({ label: 'Back', icon: 'arrow-left', iconOnly: true, kind: 'quiet', onClick: () => host.go('') });
-  const tabs = h('div', { class: 'choice', role: 'group', 'aria-label': 'Parts of Kana' }, TABS.map(([name, label]) => h('button', { type: 'button', on: { click: () => host.go(name) } }, label)));
+  const back = button({ label: t('Back'), icon: 'arrow-left', iconOnly: true, kind: 'quiet', onClick: () => host.go('') });
+  const tabs = h('div', { class: 'choice', role: 'group', 'aria-label': t('Parts of Kana') }, TABS.map(([name, label]) => h('button', { type: 'button', on: { click: () => host.go(name) } }, label)));
   const place = h('div');
   fill(host.root, h('div', { class: 'stack fill kn-page' }, h('div', { class: 'row' }, back, title), tabs, place));
 
@@ -79,7 +80,7 @@ export default function start(host) {
       back.hidden = !inside;
       [...tabs.children].forEach((tab, index) => { if (TABS[index][0] === known) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current'); });
       if (known === 'practise' && drill) { fill(place, drill.element); drill.start(roundOf(own, mode, rest)); return; }
-      fill(title, known === 'learn' ? 'New characters' : host.addon.name);
+      fill(title, known === 'learn' ? t('New characters') : host.addon.name);
       const now = view(own, known);
       if (now.element.parentElement !== place) fill(place, now.element);
       await now.show(mode);

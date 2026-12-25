@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The tools next to a sound: clean up, sound and export. Trimming is the same as for videos.
 
+import { t } from '../../kit/i18n.js';
 import { fold } from './bench.js';
 import { createDetails } from './details.js';
 import { timeText, totalOf } from './cuts.js';
@@ -19,7 +20,7 @@ import { BANDS, lookToSend, PLAIN, TONES } from './sound-look.js';
  * @typedef {(values: Partial<Look>, name?: string) => void} Change
  */
 
-const INSIDE = 'Edited';
+const INSIDE = t('Edited');
 const PAUSE = 400;
 const NOISE = 50;
 const RUMBLE = 80;
@@ -27,9 +28,9 @@ const HISS = 8000;
 /** @type {[string, string][]} */
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3].map(value => [String(value), `${value}×`]);
 /** @param {number} value */
-const signed = value => `${value > 0 ? '+' : ''}${value} dB`;
+const signed = value => t`${value > 0 ? '+' : ''}${value} dB`;
 /** @param {number} value */
-const pitch = value => (value < 1000 ? `${value} Hz` : `${value / 1000} kHz`);
+const pitch = value => (value < 1000 ? t`${value} Hz` : t`${value / 1000} kHz`);
 
 /**
  * ``silence`` cuts out pauses: only at the ends, or everywhere. Videos do not have it.
@@ -53,18 +54,18 @@ export function cleanSection(host, { change, silence }) {
     };
   };
   const pairs = [
-    pair('Remove background noise', 'For a fan, traffic or a hissing microphone.', NOISE, 'noise', { label: 'Strength', min: 5, max: 100, text: value => `${value} %` }),
-    pair('Remove rumble', 'Takes away what lies below a voice, such as wind and steps.', RUMBLE, 'low', { label: 'Remove below', min: 20, max: 300, step: 5, text: pitch }),
-    pair('Remove hiss', 'Takes away the highest tones.', HISS, 'high', { label: 'Remove above', min: 3000, max: 16000, step: 500, text: pitch }),
+    pair(t('Remove background noise'), t('For a fan, traffic or a hissing microphone.'), NOISE, 'noise', { label: t('Strength'), min: 5, max: 100, text: value => `${value} %` }),
+    pair(t('Remove rumble'), t('Takes away what lies below a voice, such as wind and steps.'), RUMBLE, 'low', { label: t('Remove below'), min: 20, max: 300, step: 5, text: pitch }),
+    pair(t('Remove hiss'), t('Takes away the highest tones.'), HISS, 'high', { label: t('Remove above'), min: 3000, max: 16000, step: 500, text: pitch }),
   ];
-  const hum = choices(host, { label: 'Hum of power lines', options: [['0', 'Leave it'], ['50', '50 Hz'], ['60', '60 Hz']], choose: key => change({ hum: Number(key) }) });
-  const border = host.sliderField({ label: 'Counts as silence below', min: -60, max: -20, value: level, usual: level, text: value => `${value} dB`, changed: value => { level = value; own = true; } });
+  const hum = choices(host, { label: t('Hum of power lines'), options: [['0', t('Leave it')], ['50', t('50 Hz')], ['60', t('60 Hz')]], choose: key => change({ hum: Number(key) }) });
+  const border = host.sliderField({ label: t('Counts as silence below'), min: -60, max: -20, value: level, usual: level, text: value => t`${value} dB`, changed: value => { level = value; own = true; } });
   return {
     element: h('div', { class: 'stack fill' }, pairs.map(item => item.element),
-      fold(host, 'Hum of power lines', hum.element, h('p', { class: 'soft small' }, '50 Hz in most countries, 60 Hz in North America and parts of Asia.')),
-      silence && h('div', { class: 'field wide' }, h('span', { class: 'label' }, 'Cut out silence'), h('div', { class: 'ed-pairs' },
-        button({ label: 'At the ends', icon: 'scissors', onClick: () => silence(level, false) }), button({ label: 'Everywhere', icon: 'scissors', onClick: () => silence(level, true) }))),
-      silence && fold(host, 'What counts as silence', border.element)),
+      fold(host, t('Hum of power lines'), hum.element, h('p', { class: 'soft small' }, t('50 Hz in most countries, 60 Hz in North America and parts of Asia.'))),
+      silence && h('div', { class: 'field wide' }, h('span', { class: 'label' }, t('Cut out silence')), h('div', { class: 'ed-pairs' },
+        button({ label: t('At the ends'), icon: 'scissors', onClick: () => silence(level, false) }), button({ label: t('Everywhere'), icon: 'scissors', onClick: () => silence(level, true) }))),
+      silence && fold(host, t('What counts as silence'), border.element)),
     /** A good value for these sounds. The user's own one stays. @param {number} value */
     suggest: value => { if (own) return; level = value; border.set(value); },
     /** @param {Now} now */
@@ -77,19 +78,19 @@ export function toneSection(host, { change, film = false }) {
   const { h, button } = host;
   /** @type {Look} */
   let last = PLAIN;
-  const loudness = choices(host, { label: 'Even loudness', options: [['off', 'Leave it'], ['voice', 'Podcast'], ['music', 'Music'], ['broadcast', 'Radio and TV']], choose: key => change({ loudness: key }) });
-  const gain = host.sliderField({ label: 'Volume', min: -30, max: 30, value: 0, text: signed, changed: (value, reset) => change({ gain: value }, reset ? '' : 'gain') });
-  const tone = choices(host, { label: 'Tone', options: TONES.map(([key, name]) => [key, name]), choose: key => change({ bands: TONES.find(entry => entry[0] === key)?.[2] || PLAIN.bands }) });
+  const loudness = choices(host, { label: t('Even loudness'), options: [['off', t('Leave it')], ['voice', t('Podcast')], ['music', t('Music')], ['broadcast', t('Radio and TV')]], choose: key => change({ loudness: key }) });
+  const gain = host.sliderField({ label: t('Volume'), min: -30, max: 30, value: 0, text: signed, changed: (value, reset) => change({ gain: value }, reset ? '' : 'gain') });
+  const tone = choices(host, { label: t('Tone'), options: TONES.map(([key, name]) => [key, name]), choose: key => change({ bands: TONES.find(entry => entry[0] === key)?.[2] || PLAIN.bands }) });
   const bands = BANDS.map((band, index) => host.sliderField({ label: pitch(band), min: -12, max: 12, value: 0, text: signed, changed: (value, reset) => change({ bands: last.bands.with(index, value) }, reset ? '' : `band-${index}`) }));
-  const speed = choices(host, { label: 'Speed', options: SPEEDS, choose: key => change({ speed: Number(key) }) });
-  const tape = host.switchField({ label: 'Voices change like on a tape', help: 'Faster is higher, slower is deeper.', checked: false, onChange: on => change({ tape: on }) });
-  const fades = /** @type {const} */ (['fade_in', 'fade_out']).map(key => ({ key, field: host.sliderField({ label: key === 'fade_in' ? 'Fade in' : 'Fade out', min: 0, max: 30, step: 0.5, value: 0, text: value => `${value} s`, changed: (value, reset) => change({ [key]: value }, reset ? '' : key) }) }));
-  const sides = choices(host, { label: 'Channels', options: [['stereo', 'As it is'], ['mono', 'Mono']], choose: key => change({ mono: key === 'mono' }) });
+  const speed = choices(host, { label: t('Speed'), options: SPEEDS, choose: key => change({ speed: Number(key) }) });
+  const tape = host.switchField({ label: t('Voices change like on a tape'), help: t('Faster is higher, slower is deeper.'), checked: false, onChange: on => change({ tape: on }) });
+  const fades = /** @type {const} */ (['fade_in', 'fade_out']).map(key => ({ key, field: host.sliderField({ label: key === 'fade_in' ? t('Fade in') : t('Fade out'), min: 0, max: 30, step: 0.5, value: 0, text: value => `${value} s`, changed: (value, reset) => change({ [key]: value }, reset ? '' : key) }) }));
+  const sides = choices(host, { label: t('Channels'), options: [['stereo', t('As it is')], ['mono', 'Mono']], choose: key => change({ mono: key === 'mono' }) });
   return {
     element: h('div', { class: 'stack fill' }, loudness.element, !film && gain.element, tone.element,
-      fold(host, 'Own equalizer', ...bands.map(field => field.element)), !film && speed.element, !film && tape.element,
-      fold(host, film ? 'Fades' : 'Fades and channels', ...fades.map(({ field }) => field.element), !film && sides.element),
-      h('div', {}, button({ label: 'Reset this section', icon: 'rotate-ccw', kind: 'quiet', onClick: () => { const { noise, hum, low, high } = last; change(film ? PLAIN : { ...PLAIN, noise, hum, low, high }); } }))),
+      fold(host, t('Own equalizer'), ...bands.map(field => field.element)), !film && speed.element, !film && tape.element,
+      fold(host, film ? t('Fades') : t('Fades and channels'), ...fades.map(({ field }) => field.element), !film && sides.element),
+      h('div', {}, button({ label: t('Reset this section'), icon: 'rotate-ccw', kind: 'quiet', onClick: () => { const { noise, hum, low, high } = last; change(film ? PLAIN : { ...PLAIN, noise, hum, low, high }); } }))),
     update: ({ look }) => {
       last = look;
       loudness.set(look.loudness);
@@ -114,11 +115,11 @@ export function soundExport(host, { now, started, changed }) {
   let format = 'mp3';
   let together = true;
   const formats = h('div', { class: 'stack fill' });
-  const files = choices(host, { label: 'Make', options: [['one', 'One sound'], ['each', 'One file for each part']], choose: key => { together = key === 'one'; changed(); } });
+  const files = choices(host, { label: t('Make'), options: [['one', t('One sound')], ['each', t('One file for each part')]], choose: key => { together = key === 'one'; changed(); } });
   const folder = host.folderField({ inside: INSIDE });
   const details = createDetails(host, { first: () => now().parts[0]?.ref || '', files: () => [...new Set(now().parts.map(part => part.ref))], fits: name => format !== 'wav' || name !== 'author', remove: false, folder: () => folder.value()?.id || '', started, changed });
   const guess = h('div', { class: 'stack stack-tight', role: 'status' });
-  const go = button({ label: 'Export', icon: 'download', kind: 'primary', onClick: () => { void begin(); } });
+  const go = button({ label: t('Export'), icon: 'download', kind: 'primary', onClick: () => { void begin(); } });
 
   const question = () => ({ parts: now().parts.map(({ ref, from, to }) => ({ ref, from, to })), look: lookToSend(now().look), format, together });
   const begin = async () => {
@@ -142,26 +143,26 @@ export function soundExport(host, { now, started, changed }) {
       try {
         const reply = await host.api('sounds/check', JSON.parse(wanted));
         if (wanted !== asked) return;
-        host.fill(guess, h('p', {}, `About ${timeText(reply.seconds, 0)} · ${host.sizeText(reply.bytes)}`), reply.copied && h('p', { class: 'soft small' }, 'The sound is copied, so it stays exactly as it is.'));
+        host.fill(guess, h('p', {}, t`About ${timeText(reply.seconds, 0)} · ${host.sizeText(reply.bytes)}`), reply.copied && h('p', { class: 'soft small' }, t('The sound is copied, so it stays exactly as it is.')));
       } catch (error) { asked = ''; host.fill(guess, h('p', { class: 'soft small' }, host.explain(error))); }
     }, PAUSE);
   };
 
   const element = h('div', { class: 'stack fill' }, files.element, formats,
-    h('div', { class: 'field wide' }, h('span', { class: 'label' }, 'Where the results go'), folder.element),
-    details.element, guess, h('div', {}, go), h('p', { class: 'soft small' }, 'Your original files always stay as they are.'));
+    h('div', { class: 'field wide' }, h('span', { class: 'label' }, t('Where the results go')), folder.element),
+    details.element, guess, h('div', {}, go), h('p', { class: 'soft small' }, t('Your original files always stay as they are.')));
   return {
     element, load: folder.load, owner: folder.owner,
     written: details.written, setWritten: details.setWritten,
     /** @param {import('../../../web/static/components/preset-cards.js').Preset[]} list */
-    setFormats: list => host.fill(formats, host.presetCards({ label: 'Format', presets: list, value: format, onChange: id => { format = id; changed(); } })),
+    setFormats: list => host.fill(formats, host.presetCards({ label: t('Format'), presets: list, value: format, onChange: id => { format = id; changed(); } })),
     /** @param {Now} state */
     update: ({ parts }) => {
       files.element.hidden = parts.length < 2;
       files.set(together ? 'one' : 'each');
       details.update();
       go.disabled = !totalOf(parts);
-      go.lastChild?.replaceWith(together || parts.length < 2 ? 'Export sound' : `Export ${parts.length} sounds`);
+      go.lastChild?.replaceWith(together || parts.length < 2 ? t('Export sound') : t`Export ${parts.length} sounds`);
       check();
     },
   };

@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The settings of an extension. The extension says which ones there are, and each change counts at once.
 
+import { t } from '../../kit/i18n.js';
 import { languageName } from './extensions.js';
 import { pickField, severalField } from './filters.js';
 
@@ -18,7 +19,7 @@ async function askSecret(host, { title, confirm, user }, save) {
   const { h, fill, button, textField } = host;
   let done = false;
   const name = user ? textField({ label: user, first: true, maxLength: 200 }) : null;
-  const password = textField({ label: user ? 'Password' : title, type: 'password', first: !user, maxLength: 500, help: 'Veil keeps it encrypted on this computer.' });
+  const password = textField({ label: user ? t('Password') : title, type: 'password', first: !user, maxLength: 500, help: t('Veil keeps it encrypted on this computer.') });
   const problem = h('p', { class: 'problem', role: 'alert' });
   const go = button({ label: confirm, type: 'submit', kind: 'primary' });
   const dialog = host.openDialog({ title, content: [h('form', { class: 'stack fill', on: { submit: async (/** @type {SubmitEvent} */ event) => {
@@ -58,8 +59,8 @@ export async function openOptions(host, site) {
     /** @returns {{ id: string, name: string }[]} */
     const options = () => (item.language ? item.options.map((/** @type {{ id: string }} */ { id }) => ({ id, name: languageName(id) })) : item.options);
     if (type === 'group') return h('section', { class: 'stack fill' }, title && h('h3', {}, title), item.items.map(part), item.footer && h('p', { class: 'soft small' }, item.footer));
-    if (type === 'page') return h('details', { class: 'fo-more', open: opened.has(title), on: { toggle: (/** @type {Event} */ event) => { if (/** @type {HTMLDetailsElement} */ (event.target).open) opened.add(title); else opened.delete(title); } } }, h('summary', { data: { key: `page-${title}` } }, title || 'More'), h('div', { class: 'stack fill' }, item.items.map(part), item.footer && h('p', { class: 'soft small' }, item.footer)));
-    if (type === 'link') return h('div', {}, h('a', { class: 'button', href: item.url, target: '_blank', rel: 'noopener noreferrer' }, icon('external-link'), title || 'Web page'));
+    if (type === 'page') return h('details', { class: 'fo-more', open: opened.has(title), on: { toggle: (/** @type {Event} */ event) => { if (/** @type {HTMLDetailsElement} */ (event.target).open) opened.add(title); else opened.delete(title); } } }, h('summary', { data: { key: `page-${title}` } }, title || t('More')), h('div', { class: 'stack fill' }, item.items.map(part), item.footer && h('p', { class: 'soft small' }, item.footer)));
+    if (type === 'link') return h('div', {}, h('a', { class: 'button', href: item.url, target: '_blank', rel: 'noopener noreferrer' }, icon('external-link'), title || t('Web page')));
     if (type === 'switch') return host.switchField({ label: title, help: item.about, checked: value === true, onChange: on => { void change(key, on); } }).element;
     if (type === 'select') return pickField(host, { label: title, options: options().map(({ id, name }) => [id, name]), value: value ?? '', onChange: next => change(key, next) });
     if (type === 'segment') return pickField(host, { label: title, options: options().map(({ name }, at) => [String(at), name]), value: String(value ?? 0), onChange: next => change(key, Number(next)) });
@@ -68,17 +69,17 @@ export async function openOptions(host, site) {
       let wait = 0;
       const { min, max, step } = item;
       if ((max - min) / step <= STEPS) return host.sliderField({ label: title, min, max, step, value: value ?? min, usual: item.default ?? min, changed: next => { clearTimeout(wait); wait = window.setTimeout(() => { void change(key, next); }, 400); } }).element;
-      return line(item, String(value ?? min), () => host.askText({ title, label: `From ${min} to ${max}`, value: String(value ?? min), confirm: 'Save' }, async text => { await host.api('option', { id: site.id, key, value: Number(text.replace(',', '.')) }); changed = true; await load(); }));
+      return line(item, String(value ?? min), () => host.askText({ title, label: t`From ${min} to ${max}`, value: String(value ?? min), confirm: t('Save') }, async text => { await host.api('option', { id: site.id, key, value: Number(text.replace(',', '.')) }); changed = true; await load(); }));
     }
-    if (type === 'text' && item.secret) return line(item, item.set ? 'Saved' : 'Not set', async () => { if (await askSecret(host, { title, confirm: 'Save' }, (_user, text) => host.api('option', { id: site.id, key, value: text }))) { changed = true; await load(); } });
-    if (type === 'text') return line(item, value || item.placeholder || 'Not set', () => host.askText({ title, label: title, value: value || '', confirm: 'Save' }, async text => { await host.api('option', { id: site.id, key, value: text }); changed = true; await load(); }));
-    if (type === 'editable-list') return line(item, value?.length ? value.join(', ') : 'Nothing yet', () => host.askText({ title, label: 'One on each line', value: (value || []).join('\n'), multiline: true, confirm: 'Save', maxLength: 20000 }, async text => { await host.api('option', { id: site.id, key, value: text.split('\n').map(part => part.trim()).filter(Boolean) }); changed = true; await load(); }));
-    if (type === 'button') return h('div', {}, button({ label: title || 'Do it', onClick: () => { void host.attempt(async () => { await host.api('option', { id: site.id, key }); changed = true; host.toast('Done.'); await load(); }); } }));
+    if (type === 'text' && item.secret) return line(item, item.set ? t('Saved') : t('Not set'), async () => { if (await askSecret(host, { title, confirm: t('Save') }, (_user, text) => host.api('option', { id: site.id, key, value: text }))) { changed = true; await load(); } });
+    if (type === 'text') return line(item, value || item.placeholder || t('Not set'), () => host.askText({ title, label: title, value: value || '', confirm: t('Save') }, async text => { await host.api('option', { id: site.id, key, value: text }); changed = true; await load(); }));
+    if (type === 'editable-list') return line(item, value?.length ? value.join(', ') : t('Nothing yet'), () => host.askText({ title, label: t('One on each line'), value: (value || []).join('\n'), multiline: true, confirm: t('Save'), maxLength: 20000 }, async text => { await host.api('option', { id: site.id, key, value: text.split('\n').map(part => part.trim()).filter(Boolean) }); changed = true; await load(); }));
+    if (type === 'button') return h('div', {}, button({ label: title || t('Do it'), onClick: () => { void host.attempt(async () => { await host.api('option', { id: site.id, key }); changed = true; host.toast(t('Done.')); await load(); }); } }));
     if (type === 'login') {
-      if (item.method !== 'basic') return h('p', { class: 'soft' }, `${title || 'Login'}: this site only allows a login on its own web page. Extensions in Veil cannot use that.`);
-      return h('div', { class: 'row row-apart' }, h('span', { class: 'fo-text' }, h('span', {}, title || 'Login'), h('span', { class: 'soft small' }, value ? 'Logged in' : 'Not logged in')), value
-        ? button({ label: 'Log out', icon: 'log-out', onClick: () => { void host.attempt(async () => { await host.api('login', { id: site.id, key, out: true }); changed = true; await load(); }); } })
-        : button({ label: 'Log in', icon: 'key-round', onClick: async () => { if (await askSecret(host, { title: `Log in to ${site.name}`, confirm: 'Log in', user: item.email ? 'E-mail address' : 'Your name there' }, (user, password) => host.api('login', { id: site.id, key, user, password }))) { changed = true; await load(); } } }));
+      if (item.method !== 'basic') return h('p', { class: 'soft' }, t`${title || t('Login')}: this site only allows a login on its own web page. Extensions in Veil cannot use that.`);
+      return h('div', { class: 'row row-apart' }, h('span', { class: 'fo-text' }, h('span', {}, title || t('Login')), h('span', { class: 'soft small' }, value ? t('Logged in') : t('Not logged in'))), value
+        ? button({ label: t('Log out'), icon: 'log-out', onClick: () => { void host.attempt(async () => { await host.api('login', { id: site.id, key, out: true }); changed = true; await load(); }); } })
+        : button({ label: t('Log in'), icon: 'key-round', onClick: async () => { if (await askSecret(host, { title: t`Log in to ${site.name}`, confirm: t('Log in'), user: item.email ? t('E-mail address') : t('Your name there') }, (user, password) => host.api('login', { id: site.id, key, user, password }))) { changed = true; await load(); } } }));
     }
     return null;
   };
@@ -108,7 +109,7 @@ export async function openOptions(host, site) {
     /** @type {HTMLElement | undefined} */ (at < 0 ? again || undefined : controls[Math.min(at, controls.length - 1)])?.focus({ preventScroll: true });
   };
   if (!await host.attempt(load)) return false;
-  const dialog = host.openDialog({ title: `Settings of ${site.name}`, content: [body] });
+  const dialog = host.openDialog({ title: t`Settings of ${site.name}`, content: [body] });
   dialog.body.classList.add('fill');
   /** @type {HTMLElement | null} */ (body.querySelector('button, input, a'))?.focus();
   await dialog.closed;

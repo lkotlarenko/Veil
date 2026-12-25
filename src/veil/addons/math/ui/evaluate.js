@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Works out what a tree means, and writes numbers for people.
 
+import { t } from '../../kit/i18n.js';
 import { add, bits, choices, compare, divide, factorial, fraction, gcd, HUNDRED, isExact, isNegative, isWhole, isZero, MathProblem, multiply, negate, power, root, round, roundTo, sound, subtract, toNumber, whole, ZERO } from './exact.js';
 import { parse } from './parse.js';
 
@@ -19,7 +20,7 @@ const CONSTANT = { pi: Math.PI, e: Math.E, tau: Math.PI * 2, phi: (1 + Math.sqrt
 
 /** @param {Num} value @param {string} what @returns {bigint} */
 function wholeOf(value, what) {
-  if (!isWhole(value)) throw new MathProblem(`${what} needs whole numbers.`);
+  if (!isWhole(value)) throw new MathProblem(t`${what} needs whole numbers.`);
   return value.n;
 }
 
@@ -44,7 +45,7 @@ function circle(name, value, degrees) {
   const sine = known(angle);
   const cosine = known(angle + 90);
   if (name === 'tan') {
-    if (cosine && isZero(cosine)) throw new MathProblem('The tangent has no value here.');
+    if (cosine && isZero(cosine)) throw new MathProblem(t('The tangent has no value here.'));
     if (angle % 45 === 0) return angle % 180 === 0 ? ZERO : whole((((angle % 180) + 180) % 180) === 45 ? 1 : -1);
   }
   const found = name === 'sin' ? sine : name === 'cos' ? cosine : null;
@@ -55,7 +56,7 @@ function circle(name, value, degrees) {
 const CALLS = {
   sqrt: ([value]) => root(value),
   cbrt: ([value]) => root(value, 3n),
-  root: ([value, degree]) => root(value, wholeOf(degree, 'A root')),
+  root: ([value, degree]) => root(value, wholeOf(degree, t('A root'))),
   abs: ([value]) => (isNegative(value) ? negate(value) : value),
   sin: ([value], degrees) => circle('sin', value, degrees),
   cos: ([value], degrees) => circle('cos', value, degrees),
@@ -72,31 +73,31 @@ const CALLS = {
     if (!base) return logarithm(value, Math.log10, 10n);
     if (isWhole(base) && base.n > 1n) return logarithm(value, number => Math.log(number) / Math.log(toNumber(base)), base.n);
     const bottom = toNumber(logarithm(base, Math.log, 0n));
-    if (!bottom) throw new MathProblem('A logarithm cannot have the base 1.');
+    if (!bottom) throw new MathProblem(t('A logarithm cannot have the base 1.'));
     return sound(toNumber(logarithm(value, Math.log, 0n)) / bottom);
   },
   exp: ([value]) => (isZero(value) ? whole(1) : sound(Math.exp(toNumber(value)))),
   floor: ([value]) => round(value, 'down'),
   ceil: ([value]) => round(value, 'up'),
   round: ([value, places]) => {
-    const count = places ? wholeOf(places, 'Rounding') : 0n;
-    if (count < 0n || count > 100n) throw new MathProblem('Round to between 0 and 100 places.');
+    const count = places ? wholeOf(places, t('Rounding')) : 0n;
+    if (count < 0n || count > 100n) throw new MathProblem(t('Round to between 0 and 100 places.'));
     return roundTo(value, Number(count));
   },
   min: parts => parts.reduce((least, value) => (compare(value, least) < 0 ? value : least)),
   max: parts => parts.reduce((most, value) => (compare(value, most) > 0 ? value : most)),
   sum: parts => parts.reduce(add),
   mean: parts => divide(parts.reduce(add), whole(parts.length)),
-  gcd: parts => fraction(parts.map(value => wholeOf(value, 'The greatest common divisor')).reduce(gcd)),
-  lcm: parts => fraction(parts.map(value => wholeOf(value, 'The least common multiple')).reduce((a, b) => { if (!a || !b) return 0n; const found = a / gcd(a, b) * b; return fraction(found < 0n ? -found : found).n; })),
-  ncr: ([all, taken]) => choices(wholeOf(all, 'This'), wholeOf(taken, 'This'), false),
-  npr: ([all, taken]) => choices(wholeOf(all, 'This'), wholeOf(taken, 'This'), true),
-  fact: ([value]) => factorial(wholeOf(value, 'A factorial')),
+  gcd: parts => fraction(parts.map(value => wholeOf(value, t('The greatest common divisor'))).reduce(gcd)),
+  lcm: parts => fraction(parts.map(value => wholeOf(value, t('The least common multiple'))).reduce((a, b) => { if (!a || !b) return 0n; const found = a / gcd(a, b) * b; return fraction(found < 0n ? -found : found).n; })),
+  ncr: ([all, taken]) => choices(wholeOf(all, t('This')), wholeOf(taken, t('This')), false),
+  npr: ([all, taken]) => choices(wholeOf(all, t('This')), wholeOf(taken, t('This')), true),
+  fact: ([value]) => factorial(wholeOf(value, t('A factorial'))),
 };
 
 /** Whole powers of the base stay exact. @param {Num} value @param {(value: number) => number} rough @param {bigint} base @returns {Num} */
 function logarithm(value, rough, base) {
-  if (isZero(value) || isNegative(value)) throw new MathProblem('Only numbers above 0 have a logarithm.');
+  if (isZero(value) || isNegative(value)) throw new MathProblem(t('Only numbers above 0 have a logarithm.'));
   if (isExact(value) && compare(value, whole(1)) === 0) return ZERO;
   // A long whole number does not fit into an ordinary one, but the logarithm of its parts does.
   const long = isExact(value) ? Math.max(0, bits(value.n) - 1000) : 0;
@@ -114,17 +115,17 @@ export function evaluate(tree, { names = {}, degrees = true } = {}) {
   const end = performance.now() + PATIENCE;
   /** @param {Tree} part @returns {Num} */
   const work = part => {
-    if (performance.now() > end) throw new MathProblem('This takes too long to work out.');
+    if (performance.now() > end) throw new MathProblem(t('This takes too long to work out.'));
     switch (part.kind) {
       case 'number': return part.value;
       case 'name':
         if (Object.hasOwn(names, part.name)) return names[part.name];
         if (Object.hasOwn(CONSTANT, part.name)) return CONSTANT[part.name];
-        throw new MathProblem(part.name === 'ans' ? 'There is no last result yet.' : `Veil does not know “${part.name}”.`);
+        throw new MathProblem(part.name === 'ans' ? t('There is no last result yet.') : t`Veil does not know “${part.name}”.`);
       case 'call': return CALLS[part.name](part.parts.map(work), degrees);
       case 'negate': return negate(work(part.part));
       case 'percent': return divide(work(part.part), HUNDRED);
-      case 'factorial': return factorial(wholeOf(work(part.part), 'A factorial'));
+      case 'factorial': return factorial(wholeOf(work(part.part), t('A factorial')));
       case '+': case '-': {
         const left = work(part.left);
         // 200 + 10% means 10% of the 200, as on every pocket calculator.
@@ -136,7 +137,7 @@ export function evaluate(tree, { names = {}, degrees = true } = {}) {
       case '^': return power(work(part.left), work(part.right));
       case 'mod': {
         const [left, right] = [work(part.left), work(part.right)];
-        if (isZero(right)) throw new MathProblem('Nothing can be divided by zero.');
+        if (isZero(right)) throw new MathProblem(t('Nothing can be divided by zero.'));
         return subtract(left, multiply(right, round(divide(left, right), 'down')));
       }
     }
@@ -147,7 +148,7 @@ export function evaluate(tree, { names = {}, degrees = true } = {}) {
 /** Read and work out a text at once. @param {string} text @param {Setting & { decimal?: '.' | ',' }} [setting] @returns {Num} */
 export function calculate(text, { decimal = '.', ...setting } = {}) {
   const { name, tree } = parse(text, decimal);
-  if (name) throw new MathProblem('A name only works in the calculator.');
+  if (name) throw new MathProblem(t('A name only works in the calculator.'));
   return evaluate(tree, setting);
 }
 
@@ -162,7 +163,7 @@ export function polynomial(tree, unknown) {
   const joined = (a, b, join) => short(Array.from({ length: Math.max(a.length, b.length) }, (_, index) => join(a[index] ?? ZERO, b[index] ?? ZERO)));
   /** @param {Num[]} a @param {Num[]} b */
   const product = (a, b) => {
-    if (a.length + b.length > 12) throw new MathProblem('The power of the unknown is too high.');
+    if (a.length + b.length > 12) throw new MathProblem(t('The power of the unknown is too high.'));
     /** @type {Num[]} */
     const out = Array.from({ length: a.length + b.length - 1 }, () => ZERO);
     a.forEach((left, i) => b.forEach((right, j) => { out[i + j] = add(out[i + j], multiply(left, right)); }));
@@ -191,7 +192,7 @@ export function polynomial(tree, unknown) {
       const times = evaluate(part.right);
       if (isWhole(times) && times.n >= 0n && times.n <= 10n) { const base = work(part.left); return Array.from({ length: Number(times.n) }).reduce((/** @type {Num[]} */ out) => product(out, base), [whole(1)]); }
     }
-    throw new MathProblem(`Veil can only solve equations in which ${unknown} is added, multiplied or raised to a whole power.`);
+    throw new MathProblem(t`Veil can only solve equations in which ${unknown} is added, multiplied or raised to a whole power.`);
   };
   return work(tree);
 }

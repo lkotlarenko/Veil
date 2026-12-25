@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The folders as a tree. Every level is only loaded when somebody opens it.
 
+import { LOCALE, t } from '../../kit/i18n.js';
 import { TOP, filesText } from './parts.js';
 
 /** @typedef {import('./parts.js').Folder} Folder */
@@ -78,14 +79,14 @@ export function createTree(host, { label, roots, links = false, open }) {
         class: 'gallery-tree-row', role: 'treeitem', tabIndex: key === active ? 0 : -1, 'aria-level': level, data: { key },
         'aria-selected': more ? null : folder.id === current, 'aria-expanded': !more && folder.inside ? node.open : null,
         'aria-setsize': more ? null : around?.total, 'aria-posinset': more || !around ? null : around.inside.indexOf(folder.id) + 1,
-        'aria-label': more ? `Show more folders${folder.name ? ` in ${folder.name}` : ''}` : `${folder.name}${folder.count === undefined ? '' : `, ${filesText(folder.count)}`}`,
+        'aria-label': more ? t`Show more folders${folder.name ? t` in ${folder.name}` : ''}` : `${folder.name}${folder.count === undefined ? '' : `, ${filesText(folder.count)}`}`,
         on: {
           focus: () => setActive(key),
           click: (/** @type {Event} */ event) => { setActive(key); void press(node, more, event.target instanceof Element && !!event.target.closest('.gallery-tree-turn')); },
         },
       }, h('span', { class: 'gallery-tree-turn' }, !more && folder.inside && icon('chevron-right')),
-      icon(more ? 'ellipsis' : folder.id < TOP ? 'globe' : node.open ? 'folder-open' : 'folder'), h('span', { class: 'grow cut' }, more ? 'Show more' : folder.name),
-      !more && folder.count !== undefined && h('span', { class: 'soft small' }, folder.count.toLocaleString()));
+      icon(more ? 'ellipsis' : folder.id < TOP ? 'globe' : node.open ? 'folder-open' : 'folder'), h('span', { class: 'grow cut' }, more ? t('Show more') : folder.name),
+      !more && folder.count !== undefined && h('span', { class: 'soft small' }, folder.count.toLocaleString(LOCALE)));
       row.style.setProperty('--level', String(Math.min(level, DEEPEST) - 1));
       return row;
     }));

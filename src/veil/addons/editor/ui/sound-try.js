@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Listening to a few seconds as they will be. Veil makes them, because browsers know neither noise nor loudness.
 
+import { t } from '../../kit/i18n.js';
 import { lookToSend, needsTrying } from './sound-look.js';
 
 /**
@@ -21,7 +22,7 @@ export function createTrying(host, { ask, heard, question, begin }) {
     const busy = state === 'busy';
     listen.disabled = busy;
     listen.firstChild?.replaceWith(host.icon(busy ? 'loader-circle' : state ? 'pause' : 'play', busy ? 'spinner' : 'icon-filled'));
-    listen.lastChild?.replaceWith(busy ? 'Preparing …' : state ? 'Stop' : 'Listen with all changes');
+    listen.lastChild?.replaceWith(busy ? t('Preparing …') : state ? t('Stop') : t('Listen with all changes'));
   };
   const stop = () => { if (!state) return; stopWatching(); stopWatching = () => {}; state = ''; audio.pause(); audio.removeAttribute('src'); show(); };
   const start = async () => {
@@ -36,20 +37,20 @@ export function createTrying(host, { ask, heard, question, begin }) {
         if (!['succeeded', 'failed', 'cancelled'].includes(news.state)) return;
         leave();
         if (state !== 'busy') return;
-        if (news.state !== 'succeeded') { stop(); toast(news.error || 'This could not be prepared.', { problem: true }); return; }
+        if (news.state !== 'succeeded') { stop(); toast(news.error || t('This could not be prepared.'), { problem: true }); return; }
         state = 'playing';
         show();
         audio.src = host.url(heard, { job: job.id });
-        audio.play().catch(() => { stop(); toast('Your browser did not start the sound. Press the button again.'); });
+        audio.play().catch(() => { stop(); toast(t('Your browser did not start the sound. Press the button again.')); });
       });
       stopWatching = leave;
     } catch (error) { stop(); toast(host.explain(error), { problem: true }); }
   };
-  const listen = button({ label: 'Listen with all changes', icon: 'play', onClick: () => { void start(); } });
+  const listen = button({ label: t('Listen with all changes'), icon: 'play', onClick: () => { void start(); } });
   audio.addEventListener('ended', stop);
   return {
     stop,
-    element: h('div', { class: 'stack stack-tight ed-listen' }, h('div', {}, listen), h('p', { class: 'soft small' }, 'Noise and loudness are only heard here: 15 seconds from the position on. Everything else is heard at once.'), audio),
+    element: h('div', { class: 'stack stack-tight ed-listen' }, h('div', {}, listen), h('p', { class: 'soft small' }, t('Noise and loudness are only heard here: 15 seconds from the position on. Everything else is heard at once.')), audio),
     /** Stand out when there is something that can only be heard here. @param {Look} look */
     update: look => { listen.classList.toggle('primary', needsTrying(look)); },
   };

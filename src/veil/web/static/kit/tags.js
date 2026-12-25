@@ -3,6 +3,7 @@
 // A text field that collects several tags.
 
 import { fill, h, icon } from './dom.js';
+import { t } from './i18n.js';
 
 /**
  * With ``spaces``, a tag can have several words. Otherwise they are joined with a line.
@@ -15,7 +16,7 @@ export function tagInput({ label, placeholder = '', avoid = false, search = fals
   const input = h('input', { class: 'input', type: 'text', placeholder, 'aria-label': label, autocomplete: 'off', spellcheck: false, autocapitalize: 'none', enterKeyHint: spaces ? 'done' : 'search', data: search ? { search: '' } : {} });
   const draw = () => {
     chips.hidden = !tags.length;
-    fill(chips, tags.map(tag => h('button', { type: 'button', class: `chip ${avoid ? 'avoid' : ''}`, 'aria-label': `Remove ${tag}`, on: { click: () => {
+    fill(chips, tags.map(tag => h('button', { type: 'button', class: `chip ${avoid ? 'avoid' : ''}`, 'aria-label': t`Remove ${tag}`, on: { click: () => {
       set(tags.filter(item => item !== tag));
       input.focus();
     } } }, tag, icon('x'))));

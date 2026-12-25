@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // One page on the screen: its place is there at once, and its picture follows.
 
+import { t } from '../../kit/i18n.js';
 import { edgeFor } from './pages.js';
 
 /**
@@ -32,13 +33,13 @@ export function createFrame(host, book, at, original, measured) {
   let coming = null;
 
   const failed = async () => {
-    let text = 'This page cannot be shown.';
+    let text = t('This page cannot be shown.');
     try {
       await host.bytes(`page/${book.id}`, { at: String(at), edge: String(edge), v: `${book.version}-${Date.now()}` });
       if (tries < 1) { tries += 1; again(); return; }
     } catch (error) { text = host.explain(error); }
     if (coming || shown || edge < 0) return;
-    fill(element, h('div', { class: 'fo-note' }, icon('triangle-exclamation-point'), h('p', {}, text), button({ label: 'Try again', icon: 'refresh-cw', onClick: again })));
+    fill(element, h('div', { class: 'fo-note' }, icon('triangle-exclamation-point'), h('p', {}, text), button({ label: t('Try again'), icon: 'refresh-cw', onClick: again })));
   };
   const again = () => { edge = -1; load(); };
   const load = () => {
@@ -47,7 +48,7 @@ export function createFrame(host, book, at, original, measured) {
     // A larger picture is there already, or this is the largest one.
     if (edge === wanted || (edge === 0 && !book.drawn) || (edge > 0 && wanted > 0 && wanted < edge)) return;
     edge = wanted;
-    const next = h('img', { class: 'private', alt: `Page ${at + 1} of ${book.sizes.length}`, draggable: false, decoding: 'async' });
+    const next = h('img', { class: 'private', alt: t`Page ${at + 1} of ${book.sizes.length}`, draggable: false, decoding: 'async' });
     coming = next;
     next.onload = () => { if (coming !== next) return; coming = null; shown = next; fill(element, next); measured(book, at, next); };
     next.onerror = () => { if (coming !== next) return; coming = null; if (!shown) void failed(); };

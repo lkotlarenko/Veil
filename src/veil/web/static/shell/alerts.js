@@ -3,6 +3,7 @@
 // Messages of this browser. They are only for this device, and only appear while no page of Veil can be seen.
 
 import { WATCHED, stayConnected, staysConnected } from '../kit/events.js';
+import { t } from '../kit/i18n.js';
 
 /** @typedef {{ title: string, text: string }} Outside */
 
@@ -10,9 +11,9 @@ const WORKER = '/shell/alerts-worker.js';
 
 /** Why this browser cannot do it, in words for people. Nothing if it can. */
 export function whyNot() {
-  if (!isSecureContext) return 'This browser does not trust the certificate of Veil yet, so it does not allow messages.';
-  if (!('Notification' in window) || !('serviceWorker' in navigator) || !('locks' in navigator)) return 'This browser does not offer messages to pages like this one.';
-  if (Notification.permission === 'denied') return 'This browser does not allow messages from Veil. You can change that in the settings of the browser, next to the address of this page.';
+  if (!isSecureContext) return t('This browser does not trust the certificate of Veil yet, so it does not allow messages.');
+  if (!('Notification' in window) || !('serviceWorker' in navigator) || !('locks' in navigator)) return t('This browser does not offer messages to pages like this one.');
+  if (Notification.permission === 'denied') return t('This browser does not allow messages from Veil. You can change that in the settings of the browser, next to the address of this page.');
   return '';
 }
 
@@ -24,8 +25,8 @@ const registration = () => navigator.serviceWorker.getRegistration(WORKER);
 export async function allowAlerts() {
   const problem = whyNot();
   if (problem) throw new Error(problem);
-  if (await Notification.requestPermission() !== 'granted') throw new Error(whyNot() || 'This browser did not allow messages. Nothing was changed.');
-  try { await navigator.serviceWorker.register(WORKER); } catch { throw new Error('This browser could not prepare messages. In a private window, that is normal.'); }
+  if (await Notification.requestPermission() !== 'granted') throw new Error(whyNot() || t('This browser did not allow messages. Nothing was changed.'));
+  try { await navigator.serviceWorker.register(WORKER); } catch { throw new Error(t('This browser could not prepare messages. In a private window, that is normal.')); }
   stayConnected(true);
 }
 

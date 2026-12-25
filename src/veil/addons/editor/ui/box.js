@@ -2,13 +2,14 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // A box on top of a picture that can be moved and has four corners: with a finger, a mouse, keys or a gamepad.
 
+import { t } from '../../kit/i18n.js';
 import { moveFrame } from './edits.js';
 
 /** @typedef {import('./edits.js').Frame} Frame */
 
 const KEY_STEP = 0.01;
 /** @type {[string, string][]} */
-const CORNERS = [['top-left', 'Top left corner'], ['top-right', 'Top right corner'], ['bottom-left', 'Bottom left corner'], ['bottom-right', 'Bottom right corner']];
+const CORNERS = [['top-left', t('Top left corner')], ['top-right', t('Top right corner')], ['bottom-left', t('Bottom left corner')], ['bottom-right', t('Bottom right corner')]];
 /** Where the arrows go while nothing is held: the box lies between its corners. @type {Record<string, Record<string, string>>} */
 const WAYS = {
   'top-left': { right: 'top-right', down: 'all' }, 'top-right': { left: 'top-left', down: 'all' }, all: { up: 'top-left', down: 'bottom-left' },

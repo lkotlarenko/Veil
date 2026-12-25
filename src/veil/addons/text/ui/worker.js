@@ -3,6 +3,7 @@
 // Does the work with text next to the page, so that the page never stands still.
 // ``run.js`` stops it if something takes too long. It never uses the network.
 
+import { t } from '../../kit/i18n.js';
 import { CONVERSIONS, MAX_TEXT, TOO_LONG, TextProblem } from './convert.js';
 import { characters, count } from './count.js';
 import { convertData, previewData } from './data.js';
@@ -36,5 +37,5 @@ const TASKS = {
 
 addEventListener('message', async ({ origin, data: { id, task, args } }) => {
   if (origin !== '') return; // Only the page that started this can write here, and such messages have no origin.
-  try { postMessage({ id, result: await /** @type {any} */ (TASKS)[task](...args) }); } catch (error) { postMessage({ id, problem: error instanceof TextProblem ? error.message : 'This did not work with this text.' }); }
+  try { postMessage({ id, result: await /** @type {any} */ (TASKS)[task](...args) }); } catch (error) { postMessage({ id, problem: error instanceof TextProblem ? error.message : t('This did not work with this text.') }); }
 });

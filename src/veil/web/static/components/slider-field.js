@@ -4,6 +4,7 @@
 
 import { onAction } from '../input/actions.js';
 import { button, h } from '../kit/dom.js';
+import { t } from '../kit/i18n.js';
 
 /** One press of a direction button moves this many steps, a trigger only one. */
 const BIG_STEP = 5;
@@ -16,7 +17,7 @@ const BIG_STEP = 5;
 export function sliderField({ label, min, max, step = 1, value, usual = 0, text = String, changed }) {
   const shown = h('output', { class: 'small' });
   const input = h('input', { type: 'range', class: 'range', min, max, step, 'aria-label': label });
-  const reset = button({ label: `Reset ${label.toLowerCase()}`, icon: 'rotate-ccw', iconOnly: true, kind: 'quiet', onClick: () => { set(usual); input.focus(); changed(usual, true); } });
+  const reset = button({ label: t`Reset ${label.toLowerCase()}`, icon: 'rotate-ccw', iconOnly: true, kind: 'quiet', onClick: () => { set(usual); input.focus(); changed(usual, true); } });
   const show = () => {
     const now = Number(input.value);
     shown.textContent = text(now);

@@ -3,6 +3,7 @@
 // Plays a film from its parts, turned and cropped as it will be. Nothing is made for this:
 // the browser plays the original and jumps over what was cut out.
 
+import { t } from '../../kit/i18n.js';
 import { clamp, PLAIN_LOOK, timeOf, totalOf } from './cuts.js';
 import { middleFrame } from './edits.js';
 import { createFrame } from './frame.js';
@@ -35,10 +36,10 @@ export function createPlayer(host, { source, moved, played, subtitles, cropped }
   const plane = h('div', { class: 'ed-plane' }, video, canvas);
   const cell = h('div', { class: 'ed-cell' }, plane);
   const screen = h('div', { class: 'ed-screen' }, cell, subtitles.element);
-  const badge = h('p', { class: 'ed-badge', hidden: true }, 'Before');
-  const note = h('p', { class: 'ed-note small', hidden: true }, 'This browser cannot play this video, so you see single pictures. The result will be fine.');
+  const badge = h('p', { class: 'ed-badge', hidden: true }, t('Before'));
+  const note = h('p', { class: 'ed-note small', hidden: true }, t('This browser cannot play this video, so you see single pictures. The result will be fine.'));
   const status = h('div', { class: 'ed-status', role: 'status' });
-  const element = h('div', { class: 'ed-stage', tabIndex: 0, role: 'group', 'aria-label': 'Preview' }, h('div', { class: 'ed-picture' }, screen), badge, note, status);
+  const element = h('div', { class: 'ed-stage', tabIndex: 0, role: 'group', 'aria-label': t('Preview') }, h('div', { class: 'ed-picture' }, screen), badge, note, status);
 
   /** @type {Part[]} */
   let parts = [];
@@ -182,7 +183,7 @@ export function createPlayer(host, { source, moved, played, subtitles, cropped }
       // Without a touch or a click, for example with a gamepad, some browsers only play without sound.
       if (!playing || video.error) return;
       video.muted = true;
-      try { await video.play(); host.toast('Your browser plays without sound until you touch or click the page once.'); } catch { pause(); }
+      try { await video.play(); host.toast(t('Your browser plays without sound until you touch or click the page once.')); } catch { pause(); }
     }
   };
   const step = () => {
@@ -204,7 +205,7 @@ export function createPlayer(host, { source, moved, played, subtitles, cropped }
   const play = () => {
     const now = part();
     if (!now || playing) return;
-    if (strange.has(now.ref)) { host.toast('This browser cannot play this video.'); return; }
+    if (strange.has(now.ref)) { host.toast(t('This browser cannot play this video.')); return; }
     if (spot.at >= now.to - 0.05 && spot.index === parts.length - 1) spot = { index: 0, at: parts[0].from };
     else if (spot.at < now.from || spot.at >= now.to) spot = { index: spot.index, at: now.from };
     playing = true;

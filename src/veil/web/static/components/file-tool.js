@@ -5,6 +5,7 @@
 import { toast } from '../kit/dialog.js';
 import { button, explain, fill, h } from '../kit/dom.js';
 import { switchField } from '../kit/form.js';
+import { t } from '../kit/i18n.js';
 import { fileField } from './file-picker.js';
 import { folderField } from './folder-field.js';
 
@@ -32,12 +33,12 @@ export function fileTool(host, { kinds, inside, action, reason, options, estimat
   const chosen = options(() => update());
   const files = fileField({ kinds, changed: () => update() });
   const folder = folderField({ inside });
-  const details = switchField({ label: 'Keep details', help: 'Such as the date, the camera and the place. Switch this off before you share files with strangers.', checked: true });
+  const details = switchField({ label: t('Keep details'), help: t('Such as the date, the camera and the place. Switch this off before you share files with strangers.'), checked: true });
   const form = h('div', { class: 'stack fill' },
-    h('section', { class: 'card stack fill' }, h('h2', {}, 'Files'), files.element),
-    h('section', { class: 'card stack fill' }, h('h2', {}, 'What you want'), chosen.element, details.element),
-    h('section', { class: 'card stack fill' }, h('h2', {}, 'Where the results go'), folder.element),
-    h('div', { class: 'stack fill' }, guess, h('div', {}, start), h('p', { class: 'soft small' }, 'Your original files always stay as they are.')));
+    h('section', { class: 'card stack fill' }, h('h2', {}, t('Files')), files.element),
+    h('section', { class: 'card stack fill' }, h('h2', {}, t('What you want')), chosen.element, details.element),
+    h('section', { class: 'card stack fill' }, h('h2', {}, t('Where the results go')), folder.element),
+    h('div', { class: 'stack fill' }, guess, h('div', {}, start), h('p', { class: 'soft small' }, t('Your original files always stay as they are.'))));
 
   let timer = 0;
   let asked = 0;
@@ -45,13 +46,13 @@ export function fileTool(host, { kinds, inside, action, reason, options, estimat
     if (!ready) return;
     const now = files.files();
     chosen.update?.(now);
-    const values = now.length ? chosen.read() : 'Choose files first.';
+    const values = now.length ? chosen.read() : t('Choose files first.');
     start.disabled = typeof values === 'string';
     clearTimeout(timer);
     asked += 1;
     const mine = asked;
     if (typeof values === 'string') { fill(guess, values); return; }
-    fill(guess, estimate ? 'Estimating the size…' : '');
+    fill(guess, estimate ? t('Estimating the size…') : '');
     if (estimate) timer = window.setTimeout(async () => {
       let answer;
       try { answer = await estimate(now, values); } catch (error) { answer = explain(error); }
@@ -63,7 +64,7 @@ export function fileTool(host, { kinds, inside, action, reason, options, estimat
   function follow(job) {
     work.dataset.job = job.id;
     const again = () => { form.hidden = false; work.hidden = true; delete work.dataset.job; fill(work); host.focusElement(start.disabled ? /** @type {HTMLElement} */ (form.querySelector('button')) : start); };
-    const { element } = host.resultCard(job, { owner: folder.owner, back: again, more: [{ label: 'More files', run: () => { files.set([]); again(); } }] });
+    const { element } = host.resultCard(job, { owner: folder.owner, back: again, more: [{ label: t('More files'), run: () => { files.set([]); again(); } }] });
     fill(work, element);
     form.hidden = true;
     work.hidden = false;

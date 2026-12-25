@@ -4,26 +4,27 @@
 
 import { copyText } from '../kit/clipboard.js';
 import { button, fill, h, icon, svg } from '../kit/dom.js';
+import { t } from '../kit/i18n.js';
 import { PLACES, WAYS } from './places.js';
 
 const GUIDE = 'https://github.com/lkotlarenko/Veil/blob/main/docs/ADDON_SDK.md';
-const SIDES = { page: 'Page', program: 'Program', both: 'Page and program' };
+const SIDES = { page: 'Page', program: t('Program'), both: t('Page and program') };
 
 /** @param {import('./places.js').Place} place */
 function describe(place) {
   /** @param {string} title @param {string} sign @param {string[]} texts */
   const points = (title, sign, texts) => h('div', { class: 'stack stack-tight fill' }, h('h3', {}, title), h('ul', { class: `points ${sign === 'ban' ? 'no' : ''}` }, texts.map(text => h('li', {}, icon(sign), h('span', { class: 'any-name' }, text)))));
   return [h('h2', { class: 'row' }, icon(place.icon), place.name), h('p', {}, place.text),
-    h('div', { class: 'studio-two' }, points('It can', 'circle-check', place.can), points('It cannot', 'ban', place.cannot)),
-    h('h3', {}, 'What you write'),
+    h('div', { class: 'studio-two' }, points(t('It can'), 'circle-check', place.can), points(t('It cannot'), 'ban', place.cannot)),
+    h('h3', {}, t('What you write')),
     h('ul', { class: 'list' }, place.calls.map(({ call, text, side }) => h('li', {}, h('div', { class: 'grow stack stack-tight' }, h('code', { class: 'studio-code any-name' }, call),
-      h('p', { class: 'small soft' }, side && h('span', { class: 'badge' }, SIDES[side]), side && ' ', text)), button({ label: 'Copy', about: call, icon: 'copy', iconOnly: true, kind: 'quiet', onClick: () => { void copyText(call); } })))),
-    h('p', {}, h('a', { href: `${GUIDE}#${place.more}`, target: '_blank', rel: 'noopener noreferrer' }, 'Read more in the guide'))];
+      h('p', { class: 'small soft' }, side && h('span', { class: 'badge' }, SIDES[side]), side && ' ', text)), button({ label: t('Copy'), about: call, icon: 'copy', iconOnly: true, kind: 'quiet', onClick: () => { void copyText(call); } })))),
+    h('p', {}, h('a', { href: `${GUIDE}#${place.more}`, target: '_blank', rel: 'noopener noreferrer' }, t('Read more in the guide')))];
 }
 
 export function mapPart() {
   const lines = svg('svg', { class: 'studio-lines', 'aria-hidden': 'true' });
-  const detail = h('section', { class: 'card stack fill', role: 'status', 'aria-label': 'About this part' });
+  const detail = h('section', { class: 'card stack fill', role: 'status', 'aria-label': t('About this part') });
   /** @type {Map<string, HTMLButtonElement>} */
   const parts = new Map();
   let chosen = 'page';
@@ -31,8 +32,8 @@ export function mapPart() {
     parts.set(place.id, h('button', { type: 'button', class: `studio-place at-${place.id}`, on: { click: () => choose(place.id) }, data: place.id === chosen ? { first: '' } : {} },
       icon(place.icon, 'icon-large'), h('span', {}, h('strong', {}, place.name), ' ', h('span', { class: 'soft small' }, place.short))));
   }
-  const map = h('div', { class: 'studio-map', role: 'group', 'aria-label': 'How an addon plugs into Veil' }, lines,
-    h('div', { class: 'studio-zone locked', 'aria-hidden': 'true' }, h('span', { class: 'small' }, icon('lock'), 'Locked in')), h('div', { class: 'studio-zone own', 'aria-hidden': 'true' }, h('span', { class: 'small' }, icon('shield'), 'Inside Veil')), [...parts.values()]);
+  const map = h('div', { class: 'studio-map', role: 'group', 'aria-label': t('How an addon plugs into Veil') }, lines,
+    h('div', { class: 'studio-zone locked', 'aria-hidden': 'true' }, h('span', { class: 'small' }, icon('lock'), t('Locked in'))), h('div', { class: 'studio-zone own', 'aria-hidden': 'true' }, h('span', { class: 'small' }, icon('shield'), t('Inside Veil'))), [...parts.values()]);
 
   /** Lines go from the edge of one part to the edge of the next, side by side or below each other. */
   function draw() {
@@ -59,5 +60,5 @@ export function mapPart() {
   const watch = new ResizeObserver(draw);
   watch.observe(map);
   choose(chosen);
-  return { element: h('div', { class: 'stack fill' }, h('p', {}, 'An addon is a small package with a page, and sometimes a program. Both are locked in, and everything they need is a question to Veil. Choose a part to see what it can do.'), map, detail), stop: () => watch.disconnect() };
+  return { element: h('div', { class: 'stack fill' }, h('p', {}, t('An addon is a small package with a page, and sometimes a program. Both are locked in, and everything they need is a question to Veil. Choose a part to see what it can do.')), map, detail), stop: () => watch.disconnect() };
 }

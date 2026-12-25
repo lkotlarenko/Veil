@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The page of Cards. Its parts are only made when somebody opens them.
 
+import { t } from '../../kit/i18n.js';
 import { createBrowser } from './browse.js';
 import { createDecks } from './decks.js';
 import { createEditor } from './edit.js';
@@ -9,7 +10,7 @@ import { createStats } from './stats.js';
 import { createStudy } from './study.js';
 
 /** @type {[string, string][]} */
-const TABS = [['', 'Decks'], ['browse', 'Browse'], ['stats', 'Statistics']];
+const TABS = [['', t('Decks')], ['browse', t('Browse')], ['stats', t('Statistics')]];
 
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
 export default function start(host) {
@@ -35,10 +36,10 @@ export default function start(host) {
   };
 
   const title = h('h1', { tabIndex: -1 }, host.addon.name);
-  const settings = button({ label: 'Settings of Cards', icon: 'settings', iconOnly: true, kind: 'quiet', onClick: () => { void host.openSettings(); } });
-  const tabs = h('div', { class: 'choice', role: 'group', 'aria-label': 'Parts of Cards' }, TABS.map(([name, label]) => h('button', { type: 'button', on: { click: () => host.go(name) } }, label)));
+  const settings = button({ label: t('Settings of Cards'), icon: 'settings', iconOnly: true, kind: 'quiet', onClick: () => { void host.openSettings(); } });
+  const tabs = h('div', { class: 'choice', role: 'group', 'aria-label': t('Parts of Cards') }, TABS.map(([name, label]) => h('button', { type: 'button', on: { click: () => host.go(name) } }, label)));
   const place = h('div');
-  const back = button({ label: 'Back', icon: 'arrow-left', iconOnly: true, kind: 'quiet', onClick: () => leave() });
+  const back = button({ label: t('Back'), icon: 'arrow-left', iconOnly: true, kind: 'quiet', onClick: () => leave() });
   const head = h('div', { class: 'row row-apart' }, h('div', { class: 'row' }, back, title), settings);
   fill(host.root, h('div', { class: 'stack fill cd-page' }, head, tabs, place));
 
@@ -59,7 +60,7 @@ export default function start(host) {
       current = known;
       path = next;
       const now = view(known);
-      if (known !== 'study') fill(title, known === 'add' ? 'New card' : known === 'edit' ? 'Edit' : host.addon.name);
+      if (known !== 'study') fill(title, known === 'add' ? t('New card') : known === 'edit' ? t('Edit') : host.addon.name);
       tabs.hidden = writing || known === 'study';
       settings.hidden = writing || known === 'study';
       back.hidden = !writing && known !== 'study';

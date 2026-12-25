@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // All frames in a row. Only those near the visible part exist, so thousands are as quick as a few.
 
+import { t } from '../../kit/i18n.js';
 import { clamp, secondsText } from './frames.js';
 import { paint } from './sheets.js';
 
@@ -17,7 +18,7 @@ const EXTRA = 3;
 export function createReel(host, { sheets, choose, go }) {
   const { h } = host;
   const long = h('div', { class: 'ed-reel-long' });
-  const element = h('div', { class: 'ed-reel', role: 'group', 'aria-label': 'Frames' }, long);
+  const element = h('div', { class: 'ed-reel', role: 'group', 'aria-label': t('Frames') }, long);
   /** @type {Map<number, { button: HTMLButtonElement, canvas: HTMLCanvasElement, number: HTMLElement, time: HTMLElement, drawn: string }>} */
   const cells = new Map();
   /** @type {Step[]} */
@@ -57,7 +58,7 @@ export function createReel(host, { sheets, choose, go }) {
       const [ref, number, delay] = steps[place];
       item.button.setAttribute('aria-pressed', String(several ? chosen.has(place) : place === at));
       item.button.classList.toggle('now', place === at);
-      item.button.setAttribute('aria-label', `Frame ${place + 1}, ${secondsText(delay)}${several && place === at ? ', shown' : ''}`);
+      item.button.setAttribute('aria-label', t`Frame ${place + 1}, ${secondsText(delay)}${several && place === at ? ', shown' : ''}`);
       item.number.textContent = String(place + 1);
       item.time.textContent = secondsText(delay);
       const key = `${number} ${ref}`;

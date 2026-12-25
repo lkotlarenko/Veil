@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Turns data from one way of writing it into another one, and shows it as a table.
 
+import { t } from '../../kit/i18n.js';
 import { TextProblem } from './convert.js';
 import { asTable, readTable, separator, writeTable } from './tables.js';
 import { readToml, writeToml } from './toml.js';
@@ -31,14 +32,14 @@ export function guess(text) {
 
 /** @param {string} text @param {Wish} wish @returns {{ from: string, value: Value }} */
 function read(text, { from, names, numbers }) {
-  if (!text.trim()) throw new TextProblem('There is no text yet.');
+  if (!text.trim()) throw new TextProblem(t('There is no text yet.'));
   const format = from === 'auto' ? guess(text) : from;
   try {
     const value = format === 'json' ? readJson(text) : format === 'yaml' ? readYaml(text) : format === 'toml' ? readToml(text) : readTable(text, { names, numbers, sign: format === 'tsv' ? '\t' : undefined });
     return { from: format, value };
   } catch (error) {
     if (!(error instanceof TextProblem) || from !== 'auto') throw error;
-    throw new TextProblem(`Veil read this as ${format.toUpperCase()}. ${error.message}`);
+    throw new TextProblem(t`Veil read this as ${format.toUpperCase()}. ${error.message}`);
   }
 }
 

@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // What is done to a sound, and where it is silent. Nothing here touches the page.
 
+import { t } from '../../kit/i18n.js';
 import { SHORTEST, tidy } from './cuts.js';
 import { same } from './edits.js';
 
@@ -19,8 +20,8 @@ const FLAT = BANDS.map(() => 0);
 export const PLAIN = { noise: 0, hum: 0, low: 0, high: 0, gain: 0, loudness: 'off', bands: FLAT, speed: 1, tape: false, mono: false, fade_in: 0, fade_out: 0 };
 /** @type {[string, string, number[]][]} */
 export const TONES = [
-  ['flat', 'As it is', FLAT], ['voice', 'Voice clarity', [-4, -2, -2, 0, 3, 3, 1, 0]], ['bass', 'Bass boost', [6, 4, 1, 0, 0, 0, 0, 0]],
-  ['warm', 'Warm', [2, 3, 2, 0, -1, -2, -2, -2]], ['treble', 'Treble', [0, 0, 0, 0, 1, 3, 4, 4]],
+  ['flat', t('As it is'), FLAT], ['voice', t('Voice clarity'), [-4, -2, -2, 0, 3, 3, 1, 0]], ['bass', t('Bass boost'), [6, 4, 1, 0, 0, 0, 0, 0]],
+  ['warm', t('Warm'), [2, 3, 2, 0, -1, -2, -2, -2]], ['treble', t('Treble'), [0, 0, 0, 0, 1, 3, 4, 4]],
 ];
 const QUIET = -64;
 /** Shorter pauses belong to the way somebody speaks. */

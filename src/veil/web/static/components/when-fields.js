@@ -7,6 +7,7 @@ import { focusElement } from '../input/focus.js';
 import { addDays, addMonths, dayText, isDay, monthDays, readTime, timeText } from '../kit/days.js';
 import { openDialog } from '../kit/dialog.js';
 import { button, fill, h, icon } from '../kit/dom.js';
+import { LOCALE, t } from '../kit/i18n.js';
 import { TAG_NAMES } from '../kit/theme.js';
 
 const SHORT = /** @type {Intl.DateTimeFormatOptions} */ ({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
@@ -46,9 +47,9 @@ export async function askDay({ title, value, today, clear }) {
     return false; // Beyond the month are the buttons.
   });
   const dialog = openDialog({ title, content: [
-    h('div', { class: 'row row-apart when-turn' }, button({ label: 'Month before', icon: 'chevron-left', iconOnly: true, kind: 'quiet', onClick: () => turn(-1) }), name, button({ label: 'Next month', icon: 'chevron-right', iconOnly: true, kind: 'quiet', onClick: () => turn(1) })),
+    h('div', { class: 'row row-apart when-turn' }, button({ label: t('Month before'), icon: 'chevron-left', iconOnly: true, kind: 'quiet', onClick: () => turn(-1) }), name, button({ label: t('Next month'), icon: 'chevron-right', iconOnly: true, kind: 'quiet', onClick: () => turn(1) })),
     grid,
-    h('div', { class: 'dialog-actions' }, clear && button({ label: clear, onClick: () => take('') }), button({ label: 'Today', onClick: () => take(today) })),
+    h('div', { class: 'dialog-actions' }, clear && button({ label: clear, onClick: () => take('') }), button({ label: t('Today'), onClick: () => take(today) })),
   ] });
   dialog.body.classList.add('fill');
   focusElement(/** @type {HTMLElement} */ (grid.querySelector(`[data-day="${shown}"]`)));
@@ -65,21 +66,21 @@ export async function askTime({ title, value }) {
   /** @type {string | undefined} */
   let chosen;
   let [hour, minute] = (readTime(value) || '08:00').split(':');
-  const field = h('input', { class: 'input', 'aria-label': 'Time', autocomplete: 'off', spellcheck: false, value: timeText(`${hour}:${minute}`), on: { input: () => {
+  const field = h('input', { class: 'input', 'aria-label': t('Time'), autocomplete: 'off', spellcheck: false, value: timeText(`${hour}:${minute}`), on: { input: () => {
     const time = readTime(field.value);
     if (time) { [hour, minute] = time.split(':'); mark(); }
     fill(problem);
   } } });
   const problem = h('p', { class: 'problem', role: 'alert' });
   /** @param {string} part @param {boolean} hours */
-  const cell = (part, hours) => h('button', { type: 'button', class: 'when-day', data: { part }, 'aria-label': hours ? timeText(`${part}:00`) : `${Number(part)} minutes`, on: { click: () => {
+  const cell = (part, hours) => h('button', { type: 'button', class: 'when-day', data: { part }, 'aria-label': hours ? timeText(`${part}:00`) : t`${Number(part)} minutes`, on: { click: () => {
     if (hours) hour = part; else minute = part;
     field.value = timeText(`${hour}:${minute}`);
     fill(problem);
     mark();
   } } }, hours ? hourText(part) : `:${part}`);
-  const hours = h('div', { class: 'when-hours', role: 'group', 'aria-label': 'Hour' }, Array.from({ length: 24 }, (_, index) => cell(String(index).padStart(2, '0'), true)));
-  const minutes = h('div', { class: 'when-hours', role: 'group', 'aria-label': 'Minutes' }, Array.from({ length: 12 }, (_, index) => cell(String(index * 5).padStart(2, '0'), false)));
+  const hours = h('div', { class: 'when-hours', role: 'group', 'aria-label': t('Hour') }, Array.from({ length: 24 }, (_, index) => cell(String(index).padStart(2, '0'), true)));
+  const minutes = h('div', { class: 'when-hours', role: 'group', 'aria-label': t('Minutes') }, Array.from({ length: 12 }, (_, index) => cell(String(index * 5).padStart(2, '0'), false)));
   const mark = () => {
     for (const item of /** @type {HTMLElement[]} */ ([...hours.children])) item.setAttribute('aria-pressed', String(item.dataset.part === hour));
     for (const item of /** @type {HTMLElement[]} */ ([...minutes.children])) item.setAttribute('aria-pressed', String(item.dataset.part === minute));
@@ -88,10 +89,10 @@ export async function askTime({ title, value }) {
   const dialog = openDialog({ title, content: [h('form', { class: 'stack fill', on: { submit: (/** @type {SubmitEvent} */ event) => {
     event.preventDefault();
     const time = readTime(field.value);
-    if (!time) { fill(problem, 'Enter a time such as 8:30.'); return; }
+    if (!time) { fill(problem, t('Enter a time such as 8:30.')); return; }
     chosen = time;
     dialog.close();
-  } } }, field, problem, hours, minutes, h('div', { class: 'dialog-actions' }, button({ label: 'Use this time', type: 'submit', kind: 'primary' })))] });
+  } } }, field, problem, hours, minutes, h('div', { class: 'dialog-actions' }, button({ label: t('Use this time'), type: 'submit', kind: 'primary' })))] });
   dialog.body.classList.add('fill');
   focusElement(/** @type {HTMLElement} */ (hours.querySelector('[aria-pressed="true"]')));
   await dialog.closed;
@@ -99,7 +100,7 @@ export async function askTime({ title, value }) {
 }
 
 /** The hour alone, such as 8 or 8 AM. @param {string} hour */
-const hourText = hour => new Date(`2000-01-01T${hour}:00:00Z`).toLocaleTimeString(undefined, { hour: 'numeric', timeZone: 'UTC' });
+const hourText = hour => new Date(`2000-01-01T${hour}:00:00Z`).toLocaleTimeString(LOCALE, { hour: 'numeric', timeZone: 'UTC' });
 
 let fields = 0;
 
@@ -125,10 +126,10 @@ function chosenField(label, sign, value, describe, choose, onChange, none) {
 }
 
 /** @param {{ label: string, value: string, today: string, clear?: string, none?: string, onChange?: (day: string) => void }} options */
-export const dayField = ({ label, value, today, clear, none = 'Choose a day', onChange }) => chosenField(label, 'calendar', value, day => dayText(day, SHORT), now => askDay({ title: label, value: now, today, clear }), onChange, none);
+export const dayField = ({ label, value, today, clear, none = t('Choose a day'), onChange }) => chosenField(label, 'calendar', value, day => dayText(day, SHORT), now => askDay({ title: label, value: now, today, clear }), onChange, none);
 
 /** @param {{ label: string, value: string, none?: string, onChange?: (time: string) => void }} options */
-export const timeField = ({ label, value, none = 'Choose a time', onChange }) => chosenField(label, 'clock', value, timeText, now => askTime({ title: label, value: now }), onChange, none);
+export const timeField = ({ label, value, none = t('Choose a time'), onChange }) => chosenField(label, 'clock', value, timeText, now => askTime({ title: label, value: now }), onChange, none);
 
 /** One of the colours for people's own things. @param {{ label: string, value: string, onChange?: (name: string) => void }} options */
 export function colourField({ label, value, onChange }) {

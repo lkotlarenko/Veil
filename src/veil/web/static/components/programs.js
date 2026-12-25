@@ -7,6 +7,7 @@ import { api } from '../kit/api.js';
 import { ask, openDialog, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { jobs } from '../kit/events.js';
+import { t } from '../kit/i18n.js';
 import { jobCard, jobProblem, sizeText } from './job-card.js';
 import { manyField } from './many-field.js';
 
@@ -22,7 +23,7 @@ async function loadPrograms() { return (await api('/api/programs')).programs; }
 
 /** @param {Program} program */
 function facts(program) {
-  return h('span', {}, `${program.licence} · `, h('a', { href: program.homepage, target: '_blank', rel: 'noopener noreferrer' }, `About ${program.name}`));
+  return h('span', {}, `${program.licence} · `, h('a', { href: program.homepage, target: '_blank', rel: 'noopener noreferrer' }, t`About ${program.name}`));
 }
 
 /**
@@ -37,9 +38,9 @@ async function setUp(area, ids, done, running) {
   try {
     const job = running ? jobs.get(running) || (await api(`/api/jobs/${running}`)).job : (await api('/api/programs/install', { programs: ids })).job;
     const card = jobCard(job, now => {
-      if (now.state !== 'succeeded') return jobProblem(now, { label: 'Try again', run: again });
+      if (now.state !== 'succeeded') return jobProblem(now, { label: t('Try again'), run: again });
       queueMicrotask(done);
-      return [h('p', { class: 'row' }, icon('circle-check'), 'Ready.')];
+      return [h('p', { class: 'row' }, icon('circle-check'), t('Ready.'))];
     });
     fill(area, card.element);
     card.element.querySelector('button')?.focus();
@@ -64,11 +65,11 @@ function suggested(parts) {
 function offer({ missing, whole, parts, go }) {
   let chosen = suggested(parts).slice(0, whole?.one_part ? 1 : undefined);
   const text = h('p', { class: 'soft', role: 'status' });
-  const start = button({ label: 'Set up', icon: 'cloud-download', kind: 'primary', first: !parts.length, onClick: () => go([...missing, ...chosen].map(({ id }) => id)) });
+  const start = button({ label: t('Set up'), icon: 'cloud-download', kind: 'primary', first: !parts.length, onClick: () => go([...missing, ...chosen].map(({ id }) => id)) });
   const draw = () => {
     const all = [...missing, ...chosen];
     start.disabled = parts.length > 0 && !chosen.length;
-    fill(text, start.disabled ? 'Choose at least one.' : `Veil can download ${listed(all.map(({ name }) => name))} now (${sizeText(all.reduce((sum, { size }) => sum + size, 0))}) from ${listed([...new Set(all.flatMap(({ from }) => from))])} and keep it in its own folder. Nothing else on your computer changes, and you can remove it in the settings.`);
+    fill(text, start.disabled ? t('Choose at least one.') : t`Veil can download ${listed(all.map(({ name }) => name))} now (${sizeText(all.reduce((sum, { size }) => sum + size, 0))}) from ${listed([...new Set(all.flatMap(({ from }) => from))])} and keep it in its own folder. Nothing else on your computer changes, and you can remove it in the settings.`);
   };
   draw();
   const order = [...chosen, ...parts.filter(part => !chosen.includes(part))];
@@ -90,16 +91,16 @@ export async function setupCard({ programs, reason, ready }) {
   const area = h('div', { class: 'stack fill' });
   const unavailable = [...missing, ...parts].filter(program => !program.offered);
   const start = (/** @type {string[]} */ ids) => { void setUp(area, ids, ready); };
-  fill(area, h('section', { class: 'card stack fill' }, h('h2', { class: 'row' }, icon('wrench'), unavailable.length ? 'Something is missing' : 'One step to set up'), h('p', {}, reason),
-    ...(unavailable.length ? [[...new Set(unavailable.map(program => program.unavailable))].map(why => h('p', {}, why)), unavailable.some(program => program.from_system) && h('div', {}, button({ label: 'Look again', kind: 'primary', onClick: ready }))]
+  fill(area, h('section', { class: 'card stack fill' }, h('h2', { class: 'row' }, icon('wrench'), unavailable.length ? t('Something is missing') : t('One step to set up')), h('p', {}, reason),
+    ...(unavailable.length ? [[...new Set(unavailable.map(program => program.unavailable))].map(why => h('p', {}, why)), unavailable.some(program => program.from_system) && h('div', {}, button({ label: t('Look again'), kind: 'primary', onClick: ready }))]
       : offer({ missing, whole, parts, go: start })),
-    missing.length > 0 && h('details', {}, h('summary', {}, 'What is this?'), h('ul', { class: 'list' }, missing.map(program => h('li', {}, h('div', { class: 'grow' }, h('p', {}, h('strong', {}, `${program.name} ${program.newest}`)), h('p', {}, program.purpose), h('p', { class: 'soft small' }, facts(program)))))))));
+    missing.length > 0 && h('details', {}, h('summary', {}, t('What is this?')), h('ul', { class: 'list' }, missing.map(program => h('li', {}, h('div', { class: 'grow' }, h('p', {}, h('strong', {}, `${program.name} ${program.newest}`)), h('p', {}, program.purpose), h('p', { class: 'soft small' }, facts(program)))))))));
   const running = [...missing, ...parts].find(program => program.job);
   if (running) void setUp(area, [running.id], ready, running.job);
   return area;
 }
 
-const STATES = { own: 'Set up by Veil', system: 'Already on this computer', missing: 'Not set up' };
+const STATES = { own: t('Set up by Veil'), system: t('Already on this computer'), missing: t('Not set up') };
 
 /** The list in the settings. */
 export function programsSection() {
@@ -122,8 +123,8 @@ export function programsSection() {
   const done = () => { fill(progress); void load().catch(error => toast(explain(error), { problem: true })); };
   /** @param {Program} program */
   const remove = async program => {
-    const text = program.part_of ? 'You can set it up again at any time. Your files are not touched.' : `Tools that need it ask you to set it up again. Your files are not touched.${program.parts_name ? ` Its ${program.parts_name.toLowerCase()} are removed, too.` : ''}`;
-    if (!await ask({ title: `Remove ${program.name}?`, text, confirm: 'Remove' })) return;
+    const text = program.part_of ? t('You can set it up again at any time. Your files are not touched.') : t`Tools that need it ask you to set it up again. Your files are not touched.${program.parts_name ? t` Its ${program.parts_name.toLowerCase()} are removed, too.` : ''}`;
+    if (!await ask({ title: t`Remove ${program.name}?`, text, confirm: t('Remove') })) return;
     try { await api('/api/programs/remove', { program: program.id }); await load(); } catch (error) { toast(explain(error), { problem: true }); }
   };
   /** @param {Program} program @param {string} action @param {(now: Program) => string} say */
@@ -137,33 +138,33 @@ export function programsSection() {
   /** Something with parts, or a part, is first explained and then fetched. @param {Program} program @param {Program[]} parts */
   const fetchParts = (program, parts) => {
     const none = parts.every(part => part.state === 'missing');
-    const dialog = openDialog({ title: `Set up ${program.name}`, content: [h('p', {}, program.purpose), ...offer({ missing: [program], whole: program, parts: none ? parts : [], go: ids => { dialog.close(); void setUp(progress, ids, done); } })] });
+    const dialog = openDialog({ title: t`Set up ${program.name}`, content: [h('p', {}, program.purpose), ...offer({ missing: [program], whole: program, parts: none ? parts : [], go: ids => { dialog.close(); void setUp(progress, ids, done); } })] });
     dialog.body.classList.add('fill');
   };
   /** Newer versions, for programs that change often. @param {Program} program */
   const versions = program => program.state === 'own' && (program.can_look || program.previous) && h('div', { class: 'row' },
-    program.can_look && !program.outdated && button({ label: 'Look for a newer version', kind: 'quiet', onClick: () => {
-      void change(program, 'look', now => (now.outdated ? `Version ${now.newest} is ready.` : `${now.name} is up to date.`));
+    program.can_look && !program.outdated && button({ label: t('Look for a newer version'), kind: 'quiet', onClick: () => {
+      void change(program, 'look', now => (now.outdated ? t`Version ${now.newest} is ready.` : t`${now.name} is up to date.`));
     } }),
-    program.previous && button({ label: `Go back to ${program.previous}`, kind: 'quiet', onClick: () => { void change(program, 'previous', now => `${now.name} ${now.version} is in use again.`); } }));
+    program.previous && button({ label: t`Go back to ${program.previous}`, kind: 'quiet', onClick: () => { void change(program, 'previous', now => t`${now.name} ${now.version} is in use again.`); } }));
   /** @param {Program} program @param {Program[]} parts */
   const actions = (program, parts) => [
-    program.offered && (program.state === 'missing' || program.outdated) && button({ label: program.outdated ? 'Update' : 'Set up', about: program.part_of ? program.name : undefined, icon: 'cloud-download', onClick: () => {
+    program.offered && (program.state === 'missing' || program.outdated) && button({ label: program.outdated ? t('Update') : t('Set up'), about: program.part_of ? program.name : undefined, icon: 'cloud-download', onClick: () => {
       if (program.state === 'missing' && (program.part_of || parts.length)) fetchParts(program, parts); else void setUp(progress, [program.id], done);
     } }),
-    program.state === 'own' && button({ label: `Remove ${program.name}`, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => { void remove(program); } })];
+    program.state === 'own' && button({ label: t`Remove ${program.name}`, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => { void remove(program); } })];
   /** @param {Program} part */
   const partRow = part => h('li', { data: { program: part.id } }, h('div', { class: 'row row-apart' },
-    h('p', { class: 'grow roomy' }, part.name, h('span', { class: 'soft small' }, ` · ${sizeText(part.size)}${part.state === 'missing' ? '' : ` · ${STATES[part.state]}`}${part.outdated ? ' · A newer version is ready' : ''}`)), actions(part, [])));
+    h('p', { class: 'grow roomy' }, part.name, h('span', { class: 'soft small' }, ` · ${sizeText(part.size)}${part.state === 'missing' ? '' : ` · ${STATES[part.state]}`}${part.outdated ? t(' · A newer version is ready') : ''}`)), actions(part, [])));
   /** @param {Program} program @param {Program[]} parts */
   const row = (program, parts) => {
     const there = parts.filter(part => part.state !== 'missing');
     const more = parts.length > 0 && program.state !== 'missing' && h('details', { open: open.has(program.id), on: { toggle: () => { if (/** @type {HTMLDetailsElement} */ (more).open) open.add(program.id); else open.delete(program.id); } } },
-      h('summary', {}, `${program.parts_name} (${there.length ? listed(there.map(part => part.name)) : 'none yet'})`), h('ul', { class: 'list' }, [...there, ...parts.filter(part => !there.includes(part))].map(partRow)));
+      h('summary', {}, `${program.parts_name} (${there.length ? listed(there.map(part => part.name)) : t('none yet')})`), h('ul', { class: 'list' }, [...there, ...parts.filter(part => !there.includes(part))].map(partRow)));
     return h('li', { data: { program: program.id } }, h('div', { class: 'grow stack stack-tight fill' }, h('div', { class: 'row row-apart' },
       h('div', { class: 'grow roomy' }, h('p', {}, h('strong', {}, program.name), program.version && ` ${program.version}`), h('p', { class: 'soft small' }, program.purpose, ' ', facts(program)),
-        h('p', { class: 'small' }, STATES[program.state], program.outdated && ` · Version ${program.newest} is ready`, program.needed_by.length > 0 && ` · Used by ${program.needed_by.join(', ')}`),
+        h('p', { class: 'small' }, STATES[program.state], program.outdated && t` · Version ${program.newest} is ready`, program.needed_by.length > 0 && t` · Used by ${program.needed_by.join(', ')}`),
         program.state === 'missing' && !program.offered && h('p', { class: 'small' }, program.unavailable)), actions(program, parts)), versions(program), more));
   };
-  return { element: h('div', { class: 'stack fill' }, h('p', { class: 'soft' }, 'Free programs that some tools use. Veil checks each download before it uses it.'), progress, list), load };
+  return { element: h('div', { class: 'stack fill' }, h('p', { class: 'soft' }, t('Free programs that some tools use. Veil checks each download before it uses it.')), progress, list), load };
 }

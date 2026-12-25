@@ -2,6 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // What all parts of the Gallery share.
 
+import { many, t } from '../../kit/i18n.js';
+
 /** @typedef {import('../../../web/static/shell/host.js').Host} Host */
 /** @typedef {import('../../../web/static/kit/events.js').Job} Job */
 /** @typedef {{ id: number, name: string, place: string, kind: 'image' | 'video' | 'audio', size: number, modified: number, saved: boolean, stars: number, web: boolean, change: boolean, motion: string | null, moving: string, folder: number, thumb: string, url: string, download_url: string }} GalleryItem */
@@ -20,10 +22,10 @@ export const FROM_WEB = -1;
 export const EMPTY = /** @type {Library} */ ({ folders: [], albums: [], tags: [], films: false, links: false, deleted: 0 });
 
 /** @param {number} count */
-export const filesText = count => `${count.toLocaleString()} ${count === 1 ? 'file' : 'files'}`;
+export const filesText = count => many(count, '{n} file', '{n} files');
 
 /** @param {number} count */
-export const foldersText = count => `${count.toLocaleString()} ${count === 1 ? 'folder' : 'folders'}`;
+export const foldersText = count => many(count, '{n} folder', '{n} folders');
 
 /** Wait until a job is done. @param {Host} host @param {Job} job @returns {Promise<Job>} */
 export function finished(host, job) {
@@ -38,8 +40,8 @@ export function finished(host, job) {
 
 /** Choose an album, or make a new one. @param {Host} host @param {Library} library @returns {Promise<{ id: number, name: string } | null>} */
 export async function chooseAlbum(host, library) {
-  const chosen = library.albums.length ? await host.choose('Add to which album?', [
-    { value: 0, label: 'New album', icon: 'plus' },
+  const chosen = library.albums.length ? await host.choose(t('Add to which album?'), [
+    { value: 0, label: t('New album'), icon: 'plus' },
     ...library.albums.map(album => ({ value: album.id, label: album.name, note: filesText(album.count), icon: 'images' })),
   ]) : 0;
   if (chosen === undefined) return null;
@@ -50,7 +52,7 @@ export async function chooseAlbum(host, library) {
 export async function newAlbum(host) {
   /** @type {{ id: number, name: string } | null} */
   let made = null;
-  await host.askText({ title: 'New album', label: 'Name', confirm: 'Make album', maxLength: 80, help: 'An album collects files from all your folders. The files stay where they are.' }, async name => {
+  await host.askText({ title: t('New album'), label: t('Name'), confirm: t('Make album'), maxLength: 80, help: t('An album collects files from all your folders. The files stay where they are.') }, async name => {
     made = { id: (await host.api('albums/new', { name })).id, name: name.trim() };
   });
   return made;

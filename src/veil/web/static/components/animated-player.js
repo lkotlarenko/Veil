@@ -5,6 +5,7 @@
 
 import { api } from '../kit/api.js';
 import { button, fill, h, icon } from '../kit/dom.js';
+import { LOCALE, t } from '../kit/i18n.js';
 
 /**
  * What Veil knows about a moving picture. Times are thousandths of a second. ``plays`` is how often it runs, 0 is for ever.
@@ -66,9 +67,9 @@ async function beginning(url, signal) {
 /** The browser takes the picture apart. It never keeps more than two frames. @param {string} url @param {string} type @param {Facts | null} facts @param {AbortSignal} signal @returns {Promise<Frames>} */
 async function fromBrowser(url, type, facts, signal) {
   const Decoder = decoderOf();
-  if (!Decoder || !await Decoder.isTypeSupported(type)) throw new Error('not supported');
+  if (!Decoder || !await Decoder.isTypeSupported(type)) throw new Error(t('not supported'));
   const response = await fetch(url, { signal, credentials: 'same-origin' });
-  if (!response.ok || !response.body || Number(response.headers.get('content-length')) > MOST_BYTES) throw new Error('not available');
+  if (!response.ok || !response.body || Number(response.headers.get('content-length')) > MOST_BYTES) throw new Error(t('not available'));
   const decoder = new Decoder({ data: response.body, type, preferAnimation: true });
   /** The next frame, already taken apart. @type {{ index: number, frame: Promise<any> } | null} */
   let ahead = null;
@@ -88,7 +89,7 @@ async function fromBrowser(url, type, facts, signal) {
     const first = await take(0);
     const [width, height] = [first.displayWidth, first.displayHeight];
     ahead = { index: 0, frame: Promise.resolve(first) };
-    if (frames < 2 || width * height > MOST_POINTS) throw new Error('nothing to play');
+    if (frames < 2 || width * height > MOST_POINTS) throw new Error(t('nothing to play'));
     const plays = facts ? facts.plays : Number.isFinite(track.repetitionCount) ? track.repetitionCount + 1 : 0;
     return {
       width, height, frames, plays, delay: index => delays[index] || INSTEAD,
@@ -160,12 +161,12 @@ export function createAnimatedPlayer({ url, name, ref, motion, ready = () => {},
   const canvas = h('canvas', { class: 'private', role: 'img', 'aria-label': name });
   const pen = canvas.getContext('2d');
   const tool = (/** @type {string} */ label, /** @type {string} */ sign, /** @type {() => void} */ onClick) => button({ label, icon: sign, iconOnly: true, onClick });
-  const playButton = tool('Play', 'play', () => toggle());
+  const playButton = tool(t('Play'), 'play', () => toggle());
   const speedButton = h('button', { type: 'button', class: 'button speed', on: { click: () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; due = 0; show(); plan(); } } });
-  const loopButton = button({ label: 'Repeat', icon: 'repeat', iconOnly: true, pressed: true, onClick: () => { loop = !loop; round = 0; show(); } });
+  const loopButton = button({ label: t('Repeat'), icon: 'repeat', iconOnly: true, pressed: true, onClick: () => { loop = !loop; round = 0; show(); } });
   const counter = h('span', { class: 'counter' });
-  const controls = h('div', { class: 'player-row', role: 'group', 'aria-label': 'Moving picture', hidden: true },
-    tool('One frame back', 'step-back', () => { step(-1); }), playButton, tool('One frame forward', 'step-forward', () => { step(1); }), counter, speedButton, loopButton);
+  const controls = h('div', { class: 'player-row', role: 'group', 'aria-label': t('Moving picture'), hidden: true },
+    tool(t('One frame back'), 'step-back', () => { step(-1); }), playButton, tool(t('One frame forward'), 'step-forward', () => { step(1); }), counter, speedButton, loopButton);
 
   /** @type {Frames | null} */
   let frames = null;
@@ -181,15 +182,15 @@ export function createAnimatedPlayer({ url, name, ref, motion, ready = () => {},
   let due = 0;
 
   const show = () => {
-    const label = playing ? 'Pause' : 'Play';
+    const label = playing ? t('Pause') : t('Play');
     fill(playButton, icon(playing ? 'pause' : 'play', 'icon-filled'));
     playButton.setAttribute('aria-label', label);
     playButton.title = label;
-    const text = `${speed.toLocaleString()}×`;
+    const text = `${speed.toLocaleString(LOCALE)}×`;
     speedButton.textContent = text;
-    speedButton.setAttribute('aria-label', `Speed ${text}`);
+    speedButton.setAttribute('aria-label', t`Speed ${text}`);
     loopButton.setAttribute('aria-pressed', String(loop));
-    counter.textContent = frames ? `${(at + 1).toLocaleString()} / ${frames.frames.toLocaleString()}` : '';
+    counter.textContent = frames ? `${(at + 1).toLocaleString(LOCALE)} / ${frames.frames.toLocaleString(LOCALE)}` : '';
     canvas.dataset.frame = String(at);
     canvas.dataset.state = playing ? 'playing' : 'paused';
   };
@@ -293,15 +294,15 @@ export function createAnimatedPlayer({ url, name, ref, motion, ready = () => {},
  */
 export function movingPreview({ still, moving, name, image }) {
   let playing = false;
-  const sign = button({ label: 'Play', icon: 'play', iconOnly: true, onClick: () => { set(!playing); } });
+  const sign = button({ label: t('Play'), icon: 'play', iconOnly: true, onClick: () => { set(!playing); } });
   sign.classList.add('preview-play');
   /** @param {boolean} on */
   const set = on => {
     playing = on;
     image.src = on ? moving : still;
     fill(sign, icon(on ? 'pause' : 'play', 'icon-filled'));
-    sign.setAttribute('aria-label', `${on ? 'Pause' : 'Play'} ${name}`);
-    sign.title = on ? 'Pause' : 'Play';
+    sign.setAttribute('aria-label', `${on ? t('Pause') : t('Play')} ${name}`);
+    sign.title = on ? t('Pause') : t('Play');
   };
   set(!keepsStill());
   return { button: sign, set, isPlaying: () => playing };

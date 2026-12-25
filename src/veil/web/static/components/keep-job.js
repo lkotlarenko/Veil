@@ -5,6 +5,7 @@
 import { api, VeilError } from '../kit/api.js';
 import { choose } from '../kit/choose.js';
 import { toast } from '../kit/dialog.js';
+import { t } from '../kit/i18n.js';
 
 /**
  * The addon needs the route ``keep``, which calls ``AddonContext.keep_result``.
@@ -13,10 +14,10 @@ import { toast } from '../kit/dialog.js';
 export async function keepJob(base, job) {
   /** @type {{ keepers: { id: string, name: string }[] }} */
   const { keepers } = await api('/api/files');
-  if (!keepers.length) throw new VeilError('There is no addon that takes files. Switch one on in the settings, such as the Gallery.', '');
-  const keeper = await choose('Where should the file go?', keepers.map(item => ({ value: item.id, label: item.name })));
+  if (!keepers.length) throw new VeilError(t('There is no addon that takes files. Switch one on in the settings, such as the Gallery.'), '');
+  const keeper = await choose(t('Where should the file go?'), keepers.map(item => ({ value: item.id, label: item.name })));
   if (!keeper) return false;
   const { name } = await api(`${base}keep`, { job: job.id, keeper });
-  toast(`Saved as “${name}”.`);
+  toast(t`Saved as “${name}”.`);
   return true;
 }

@@ -2,6 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Opens a photo and lets the worker make pages out of it.
 
+import { t } from '../../kit/i18n.js';
+
 /** @typedef {import('./worker.js').Tasks} Tasks */
 /** @typedef {import('./find.js').Pixels} Pixels */
 
@@ -12,7 +14,7 @@ const QUALITY = 0.92;
 async function load(address) {
   const image = new Image();
   image.src = address;
-  try { await image.decode(); } catch { throw new Error('This photo could not be opened. Please check the connection and try again.'); }
+  try { await image.decode(); } catch { throw new Error(t('This photo could not be opened. Please check the connection and try again.')); }
   return { width: image.naturalWidth, height: image.naturalHeight, image };
 }
 
@@ -21,7 +23,7 @@ function board(width, height) {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [width, height];
   const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) throw new Error('This browser has too little memory for the photo.');
+  if (!context) throw new Error(t('This browser has too little memory for the photo.'));
   return { canvas, context };
 }
 
@@ -38,7 +40,7 @@ export async function pack(page) {
   /** @type {Blob | null} */
   const file = await new Promise(resolve => { canvas.toBlob(resolve, 'image/jpeg', QUALITY); });
   canvas.width = 0; // Some phones only give the memory back this way.
-  if (!file) throw new Error('This browser has too little memory for the photo.');
+  if (!file) throw new Error(t('This browser has too little memory for the photo.'));
   return file;
 }
 
@@ -59,7 +61,7 @@ export async function openPhoto(address) {
   let last = 0;
   /** @type {Map<number, { resolve: (value: any) => void, reject: (problem: Error) => void }>} */
   const waiting = new Map();
-  const close = (problem = 'The work was stopped.') => {
+  const close = (problem = t('The work was stopped.')) => {
     worker.terminate();
     for (const { reject } of waiting.values()) reject(new Error(problem));
     waiting.clear();
@@ -67,16 +69,16 @@ export async function openPhoto(address) {
   worker.addEventListener('message', ({ data }) => {
     const task = waiting.get(data.id);
     waiting.delete(data.id);
-    if (data.problem) task?.reject(new Error('This page could not be made. Please move the corners.')); else task?.resolve(data.result);
+    if (data.problem) task?.reject(new Error(t('This page could not be made. Please move the corners.'))); else task?.resolve(data.result);
   });
-  worker.addEventListener('error', () => close('This page could not be made. Please try again.'));
+  worker.addEventListener('error', () => close(t('This page could not be made. Please try again.')));
   /**
    * @template {keyof Tasks} T
    * @param {T} task @param {Parameters<Tasks[T]>} args @param {Transferable[]} [moved] @returns {Promise<ReturnType<Tasks[T]>>}
    */
   const run = async (task, args, moved = []) => {
     const id = last += 1;
-    const timer = setTimeout(() => close('This page takes too long for this device. Try it on another one.'), PATIENCE);
+    const timer = setTimeout(() => close(t('This page takes too long for this device. Try it on another one.')), PATIENCE);
     try { return await new Promise((resolve, reject) => { waiting.set(id, { resolve, reject }); worker.postMessage({ id, task, args }, moved); }); } finally { clearTimeout(timer); }
   };
   const size = { width: photo.width, height: photo.height };

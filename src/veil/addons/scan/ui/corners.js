@@ -2,12 +2,13 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Moving the four corners of the paper: with a finger, a mouse, the arrow keys or a gamepad.
 
+import { t } from '../../kit/i18n.js';
 import { convex } from './find.js';
 
 /** @typedef {import('./find.js').Corners} Corners */
 /** @typedef {import('./find.js').Point} Point */
 
-const NAMES = ['Top left corner', 'Top right corner', 'Bottom right corner', 'Bottom left corner'];
+const NAMES = [t('Top left corner'), t('Top right corner'), t('Bottom right corner'), t('Bottom left corner')];
 const STEP = 0.004;
 const LOUPE = 3; // How much larger the loupe shows the photo.
 
@@ -20,13 +21,13 @@ export function createCorners(host, { changed }) {
   /** @type {Corners} */
   let corners = [[0, 0], [1, 0], [1, 1], [0, 1]];
   let held = -1;
-  const image = h('img', { alt: 'The photo', class: 'private', draggable: false });
+  const image = h('img', { alt: t('The photo'), class: 'private', draggable: false });
   const line = svg('polygon', {});
   const drawing = svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   drawing.append(line);
   const loupe = h('div', { class: 'scan-loupe', 'aria-hidden': 'true', hidden: true });
   const points = NAMES.map(name => h('button', { type: 'button', class: 'scan-corner', 'aria-label': name, 'aria-pressed': 'false' }));
-  const stage = h('div', { class: 'scan-stage', role: 'group', 'aria-label': 'Corners of the paper' }, image, drawing, points, loupe);
+  const stage = h('div', { class: 'scan-stage', role: 'group', 'aria-label': t('Corners of the paper') }, image, drawing, points, loupe);
 
   const draw = () => {
     line.setAttribute('points', corners.map(([x, y]) => `${x * 100},${y * 100}`).join(' '));
@@ -79,7 +80,7 @@ export function createCorners(host, { changed }) {
     hold(-1);
     return true;
   });
-  host.showPrompts(stage, [[['south'], 'Take or let go'], [['east'], 'Back']]);
+  host.showPrompts(stage, [[['south'], t('Take or let go')], [['east'], t('Back')]]);
   return {
     element: stage,
     /** @param {string} address */

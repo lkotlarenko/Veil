@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The smaller tools: shrink, take out hidden details, and turn pages into pictures.
 
+import { LOCALE, many, t } from '../../kit/i18n.js';
 import { readParts } from './pages.js';
 
 /**
@@ -11,26 +12,24 @@ import { readParts } from './pages.js';
  */
 
 const LEVELS = [
-  { id: 'good', name: 'Good quality', help: 'For printing. Pictures stay sharp.' },
-  { id: 'small', name: 'Small', help: 'For reading on a screen and for e-mails.' },
-  { id: 'smallest', name: 'Smallest', help: 'Text stays sharp, pictures become coarse.' },
+  { id: 'good', name: t('Good quality'), help: t('For printing. Pictures stay sharp.') },
+  { id: 'small', name: t('Small'), help: t('For reading on a screen and for e-mails.') },
+  { id: 'smallest', name: t('Smallest'), help: t('Text stays sharp, pictures become coarse.') },
 ];
 /** @type {Record<string, string>} */
-const FACTS = { Title: 'Title', Author: 'Author', Subject: 'Subject', Keywords: 'Keywords', Creator: 'Written with', Producer: 'Made with', CreationDate: 'Made on', ModDate: 'Changed on' };
-/** @type {Record<string, [string, string]>} */
+const FACTS = { Title: t('Title'), Author: t('Author'), Subject: t('Subject'), Keywords: t('Keywords'), Creator: t('Written with'), Producer: t('Made with'), CreationDate: t('Made on'), ModDate: t('Changed on') };
+/** @type {Record<string, (count: number) => string>} */
 const HIDDEN = {
-  authors: ['comment with the name of its author', 'comments with the name of their author'], pictures: ['picture with details, such as the camera or the place', 'pictures with details, such as the camera or the place'],
-  notes: ['note by a program', 'notes by programs'], scripts: ['script', 'scripts'], attachments: ['attached file', 'attached files'],
+  authors: count => many(count, '{n} comment with the name of its author', '{n} comments with the name of their author'),
+  pictures: count => many(count, '{n} picture with details, such as the camera or the place', '{n} pictures with details, such as the camera or the place'),
+  notes: count => many(count, '{n} note by a program', '{n} notes by programs'), scripts: count => many(count, '{n} script', '{n} scripts'), attachments: count => many(count, '{n} attached file', '{n} attached files'),
 };
-
-/** @param {number} count @param {string} one @param {string} many */
-const amount = (count, one, many) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
 
 /** A date of a PDF looks like ``D:20260131120000``. @param {string} text */
 function dateText(text) {
   const found = /^D:(\d{4})(\d{2})?(\d{2})?/.exec(text);
   if (!found) return text;
-  return new Date(Number(found[1]), Number(found[2] || 1) - 1, Number(found[3] || 1)).toLocaleDateString();
+  return new Date(Number(found[1]), Number(found[2] || 1) - 1, Number(found[3] || 1)).toLocaleDateString(LOCALE);
 }
 
 /** A button that needs files. @param {Host} host @param {string} label @param {() => Promise<void>} run */
@@ -48,10 +47,10 @@ export function shrinkSection(host, { start }) {
   let level = 'small';
   /** @type {OpenFile[]} */
   let files = [];
-  const go = starter(host, 'Make smaller', () => start('shrink', { files: files.map(file => file.ref), level }));
+  const go = starter(host, t('Make smaller'), () => start('shrink', { files: files.map(file => file.ref), level }));
   return {
-    element: h('section', { class: 'card stack fill' }, h('h2', {}, 'Make smaller'), host.presetCards({ label: 'How small', presets: LEVELS, value: level, onChange: id => { level = id; } }), go.element,
-      h('p', { class: 'soft small' }, 'Hidden details are taken out as well. Your original files stay as they are.')),
+    element: h('section', { class: 'card stack fill' }, h('h2', {}, t('Make smaller')), host.presetCards({ label: t('How small'), presets: LEVELS, value: level, onChange: id => { level = id; } }), go.element,
+      h('p', { class: 'soft small' }, t('Hidden details are taken out as well. Your original files stay as they are.'))),
     /** @param {OpenFile[]} next */
     use: next => { files = next; go.set(next.length ? '' : 'Choose a PDF first.'); },
   };
@@ -66,22 +65,22 @@ export function cleanSection(host, { start }) {
   const found = new Map();
   let busy = false;
   const list = h('ul', { class: 'list pdf-facts' });
-  const comments = host.switchField({ label: 'Leave out comments and markings', help: 'Without this, they stay, but no longer say who wrote them.', checked: false });
-  const go = starter(host, 'Make clean copies', () => start('clean', { files: files.map(file => file.ref), comments: !comments.input.checked }));
+  const comments = host.switchField({ label: t('Leave out comments and markings'), help: t('Without this, they stay, but no longer say who wrote them.'), checked: false });
+  const go = starter(host, t('Make clean copies'), () => start('clean', { files: files.map(file => file.ref), comments: !comments.input.checked }));
 
   /** @param {OpenFile} file */
   const facts = file => {
     const inside = found.get(file.ref);
     const about = Object.entries(file.details || {}).filter(([name]) => FACTS[name]).map(([name, text]) => `${FACTS[name]}: ${name.endsWith('Date') ? dateText(text) : text}`);
-    const hidden = typeof inside === 'object' ? Object.entries(HIDDEN).filter(([name]) => inside[name]).map(([name, words]) => amount(inside[name], ...words)) : [];
+    const hidden = typeof inside === 'object' ? Object.entries(HIDDEN).filter(([name]) => inside[name]).map(([name, words]) => words(inside[name])) : [];
     const lines = [...about, ...hidden];
     return h('li', {}, h('div', { class: 'grow stack stack-tight' }, h('p', { class: 'cut' }, h('strong', {}, file.name)),
       lines.length > 0 && h('ul', { class: 'soft small' }, lines.map(line => h('li', { class: 'any-name' }, line))),
-      inside === undefined ? h('p', { class: 'soft small' }, 'Looking for hidden details…') : typeof inside === 'string' ? h('p', { class: 'problem small' }, inside) : !lines.length && h('p', { class: 'soft small' }, 'No hidden details found.')));
+      inside === undefined ? h('p', { class: 'soft small' }, t('Looking for hidden details…')) : typeof inside === 'string' ? h('p', { class: 'problem small' }, inside) : !lines.length && h('p', { class: 'soft small' }, t('No hidden details found.'))));
   };
   const draw = () => fill(list, files.map(facts));
   return {
-    element: h('section', { class: 'card stack fill' }, h('h2', {}, 'Hidden details'), h('p', { class: 'soft' }, 'A PDF often tells more than its pages show. Look at it here, and make a copy without that before you share it.'), list, comments.element, go.element),
+    element: h('section', { class: 'card stack fill' }, h('h2', {}, t('Hidden details')), h('p', { class: 'soft' }, t('A PDF often tells more than its pages show. Look at it here, and make a copy without that before you share it.')), list, comments.element, go.element),
     /** @param {OpenFile[]} next */
     use: next => { files = next; draw(); go.set(next.length ? '' : 'Choose a PDF first.'); },
     /** Look into the files, one after another. */
@@ -109,28 +108,28 @@ export function picturesSection(host, { start }) {
   let sharpness = '150';
   const folder = host.folderField({ inside: 'PDF' });
   const which = h('div', { class: 'row' });
-  const pages = host.textField({ label: 'Pages', help: 'Leave this empty for all pages, or write some, such as 1-3, 5.', maxLength: 500, autocomplete: 'off', on: { input: () => update() } });
+  const pages = host.textField({ label: t('Pages'), help: t('Leave this empty for all pages, or write some, such as 1-3, 5.'), maxLength: 500, autocomplete: 'off', on: { input: () => update() } });
   /** @returns {number[] | null | string} */
   const chosen = () => {
     if (!file || !pages.input.value.trim()) return null;
     const parts = readParts(pages.input.value, file.pages);
     return typeof parts === 'string' ? parts : parts.flat();
   };
-  const go = starter(host, 'Make pictures', () => start('pictures', { file: file?.ref, pages: chosen(), format, sharpness: Number(sharpness), folder: folder.value()?.id || '' }));
+  const go = starter(host, t('Make pictures'), () => start('pictures', { file: file?.ref, pages: chosen(), format, sharpness: Number(sharpness), folder: folder.value()?.id || '' }));
   const update = () => {
     const wish = chosen();
     go.set(!file ? 'Choose a PDF first.' : typeof wish === 'string' ? wish : '');
-    fill(which, file && h('p', { class: 'grow cut' }, `${file.name}, ${amount(file.pages, 'page', 'pages')}`), files.length > 1 && button({ label: 'Another file', onClick: async () => {
-      const next = await host.choose('Which PDF?', files.map(item => ({ value: item, label: item.name, note: amount(item.pages, 'page', 'pages') })), file);
+    fill(which, file && h('p', { class: 'grow cut' }, `${file.name}, ${many(file.pages, '{n} page', '{n} pages')}`), files.length > 1 && button({ label: t('Another file'), onClick: async () => {
+      const next = await host.choose(t('Which PDF?'), files.map(item => ({ value: item, label: item.name, note: many(item.pages, '{n} page', '{n} pages') })), file);
       if (next) { file = next; update(); }
       host.focusElement(/** @type {HTMLElement} */ (which.querySelector('button')));
     } }));
   };
   return {
-    element: h('section', { class: 'card stack fill' }, h('h2', {}, 'To pictures'), which, pages.element,
-      host.choiceField({ label: 'Format', value: format, options: [['jpg', 'JPG'], ['png', 'PNG']], onChange: value => { format = value; } }),
-      host.choiceField({ label: 'Sharpness', value: sharpness, options: [['100', 'Screen'], ['150', 'Normal'], ['200', 'Sharp'], ['300', 'Print']], onChange: value => { sharpness = value; } }),
-      h('h3', {}, 'Where the pictures go'), folder.element, go.element),
+    element: h('section', { class: 'card stack fill' }, h('h2', {}, t('To pictures')), which, pages.element,
+      host.choiceField({ label: t('Format'), value: format, options: [['jpg', 'JPG'], ['png', 'PNG']], onChange: value => { format = value; } }),
+      host.choiceField({ label: t('Sharpness'), value: sharpness, options: [['100', t('Screen')], ['150', t('Normal')], ['200', t('Sharp')], ['300', t('Print')]], onChange: value => { sharpness = value; } }),
+      h('h3', {}, t('Where the pictures go')), folder.element, go.element),
     /** @param {OpenFile[]} next */
     use: next => { files = next; if (!file || !next.includes(file)) file = next[0]; update(); },
     load: folder.load, owner: folder.owner,

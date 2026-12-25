@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // One site, seen through its extension: its start page, its lists and its search.
 
+import { t } from '../../kit/i18n.js';
 import { chooseFilters } from './filters.js';
 import { openOptions } from './options.js';
 import { coverPicture } from './parts.js';
@@ -27,25 +28,25 @@ export function createSite(host) {
   /** @type {Record<string, unknown>} */
   let wanted = {};
 
-  const results = createResults(host, 'Works', async () => {
+  const results = createResults(host, t('Works'), async () => {
     const found = await host.api('browse', { ...wanted, page: page + 1 });
     page += 1;
     results.show(found.works, true, found.more);
   });
-  const field = h('input', { class: 'input', type: 'search', placeholder: 'Search on this site', 'aria-label': 'Search on this site', autocomplete: 'off', enterKeyHint: 'search', data: { search: '' } });
+  const field = h('input', { class: 'input', type: 'search', placeholder: t('Search on this site'), 'aria-label': t('Search on this site'), autocomplete: 'off', enterKeyHint: 'search', data: { search: '' } });
   /** @param {import('./filters.js').Chosen[]} chosen */
   const find = chosen => { if (site) go(`find/${encodeURIComponent(field.value.trim())}/${chosen.length ? encodeURIComponent(JSON.stringify(chosen)) : ''}`); };
   /** @param {string} rest */
   const go = rest => { if (site) host.go(`site/${encodeURIComponent(site.id)}${rest ? `/${rest}` : ''}`); };
-  const filterButton = button({ label: 'Filters', icon: 'funnel', onClick: async () => {
+  const filterButton = button({ label: t('Filters'), icon: 'funnel', onClick: async () => {
     if (!site) return;
     const chosen = await chooseFilters(host, site.filters, filters);
     if (chosen) find(chosen);
   } });
-  const finder = h('form', { class: 'row fo-find', on: { submit: (/** @type {SubmitEvent} */ event) => { event.preventDefault(); find(filters); } } }, h('div', { class: 'search grow' }, icon('search'), field), button({ label: 'Search', type: 'submit' }));
+  const finder = h('form', { class: 'row fo-find', on: { submit: (/** @type {SubmitEvent} */ event) => { event.preventDefault(); find(filters); } } }, h('div', { class: 'search grow' }, icon('search'), field), button({ label: t('Search'), type: 'submit' }));
   const title = h('h1', { tabIndex: -1 });
-  const web = h('a', { class: 'button quiet', target: '_blank', rel: 'noopener noreferrer' }, icon('external-link'), 'Web page');
-  const settings = button({ label: 'Settings of this site', icon: 'settings', iconOnly: true, kind: 'quiet', onClick: async () => {
+  const web = h('a', { class: 'button quiet', target: '_blank', rel: 'noopener noreferrer' }, icon('external-link'), t('Web page'));
+  const settings = button({ label: t('Settings of this site'), icon: 'settings', iconOnly: true, kind: 'quiet', onClick: async () => {
     if (!site || !await openOptions(host, site)) return;
     const path = shown;
     shown = '';
@@ -53,14 +54,14 @@ export function createSite(host) {
     await view.show(0, path);
     settings.focus();
   } });
-  const tabs = h('div', { class: 'choice', role: 'group', 'aria-label': 'Lists of this site' });
+  const tabs = h('div', { class: 'choice', role: 'group', 'aria-label': t('Lists of this site') });
   const message = h('div');
   const sections = h('div', { class: 'stack fill' });
   const element = h('div', { class: 'stack fill' }, h('div', { class: 'row row-apart' }, title, h('div', { class: 'row' }, web, settings)), finder, h('div', { class: 'row' }, tabs, filterButton), message, sections, results.element);
 
   /** @param {Section} section */
-  const drawSection = section => h('section', { class: 'stack stack-tight fill', 'aria-label': section.title || 'Works' },
-    (section.title || section.listing) && h('div', { class: 'row row-apart' }, h('h2', {}, section.title), section.listing && button({ label: 'Show all', icon: 'chevron-right', kind: 'quiet', onClick: () => go(`list/${encodeURIComponent(section.listing)}`) })),
+  const drawSection = section => h('section', { class: 'stack stack-tight fill', 'aria-label': section.title || t('Works') },
+    (section.title || section.listing) && h('div', { class: 'row row-apart' }, h('h2', {}, section.title), section.listing && button({ label: t('Show all'), icon: 'chevron-right', kind: 'quiet', onClick: () => go(`list/${encodeURIComponent(section.listing)}`) })),
     section.text && h('p', { class: 'soft small' }, section.text),
     section.works.length > 0 && h('ul', { class: 'fo-row' }, section.works.map((work, at) => h('li', {}, h('button', { type: 'button', class: 'fo-card', on: { click: () => host.go(`work/${work.id}`) } }, coverPicture(host, work.cover), h('span', { class: 'fo-name small' }, section.numbered ? `${at + 1}. ${work.title}` : work.title))))),
     section.links.length > 0 && h('div', { class: 'chips' }, section.links.map(link => (link.url ? h('a', { class: 'chip', href: link.url, target: '_blank', rel: 'noopener noreferrer' }, link.title, icon('external-link'))
@@ -75,9 +76,9 @@ export function createSite(host) {
     settings.hidden = !site.settings;
     finder.hidden = !site.search;
     filterButton.hidden = !site.search || !site.filters.length;
-    fill(filterButton, icon('funnel'), filters.length ? `Filters (${filters.length})` : 'Filters');
+    fill(filterButton, icon('funnel'), filters.length ? t`Filters (${filters.length})` : t('Filters'));
     /** @type {[string, string][]} */
-    const all = [...(site.home ? [/** @type {[string, string]} */ (['', 'Start'])] : site.search ? [/** @type {[string, string]} */ (['', 'All'])] : []), ...site.listings.map(({ id, name }) => /** @type {[string, string]} */ ([`list/${encodeURIComponent(id)}`, name || id]))];
+    const all = [...(site.home ? [/** @type {[string, string]} */ (['', t('Start')])] : site.search ? [/** @type {[string, string]} */ (['', t('All')])] : []), ...site.listings.map(({ id, name }) => /** @type {[string, string]} */ ([`list/${encodeURIComponent(id)}`, name || id]))];
     tabs.hidden = all.length < 2;
     fill(tabs, all.map(([path, name]) => h('button', { type: 'button', 'aria-current': !searching && path === chosen ? 'page' : null, on: { click: () => go(path) } }, name)));
   };
@@ -109,18 +110,18 @@ export function createSite(host) {
           const found = (await host.api(`home?${new URLSearchParams({ id })}`)).sections;
           if (mine !== run) return;
           fill(sections, found.map(drawSection));
-          fill(message, !found.length && h('p', { class: 'soft' }, 'The start page of this site is empty now.'));
+          fill(message, !found.length && h('p', { class: 'soft' }, t('The start page of this site is empty now.')));
         } else {
           wanted = { id, ...(list ? { listing: list } : { words: field.value, filters }) };
           page = 1;
           const found = await host.api('browse', wanted);
           if (mine !== run) return;
           results.show(found.works, false, found.more);
-          fill(message, !found.works.length && h('p', { class: 'soft' }, kind === 'find' ? 'Nothing was found. Try another word or fewer filters.' : 'There is nothing here.'));
+          fill(message, !found.works.length && h('p', { class: 'soft' }, kind === 'find' ? t('Nothing was found. Try another word or fewer filters.') : t('There is nothing here.')));
         }
       } catch (error) {
         if (mine !== run) return;
-        fill(message, host.emptyState({ icon: 'triangle-exclamation-point', title: 'This did not work', text: host.explain(error), action: { label: 'Try again', icon: 'refresh-cw', run: () => { shown = ''; void view.show(0, path); } } }));
+        fill(message, host.emptyState({ icon: 'triangle-exclamation-point', title: t('This did not work'), text: host.explain(error), action: { label: t('Try again'), icon: 'refresh-cw', run: () => { shown = ''; void view.show(0, path); } } }));
       }
       if (document.activeElement === document.body || !document.activeElement?.isConnected) { if (results.count()) results.focus(); else (/** @type {HTMLElement | null} */ (message.querySelector('button') || sections.querySelector('button')) || title).focus(); }
     },

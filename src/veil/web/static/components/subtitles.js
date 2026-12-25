@@ -7,6 +7,7 @@ import { api, upload } from '../kit/api.js';
 import { toast } from '../kit/dialog.js';
 import { button, explain, fill, h } from '../kit/dom.js';
 import { choiceField, switchField } from '../kit/form.js';
+import { LOCALE, many, t } from '../kit/i18n.js';
 import { prefs, setPrefs } from '../kit/prefs.js';
 import { pickOne } from './file-picker.js';
 import { sliderField } from './slider-field.js';
@@ -23,16 +24,16 @@ const STEPS = [-500, -100, 100, 500];
 /** Look again at least this often, because a video can wait for its data. */
 const LONGEST_WAIT = 1000;
 /** @type {[string, string][]} */
-const COLOURS = [['white', 'White'], ['yellow', 'Yellow'], ['green', 'Green'], ['cyan', 'Light blue']];
+const COLOURS = [['white', t('White')], ['yellow', t('Yellow')], ['green', t('Green')], ['cyan', t('Light blue')]];
 
 /** @param {string} label the part of the file name that tells these subtitles apart */
 function nameOf(label) {
-  if (!label) return 'Subtitles';
+  if (!label) return t('Subtitles');
   const parts = label.split('.');
   let language = '';
   const rest = parts.filter(part => {
     if (language || !/^[a-z]{2,3}([-_][a-z0-9]{2,8})*$/i.test(part)) return true;
-    try { language = new Intl.DisplayNames(undefined, { type: 'language', fallback: 'none' }).of(part.replaceAll('_', '-')) || ''; } catch { /* It only looks like a language. */ }
+    try { language = new Intl.DisplayNames(LOCALE, { type: 'language', fallback: 'none' }).of(part.replaceAll('_', '-')) || ''; } catch { /* It only looks like a language. */ }
     return !language;
   });
   return language ? `${language[0].toUpperCase()}${language.slice(1)}${rest.length ? ` (${rest.join(' ')})` : ''}` : label;
@@ -45,8 +46,10 @@ function remembered() {
 
 /** @param {number} value @param {number} low @param {number} high */
 const within = (value, low, high) => Math.min(high, Math.max(low, Number.isFinite(value) ? value : low));
+/** @param {string} seconds @param {boolean} earlier */
+const lateText = (seconds, earlier) => (earlier ? t`${seconds} s earlier` : t`${seconds} s later`);
 /** @param {number} offset */
-const offsetText = offset => (offset ? `${Math.abs(offset / 1000).toLocaleString(undefined, { minimumFractionDigits: 1 })} s ${offset < 0 ? 'earlier' : 'later'}` : 'As in the file');
+const offsetText = offset => (offset ? lateText(Math.abs(offset / 1000).toLocaleString(LOCALE, { minimumFractionDigits: 1 }), offset < 0) : t('As in the file'));
 
 /**
  * ``changed`` is called when subtitles were found, chosen or switched. ``made`` can have subtitles that are no file yet.
@@ -142,7 +145,7 @@ export function createSubtitles({ changed, made }) {
   const add = async () => {
     const mine = run;
     try {
-      const file = await pickOne(['subtitle'], 'Veil reads it and does not keep it.');
+      const file = await pickOne(['subtitle'], t('Veil reads it and does not keep it.'));
       if (!file || mine !== run) return;
       /** @type {Track} */
       let next;
@@ -221,29 +224,29 @@ export function createSubtitles({ changed, made }) {
       [video, ref, tracks, track, offset] = [null, '', [], null, 0];
       draw();
     },
-    toggle: () => { if (tracks.length) switchTo(!isOn()); else toast('There are no subtitles yet. Choose “Subtitles” to add a file.'); },
+    toggle: () => { if (tracks.length) switchTo(!isOn()); else toast(t('There are no subtitles yet. Choose “Subtitles” to add a file.')); },
     /** What the panel for subtitles contains. */
     controls: () => {
       const state = h('p', { class: 'soft small', role: 'status' }, offsetText(offset));
       const move = (/** @type {number} */ by) => { shift(by ? offset + by : 0); state.textContent = offsetText(offset); };
       const styled = (/** @type {Partial<import('../kit/prefs.js').Prefs>} */ change) => { setPrefs(change); look(); };
       return [
-        tracks.length ? choiceField({ label: 'Show', options: [['', 'Off'], .../** @type {[string, string][]} */ (tracks.map(item => [item.id, item.name]))], value: isOn() ? track?.id || '' : '', onChange: id => {
+        tracks.length ? choiceField({ label: t('Show'), options: [['', t('Off')], .../** @type {[string, string][]} */ (tracks.map(item => [item.id, item.name]))], value: isOn() ? track?.id || '' : '', onChange: id => {
           const next = tracks.find(item => item.id === id);
           setPrefs({ subtitles: !!next });
           if (!next) { draw(); changed(); return; }
           if (next !== track) { offset = 0; state.textContent = offsetText(0); }
           void use(next).then(remember);
-        } }) : h('p', { class: 'soft' }, 'There are none next to this video. You can add a file with the ending .srt, .vtt, .ass or .ssa.'),
-        h('div', {}, button({ label: 'Add a file', icon: 'plus', onClick: () => { void add(); } })),
-        track && h('div', { class: 'field' }, h('span', { class: 'label' }, 'Too early or too late?'), h('div', { class: 'row', role: 'group', 'aria-label': 'Timing' },
-          STEPS.map(step => h('button', { type: 'button', class: 'button', 'aria-label': `${Math.abs(step / 1000)} seconds ${step < 0 ? 'earlier' : 'later'}`, on: { click: () => move(step) } }, `${step < 0 ? '−' : '+'}${Math.abs(step / 1000).toLocaleString()} s`)),
-          button({ label: 'Reset timing', icon: 'rotate-ccw', iconOnly: true, onClick: () => move(0) })), state),
-        sliderField({ label: 'Size', min: 50, max: 250, step: 10, value: prefs.subtitleSize, usual: 100, text: value => `${value} %`, changed: subtitleSize => styled({ subtitleSize }) }).element,
-        choiceField({ label: 'Colour', options: COLOURS, value: prefs.subtitleColour, onChange: subtitleColour => styled({ subtitleColour }) }),
-        sliderField({ label: 'Dark background', min: 0, max: 100, step: 5, value: prefs.subtitleBox, usual: 60, text: value => `${value} %`, changed: subtitleBox => styled({ subtitleBox }) }).element,
-        switchField({ label: 'Dark outline', checked: prefs.subtitleOutline, onChange: subtitleOutline => styled({ subtitleOutline }) }).element,
-        sliderField({ label: 'Distance from the bottom', min: 0, max: 80, step: 2, value: prefs.subtitlePlace, usual: 6, text: value => `${value} %`, changed: subtitlePlace => styled({ subtitlePlace }) }).element,
+        } }) : h('p', { class: 'soft' }, t('There are none next to this video. You can add a file with the ending .srt, .vtt, .ass or .ssa.')),
+        h('div', {}, button({ label: t('Add a file'), icon: 'plus', onClick: () => { void add(); } })),
+        track && h('div', { class: 'field' }, h('span', { class: 'label' }, t('Too early or too late?')), h('div', { class: 'row', role: 'group', 'aria-label': t('Timing') },
+          STEPS.map(step => h('button', { type: 'button', class: 'button', 'aria-label': step < 0 ? many(Math.abs(step / 1000), '{n} second earlier', '{n} seconds earlier') : many(step / 1000, '{n} second later', '{n} seconds later'), on: { click: () => move(step) } }, `${step < 0 ? '−' : '+'}${Math.abs(step / 1000).toLocaleString(LOCALE)} s`)),
+          button({ label: t('Reset timing'), icon: 'rotate-ccw', iconOnly: true, onClick: () => move(0) })), state),
+        sliderField({ label: t('Size'), min: 50, max: 250, step: 10, value: prefs.subtitleSize, usual: 100, text: value => `${value} %`, changed: subtitleSize => styled({ subtitleSize }) }).element,
+        choiceField({ label: t('Colour'), options: COLOURS, value: prefs.subtitleColour, onChange: subtitleColour => styled({ subtitleColour }) }),
+        sliderField({ label: t('Dark background'), min: 0, max: 100, step: 5, value: prefs.subtitleBox, usual: 60, text: value => `${value} %`, changed: subtitleBox => styled({ subtitleBox }) }).element,
+        switchField({ label: t('Dark outline'), checked: prefs.subtitleOutline, onChange: subtitleOutline => styled({ subtitleOutline }) }).element,
+        sliderField({ label: t('Distance from the bottom'), min: 0, max: 80, step: 2, value: prefs.subtitlePlace, usual: 6, text: value => `${value} %`, changed: subtitlePlace => styled({ subtitlePlace }) }).element,
       ];
     },
   };

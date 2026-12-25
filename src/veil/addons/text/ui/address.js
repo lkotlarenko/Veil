@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Takes the address of a web page apart, and puts it together again.
 
+import { t } from '../../kit/i18n.js';
 import { TextProblem } from './convert.js';
 
 /** @typedef {{ name: string, value: string }} Part */
@@ -15,11 +16,11 @@ const TRACKERS = /^(?:utm_[a-z_]{1,30}|[a-z]{2,6}clid|gclsrc|gbraid|wbraid|igshi
 export function readAddress(text) {
   const line = text.trim();
   const found = /[a-z][a-z0-9+.-]{1,20}:\/\/[^\s<>"'`]{1,20000}/i.exec(line)?.[0] || (/^\??[^\s=&?#]{1,200}=[^\s]{0,20000}$/.test(line) ? `?${line.replace(/^\?/, '')}` : /^[^\s/?#]{1,253}\.[^\s]{2,20000}$/.test(line) ? line : '');
-  if (!found) throw new TextProblem('There is no web address here.');
+  if (!found) throw new TextProblem(t('There is no web address here.'));
   const [before, ...rest] = found.split('#');
   const [start, ...query] = before.split('?');
   const parts = [...new URLSearchParams(query.join('?'))].map(([name, value]) => ({ name, value }));
-  if (parts.length > MOST) throw new TextProblem(`This address has more than ${MOST} parts.`);
+  if (parts.length > MOST) throw new TextProblem(t`This address has more than ${MOST} parts.`);
   return { start, parts, end: readable(rest.join('#')) };
 }
 
@@ -38,7 +39,7 @@ export function writeAddress({ start, parts, end }) {
 export function describe(start) {
   try {
     const url = new URL(start);
-    return [['Kind', url.protocol.replace(':', '')], ['Website', url.hostname], ['Port', url.port], ['Name', url.username], ['Page', readable(url.pathname)]].filter(([, value]) => value && value !== '/');
+    return [[t('Kind'), url.protocol.replace(':', '')], [t('Website'), url.hostname], [t('Port'), url.port], [t('Name'), url.username], [t('Page'), readable(url.pathname)]].filter(([, value]) => value && value !== '/');
   } catch { return []; }
 }
 

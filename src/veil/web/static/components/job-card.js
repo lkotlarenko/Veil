@@ -6,22 +6,23 @@ import { api } from '../kit/api.js';
 import { toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
+import { LOCALE, t } from '../kit/i18n.js';
 
 /** @typedef {import('../kit/events.js').Job} Job */
 
-const STATES = { queued: 'Waiting', running: 'Working', succeeded: 'Done', failed: 'Did not work', cancelled: 'Stopped' };
+const STATES = { queued: t('Waiting'), running: t('Working'), succeeded: t('Done'), failed: t('Did not work'), cancelled: t('Stopped') };
 
 /** @param {number} bytes */
 export function sizeText(bytes) {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let index = 0;
   while (bytes >= 1000 && index < units.length - 1) { bytes /= 1000; index += 1; }
-  return `${bytes.toLocaleString(undefined, { maximumFractionDigits: index ? 1 : 0 })} ${units[index]}`;
+  return `${bytes.toLocaleString(LOCALE, { maximumFractionDigits: index ? 1 : 0 })} ${units[index]}`;
 }
 
 /** @param {Job} job */
 export function jobStatus(job) {
-  return [job.patient ? 'Waits until this computer has time' : STATES[job.state], job.slower ? 'slower, because this computer is busy' : '', job.total > 1 ? `${job.done} of ${job.total}` : '', job.part ? `${Math.floor(job.part * 100)} %` : '', job.file && job.size ? sizeText(job.size) : ''].filter(Boolean).join(' · ');
+  return [job.patient ? t('Waits until this computer has time') : STATES[job.state], job.slower ? t('slower, because this computer is busy') : '', job.total > 1 ? t`${job.done} of ${job.total}` : '', job.part ? `${Math.floor(job.part * 100)} %` : '', job.file && job.size ? sizeText(job.size) : ''].filter(Boolean).join(' · ');
 }
 
 /** Show the progress in a bar of ``jobBar``. @param {HTMLProgressElement} bar @param {Job} job */
@@ -69,8 +70,8 @@ export function jobCard(job, finished) {
   const status = h('p', { class: 'soft small' });
   const current = h('p', { class: 'soft small cut' });
   const bar = jobBar(job);
-  const stopButton = button({ label: 'Stop', icon: 'x', onClick: () => { stopButton.disabled = true; void stopJob(job).then(() => { stopButton.disabled = false; }); } });
-  const startButton = button({ label: 'Start now', icon: 'play', onClick: () => { stopButton.focus(); void hurryJob(job); } });
+  const stopButton = button({ label: t('Stop'), icon: 'x', onClick: () => { stopButton.disabled = true; void stopJob(job).then(() => { stopButton.disabled = false; }); } });
+  const startButton = button({ label: t('Start now'), icon: 'play', onClick: () => { stopButton.focus(); void hurryJob(job); } });
   const element = h('section', { class: 'card stack fill', 'aria-label': job.title },
     h('div', { class: 'row row-apart' }, h('div', { class: 'grow' }, h('h2', {}, job.title), status), stopButton), bar, current);
   let stop = () => {};
@@ -96,6 +97,6 @@ export function jobCard(job, finished) {
 
 /** What a card says if a task did not end well. @param {Job} job @param {{ label: string, run: () => void }} again */
 export function jobProblem(job, again) {
-  return [h('h2', { class: 'row' }, icon(job.state === 'failed' ? 'triangle-exclamation-point' : 'x'), job.state === 'failed' ? 'That did not work' : 'Stopped'),
-    h('p', {}, job.state === 'failed' ? job.error : 'Nothing was changed.'), h('div', {}, button({ label: again.label, kind: 'primary', onClick: again.run }))];
+  return [h('h2', { class: 'row' }, icon(job.state === 'failed' ? 'triangle-exclamation-point' : 'x'), job.state === 'failed' ? t('That did not work') : t('Stopped')),
+    h('p', {}, job.state === 'failed' ? job.error : t('Nothing was changed.')), h('div', {}, button({ label: again.label, kind: 'primary', onClick: again.run }))];
 }

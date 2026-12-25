@@ -3,12 +3,13 @@
 // Turns Markdown, HTML and plain text into each other. HTML is read in a document of its own, in which nothing runs or
 // loads. What comes out is written new from a fixed list of elements, so nothing else can be in it.
 
+import { LOCALE, t } from '../../kit/i18n.js';
 import { TextProblem } from './convert.js';
 import { writer } from './values.js';
 
 const MOST = 400_000; // Characters. The browser itself reads this, so it cannot be stopped.
 const DEEPEST = 200;
-const DEEP = 'There are too many elements inside each other.';
+const DEEP = t('There are too many elements inside each other.');
 const GONE = new Set('script style noscript template iframe object embed svg math canvas audio video head title select textarea button frame frameset'.split(' '));
 /** Elements that people may leave open, or that never have an end. */
 const LOOSE = new Set('p li dt dd tr td th thead tbody tfoot option optgroup br hr img input meta link area base col colgroup embed source track wbr rp rt caption body html head'.split(' '));
@@ -20,7 +21,7 @@ const KEPT = { p: 'p', blockquote: 'blockquote', ul: 'ul', ol: 'ol', li: 'li', p
 
 /** @param {string} text @returns {Element} */
 export function readHtml(text) {
-  if (text.length > MOST) throw new TextProblem(`This works with up to ${MOST.toLocaleString()} characters.`);
+  if (text.length > MOST) throw new TextProblem(t`This works with up to ${MOST.toLocaleString(LOCALE)} characters.`);
   // Browsers need very long for thousands of elements inside each other, so this counts them before.
   let open = 0;
   for (const [, end, name] of text.matchAll(/<(\/?)([a-z][a-z0-9]{0,20})/gi)) if (!LOOSE.has(name.toLowerCase())) open = Math.max(0, open + (end ? -1 : 1));

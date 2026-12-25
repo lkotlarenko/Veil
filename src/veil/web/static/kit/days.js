@@ -2,6 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Days and times of the clock on the wall. They are texts such as 2026-03-09 and 08:30, and no time zone can move them.
 
+import { LOCALE } from './i18n.js';
+
 const DAY = 86400000;
 const TIME = /^([01]?\d|2[0-3])[:.]?([0-5]\d)$/;
 
@@ -36,7 +38,7 @@ export const weekday = day => new Date(read(day)).getUTCDay();
 /** Where a week begins for the person at this device, from 0 for Sunday to 6. */
 export function weekStart() {
   try {
-    const locale = /** @type {any} */ (new Intl.Locale(navigator.language));
+    const locale = /** @type {any} */ (new Intl.Locale(LOCALE));
     return ((locale.getWeekInfo?.() || locale.weekInfo)?.firstDay ?? 1) % 7;
   } catch { return 1; }
 }
@@ -54,10 +56,10 @@ export function monthDays(day, start = weekStart()) {
 }
 
 /** What a person reads instead of 2026-03-09. @param {string} day @param {Intl.DateTimeFormatOptions} [style] */
-export const dayText = (day, style = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) => new Date(read(day)).toLocaleDateString(undefined, { ...style, timeZone: 'UTC' });
+export const dayText = (day, style = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) => new Date(read(day)).toLocaleDateString(LOCALE, { ...style, timeZone: 'UTC' });
 
 /** What a person reads instead of 08:30, such as 8:30 AM. @param {string} time */
-export const timeText = time => new Date(`2000-01-01T${time}:00Z`).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
+export const timeText = time => new Date(`2000-01-01T${time}:00Z`).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
 
 /** Read what somebody typed, such as 8:30, 0830 or 8. Returns an empty text if it is no time. @param {string} text */
 export function readTime(text) {

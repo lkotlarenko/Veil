@@ -2,6 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Shows a text with everything that is hidden in it.
 
+import { LOCALE, many, t } from '../../kit/i18n.js';
+
 /** @typedef {import('./hidden.js').Find} Find */
 
 const WHOLE = 50_000; // A longer text is only shown around its finds.
@@ -13,7 +15,7 @@ const AROUND = 1000;
  */
 export function createReveal(host, { close }) {
   const { h, fill, button } = host;
-  const view = h('div', { class: 'input tx-area tx-reveal', role: 'region', tabIndex: 0, 'aria-label': 'Text with its hidden characters' });
+  const view = h('div', { class: 'input tx-area tx-reveal', role: 'region', tabIndex: 0, 'aria-label': t('Text with its hidden characters') });
   const place = h('p', { class: 'tx-places small', role: 'status' });
   /** @type {HTMLElement[]} */
   let marks = [];
@@ -26,17 +28,17 @@ export function createReveal(host, { close }) {
     marks[at].classList.add('on');
     marks[at].scrollIntoView({ block: 'nearest' });
     view.scrollTop += marks[at].getBoundingClientRect().top - view.getBoundingClientRect().top - view.clientHeight / 2;
-    fill(place, `${(at + 1).toLocaleString()} of ${marks.length.toLocaleString()}: ${marks[at].title}`);
+    fill(place, t`${(at + 1).toLocaleString(LOCALE)} of ${marks.length.toLocaleString(LOCALE)}: ${marks[at].title}`);
   };
-  const previous = button({ label: 'Previous', icon: 'chevron-up', iconOnly: true, onClick: () => step(-1) });
-  const next = button({ label: 'Next', icon: 'chevron-down', iconOnly: true, onClick: () => step(1) });
+  const previous = button({ label: t('Previous'), icon: 'chevron-up', iconOnly: true, onClick: () => step(-1) });
+  const next = button({ label: t('Next'), icon: 'chevron-down', iconOnly: true, onClick: () => step(1) });
   /** @param {string} text @param {Find} find */
   const mark = (text, { at: from, length, count, group, code, name }) => {
-    const label = group === 'accent' ? `${text.slice(from, from + length).normalize('NFC')} split` : group === 'marker' ? 'AI marker' : code;
-    return h('mark', { class: 'tx-mark', title: `${name}${count > 1 ? `, ${count.toLocaleString()} times` : ''}` }, count > 1 ? `${label} ×${count.toLocaleString()}` : label, group === 'line' && '\n');
+    const label = group === 'accent' ? t`${text.slice(from, from + length).normalize('NFC')} split` : group === 'marker' ? t('AI marker') : code;
+    return h('mark', { class: 'tx-mark', title: `${name}${count > 1 ? t`, ${count.toLocaleString(LOCALE)} times` : ''}` }, count > 1 ? `${label} ×${count.toLocaleString(LOCALE)}` : label, group === 'line' && '\n');
   };
   return {
-    element: h('div', { class: 'stack stack-tight fill' }, view, h('div', { class: 'row' }, place, previous, next, button({ label: 'Back to writing', icon: 'pencil', onClick: close }))),
+    element: h('div', { class: 'stack stack-tight fill' }, view, h('div', { class: 'row' }, place, previous, next, button({ label: t('Back to writing'), icon: 'pencil', onClick: close }))),
     view, step,
     /** @param {string} text @param {Find[]} finds the first ones @param {number} all how many places there are */
     show: (text, finds, all) => {
@@ -47,7 +49,7 @@ export function createReveal(host, { close }) {
       let until = whole ? text.length : AROUND; // Text is shown up to here, unless another find follows.
       const add = (/** @type {number} */ to) => {
         if (to <= until + AROUND || whole) parts.push(text.slice(from, to));
-        else parts.push(text.slice(from, until), h('span', { class: 'tx-skip' }, `${(to - AROUND - until).toLocaleString()} characters without anything hidden`), text.slice(to - AROUND, to));
+        else parts.push(text.slice(from, until), h('span', { class: 'tx-skip' }, t`${(to - AROUND - until).toLocaleString(LOCALE)} characters without anything hidden`), text.slice(to - AROUND, to));
         from = to;
       };
       marks = [];
@@ -61,11 +63,11 @@ export function createReveal(host, { close }) {
         until = whole ? text.length : Math.min(text.length, from + AROUND);
       }
       parts.push(text.slice(from, until));
-      if (until < text.length) parts.push(h('span', { class: 'tx-skip' }, all > finds.length ? `Only the first ${finds.length.toLocaleString()} places are shown. All ${all.toLocaleString()} are counted and cleaned.` : `${(text.length - until).toLocaleString()} characters without anything hidden`));
+      if (until < text.length) parts.push(h('span', { class: 'tx-skip' }, all > finds.length ? t`Only the first ${finds.length.toLocaleString(LOCALE)} places are shown. All ${all.toLocaleString(LOCALE)} are counted and cleaned.` : t`${(text.length - until).toLocaleString(LOCALE)} characters without anything hidden`));
       fill(view, parts);
       at = -1;
       previous.disabled = next.disabled = !marks.length;
-      fill(place, marks.length ? `${all.toLocaleString()} ${all === 1 ? 'place' : 'places'} with something hidden` : 'Nothing is hidden in this text.');
+      fill(place, marks.length ? t`${many(all, '{n} place', '{n} places')} with something hidden` : t('Nothing is hidden in this text.'));
     },
   };
 }

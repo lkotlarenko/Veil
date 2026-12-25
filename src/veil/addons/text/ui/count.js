@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Counts what is in a text, and describes single characters.
 
+import { t } from '../../kit/i18n.js';
 import { codeText } from './hidden.js';
 
 /** Above this, only simple counting is quick enough. */
@@ -25,7 +26,7 @@ export function count(text) {
 }
 
 /** @type {[RegExp, string][]} */
-const KINDS = [[/\p{Lu}/u, 'Capital letter'], [/\p{Ll}/u, 'Small letter'], [/\p{L}/u, 'Letter'], [/\p{M}/u, 'Accent or mark'], [/\p{N}/u, 'Number'], [/\p{P}/u, 'Punctuation'], [/\p{Emoji_Presentation}/u, 'Emoji'], [/\p{S}/u, 'Sign'], [/\p{Z}/u, 'Space'], [/[\n\r]/, 'Line break'], [/\t/, 'Tab']];
+const KINDS = [[/\p{Lu}/u, t('Capital letter')], [/\p{Ll}/u, t('Small letter')], [/\p{L}/u, t('Letter')], [/\p{M}/u, t('Accent or mark')], [/\p{N}/u, t('Number')], [/\p{P}/u, t('Punctuation')], [/\p{Emoji_Presentation}/u, t('Emoji')], [/\p{S}/u, t('Sign')], [/\p{Z}/u, t('Space')], [/[\n\r]/, t('Line break')], [/\t/, 'Tab']];
 
 /** The first characters of a text, one by one. @param {string} text @param {number} most */
 export function characters(text, most) {

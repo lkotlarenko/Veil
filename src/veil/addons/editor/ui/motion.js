@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The workspace for moving pictures: every frame, their times, and the edits of a photo on all of them.
 
+import { LOCALE, t } from '../../kit/i18n.js';
 import { createBench } from './bench.js';
 import { createHistory, flipped, PLAIN, same, turned } from './edits.js';
 import * as frames from './frames.js';
@@ -21,7 +22,7 @@ import { createStage } from './stage.js';
 
 const KEPT = 'veil.editor.motion';
 /** @type {[string, string, string][]} */
-const SECTIONS = [['frames', 'Frames', 'film'], ['speed', 'Speed', 'gauge'], ['crop', 'Crop', 'crop'], ['adjust', 'Adjust', 'sliders-horizontal'], ['effects', 'Effects', 'sparkles'], ['export', 'Export', 'download']];
+const SECTIONS = [['frames', t('Frames'), 'film'], ['speed', t('Speed'), 'gauge'], ['crop', t('Crop'), 'crop'], ['adjust', t('Adjust'), 'sliders-horizontal'], ['effects', t('Effects'), 'sparkles'], ['export', t('Export'), 'download']];
 /** @type {State} */
 const NOTHING = { steps: [], plays: 0, recipe: {} };
 
@@ -58,7 +59,7 @@ export function createMotion(host, { started, add, lost, named }) {
 
   /** Use other frames, and say which of them are chosen then. @param {Step[]} next @param {{ at?: number, chosen?: Iterable<number>, name?: string }} [more] */
   const setSteps = (next, { at: place = at, chosen: marks = [], name = '' } = {}) => {
-    if (next.length > most) { toast(`A moving picture can have up to ${most.toLocaleString()} frames.`, { problem: true }); return; }
+    if (next.length > most) { toast(t`A moving picture can have up to ${most.toLocaleString(LOCALE)} frames.`, { problem: true }); return; }
     pause();
     at = frames.clamp(place, 0, next.length - 1);
     chosen = new Set(marks);
@@ -90,7 +91,7 @@ export function createMotion(host, { started, add, lost, named }) {
 
   const sheets = createSheets(host, { edge: 480, most: 4, count });
   const thumbs = createSheets(host, { edge: 96, most: 120, count });
-  const moving = h('canvas', { class: 'private ed-moving', width: 1, height: 1, role: 'img', 'aria-label': 'Moving picture' });
+  const moving = h('canvas', { class: 'private ed-moving', width: 1, height: 1, role: 'img', 'aria-label': t('Moving picture') });
   let playing = false;
   let timer = 0;
   let round = 0;
@@ -139,10 +140,10 @@ export function createMotion(host, { started, add, lost, named }) {
 
   const stage = createStage(host, { path: 'motion/show', cropped: frame => restyle({ crop: same(frame, [0, 0, 1, 1]) ? null : frame }, 'crop') });
   const reel = createReel(host, { sheets: thumbs, choose, go });
-  const playButton = button({ label: 'Play', icon: 'play', iconOnly: true, onClick: toggle });
+  const playButton = button({ label: t('Play'), icon: 'play', iconOnly: true, onClick: toggle });
   const counter = h('p', { class: 'soft small grow ed-time' });
-  const bar = h('div', { class: 'ed-play', role: 'group', 'aria-label': 'Moving picture' }, button({ label: 'One frame back', icon: 'step-back', iconOnly: true, onClick: () => step(-1) }), playButton,
-    button({ label: 'One frame forward', icon: 'step-forward', iconOnly: true, onClick: () => step(1) }), counter);
+  const bar = h('div', { class: 'ed-play', role: 'group', 'aria-label': t('Moving picture') }, button({ label: t('One frame back'), icon: 'step-back', iconOnly: true, onClick: () => step(-1) }), playButton,
+    button({ label: t('One frame forward'), icon: 'step-forward', iconOnly: true, onClick: () => step(1) }), counter);
   /** From the last frame, it goes on with the first one. @param {number} by */
   const step = by => { const all = steps().length; go((((at + by) % all) + all) % all); reel.reveal(at); };
   const editor = { host, recipe, file: () => steps()[at]?.[0] || '', format: () => 'png', moving: () => steps()[at]?.[1] || 0, set: restyle };
@@ -165,9 +166,9 @@ export function createMotion(host, { started, add, lost, named }) {
         if (!['succeeded', 'failed', 'cancelled'].includes(news.state)) return;
         stop();
         done(true);
-        if (news.state !== 'succeeded') { toast(news.error || 'The frame was not saved.', { problem: true }); return; }
+        if (news.state !== 'succeeded') { toast(news.error || t('The frame was not saved.'), { problem: true }); return; }
         if (news.file) host.downloadJob(news);
-        toast(news.file ? 'The frame is ready.' : `Frame saved in “${news.result.folder} / ${news.result.inside}”.`);
+        toast(news.file ? t('The frame is ready.') : t`Frame saved in “${news.result.folder} / ${news.result.inside}”.`);
       });
     }).then(good => { if (!good) done(false); });
   });
@@ -206,7 +207,7 @@ export function createMotion(host, { started, add, lost, named }) {
     sections: SECTIONS, first: 'frames', parts, steps: history, compared: on => { pause(); stage.compare(on); },
     opened: section => { if (section === 'crop') pause(); update(); },
   });
-  const zoomButtons = h('div', { class: 'ed-zoom' }, button({ label: 'Smaller', icon: 'zoom-out', iconOnly: true, onClick: () => { pause(); stage.zoom.zoom(1 / 1.5); } }), button({ label: 'Larger', icon: 'zoom-in', iconOnly: true, onClick: () => { pause(); stage.zoom.zoom(1.5); } }));
+  const zoomButtons = h('div', { class: 'ed-zoom' }, button({ label: t('Smaller'), icon: 'zoom-out', iconOnly: true, onClick: () => { pause(); stage.zoom.zoom(1 / 1.5); } }), button({ label: t('Larger'), icon: 'zoom-in', iconOnly: true, onClick: () => { pause(); stage.zoom.zoom(1.5); } }));
   const view = h('div', { class: 'ed-view' }, h('div', { class: 'ed-frame-area' }, h('div', { class: 'ed-screen-area' }, stage.element, zoomButtons), bar, reel.element));
   const element = h('div', { class: 'ed-work ed-film ed-motion', hidden: true }, view, bench.panel);
 
@@ -218,8 +219,8 @@ export function createMotion(host, { started, add, lost, named }) {
   /** What changes with every frame while it plays. */
   const show = () => {
     const now = steps();
-    counter.textContent = `${(at + 1).toLocaleString()} of ${now.length.toLocaleString()}`;
-    const label = playing ? 'Pause' : 'Play';
+    counter.textContent = t`${(at + 1).toLocaleString(LOCALE)} of ${now.length.toLocaleString(LOCALE)}`;
+    const label = playing ? t('Pause') : t('Play');
     if (playButton.getAttribute('aria-label') !== label) {
       host.fill(playButton, host.icon(playing ? 'pause' : 'play', 'icon-filled'));
       playButton.setAttribute('aria-label', label);
@@ -236,7 +237,7 @@ export function createMotion(host, { started, add, lost, named }) {
     if (now !== known) { known = now; chosen = new Set(); at = Math.min(at, now.length - 1); }
     if (!open) return;
     const names = [...new Set(now.map(([ref]) => ref))];
-    named(names.length > 1 ? `${names.length} pictures` : files.find(file => file.ref === names[0])?.name || 'Moving picture');
+    named(names.length > 1 ? t`${names.length} pictures` : files.find(file => file.ref === names[0])?.name || t('Moving picture'));
     const state = { steps: now, plays, at, picked: picked(), several, chosen: chosen.size };
     parts.frames.update(state);
     parts.speed.update(state);
@@ -246,7 +247,7 @@ export function createMotion(host, { started, add, lost, named }) {
     const section = bench.section();
     element.classList.toggle('cropping', section === 'crop');
     stage.whole(section === 'crop' ? 'crop' : '');
-    if (!playing) stage.show({ ref: now[at][0], name: `Frame ${at + 1}`, recipe: recipe(), format: 'png', frame: now[at][1] });
+    if (!playing) stage.show({ ref: now[at][0], name: t`Frame ${at + 1}`, recipe: recipe(), format: 'png', frame: now[at][1] });
     show();
     bench.update(element);
   };
@@ -254,7 +255,7 @@ export function createMotion(host, { started, add, lost, named }) {
   // --- Keys and gamepad ---
 
   let presses = 0;
-  host.showPrompts(element, [[['south'], 'Select or play'], [['east'], 'Back'], [['l1', 'r1'], 'Next frame or tool'], [['l2', 'r2'], 'Go back or forward'], [['west'], 'Before'], [['north'], 'Undo']]);
+  host.showPrompts(element, [[['south'], t('Select or play')], [['east'], t('Back')], [['l1', 'r1'], t('Next frame or tool')], [['l2', 'r2'], t('Go back or forward')], [['west'], t('Before')], [['north'], t('Undo')]]);
   element.addEventListener('keydown', event => {
     if (event.ctrlKey || event.metaKey || event.altKey || host.isTextField(event.target) || event.target instanceof HTMLInputElement) return;
     if (event.key === ',' || event.key === '.') { event.preventDefault(); step(event.key === '.' ? 1 : -1); return; }
@@ -299,7 +300,7 @@ export function createMotion(host, { started, add, lost, named }) {
       const source = sources.get(ref);
       if (!source || placed.has(ref)) continue;
       placed.add(ref);
-      if (next.length + source.delays.length > most) { toast(`A moving picture can have up to ${most.toLocaleString()} frames.`, { problem: true }); lost(ref); continue; }
+      if (next.length + source.delays.length > most) { toast(t`A moving picture can have up to ${most.toLocaleString(LOCALE)} frames.`, { problem: true }); lost(ref); continue; }
       if (!next.length) ({ plays } = source);
       next = [...next, ...source.delays.map((delay, place) => /** @type {Step} */ ([ref, place, Math.max(frames.SHORTEST, delay)]))];
     }

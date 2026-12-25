@@ -4,6 +4,7 @@
 
 import { button, h, icon } from '../kit/dom.js';
 import { choiceField, switchField } from '../kit/form.js';
+import { t } from '../kit/i18n.js';
 import { arrangeTools } from './home-tools.js';
 import { createChanger, LAYOUTS } from './home-choices.js';
 
@@ -12,11 +13,11 @@ export function arranging(shell, done) {
   const change = createChanger(shell, () => {});
   const { home } = shell.list();
   const tools = arrangeTools(shell);
-  const element = h('section', { class: 'card arranging', 'aria-label': 'Arrange the homepage' },
-    h('div', { class: 'row row-apart' }, h('h2', {}, 'Arrange the homepage'), button({ label: 'Done', kind: 'primary', first: true, onClick: done })),
-    choiceField({ label: 'Tools', options: LAYOUTS, value: home.layout, onChange: layout => { void change({ layout }); } }),
-    !shell.list().demo && switchField({ label: 'In groups', help: 'Otherwise all tools are in one list, in your own order.', checked: home.grouped, onChange: grouped => { void change({ grouped }); } }).element,
-    h('p', { class: 'soft small' }, 'Move the tools with the arrows, or drag them with a mouse. Tools with a pin come first.'), tools.element,
-    h('div', {}, h('a', { class: 'button', href: '#/settings/navigation' }, icon('sliders-horizontal'), 'Greeting, summaries and more')));
+  const element = h('section', { class: 'card arranging', 'aria-label': t('Arrange the homepage') },
+    h('div', { class: 'row row-apart' }, h('h2', {}, t('Arrange the homepage')), button({ label: t('Done'), kind: 'primary', first: true, onClick: done })),
+    choiceField({ label: t('Tools'), options: LAYOUTS, value: home.layout, onChange: layout => { void change({ layout }); } }),
+    !shell.list().demo && switchField({ label: t('In groups'), help: t('Otherwise all tools are in one list, in your own order.'), checked: home.grouped, onChange: grouped => { void change({ grouped }); } }).element,
+    h('p', { class: 'soft small' }, t('Move the tools with the arrows, or drag them with a mouse. Tools with a pin come first.')), tools.element,
+    h('div', {}, h('a', { class: 'button', href: '#/settings/navigation' }, icon('sliders-horizontal'), t('Greeting, summaries and more'))));
   return { element, draw: tools.draw };
 }

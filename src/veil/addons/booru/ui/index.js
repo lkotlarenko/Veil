@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The page of the Booru Explorer.
 
+import { LOCALE, t } from '../../kit/i18n.js';
 import { sourceDialogs } from './sources.js';
 import { moveOldLists } from './old.js';
 
@@ -14,7 +15,7 @@ import { moveOldLists } from './old.js';
 const LAST_SOURCES = 'veil.booru.last-sources';
 const MANY_TAGS = 60;
 /** @type {[string, string][]} */
-const RATINGS = [['Everything', 'Everything'], ['Hide explicit posts', 'Hide explicit'], ['Only safe posts', 'Only safe']];
+const RATINGS = [[t('Everything'), t('Everything')], [t('Hide explicit posts'), t('Hide explicit')], [t('Only safe posts'), t('Only safe')]];
 
 /** @param {string} url @param {string} [mime] @returns {'image' | 'video'} */
 function kindOf(url, mime = '') {
@@ -44,46 +45,46 @@ export default function start(host) {
 
   const title = h('h1', { tabIndex: -1 }, host.addon.name);
   const sourceButton = button({ label: '', onClick: () => host.go('') });
-  const manageButton = button({ label: 'Sources', icon: 'settings', onClick: () => dialogs.manage() });
-  const tabs = h('nav', { class: 'choice', 'aria-label': 'View' }, h('button', { type: 'button', on: { click: () => host.go(source?.id || '') } }, 'Posts'), h('button', { type: 'button', on: { click: () => host.go(`${source?.id}/saved`) } }, 'Saved'));
-  const tags = host.tagInput({ label: 'Search tags', placeholder: 'Search tags, separated by commas', search: true, onChange: () => showPinned() });
-  const avoid = host.tagInput({ label: 'Tags to avoid', placeholder: 'Tags to avoid', avoid: true, onChange: list => { void attempt(async () => {
+  const manageButton = button({ label: t('Sources'), icon: 'settings', onClick: () => dialogs.manage() });
+  const tabs = h('nav', { class: 'choice', 'aria-label': t('View') }, h('button', { type: 'button', on: { click: () => host.go(source?.id || '') } }, t('Posts')), h('button', { type: 'button', on: { click: () => host.go(`${source?.id}/saved`) } }, t('Saved')));
+  const tags = host.tagInput({ label: t('Search tags'), placeholder: t('Search tags, separated by commas'), search: true, onChange: () => showPinned() });
+  const avoid = host.tagInput({ label: t('Tags to avoid'), placeholder: t('Tags to avoid'), avoid: true, onChange: list => { void attempt(async () => {
     if (!source) return;
     const reply = await host.api('avoid', { source: source.id, tags: list });
     if (view === 'posts') feed.replace(reply);
   }); } });
-  const filterButton = button({ label: 'Filter by rating', icon: 'funnel', iconOnly: true, pressed: false, onClick: () => openFilter() });
+  const filterButton = button({ label: t('Filter by rating'), icon: 'funnel', iconOnly: true, pressed: false, onClick: () => openFilter() });
   const showFilter = () => {
     const { rating } = host.addon.values;
     filterButton.setAttribute('aria-pressed', String(rating !== RATINGS[0][0]));
-    filterButton.title = `Filter by rating: ${rating}`;
+    filterButton.title = t`Filter by rating: ${rating}`;
   };
   const openFilter = () => {
-    const dialog = host.openDialog({ title: 'Filter by rating', content: [
-      host.choiceField({ label: 'Posts to show', options: RATINGS, value: host.addon.values.rating, onChange: rating => { void attempt(async () => {
+    const dialog = host.openDialog({ title: t('Filter by rating'), content: [
+      host.choiceField({ label: t('Posts to show'), options: RATINGS, value: host.addon.values.rating, onChange: rating => { void attempt(async () => {
         const reply = await host.api('rating', { rating });
         host.addon.values.rating = rating;
         showFilter();
         if (source && view === 'posts') feed.replace(reply);
       }); } }),
-      h('p', { class: 'soft small' }, 'Sites rate their posts themselves. Posts without a rating only appear under “Everything”. This applies to all sources and devices, but not to posts you saved.'),
+      h('p', { class: 'soft small' }, t('Sites rate their posts themselves. Posts without a rating only appear under “Everything”. This applies to all sources and devices, but not to posts you saved.')),
     ] });
     /** @type {HTMLElement | null} */ (dialog.body.querySelector('[aria-pressed="true"]'))?.focus();
   };
-  const randomButton = button({ label: 'Random order', icon: 'shuffle', iconOnly: true, pressed: false, onClick: () => { random = !random; randomButton.setAttribute('aria-pressed', String(random)); find(); } });
-  const pinButton = button({ label: 'Pin this search', icon: 'pin', iconOnly: true, onClick: () => { void attempt(async () => {
+  const randomButton = button({ label: t('Random order'), icon: 'shuffle', iconOnly: true, pressed: false, onClick: () => { random = !random; randomButton.setAttribute('aria-pressed', String(random)); find(); } });
+  const pinButton = button({ label: t('Pin this search'), icon: 'pin', iconOnly: true, onClick: () => { void attempt(async () => {
     tags.take();
     const text = tags.tags().join(',');
     pinned = (await host.api('library/pin', { source: source?.id, tags: text, pinned: !isPinned() })).pinned;
     showPinned();
-    toast(isPinned() ? 'Search pinned.' : 'Search is no longer pinned.');
+    toast(isPinned() ? t('Search pinned.') : t('Search is no longer pinned.'));
   }); } });
   const form = h('form', { class: 'booru-search', role: 'search', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); tags.take(); avoid.take(); find(); } } },
-    tags.element, avoid.element, h('div', { class: 'row' }, button({ label: 'Search', type: 'submit', kind: 'primary' }), filterButton, randomButton, pinButton));
-  const pins = h('div', { class: 'chips', role: 'group', 'aria-label': 'Pinned searches' });
-  const zipButton = button({ label: 'Download all', icon: 'download', onClick: () => { void attempt(downloadSaved); } });
-  const clearButton = button({ label: 'Remove all', icon: 'trash', kind: 'danger', onClick: () => { void attempt(removeAllSaved); } });
-  const keepButton = button({ label: 'Save all to a Gallery folder', icon: 'folder-down', onClick: () => { dropUnsaved(); void keepPosts(saved); } });
+    tags.element, avoid.element, h('div', { class: 'row' }, button({ label: t('Search'), type: 'submit', kind: 'primary' }), filterButton, randomButton, pinButton));
+  const pins = h('div', { class: 'chips', role: 'group', 'aria-label': t('Pinned searches') });
+  const zipButton = button({ label: t('Download all'), icon: 'download', onClick: () => { void attempt(downloadSaved); } });
+  const clearButton = button({ label: t('Remove all'), icon: 'trash', kind: 'danger', onClick: () => { void attempt(removeAllSaved); } });
+  const keepButton = button({ label: t('Save all to a Gallery folder'), icon: 'folder-down', onClick: () => { dropUnsaved(); void keepPosts(saved); } });
   const savedTools = h('div', { class: 'row' }, zipButton, keepButton, clearButton);
   const note = h('p', { class: 'soft small', role: 'status' });
   const message = h('div', {});
@@ -96,18 +97,18 @@ export default function start(host) {
   /** @returns {Post[]} */
   const items = () => (view === 'saved' ? saved : feed.items());
   /** @param {Post} post */
-  const nameOf = post => (post.tags?.length ? post.tags.slice(0, 6).join(', ') : `Post ${String(post.id).replace(/^p/, '')}`);
+  const nameOf = post => (post.tags?.length ? post.tags.slice(0, 6).join(', ') : t`Post ${String(post.id).replace(/^p/, '')}`);
   /** @param {string} url @param {string} path @param {Record<string, string>} [more] */
   const mediaUrl = (url, path = 'media', more = {}) => host.url(path, { source: source?.id || '', url, ...more });
 
   const grid = host.createGrid({
-    label: 'Posts',
+    label: t('Posts'),
     tile: index => {
       const post = items()[index];
       return { name: nameOf(post), kind: kindOf(post.url, post.mime), saved: savedUrls.has(post.url), thumb: post.thumb_url ? mediaUrl(post.thumb_url, 'media', { kind: 'thumb' }) : '' };
     },
     open: index => { void open(index); },
-    extra: index => { void attempt(async () => { await toggleSaved(index); toast(savedUrls.has(items()[index].url) ? 'Saved.' : 'Removed from saved.'); }); },
+    extra: index => { void attempt(async () => { await toggleSaved(index); toast(savedUrls.has(items()[index].url) ? t('Saved.') : t('Removed from saved.')); }); },
     need: last => { if (view === 'posts' && source && feed.items().length) feed.need(last); },
   });
   fill(host.root, h('header', { class: 'addon-head' }, h('div', { class: 'row row-apart' }, title, sourceTools), form, pins, savedTools, note), message, grid.element);
@@ -115,15 +116,15 @@ export default function start(host) {
   const describe = () => {
     const count = items().length;
     const { loading, error, exhausted, hidden, total } = feed.state;
-    note.textContent = !source || !count ? '' : view === 'saved' ? `${count} saved` : exhausted ? `${count.toLocaleString()} posts` : `${count.toLocaleString()} posts loaded${total > count ? ` of about ${total.toLocaleString()}` : ''}`;
-    if (note.textContent && view === 'posts' && hidden) note.textContent += ` · ${hidden.toLocaleString()} hidden by your filters`;
+    note.textContent = !source || !count ? '' : view === 'saved' ? t`${count} saved` : exhausted ? t`${count.toLocaleString(LOCALE)} posts` : t`${count.toLocaleString(LOCALE)} posts loaded${total > count ? t` of about ${total.toLocaleString(LOCALE)}` : ''}`;
+    if (note.textContent && view === 'posts' && hidden) note.textContent += t` · ${hidden.toLocaleString(LOCALE)} hidden by your filters`;
     if (!source) return;
-    if (view === 'saved') fill(message, !count && host.emptyState({ icon: 'star', title: 'Nothing saved yet', text: 'Open a post and choose the star to find it here, on all your devices.' }));
-    else if (error) fill(message, host.emptyState({ icon: 'triangle-exclamation-point', title: count ? 'No more posts for now' : hidden ? 'Everything is hidden' : 'This did not work', text: error, action: { label: 'Try again', icon: 'refresh-cw', run: count || hidden ? feed.retry : find } }));
+    if (view === 'saved') fill(message, !count && host.emptyState({ icon: 'star', title: t('Nothing saved yet'), text: t('Open a post and choose the star to find it here, on all your devices.') }));
+    else if (error) fill(message, host.emptyState({ icon: 'triangle-exclamation-point', title: count ? t('No more posts for now') : hidden ? t('Everything is hidden') : t('This did not work'), text: error, action: { label: t('Try again'), icon: 'refresh-cw', run: count || hidden ? feed.retry : find } }));
     else if (count) fill(message);
     else if (loading || (hidden && !exhausted)) host.showLoading(message);
-    else if (hidden) fill(message, host.emptyState({ icon: 'funnel', title: 'Everything is hidden', text: `Your filters hide all ${hidden.toLocaleString()} posts of this search.`, action: { label: 'Change the rating filter', run: openFilter } }));
-    else fill(message, host.emptyState({ icon: 'search', title: 'No posts', text: 'Nothing matches this search. Try fewer or other tags.' }));
+    else if (hidden) fill(message, host.emptyState({ icon: 'funnel', title: t('Everything is hidden'), text: t`Your filters hide all ${hidden.toLocaleString(LOCALE)} posts of this search.`, action: { label: t('Change the rating filter'), run: openFilter } }));
+    else fill(message, host.emptyState({ icon: 'search', title: t('No posts'), text: t('Nothing matches this search. Try fewer or other tags.') }));
   };
 
   // --- Choosing a source ---
@@ -137,9 +138,9 @@ export default function start(host) {
     const ordered = [...sources].sort((a, b) => rank(a) - rank(b));
     grid.setCount(0, true);
     fill(message, !sources.length
-      ? host.emptyState({ icon: 'globe', title: 'Add your first source', text: 'Enter the address of an image board that you like. Veil finds out how to read it. Pictures are loaded through Veil, so the site does not see your device.', action: { label: 'Add a source', icon: 'plus', run: () => dialogs.add() } })
+      ? host.emptyState({ icon: 'globe', title: t('Add your first source'), text: t('Enter the address of an image board that you like. Veil finds out how to read it. Pictures are loaded through Veil, so the site does not see your device.'), action: { label: t('Add a source'), icon: 'plus', run: () => dialogs.add() } })
       : h('div', { class: 'booru-sources' }, ordered.map((item, index) => h('button', { type: 'button', data: index ? {} : { first: '' }, on: { click: () => host.go(item.id) } }, host.icon('globe'), h('span', { class: 'cut' }, item.alias))),
-        h('button', { type: 'button', on: { click: () => dialogs.add() } }, host.icon('plus'), 'Add a source')));
+        h('button', { type: 'button', on: { click: () => dialogs.add() } }, host.icon('plus'), t('Add a source'))));
   };
 
   const loadSources = async () => { sources = (await host.api('sources')).sources; };
@@ -161,7 +162,7 @@ export default function start(host) {
     random = false;
     randomButton.setAttribute('aria-pressed', 'false');
     fill(sourceButton, next.alias, host.icon('chevron-down'));
-    sourceButton.setAttribute('aria-label', `Source: ${next.alias}. Choose another one`);
+    sourceButton.setAttribute('aria-label', t`Source: ${next.alias}. Choose another one`);
     try { host.memory.setItem(LAST_SOURCES, JSON.stringify([next.id, ...lastSources().filter(id => id !== next.id)].slice(0, 20))); } catch { /* Only for the order. */ }
     /** @type {any} */
     let library;
@@ -190,7 +191,7 @@ export default function start(host) {
   const showPinned = () => {
     const on = isPinned();
     pinButton.disabled = !tags.tags().length;
-    pinButton.title = on ? 'Unpin this search' : 'Pin this search';
+    pinButton.title = on ? t('Unpin this search') : t('Pin this search');
     pinButton.setAttribute('aria-label', pinButton.title);
     fill(pinButton, host.icon(on ? 'pin-off' : 'pin'));
     pins.hidden = !pinned.length || view !== 'posts' || !source;
@@ -219,10 +220,10 @@ export default function start(host) {
     dropUnsaved();
     const { job } = await host.api('export', { source: source?.id, records: saved.map(post => ({ url: post.url, search_tags: post.search_tags || [] })) });
     host.watchJob(job);
-    toast('Preparing a ZIP file with all saved posts.');
+    toast(t('Preparing a ZIP file with all saved posts.'));
   };
   const removeAllSaved = async () => {
-    if (!source || !await host.ask({ title: 'Remove all saved posts?', text: `This removes all ${savedUrls.size} saved posts of ${source.alias} on all your devices. It cannot be undone.`, confirm: 'Remove all' })) return;
+    if (!source || !await host.ask({ title: t('Remove all saved posts?'), text: t`This removes all ${savedUrls.size} saved posts of ${source.alias} on all your devices. It cannot be undone.`, confirm: t('Remove all') })) return;
     await host.api('library/unsave', { source: source.id, urls: [...savedUrls] });
     savedUrls.clear();
     saved = [];
@@ -238,16 +239,16 @@ export default function start(host) {
     const { folder, several } = target;
     const { name } = folder;
     const { job } = await host.api('keep', { source: source.id, folder: folder.id, posts: posts.map(post => ({ url: post.url, id: String(post.id) })) });
-    const again = several ? { action: { label: 'Other folder', run: () => { void keepPosts(posts, true); } } } : {};
-    if (posts.length > 1) toast(`Saving ${posts.length} posts to “${name}”. You can go on in the meantime.`);
+    const again = several ? { action: { label: t('Other folder'), run: () => { void keepPosts(posts, true); } } } : {};
+    if (posts.length > 1) toast(t`Saving ${posts.length} posts to “${name}”. You can go on in the meantime.`);
     const stop = host.watchJob(job, now => {
       if (now.state === 'queued' || now.state === 'running') return;
       queueMicrotask(() => stop());
       if (now.state !== 'succeeded') return;
       const { saved: added, present, failed } = now.result;
       const parts = posts.length === 1
-        ? [added ? `Saved to “${name}”.` : `This post is already in “${name}”.`]
-        : [`${added} saved to “${name}”.`, present && `${present} were already there.`, failed && `${failed} did not work. See Tasks.`];
+        ? [added ? t`Saved to “${name}”.` : t`This post is already in “${name}”.`]
+        : [t`${added} saved to “${name}”.`, present && t`${present} were already there.`, failed && t`${failed} did not work. See Tasks.`];
       toast(parts.filter(Boolean).join(' '), { problem: !!failed, ...again });
     });
   });
@@ -275,13 +276,13 @@ export default function start(host) {
       },
       need: position => { if (view === 'posts') feed.need(position); },
       save: toggleSaved,
-      actions: [{ label: 'Save to a Gallery folder', icon: 'folder-down', run: position => { void keepPosts([items()[position]]); } }],
+      actions: [{ label: t('Save to a Gallery folder'), icon: 'folder-down', run: position => { void keepPosts([items()[position]]); } }],
       details: (position, close) => {
         const all = items()[position].tags || [];
-        return [h('h3', {}, all.length ? 'Tags' : 'This post has no tags.'), h('div', { class: 'stack stack-tight' }, all.slice(0, MANY_TAGS).map(tag => h('div', { class: 'booru-tags' },
-          h('button', { type: 'button', class: 'chip', 'aria-label': `Search for ${tag}`, on: { click: () => { close(); tags.set([tag]); find(); } } }, host.icon('search'), tag),
-          button({ label: `Avoid ${tag}`, icon: 'ban', iconOnly: true, kind: 'quiet', onClick: () => { close(); avoid.set([...avoid.tags(), tag]); toast(`Posts with ${tag} are hidden from now on.`); } })))),
-        all.length > MANY_TAGS && h('p', { class: 'soft small' }, `And ${all.length - MANY_TAGS} more.`)];
+        return [h('h3', {}, all.length ? t('Tags') : t('This post has no tags.')), h('div', { class: 'stack stack-tight' }, all.slice(0, MANY_TAGS).map(tag => h('div', { class: 'booru-tags' },
+          h('button', { type: 'button', class: 'chip', 'aria-label': t`Search for ${tag}`, on: { click: () => { close(); tags.set([tag]); find(); } } }, host.icon('search'), tag),
+          button({ label: t`Avoid ${tag}`, icon: 'ban', iconOnly: true, kind: 'quiet', onClick: () => { close(); avoid.set([...avoid.tags(), tag]); toast(t`Posts with ${tag} are hidden from now on.`); } })))),
+        all.length > MANY_TAGS && h('p', { class: 'soft small' }, t`And ${all.length - MANY_TAGS} more.`)];
       },
     }, index);
     if (view === 'saved') { dropUnsaved(); refreshView(); }

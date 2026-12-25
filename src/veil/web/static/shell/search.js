@@ -6,6 +6,7 @@ import { perform } from '../input/actions.js';
 import { api } from '../kit/api.js';
 import { showModal } from '../kit/dialog.js';
 import { button, fill, h, icon } from '../kit/dom.js';
+import { many, t } from '../kit/i18n.js';
 import { inOrder } from './home-choices.js';
 import { findSettings, plain } from './settings-map.js';
 
@@ -63,11 +64,11 @@ export function openSearch({ list, go }, begun) {
   /** @type {Group[]} */
   let groups = [];
 
-  const field = h('input', { class: 'input', type: 'search', placeholder: 'Search in Veil', 'aria-label': 'Search in Veil', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, enterKeyHint: 'go', maxLength: LONGEST, data: { search: '', first: '' } });
+  const field = h('input', { class: 'input', type: 'search', placeholder: t('Search in Veil'), 'aria-label': t('Search in Veil'), autocomplete: 'off', autocapitalize: 'off', spellcheck: false, enterKeyHint: 'go', maxLength: LONGEST, data: { search: '', first: '' } });
   const status = h('p', { class: 'soft small find-status', role: 'status' });
   const results = h('div', { class: 'find-results' });
-  const close = button({ label: 'Close', icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => element.close() });
-  const element = h('dialog', { class: 'dialog find', 'aria-label': 'Search' }, h('div', { class: 'find-head' }, h('form', { class: 'search grow', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); openFirst(); } } }, icon('search'), field), close), h('div', { class: 'dialog-body' }, status, results));
+  const close = button({ label: t('Close'), icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => element.close() });
+  const element = h('dialog', { class: 'dialog find', 'aria-label': t('Search') }, h('div', { class: 'find-head' }, h('form', { class: 'search grow', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); openFirst(); } } }, icon('search'), field), close), h('div', { class: 'dialog-body' }, status, results));
 
   /** @param {string} name @param {Hit[]} hits */
   const section = (name, hits) => h('section', { class: 'find-group', 'aria-label': name }, h('h2', { class: 'soft small' }, name),
@@ -82,8 +83,8 @@ export function openSearch({ list, go }, begun) {
   const inPage = () => {
     if (!own) return null;
     const words = field.value.trim();
-    return h('section', { class: 'find-group', 'aria-label': 'On this page' }, h('ul', {}, h('li', {}, h('button', { type: 'button', class: 'find-hit', on: { click: () => useField(words) } }, icon('corner-down-left'),
-      h('span', { class: 'find-text' }, h('span', { class: 'cut' }, own.placeholder || own.getAttribute('aria-label') || 'Search on this page'), h('span', { class: 'soft small cut' }, words ? `“${words}” on this page` : 'Only on this page'))))));
+    return h('section', { class: 'find-group', 'aria-label': t('On this page') }, h('ul', {}, h('li', {}, h('button', { type: 'button', class: 'find-hit', on: { click: () => useField(words) } }, icon('corner-down-left'),
+      h('span', { class: 'find-text' }, h('span', { class: 'cut' }, own.placeholder || own.getAttribute('aria-label') || t('Search on this page')), h('span', { class: 'soft small cut' }, words ? t`“${words}” on this page` : t('Only on this page')))))));
   };
   /** @param {string} words */
   const useField = words => {
@@ -111,11 +112,11 @@ export function openSearch({ list, go }, begun) {
     const settings = text ? findSettings(list(), text, MOST_SETTINGS).map(place => ({ title: place.title, text: place.where, icon: place.icon, path: `settings/${place.path}` })) : [];
     const inside = text && groups.length ? groups : [];
     const count = tools.length + settings.length + inside.reduce((sum, group) => sum + group.items.length, 0);
-    fill(results, !text && inPage(), tools.length > 0 && section(text ? 'Tools' : 'Your tools', tools),
+    fill(results, !text && inPage(), tools.length > 0 && section(text ? t('Tools') : t('Your tools'), tools),
       inside.map(group => section(group.name, group.items.map(item => ({ ...item, path: `${group.addon}/${item.path}` })))),
-      settings.length > 0 && section('Settings', settings), !!text && inPage());
+      settings.length > 0 && section(t('Settings'), settings), !!text && inPage());
     const waiting = text !== asked;
-    const said = !text ? '' : !count ? (waiting ? 'Searching…' : `Nothing was found for “${text}”. Try another word, or fewer letters.`) : `${count} ${count === 1 ? 'result' : 'results'}${failed && !waiting ? '. Not everything could be searched.' : ''}`;
+    const said = !text ? '' : !count ? (waiting ? t('Searching…') : t`Nothing was found for “${text}”. Try another word, or fewer letters.`) : `${many(count, '{n} result', '{n} results')}${failed && !waiting ? t('. Not everything could be searched.') : ''}`;
     if (status.textContent !== said) status.textContent = said;
     status.classList.toggle('hidden-label', !!count && !(failed && !waiting));
     if (at) /** @type {HTMLElement} */ (results.querySelector(`[href="${CSS.escape(at)}"]`) || field).focus({ preventScroll: true });

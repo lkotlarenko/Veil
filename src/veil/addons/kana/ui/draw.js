@@ -2,13 +2,14 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Drawing a character with a finger, a pen or the mouse. Without them, somebody chooses the strokes in their order.
 
+import { t } from '../../kit/i18n.js';
 import { figure, judge, pointsOf, strokesOf, widthOf } from './glyph.js';
 import { mixed } from './parts.js';
 
 const SIZE = 109;
 /** After so many tries, the stroke is shown. */
 const HELP = 2;
-const HINTS = { backwards: 'Right place, but start at the other end.', later: 'This stroke comes later. Another one is first.', different: 'Not quite. Try this stroke again.' };
+const HINTS = { backwards: t('Right place, but start at the other end.'), later: t('This stroke comes later. Another one is first.'), different: t('Not quite. Try this stroke again.') };
 
 /**
  * @param {import('./parts.js').Host} host
@@ -27,7 +28,7 @@ export function createDrawing(host, { sign, outline, choosing, done }) {
   let ended = false;
   const say = h('p', { class: 'kn-say', role: 'status' });
   const letters = h('div', { class: 'kn-letters row' });
-  const count = () => (ended ? 'Done.' : `Stroke ${now + 1} of ${strokes.length}`);
+  const count = () => (ended ? t('Done.') : t`Stroke ${now + 1} of ${strokes.length}`);
 
   /** @param {boolean} on */
   const setOutline = on => { board.classList.toggle('with-outline', on); };
@@ -58,7 +59,7 @@ export function createDrawing(host, { sign, outline, choosing, done }) {
     mistakes += 1;
     tries += 1;
     if (tries >= HELP) help(true);
-    say.textContent = tries >= HELP ? `${hint} Follow the line.` : hint;
+    say.textContent = tries >= HELP ? t`${hint} Follow the line.` : hint;
   };
 
   // --- With a finger, a pen or the mouse ---
@@ -111,7 +112,7 @@ export function createDrawing(host, { sign, outline, choosing, done }) {
     const starts = mixed(ends ? [{ point: strokes[0][0], order: 0 }, { point: strokes[0][strokes[0].length - 1], order: 1 }]
       : strokes.map((stroke, order) => ({ point: stroke[0], order })));
     setOutline(true);
-    say.textContent = ends ? 'At which end does the stroke start?' : 'Which stroke comes first? Choose them in their order.';
+    say.textContent = ends ? t('At which end does the stroke start?') : t('Which stroke comes first? Choose them in their order.');
     starts.forEach(({ point: [x, y] }, index) => {
       const mark = svg('text', { class: 'kn-letter', x: String(Math.max(7, Math.min(widthOf(sign) - 7, x))), y: String(Math.max(10, y + 3)) });
       mark.textContent = String.fromCharCode(65 + index);
@@ -120,12 +121,12 @@ export function createDrawing(host, { sign, outline, choosing, done }) {
     fill(letters, starts.map(({ order }, index) => {
       const letter = String.fromCharCode(65 + index);
       const item = button({ label: letter, onClick: () => {
-        if (order !== now) { again(ends ? 'It starts at the other end.' : 'Another stroke comes before this one.'); return; }
+        if (order !== now) { again(ends ? t('It starts at the other end.') : t('Another stroke comes before this one.')); return; }
         item.disabled = true;
         forward();
         /** @type {HTMLElement | null} */ (letters.querySelector('button:not(:disabled)'))?.focus();
       } });
-      item.setAttribute('aria-label', ends ? `End ${letter}` : `Stroke ${letter}`);
+      item.setAttribute('aria-label', ends ? t`End ${letter}` : t`Stroke ${letter}`);
       return item;
     }));
   };
@@ -135,6 +136,6 @@ export function createDrawing(host, { sign, outline, choosing, done }) {
     element: h('div', { class: 'kn-draw' }, board, say, letters),
     setOutline,
     /** Show how it is written. */
-    show: () => { mistakes += 1; ended = true; fill(letters); board.classList.add('done'); drawing.play(); say.textContent = 'Watch how it is written.'; done(false, mistakes); },
+    show: () => { mistakes += 1; ended = true; fill(letters); board.classList.add('done'); drawing.play(); say.textContent = t('Watch how it is written.'); done(false, mistakes); },
   };
 }

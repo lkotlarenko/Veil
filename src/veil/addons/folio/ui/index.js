@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The page of Folio. Its parts are only made when somebody opens them.
 
+import { t } from '../../kit/i18n.js';
 import { createDiscover } from './discover.js';
 import { createExtensions } from './extensions.js';
 import { createFeed } from './feed.js';
@@ -12,10 +13,10 @@ import { createSite } from './site.js';
 import { createWork } from './work.js';
 
 /** @type {[string, string][]} */
-const TABS = [['', 'Library'], ['discover', 'Discover'], ['history', 'History'], ['marks', 'Bookmarks']];
+const TABS = [['', t('Library')], ['discover', t('Discover')], ['history', t('History')], ['marks', t('Bookmarks')]];
 
 /** Pages without tabs, and what is behind them. @type {Record<string, [string, string]>} */
-const BEHIND = { work: ['', 'Library'], feed: ['discover', 'Discover'], site: ['discover', 'Discover'], extensions: ['discover', 'Discover'] };
+const BEHIND = { work: ['', t('Library')], feed: ['discover', t('Discover')], site: ['discover', t('Discover')], extensions: ['discover', t('Discover')] };
 /** Pages on which works are found. */
 const FINDERS = ['feed', 'site'];
 
@@ -41,13 +42,13 @@ export default function start(host) {
     views.set(name, made);
     return made;
   };
-  const settings = button({ label: 'Settings of Folio', icon: 'settings', iconOnly: true, kind: 'quiet', onClick: () => { void host.openSettings().then(saved => { if (saved) void view(current).show(0, ''); }); } });
-  const tabs = h('div', { class: 'choice', role: 'group', 'aria-label': 'Parts of Folio' }, TABS.map(([name, label]) => h('button', { type: 'button', on: { click: () => host.go(name) } }, label)));
+  const settings = button({ label: t('Settings of Folio'), icon: 'settings', iconOnly: true, kind: 'quiet', onClick: () => { void host.openSettings().then(saved => { if (saved) void view(current).show(0, ''); }); } });
+  const tabs = h('div', { class: 'choice', role: 'group', 'aria-label': t('Parts of Folio') }, TABS.map(([name, label]) => h('button', { type: 'button', on: { click: () => host.go(name) } }, label)));
   const place = h('div');
   const head = h('div', { class: 'row row-apart' }, h('h1', { tabIndex: -1 }, host.addon.name), settings);
   /** Where the page before this one is. */
   let before = '';
-  const goBack = button({ label: 'Library', icon: 'arrow-left', kind: 'quiet', onClick: () => host.go(before) });
+  const goBack = button({ label: t('Library'), icon: 'arrow-left', kind: 'quiet', onClick: () => host.go(before) });
   const back = h('div', {}, goBack);
   fill(host.root, h('div', { class: 'stack fill' }, head, tabs, back, place));
   host.onChange(() => { if (host.root.isConnected && !reading) views.get(current)?.changed?.(); });
@@ -77,7 +78,7 @@ export default function start(host) {
         // A work goes back to the page on which somebody found it.
         const found = known === 'work' && FINDERS.includes(current) && path !== null ? path : '';
         const [parent, label] = BEHIND[known];
-        if (known !== 'work' || current !== 'work') { before = found || parent; fill(goBack, icon('arrow-left'), found ? 'Back' : label); }
+        if (known !== 'work' || current !== 'work') { before = found || parent; fill(goBack, icon('arrow-left'), found ? t('Back') : label); }
       }
       const returned = known !== current && (known === '' || (current === 'work' && FINDERS.includes(known)));
       current = known;

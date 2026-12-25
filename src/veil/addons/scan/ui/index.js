@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The page of Scan: all documents, one document, or one page of it.
 
+import { LOCALE, many, t } from '../../kit/i18n.js';
 import { createDocument } from './document.js';
 import { createEditor } from './editor.js';
 
@@ -25,28 +26,28 @@ export default function start(host) {
       await document_.add(document.id, photos);
     });
   };
-  const field = h('input', { class: 'input', type: 'search', placeholder: 'Search by name', 'aria-label': 'Search by name', autocomplete: 'off', data: { search: '' }, on: { input: () => { search = field.value.trim().toLowerCase(); draw(live.value() || []); } } });
+  const field = h('input', { class: 'input', type: 'search', placeholder: t('Search by name'), 'aria-label': t('Search by name'), autocomplete: 'off', data: { search: '' }, on: { input: () => { search = field.value.trim().toLowerCase(); draw(live.value() || []); } } });
   const finder = h('div', { class: 'search', hidden: true }, icon('search'), field);
   const list = h('ul', { class: 'scan-grid' });
   const status = h('p', { class: 'soft', role: 'status' });
   const all = h('div', { class: 'stack fill' },
     h('div', { class: 'stack stack-tight' }, h('h1', { tabIndex: -1 }, host.addon.name), h('p', { class: 'soft' }, host.addon.description)),
-    h('section', { class: 'card stack fill' }, h('h2', {}, 'New document'),
-      h('p', { class: 'soft' }, 'Put the paper on a table and photograph it. Veil finds its edges, makes it straight and takes the shadows out. The photos stay on your computer.'),
+    h('section', { class: 'card stack fill' }, h('h2', {}, t('New document')),
+      h('p', { class: 'soft' }, t('Put the paper on a table and photograph it. Veil finds its edges, makes it straight and takes the shadows out. The photos stay on your computer.')),
       document_.buttons(begin)),
-    h('section', { class: 'card stack fill' }, h('h2', {}, 'Your documents'), finder, status, list));
+    h('section', { class: 'card stack fill' }, h('h2', {}, t('Your documents')), finder, status, list));
   const single = h('div', { class: 'stack fill', hidden: true });
 
   /** @param {Listed[]} documents */
   const draw = documents => {
     const shown = documents.filter(({ name }) => search.split(/\s+/).every(word => name.toLowerCase().includes(word)));
     finder.hidden = documents.length <= MANY && !search;
-    fill(status, !documents.length ? 'No documents yet.' : shown.length ? `${shown.length.toLocaleString()} ${shown.length === 1 ? 'document' : 'documents'}` : 'Nothing matches.');
+    fill(status, !documents.length ? t('No documents yet.') : shown.length ? many(shown.length, '{n} document', '{n} documents') : t('Nothing matches.'));
     const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.document : undefined;
     fill(list, shown.map(item => h('li', {}, h('a', { class: 'scan-tile', href: `#/scan/document/${item.id}`, data: { document: item.id } },
       h('span', { class: 'scan-sheet' }, item.cover ? h('img', { class: 'private', src: item.cover, alt: '', loading: 'lazy' }) : icon('file-text')),
       h('strong', { class: 'cut' }, item.name),
-      h('span', { class: 'soft small' }, `${item.pages} ${item.pages === 1 ? 'page' : 'pages'} · ${new Date(item.changed * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' })}`)))));
+      h('span', { class: 'soft small' }, `${many(item.pages, '{n} page', '{n} pages')} · ${new Date(item.changed * 1000).toLocaleDateString(LOCALE, { dateStyle: 'medium' })}`)))));
     if (focused) /** @type {HTMLElement | null} */ (list.querySelector(`[data-document="${focused}"]`))?.focus();
   };
   /** @type {import('../../../web/static/kit/live.js').Live<Listed[]>} */

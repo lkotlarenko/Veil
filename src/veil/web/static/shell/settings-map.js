@@ -3,63 +3,65 @@
 // What is where in the settings. The list at the side, the overview on phones and every search read it.
 // tests/test_ui_settings.py compares it with the real pages.
 
+import { t } from '../kit/i18n.js';
+
 /** @typedef {{ title: string, options?: string[], words?: string, owner?: boolean, hidden?: string[] }} Card ``words`` are other names that people may look for. ``hidden`` options are only for the owner. */
 /** @typedef {{ id: string, name: string, icon: string, text: string, cards: Card[], owner?: boolean, member?: string }} Section ``member`` is the text for people who are not the owner. */
 /** @typedef {{ path: string, title: string, where: string, icon: string }} Place */
 
 /** @type {Section[]} */
 export const SECTIONS = [
-  { id: 'general', name: 'General & Appearance', icon: 'palette', text: 'Theme, size of text, start and updates', member: 'Theme and size of text', cards: [
-    { title: 'Theme', options: ['Make your own theme', 'Open a theme file'], words: 'dark light night colour color mode look' },
-    { title: 'Easier to see and use', options: ['Size of text and buttons', 'Contrast', 'Motion', 'Wide frame around the selected element'], words: 'accessibility high contrast reduced font zoom bigger larger animation focus' },
-    { title: 'Shape of everything', options: ['Space between things', 'Corners'], words: 'density compact rounded' },
-    { title: 'Pictures', options: ['Blur pictures and videos', 'Strength of the blur'], words: 'privacy hide' },
-    { title: 'This computer', owner: true, options: ['Run Veil automatically in the background', 'Show the icon next to the clock', 'Quit Veil'], words: 'start startup autostart boot login tray stop close exit' },
-    { title: 'Updates', owner: true, options: ['Check for updates', 'Look for updates once a day'], words: 'version upgrade new' },
-    { title: 'About', words: 'version licence license source code' }] },
-  { id: 'navigation', name: 'Navigation & Home', icon: 'house', text: 'Homepage, summaries and the bar', cards: [
-    { title: 'Homepage', options: ['Greeting', 'Tools', 'In groups', 'Background', 'When Veil opens, begin with', 'Order of the tools'], words: 'home layout cards list favourite start page' },
-    { title: 'At a glance', words: 'summary summaries widgets' },
-    { title: 'Navigation bar', options: ['Order', 'Navigation at the side'], words: 'menu sidebar rail tabs pin hide' },
-    { title: 'Start over', options: ['Reset the homepage'], words: 'default defaults' }] },
-  { id: 'addons', name: 'Addons', icon: 'blocks', text: 'Switch tools off and on, and set them up', cards: [
-    { title: 'Built-in addons', words: 'tools apps enable disable' },
-    { title: 'Addons by other people', options: ['Allow addons by other people'], hidden: ['Allow addons by other people'], words: 'install repository store extensions plugins' }] },
-  { id: 'notifications', name: 'Notifications', icon: 'bell', text: 'What Veil may tell you, where and when', cards: [
-    { title: 'Notifications', words: 'alerts messages bell' },
-    { title: 'Where', options: ['Messages of this browser', 'Messages of the computer that runs Veil', 'Show details', 'Send a test notification'], hidden: ['Messages of the computer that runs Veil'], words: 'push desktop popup' },
-    { title: 'What', words: 'reminder tasks backups' },
-    { title: 'Quiet times', options: ['Do not disturb', 'Quiet hours'], words: 'night silence mute sleep' }] },
-  { id: 'statistics', name: 'Statistics', icon: 'chart-column', text: 'How you use Veil, and how learning goes', cards: [
-    { title: 'How you use Veil', words: 'usage most used numbers chart' },
-    { title: 'Room of your things', words: 'storage space disk size backups' },
-    { title: 'Learning and habits', words: 'streak retention mastery adherence' },
-    { title: 'Your numbers', options: ['Count how often I open my tools', 'Reset my usage statistics'], words: 'privacy delete' }] },
-  { id: 'household', name: 'Household', icon: 'users', owner: true, text: 'People who share this Veil', cards: [
-    { title: 'People', options: ['Add a person'], words: 'profiles family members users accounts user account child children guest password folders permission' },
-    { title: 'Shared by everybody', words: 'household family common together' }] },
-  { id: 'services', name: 'Services & Cloud', icon: 'cloud', owner: true, text: 'Storage that you already have', cards: [
-    { title: 'Services', options: ['Connect a service'], words: 'cloud s3 webdav nas nextcloud storage account' }] },
-  { id: 'backup', name: 'Backup & Restore', icon: 'archive', text: 'Keep everything safe and bring it back', cards: [
-    { title: 'Make a backup', options: ['Kind of backup'], words: 'export save copy' },
-    { title: 'Automatic backups', owner: true, words: 'schedule cloud regularly' },
-    { title: 'Restore', words: 'import bring back undo' }] },
-  { id: 'gamepad', name: 'Gamepad & Input', icon: 'gamepad-2', text: 'Buttons, pointer and keyboard', cards: [
-    { title: 'Your gamepad', options: ['Test the buttons'], words: 'controller joystick' },
-    { title: 'Buttons', words: 'remap assign controller' },
-    { title: 'Pointer', options: ['A pointer like the one of a mouse', 'Speed of the pointer', 'Fine control'], words: 'cursor mouse stick' },
-    { title: 'Sticks', options: ['Rest area', 'Speed of scrolling', 'Scroll the other way round', 'Letters on the buttons'], words: 'dead zone deadzone drift invert xbox playstation nintendo' },
-    { title: 'Keyboard', options: ['On-screen keyboard', 'Keyboard shortcuts'], words: 'keys typing virtual' },
-    { title: 'Start over', options: ['Reset to defaults'], words: 'default' }] },
-  { id: 'security', name: 'Privacy & Security', icon: 'shield-check', text: 'Devices, password and certificate', cards: [
-    { title: 'Devices', options: ['Allow devices on my Wi-Fi', 'Connect a phone', 'Remove the browser warning', 'Log out all devices'], hidden: ['Allow devices on my Wi-Fi'], words: 'network lan pair qr code tablet sessions https wifi wi-fi' },
-    { title: 'Password and certificate', options: ['Change password', 'Own certificate', 'Log out'], hidden: ['Own certificate'], words: 'login tls https key' }] },
-  { id: 'advanced', name: 'Advanced', icon: 'sliders-horizontal', owner: true, text: 'Memory, address, helper programs and removing Veil', cards: [
-    { title: 'Memory and speed', options: ['Put unused tools to rest', 'Step back while this computer is busy', 'Programs that need the whole computer', 'Server health'], words: 'ram cpu hibernate performance game recording fast slow monitor uptime' },
-    { title: 'Address of Veil', options: ['Port'], words: 'number network' },
-    { title: 'Helper programs', words: 'ffmpeg yt-dlp deno tesseract languages text recognition ocr set up download tools' },
-    { title: 'Your own tool', options: ['Build an addon'], words: 'studio developer sdk javascript make' },
-    { title: 'Remove Veil', words: 'uninstall delete' }] },
+  { id: 'general', name: t('General & Appearance'), icon: 'palette', text: t('Theme, size of text, start and updates'), member: t('Theme and size of text'), cards: [
+    { title: t('Theme'), options: [t('Make your own theme'), t('Open a theme file')], words: t('dark light night colour color mode look') },
+    { title: t('Easier to see and use'), options: [t('Size of text and buttons'), t('Contrast'), t('Motion'), t('Wide frame around the selected element')], words: t('accessibility high contrast reduced font zoom bigger larger animation focus') },
+    { title: t('Shape of everything'), options: [t('Space between things'), t('Corners')], words: t('density compact rounded') },
+    { title: t('Pictures'), options: [t('Blur pictures and videos'), t('Strength of the blur')], words: t('privacy hide') },
+    { title: t('This computer'), owner: true, options: [t('Run Veil automatically in the background'), t('Show the icon next to the clock'), t('Quit Veil')], words: t('start startup autostart boot login tray stop close exit') },
+    { title: t('Updates'), owner: true, options: [t('Check for updates'), t('Look for updates once a day')], words: t('version upgrade new') },
+    { title: t('About'), words: t('version licence license source code') }] },
+  { id: 'navigation', name: t('Navigation & Home'), icon: 'house', text: t('Homepage, summaries and the bar'), cards: [
+    { title: t('Homepage'), options: [t('Greeting'), t('Tools'), t('In groups'), t('Background'), t('When Veil opens, begin with'), t('Order of the tools')], words: t('home layout cards list favourite start page') },
+    { title: t('At a glance'), words: t('summary summaries widgets') },
+    { title: t('Navigation bar'), options: [t('Order'), t('Navigation at the side')], words: t('menu sidebar rail tabs pin hide') },
+    { title: t('Start over'), options: [t('Reset the homepage')], words: t('default defaults') }] },
+  { id: 'addons', name: t('Addons'), icon: 'blocks', text: t('Switch tools off and on, and set them up'), cards: [
+    { title: t('Built-in addons'), words: t('tools apps enable disable') },
+    { title: t('Addons by other people'), options: [t('Allow addons by other people')], hidden: [t('Allow addons by other people')], words: t('install repository store extensions plugins') }] },
+  { id: 'notifications', name: t('Notifications'), icon: 'bell', text: t('What Veil may tell you, where and when'), cards: [
+    { title: t('Notifications'), words: t('alerts messages bell') },
+    { title: t('Where'), options: [t('Messages of this browser'), t('Messages of the computer that runs Veil'), t('Show details'), t('Send a test notification')], hidden: [t('Messages of the computer that runs Veil')], words: t('push desktop popup') },
+    { title: t('What'), words: t('reminder tasks backups') },
+    { title: t('Quiet times'), options: [t('Do not disturb'), t('Quiet hours')], words: t('night silence mute sleep') }] },
+  { id: 'statistics', name: t('Statistics'), icon: 'chart-column', text: t('How you use Veil, and how learning goes'), cards: [
+    { title: t('How you use Veil'), words: t('usage most used numbers chart') },
+    { title: t('Room of your things'), words: t('storage space disk size backups') },
+    { title: t('Learning and habits'), words: t('streak retention mastery adherence') },
+    { title: t('Your numbers'), options: [t('Count how often I open my tools'), t('Reset my usage statistics')], words: t('privacy delete') }] },
+  { id: 'household', name: t('Household'), icon: 'users', owner: true, text: t('People who share this Veil'), cards: [
+    { title: t('People'), options: [t('Add a person')], words: t('profiles family members users accounts user account child children guest password folders permission') },
+    { title: t('Shared by everybody'), words: t('household family common together') }] },
+  { id: 'services', name: t('Services & Cloud'), icon: 'cloud', owner: true, text: t('Storage that you already have'), cards: [
+    { title: t('Services'), options: [t('Connect a service')], words: t('cloud s3 webdav nas nextcloud storage account') }] },
+  { id: 'backup', name: t('Backup & Restore'), icon: 'archive', text: t('Keep everything safe and bring it back'), cards: [
+    { title: t('Make a backup'), options: [t('Kind of backup')], words: t('export save copy') },
+    { title: t('Automatic backups'), owner: true, words: t('schedule cloud regularly') },
+    { title: t('Restore'), words: t('import bring back undo') }] },
+  { id: 'gamepad', name: t('Gamepad & Input'), icon: 'gamepad-2', text: t('Buttons, pointer and keyboard'), cards: [
+    { title: t('Your gamepad'), options: [t('Test the buttons')], words: t('controller joystick') },
+    { title: t('Buttons'), words: t('remap assign controller') },
+    { title: t('Pointer'), options: [t('A pointer like the one of a mouse'), t('Speed of the pointer'), t('Fine control')], words: t('cursor mouse stick') },
+    { title: t('Sticks'), options: [t('Rest area'), t('Speed of scrolling'), t('Scroll the other way round'), t('Letters on the buttons')], words: t('dead zone deadzone drift invert xbox playstation nintendo') },
+    { title: t('Keyboard'), options: [t('On-screen keyboard'), t('Keyboard shortcuts')], words: t('keys typing virtual') },
+    { title: t('Start over'), options: [t('Reset to defaults')], words: t('default') }] },
+  { id: 'security', name: t('Privacy & Security'), icon: 'shield-check', text: t('Devices, password and certificate'), cards: [
+    { title: t('Devices'), options: [t('Allow devices on my Wi-Fi'), t('Connect a phone'), t('Remove the browser warning'), t('Log out all devices')], hidden: [t('Allow devices on my Wi-Fi')], words: t('network lan pair qr code tablet sessions https wifi wi-fi') },
+    { title: t('Password and certificate'), options: [t('Change password'), t('Own certificate'), t('Log out')], hidden: [t('Own certificate')], words: t('login tls https key') }] },
+  { id: 'advanced', name: t('Advanced'), icon: 'sliders-horizontal', owner: true, text: t('Memory, address, helper programs and removing Veil'), cards: [
+    { title: t('Memory and speed'), options: [t('Put unused tools to rest'), t('Step back while this computer is busy'), t('Programs that need the whole computer'), t('Server health')], words: t('ram cpu hibernate performance game recording fast slow monitor uptime') },
+    { title: t('Address of Veil'), options: [t('Port')], words: t('number network') },
+    { title: t('Helper programs'), words: t('ffmpeg yt-dlp deno tesseract languages text recognition ocr set up download tools') },
+    { title: t('Your own tool'), options: [t('Build an addon')], words: t('studio developer sdk javascript make') },
+    { title: t('Remove Veil'), words: t('uninstall delete') }] },
 ];
 
 /** What somebody finds in the settings. Only the owner changes how Veil runs. @param {{ person: { owner: boolean } }} list @returns {Section[]} */
@@ -81,8 +83,8 @@ function places(list) {
   const own = sectionsFor(list).flatMap(({ id, name, icon, text, cards }) => [{ path: id, title: name, where: text, icon, text: plain(`${name} ${text}`) },
     ...cards.flatMap(({ title, options = [], words = '' }) => [{ path: `${id}/${slug(title)}`, title, where: name, icon, text: plain(`${title} ${words}`) },
       ...options.map(option => ({ path: `${id}/${slug(title)}/${slug(option)}`, title: option, where: `${name} · ${title}`, icon, text: plain(`${option} ${title}`) }))])]);
-  const tools = all.filter(item => !item.by_others).flatMap(item => [{ path: `addons/built-in-addons/${item.id}`, title: item.name, where: 'Addons', icon: item.icon, text: plain(`${item.name} ${item.description}`) },
-    ...(addons.find(addon => addon.id === item.id)?.settings || []).map(setting => ({ path: `addons/built-in-addons/${item.id}/${slug(setting.label)}`, title: setting.label, where: `Addons · ${item.name}`, icon: item.icon, text: plain(`${setting.label} ${item.name}`) }))]);
+  const tools = all.filter(item => !item.by_others).flatMap(item => [{ path: `addons/built-in-addons/${item.id}`, title: item.name, where: t('Addons'), icon: item.icon, text: plain(`${item.name} ${item.description}`) },
+    ...(addons.find(addon => addon.id === item.id)?.settings || []).map(setting => ({ path: `addons/built-in-addons/${item.id}/${slug(setting.label)}`, title: setting.label, where: t`Addons · ${item.name}`, icon: item.icon, text: plain(`${setting.label} ${item.name}`) }))]);
   return [...own, ...tools];
 }
 

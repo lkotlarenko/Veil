@@ -2,6 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Plays a sound. The controls of the browser look different everywhere and do not work with a gamepad.
 
+import { t } from '../../kit/i18n.js';
+
 const STEP = 5; // Seconds of one press of a direction button.
 
 /** @param {number} seconds */
@@ -23,24 +25,24 @@ export function createPlayer(host, { name, url, seconds, started = () => {} }) {
   const { h, fill, icon } = host;
   const audio = h('audio', { preload: 'none', src: url });
   const time = h('span', { class: 'soft small notes-time' });
-  const place = h('input', { type: 'range', class: 'range', min: 0, max: Math.max(1, seconds), step: 0.1, value: 0, 'aria-label': `Position in ${name}` });
+  const place = h('input', { type: 'range', class: 'range', min: 0, max: Math.max(1, seconds), step: 0.1, value: 0, 'aria-label': t`Position in ${name}` });
   let moving = false; // Somebody moves the slider right now.
   const play = h('button', { type: 'button', class: 'button icon-only', on: { click: () => {
     if (!audio.paused) { audio.pause(); return; }
     started();
-    audio.play().catch(error => { if (error.name !== 'AbortError') host.toast('This sound cannot be played right now. Please try again.', { problem: true }); });
+    audio.play().catch(error => { if (error.name !== 'AbortError') host.toast(t('This sound cannot be played right now. Please try again.'), { problem: true }); });
   } } });
   const draw = () => {
     const now = moving ? Number(place.value) : audio.currentTime;
     if (!moving) place.value = String(now);
     fill(time, `${clock(now)} / ${clock(seconds)}`);
-    place.setAttribute('aria-valuetext', `${clock(now)} of ${clock(seconds)}`);
+    place.setAttribute('aria-valuetext', t`${clock(now)} of ${clock(seconds)}`);
   };
   const state = () => {
-    const label = `${audio.paused ? 'Play' : 'Pause'}: ${name}`;
+    const label = `${audio.paused ? t('Play') : t('Pause')}: ${name}`;
     fill(play, icon(audio.paused ? 'play' : 'pause'));
     play.setAttribute('aria-label', label);
-    play.title = audio.paused ? 'Play' : 'Pause';
+    play.title = audio.paused ? t('Play') : t('Pause');
     draw();
   };
   /** @param {number} seconds */

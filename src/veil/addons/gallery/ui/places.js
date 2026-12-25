@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Going through the folders: where you are, the folders inside, and the tree beside them.
 
+import { LOCALE, t } from '../../kit/i18n.js';
 import { FROM_WEB, TOP, filesText } from './parts.js';
 import { createTree } from './tree.js';
 
@@ -46,7 +47,7 @@ export function createPlaces(host, { kind, made, removed }) {
   // --- The way to this folder ---
 
   const crumbs = h('ol', { class: 'gallery-trail' });
-  const way = h('nav', { class: 'grow', 'aria-label': 'Where you are' }, crumbs);
+  const way = h('nav', { class: 'grow', 'aria-label': t('Where you are') }, crumbs);
   let width = 0;
 
   /** Leave out folders in the middle until the rest fits. */
@@ -67,7 +68,7 @@ export function createPlaces(host, { kind, made, removed }) {
 
   const showHidden = async () => {
     const hidden = trail.filter((_, index) => /** @type {HTMLElement} */ (crumbs.querySelector(`[data-at="${index}"]`))?.hidden);
-    const chosen = await host.choose('Go to a folder', hidden.map(({ id, name }) => ({ value: id, label: name, icon: 'folder' })));
+    const chosen = await host.choose(t('Go to a folder'), hidden.map(({ id, name }) => ({ value: id, label: name, icon: 'folder' })));
     if (chosen !== undefined) host.go(pathOf(chosen, byFolder));
   };
   const drawTrail = () => {
@@ -76,7 +77,7 @@ export function createPlaces(host, { kind, made, removed }) {
     fill(crumbs, trail.flatMap(({ id, name }, index) => {
       const item = h('li', { data: { at: index } }, index > 0 && arrow(), index === last ? h('span', { class: 'cut', 'aria-current': 'page', title: name }, name)
         : h('a', { class: 'button quiet', href: `#/${host.addon.id}/${pathOf(id, byFolder)}`, title: name }, h('span', { class: 'cut' }, name)));
-      return index === 0 && last > 1 ? [item, h('li', { class: 'gallery-trail-more', hidden: true }, arrow(), button({ label: 'Folders in between', icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: () => { void showHidden(); } }))] : [item];
+      return index === 0 && last > 1 ? [item, h('li', { class: 'gallery-trail-more', hidden: true }, arrow(), button({ label: t('Folders in between'), icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: () => { void showHidden(); } }))] : [item];
     }));
     fit();
   };
@@ -90,10 +91,10 @@ export function createPlaces(host, { kind, made, removed }) {
     failed: error => toast(explain(error), { problem: true }),
   });
   const cards = host.createGrid({
-    label: 'Folders', titled: true, ratio: 0.75, prompts: 'page',
+    label: t('Folders'), titled: true, ratio: 0.75, prompts: 'page',
     tile: index => {
       const folder = folders.item(index);
-      return folder ? { name: folder.name, thumbs: folder.covers, kind: 'folder', note: folder.count?.toLocaleString(), noteLabel: folder.count ? filesText(folder.count) : 'no files' } : { name: 'Loading', kind: 'folder' };
+      return folder ? { name: folder.name, thumbs: folder.covers, kind: 'folder', note: folder.count?.toLocaleString(LOCALE), noteLabel: folder.count ? filesText(folder.count) : t('no files') } : { name: t('Loading'), kind: 'folder' };
     },
     open: index => { const folder = folders.item(index); if (folder) host.go(pathOf(folder.id, true)); },
     need: (last, first) => folders.need(first, last),
@@ -102,16 +103,16 @@ export function createPlaces(host, { kind, made, removed }) {
 
   // --- The tree ---
 
-  const tree = createTree(host, { label: 'Folders', roots: [], links: true, open: folder => host.go(pathOf(folder.id, byFolder)) });
+  const tree = createTree(host, { label: t('Folders'), roots: [], links: true, open: folder => host.go(pathOf(folder.id, byFolder)) });
   const follow = async () => {
     if (side.hidden || !side.checkVisibility()) return; // There is no room for it on small screens.
     if (!ready) { ready = true; await tree.reload(); }
     await tree.choose(trail.map(crumb => crumb.id));
   };
-  const side = h('aside', { class: 'gallery-side', 'aria-label': 'Folder tree', hidden: true }, tree.element);
+  const side = h('aside', { class: 'gallery-side', 'aria-label': t('Folder tree'), hidden: true }, tree.element);
   // The window became wide enough.
   new ResizeObserver(() => { if (side.clientWidth && !ready) void follow(); }).observe(side);
-  const treeButton = button({ label: 'Folder tree', icon: 'panel-left', iconOnly: true, pressed: treeOpen, onClick: () => {
+  const treeButton = button({ label: t('Folder tree'), icon: 'panel-left', iconOnly: true, pressed: treeOpen, onClick: () => {
     treeOpen = !treeOpen;
     host.memory.setItem(KEY, treeOpen ? 'open' : 'closed');
     treeButton.setAttribute('aria-pressed', String(treeOpen));
@@ -125,17 +126,17 @@ export function createPlaces(host, { kind, made, removed }) {
   const makeFolder = async () => {
     let id = 0;
     const around = trail.at(-1)?.name || '';
-    if (!await host.askText({ title: 'New folder', label: 'Name', confirm: 'Make folder', maxLength: 100, help: `It is made in “${around}”, also on your computer.` }, async name => { ({ id } = await host.api('folders/new', { place, name })); })) return;
-    toast('The folder is made.', { action: { label: 'Undo', run: () => { void host.attempt(async () => { await host.api('folders/remove', { place: id }); removed(); }); } } });
+    if (!await host.askText({ title: t('New folder'), label: t('Name'), confirm: t('Make folder'), maxLength: 100, help: t`It is made in “${around}”, also on your computer.` }, async name => { ({ id } = await host.api('folders/new', { place, name })); })) return;
+    toast(t('The folder is made.'), { action: { label: t('Undo'), run: () => { void host.attempt(async () => { await host.api('folders/remove', { place: id }); removed(); }); } } });
     made(id);
   };
-  const newButton = h('button', { type: 'button', class: 'button gallery-new gallery-slim', title: 'New folder', 'aria-label': 'New folder', on: { click: () => { void makeFolder(); } } }, icon('folder-plus'), h('span', {}, 'New folder'));
+  const newButton = h('button', { type: 'button', class: 'button gallery-new gallery-slim', title: t('New folder'), 'aria-label': t('New folder'), on: { click: () => { void makeFolder(); } } }, icon('folder-plus'), h('span', {}, t('New folder')));
 
   // --- One view or the other ---
 
-  const byFolderLink = h('a', {}, 'Folders');
-  const allLink = h('a', {}, 'All items');
-  const element = h('div', { class: 'gallery-place' }, treeButton, way, newButton, h('nav', { class: 'choice', 'aria-label': 'View' }, byFolderLink, allLink));
+  const byFolderLink = h('a', {}, t('Folders'));
+  const allLink = h('a', {}, t('All items'));
+  const element = h('div', { class: 'gallery-place' }, treeButton, way, newButton, h('nav', { class: 'choice', 'aria-label': t('View') }, byFolderLink, allLink));
   /** Both views of the place that is asked for, also before the server answers. @param {number} to @param {boolean} view */
   const goTo = (to, view) => {
     for (const [link, folderView] of /** @type {[HTMLAnchorElement, boolean][]} */ ([[byFolderLink, true], [allLink, false]])) {

@@ -5,6 +5,8 @@
 // Every step is one frame of a file and how long it is shown. A list is never changed in place, so an older state can be
 // shown again. The server checks everything once more, see core/media/frame_plan.py.
 
+import { LOCALE } from '../../kit/i18n.js';
+
 /**
  * @typedef {[string, number, number]} Step the file, which of its frames, and how many milliseconds
  */
@@ -20,7 +22,7 @@ const fair = delay => clamp(Math.round(delay), SHORTEST, LONGEST);
 /** @param {Step[]} steps */
 export const lengthOf = steps => steps.reduce((sum, step) => sum + step[2], 0);
 /** @param {number} time in milliseconds */
-export const secondsText = time => `${(time / 1000).toLocaleString(undefined, { maximumFractionDigits: 2 })} s`;
+export const secondsText = time => `${(time / 1000).toLocaleString(LOCALE, { maximumFractionDigits: 2 })} s`;
 
 /** Keep the frames from one to another, both included. @param {Step[]} steps @param {number} first @param {number} last */
 export const trim = (steps, first, last) => steps.slice(first, last + 1);

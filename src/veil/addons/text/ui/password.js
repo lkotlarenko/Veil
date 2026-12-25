@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Makes passwords. They are only shown on this page: nothing keeps or sends them.
 
+import { t } from '../../kit/i18n.js';
 import { below, oneOf } from './random.js';
 import { WORDS } from './words.js';
 
@@ -44,4 +45,4 @@ export function passphrase({ words, between, capitals, digit }) {
 }
 
 /** What somebody with a lot of computers needs, if they steal the list of a careless website. @param {number} strength in bits */
-export const strengthOf = strength => (strength < 45 ? { level: 1, name: 'Weak' } : strength < 60 ? { level: 2, name: 'Fair' } : strength < 80 ? { level: 3, name: 'Strong' } : { level: 4, name: 'Very strong' });
+export const strengthOf = strength => (strength < 45 ? { level: 1, name: t('Weak') } : strength < 60 ? { level: 2, name: t('Fair') } : strength < 80 ? { level: 3, name: t('Strong') } : { level: 4, name: t('Very strong') });

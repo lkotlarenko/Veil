@@ -5,6 +5,7 @@
 import { sliderField } from '../components/slider-field.js';
 import { h } from './dom.js';
 import { textField } from './form.js';
+import { t } from './i18n.js';
 
 /** @param {string} hex @returns {[number, number, number]} hue to 359, strength and lightness to 100 */
 export function toHsl(hex) {
@@ -31,14 +32,14 @@ export function colourField({ label, help, value, changed }) {
   let [hue, strength, lightness] = toHsl(value);
   let now = value;
   const swatch = h('span', { class: 'swatch' });
-  const typed = textField({ label: `${label} as a number`, value, maxLength: 7, help: 'Six digits after #, such as #0a6157.' });
+  const typed = textField({ label: t`${label} as a number`, value, maxLength: 7, help: t('Six digits after #, such as #0a6157.') });
   /** @param {string} hex */
   const paint = hex => { now = hex; swatch.style.setProperty('--swatch', hex); typed.input.value = hex; };
   const moved = () => { paint(fromHsl(hue, strength, lightness)); changed(now); };
   const sliders = [
-    sliderField({ label: `${label}: colour`, min: 0, max: 359, value: hue, usual: hue, text: value => `${value}°`, changed: next => { hue = next; moved(); } }),
-    sliderField({ label: `${label}: strength`, min: 0, max: 100, value: Math.round(strength), usual: Math.round(strength), text: value => `${value} %`, changed: next => { strength = next; moved(); } }),
-    sliderField({ label: `${label}: lightness`, min: 0, max: 100, value: Math.round(lightness), usual: Math.round(lightness), text: value => `${value} %`, changed: next => { lightness = next; moved(); } }),
+    sliderField({ label: t`${label}: colour`, min: 0, max: 359, value: hue, usual: hue, text: value => `${value}°`, changed: next => { hue = next; moved(); } }),
+    sliderField({ label: t`${label}: strength`, min: 0, max: 100, value: Math.round(strength), usual: Math.round(strength), text: value => `${value} %`, changed: next => { strength = next; moved(); } }),
+    sliderField({ label: t`${label}: lightness`, min: 0, max: 100, value: Math.round(lightness), usual: Math.round(lightness), text: value => `${value} %`, changed: next => { lightness = next; moved(); } }),
   ];
   /** Show a colour that did not come from this field. @param {string} hex */
   const set = hex => {

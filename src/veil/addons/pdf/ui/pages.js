@@ -3,6 +3,8 @@
 // The pages of all chosen files together, and what can be done to them. Nothing here changes a file:
 // a list says which page comes where, and how far it is turned.
 
+import { t } from '../../kit/i18n.js';
+
 /**
  * ``file`` is a reference, ``at`` the place of the page in its file.
  * @typedef {{ file: string, at: number, turn: number }} Page
@@ -31,14 +33,14 @@ export function movePages(pages, chosen, to) {
  */
 export function readParts(text, count) {
   const parts = text.split(/[,;\n]/).map(part => part.trim()).filter(Boolean);
-  if (!parts.length) return 'Write which pages belong together, such as 1-3, 4-6.';
+  if (!parts.length) return t('Write which pages belong together, such as 1-3, 4-6.');
   const found = [];
   for (const part of parts) {
     const match = /^(\d{1,5})?\s*(?:([-–—])\s*(\d{1,5})?)?$/.exec(part);
-    if (!match || (!match[1] && !match[3])) return `“${part.slice(0, 40)}” is no range of pages. Write it like 1-3 or 5.`;
+    if (!match || (!match[1] && !match[3])) return t`“${part.slice(0, 40)}” is no range of pages. Write it like 1-3 or 5.`;
     const from = Number(match[1] || 1);
     const to = match[2] ? Number(match[3] || count) : from;
-    if (from < 1 || to > count || from > to) return `“${part.slice(0, 40)}” does not fit. There are ${count} pages.`;
+    if (from < 1 || to > count || from > to) return t`“${part.slice(0, 40)}” does not fit. There are ${count} pages.`;
     found.push(Array.from({ length: to - from + 1 }, (_, index) => from - 1 + index));
   }
   return found;

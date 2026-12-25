@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The page of Text. The text stays in this page: all work happens in workers of the browser.
 
+import { LOCALE, many, t } from '../../kit/i18n.js';
 import { CATALOG, USUAL } from './catalog.js';
 import { createChooser } from './chooser.js';
 import { MAX_TEXT } from './convert.js';
@@ -9,7 +10,7 @@ import { createDifference } from './difference.js';
 import { OPTIONAL } from './hidden.js';
 import { createReveal } from './reveal.js';
 import { createRunner, Stopped } from './run.js';
-import { compareSection, convertSection, findSection, formatSection, hiddenSection, lettersSection, some } from './sections.js';
+import { compareSection, convertSection, findSection, formatSection, hiddenSection, lettersSection } from './sections.js';
 import { createVersions, decode, TOO_MUCH } from './versions.js';
 
 /**
@@ -25,15 +26,15 @@ const SHOWN_CHARACTERS = 200;
 const ALL = 'all';
 
 /** @param {number} minutes */
-const reading = minutes => (minutes < 1 ? 'less than a minute' : `${some(Math.round(minutes), 'minute', 'minutes')}`);
+const reading = minutes => (minutes < 1 ? t('less than a minute') : `${many(Math.round(minutes), '{n} minute', '{n} minutes')}`);
 /** @param {number} bytes */
-const bytesText = bytes => some(bytes, 'byte', 'bytes');
+const bytesText = bytes => many(bytes, '{n} byte', '{n} bytes');
 
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
 export default function start(host) {
   const { h, fill, icon, button, toast, explain } = host;
-  const tasks = createRunner(PATIENCE, 'This takes too long with this text. Try a smaller part of it.');
-  const patterns = createRunner(PATTERN_PATIENCE, 'This pattern takes too long, so Veil stopped it. Try a simpler one.');
+  const tasks = createRunner(PATIENCE, t('This takes too long with this text. Try a smaller part of it.'));
+  const patterns = createRunner(PATTERN_PATIENCE, t('This pattern takes too long, so Veil stopped it. Try a simpler one.'));
   const versions = createVersions({ text: '', from: 0, to: 0 });
   let name = '';
   let windows = false;
@@ -45,13 +46,13 @@ export default function start(host) {
 
   // --- The text ---
 
-  const area = h('textarea', { class: 'input tx-area', 'aria-label': 'Your text', placeholder: 'Write or paste a text here.', spellcheck: false, autocapitalize: 'none', maxLength: MAX_TEXT, data: { first: '' } });
+  const area = h('textarea', { class: 'input tx-area', 'aria-label': t('Your text'), placeholder: t('Write or paste a text here.'), spellcheck: false, autocapitalize: 'none', maxLength: MAX_TEXT, data: { first: '' } });
   const status = h('p', { class: 'small', role: 'status' });
   const say = (/** @type {string} */ text) => fill(status, text);
   /** Say what went wrong. A task that was stopped, because nobody needs it any more, is no problem. @param {unknown} error */
   const tell = error => { if (!(error instanceof Stopped)) say(explain(error)); };
-  const undo = button({ label: 'Undo', icon: 'undo-2', iconOnly: true, disabled: true, onClick: () => go(-1) });
-  const redo = button({ label: 'Redo', icon: 'redo-2', iconOnly: true, disabled: true, onClick: () => go(1) });
+  const undo = button({ label: t('Undo'), icon: 'undo-2', iconOnly: true, disabled: true, onClick: () => go(-1) });
+  const redo = button({ label: t('Redo'), icon: 'redo-2', iconOnly: true, disabled: true, onClick: () => go(1) });
   const counters = h('p', { class: 'small soft tx-counters' });
   const pill = button({ label: '', kind: 'tx-warn', onClick: () => { void choose('hidden'); setReveal(true); } });
   pill.hidden = true;
@@ -95,7 +96,7 @@ export default function start(host) {
     if (!version) return;
     put(version);
     commit();
-    say(way < 0 ? 'Undone.' : 'Done again.');
+    say(way < 0 ? t('Undone.') : t('Done again.'));
     // The button may have become useless, and then it loses the focus.
     if ((way < 0 ? undo : redo).disabled && document.activeElement === document.body) host.focusElement(way < 0 && !redo.disabled ? redo : !undo.disabled ? undo : area);
   };
@@ -127,10 +128,10 @@ export default function start(host) {
       if (text !== area.value) return;
       info = reply;
       const warn = reply.groups.filter(({ id }) => !OPTIONAL.includes(id)).reduce((sum, group) => sum + group.count, 0);
-      fill(counters, [some(reply.characters, 'character', 'characters'), some(reply.words, 'word', 'words'), some(reply.lines, 'line', 'lines'), bytesText(reply.bytes), reply.words > 0 && `${reading(reply.minutes)} to read`].filter(Boolean).join(' · '));
+      fill(counters, [many(reply.characters, '{n} character', '{n} characters'), many(reply.words, '{n} word', '{n} words'), many(reply.lines, '{n} line', '{n} lines'), bytesText(reply.bytes), reply.words > 0 && t`${reading(reply.minutes)} to read`].filter(Boolean).join(' · '));
       pill.hidden = !warn;
-      fill(pill, icon('triangle-exclamation-point'), `${warn.toLocaleString()} hidden`);
-      pill.setAttribute('aria-label', `${some(warn, 'hidden character', 'hidden characters')}. Show them`);
+      fill(pill, icon('triangle-exclamation-point'), t`${warn.toLocaleString(LOCALE)} hidden`);
+      pill.setAttribute('aria-label', t`${many(warn, '{n} hidden character', '{n} hidden characters')}. Show them`);
       groups = reply.groups;
       tools.get(current)?.update(groups);
       if (revealed) reveal.show(text, reply.finds, reply.hidden);
@@ -153,36 +154,36 @@ export default function start(host) {
    */
   const change = async (work, read, describe, whole = false) => {
     const text = area.value;
-    if (!text) { say('There is no text yet.'); return; }
+    if (!text) { say(t('There is no text yet.')); return; }
     const [from, to] = whole ? [0, text.length] : range();
-    const waiting = setTimeout(() => say('Working…'), PAUSE);
+    const waiting = setTimeout(() => say(t('Working…')), PAUSE);
     try {
       const before = text.slice(from, to);
       const result = await work(before);
-      if (area.value !== text) { say('The text has changed meanwhile, so nothing was done.'); return; }
+      if (area.value !== text) { say(t('The text has changed meanwhile, so nothing was done.')); return; }
       const after = read(result);
-      if (after === before) { say('Nothing to change.'); return; }
+      if (after === before) { say(t('Nothing to change.')); return; }
       const next = text.slice(0, from) + after + text.slice(to);
       if (next.length > MAX_TEXT) throw new Error(TOO_MUCH);
       const part = to - from < text.length;
       set(next, part ? from : 0, part ? from + after.length : 0);
-      say(`${describe(result, before, after)}${part ? ' Only the marked part was changed.' : ''}`);
+      say(`${describe(result, before, after)}${part ? t(' Only the marked part was changed.') : ''}`);
     } catch (error) { tell(error); } finally { clearTimeout(waiting); }
   };
   /** @param {'change' | 'convert'} task @returns {(id: string, label: string) => void} */
   const simple = task => (id, label) => {
     void change(part => tasks.run(task, part, id), result => result.text, (_result, before, after) => {
       const [was, is] = [before, after].map(text => text.split('\n').length);
-      return `Done: ${label}.${was > is ? ` ${some(was - is, 'line', 'lines')} less.` : ''}`;
+      return t`Done: ${label}.${was > is ? t` ${many(was - is, '{n} line', '{n} lines')} less.` : ''}`;
     });
   };
   /** @param {import('./hidden.js').Group[]} keep */
   const clean = keep => change(part => tasks.run('clean', part, keep), result => result.text,
-    ({ removed }) => `Cleaned: ${removed.map(group => `${group.name} (${group.count.toLocaleString()})`).join(', ')}.`, true);
+    ({ removed }) => t`Cleaned: ${removed.map(group => `${group.name} (${group.count.toLocaleString(LOCALE)})`).join(', ')}.`, true);
 
   const readClipboard = async () => {
     try { return (await navigator.clipboard.readText()).replace(/\r\n?/g, '\n'); } catch {
-      toast('This browser does not let a page read what you copied. Touch the text field and paste there.', { problem: true });
+      toast(t('This browser does not let a page read what you copied. Touch the text field and paste there.'), { problem: true });
       return null;
     }
   };
@@ -193,16 +194,16 @@ export default function start(host) {
     const next = area.value.slice(0, from) + text + area.value.slice(to);
     if (next.length > MAX_TEXT) { toast(TOO_MUCH, { problem: true }); return; }
     set(next, from + text.length, from + text.length);
-    say('Pasted.');
+    say(t('Pasted.'));
   };
   const copy = async () => {
     const [from, to] = range();
-    if (from === to) { say('There is no text yet.'); return; }
+    if (from === to) { say(t('There is no text yet.')); return; }
     try {
       await navigator.clipboard.writeText(area.value.slice(from, to));
       if (to - from === area.value.length) safe = area.value;
-      say(to - from < area.value.length ? 'Copied the marked part.' : 'Copied.');
-    } catch { toast('This browser does not let a page copy. Mark the text and copy it yourself.', { problem: true }); }
+      say(to - from < area.value.length ? t('Copied the marked part.') : t('Copied.'));
+    } catch { toast(t('This browser does not let a page copy. Mark the text and copy it yourself.'), { problem: true }); }
   };
 
   // --- Files ---
@@ -220,33 +221,33 @@ export default function start(host) {
     set(found.text);
     safe = area.value;
     setReveal(false);
-    say(`Opened “${name}”.${versions.can(-1) && versions.now().text !== '' ? ' Undo brings your earlier text back.' : ''}`);
+    say(t`Opened “${name}”.${versions.can(-1) && versions.now().text !== '' ? t(' Undo brings your earlier text back.') : ''}`);
   };
   const open = async () => { try { return await host.pickOne(['text']); } catch (error) { toast(explain(error), { problem: true }); return null; } };
 
   const save = async () => {
     const text = area.value;
-    if (!text) { say('There is no text yet.'); return; }
+    if (!text) { say(t('There is no text yet.')); return; }
     /** @type {{ id: string, name: string }[]} */
     let keepers = [];
     try { keepers = await host.keepers(); } catch { /* Then only this device is offered. */ }
     let crlf = windows;
-    const field = host.textField({ label: 'Name', value: name || 'Text.txt', maxLength: 200, first: true });
+    const field = host.textField({ label: t('Name'), value: name || 'Text.txt', maxLength: 200, first: true });
     const problem = h('p', { class: 'problem', role: 'alert' });
     const content = () => (crlf ? text.replace(/\n/g, '\r\n') : text);
-    const fileName = () => { const wanted = field.input.value.trim() || 'Text'; return /\.(txt|md|csv|json|log)$/i.test(wanted) ? wanted : `${wanted}.txt`; };
+    const fileName = () => { const wanted = field.input.value.trim() || t('Text'); return /\.(txt|md|csv|json|log)$/i.test(wanted) ? wanted : `${wanted}.txt`; };
     const done = (/** @type {string} */ message) => { name = fileName(); windows = crlf; if (area.value === text) safe = text; dialog.close(); say(message); };
-    const own = button({ label: 'Save on this device', icon: 'download', kind: 'primary', onClick: () => {
+    const own = button({ label: t('Save on this device'), icon: 'download', kind: 'primary', onClick: () => {
       host.saveFile(fileName(), content());
-      done(`Saved “${fileName()}” on this device.`);
+      done(t`Saved “${fileName()}” on this device.`);
     } });
-    const others = keepers.map(keeper => button({ label: `Save to ${keeper.name}`, icon: 'inbox', onClick: async event => {
+    const others = keepers.map(keeper => button({ label: t`Save to ${keeper.name}`, icon: 'inbox', onClick: async event => {
       const pressed = /** @type {HTMLButtonElement} */ (event.currentTarget);
       pressed.disabled = true;
-      try { done(`Saved “${(await host.api('save', { to: keeper.id, name: fileName(), text: content() })).name}” to ${keeper.name}.`); } catch (error) { fill(problem, explain(error)); pressed.disabled = false; pressed.focus(); }
+      try { done(t`Saved “${(await host.api('save', { to: keeper.id, name: fileName(), text: content() })).name}” to ${keeper.name}.`); } catch (error) { fill(problem, explain(error)); pressed.disabled = false; pressed.focus(); }
     } }));
-    const dialog = host.openDialog({ title: 'Save as a file', content: [field.element,
-      host.choiceField({ label: 'Line breaks', options: [['', 'Usual'], ['crlf', 'For old Windows programs']], value: crlf ? 'crlf' : '', onChange: value => { crlf = !!value; } }), problem, h('div', { class: 'row' }, own, others)] });
+    const dialog = host.openDialog({ title: t('Save as a file'), content: [field.element,
+      host.choiceField({ label: t('Line breaks'), options: [['', t('Usual')], ['crlf', t('For old Windows programs')]], value: crlf ? 'crlf' : '', onChange: value => { crlf = !!value; } }), problem, h('div', { class: 'row' }, own, others)] });
     dialog.body.classList.add('fill');
     host.focusElement(own);
   };
@@ -261,7 +262,7 @@ export default function start(host) {
     part: () => { const [from, to] = range(); return area.value.slice(from, to); },
     change: (work, done, whole) => change(work, result => result.text, (_result, before, after) => {
       const [was, is] = [before, after].map(text => text.split('\n').length);
-      return `${done}${was !== is ? ` ${some(is, 'line', 'lines')} instead of ${was.toLocaleString()}.` : ''}`;
+      return `${done}${was !== is ? t` ${many(is, '{n} line', '{n} lines')} instead of ${was.toLocaleString(LOCALE)}.` : ''}`;
     }, whole),
     insert: (text, message) => {
       const [from, to] = revealed ? [area.value.length, area.value.length] : [area.selectionStart, area.selectionEnd];
@@ -285,7 +286,7 @@ export default function start(host) {
   const difference = createDifference(host);
   const find = findSection(host, {
     look: search => { if (patterns.busy()) patterns.stop(); return patterns.run('find', area.value, search); },
-    replace: search => { void change(part => patterns.run('replace', part, search), result => result.text, ({ count }) => `Replaced ${some(count, 'time', 'times')}.`, true); },
+    replace: search => { void change(part => patterns.run('replace', part, search), result => result.text, ({ count }) => t`Replaced ${many(count, '{n} time', '{n} times')}.`, true); },
     jump: desk.jump,
   });
   /** What is open or was open. @type {Map<string, Tool>} */
@@ -302,9 +303,9 @@ export default function start(host) {
   ]));
   let current = 'hidden';
   const chooser = createChooser(desk, { open: id => { void choose(id).then(() => { if (current === id) host.focusElement(title); }); }, pinned });
-  const all = button({ label: 'All tools', icon: 'layout-grid', iconOnly: true, pressed: false, onClick: () => { void choose(current === ALL ? before : ALL); } });
+  const all = button({ label: t('All tools'), icon: 'layout-grid', iconOnly: true, pressed: false, onClick: () => { void choose(current === ALL ? before : ALL); } });
   let before = 'hidden';
-  const tabs = h('div', { class: 'choice tx-tabs', role: 'group', 'aria-label': 'Tools' });
+  const tabs = h('div', { class: 'choice tx-tabs', role: 'group', 'aria-label': t('Tools') });
   const title = h('h2', { tabIndex: -1, class: 'tx-title' });
   const body = h('div', { class: 'stack fill' });
   /** The pinned tools, and the open one. */
@@ -333,7 +334,7 @@ export default function start(host) {
     if (id === ALL && current !== ALL) before = current;
     current = id;
     drawTabs();
-    fill(title, entry?.label || 'All tools');
+    fill(title, entry?.label || t('All tools'));
     if (id === ALL) chooser.show();
     fill(body, id === ALL ? chooser.element : tool?.element);
     if (info) tool?.update(groups);
@@ -344,13 +345,13 @@ export default function start(host) {
   // --- The page ---
 
   const work = h('div', { class: 'tx-work' },
-    h('section', { class: 'stack stack-tight fill', 'aria-label': 'Text' },
-      h('div', { class: 'row' }, button({ label: 'Paste', icon: 'clipboard-paste', onClick: () => { void paste(); } }), button({ label: 'Copy', icon: 'copy', onClick: () => { void copy(); } }),
-        button({ label: 'Open', icon: 'folder-open', onClick: () => { void open().then(openFile); } }), button({ label: 'Save', icon: 'save', onClick: () => { void save(); } }), h('div', { class: 'row' }, undo, redo)),
+    h('section', { class: 'stack stack-tight fill', 'aria-label': t('Text') },
+      h('div', { class: 'row' }, button({ label: t('Paste'), icon: 'clipboard-paste', onClick: () => { void paste(); } }), button({ label: t('Copy'), icon: 'copy', onClick: () => { void copy(); } }),
+        button({ label: t('Open'), icon: 'folder-open', onClick: () => { void open().then(openFile); } }), button({ label: t('Save'), icon: 'save', onClick: () => { void save(); } }), h('div', { class: 'row' }, undo, redo)),
       area, reveal.element, h('div', { class: 'row row-apart' }, h('div', { class: 'grow' }, counters), pill), status),
-    h('section', { class: 'stack fill tx-panel', 'aria-label': 'Tools for the text' }, h('div', { class: 'tx-bar' }, all, tabs), title, body));
+    h('section', { class: 'stack fill tx-panel', 'aria-label': t('Tools for the text') }, h('div', { class: 'tx-bar' }, all, tabs), title, body));
   reveal.element.hidden = true;
-  fill(host.root, h('div', { class: 'stack fill' }, h('div', { class: 'stack stack-tight' }, h('h1', { tabIndex: -1 }, host.addon.name), h('p', { class: 'soft' }, 'Nothing that you write or paste here leaves this device, unless you save it.')), work, difference.element));
+  fill(host.root, h('div', { class: 'stack fill' }, h('div', { class: 'stack stack-tight' }, h('h1', { tabIndex: -1 }, host.addon.name), h('p', { class: 'soft' }, t('Nothing that you write or paste here leaves this device, unless you save it.'))), work, difference.element));
 
   host.onAction(work, ({ action, y }) => {
     const active = document.activeElement;
@@ -369,7 +370,7 @@ export default function start(host) {
     if (action === 'search') { void choose('find'); host.focusElement(/** @type {HTMLElement} */ (find.element.querySelector('input'))); return true; }
     return false;
   });
-  host.showPrompts(work, [[['south'], 'Select or write'], [['east'], 'Back'], [['l1', 'r1'], 'Next tool'], [['l2', 'r2'], 'Scroll'], [['west'], 'Show hidden'], [['north'], 'Find']]);
+  host.showPrompts(work, [[['south'], t('Select or write')], [['east'], t('Back')], [['l1', 'r1'], t('Next tool')], [['l2', 'r2'], t('Scroll')], [['west'], t('Show hidden')], [['north'], t('Find')]]);
   work.addEventListener('keydown', event => {
     if (event.target !== area || !(event.ctrlKey || event.metaKey) || event.altKey) return;
     const key = event.key.toLowerCase();
@@ -390,6 +391,6 @@ export default function start(host) {
     show: path => { void load.reload().catch(() => {}); if (path) void choose(path); if (!info) void look(); },
     canClose: () => !area.value,
     hide: () => { commit(); tools.get(current)?.stop?.(); tasks.stop(); patterns.stop(); },
-    receive: files => { if (files.length > 1) toast('One file can be open at a time. This is the first one.'); void openFile(files[0]); },
+    receive: files => { if (files.length > 1) toast(t('One file can be open at a time. This is the first one.')); void openFile(files[0]); },
   };
 }

@@ -2,6 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Small parts that several pages of Cards use.
 
+import { LOCALE, many, t } from '../../kit/i18n.js';
+
 /**
  * @typedef {import('../../../web/static/shell/host.js').Host} Host
  * @typedef {{ id: number, name: string, short: string, depth: number, inside: number, new: number, learning: number, review: number }} Deck
@@ -9,22 +11,22 @@
  */
 
 /** The colours of flags. The first one means that there is none. */
-export const FLAGS = ['No flag', 'Red', 'Amber', 'Green', 'Blue'];
+export const FLAGS = [t('No flag'), t('Red'), t('Amber'), t('Green'), t('Blue')];
 const TONES = ['', 'cd-red', 'cd-amber', 'cd-green', 'cd-blue'];
 
 /** @param {Host} host @param {number} flag */
 export function flagSign(host, flag) {
-  return flag ? host.h('span', { class: `cd-flag ${TONES[flag]}`, role: 'img', 'aria-label': `${FLAGS[flag]} flag` }, host.icon('flag', 'icon-filled')) : null;
+  return flag ? host.h('span', { class: `cd-flag ${TONES[flag]}`, role: 'img', 'aria-label': t`${FLAGS[flag]} flag` }, host.icon('flag', 'icon-filled')) : null;
 }
 
 /** @param {number} count @param {string} one @param {string} [many] */
-export const some = (count, one, many = `${one}s`) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
+export const some = (count, one, many = `${one}s`) => `${count.toLocaleString(LOCALE)} ${count === 1 ? one : many}`;
 
 /** @param {number} seconds */
 export function duration(seconds) {
-  if (seconds < 90) return some(Math.round(seconds), 'second');
-  if (seconds < 5400) return some(Math.round(seconds / 60), 'minute');
-  return some(Math.round(seconds / 360) / 10, 'hour');
+  if (seconds < 90) return many(Math.round(seconds), '{n} second', '{n} seconds');
+  if (seconds < 5400) return many(Math.round(seconds / 60), '{n} minute', '{n} minutes');
+  return many(Math.round(seconds / 360) / 10, '{n} hour', '{n} hours');
 }
 
 /**
@@ -45,7 +47,7 @@ export async function chooseDeck(host, title, { all, current } = {}) {
   const decks = (await host.api('overview')).decks;
   const options = decks.map(deck => ({ value: deck.id, label: deck.name.replaceAll('::', ' › '), icon: 'layers' }));
   if (all) options.unshift({ value: 0, label: all, icon: 'layers' });
-  else options.push({ value: -1, label: 'New deck…', icon: 'plus' });
+  else options.push({ value: -1, label: t('New deck…'), icon: 'plus' });
   const id = await choose(host, title, options, current);
   if (id === undefined) return undefined;
   if (id >= 0) return { id, name: decks.find(deck => deck.id === id)?.name || '' };
@@ -56,7 +58,7 @@ export async function chooseDeck(host, title, { all, current } = {}) {
 export async function newDeck(host) {
   /** @type {{ id: number, name: string } | undefined} */
   let made;
-  await askText(host, 'New deck', 'Name', '', 'Create', async name => { made = { id: (await host.api('deck', { name })).id, name }; });
+  await askText(host, t('New deck'), t('Name'), '', t('Create'), async name => { made = { id: (await host.api('deck', { name })).id, name }; });
   return made;
 }
 

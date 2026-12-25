@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The large picture: preview, zoom, before and after, the frame for cropping, and what lies on top of it.
 
+import { t } from '../../kit/i18n.js';
 import { PLAIN } from './edits.js';
 import { createFrame } from './frame.js';
 import { createShown } from './shown.js';
@@ -28,10 +29,10 @@ export function createStage(host, { cropped, path }) {
   const { h, icon } = host;
   const canvas = h('canvas', { class: 'private', hidden: true, width: 1, height: 1 });
   const original = h('canvas', { class: 'private unseen', hidden: true, width: 1, height: 1, 'aria-hidden': 'true' });
-  const badge = h('p', { class: 'ed-badge', hidden: true }, 'Before');
+  const badge = h('p', { class: 'ed-badge', hidden: true }, t('Before'));
   const status = h('div', { class: 'ed-status', role: 'status' });
   const picture = h('div', { class: 'ed-picture' }, canvas, h('div', { class: 'ed-original' }, original));
-  const element = h('div', { class: 'ed-stage', tabIndex: 0, role: 'group', 'aria-label': 'Preview' }, picture, badge, status);
+  const element = h('div', { class: 'ed-stage', tabIndex: 0, role: 'group', 'aria-label': t('Preview') }, picture, badge, status);
   let tapped = 0;
   const zoom = host.createZoom({ area: element, target: () => picture, changed: () => refresh(), placed: () => { split.draw(); showFrame(); }, lifted: (event, { moved }) => {
     if (moved || event.timeStamp - tapped > 300) { tapped = moved ? 0 : event.timeStamp; return; }

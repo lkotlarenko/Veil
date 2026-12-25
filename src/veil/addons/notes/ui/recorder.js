@@ -2,20 +2,21 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Records a voice memo with the microphone of this device. Until it is saved, it is only in this browser.
 
+import { LOCALE, t } from '../../kit/i18n.js';
 import { clock, createPlayer } from './player.js';
 
 const LONGEST = 4 * 3600; // Seconds.
 const TICK = 100; // Milliseconds between two looks at how loud it is, only while something is recorded.
 const BARS = 40;
 const KINDS = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'];
-const ELSE = 'You can still add a sound file.';
+const ELSE = t('You can still add a sound file.');
 
 /** Why there is no microphone, in words that help. @param {unknown} error */
 function refusal(error) {
   const name = error instanceof DOMException ? error.name : '';
-  if (name === 'NotAllowedError' || name === 'SecurityError') return `The microphone is not allowed for this page. You can allow it next to the address of the page or in the settings of the browser. ${ELSE}`;
-  if (name === 'NotFoundError') return `This device has no microphone. ${ELSE}`;
-  return `The microphone could not be used. Another program may be using it. ${ELSE}`;
+  if (name === 'NotAllowedError' || name === 'SecurityError') return t`The microphone is not allowed for this page. You can allow it next to the address of the page or in the settings of the browser. ${ELSE}`;
+  if (name === 'NotFoundError') return t`This device has no microphone. ${ELSE}`;
+  return t`The microphone could not be used. Another program may be using it. ${ELSE}`;
 }
 
 /**
@@ -26,9 +27,9 @@ function refusal(error) {
 export async function record(host) {
   const { h, fill, button, icon } = host;
   if (!navigator.mediaDevices?.getUserMedia || !('MediaRecorder' in window)) {
-    const dialog = host.openDialog({ title: 'No recording here yet', content: [
-      h('p', {}, isSecureContext ? `This browser cannot record sound. ${ELSE}` : `Browsers only allow the microphone on pages that they trust, and this device does not trust the certificate of Veil yet. The settings show how to change that once. ${ELSE}`),
-      !isSecureContext && h('div', { class: 'dialog-actions' }, h('a', { class: 'button', href: '#/settings/security', on: { click: () => dialog.close() } }, 'Open the settings'))] });
+    const dialog = host.openDialog({ title: t('No recording here yet'), content: [
+      h('p', {}, isSecureContext ? t`This browser cannot record sound. ${ELSE}` : t`Browsers only allow the microphone on pages that they trust, and this device does not trust the certificate of Veil yet. The settings show how to change that once. ${ELSE}`),
+      !isSecureContext && h('div', { class: 'dialog-actions' }, h('a', { class: 'button', href: '#/settings/security', on: { click: () => dialog.close() } }, t('Open the settings')))] });
     await dialog.closed;
     return null;
   }
@@ -71,9 +72,9 @@ export async function record(host) {
   const bars = h('div', { class: 'notes-levels', 'aria-hidden': 'true' }, levels);
   const state = h('p', { class: 'soft row notes-state', role: 'status' });
   const body = h('div', { class: 'dialog-body fill' });
-  const heading = h('h2', { id: 'notes-recorder' }, 'Recording');
+  const heading = h('h2', { id: 'notes-recorder' }, t('Recording'));
   const element = h('dialog', { class: 'dialog', 'aria-labelledby': 'notes-recorder', data: { locked: '' } },
-    h('div', { class: 'dialog-head' }, heading, button({ label: 'Close', icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { void leave(); } })), body);
+    h('div', { class: 'dialog-head' }, heading, button({ label: t('Close'), icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { void leave(); } })), body);
 
   const measure = () => {
     const now = performance.now();
@@ -86,7 +87,7 @@ export async function record(host) {
     oldest.style.setProperty('--level', String(Math.min(1, Math.sqrt(loudest))));
     bars.append(oldest);
     fill(time, clock(seconds));
-    if (seconds >= LONGEST) { finish(); host.toast(`A recording can be ${LONGEST / 3600} hours long. This one is complete.`); }
+    if (seconds >= LONGEST) { finish(); host.toast(t`A recording can be ${LONGEST / 3600} hours long. This one is complete.`); }
   };
   const listen = () => { before = performance.now(); timer = window.setInterval(measure, TICK); };
   const rest = () => { clearInterval(timer); timer = undefined; };
@@ -104,16 +105,16 @@ export async function record(host) {
     rest();
     recorder.stop();
   };
-  const pause = button({ label: 'Pause', icon: 'pause', onClick: () => {
+  const pause = button({ label: t('Pause'), icon: 'pause', onClick: () => {
     if (recorder.state === 'recording') { measure(); rest(); recorder.pause(); } else if (recorder.state === 'paused') { recorder.resume(); listen(); }
     draw();
   } });
   const draw = () => {
     const paused = recorder.state === 'paused';
-    fill(state, h('span', { class: `notes-dot${paused ? ' paused' : ''}` }), paused ? 'Paused' : 'Recording');
-    fill(pause, icon(paused ? 'mic' : 'pause'), paused ? 'Go on' : 'Pause');
+    fill(state, h('span', { class: `notes-dot${paused ? ' paused' : ''}` }), paused ? t('Paused') : t('Recording'));
+    fill(pause, icon(paused ? 'mic' : 'pause'), paused ? t('Go on') : t('Pause'));
   };
-  const away = async () => { if (await host.ask({ title: 'Delete this recording?', text: 'It was not saved yet. This cannot be undone.', confirm: 'Delete' })) element.close(); };
+  const away = async () => { if (await host.ask({ title: t('Delete this recording?'), text: t('It was not saved yet. This cannot be undone.'), confirm: t('Delete') })) element.close(); };
   /** Close, but never lose a recording by accident. */
   const leave = async () => {
     if (asking) return;
@@ -125,21 +126,21 @@ export async function record(host) {
     const blob = new Blob(parts, { type: recorder.mimeType });
     release();
     if (!element.open) return;
-    if (!blob.size) { host.toast('Nothing was recorded. Please try again.', { problem: true }); element.close(); return; }
+    if (!blob.size) { host.toast(t('Nothing was recorded. Please try again.'), { problem: true }); element.close(); return; }
     url = URL.createObjectURL(blob);
     const now = new Date();
-    const name = host.textField({ label: 'Name', maxLength: 80, autocapitalize: 'sentences', value: `Voice memo ${now.toLocaleDateString(undefined, { dateStyle: 'medium' })} ${String(now.getHours()).padStart(2, '0')}.${String(now.getMinutes()).padStart(2, '0')}` });
-    player = createPlayer(host, { name: 'Your recording', url, seconds });
-    fill(heading, 'Listen to it');
-    const save = button({ label: 'Save', icon: 'check', kind: 'primary', onClick: () => { result = new File([blob], name.input.value.trim() || 'Voice memo', { type: blob.type }); element.close(); } });
-    fill(body, player.element, name.element, h('div', { class: 'dialog-actions' }, button({ label: 'Delete', icon: 'trash', kind: 'danger', onClick: () => { void leave(); } }), save));
+    const name = host.textField({ label: t('Name'), maxLength: 80, autocapitalize: 'sentences', value: t`Voice memo ${now.toLocaleDateString(LOCALE, { dateStyle: 'medium' })} ${String(now.getHours()).padStart(2, '0')}.${String(now.getMinutes()).padStart(2, '0')}` });
+    player = createPlayer(host, { name: t('Your recording'), url, seconds });
+    fill(heading, t('Listen to it'));
+    const save = button({ label: t('Save'), icon: 'check', kind: 'primary', onClick: () => { result = new File([blob], name.input.value.trim() || t('Voice memo'), { type: blob.type }); element.close(); } });
+    fill(body, player.element, name.element, h('div', { class: 'dialog-actions' }, button({ label: t('Delete'), icon: 'trash', kind: 'danger', onClick: () => { void leave(); } }), save));
     save.focus();
   };
   recorder.addEventListener('stop', review);
   // A headset can be unplugged, and a phone call can take the microphone away.
   for (const track of stream.getTracks()) track.addEventListener('ended', finish);
 
-  const done = button({ label: 'Done', icon: 'square', kind: 'primary', first: true, onClick: finish });
+  const done = button({ label: t('Done'), icon: 'square', kind: 'primary', first: true, onClick: finish });
   fill(body, h('div', { class: 'notes-recorder' }, state, time, bars), h('div', { class: 'dialog-actions' }, pause, done));
   element.addEventListener('cancel', event => { event.preventDefault(); void leave(); });
   element.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); void leave(); } }); // Browsers close a dialog at the second press, whatever it says.

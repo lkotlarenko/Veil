@@ -2,6 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Makes all colours of Veil from the few that somebody chose, so that everything stays readable.
 
+import { t } from './i18n.js';
+
 /**
  * What somebody chooses. Everything else follows from it.
  * @typedef {{ name: string, accent: string, surface: string, raised: string, text: string, roundness: number, density: 'comfortable' | 'compact', contrast: 'normal' | 'high' }} Theme
@@ -182,10 +184,10 @@ function work(theme) {
     focus: accentHover, 'focus-gap': dark ? '#000000' : '#ffffff', shadow: fixed.shadow, veil: fixed.veil,
   };
   const pairs = [
-    { name: 'Text on the background', ratio: contrast(text, surface), needed: body }, { name: 'Text on cards', ratio: contrast(text, raised), needed: body },
-    { name: 'Quiet text on cards', ratio: contrast(tokens['text-soft'], raised), needed: body }, { name: 'Links on cards', ratio: contrast(accent, raised), needed: body },
-    { name: 'Text on buttons', ratio: contrast(tokens['on-accent'], accent), needed: body }, { name: 'Borders of fields', ratio: contrast(tokens['line-strong'], raised), needed: edge },
-    { name: 'Frame around the selected element', ratio: weakest(tokens.focus, grounds), needed: edge },
+    { name: t('Text on the background'), ratio: contrast(text, surface), needed: body }, { name: t('Text on cards'), ratio: contrast(text, raised), needed: body },
+    { name: t('Quiet text on cards'), ratio: contrast(tokens['text-soft'], raised), needed: body }, { name: t('Links on cards'), ratio: contrast(accent, raised), needed: body },
+    { name: t('Text on buttons'), ratio: contrast(tokens['on-accent'], accent), needed: body }, { name: t('Borders of fields'), ratio: contrast(tokens['line-strong'], raised), needed: edge },
+    { name: t('Frame around the selected element'), ratio: weakest(tokens.focus, grounds), needed: edge },
   ];
   return { dark, tokens, used, pairs };
 }
@@ -229,14 +231,14 @@ const preset = (name, surface, raised, text, accent, more = {}) => ({ name, acce
 
 /** The themes that come with Veil. Light and Dark are also in tokens.css, for the time before this file is loaded. @type {Record<string, Theme>} */
 export const PRESETS = {
-  light: preset('Light', '#f5f7f6', '#ffffff', '#15201e', '#0a6157'),
-  dark: preset('Dark', '#0f1413', '#181f1e', '#eaf1ef', '#74d6c5'),
-  'contrast-light': preset('High contrast, light', '#ffffff', '#ffffff', '#000000', '#00458f', { contrast: 'high' }),
-  'contrast-dark': preset('High contrast, dark', '#000000', '#000000', '#ffffff', '#ffdf5e', { contrast: 'high' }),
-  midnight: preset('Midnight', '#000000', '#0d1014', '#e6ebf2', '#86b6ff'),
-  paper: preset('Warm paper', '#f3ead6', '#fbf5e7', '#3b2f1f', '#8a4a14'),
-  lavender: preset('Lavender', '#f4f1fb', '#ffffff', '#261e3a', '#6843b5'),
-  forest: preset('Forest', '#111b15', '#1a271f', '#e7f0e9', '#93d3a2'),
-  arctic: preset('Arctic', '#242a35', '#2e3643', '#e9edf4', '#97cfe0'),
-  sunset: preset('Sunset', '#23141f', '#321d2c', '#fbe9e2', '#ff9d78'),
+  light: preset(t('Light'), '#f5f7f6', '#ffffff', '#15201e', '#0a6157'),
+  dark: preset(t('Dark'), '#0f1413', '#181f1e', '#eaf1ef', '#74d6c5'),
+  'contrast-light': preset(t('High contrast, light'), '#ffffff', '#ffffff', '#000000', '#00458f', { contrast: 'high' }),
+  'contrast-dark': preset(t('High contrast, dark'), '#000000', '#000000', '#ffffff', '#ffdf5e', { contrast: 'high' }),
+  midnight: preset(t('Midnight'), '#000000', '#0d1014', '#e6ebf2', '#86b6ff'),
+  paper: preset(t('Warm paper'), '#f3ead6', '#fbf5e7', '#3b2f1f', '#8a4a14'),
+  lavender: preset(t('Lavender'), '#f4f1fb', '#ffffff', '#261e3a', '#6843b5'),
+  forest: preset(t('Forest'), '#111b15', '#1a271f', '#e7f0e9', '#93d3a2'),
+  arctic: preset(t('Arctic'), '#242a35', '#2e3643', '#e9edf4', '#97cfe0'),
+  sunset: preset(t('Sunset'), '#23141f', '#321d2c', '#fbe9e2', '#ff9d78'),
 };

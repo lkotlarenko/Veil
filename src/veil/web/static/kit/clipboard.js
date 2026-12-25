@@ -3,12 +3,13 @@
 // Copying a text, and saving it as a file of this device.
 
 import { toast } from './dialog.js';
+import { t } from './i18n.js';
 import { kindOf } from './kinds.js';
 
 /** @param {string} text @param {string} [message] @returns {Promise<boolean>} whether it was copied */
-export async function copyText(text, message = 'Copied.') {
+export async function copyText(text, message = t('Copied.')) {
   try { await navigator.clipboard.writeText(text); } catch {
-    toast('This browser does not let Veil copy. Select the text to copy it.', { problem: true });
+    toast(t('This browser does not let Veil copy. Select the text to copy it.'), { problem: true });
     return false;
   }
   toast(message);
@@ -19,7 +20,7 @@ export async function copyText(text, message = 'Copied.') {
  * Copy a picture, so that it can be pasted anywhere. Browsers only take PNG, so it is drawn once more.
  * @param {string} url @param {string} [message] @returns {Promise<boolean>} whether it was copied
  */
-export async function copyPicture(url, message = 'Copied.') {
+export async function copyPicture(url, message = t('Copied.')) {
   const draw = async () => {
     const image = new Image();
     image.src = url;
@@ -30,7 +31,7 @@ export async function copyPicture(url, message = 'Copied.') {
   };
   // Safari only allows this right after the press, so it gets the promise and not the picture.
   try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': draw() })]); } catch {
-    toast('This browser does not let Veil copy pictures. Download it instead.', { problem: true });
+    toast(t('This browser does not let Veil copy pictures. Download it instead.'), { problem: true });
     return false;
   }
   toast(message);
@@ -45,7 +46,7 @@ export function saveFile(name, content) {
   const address = URL.createObjectURL(typeof content === 'string' ? new Blob([content], { type: 'text/plain' }) : content);
   const link = document.createElement('a');
   link.href = address;
-  link.download = name.replace(/[\\/:*?"<>|\p{Cc}\p{Cf}]/gu, '_').slice(0, 150) || 'File';
+  link.download = name.replace(/[\\/:*?"<>|\p{Cc}\p{Cf}]/gu, '_').slice(0, 150) || t('File');
   link.click();
   setTimeout(() => URL.revokeObjectURL(address), 60_000);
 }

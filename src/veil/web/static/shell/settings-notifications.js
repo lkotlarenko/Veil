@@ -7,6 +7,7 @@ import { toast } from '../kit/dialog.js';
 import { button, explain, fill, h } from '../kit/dom.js';
 import { onNews } from '../kit/events.js';
 import { choiceField, settingsForm, switchField, textField } from '../kit/form.js';
+import { t } from '../kit/i18n.js';
 import { alertsOn, allowAlerts, showAlert, stopAlerts, whyNot } from './alerts.js';
 import { moment } from './notifications.js';
 import { attempt, section } from './settings-parts.js';
@@ -57,24 +58,24 @@ export function notificationsPart(list, changed) {
   const set = options => change('options', { options });
 
   /** @param {Options} options */
-  const mainSection = ({ on }) => section('Notifications', 'bell',
-    h('p', { class: 'soft' }, 'Veil can tell you when a long task is done, when a backup did not work, or when it is time for something. Nothing of this leaves your own devices, and while it is off, nothing runs for it.'),
-    switchField({ label: 'Notifications', help: 'A bell appears in the navigation. The list behind it is the same on all your devices.', checked: on, onChange: next => { void set({ on: next }); } }).element);
+  const mainSection = ({ on }) => section(t('Notifications'), 'bell',
+    h('p', { class: 'soft' }, t('Veil can tell you when a long task is done, when a backup did not work, or when it is time for something. Nothing of this leaves your own devices, and while it is off, nothing runs for it.')),
+    switchField({ label: t('Notifications'), help: t('A bell appears in the navigation. The list behind it is the same on all your devices.'), checked: on, onChange: next => { void set({ on: next }); } }).element);
 
   /** @param {Options} options */
   const whereSection = ({ host, details, computer }) => {
     const reason = whyNot();
-    const browser = switchField({ label: 'Messages of this browser', checked: alertsOn(), disabled: !!reason && !alertsOn(),
-      help: reason || 'Only for this device. They appear while Veil is open in the background, not while you look at it. Phones often stop pages in the background, so do not rely on it there.',
+    const browser = switchField({ label: t('Messages of this browser'), checked: alertsOn(), disabled: !!reason && !alertsOn(),
+      help: reason || t('Only for this device. They appear while Veil is open in the background, not while you look at it. Phones often stop pages in the background, so do not rely on it there.'),
       onChange: next => { void attempt(async () => { try { await (next ? allowAlerts() : stopAlerts()); } finally { shown.delete(where); await load(); } }); } });
-    return section('Where', 'monitor',
-      !list().person.owner ? h('p', { class: 'soft' }, 'Your notifications are only for you. They never appear on the screen of the computer that runs Veil.')
-        : computer.works ? switchField({ label: 'Messages of the computer that runs Veil', help: 'They also appear while no browser is open.', checked: host, onChange: next => { void set({ host: next }); } }).element
-        : h('p', { class: 'soft' }, 'The computer that runs Veil has no program that shows messages. The list and your browsers work all the same.'),
+    return section(t('Where'), 'monitor',
+      !list().person.owner ? h('p', { class: 'soft' }, t('Your notifications are only for you. They never appear on the screen of the computer that runs Veil.'))
+        : computer.works ? switchField({ label: t('Messages of the computer that runs Veil'), help: t('They also appear while no browser is open.'), checked: host, onChange: next => { void set({ host: next }); } }).element
+        : h('p', { class: 'soft' }, t('The computer that runs Veil has no program that shows messages. The list and your browsers work all the same.')),
       browser.element,
-      !isSecureContext && h('a', { class: 'button', href: '#/settings/connect' }, 'Connect this device properly'),
-      switchField({ label: 'Show details', help: 'When off, messages outside of Veil only say that there is something new. Private details, such as names of files, are only in the list.', checked: details, onChange: next => { void set({ details: next }); } }).element,
-      h('div', { class: 'stack stack-tight' }, h('div', {}, button({ label: 'Send a test notification', icon: 'send', onClick: async () => {
+      !isSecureContext && h('a', { class: 'button', href: '#/settings/connect' }, t('Connect this device properly')),
+      switchField({ label: t('Show details'), help: t('When off, messages outside of Veil only say that there is something new. Private details, such as names of files, are only in the list.'), checked: details, onChange: next => { void set({ details: next }); } }).element,
+      h('div', { class: 'stack stack-tight' }, h('div', {}, button({ label: t('Send a test notification'), icon: 'send', onClick: async () => {
         try { fill(status, await test()); } catch (error) { fill(status, explain(error)); }
       } })), status));
   };
@@ -82,13 +83,13 @@ export function notificationsPart(list, changed) {
   /** Show an example everywhere, and say honestly what is known about it. */
   const test = async () => {
     const { computer, problem, quiet: silent } = await api(`${API}/test`, {});
-    const said = [{ shown: 'The computer that runs Veil accepted the message. If you do not see it there, its own quiet mode may be on.', problem, off: list().person.owner ? 'Messages of the computer are off.' : '' }[/** @type {'shown' | 'problem' | 'off'} */ (computer)]].filter(Boolean);
+    const said = [{ shown: t('The computer that runs Veil accepted the message. If you do not see it there, its own quiet mode may be on.'), problem, off: list().person.owner ? t('Messages of the computer are off.') : '' }[/** @type {'shown' | 'problem' | 'off'} */ (computer)]].filter(Boolean);
     if (alertsOn()) {
-      await showAlert('test', 'settings/notifications', { title: 'Veil', text: 'This is a test: Notifications of Veil look like this.' });
-      said.push('This browser got one, too.');
+      await showAlert('test', 'settings/notifications', { title: 'Veil', text: t('This is a test: Notifications of Veil look like this.') });
+      said.push(t('This browser got one, too.'));
     }
-    said.push('It is also in the list behind the bell.');
-    if (silent) said.push('It is quiet time now, so other notifications only go to the list.');
+    said.push(t('It is also in the list behind the bell.'));
+    if (silent) said.push(t('It is quiet time now, so other notifications only go to the list.'));
     return said.join(' ');
   };
 
@@ -102,7 +103,7 @@ export function notificationsPart(list, changed) {
       return settings.length > 0 && addon && settingsForm({ settings, values: addon.values, save: async values => {
         addon.values = (await api('/api/settings', { addon: addon.id, values })).values;
         changed(addon);
-        toast('Saved.');
+        toast(t('Saved.'));
       } });
     };
     return h('li', {}, h('div', { class: 'stack fill grow' },
@@ -113,25 +114,25 @@ export function notificationsPart(list, changed) {
   };
 
   /** @param {Options} options */
-  const whatSection = ({ sources }) => section('What', 'list-checks',
-    h('p', { class: 'soft' }, 'Veil itself tells you about backups that did not work. Every tool is off until you switch it on.'), h('ul', { class: 'list' }, sources.map(sourceItem)));
+  const whatSection = ({ sources }) => section(t('What'), 'list-checks',
+    h('p', { class: 'soft' }, t('Veil itself tells you about backups that did not work. Every tool is off until you switch it on.')), h('ul', { class: 'list' }, sources.map(sourceItem)));
 
   /** @param {Options} options */
   const quietSection = options => {
     const { disturb } = options;
-    const [from, to] = /** @type {const} */ ([['Quiet from', options.from], ['Until', options.to]]).map(([label, value]) => textField({ label, value, placeholder: '22:00', inputMode: 'numeric', maxLength: 5 }));
+    const [from, to] = /** @type {const} */ ([[t('Quiet from'), options.from], [t('Until'), options.to]]).map(([label, value]) => textField({ label, value, placeholder: '22:00', inputMode: 'numeric', maxLength: 5 }));
     const problem = h('p', { class: 'problem', role: 'alert' });
     const form = h('form', { class: 'stack fill', noValidate: true, on: { submit: async (/** @type {Event} */ event) => {
       event.preventDefault();
       fill(problem);
-      try { const next = await api(`${API}/options`, { options: { from: from.input.value.trim(), to: to.input.value.trim() } }); toast('Saved.'); options = next; } catch (error) { fill(problem, explain(error)); }
-    } } }, h('div', { class: 'row hours' }, from.element, to.element), problem, h('div', {}, button({ label: 'Save', type: 'submit', kind: 'primary' })));
+      try { const next = await api(`${API}/options`, { options: { from: from.input.value.trim(), to: to.input.value.trim() } }); toast(t('Saved.')); options = next; } catch (error) { fill(problem, explain(error)); }
+    } } }, h('div', { class: 'row hours' }, from.element, to.element), problem, h('div', {}, button({ label: t('Save'), type: 'submit', kind: 'primary' })));
     /** @type {[string, string][]} */
-    const choices = [['off', 'Off'], ...(disturb > 1 ? [/** @type {[string, string]} */ (['', `Until ${moment(disturb)}`])] : []), ['hour', '1 hour'], ['tomorrow', 'Until tomorrow'], ['always', 'Until I switch it off']];
-    return section('Quiet times', 'moon',
-      h('p', { class: 'soft' }, 'Notifications are still collected in the list, but nothing pops up on any device.'),
-      choiceField({ label: 'Do not disturb', options: choices, value: disturb > 1 ? '' : disturb ? 'always' : 'off', onChange: until => { if (until) void change('disturb', { until }); } }),
-      switchField({ label: 'Quiet hours', help: 'Every day at the same time, also over midnight.', checked: options.quiet, onChange: next => { void set({ quiet: next }); } }).element,
+    const choices = [['off', t('Off')], ...(disturb > 1 ? [/** @type {[string, string]} */ (['', t`Until ${moment(disturb)}`])] : []), ['hour', '1 hour'], ['tomorrow', t('Until tomorrow')], ['always', t('Until I switch it off')]];
+    return section(t('Quiet times'), 'moon',
+      h('p', { class: 'soft' }, t('Notifications are still collected in the list, but nothing pops up on any device.')),
+      choiceField({ label: t('Do not disturb'), options: choices, value: disturb > 1 ? '' : disturb ? 'always' : 'off', onChange: until => { if (until) void change('disturb', { until }); } }),
+      switchField({ label: t('Quiet hours'), help: t('Every day at the same time, also over midnight.'), checked: options.quiet, onChange: next => { void set({ quiet: next }); } }).element,
       options.quiet && form);
   };
 

@@ -5,6 +5,7 @@
 import { api } from './api.js';
 import { button, explain, fill, h, icon } from './dom.js';
 import { pickFolder } from './folders.js';
+import { LOCALE, t } from './i18n.js';
 
 /**
  * @typedef {{ name: string, kind: 'switch' | 'number' | 'text' | 'choice' | 'folders' | 'secret' | 'service', label: string,
@@ -22,7 +23,7 @@ function helpText(help) {
 
 /** @param {HTMLInputElement} input @param {string} about @param {1 | -1} way */
 function stepButton(input, about, way) {
-  return button({ label: way > 0 ? 'More' : 'Less', about, icon: way > 0 ? 'plus' : 'minus', iconOnly: true, disabled: input.disabled, onClick: () => {
+  return button({ label: way > 0 ? t('More') : t('Less'), about, icon: way > 0 ? 'plus' : 'minus', iconOnly: true, disabled: input.disabled, onClick: () => {
     if (way > 0) input.stepUp(); else input.stepDown();
     for (const kind of ['input', 'change']) input.dispatchEvent(new Event(kind, { bubbles: true }));
   } });
@@ -69,7 +70,7 @@ function foldersField({ label, help, maximum }, value) {
   let ids = folders.map(folder => folder.id);
   const { id, note } = helpText(help);
   const list = h('ul', { class: 'stack stack-tight' });
-  const add = button({ label: maximum === 1 ? 'Choose folder' : 'Add folder', icon: 'plus', onClick: async () => {
+  const add = button({ label: maximum === 1 ? t('Choose folder') : t('Add folder'), icon: 'plus', onClick: async () => {
     const folder = await pickFolder();
     if (folder && !ids.includes(folder.id)) change(maximum === 1 ? [folder] : [...folders, folder]);
     add.focus();
@@ -78,8 +79,8 @@ function foldersField({ label, help, maximum }, value) {
   const change = next => { folders = next; ids = next.map(folder => folder.id); draw(); };
   const draw = () => {
     fill(list, folders.map(folder => h('li', { class: 'row row-apart' },
-      h('span', { class: 'row grow' }, icon(folder.missing ? 'triangle-exclamation-point' : 'folder'), h('span', {}, folder.name, folder.missing && h('span', { class: 'soft small' }, ' – cannot be opened now'))),
-      button({ label: `Remove ${folder.name}`, icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { change(folders.filter(item => item !== folder)); add.focus(); } }))));
+      h('span', { class: 'row grow' }, icon(folder.missing ? 'triangle-exclamation-point' : 'folder'), h('span', {}, folder.name, folder.missing && h('span', { class: 'soft small' }, t(' – cannot be opened now')))),
+      button({ label: t`Remove ${folder.name}`, icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { change(folders.filter(item => item !== folder)); add.focus(); } }))));
     add.hidden = maximum > 1 && folders.length >= maximum;
   };
   draw();
@@ -89,10 +90,10 @@ function foldersField({ label, help, maximum }, value) {
 /** A number with buttons for the usual values. @param {Setting} setting @param {number} value */
 function presetNumber({ label, help, minimum, maximum, presets, unit }, value) {
   let chosen = presets.includes(value) ? String(value) : '';
-  const other = textField({ label: `${label} in ${unit}`, help: `From ${minimum} to ${maximum.toLocaleString()}.`, type: 'number', inputMode: 'numeric', steps: true, min: minimum, max: maximum, value });
+  const other = textField({ label: t`${label} in ${unit}`, help: t`From ${minimum} to ${maximum.toLocaleString(LOCALE)}.`, type: 'number', inputMode: 'numeric', steps: true, min: minimum, max: maximum, value });
   other.element.hidden = !!chosen;
   const { id, note } = helpText(help);
-  const choice = choiceField({ label, options: [...presets.map(preset => /** @type {[string, string]} */ ([String(preset), `${preset} ${unit}`])), ['', 'Other']], value: chosen, onChange: next => { chosen = next; other.element.hidden = !!next; } });
+  const choice = choiceField({ label, options: [...presets.map(preset => /** @type {[string, string]} */ ([String(preset), `${preset} ${unit}`])), ['', t('Other')]], value: chosen, onChange: next => { chosen = next; other.element.hidden = !!next; } });
   if (note) { choice.append(note); choice.querySelector('[role=group]')?.setAttribute('aria-describedby', `${id}-help`); }
   return { element: h('div', { class: 'stack stack-tight fill' }, choice, other.element), read: () => Number(chosen || other.input.value) };
 }
@@ -100,14 +101,14 @@ function presetNumber({ label, help, minimum, maximum, presets, unit }, value) {
 /** This computer, or one of the services that the owner connected. @param {Setting} setting @param {string} value @param {() => void} changed */
 function serviceField({ label, help }, value, changed) {
   const { id, note } = helpText(help);
-  const select = h('select', { class: 'input', id, 'aria-describedby': note && `${id}-help`, on: { change: changed } }, h('option', { value: '' }, 'On this computer'), value && h('option', { value }, 'The chosen service'));
+  const select = h('select', { class: 'input', id, 'aria-describedby': note && `${id}-help`, on: { change: changed } }, h('option', { value: '' }, t('On this computer')), value && h('option', { value }, t('The chosen service')));
   select.value = value;
   void api('/api/services').then(({ services }) => {
     const chosen = select.value;
-    fill(select, h('option', { value: '' }, 'On this computer'), services.map((/** @type {{ id: string, name: string }} */ service) => h('option', { value: service.id }, service.name)));
+    fill(select, h('option', { value: '' }, t('On this computer')), services.map((/** @type {{ id: string, name: string }} */ service) => h('option', { value: service.id }, service.name)));
     select.value = chosen;
   }).catch(() => {}); // What is chosen stays.
-  return { element: h('div', { class: 'field' }, h('label', { class: 'label', htmlFor: id }, label), select, note, h('div', {}, h('a', { class: 'button', href: '#/settings/services' }, icon('cloud'), 'Connect a cloud or a device at home'))), read: () => select.value };
+  return { element: h('div', { class: 'field' }, h('label', { class: 'label', htmlFor: id }, label), select, note, h('div', {}, h('a', { class: 'button', href: '#/settings/services' }, icon('cloud'), t('Connect a cloud or a device at home')))), read: () => select.value };
 }
 
 /**
@@ -136,7 +137,7 @@ function field(setting, value, changed) {
     label, help,
     type: { number: 'number', secret: 'password' }[/** @type {string} */ (setting.kind)] || 'text',
     ...(setting.kind === 'number' ? { min: setting.minimum, max: setting.maximum, inputMode: 'numeric', steps: true } : {}),
-    placeholder: setting.kind === 'secret' && value ? 'Saved. Enter a new value to change it.' : '',
+    placeholder: setting.kind === 'secret' && value ? t('Saved. Enter a new value to change it.') : '',
     value: setting.kind === 'secret' ? '' : value ?? '',
   });
   return { element, read: () => (setting.kind === 'number' ? Number(input.value) : input.value) };
@@ -152,7 +153,7 @@ export function settingsForm({ settings, values, save }) {
   arrange();
   let before = fields.map(item => item.read());
   const problem = h('p', { class: 'problem', role: 'alert' });
-  const submit = button({ label: 'Save', type: 'submit', kind: 'primary' });
+  const submit = button({ label: t('Save'), type: 'submit', kind: 'primary' });
   return h('form', {
     class: 'stack fill', noValidate: true,
     on: {

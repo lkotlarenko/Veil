@@ -7,6 +7,7 @@ import { api } from '../kit/api.js';
 import { openDialog, toast } from '../kit/dialog.js';
 import { button, fill, h, icon } from '../kit/dom.js';
 import { onNews } from '../kit/events.js';
+import { LOCALE, t } from '../kit/i18n.js';
 import { alertsOn, followAlerts, isWatched, showAlert, shownAlerts, tidyAlerts } from './alerts.js';
 
 /**
@@ -18,22 +19,22 @@ import { alertsOn, followAlerts, isWatched, showAlert, shownAlerts, tidyAlerts }
  */
 
 const API = '/api/notifications';
-const WAITS = /** @type {const} */ ([['minutes', '10 minutes'], ['hour', '1 hour'], ['morning', 'Tomorrow morning']]);
+const WAITS = /** @type {const} */ ([['minutes', '10 minutes'], ['hour', '1 hour'], ['morning', t('Tomorrow morning')]]);
 
 /** @param {number} seconds */
 export function moment(seconds) {
   const date = new Date(seconds * 1000);
   const today = date.toDateString() === new Date().toDateString();
-  return date.toLocaleString(undefined, today ? { timeStyle: 'short' } : { dateStyle: 'medium', timeStyle: 'short' });
+  return date.toLocaleString(LOCALE, today ? { timeStyle: 'short' } : { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 /** @param {{ get: () => Notes, use: (next: Notes) => void, watch: (draw: () => void) => void }} center */
 function openList({ get, use, watch }) {
   const list = h('ul', { class: 'list' });
   const later = h('ul', { class: 'list' });
-  const laterPart = h('section', { class: 'stack fill' }, h('h3', {}, 'Later'), later);
+  const laterPart = h('section', { class: 'stack fill' }, h('h3', {}, t('Later')), later);
   const quiet = h('p', { class: 'soft small' });
-  const all = button({ label: 'Clear all', icon: 'trash', onClick: () => { void send('clear', {}); } });
+  const all = button({ label: t('Clear all'), icon: 'trash', onClick: () => { void send('clear', {}); } });
   /** What was new when somebody opened the list. It stays marked until the list closes. @type {Set<string>} */
   const fresh = new Set();
   let putOff = '';
@@ -47,15 +48,15 @@ function openList({ get, use, watch }) {
     const about = (/** @type {string} */ what) => `${what}: ${note.title}`;
     return h('li', { data: { note: note.id } }, h('div', { class: 'stack stack-tight fill grow' },
       h('div', { class: 'row row-apart' },
-        h('p', { class: 'row soft small grow' }, icon(note.icon), h('span', {}, `${note.name} · ${moment(note.returns || note.due || note.created)}`), fresh.has(note.id) && h('b', { class: 'badge' }, 'New')),
-        button({ label: about('Clear'), icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { void send('act', { id: note.id, action: 'clear' }); } })),
+        h('p', { class: 'row soft small grow' }, icon(note.icon), h('span', {}, `${note.name} · ${moment(note.returns || note.due || note.created)}`), fresh.has(note.id) && h('b', { class: 'badge' }, t('New'))),
+        button({ label: about(t('Clear')), icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { void send('act', { id: note.id, action: 'clear' }); } })),
       h('p', {}, h('strong', {}, note.title)),
       note.text && h('p', {}, note.text), note.private && h('p', { class: 'soft' }, note.private),
       h('div', { class: 'row' },
-        note.href && h('a', { class: 'button', href: `#/${note.href}`, 'aria-label': about('Open'), on: { click: () => dialog.close() } }, 'Open'),
+        note.href && h('a', { class: 'button', href: `#/${note.href}`, 'aria-label': about(t('Open')), on: { click: () => dialog.close() } }, t('Open')),
         note.actions.map(action => button({ label: action.label, about: about(action.label), onClick: () => { void send('act', { id: note.id, action: action.id }); } })),
-        !note.returns && h('button', { type: 'button', class: 'button', 'aria-expanded': open, 'aria-label': about('Snooze'), on: { click: () => { putOff = open ? '' : note.id; draw(); if (putOff) /** @type {HTMLElement | null} */ (list.querySelector('[data-wait]'))?.focus(); } } }, icon('clock'), 'Snooze')),
-      open && !note.returns && h('div', { class: 'choice', role: 'group', 'aria-label': about('Snooze') },
+        !note.returns && h('button', { type: 'button', class: 'button', 'aria-expanded': open, 'aria-label': about(t('Snooze')), on: { click: () => { putOff = open ? '' : note.id; draw(); if (putOff) /** @type {HTMLElement | null} */ (list.querySelector('[data-wait]'))?.focus(); } } }, icon('clock'), t('Snooze'))),
+      open && !note.returns && h('div', { class: 'choice', role: 'group', 'aria-label': about(t('Snooze')) },
         WAITS.map(([wait, label]) => h('button', { type: 'button', data: { wait }, on: { click: () => attempt(async () => {
           await api(`${API}/snooze`, { id: note.id, wait });
           putOff = '';
@@ -74,11 +75,11 @@ function openList({ get, use, watch }) {
     const at = row ? [...dialog.body.querySelectorAll('[data-note]')].indexOf(row) : -1;
     const name = active?.getAttribute('aria-label') || active?.textContent;
     const [now, off] = [notes.filter(note => !note.returns), notes.filter(note => note.returns)];
-    fill(list, now.length ? now.map(item) : h('li', { class: 'soft' }, 'Nothing new. What your tools tell you appears here.'));
+    fill(list, now.length ? now.map(item) : h('li', { class: 'soft' }, t('Nothing new. What your tools tell you appears here.')));
     fill(later, off.map(item));
     laterPart.hidden = !off.length;
     all.hidden = !notes.length;
-    fill(quiet, get().quiet && 'It is quiet time. New notifications are collected here and nothing pops up.');
+    fill(quiet, get().quiet && t('It is quiet time. New notifications are collected here and nothing pops up.'));
     quiet.hidden = !get().quiet;
     if (active?.isConnected && !active.closest('[hidden]')) return;
     const rows = [...dialog.body.querySelectorAll('[data-note]')];
@@ -87,8 +88,8 @@ function openList({ get, use, watch }) {
     (buttons.find(other => (other.getAttribute('aria-label') || other.textContent) === name) || buttons[0] || settings).focus();
   };
 
-  const settings = h('a', { class: 'button', href: '#/settings/notifications', on: { click: () => dialog.close() } }, icon('settings'), 'Settings');
-  const dialog = openDialog({ title: 'Notifications', className: 'notes-list', content: [quiet, list, laterPart, h('div', { class: 'dialog-actions' }, settings, all)] });
+  const settings = h('a', { class: 'button', href: '#/settings/notifications', on: { click: () => dialog.close() } }, icon('settings'), t('Settings'));
+  const dialog = openDialog({ title: t('Notifications'), className: 'notes-list', content: [quiet, list, laterPart, h('div', { class: 'dialog-actions' }, settings, all)] });
   draw();
   watch(draw);
   void dialog.closed.then(() => watch(() => {}));
@@ -99,7 +100,7 @@ export function notificationsButton(live) {
   /** @type {Notes} */
   let state = { on: false, notes: [], new: 0, quiet: false, here: false };
   const sign = h('b', { class: 'sign', hidden: true });
-  const element = h('button', { type: 'button', class: 'nav-item', hidden: true, on: { click: () => openList({ get: () => state, use, watch: next => { redraw = next; } }) } }, icon('bell'), h('span', { class: 'cut' }, 'Alerts'), sign);
+  const element = h('button', { type: 'button', class: 'nav-item', hidden: true, on: { click: () => openList({ get: () => state, use, watch: next => { redraw = next; } }) } }, icon('bell'), h('span', { class: 'cut' }, t('Alerts')), sign);
   /** Draws the open list again. @type {() => void} */
   let redraw = () => {};
   let loading = false;
@@ -135,7 +136,7 @@ export function notificationsButton(live) {
     // The computer itself shows it already, right next to this page.
     if (quiet || (host && state.here)) return;
     if (!document.hidden) {
-      if (!told) toast(`${note.name}: ${note.title}`, note.href ? { action: { label: 'Open', run: () => { location.hash = `#/${note.href}`; } } } : {});
+      if (!told) toast(`${note.name}: ${note.title}`, note.href ? { action: { label: t('Open'), run: () => { location.hash = `#/${note.href}`; } } } : {});
     } else if (alertsOn() && !(await isWatched())) await showAlert(note.id, note.href, outside);
   };
 

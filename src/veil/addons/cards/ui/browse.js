@@ -2,17 +2,18 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // All cards: search, look at them, and change many at once.
 
+import { LOCALE, many, t } from '../../kit/i18n.js';
 import { createContent, createPlayer } from './content.js';
-import { askText, attempt, choose, chooseDeck, FLAGS, flagSign, focusLost, some } from './parts.js';
+import { askText, attempt, choose, chooseDeck, FLAGS, flagSign, focusLost } from './parts.js';
 
 /**
  * @typedef {{ id: number, note: number, title: string, deck: string, tags: string[], flag: number, state: string, when: string, number: number, lapses: number }} Item
  */
 
 /** @type {[string, string][]} */
-const STATES = [['', 'All cards'], ['new', 'New'], ['learning', 'In learning'], ['review', 'In review'], ['due', 'Due now'], ['suspended', 'Paused'], ['buried', 'Waiting until tomorrow'], ['flagged', 'With a flag'], ['leech', 'Difficult']];
+const STATES = [['', t('All cards')], ['new', t('New')], ['learning', t('In learning')], ['review', t('In review')], ['due', t('Due now')], ['suspended', t('Paused')], ['buried', t('Waiting until tomorrow')], ['flagged', t('With a flag')], ['leech', t('Difficult')]];
 /** @type {[string, string][]} */
-const ORDERS = [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['due', 'Next due first'], ['text', 'By text'], ['hard', 'Most difficult first']];
+const ORDERS = [['newest', t('Newest first')], ['oldest', t('Oldest first')], ['due', t('Next due first')], ['text', t('By text')], ['hard', t('Most difficult first')]];
 const PAUSE = 200;
 
 /** @param {import('./parts.js').Host} host @returns {import('./parts.js').View} */
@@ -31,7 +32,7 @@ export function createBrowser(host) {
   const chosen = new Set();
   let turn = 0;
 
-  const search = h('input', { class: 'input', type: 'search', placeholder: 'Search in all cards', 'aria-label': 'Search in all cards', autocomplete: 'off', maxLength: 300, data: { search: '', first: '' } });
+  const search = h('input', { class: 'input', type: 'search', placeholder: t('Search in all cards'), 'aria-label': t('Search in all cards'), autocomplete: 'off', maxLength: 300, data: { search: '', first: '' } });
   let timer = 0;
   search.addEventListener('input', () => { clearTimeout(timer); timer = window.setTimeout(() => { query.search = search.value; void find().catch(() => {}); }, PAUSE); });
   /** @param {string} sign @param {() => Promise<void>} run */
@@ -40,25 +41,25 @@ export function createBrowser(host) {
     const element = h('button', { type: 'button', class: 'pill', on: { click: () => { void attempt(host, run); } } }, icon(sign), text);
     return { element, set: (/** @type {string} */ label, /** @type {boolean} */ on) => { fill(text, label); element.classList.toggle('on', on); } };
   };
-  const byDeck = filter('layers', async () => { const found = await chooseDeck(host, 'Deck', { all: 'All decks', current: query.deck }); if (found) { query.deck = found.id; deckName = found.name; await find(); } });
-  const byState = filter('funnel', async () => { const found = await choose(host, 'Show', STATES.map(([value, label]) => ({ value, label })), query.state); if (found !== undefined) { query.state = found; await find(); } });
+  const byDeck = filter('layers', async () => { const found = await chooseDeck(host, t('Deck'), { all: t('All decks'), current: query.deck }); if (found) { query.deck = found.id; deckName = found.name; await find(); } });
+  const byState = filter('funnel', async () => { const found = await choose(host, t('Show'), STATES.map(([value, label]) => ({ value, label })), query.state); if (found !== undefined) { query.state = found; await find(); } });
   const byTag = filter('tag', async () => {
     const { tags } = await host.api('kinds');
-    const found = await choose(host, 'Tag', [{ value: '', label: 'All tags' }, ...tags.map((/** @type {string} */ tag) => ({ value: tag, label: tag }))], query.tag);
+    const found = await choose(host, t('Tag'), [{ value: '', label: t('All tags') }, ...tags.map((/** @type {string} */ tag) => ({ value: tag, label: tag }))], query.tag);
     if (found !== undefined) { query.tag = found; await find(); }
   });
-  const byOrder = filter('arrow-up-down', async () => { const found = await choose(host, 'Order', ORDERS.map(([value, label]) => ({ value, label })), query.order); if (found) { query.order = found; await find(); } });
+  const byOrder = filter('arrow-up-down', async () => { const found = await choose(host, t('Order'), ORDERS.map(([value, label]) => ({ value, label })), query.order); if (found) { query.order = found; await find(); } });
   const count = h('p', { class: 'grow', role: 'status' });
-  const select = button({ label: 'Select', icon: 'list-checks', onClick: () => setSelecting(!selecting) });
+  const select = button({ label: t('Select'), icon: 'list-checks', onClick: () => setSelecting(!selecting) });
   const list = h('ul', { class: 'cd-list' });
-  const moreButton = button({ label: 'Show more', onClick: () => { void attempt(host, more); } });
-  const all = button({ label: 'All', onClick: () => { everything = !everything && chosen.size < total; chosen.clear(); if (everything) items.forEach(item => chosen.add(item.id)); mark(); } });
+  const moreButton = button({ label: t('Show more'), onClick: () => { void attempt(host, more); } });
+  const all = button({ label: t('All'), onClick: () => { everything = !everything && chosen.size < total; chosen.clear(); if (everything) items.forEach(item => chosen.add(item.id)); mark(); } });
   /** @param {string} label @param {string} sign @param {() => void} run @param {string} [kind] */
   const act = (label, sign, run, kind = '') => button({ label, icon: sign, kind, onClick: run });
-  const bar = h('div', { class: 'cd-actions', role: 'group', 'aria-label': 'Change the chosen cards' }, all,
-    act('Move', 'layers', () => { void moveThem(); }), act('Tags', 'tag', () => { void tagThem(); }), act('Flag', 'flag', () => { void flagThem(); }),
-    act('Pause', 'pause', () => { void run('suspend'); }), act('Resume', 'play', () => { void run('resume'); }), act('Not today', 'moon', () => { void run('bury'); }),
-    act('Start over', 'rotate-ccw', () => { void reset(); }), act('Delete', 'trash', () => { void remove(); }, 'danger'));
+  const bar = h('div', { class: 'cd-actions', role: 'group', 'aria-label': t('Change the chosen cards') }, all,
+    act(t('Move'), 'layers', () => { void moveThem(); }), act(t('Tags'), 'tag', () => { void tagThem(); }), act(t('Flag'), 'flag', () => { void flagThem(); }),
+    act(t('Pause'), 'pause', () => { void run('suspend'); }), act(t('Resume'), 'play', () => { void run('resume'); }), act(t('Not today'), 'moon', () => { void run('bury'); }),
+    act(t('Start over'), 'rotate-ccw', () => { void reset(); }), act(t('Delete'), 'trash', () => { void remove(); }, 'danger'));
   const element = h('div', { class: 'stack fill' }, h('label', { class: 'search' }, icon('search'), search), h('div', { class: 'row' }, byDeck.element, byState.element, byTag.element, byOrder.element),
     h('div', { class: 'row row-apart' }, count, select), list, h('div', { class: 'cd-more' }, moreButton), bar);
 
@@ -71,7 +72,7 @@ export function createBrowser(host) {
     select.setAttribute('aria-pressed', String(selecting));
     for (const item of /** @type {Iterable<HTMLButtonElement>} */ (bar.children)) if (item !== all) item.disabled = !size();
     all.setAttribute('aria-pressed', String(everything));
-    fill(count, selecting ? `${size().toLocaleString()} of ${some(total, 'card')} chosen` : some(total, 'card'));
+    fill(count, selecting ? t`${size().toLocaleString(LOCALE)} of ${many(total, '{n} card', '{n} cards')} chosen` : many(total, '{n} card', '{n} cards'));
   };
   /** @param {boolean} on */
   const setSelecting = on => { selecting = on; chosen.clear(); everything = false; mark(); };
@@ -82,7 +83,7 @@ export function createBrowser(host) {
     if (everything) { everything = false; }
     if (!chosen.delete(item.id)) chosen.add(item.id);
     mark();
-  } } }, icon('circle-check', 'tick'), h('span', { class: 'grow stack stack-none fill' }, h('span', { class: 'cd-title' }, item.title || 'Only pictures or sound', item.number > 0 && h('span', { class: 'soft small' }, ` · ${item.number}`)),
+  } } }, icon('circle-check', 'tick'), h('span', { class: 'grow stack stack-none fill' }, h('span', { class: 'cd-title' }, item.title || t('Only pictures or sound'), item.number > 0 && h('span', { class: 'soft small' }, ` · ${item.number}`)),
     h('span', { class: 'soft small cut' }, [item.deck.replaceAll('::', ' › '), ...item.tags].join(' · '))), flagSign(host, item.flag), h('span', { class: `small cd-when ${item.when === 'Due now' ? 'cd-due' : 'soft'}` }, item.when)));
 
   const address = (/** @type {number} */ start) => `find?${new URLSearchParams({ ...query, deck: String(query.deck), start: String(start) })}`;
@@ -124,26 +125,26 @@ export function createBrowser(host) {
     const which = ids ? { ids } : everything ? { all: true, query } : { ids: [...chosen] };
     await attempt(host, async () => {
       const done = await host.api('chosen', { action, ...which, ...data });
-      host.toast(action === 'delete' ? `${some(done.count, 'note')} deleted.` : `${some(done.count, 'card')} changed.`);
+      host.toast(action === 'delete' ? t`${many(done.count, '{n} note', '{n} notes')} deleted.` : t`${many(done.count, '{n} card', '{n} cards')} changed.`);
       if (!ids) setSelecting(false);
       await find();
     });
     if (focusLost()) (selecting ? all : select).focus();
   };
   /** @param {number[]} [ids] */
-  const moveThem = async ids => { const deck = await chooseDeck(host, 'Move to').catch(() => undefined); if (deck) await run('move', { deck: deck.id }, ids); };
+  const moveThem = async ids => { const deck = await chooseDeck(host, t('Move to')).catch(() => undefined); if (deck) await run('move', { deck: deck.id }, ids); };
   /** @param {number[]} [ids] @param {number} [flag] */
-  const flagThem = async (ids, flag) => { const found = await choose(host, 'Flag', FLAGS.map((label, index) => ({ value: index, label, sign: flagSign(host, index) || icon('x') })), flag); if (found !== undefined) await run('flag', { flag: found }, ids); };
+  const flagThem = async (ids, flag) => { const found = await choose(host, t('Flag'), FLAGS.map((label, index) => ({ value: index, label, sign: flagSign(host, index) || icon('x') })), flag); if (found !== undefined) await run('flag', { flag: found }, ids); };
   const tagThem = async () => {
-    const what = await choose(host, 'Tags', [{ value: 'tag', label: 'Add tags', icon: 'plus' }, { value: 'untag', label: 'Remove tags', icon: 'x' }]);
+    const what = await choose(host, t('Tags'), [{ value: 'tag', label: t('Add tags'), icon: 'plus' }, { value: 'untag', label: t('Remove tags'), icon: 'x' }]);
     if (!what) return;
     let tags = '';
-    if (await askText(host, what === 'tag' ? 'Add tags' : 'Remove tags', 'Tags, with spaces between them', '', what === 'tag' ? 'Add' : 'Remove', async text => { tags = text; }) && tags.trim()) await run(what, { tags });
+    if (await askText(host, what === 'tag' ? t('Add tags') : t('Remove tags'), t('Tags, with spaces between them'), '', what === 'tag' ? t('Add') : t('Remove'), async text => { tags = text; }) && tags.trim()) await run(what, { tags });
   };
   /** @param {number[]} [ids] */
-  const reset = async ids => { if (await host.ask({ title: 'Start over?', text: `Veil forgets what you learned about ${ids ? 'this card' : some(size(), 'card')}. Then ${ids || size() === 1 ? 'it is' : 'they are'} new again.`, confirm: 'Start over' })) await run('reset', {}, ids); };
+  const reset = async ids => { if (await host.ask({ title: t('Start over?'), text: t`Veil forgets what you learned about ${ids ? t('this card') : many(size(), '{n} card', '{n} cards')}. Then ${ids || size() === 1 ? t('it is') : t('they are')} new again.`, confirm: t('Start over') })) await run('reset', {}, ids); };
   /** @param {number[]} [ids] */
-  const remove = async ids => { if (await host.ask({ title: 'Delete?', text: `${ids ? 'This card' : some(size(), 'card')} and all other cards made from the same text are deleted. This cannot be undone.`, confirm: 'Delete' })) await run('delete', {}, ids); };
+  const remove = async ids => { if (await host.ask({ title: t('Delete?'), text: t`${ids ? t('This card') : many(size(), '{n} card', '{n} cards')} and all other cards made from the same text are deleted. This cannot be undone.`, confirm: t('Delete') })) await run('delete', {}, ids); };
 
   /** Show one card with both sides. @param {Item} item */
   const look = async item => {
@@ -155,11 +156,11 @@ export function createBrowser(host) {
     const step = (label, sign, run, kind = '') => button({ label, icon: sign, kind, onClick: () => { next = run; dialog.close(); } });
     const ids = [item.id];
     const paused = item.state === 'suspended' || item.state === 'buried';
-    const dialog = host.openDialog({ title: item.title.slice(0, 60) || 'Card', className: 'large', content: [
-      h('div', { class: 'cd-sides' }, h('section', { class: 'cd-side', 'aria-label': 'Front' }, content.draw(sides.front, h('span', { class: 'soft small' }, 'Here you type the answer.')).element), h('section', { class: 'cd-side', 'aria-label': 'Back' }, content.draw(sides.back).element)),
-      h('p', { class: 'soft small' }, [item.when, item.deck.replaceAll('::', ' › '), item.lapses > 0 && `Forgotten ${some(item.lapses, 'time')}`, ...item.tags].filter(Boolean).join(' · ')),
-      h('div', { class: 'row' }, Object.assign(step('Edit', 'pencil', () => host.go(`edit/${item.note}`), 'primary'), { autofocus: true }), step('Move', 'layers', () => moveThem(ids)), step('Flag', 'flag', () => flagThem(ids, item.flag)),
-        paused ? step('Resume', 'play', () => run('resume', {}, ids)) : step('Pause', 'pause', () => run('suspend', {}, ids)), step('Start over', 'rotate-ccw', () => reset(ids)), step('Delete', 'trash', () => remove(ids), 'danger'))] });
+    const dialog = host.openDialog({ title: item.title.slice(0, 60) || t('Card'), className: 'large', content: [
+      h('div', { class: 'cd-sides' }, h('section', { class: 'cd-side', 'aria-label': t('Front') }, content.draw(sides.front, h('span', { class: 'soft small' }, t('Here you type the answer.'))).element), h('section', { class: 'cd-side', 'aria-label': t('Back') }, content.draw(sides.back).element)),
+      h('p', { class: 'soft small' }, [item.when, item.deck.replaceAll('::', ' › '), item.lapses > 0 && t`Forgotten ${many(item.lapses, '{n} time', '{n} times')}`, ...item.tags].filter(Boolean).join(' · ')),
+      h('div', { class: 'row' }, Object.assign(step(t('Edit'), 'pencil', () => host.go(`edit/${item.note}`), 'primary'), { autofocus: true }), step(t('Move'), 'layers', () => moveThem(ids)), step(t('Flag'), 'flag', () => flagThem(ids, item.flag)),
+        paused ? step(t('Resume'), 'play', () => run('resume', {}, ids)) : step(t('Pause'), 'pause', () => run('suspend', {}, ids)), step(t('Start over'), 'rotate-ccw', () => reset(ids)), step(t('Delete'), 'trash', () => remove(ids), 'danger'))] });
     dialog.body.classList.add('fill');
     await dialog.closed;
     player.stop();
@@ -176,7 +177,7 @@ export function createBrowser(host) {
     if (action === 'back' && selecting) { setSelecting(false); if (focusLost()) select.focus(); return true; }
     return false;
   });
-  host.showPrompts(element, [[['south'], 'Open'], [['west'], 'Choose several'], [['north'], 'Search'], [['l2', 'r2'], 'Scroll'], [['east'], 'Back']]);
+  host.showPrompts(element, [[['south'], t('Open')], [['west'], t('Choose several')], [['north'], t('Search')], [['l2', 'r2'], t('Scroll')], [['east'], t('Back')]]);
 
   return {
     element,

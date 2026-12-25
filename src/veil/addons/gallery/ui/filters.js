@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The order of the files, and which of them are shown.
 
+import { t } from '../../kit/i18n.js';
 import { WEB } from './parts.js';
 
 /** @typedef {'' | 'image' | 'moving' | 'video' | 'audio'} Kind */
@@ -10,17 +11,17 @@ import { WEB } from './parts.js';
 
 const KEY = 'veil.gallery.view';
 /** @type {[Kind, string][]} */
-const KINDS = [['', 'Pictures and videos'], ['image', 'Pictures'], ['moving', 'Moving pictures'], ['video', 'Videos'], ['audio', 'Sound']];
+const KINDS = [['', t('Pictures and videos')], ['image', t('Pictures')], ['moving', t('Moving pictures')], ['video', t('Videos')], ['audio', t('Sound')]];
 /** @type {[Sort, string][]} */
-const SORTS = [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['name', 'Name'], ['largest', 'Largest first'], ['sharpest', 'Most detail first'], ['best', 'Most stars first'], ['random', 'Shuffled']];
+const SORTS = [['newest', t('Newest first')], ['oldest', t('Oldest first')], ['name', t('Name')], ['largest', t('Largest first')], ['sharpest', t('Most detail first')], ['best', t('Most stars first')], ['random', t('Shuffled')]];
 /** @type {[string, string][]} */
-const STARS = [['', 'All'], ['1', '1 or more'], ['2', '2 or more'], ['3', '3 or more'], ['4', '4 or more'], ['5', 'Only 5']];
+const STARS = [['', t('All')], ['1', t('1 or more')], ['2', t('2 or more')], ['3', t('3 or more')], ['4', t('4 or more')], ['5', t('Only 5')]];
 /** @type {[string, string][]} */
-const TIMES = [['', 'Any time'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['365', 'Last 12 months'], ['other', 'Other']];
+const TIMES = [['', t('Any time')], ['7', t('Last 7 days')], ['30', t('Last 30 days')], ['365', t('Last 12 months')], ['other', t('Other')]];
 /** @type {[string, string][]} */
-const SHAPES = [['', 'All'], ['wide', 'Wide'], ['tall', 'Tall'], ['square', 'Square']];
+const SHAPES = [['', t('All')], ['wide', t('Wide')], ['tall', t('Tall')], ['square', t('Square')]];
 /** @type {[string, string][]} */
-const EDGES = [['', 'All'], ['1280', '1280 or more'], ['1920', '1920 or more'], ['3840', '3840 or more']];
+const EDGES = [['', t('All')], ['1280', t('1280 or more')], ['1920', t('1920 or more')], ['3840', t('3840 or more')]];
 const TAGS_SHOWN = 40;
 const DAY = 86400;
 /** @type {Choice} */
@@ -67,18 +68,18 @@ export function createFilters(host, { library, changed, byFolder, tools }) {
 
   /** What limits the list now, with the change that ends it. @returns {[string, Partial<Choice>][]} */
   const limits = () => {
-    const folder = choice.folder === String(WEB) ? 'From the web' : library().folders.find(({ id }) => String(id) === choice.folder)?.name;
+    const folder = choice.folder === String(WEB) ? t('From the web') : library().folders.find(({ id }) => String(id) === choice.folder)?.name;
     const text = (/** @type {[string, string][]} */ list, /** @type {string} */ key) => list.find(entry => entry[0] === key)?.[1] || '';
     /** @type {[string, Partial<Choice>][]} */
-    const found = choice.tags.map(tag => [`Tag “${tag}”`, { tags: choice.tags.filter(other => other !== tag) }]);
+    const found = choice.tags.map(tag => [t`Tag “${tag}”`, { tags: choice.tags.filter(other => other !== tag) }]);
     if (choice.kind) found.push([text(KINDS, choice.kind), { kind: '' }]);
-    if (choice.folder) found.push([`In “${folder || 'a folder that is gone'}”`, { folder: '' }]);
-    if (choice.stars) found.push([`Stars: ${text(STARS, choice.stars)}`, { stars: '' }]);
+    if (choice.folder) found.push([t`In “${folder || t('a folder that is gone')}”`, { folder: '' }]);
+    if (choice.stars) found.push([t`Stars: ${text(STARS, choice.stars)}`, { stars: '' }]);
     if (choice.when && (choice.when !== 'other' || readDate(choice.from) || readDate(choice.to))) {
-      found.push([choice.when !== 'other' ? text(TIMES, choice.when) : `${readDate(choice.from) ? `From ${choice.from.trim()}` : ''} ${readDate(choice.to) ? `until ${choice.to.trim()}` : ''}`.trim(), { when: '', from: '', to: '' }]);
+      found.push([choice.when !== 'other' ? text(TIMES, choice.when) : `${readDate(choice.from) ? t`From ${choice.from.trim()}` : ''} ${readDate(choice.to) ? t`until ${choice.to.trim()}` : ''}`.trim(), { when: '', from: '', to: '' }]);
     }
     if (choice.shape) found.push([text(SHAPES, choice.shape), { shape: '' }]);
-    if (choice.edge) found.push([`${text(EDGES, choice.edge)} pixels`, { edge: '' }]);
+    if (choice.edge) found.push([t`${text(EDGES, choice.edge)} pixels`, { edge: '' }]);
     return found;
   };
 
@@ -86,7 +87,7 @@ export function createFilters(host, { library, changed, byFolder, tools }) {
     const { tags } = library();
     const shown = [...new Set([...choice.tags, ...tags.map(item => item.tag)])].slice(0, TAGS_SHOWN);
     if (!shown.length) return null;
-    return h('div', { class: 'field wide' }, h('span', { class: 'label' }, 'Tags'), h('div', { class: 'chips', role: 'group', 'aria-label': 'Tags' }, shown.map(tag => {
+    return h('div', { class: 'field wide' }, h('span', { class: 'label' }, t('Tags')), h('div', { class: 'chips', role: 'group', 'aria-label': t('Tags') }, shown.map(tag => {
       const chip = h('button', { type: 'button', class: `chip ${choice.tags.includes(tag) ? 'chosen' : ''}`, 'aria-pressed': choice.tags.includes(tag), on: { click: () => {
         const on = !choice.tags.includes(tag);
         chip.classList.toggle('chosen', on);
@@ -94,7 +95,7 @@ export function createFilters(host, { library, changed, byFolder, tools }) {
         set({ tags: on ? [...choice.tags, tag] : choice.tags.filter(other => other !== tag) });
       } } }, tag);
       return chip;
-    })), h('span', { class: 'soft small' }, tags.length > TAGS_SHOWN ? 'These are the tags that you use most. The search finds all of them.' : 'Shows files that have all chosen tags.'));
+    })), h('span', { class: 'soft small' }, tags.length > TAGS_SHOWN ? t('These are the tags that you use most. The search finds all of them.') : t('Shows files that have all chosen tags.')));
   };
 
   const dates = () => {
@@ -103,14 +104,14 @@ export function createFilters(host, { library, changed, byFolder, tools }) {
     const field = (key, label) => host.textField({ label, value: choice[key], maxLength: 10, placeholder: '2024-07', on: { change: (/** @type {Event} */ event) => {
       const { value } = /** @type {HTMLInputElement} */ (event.target);
       const good = !value.trim() || readDate(value);
-      host.fill(problem, !good && 'Type a year such as 2024, a month such as 2024-07, or a day such as 2024-07-31.');
+      host.fill(problem, !good && t('Type a year such as 2024, a month such as 2024-07, or a day such as 2024-07-31.'));
       if (good) set({ [key]: value });
     } } });
-    const from = field('from', 'From');
-    const to = field('to', 'Until');
+    const from = field('from', t('From'));
+    const to = field('to', t('Until'));
     const other = h('div', { class: 'stack fill' }, from.element, to.element, problem);
     other.hidden = choice.when !== 'other';
-    return h('div', { class: 'stack fill' }, choiceField({ label: 'Date', options: TIMES, value: choice.when, onChange: when => { other.hidden = when !== 'other'; set({ when }); } }), other);
+    return h('div', { class: 'stack fill' }, choiceField({ label: t('Date'), options: TIMES, value: choice.when, onChange: when => { other.hidden = when !== 'other'; set({ when }); } }), other);
   };
 
   return {
@@ -138,19 +139,19 @@ export function createFilters(host, { library, changed, byFolder, tools }) {
     open: () => {
       const { folders, links } = library();
       /** @type {[string, string][]} */
-      const places = [['', 'All'], ...folders.map(({ id, name }) => /** @type {[string, string]} */ ([String(id), name])), .../** @type {[string, string][]} */ (links ? [[String(WEB), 'From the web']] : [])];
-      const dialog = host.openDialog({ title: 'Sort and filter', content: [
-        choiceField({ label: 'Order', options: SORTS, value: choice.sort, onChange: sort => set({ sort }) }),
-        choiceField({ label: 'Show', options: KINDS, value: choice.kind, onChange: kind => set({ kind }) }),
-        places.length > 2 && !byFolder() && choiceField({ label: 'Folder', options: places, value: choice.folder, onChange: folder => set({ folder }) }),
+      const places = [['', t('All')], ...folders.map(({ id, name }) => /** @type {[string, string]} */ ([String(id), name])), .../** @type {[string, string][]} */ (links ? [[String(WEB), t('From the web')]] : [])];
+      const dialog = host.openDialog({ title: t('Sort and filter'), content: [
+        choiceField({ label: t('Order'), options: SORTS, value: choice.sort, onChange: sort => set({ sort }) }),
+        choiceField({ label: t('Show'), options: KINDS, value: choice.kind, onChange: kind => set({ kind }) }),
+        places.length > 2 && !byFolder() && choiceField({ label: t('Folder'), options: places, value: choice.folder, onChange: folder => set({ folder }) }),
         tagButtons(),
-        choiceField({ label: 'Stars', options: STARS, value: choice.stars, onChange: stars => set({ stars }) }),
+        choiceField({ label: t('Stars'), options: STARS, value: choice.stars, onChange: stars => set({ stars }) }),
         dates(),
-        choiceField({ label: 'Shape', options: SHAPES, value: choice.shape, onChange: shape => set({ shape }) }),
-        choiceField({ label: 'Longer side in pixels', options: EDGES, value: choice.edge, onChange: edge => set({ edge }) }),
-        h('div', { class: 'stack stack-tight fill' }, h('h3', {}, 'Your files'),
+        choiceField({ label: t('Shape'), options: SHAPES, value: choice.shape, onChange: shape => set({ shape }) }),
+        choiceField({ label: t('Longer side in pixels'), options: EDGES, value: choice.edge, onChange: edge => set({ edge }) }),
+        h('div', { class: 'stack stack-tight fill' }, h('h3', {}, t('Your files')),
           h('div', { class: 'row' }, tools().map(({ label, icon, run }) => button({ label, icon, onClick: () => { dialog.close(); run(); } }))),
-          h('p', { class: 'soft small' }, 'Previews are made when you first see a picture. Preparing all of them takes a while and makes scrolling faster afterwards.')),
+          h('p', { class: 'soft small' }, t('Previews are made when you first see a picture. Preparing all of them takes a while and makes scrolling faster afterwards.'))),
       ] });
       /** @type {HTMLElement | null} */ (dialog.body.querySelector('[aria-pressed="true"]'))?.focus();
     },

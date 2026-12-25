@@ -2,26 +2,27 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Turns text files into text and back, and remembers earlier versions.
 
+import { LOCALE, t } from '../../kit/i18n.js';
 import { MAX_TEXT } from './convert.js';
 
 export const MAX_FILE = 8_000_000;
-export const TOO_MUCH = `Text can have up to ${MAX_TEXT.toLocaleString()} characters here.`;
+export const TOO_MUCH = t`Text can have up to ${MAX_TEXT.toLocaleString(LOCALE)} characters here.`;
 
 /**
  * Read the bytes of a file. Marks at its beginning stay, because the page shows what is hidden.
  * @param {ArrayBuffer} bytes
  */
 export function decode(bytes) {
-  if (bytes.byteLength > MAX_FILE) throw new Error(`This file is too large. ${TOO_MUCH}`);
+  if (bytes.byteLength > MAX_FILE) throw new Error(t`This file is too large. ${TOO_MUCH}`);
   const [first, second] = new Uint8Array(bytes);
   const wide = first === 0xff && second === 0xfe ? 'utf-16le' : first === 0xfe && second === 0xff ? 'utf-16be' : '';
   let text;
   if (wide) text = new TextDecoder(wide).decode(bytes);
   else {
     try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); } catch { text = new TextDecoder('windows-1252').decode(bytes); }
-    if (text.slice(0, 10_000).includes('\0')) throw new Error('This does not look like a text file.');
+    if (text.slice(0, 10_000).includes('\0')) throw new Error(t('This does not look like a text file.'));
   }
-  if (text.length > MAX_TEXT) throw new Error(`This file is too large. ${TOO_MUCH}`);
+  if (text.length > MAX_TEXT) throw new Error(t`This file is too large. ${TOO_MUCH}`);
   return { text: text.replace(/\r\n?/g, '\n'), windows: text.includes('\r\n') };
 }
 

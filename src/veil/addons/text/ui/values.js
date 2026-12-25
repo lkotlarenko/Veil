@@ -3,6 +3,7 @@
 // What JSON, YAML, TOML and tables have in common: values. Numbers stay as they were written, because reading and
 // writing them again would change long ones. Names are in a Map, so none of them can mean something to the browser.
 
+import { t } from '../../kit/i18n.js';
 import { formatJson, MAX_TEXT, TOO_LONG, TextProblem } from './convert.js';
 
 /** A number as JSON would write it, or “inf”, “-inf” and “nan”. */
@@ -39,7 +40,7 @@ export function writer() {
 
 /** Add something under a name, but never replace something quietly. @param {Map<string, any>} map @param {string} key @param {Value} value @param {string} [where] */
 export function add(map, key, value, where = '') {
-  if (map.has(key)) throw new TextProblem(`The name “${key.slice(0, 60)}” is there twice.${where}`);
+  if (map.has(key)) throw new TextProblem(t`The name “${key.slice(0, 60)}” is there twice.${where}`);
   map.set(key, value);
 }
 
@@ -52,7 +53,7 @@ export function readJson(text) {
   const next = () => { const found = /** @type {RegExpExecArray} */ (PIECE.exec(checked)); return { sign: found[1], string: found[2], other: found[3] }; };
   /** @param {ReturnType<typeof next>} piece @param {number} depth @returns {Value} */
   const value = (piece, depth) => {
-    if (depth > DEEPEST) throw new TextProblem('There are too many brackets inside each other.');
+    if (depth > DEEPEST) throw new TextProblem(t('There are too many brackets inside each other.'));
     if (piece.string) return JSON.parse(piece.string);
     if (piece.other) return piece.other === 'null' ? null : piece.other === 'true' ? true : piece.other === 'false' ? false : new Num(piece.other);
     if (piece.sign === '[') {
@@ -75,7 +76,7 @@ export function writeJson(value, indent = '  ') {
   const write = (item, margin) => {
     const inside = margin + indent;
     const [open, close] = indent ? [`\n${inside}`, `\n${margin}`] : ['', ''];
-    if (item instanceof Num) { if (isEndless(item)) throw new TextProblem(`JSON has no way to write “${item.text}”.`); out.put(item.text); }
+    if (item instanceof Num) { if (isEndless(item)) throw new TextProblem(t`JSON has no way to write “${item.text}”.`); out.put(item.text); }
     else if (item instanceof Stamp) out.put(JSON.stringify(item.text));
     else if (Array.isArray(item)) {
       if (!item.length) { out.put('[]'); return; }

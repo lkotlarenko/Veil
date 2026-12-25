@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Hides places of a picture: boxes on top of it, and the tools next to it.
 
+import { t } from '../../kit/i18n.js';
 import { createBox } from './box.js';
 import { originOf, placeOf } from './edits.js';
 
@@ -14,7 +15,7 @@ import { originOf, placeOf } from './edits.js';
 const MOST = 20;
 const SMALLEST = 0.01;
 /** @type {[Hidden['kind'], string][]} */
-const KINDS = [['cover', 'Cover'], ['pixels', 'Pixelate'], ['blur', 'Blur']];
+const KINDS = [['cover', t('Cover')], ['pixels', t('Pixelate')], ['blur', t('Blur')]];
 const NAMES = Object.fromEntries(KINDS);
 
 /**
@@ -27,7 +28,7 @@ export function createHiding({ host, recipe: now, set }, { visible }) {
   let chosen = 0;
   /** @type {Hidden['kind']} */
   let kind = 'cover';
-  const layer = h('div', { class: 'ed-crop ed-hidden', role: 'group', 'aria-label': 'Hidden places', hidden: true });
+  const layer = h('div', { class: 'ed-crop ed-hidden', role: 'group', 'aria-label': t('Hidden places'), hidden: true });
   /** @type {ReturnType<typeof createBox>[]} */
   const boxes = [];
 
@@ -40,7 +41,7 @@ export function createHiding({ host, recipe: now, set }, { visible }) {
     if (!hide[chosen]) return;
     set({ hide: hide.filter((_item, at) => at !== chosen) });
   };
-  const add = button({ label: 'Hide a place', icon: 'plus', kind: 'primary', onClick: () => {
+  const add = button({ label: t('Hide a place'), icon: 'plus', kind: 'primary', onClick: () => {
     const { hide } = now();
     const [left, top, width, height] = visible();
     // Each new one is a little further, so that none covers another one completely.
@@ -50,7 +51,7 @@ export function createHiding({ host, recipe: now, set }, { visible }) {
     set({ hide: [...hide, { kind, box: originOf(now(), place) }] });
     host.focusElement(boxes[chosen]?.surface || add);
   } });
-  const drop = button({ label: 'Delete this place', icon: 'trash', onClick: () => { remove(); if (drop.disabled || drop.hidden) host.focusElement(add); } });
+  const drop = button({ label: t('Delete this place'), icon: 'trash', onClick: () => { remove(); if (drop.disabled || drop.hidden) host.focusElement(add); } });
 
   const buttons = KINDS.map(([key, name]) => h('button', { type: 'button', 'aria-pressed': 'false', data: { key }, on: { click: () => {
     kind = key;
@@ -81,24 +82,24 @@ export function createHiding({ host, recipe: now, set }, { visible }) {
     boxes.forEach((box, index) => {
       box.show(placeOf(recipe, hide[index].box));
       box.element.classList.toggle('chosen', index === chosen);
-      box.surface.setAttribute('aria-label', `Place ${index + 1}, ${NAMES[hide[index].kind].toLowerCase()}`);
+      box.surface.setAttribute('aria-label', t`Place ${index + 1}, ${NAMES[hide[index].kind].toLowerCase()}`);
     });
     if (hide[chosen]) kind = hide[chosen].kind;
     for (const item of buttons) item.setAttribute('aria-pressed', String(item.dataset.key === kind));
     host.fill(about, kind === 'cover'
-      ? 'A black box. Nothing of the picture is left below it, so this is the safest choice for texts, numbers and faces.'
-      : 'Only a few mixed colours are left, so the place cannot be made readable again. For passwords, numbers and other texts, Cover is still the safest choice.');
+      ? t('A black box. Nothing of the picture is left below it, so this is the safest choice for texts, numbers and faces.')
+      : t('Only a few mixed colours are left, so the place cannot be made readable again. For passwords, numbers and other texts, Cover is still the safest choice.'));
     add.disabled = hide.length >= MOST;
     drop.hidden = !hide.length;
-    host.fill(count, !hide.length ? 'Nothing is hidden yet.' : hide.length === 1 ? 'One place is hidden.' : `${hide.length} places are hidden. Number ${chosen + 1} is chosen.`);
+    host.fill(count, !hide.length ? t('Nothing is hidden yet.') : hide.length === 1 ? t('One place is hidden.') : t`${hide.length} places are hidden. Number ${chosen + 1} is chosen.`);
   };
 
   return {
     layer, update,
     element: h('div', { class: 'stack fill' },
-      h('div', { class: 'field wide' }, h('span', { class: 'label' }, 'How to hide'), h('div', { class: 'choice', role: 'group', 'aria-label': 'How to hide' }, buttons)), about,
+      h('div', { class: 'field wide' }, h('span', { class: 'label' }, t('How to hide')), h('div', { class: 'choice', role: 'group', 'aria-label': t('How to hide') }, buttons)), about,
       h('div', { class: 'row' }, add, drop), count,
-      h('p', { class: 'soft small' }, 'Drag a box over what nobody should see, and pull its corners. With keys or a gamepad: choose a box or a corner, press it, move it with the arrows, and press again. Hidden places always count for this picture only, and the exported file never contains what was there.')),
+      h('p', { class: 'soft small' }, t('Drag a box over what nobody should see, and pull its corners. With keys or a gamepad: choose a box or a corner, press it, move it with the arrows, and press again. Hidden places always count for this picture only, and the exported file never contains what was there.'))),
     /** @param {number} width @param {number} height @param {number} scale how far the picture is zoomed */
     place: (width, height, scale) => { layer.style.width = `${width}px`; layer.style.height = `${height}px`; layer.style.setProperty('--shrink', String(1 / scale)); },
     release: () => { for (const box of boxes) box.release(); },

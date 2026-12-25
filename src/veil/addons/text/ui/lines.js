@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Works with the lines of a text: numbers, beginnings and ends, columns, filters, lists, and finding what repeats.
 
+import { t } from '../../kit/i18n.js';
 import { MAX_TEXT, TOO_LONG, TextProblem } from './convert.js';
 import { expression } from './find.js';
 import { below } from './random.js';
@@ -84,7 +85,7 @@ export const unwrapped = text => lines(text, all => {
 
 /** Keep or remove the lines in which something is. @param {string} text @param {{ find: string, how: string, pattern: boolean, exact: boolean }} options */
 export function filtered(text, { find, how, pattern, exact }) {
-  if (!find) throw new TextProblem('Write what the lines should contain.');
+  if (!find) throw new TextProblem(t('Write what the lines should contain.'));
   const wanted = new RegExp(expression({ find, pattern, exact, words: false, replace: '' }).source, exact ? 'u' : 'iu');
   return lines(text, all => all.filter(line => wanted.test(line) === (how === 'keep')));
 }
@@ -97,7 +98,7 @@ export const shuffled = text => lines(text, all => {
 
 /** @param {string} text @param {{ at: string, trim: boolean }} options */
 export const split = (text, { at, trim }) => {
-  if (!at) throw new TextProblem('Write the sign at which the text should be split.');
+  if (!at) throw new TextProblem(t('Write the sign at which the text should be split.'));
   const parts = text.split(signs(at));
   return joined(trim ? parts.map(part => part.trim()).filter(Boolean) : parts, '\n');
 };

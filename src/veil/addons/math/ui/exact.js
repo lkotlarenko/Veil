@@ -2,6 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Numbers. A fraction is exact, however long it is. Only what no fraction can hold, such as a root, is an ordinary number.
 
+import { t } from '../../kit/i18n.js';
+
 /**
  * @typedef {{ n: bigint, d: bigint }} Fraction reduced, with d above 0
  * @typedef {Fraction | number} Num
@@ -13,7 +15,7 @@ export class MathProblem extends Error {}
 /** About 12,000 digits. Longer numbers only cost time. */
 const MAX_BITS = 40_000;
 const MAX_EXPONENT = 100_000n;
-const TOO_LONG = 'This number is too large.';
+const TOO_LONG = t('This number is too large.');
 
 /** @param {bigint} value */
 const size = value => (value < 0n ? -value : value);
@@ -29,7 +31,7 @@ export function gcd(a, b) {
 
 /** @param {bigint} n @param {bigint} [d] @returns {Fraction} */
 export function fraction(n, d = 1n) {
-  if (d === 0n) throw new MathProblem('Nothing can be divided by zero.');
+  if (d === 0n) throw new MathProblem(t('Nothing can be divided by zero.'));
   if (bits(n) > MAX_BITS || bits(d) > MAX_BITS) throw new MathProblem(TOO_LONG);
   if (d === 1n) return { n, d };
   const common = d < 0n ? -gcd(n, d) : gcd(n, d);
@@ -50,7 +52,7 @@ export const isWhole = value => isExact(value) && value.d === 1n;
 /** Read a number such as 12, 0.5 or 1.5e3, always with a point. @param {string} text */
 export function read(text) {
   const parts = /^(\d*)(?:\.(\d*))?(?:e([+-]?\d{1,6}))?$/i.exec(text);
-  if (!parts || !(parts[1] || parts[2])) throw new MathProblem('This is not a number.');
+  if (!parts || !(parts[1] || parts[2])) throw new MathProblem(t('This is not a number.'));
   const digits = BigInt(parts[1] + (parts[2] || '') || '0');
   const exponent = BigInt(parts[3] || 0) - BigInt((parts[2] || '').length);
   if (size(exponent) > 12_000n) throw new MathProblem(TOO_LONG);
@@ -69,7 +71,7 @@ export function toNumber(value) {
 
 /** An ordinary number that is one. @param {number} value */
 export function sound(value) {
-  if (Number.isNaN(value)) throw new MathProblem('This has no result among the real numbers.');
+  if (Number.isNaN(value)) throw new MathProblem(t('This has no result among the real numbers.'));
   if (!Number.isFinite(value)) throw new MathProblem(TOO_LONG);
   return value;
 }
@@ -82,7 +84,7 @@ export const subtract = both((a, b) => fraction(a.n * b.d - b.n * a.d, a.d * b.d
 export const multiply = both((a, b) => fraction(a.n * b.n, a.d * b.d), (a, b) => a * b);
 /** @param {Num} a @param {Num} b @returns {Num} */
 export const divide = (a, b) => {
-  if (isZero(b)) throw new MathProblem('Nothing can be divided by zero.');
+  if (isZero(b)) throw new MathProblem(t('Nothing can be divided by zero.'));
   return isExact(a) && isExact(b) ? fraction(a.n * b.d, a.d * b.n) : sound(toNumber(a) / toNumber(b));
 };
 /** @param {Num} value @returns {Num} */
@@ -109,9 +111,9 @@ function wholeRoot(value, degree) {
 
 /** @param {Num} value @param {bigint} [degree] @returns {Num} */
 export function root(value, degree = 2n) {
-  if (degree < 1n || degree > 1000n) throw new MathProblem('A root needs a whole number between 1 and 1000.');
+  if (degree < 1n || degree > 1000n) throw new MathProblem(t('A root needs a whole number between 1 and 1000.'));
   const odd = degree % 2n === 1n;
-  if (isNegative(value) && !odd) throw new MathProblem('A negative number has no such root among the real numbers.');
+  if (isNegative(value) && !odd) throw new MathProblem(t('A negative number has no such root among the real numbers.'));
   if (isExact(value) && Math.max(bits(value.n), bits(value.d)) < 4000) {
     const [top, bottom] = [wholeRoot(size(value.n), degree), wholeRoot(value.d, degree)];
     if (top !== null && bottom !== null) return fraction(value.n < 0n ? -top : top, bottom);
@@ -125,7 +127,7 @@ export function root(value, degree = 2n) {
 export function power(base, exponent) {
   if (isExact(base) && isExact(exponent)) {
     if (exponent.n === 0n) return ONE; // As everywhere, 0 to the power of 0 is 1.
-    if (base.n === 0n && exponent.n < 0n) throw new MathProblem('Nothing can be divided by zero.');
+    if (base.n === 0n && exponent.n < 0n) throw new MathProblem(t('Nothing can be divided by zero.'));
     if (exponent.d === 1n) {
       const times = size(exponent.n);
       const long = Math.max(bits(base.n), bits(base.d));
@@ -144,7 +146,7 @@ const rough = (base, exponent) => sound(base ** exponent);
 
 /** @param {bigint} count */
 export function factorial(count) {
-  if (count < 0n || count > 3000n) throw new MathProblem('A factorial needs a whole number between 0 and 3000.');
+  if (count < 0n || count > 3000n) throw new MathProblem(t('A factorial needs a whole number between 0 and 3000.'));
   let result = 1n;
   for (let step = 2n; step <= count; step += 1n) result *= step;
   return fraction(result);
@@ -152,7 +154,7 @@ export function factorial(count) {
 
 /** In how many ways ``taken`` things can be chosen. @param {bigint} all @param {bigint} taken @param {boolean} ordered */
 export function choices(all, taken, ordered) {
-  if (all < 0n || taken < 0n) throw new MathProblem('Use whole numbers from 0 on.');
+  if (all < 0n || taken < 0n) throw new MathProblem(t('Use whole numbers from 0 on.'));
   if (taken > all) return ZERO;
   const steps = ordered || taken < all - taken ? taken : all - taken;
   if (steps > 5000n) throw new MathProblem(TOO_LONG);

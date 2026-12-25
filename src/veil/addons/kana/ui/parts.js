@@ -2,6 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // What all parts of Kana share: the content, what somebody knows, and which question comes next.
 
+import { many, t } from '../../kit/i18n.js';
+
 /**
  * @typedef {import('../../../web/static/shell/host.js').Host} Host
  * @typedef {{ id: string, sign: string, romaji: string, answers: string[], script: 'h' | 'k', group: string, row: string, column: number, sound: string, aid: string, twin: string }} Kana
@@ -15,14 +17,14 @@
  * @typedef {{ element: HTMLElement, show: (rest: string) => void | Promise<unknown>, hide?: () => void, changed?: () => void }} View
  */
 
-export const SCRIPTS = { h: 'Hiragana', k: 'Katakana' };
+export const SCRIPTS = { h: t('Hiragana'), k: t('Katakana') };
 /** The same numbers as in ``progress.py``. */
 const KNOWN = 0.5;
 const STRONG = 0.8;
-export const LEVELS = ['Not practised yet', 'Learning', 'Known', 'Strong'];
+export const LEVELS = [t('Not practised yet'), t('Learning'), t('Known'), t('Strong')];
 
 /** @param {number} count */
-export const characters = count => `${count} ${count === 1 ? 'character' : 'characters'}`;
+export const characters = count => many(count, '{n} character', '{n} characters');
 
 /** @template T @param {T[]} list @returns {T[]} */
 export function mixed(list) {

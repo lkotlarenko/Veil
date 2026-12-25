@@ -2,6 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The addon that somebody is planning, and how it is written in veil-addon.json.
 
+import { t } from '../kit/i18n.js';
+
 /**
  * @typedef {'switch' | 'number' | 'text' | 'choice' | 'secret'} FieldKind
  * @typedef {{ kind: FieldKind, label: string, help: string, usual: string, least: string, most: string, choices: string[] }} Field
@@ -15,7 +17,7 @@
 const KEY = 'veil.studio';
 
 /** @returns {Plan} */
-export const emptyPlan = () => ({ name: 'My addon', id: '', author: '', license: 'AGPL-3.0-or-later', description: 'Says what the addon does, in one sentence.', homepage: '', category: 'more', icon: 'blocks',
+export const emptyPlan = () => ({ name: t('My addon'), id: '', author: '', license: 'AGPL-3.0-or-later', description: t('Says what the addon does, in one sentence.'), homepage: '', category: 'more', icon: 'blocks',
   program: false, rights: [], hosts: [], offers: ['text'], takes: '', kinds: ['text'], fields: [], widgets: [], buttons: {} });
 
 /** The plan of this tab. It is gone when the tab is closed. @returns {Plan} */
@@ -74,7 +76,7 @@ export function manifestOf(plan, about) {
   const permissions = {};
   for (const { name } of about.permissions) if (has(name)) permissions[name] = name === 'network' ? plan.hosts : name === 'offer_files' ? plan.offers : name === 'programs' ? ['ffmpeg'] : true;
   const fields = names([...(has('services') ? ['place'] : []), ...plan.fields.map(field => field.label)], 'setting');
-  const settings = [...(has('services') ? [{ name: 'place', kind: 'service', label: 'Where to keep the files' }] : []), ...plan.fields.map((field, index) => setting(field, fields[index + (has('services') ? 1 : 0)]))];
+  const settings = [...(has('services') ? [{ name: 'place', kind: 'service', label: t('Where to keep the files') }] : []), ...plan.fields.map((field, index) => setting(field, fields[index + (has('services') ? 1 : 0)]))];
   const pressed = about.buttons.filter(name => plan.buttons[name]);
   const actions = names(pressed.map(name => plan.buttons[name]), 'action');
   const widgets = names(plan.widgets, 'widget');

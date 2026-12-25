@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // A round of questions.
 
+import { t } from '../../kit/i18n.js';
 import { openDetail, sayButton } from './detail.js';
 import { createDrawing } from './draw.js';
 import { mixed, pick, SCRIPTS } from './parts.js';
@@ -15,13 +16,13 @@ import { voice } from './voice.js';
 
 /** @type {Record<Mode, { name: string, note: string, icon: string }>} */
 export const MODES = {
-  read: { name: 'Read', note: 'See a character and say how it sounds.', icon: 'eye' },
-  recall: { name: 'Remember', note: 'Read the sound and find the character.', icon: 'lightbulb' },
-  draw: { name: 'Write', note: 'Draw it, stroke by stroke.', icon: 'brush' },
-  listen: { name: 'Listen', note: 'Hear a sound and find the character.', icon: 'volume-2' },
-  match: { name: 'Match', note: 'Find the same sound in the other script.', icon: 'arrow-left-right' },
-  pairs: { name: 'Mix-ups', note: 'Tell apart what looks almost the same.', icon: 'shapes' },
-  words: { name: 'Words', note: 'Read real words made of what you know.', icon: 'book-open' },
+  read: { name: t('Read'), note: t('See a character and say how it sounds.'), icon: 'eye' },
+  recall: { name: t('Remember'), note: t('Read the sound and find the character.'), icon: 'lightbulb' },
+  draw: { name: t('Write'), note: t('Draw it, stroke by stroke.'), icon: 'brush' },
+  listen: { name: t('Listen'), note: t('Hear a sound and find the character.'), icon: 'volume-2' },
+  match: { name: t('Match'), note: t('Find the same sound in the other script.'), icon: 'arrow-left-right' },
+  pairs: { name: t('Mix-ups'), note: t('Tell apart what looks almost the same.'), icon: 'shapes' },
+  words: { name: t('Words'), note: t('Read real words made of what you know.'), icon: 'book-open' },
 };
 const CHOICES = 4;
 /** @param {string} text */
@@ -47,9 +48,9 @@ export function createDrill(desk, page) {
   /** @type {((index: number) => void) | null} */
   let choose = null;
 
-  const bar = h('progress', { class: 'progress', 'aria-label': 'Your round' });
+  const bar = h('progress', { class: 'progress', 'aria-label': t('Your round') });
   const count = h('span', { class: 'small soft', role: 'status' });
-  const typing = button({ label: 'Type the answer', icon: 'keyboard', iconOnly: true, kind: 'quiet', onClick: () => {
+  const typing = button({ label: t('Type the answer'), icon: 'keyboard', iconOnly: true, kind: 'quiet', onClick: () => {
     void host.attempt(async () => { await desk.prefer({ typing: !desk.state.prefs.typing }); ask(true); });
   } });
   const place = h('div', { class: 'kn-question' });
@@ -93,12 +94,12 @@ export function createDrill(desk, page) {
     if (right) correct += 1; else for (const id of ids) { missed.add(id); again.push({ id, at: number + 3 }); }
     if (answers?.length) void host.attempt(() => desk.answer(answers));
     if (say) voice.say(say);
-    const go = button({ label: number >= length() ? 'Finish' : 'Next', icon: 'arrow-right', kind: 'primary', onClick: () => next?.() });
+    const go = button({ label: number >= length() ? t('Finish') : t('Next'), icon: 'arrow-right', kind: 'primary', onClick: () => next?.() });
     next = () => { next = null; if (number >= length()) finish(); else ask(); };
     const result = h('div', { class: `kn-result ${right ? 'right' : 'wrong'}` },
-      h('p', { class: 'row', role: 'status' }, icon(right ? 'circle-check' : 'x'), h('strong', {}, right ? 'Right' : 'Not quite'), h('span', {}, text)),
-      h('div', { class: 'row' }, go, open ? button({ label: 'Look at it', icon: 'info', onClick: () => { void openDetail(desk, open); } }) : null, say ? sayButton(host, say, 'Say it') : null));
-    host.showPrompts(result, [[['south'], 'Next'], [['east'], 'Back']]);
+      h('p', { class: 'row', role: 'status' }, icon(right ? 'circle-check' : 'x'), h('strong', {}, right ? t('Right') : t('Not quite')), h('span', {}, text)),
+      h('div', { class: 'row' }, go, open ? button({ label: t('Look at it'), icon: 'info', onClick: () => { void openDetail(desk, open); } }) : null, say ? sayButton(host, say, t('Say it')) : null));
+    host.showPrompts(result, [[['south'], t('Next')], [['east'], t('Back')]]);
     place.append(result);
     go.focus({ preventScroll: true });
     result.scrollIntoView({ block: 'nearest' });
@@ -113,8 +114,8 @@ export function createDrill(desk, page) {
       buttons.forEach((item, at) => { if (options[at].right || at === index) item.append(icon(options[at].right ? 'check' : 'x')); });
       chosen(options[index]);
     };
-    const group = h('div', { class: 'kn-choices', role: 'group', 'aria-label': 'Answers' }, buttons);
-    host.showPrompts(group, [[['south'], 'Choose'], [['east'], 'Back']]);
+    const group = h('div', { class: 'kn-choices', role: 'group', 'aria-label': t('Answers') }, buttons);
+    host.showPrompts(group, [[['south'], t('Choose')], [['east'], t('Back')]]);
     return group;
   };
 
@@ -122,7 +123,7 @@ export function createDrill(desk, page) {
   const typed = (label, done) => {
     const { input, element: field } = host.textField({ label, maxLength: 60, enterKeyHint: 'done' });
     const form = h('form', { class: 'kn-type', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); if (!input.value.trim() || input.disabled) return; input.disabled = true; check.disabled = true; done(input.value); } } }, field);
-    const check = button({ label: 'Check', type: 'submit', kind: 'primary' });
+    const check = button({ label: t('Check'), type: 'submit', kind: 'primary' });
     form.append(check);
     return form;
   };
@@ -146,13 +147,13 @@ export function createDrill(desk, page) {
     const skill = mode === 'pairs' ? 'recall' : mode;
     /** @param {boolean} right @param {string} [other] */
     const done = (right, other) => settle({ right, ids: [kana.id], say: kana.sign, open: target.id, answers: [{ id: kana.id, skill, right, ...(other ? { other } : {}) }],
-      text: [h('span', { lang: 'ja', class: 'kn-word' }, mode === 'match' ? `${kana.sign} ${target.sign}` : target.sign), ` is ${kana.romaji}. `, !right && other ? h('span', { class: 'soft' }, h('span', { lang: 'ja' }, desk.get(other).sign), ` is ${desk.get(other).romaji}. `) : '', pair ? h('span', { class: 'soft' }, pair.text) : !right ? h('span', { class: 'soft' }, target.aid) : ''] });
+      text: [h('span', { lang: 'ja', class: 'kn-word' }, mode === 'match' ? `${kana.sign} ${target.sign}` : target.sign), t` is ${kana.romaji}. `, !right && other ? h('span', { class: 'soft' }, h('span', { lang: 'ja' }, desk.get(other).sign), t` is ${desk.get(other).romaji}. `) : '', pair ? h('span', { class: 'soft' }, pair.text) : !right ? h('span', { class: 'soft' }, target.aid) : ''] });
     const question = reading || mode === 'match' ? face(kana.sign, 'ja')
-      : mode === 'listen' ? h('div', { class: 'kn-face' }, button({ label: 'Play it again', icon: 'volume-2', onClick: () => voice.say(kana.sign) })) : face(kana.romaji);
-    const hint = h('p', { class: 'soft' }, reading ? 'How does it sound?' : mode === 'match' ? `Which one is it in ${SCRIPTS[script].toLowerCase()}?` : mode === 'listen' ? 'What do you hear?' : `Which one is it in ${SCRIPTS[script].toLowerCase()}?`);
+      : mode === 'listen' ? h('div', { class: 'kn-face' }, button({ label: t('Play it again'), icon: 'volume-2', onClick: () => voice.say(kana.sign) })) : face(kana.romaji);
+    const hint = h('p', { class: 'soft' }, reading ? t('How does it sound?') : mode === 'match' ? t`Which one is it in ${SCRIPTS[script].toLowerCase()}?` : mode === 'listen' ? t('What do you hear?') : t`Which one is it in ${SCRIPTS[script].toLowerCase()}?`);
     if (mode === 'listen') voice.say(kana.sign);
     if (desk.state.prefs.typing && !pair) {
-      put(h('div', { class: 'kn-ask' }, question, hint), typed(reading ? 'Type it in Latin letters' : 'Type the character', text => {
+      put(h('div', { class: 'kn-ask' }, question, hint), typed(reading ? t('Type it in Latin letters') : t('Type the character'), text => {
         const wanted = plain(text);
         done(reading ? kana.answers.includes(wanted) : text.trim() === target.sign, reading ? undefined : desk.content.kana.find(item => item.sign === text.trim() && item.id !== target.id)?.id);
       }));
@@ -174,17 +175,17 @@ export function createDrill(desk, page) {
         if (settled) return;
         settled = true;
         tools.hidden = true;
-        settle({ right, ids: [kana.id], say: kana.sign, open: kana.id, answers: [{ id: kana.id, skill: 'draw', right }], text: [h('span', { lang: 'ja', class: 'kn-word' }, kana.sign), ` is ${kana.romaji}. `, right && mistakes ? 'One stroke needed a second try.' : ''] });
+        settle({ right, ids: [kana.id], say: kana.sign, open: kana.id, answers: [{ id: kana.id, skill: 'draw', right }], text: [h('span', { lang: 'ja', class: 'kn-word' }, kana.sign), t` is ${kana.romaji}. `, right && mistakes ? t('One stroke needed a second try.') : ''] });
       } });
-      const outline = button({ label: 'Outline', icon: 'eye', pressed: desk.state.prefs.outline, onClick: () => {
+      const outline = button({ label: t('Outline'), icon: 'eye', pressed: desk.state.prefs.outline, onClick: () => {
         const on = !desk.state.prefs.outline;
         board.setOutline(on);
         outline.setAttribute('aria-pressed', String(on));
         void host.attempt(() => desk.prefer({ outline: on }));
       } });
-      const tools = h('div', { class: 'row kn-steps' }, choosing ? null : outline, button({ label: 'Show me', icon: 'play', onClick: () => board.show() }),
-        button({ label: choosing ? 'Draw it instead' : 'Choose the strokes instead', icon: choosing ? 'pen-line' : 'list-checks', onClick: () => { choosing = !choosing; start(); } }));
-      put(h('div', { class: 'kn-ask' }, face(kana.romaji), h('p', { class: 'soft' }, `Write it in ${SCRIPTS[kana.script].toLowerCase()}.`)), h('div', { class: 'stack kn-center' }, board.element, tools));
+      const tools = h('div', { class: 'row kn-steps' }, choosing ? null : outline, button({ label: t('Show me'), icon: 'play', onClick: () => board.show() }),
+        button({ label: choosing ? t('Draw it instead') : t('Choose the strokes instead'), icon: choosing ? 'pen-line' : 'list-checks', onClick: () => { choosing = !choosing; start(); } }));
+      put(h('div', { class: 'kn-ask' }, face(kana.romaji), h('p', { class: 'soft' }, t`Write it in ${SCRIPTS[kana.script].toLowerCase()}.`)), h('div', { class: 'stack kn-center' }, board.element, tools));
     };
     start();
   };
@@ -193,9 +194,9 @@ export function createDrill(desk, page) {
   const askWord = word => {
     /** @param {boolean} right */
     const done = right => settle({ right, ids: [word.kana], say: word.kana, answers: right ? word.parts.slice(0, 50).map(id => ({ id, skill: 'read', right: true })) : [],
-      text: [h('span', { lang: 'ja', class: 'kn-word' }, word.kana), ` is ${word.romaji}: `, h('strong', {}, word.meaning)] });
-    const ask = h('div', { class: 'kn-ask' }, h('p', { class: 'kn-face long', lang: 'ja' }, word.kana), h('p', { class: 'soft' }, 'Read this word.'));
-    if (desk.state.prefs.typing) { put(ask, typed('Type it in Latin letters', text => done(plain(text) === word.romaji))); return; }
+      text: [h('span', { lang: 'ja', class: 'kn-word' }, word.kana), t` is ${word.romaji}: `, h('strong', {}, word.meaning)] });
+    const ask = h('div', { class: 'kn-ask' }, h('p', { class: 'kn-face long', lang: 'ja' }, word.kana), h('p', { class: 'soft' }, t('Read this word.')));
+    if (desk.state.prefs.typing) { put(ask, typed(t('Type it in Latin letters'), text => done(plain(text) === word.romaji))); return; }
     const wrong = mixed(desk.content.words.filter(item => item.romaji !== word.romaji))
       .sort((one, other) => apart(one.romaji, word.romaji) - apart(other.romaji, word.romaji)).slice(0, CHOICES - 1);
     put(ask, choicesOf(mixed([word, ...wrong]).map(item => ({ label: item.romaji, right: item === word, ja: false })), option => done(option.right)));
@@ -207,7 +208,7 @@ export function createDrill(desk, page) {
     if (!same) number += 1;
     bar.max = length();
     bar.value = number - 1;
-    count.textContent = `${Math.min(number, length())} of ${length()}`;
+    count.textContent = t`${Math.min(number, length())} of ${length()}`;
     typing.hidden = round.mode === 'draw' || round.mode === 'pairs';
     typing.setAttribute('aria-pressed', String(desk.state.prefs.typing));
     if (round.mode === 'words') {
@@ -228,12 +229,12 @@ export function createDrill(desk, page) {
     typing.hidden = true;
     const ids = [...missed].filter(id => desk.kana.has(id));
     const all = correct === length();
-    fill(place, h('div', { class: 'empty' }, icon(all ? 'sparkles' : 'circle-check'), h('h2', { tabIndex: -1 }, `${correct} of ${length()} right`),
-      h('p', { class: 'soft' }, all ? 'That was perfect.' : ids.length ? 'These need a little more practice:' : 'Well done. A little every day works best.'),
+    fill(place, h('div', { class: 'empty' }, icon(all ? 'sparkles' : 'circle-check'), h('h2', { tabIndex: -1 }, t`${correct} of ${length()} right`),
+      h('p', { class: 'soft' }, all ? t('That was perfect.') : ids.length ? t('These need a little more practice:') : t('Well done. A little every day works best.')),
       ids.length ? h('div', { class: 'row kn-steps' }, ids.map(id => h('button', { type: 'button', class: 'chip kn-chip', lang: 'ja', 'aria-label': `${desk.get(id).sign}, ${desk.get(id).romaji}`, on: { click: () => { void openDetail(desk, id); } } }, desk.get(id).sign))) : null,
-      h('div', { class: 'row kn-steps' }, button({ label: 'One more round', icon: 'repeat', kind: 'primary', onClick: () => begin(mine) }),
-        ids.length > 1 ? button({ label: 'Only these', icon: 'list-checks', onClick: () => begin({ mode: mine.mode === 'pairs' ? 'recall' : mine.mode, items: ids.map(desk.get) }) }) : null,
-        button({ label: 'Done', onClick: page.leave }))));
+      h('div', { class: 'row kn-steps' }, button({ label: t('One more round'), icon: 'repeat', kind: 'primary', onClick: () => begin(mine) }),
+        ids.length > 1 ? button({ label: t('Only these'), icon: 'list-checks', onClick: () => begin({ mode: mine.mode === 'pairs' ? 'recall' : mine.mode, items: ids.map(desk.get) }) }) : null,
+        button({ label: t('Done'), onClick: page.leave }))));
     if (shown) /** @type {HTMLElement} */ (place.querySelector('.button.primary')).focus();
   };
 

@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Searches and replaces. This runs in a worker that is stopped if a pattern takes too long.
 
+import { LOCALE, t } from '../../kit/i18n.js';
 import { MAX_TEXT, TOO_LONG, TextProblem } from './convert.js';
 
 export const MAX_PATTERN = 1000;
@@ -15,11 +16,11 @@ const escape = text => text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&');
 
 /** @param {Search} search */
 export function expression({ find, pattern, exact, words, dot = false }) {
-  if (find.length > MAX_PATTERN) throw new TextProblem(`What you look for can have up to ${MAX_PATTERN.toLocaleString()} characters.`);
+  if (find.length > MAX_PATTERN) throw new TextProblem(t`What you look for can have up to ${MAX_PATTERN.toLocaleString(LOCALE)} characters.`);
   const source = pattern ? find : escape(find);
   const flags = `gmu${exact ? '' : 'i'}${dot ? 's' : ''}`;
   try { return new RegExp(words ? `(?<![\\p{L}\\p{N}_])(?:${source})(?![\\p{L}\\p{N}_])` : source, flags); } catch {
-    throw new TextProblem('Veil does not understand this pattern. Check that every bracket is closed. A sign such as “?” or “(” needs a “\\” before it if you mean the sign itself.');
+    throw new TextProblem(t('Veil does not understand this pattern. Check that every bracket is closed. A sign such as “?” or “(” needs a “\\” before it if you mean the sign itself.'));
   }
 }
 

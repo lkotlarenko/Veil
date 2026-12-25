@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Reads and writes tables with commas, semicolons or tabs, and shows data of every kind as a table.
 
+import { LOCALE, t } from '../../kit/i18n.js';
 import { TextProblem } from './convert.js';
 import { Num, Stamp, writeJson, writer } from './values.js';
 
@@ -25,7 +26,7 @@ export function readRows(text, sign = separator(text)) {
   let row = /** @type {string[]} */ ([]);
   let at = 0;
   let line = 1;
-  const wide = () => { if (row.length > MOST_COLUMNS) throw new TextProblem(`A table can have up to ${MOST_COLUMNS.toLocaleString()} columns here.`); };
+  const wide = () => { if (row.length > MOST_COLUMNS) throw new TextProblem(t`A table can have up to ${MOST_COLUMNS.toLocaleString(LOCALE)} columns here.`); };
   while (at <= text.length) {
     if (text[at] === '"') {
       const from = line;
@@ -33,7 +34,7 @@ export function readRows(text, sign = separator(text)) {
       at += 1;
       for (;;) {
         const end = text.indexOf('"', at);
-        if (end < 0) throw new TextProblem(`A quote is not closed. It begins in line ${from}.`);
+        if (end < 0) throw new TextProblem(t`A quote is not closed. It begins in line ${from}.`);
         const part = text.slice(at, end);
         cell += part;
         for (let next = part.indexOf('\n'); next >= 0; next = part.indexOf('\n', next + 1)) line += 1;
@@ -43,7 +44,7 @@ export function readRows(text, sign = separator(text)) {
         at += 1;
       }
       row.push(cell);
-      if (at < text.length && text[at] !== sign && text[at] !== '\n') throw new TextProblem(`There is something after a closed quote in line ${line}.`);
+      if (at < text.length && text[at] !== sign && text[at] !== '\n') throw new TextProblem(t`There is something after a closed quote in line ${line}.`);
     } else {
       let end = at;
       while (end < text.length && text[end] !== sign && text[end] !== '\n') end += 1;
@@ -63,20 +64,20 @@ export function readRows(text, sign = separator(text)) {
 /** @param {string} text @param {{ names: boolean, numbers: boolean, sign?: string }} options @returns {Value} */
 export function readTable(text, { names, numbers, sign }) {
   const rows = readRows(text, sign);
-  if (!rows.length) throw new TextProblem('There is no table yet.');
+  if (!rows.length) throw new TextProblem(t('There is no table yet.'));
   const cell = (/** @type {string} */ value) => (numbers && NUMBER.test(value) ? new Num(value) : value);
   if (!names) return rows.map(row => row.map(cell));
   /** @type {string[]} */
   const head = [];
   const known = new Set();
   for (const [index, name] of rows[0].entries()) {
-    let unique = name.trim() || `column ${index + 1}`;
-    for (let number = 2; known.has(unique); number += 1) unique = `${name.trim() || `column ${index + 1}`} ${number}`;
+    let unique = name.trim() || t`column ${index + 1}`;
+    for (let number = 2; known.has(unique); number += 1) unique = `${name.trim() || t`column ${index + 1}`} ${number}`;
     known.add(unique);
     head.push(unique);
   }
   return rows.slice(1).map((row, index) => {
-    if (row.length > head.length) throw new TextProblem(`Row ${index + 2} has more columns than the first line has names.`);
+    if (row.length > head.length) throw new TextProblem(t`Row ${index + 2} has more columns than the first line has names.`);
     return new Map(head.map((name, at) => /** @type {[string, any]} */ ([name, cell(row[at] ?? '')])));
   });
 }
@@ -97,7 +98,7 @@ export function asTable(value) {
     /** @type {Set<string>} */
     const head = new Set();
     for (const item of value) for (const name of /** @type {Map<string, any>} */ (item).keys()) head.add(name);
-    if (head.size > MOST_COLUMNS) throw new TextProblem(`A table can have up to ${MOST_COLUMNS.toLocaleString()} columns here.`);
+    if (head.size > MOST_COLUMNS) throw new TextProblem(t`A table can have up to ${MOST_COLUMNS.toLocaleString(LOCALE)} columns here.`);
     return { head: [...head], rows: value.map(item => [...head].map(name => cellText(/** @type {Map<string, any>} */ (item).get(name)))) };
   }
   return { head: null, rows: value.map(item => (Array.isArray(item) ? item.map(cellText) : [cellText(item)])) };

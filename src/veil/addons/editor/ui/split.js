@@ -2,6 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Before and after side by side, with a line in between that can be moved.
 
+import { t } from '../../kit/i18n.js';
+
 const STEP = 5;
 const START = 50;
 
@@ -14,8 +16,8 @@ export function createSplit(host, { area, canvas }) {
   const { h, icon } = host;
   let value = START;
   let on = false;
-  const line = h('div', { class: 'ed-split', role: 'slider', tabIndex: 0, 'aria-label': 'Line between before and after', 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('span', { class: 'ed-split-grip' }, icon('arrow-left-right')));
-  const names = [h('p', { class: 'ed-badge ed-split-before' }, 'Before'), h('p', { class: 'ed-badge ed-split-after' }, 'After')];
+  const line = h('div', { class: 'ed-split', role: 'slider', tabIndex: 0, 'aria-label': t('Line between before and after'), 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('span', { class: 'ed-split-grip' }, icon('arrow-left-right')));
+  const names = [h('p', { class: 'ed-badge ed-split-before' }, t('Before')), h('p', { class: 'ed-badge ed-split-after' }, t('After'))];
   const element = h('div', { class: 'ed-split-area', hidden: true }, names, line);
 
   /** The part of the area in which the picture can be seen, from left to right, and where the whole picture is. */
@@ -39,7 +41,7 @@ export function createSplit(host, { area, canvas }) {
   const set = next => {
     value = Math.max(0, Math.min(100, next));
     line.setAttribute('aria-valuenow', String(Math.round(value)));
-    line.setAttribute('aria-valuetext', `${Math.round(value)} % before, ${100 - Math.round(value)} % after`);
+    line.setAttribute('aria-valuetext', t`${Math.round(value)} % before, ${100 - Math.round(value)} % after`);
     draw();
   };
   set(START);

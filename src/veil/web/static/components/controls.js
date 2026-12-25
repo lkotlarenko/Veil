@@ -5,19 +5,20 @@
 import { buttonName, JOBS, padFamily, padSettings, PLACES } from '../input/pad.js';
 import { glyph } from '../input/prompts.js';
 import { fill, h } from '../kit/dom.js';
+import { t } from '../kit/i18n.js';
 import { prefs } from '../kit/prefs.js';
 
 /** @typedef {import('../input/pad.js').Job} Job */
 
 /** Keys that work on every page. */
-const KEYS = [['Arrow keys', 'Move'], ['Enter', 'Open or press'], ['Escape', 'Back'], ['/ or Ctrl+K', 'Search'], ['[ and ]', 'Previous or next page'], ['+ and −', 'Scroll or zoom']];
-const VIEWER = [['S', 'Save'], ['I', 'Details'], ['B', 'Blur'], ['C', 'Subtitles'], ['F', 'Full screen'], ['M', 'Sound'], ['Space', 'Play or pause']];
+const KEYS = [[t('Arrow keys'), t('Move')], ['Enter', t('Open or press')], ['Escape', t('Back')], ['/ or Ctrl+K', t('Search')], ['[ and ]', t('Previous or next page')], ['+ and −', t('Scroll or zoom')]];
+const VIEWER = [['S', t('Save')], ['I', t('Details')], ['B', t('Blur')], ['C', t('Subtitles')], ['F', t('Full screen')], ['M', t('Sound')], [t('Space'), t('Play or pause')]];
 
 /** @param {string[][]} keys */
 const listOf = keys => h('ul', { class: 'list' }, keys.map(([key, text]) => h('li', {}, h('strong', { class: 'grow' }, key), h('span', { class: 'grow' }, text))));
 
 /** The lists of keys, each with its title. @returns {[string, HTMLElement][]} */
-export const keySheets = () => [['On every page', listOf(KEYS)], ['While you look at a picture or video', listOf(VIEWER)]];
+export const keySheets = () => [[t('On every page'), listOf(KEYS)], [t('While you look at a picture or video'), listOf(VIEWER)]];
 
 /** The letters of the gamepad that is connected, or of the chosen kind. */
 export function padFamilyNow() {
@@ -44,12 +45,12 @@ export function padSheet() {
     /** @param {string} title @param {HTMLElement[]} rows */
     const part = (title, rows) => h('section', { class: 'card stack fill' }, h('h2', {}, title), h('ul', { class: 'list' }, rows));
     fill(element,
-      part('On every page', [row([word('Directions')], 'Move, also with the left stick'), ...jobs.map(job => row([key(job)], JOBS[job]))]),
-      cursor === 'off' ? h('p', { class: 'soft' }, 'The pointer is switched off. You can switch it on in the settings, under “Gamepad & Input”.')
-        : part('With the pointer', [
-          row([key('cursor')], JOBS.cursor), ...(cursor === 'stick' ? [row([word('Right stick')], 'Shows it, too')] : []),
-          row([word('Right stick')], 'Move the pointer'), row([word('Left stick')], 'Scroll'),
-          row(buttons.click === buttons.confirm ? [key('confirm')] : [key('confirm'), key('click')], 'Click, or hold it to drag'), row([key('extra')], 'What a right click does'), row([word('Directions')], 'Hide the pointer')]));
+      part(t('On every page'), [row([word(t('Directions'))], t('Move, also with the left stick')), ...jobs.map(job => row([key(job)], JOBS[job]))]),
+      cursor === 'off' ? h('p', { class: 'soft' }, t('The pointer is switched off. You can switch it on in the settings, under “Gamepad & Input”.'))
+        : part(t('With the pointer'), [
+          row([key('cursor')], JOBS.cursor), ...(cursor === 'stick' ? [row([word(t('Right stick'))], t('Shows it, too'))] : []),
+          row([word(t('Right stick'))], t('Move the pointer')), row([word(t('Left stick'))], t('Scroll')),
+          row(buttons.click === buttons.confirm ? [key('confirm')] : [key('confirm'), key('click')], t('Click, or hold it to drag')), row([key('extra')], t('What a right click does')), row([word(t('Directions'))], t('Hide the pointer'))]));
   };
   draw();
   document.addEventListener('veil:prefs', draw);

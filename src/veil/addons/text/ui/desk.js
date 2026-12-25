@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // What every tool gets from the page, and small parts that several of them use.
 
+import { t } from '../../kit/i18n.js';
 import { OPS } from './ops.js';
 
 /**
@@ -24,7 +25,7 @@ export const fold = ({ h }, title, ...content) => h('details', { class: 'tx-fold
 
 /** A result in one line with a button that copies it. @param {Host} host @param {string} label @param {string} value */
 export const copyLine = (host, label, value) => host.h('div', { class: 'tx-value' }, host.h('div', { class: 'grow stack stack-none' }, host.h('span', { class: 'soft small' }, label), host.h('code', {}, value)),
-  host.button({ label: 'Copy', about: label, icon: 'copy', iconOnly: true, kind: 'quiet', onClick: () => { void host.copyText(value); } }));
+  host.button({ label: t('Copy'), about: label, icon: 'copy', iconOnly: true, kind: 'quiet', onClick: () => { void host.copyText(value); } }));
 
 /**
  * The fields for the choices of a step.

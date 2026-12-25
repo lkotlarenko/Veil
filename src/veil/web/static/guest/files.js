@@ -6,6 +6,7 @@ import { KIND_ICONS, plainList } from '../components/file-picker.js';
 import { sizeText } from '../components/job-card.js';
 import { toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
+import { many, t } from '../kit/i18n.js';
 import { createOrder } from '../kit/order.js';
 
 /** @typedef {import('./host.js').GivenFile} GivenFile */
@@ -19,10 +20,10 @@ export function chosenFiles(choose, { kinds, endings = [], sorted = false, chang
   let files = [];
   /** @param {GivenFile} file */
   const row = file => [icon(KIND_ICONS[file.kind] || 'file'), h('div', { class: 'grow' }, h('p', { class: 'cut' }, file.name), h('p', { class: 'soft small' }, sizeText(file.size))),
-    button({ label: `Remove ${file.name}`, icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { set(files.filter(item => item !== file)); add.focus(); } })];
-  const list = sorted ? createOrder({ label: 'Files', name: file => file.name, row, changed: next => { files = next; changed(files); } }) : plainList(row);
+    button({ label: t`Remove ${file.name}`, icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { set(files.filter(item => item !== file)); add.focus(); } })];
+  const list = sorted ? createOrder({ label: t('Files'), name: file => file.name, row, changed: next => { files = next; changed(files); } }) : plainList(row);
   const status = h('p', { class: 'soft', role: 'status' });
-  const add = button({ label: most === 1 ? 'Choose a file' : 'Choose files', icon: 'folder-open', kind: 'primary', first: true, onClick: async () => {
+  const add = button({ label: most === 1 ? t('Choose a file') : t('Choose files'), icon: 'folder-open', kind: 'primary', first: true, onClick: async () => {
     try {
       const found = await choose({ kinds, endings, most: most === 1 ? 1 : most - files.length });
       if (found.length) set(most === 1 ? found : [...files, ...found.filter(file => !files.some(item => item.ref === file.ref))].slice(0, most));
@@ -33,7 +34,7 @@ export function chosenFiles(choose, { kinds, endings = [], sorted = false, chang
     files = next;
     add.disabled = most > 1 && files.length >= most;
     list.set(files);
-    fill(status, files.length ? `${files.length} ${files.length === 1 ? 'file' : 'files'}, ${sizeText(files.reduce((sum, file) => sum + file.size, 0))}` : 'No files chosen yet.');
+    fill(status, files.length ? `${many(files.length, '{n} file', '{n} files')}, ${sizeText(files.reduce((sum, file) => sum + file.size, 0))}` : t('No files chosen yet.'));
     changed(files);
   };
   set([]);

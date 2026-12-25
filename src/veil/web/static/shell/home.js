@@ -7,6 +7,7 @@ import { attempt } from '../kit/attempt.js';
 import { emptyState } from '../kit/dialog.js';
 import { button, fill, h, icon } from '../kit/dom.js';
 import { isFinished, jobs, onNews } from '../kit/events.js';
+import { t } from '../kit/i18n.js';
 import { createLive } from '../kit/live.js';
 import { prefs } from '../kit/prefs.js';
 import { inOrder } from './home-choices.js';
@@ -21,7 +22,7 @@ import { signOf } from './sign.js';
 /** @typedef {{ id: string, name: string, icon: string, from: string }} WidgetInfo */
 /** @typedef {WidgetInfo & { value: string, text: string, path: string, part: number | null, addon: string }} Glance */
 
-const QUESTION = 'What would you like to do?';
+const QUESTION = t('What would you like to do?');
 
 /** @param {HomeChoices} home @param {Date} [now] @returns {[string, string]} */
 export function greetingOf({ greeting, title, subtitle }, now = new Date()) {
@@ -29,7 +30,7 @@ export function greetingOf({ greeting, title, subtitle }, now = new Date()) {
   if (greeting === 'own') return [title || QUESTION, subtitle];
   if (greeting === 'question') return [QUESTION, ''];
   const hour = now.getHours();
-  return [hour < 5 ? 'Good night' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening', ''];
+  return [hour < 5 ? t('Good night') : hour < 12 ? t('Good morning') : hour < 18 ? t('Good afternoon') : t('Good evening'), ''];
 }
 
 /**
@@ -39,8 +40,8 @@ export function greetingOf({ greeting, title, subtitle }, now = new Date()) {
 function card(addon, brief, elsewhere) {
   return h('a', { class: `addon-card ${elsewhere ? 'away' : ''}`, href: elsewhere || `#/${addon.id}`, title: brief ? addon.description : null, data: { addon: addon.id } },
     h('span', { class: 'mark' }, icon(addon.icon)),
-    h('span', { class: 'addon-text' }, h('span', { class: 'name' }, addon.name, !elsewhere && signOf(addon)), !brief && h('span', { class: 'soft' }, addon.description), !brief && addon.frame && h('span', { class: 'soft small by' }, `By ${addon.frame.author}`),
-      elsewhere && h('span', { class: 'by' }, h('span', { class: 'badge' }, icon('monitor'), 'Desktop app'))));
+    h('span', { class: 'addon-text' }, h('span', { class: 'name' }, addon.name, !elsewhere && signOf(addon)), !brief && h('span', { class: 'soft' }, addon.description), !brief && addon.frame && h('span', { class: 'soft small by' }, t`By ${addon.frame.author}`),
+      elsewhere && h('span', { class: 'by' }, h('span', { class: 'badge' }, icon('monitor'), t('Desktop app')))));
 }
 
 /** @typedef {AddonInfo | import('./settings-addons.js').AddonOverview} Tool */
@@ -50,7 +51,7 @@ function drawGroups(groups, draw) {
   return filled.map(group => {
     // Headings only help if there is more than one.
     const title = filled.length > 1 ? group.name : '';
-    return h('section', { class: 'group', 'aria-label': title || 'Addons' }, title && h('h2', {}, title), h('div', { class: 'cards' }, group.items.map(draw)));
+    return h('section', { class: 'group', 'aria-label': title || t('Addons') }, title && h('h2', {}, title), h('div', { class: 'cards' }, group.items.map(draw)));
   });
 }
 
@@ -61,9 +62,9 @@ function groupsOf(list) {
   const tools = inOrder(list);
   const pinned = tools.filter(addon => home.pinned.includes(addon.id));
   const rest = tools.filter(addon => !pinned.includes(addon));
-  const groups = home.grouped && !demo ? [{ name: 'Pinned', items: pinned }, ...Object.entries(categories).map(([key, name]) => ({ name, items: rest.filter(addon => addon.category === key) }))]
-    : [{ name: 'Try them now', items: [...pinned, ...rest] }];
-  const elements = drawGroups(demo ? [...groups, { name: 'In the desktop app', items: list.all.filter(addon => !addon.enabled) }] : groups, addon => card(addon, brief, demo && 'enabled' in addon && !addon.enabled ? demo.href : ''));
+  const groups = home.grouped && !demo ? [{ name: t('Pinned'), items: pinned }, ...Object.entries(categories).map(([key, name]) => ({ name, items: rest.filter(addon => addon.category === key) }))]
+    : [{ name: t('Try them now'), items: [...pinned, ...rest] }];
+  const elements = drawGroups(demo ? [...groups, { name: t('In the desktop app'), items: list.all.filter(addon => !addon.enabled) }] : groups, addon => card(addon, brief, demo && 'enabled' in addon && !addon.enabled ? demo.href : ''));
   /** @type {HTMLElement | undefined} */ (elements[0])?.querySelector('.addon-card')?.setAttribute('data-first', '');
   return elements;
 }
@@ -85,7 +86,7 @@ function bar(part) {
 
 /** The summaries. They are asked again when something changes, and never by themselves. @param {() => AddonList} list */
 function glanceStrip(list) {
-  const element = h('ul', { class: 'glances', 'aria-label': 'At a glance', hidden: true });
+  const element = h('ul', { class: 'glances', 'aria-label': t('At a glance'), hidden: true });
   const { reload } = createLive({
     load: () => (list().home.widgets.length ? api('/api/home/glances') : Promise.resolve({ glances: [] })),
     draw: (/** @type {{ glances: Glance[] }} */ { glances }) => {
@@ -122,7 +123,7 @@ export function homePage(shell, network, refresh) {
   const place = h('div', { class: 'home-arrange' });
   /** @type {ReturnType<typeof import('./home-arrange.js').arranging> | null} */
   let open_ = null;
-  const arrange = button({ label: 'Arrange', icon: 'sliders-horizontal', onClick: () => attempt(async () => {
+  const arrange = button({ label: t('Arrange'), icon: 'sliders-horizontal', onClick: () => attempt(async () => {
     const { arranging } = await import('./home-arrange.js');
     open_ = open_ ? null : arranging(shell, () => arrange.click());
     arrange.setAttribute('aria-expanded', String(!!open_));
@@ -131,7 +132,7 @@ export function homePage(shell, network, refresh) {
   }) });
   arrange.className = 'pill';
   arrange.setAttribute('aria-expanded', 'false');
-  const connect = button({ label: 'Connect a phone', icon: 'smartphone', onClick: open });
+  const connect = button({ label: t('Connect a phone'), icon: 'smartphone', onClick: open });
   connect.className = 'pill';
   // Offered once on a device that came over the network.
   const guide = h('div', { hidden: true });
@@ -140,11 +141,11 @@ export function homePage(shell, network, refresh) {
     h('header', { class: 'home-head' }, h('div', { class: 'home-title' }, title, subtitle), searchBar(shell.search),
       h('div', { class: 'status' },
         personButton(list),
-        !demo && [h('button', { type: 'button', class: `pill ${network.enabled ? 'on' : ''}`, on: { click: open } }, icon(network.enabled ? 'wifi' : 'monitor'), network.enabled ? 'Open to your Wi-Fi' : 'Only on this computer'),
-          connect, h('a', { class: 'pill', href: '#/settings/addons' }, icon('blocks'), 'Manage addons')], arrange)),
-    demo ? h('section', { class: 'card demo-note', 'aria-label': 'About this demo' }, h('div', { class: 'stack stack-tight' }, h('h2', {}, 'This is Veil in your browser'),
-      h('p', { class: 'soft' }, 'These are the real tools. What you do here stays in this browser. Tools for your own files need the free desktop app.')),
-    h('a', { class: 'button primary', href: demo.href }, icon('download'), 'Get Veil')) : guide,
+        !demo && [h('button', { type: 'button', class: `pill ${network.enabled ? 'on' : ''}`, on: { click: open } }, icon(network.enabled ? 'wifi' : 'monitor'), network.enabled ? t('Open to your Wi-Fi') : t('Only on this computer')),
+          connect, h('a', { class: 'pill', href: '#/settings/addons' }, icon('blocks'), t('Manage addons'))], arrange)),
+    demo ? h('section', { class: 'card demo-note', 'aria-label': t('About this demo') }, h('div', { class: 'stack stack-tight' }, h('h2', {}, t('This is Veil in your browser')),
+      h('p', { class: 'soft' }, t('These are the real tools. What you do here stays in this browser. Tools for your own files need the free desktop app.'))),
+    h('a', { class: 'button primary', href: demo.href }, icon('download'), t('Get Veil'))) : guide,
     place, strip.element, tools);
   const draw = () => {
     const now = list();
@@ -156,7 +157,7 @@ export function homePage(shell, network, refresh) {
     element.dataset.layout = now.home.layout;
     const active = tools.contains(document.activeElement) ? /** @type {HTMLElement} */ (document.activeElement).dataset.addon : '';
     fill(tools, now.addons.some(addon => addon.has_page) ? groupsOf(now)
-      : emptyState({ icon: 'blocks', title: 'All addons are switched off', text: 'Choose in the settings what you would like to use.', action: { label: 'Choose addons', run: () => { location.hash = '#/settings/addons'; } } }));
+      : emptyState({ icon: 'blocks', title: t('All addons are switched off'), text: t('Choose in the settings what you would like to use.'), action: { label: t('Choose addons'), run: () => { location.hash = '#/settings/addons'; } } }));
     if (active) /** @type {HTMLElement | null} */ (tools.querySelector(`[data-addon="${active}"]`))?.focus({ preventScroll: true });
     open_?.draw();
     void strip.reload();

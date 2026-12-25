@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Sounds in Notes: recording and sending them, listening to them, and turning speech into text.
 
+import { t } from '../../kit/i18n.js';
 import { createPlayer } from './player.js';
 import { record } from './recorder.js';
 
@@ -78,17 +79,17 @@ export function createSounds(host, { put } = {}) {
       resolve(null);
       if (now.state === 'cancelled') { shown.end(); return []; }
       shown.now();
-      const [title, ...rest] = host.jobProblem(now, { label: 'Close', run: shown.end });
+      const [title, ...rest] = host.jobProblem(now, { label: t('Close'), run: shown.end });
       return [title, h('p', { class: 'soft small cut' }, now.title), ...rest];
     }).element);
   });
   /** @param {File} file @param {boolean} share @returns {Promise<Sound | null>} */
   const sendOne = async (file, share) => {
     const stop = new AbortController();
-    const bar = h('progress', { class: 'progress', max: 1, value: 0, 'aria-label': `Sending ${file.name}` });
-    const shown = show(h('section', { class: 'card stack fill', 'aria-label': `Sending ${file.name}` }, h('div', { class: 'row row-apart' }, h('h2', { class: 'grow any-name' }, `Sending “${file.name}”`), button({ label: 'Stop', icon: 'x', onClick: () => stop.abort() })), bar));
+    const bar = h('progress', { class: 'progress', max: 1, value: 0, 'aria-label': t`Sending ${file.name}` });
+    const shown = show(h('section', { class: 'card stack fill', 'aria-label': t`Sending ${file.name}` }, h('div', { class: 'row row-apart' }, h('h2', { class: 'grow any-name' }, t`Sending “${file.name}”`), button({ label: t('Stop'), icon: 'x', onClick: () => stop.abort() })), bar));
     try {
-      const { job } = await host.upload('sound', { name: file.name || 'Sound', ...(share ? { share: '1' } : {}) }, file, part => { bar.value = part; }, stop.signal);
+      const { job } = await host.upload('sound', { name: file.name || t('Sound'), ...(share ? { share: '1' } : {}) }, file, part => { bar.value = part; }, stop.signal);
       shown.end();
       return await kept(job);
     } catch (error) { if (!stop.signal.aborted) host.toast(host.explain(error), { problem: true }); return null; } finally { shown.end(); }
@@ -98,14 +99,14 @@ export function createSounds(host, { put } = {}) {
     let setup;
     if (!(await host.attempt(async () => { setup = await host.setupCard(reason, () => { dialog.close(); again(); }, ['ffmpeg']); }))) return false;
     if (!setup) return true;
-    const dialog = host.openDialog({ title: 'Sounds in Notes', content: [setup] });
+    const dialog = host.openDialog({ title: t('Sounds in Notes'), content: [setup] });
     dialog.body.classList.add('fill');
     return false;
   };
-  const REASON = 'Notes needs a free program, so that every device can play your sounds.';
+  const REASON = t('Notes needs a free program, so that every device can play your sounds.');
   /** Send sounds, one after the other. @param {File[]} files @param {{ share?: boolean, sent?: (sound: Sound) => unknown }} options */
   const send = async (files, { share = false, sent = () => {} }) => {
-    if (files.length > MOST) { host.toast(`Choose up to ${MOST} sounds at once.`, { problem: true }); return; }
+    if (files.length > MOST) { host.toast(t`Choose up to ${MOST} sounds at once.`, { problem: true }); return; }
     if (!(await ready(REASON, () => { void send(files, { share, sent }); }))) return;
     for (const file of files) { const sound = await sendOne(file, share); if (sound) await sent(sound); }
   };
@@ -120,11 +121,11 @@ export function createSounds(host, { put } = {}) {
     const input = h('input', { type: 'file', accept: 'audio/*,.mp3,.m4a,.aac,.flac,.wav,.ogg,.opus', multiple: true, hidden: true, on: { change: () => { chosen([...(input.files || [])]); input.value = ''; } } });
     const start = async () => {
       if (!(await ready(REASON, () => { void start(); }))) return;
-      const way = await host.choose('Add a sound', [{ value: 'record', label: 'Record now', note: 'With the microphone of this device', icon: 'mic' }, { value: 'file', label: 'Choose a file', note: 'Such as MP3, M4A, WAV or OGG', icon: 'file-music' }]);
+      const way = await host.choose(t('Add a sound'), [{ value: 'record', label: t('Record now'), note: t('With the microphone of this device'), icon: 'mic' }, { value: 'file', label: t('Choose a file'), note: t('Such as MP3, M4A, WAV or OGG'), icon: 'file-music' }]);
       if (way === 'file') input.click();
       if (way === 'record') { const file = await record(host); if (file) chosen([file]); }
     };
-    return h('span', {}, button({ label: 'Sound', icon: 'mic', onClick: () => { void start(); } }), input);
+    return h('span', {}, button({ label: t('Sound'), icon: 'mic', onClick: () => { void start(); } }), input);
   };
 
   // --- Turning speech into text ---
@@ -150,7 +151,7 @@ export function createSounds(host, { put } = {}) {
     });
   };
   /** @param {Sound} sound */
-  const transcribe = sound => host.attempt(() => host.askSpeech({ title: `Transcribe “${sound.name}”`, confirm: 'Transcribe', load: () => host.api('speech'), start: async choice => {
+  const transcribe = sound => host.attempt(() => host.askSpeech({ title: t`Transcribe “${sound.name}”`, confirm: t('Transcribe'), load: () => host.api('speech'), start: async choice => {
     const { job } = await host.api('transcribe', { sound: sound.id, ...choice });
     wanted.add(sound.id);
     texts.delete(sound.id);
@@ -163,9 +164,9 @@ export function createSounds(host, { put } = {}) {
   /** @param {Sound} sound */
   const more = async sound => {
     const way = await host.choose(sound.name, [
-      ...(sound.heard ? [{ value: 'copy', label: 'Copy the text', icon: 'copy' }, { value: 'clean', label: 'Clean up the text', note: 'In another tool, or save it', icon: 'wand-sparkles' }, { value: 'again', label: 'Transcribe again', note: 'With another language or model', icon: 'captions' }] : []),
-      ...(put ? [{ value: 'pass', label: 'Use in another tool', icon: 'wrench' }, { value: 'download', label: 'Download', note: `${sound.file}, ${host.sizeText(sound.size)}`, icon: 'download' }] : [])]);
-    if (way === 'copy') await host.attempt(async () => { await host.copyText(await textOf(sound.id), 'The text was copied.'); });
+      ...(sound.heard ? [{ value: 'copy', label: t('Copy the text'), icon: 'copy' }, { value: 'clean', label: t('Clean up the text'), note: t('In another tool, or save it'), icon: 'wand-sparkles' }, { value: 'again', label: t('Transcribe again'), note: t('With another language or model'), icon: 'captions' }] : []),
+      ...(put ? [{ value: 'pass', label: t('Use in another tool'), icon: 'wrench' }, { value: 'download', label: t('Download'), note: `${sound.file}, ${host.sizeText(sound.size)}`, icon: 'download' }] : [])]);
+    if (way === 'copy') await host.attempt(async () => { await host.copyText(await textOf(sound.id), t('The text was copied.')); });
     if (way === 'clean') await clean(sound);
     if (way === 'again') await transcribe(sound);
     if (way === 'pass') await pass(sound);
@@ -181,8 +182,8 @@ export function createSounds(host, { put } = {}) {
     const player = createPlayer(host, { name, url: sound.full, seconds: sound.seconds, started: quiet });
     const tools = h('div', { class: 'row' });
     const status = h('span', { class: 'soft small grow' });
-    const bar = h('progress', { class: 'progress', max: 1, 'aria-label': `Transcribing ${name}` });
-    const halt = button({ label: 'Stop', icon: 'x', about: name, onClick: () => host.attempt(async () => { const job = known.get(id)?.job; if (job) await host.stopJob(job); }) });
+    const bar = h('progress', { class: 'progress', max: 1, 'aria-label': t`Transcribing ${name}` });
+    const halt = button({ label: t('Stop'), icon: 'x', about: name, onClick: () => host.attempt(async () => { const job = known.get(id)?.job; if (job) await host.stopJob(job); }) });
     const working = h('div', { class: 'stack stack-tight fill' }, h('div', { class: 'row row-apart' }, status, halt), bar);
     const text = h('div', { class: 'stack stack-tight fill' });
     let drawn = '';
@@ -191,7 +192,7 @@ export function createSounds(host, { put } = {}) {
       working.hidden = !now.job;
       tools.hidden = !!now.job;
       if (now.job) {
-        fill(status, now.job.state === 'queued' || !now.job.part ? now.job.current || 'Waiting' : `Transcribing · ${Math.floor(now.job.part * 100)} %`);
+        fill(status, now.job.state === 'queued' || !now.job.part ? now.job.current || t('Waiting') : t`Transcribing · ${Math.floor(now.job.part * 100)} %`);
         if (now.job.part) bar.value = now.job.part; else bar.removeAttribute('value');
       }
       const words = put ? undefined : texts.get(id);
@@ -200,23 +201,23 @@ export function createSounds(host, { put } = {}) {
       drawn = key;
       const focused = element.contains(document.activeElement) && document.activeElement !== player.play && document.activeElement?.tagName !== 'INPUT';
       fill(tools,
-        !now.heard && button({ label: 'Transcribe', about: name, icon: 'captions', onClick: () => { void transcribe(now); } }),
-        now.heard && (put ? button({ label: 'Put the text into the note', about: name, icon: 'text-cursor-input', onClick: () => { void use(now); } })
-          : button({ label: words === undefined ? 'Show the text' : 'Hide the text', about: name, icon: 'file-text', onClick: () => { if (words === undefined) void use(now); else { texts.delete(id); draw(); } } })),
-        (now.heard || put) && button({ label: 'More', about: name, icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: () => { void more(now); } }));
-      fill(text, words !== undefined && h('p', { class: 'notes-text notes-heard', dir: 'auto', tabIndex: 0, role: 'region', 'aria-label': `Text of ${name}` }, words));
+        !now.heard && button({ label: t('Transcribe'), about: name, icon: 'captions', onClick: () => { void transcribe(now); } }),
+        now.heard && (put ? button({ label: t('Put the text into the note'), about: name, icon: 'text-cursor-input', onClick: () => { void use(now); } })
+          : button({ label: words === undefined ? t('Show the text') : t('Hide the text'), about: name, icon: 'file-text', onClick: () => { if (words === undefined) void use(now); else { texts.delete(id); draw(); } } })),
+        (now.heard || put) && button({ label: t('More'), about: name, icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: () => { void more(now); } }));
+      fill(text, words !== undefined && h('p', { class: 'notes-text notes-heard', dir: 'auto', tabIndex: 0, role: 'region', 'aria-label': t`Text of ${name}` }, words));
       text.hidden = words === undefined;
       if (focused) /** @type {HTMLElement | null} */ ((now.job ? halt : tools.querySelector('button')))?.focus();
     };
-    const element = h('div', { class: 'notes-sound', role: 'group', 'aria-label': `Sound: ${name}` }, player.element, tools, working, text);
+    const element = h('div', { class: 'notes-sound', role: 'group', 'aria-label': t`Sound: ${name}` }, player.element, tools, working, text);
     draw();
     return { element, draw, stop: player.stop, name };
   };
   /** A sound that can be played. @param {string} id @param {string} name how the page calls it */
   const view = (id, name) => {
-    if (!known.has(id)) return h('span', { class: 'notes-missing' }, host.icon('volume-x'), `${name || 'Sound'}: this sound is missing.`);
+    if (!known.has(id)) return h('span', { class: 'notes-missing' }, host.icon('volume-x'), t`${name || t('Sound')}: this sound is missing.`);
     let found = views.get(id);
-    if (!found || found.name !== (name || 'Sound')) { found?.stop(); found = make(id, name || 'Sound'); views.set(id, found); }
+    if (!found || found.name !== (name || t('Sound'))) { found?.stop(); found = make(id, name || t('Sound')); views.set(id, found); }
     return found.element;
   };
   /** Forget what is no longer on the page. @param {string[]} ids */

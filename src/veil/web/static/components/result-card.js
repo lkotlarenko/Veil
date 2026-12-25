@@ -3,6 +3,7 @@
 // Follows a task that makes files, and shows what became of each of them.
 
 import { button, h, icon } from '../kit/dom.js';
+import { t } from '../kit/i18n.js';
 import { downloadJob, jobCard, jobProblem, sizeText } from './job-card.js';
 
 /**
@@ -15,8 +16,8 @@ const RESULTS = { done: 'circle-check', kept: 'info', failed: 'triangle-exclamat
 /** @param {Result} result */
 function resultRow({ name, state, before, after, note }) {
   const change = state === 'done' && before ? Math.round((1 - after / before) * 100) : 0;
-  const sizes = state !== 'done' ? '' : before ? `${sizeText(before)} → ${sizeText(after)}${change > 0 ? `, ${change} % smaller` : ''}` : sizeText(after);
-  return h('li', {}, icon(RESULTS[state]), h('div', { class: 'grow' }, h('p', { class: 'cut' }, name || 'A file'), sizes && h('p', { class: 'soft small' }, sizes), note && h('p', { class: `small ${state === 'failed' ? 'problem' : 'soft'}` }, note)));
+  const sizes = state !== 'done' ? '' : before ? `${sizeText(before)} → ${sizeText(after)}${change > 0 ? t`, ${change} % smaller` : ''}` : sizeText(after);
+  return h('li', {}, icon(RESULTS[state]), h('div', { class: 'grow' }, h('p', { class: 'cut' }, name || t('A file')), sizes && h('p', { class: 'soft small' }, sizes), note && h('p', { class: `small ${state === 'failed' ? 'problem' : 'soft'}` }, note)));
 }
 
 /** @param {Job} job */
@@ -24,7 +25,7 @@ function summary(job) {
   /** @type {Result[]} */
   const files = job.result.files;
   const count = (/** @type {string} */ state) => files.filter(file => file.state === state).length;
-  return [count('done') && `${count('done')} done`, count('kept') && `${count('kept')} left as ${count('kept') === 1 ? 'it was' : 'they were'}`, count('failed') && `${count('failed')} did not work`].filter(Boolean).join(', ');
+  return [count('done') && t`${count('done')} done`, count('kept') && t`${count('kept')} left as ${count('kept') === 1 ? t('it was') : t('they were')}`, count('failed') && t`${count('failed')} did not work`].filter(Boolean).join(', ');
 }
 
 /**
@@ -35,14 +36,14 @@ function summary(job) {
  */
 export function resultCard(job, { owner, back, keep, use, more }) {
   return jobCard(job, now => {
-    if (now.state !== 'succeeded') return jobProblem(now, { label: 'Back', run: back });
+    if (now.state !== 'succeeded') return jobProblem(now, { label: t('Back'), run: back });
     const place = owner();
     const next = now.file ? use?.(now) : undefined;
-    return [h('h2', { class: 'row' }, icon('circle-check'), 'Finished'), h('p', {}, summary(now), now.result.folder && now.result.files.some((/** @type {Result} */ file) => file.state === 'done') && `. Saved in “${now.result.folder} / ${now.result.inside}”.`),
-      h('div', { class: 'row' }, now.file && button({ label: 'Download', icon: 'download', kind: 'primary', onClick: () => downloadJob(now) }),
-        now.file && keep && button({ label: 'Save in Veil', icon: 'inbox', onClick: () => { void keep(); } }),
-        next && button({ label: 'Use in another tool', icon: 'wrench', onClick: () => { void next(); } }),
-        now.result.folder && place && button({ label: `Open the ${place.name}`, icon: 'images', onClick: () => { location.hash = `#/${place.id}`; } }),
+    return [h('h2', { class: 'row' }, icon('circle-check'), t('Finished')), h('p', {}, summary(now), now.result.folder && now.result.files.some((/** @type {Result} */ file) => file.state === 'done') && `. Saved in “${now.result.folder} / ${now.result.inside}”.`),
+      h('div', { class: 'row' }, now.file && button({ label: t('Download'), icon: 'download', kind: 'primary', onClick: () => downloadJob(now) }),
+        now.file && keep && button({ label: t('Save in Veil'), icon: 'inbox', onClick: () => { void keep(); } }),
+        next && button({ label: t('Use in another tool'), icon: 'wrench', onClick: () => { void next(); } }),
+        now.result.folder && place && button({ label: t`Open the ${place.name}`, icon: 'images', onClick: () => { location.hash = `#/${place.id}`; } }),
         more.map(({ label, run }) => button({ label, onClick: run }))),
       h('ul', { class: 'list' }, now.result.files.map(resultRow))];
   });

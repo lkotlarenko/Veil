@@ -3,6 +3,8 @@
 // Asks a worker. A task that takes too long is stopped together with its worker. This is what makes
 // patterns safe: some need years for a short text, and nothing else could interrupt them.
 
+import { t } from '../../kit/i18n.js';
+
 /** @typedef {import('./worker.js').Tasks} Tasks */
 
 const REST_AFTER = 30_000;
@@ -34,7 +36,7 @@ export function createRunner(patience, reason) {
       waiting.delete(data.id);
       if (data.problem) task?.fail(new Error(data.problem)); else task?.done(data.result);
     });
-    fresh.addEventListener('error', () => { if (worker === fresh) stop(new Error('This did not work. Please load the page again.')); });
+    fresh.addEventListener('error', () => { if (worker === fresh) stop(new Error(t('This did not work. Please load the page again.'))); });
     worker = fresh;
     return fresh;
   };

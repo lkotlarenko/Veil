@@ -2,8 +2,9 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // A week or a day along the hours. Where a week has no room for seven columns, its days stand below each other.
 
+import { many, t } from '../../kit/i18n.js';
 import { arrange, hoursOf } from './layout.js';
-import { byDay, colourOf, eventRow, pathOf, some, timeOn, titleOf } from './parts.js';
+import { byDay, colourOf, eventRow, pathOf, timeOn, titleOf } from './parts.js';
 
 const ROOM = 46; // Widths of a letter that seven columns need.
 const WHOLE_DAY = 3; // Events for a whole day that a week shows for each day.
@@ -39,25 +40,25 @@ export function createHours(host, shared, count) {
     const [item] = items;
     const crowd = items.length > 1;
     const calendars = data?.calendars || [];
-    const found = crowd ? h('button', { type: 'button', class: 'ca-block small', 'aria-label': `${some(items.length, 'event')} at the same time`, on: { click: () => shared.choose(day, single ? 'agenda' : 'day') } }, h('strong', {}, String(items.length)))
+    const found = crowd ? h('button', { type: 'button', class: 'ca-block small', 'aria-label': t`${many(items.length, '{n} event', '{n} events')} at the same time`, on: { click: () => shared.choose(day, single ? 'agenda' : 'day') } }, h('strong', {}, String(items.length)))
       : h('a', { class: `ca-block small tag-${colourOf(item, calendars)}`, href: pathOf(item), 'aria-label': `${titleOf(item)}, ${timeOn(host, item, day)}` }, h('strong', { class: 'cut' }, titleOf(item)), h('span', { class: 'cut' }, timeOn(host, item, day)));
     for (const [name, value] of Object.entries({ from: block.from / 60 - first, long: (block.to - block.from) / 60, at: block.column / block.columns, share: 1 / block.columns })) found.style.setProperty(`--${name}`, String(value));
     return found;
   };
 
   const drawGrid = (/** @type {import('./parts.js').Range} */ range, /** @type {string[]} */ shown, /** @type {Map<string, Item[]>} */ found) => {
-    const timed = new Map(shown.map(day => [day, (found.get(day) || []).filter(item => timeOn(host, item, day) !== 'All day').map(item => span(item, day))]));
-    const whole = new Map(shown.map(day => [day, (found.get(day) || []).filter(item => timeOn(host, item, day) === 'All day')]));
+    const timed = new Map(shown.map(day => [day, (found.get(day) || []).filter(item => timeOn(host, item, day) !== t('All day')).map(item => span(item, day))]));
+    const whole = new Map(shown.map(day => [day, (found.get(day) || []).filter(item => timeOn(host, item, day) === t('All day'))]));
     const [first, last] = hoursOf([...timed.values()].flat());
     const now = days.minutesOf(range.now.slice(11)) / 60;
     const wholeRow = [...whole.values()].some(items => items.length);
     const grid = h('div', { class: `ca-hours ${single ? 'single' : ''}` },
       !single && [h('span'), ...shown.map(day => h('button', { type: 'button', class: 'ca-head', 'aria-current': day === range.today ? 'date' : null, 'aria-label': days.dayText(day), on: { click: () => shared.choose(day, 'day') } }, h('span', { class: 'small' }, days.dayText(day, { weekday: 'short' })), h('strong', {}, String(Number(day.slice(8))))))],
-      !single && wholeRow && [h('span', { class: 'small soft ca-side' }, 'All day'), ...shown.map(day => {
+      !single && wholeRow && [h('span', { class: 'small soft ca-side' }, t('All day')), ...shown.map(day => {
         const items = whole.get(day) || [];
         const few = items.slice(0, items.length > WHOLE_DAY ? WHOLE_DAY - 1 : WHOLE_DAY);
-        return h('div', { class: 'ca-whole' }, few.map(item => h('a', { class: `ca-block small tag-${colourOf(item, range.calendars)}`, href: pathOf(item), 'aria-label': `${titleOf(item)}, all day` }, h('strong', { class: 'cut' }, titleOf(item)))),
-          items.length > few.length && h('button', { type: 'button', class: 'ca-block small', 'aria-label': `${some(items.length - few.length, 'more event')} on ${days.dayText(day)}`, on: { click: () => shared.choose(day, 'day') } }, `${items.length - few.length} more`));
+        return h('div', { class: 'ca-whole' }, few.map(item => h('a', { class: `ca-block small tag-${colourOf(item, range.calendars)}`, href: pathOf(item), 'aria-label': t`${titleOf(item)}, all day` }, h('strong', { class: 'cut' }, titleOf(item)))),
+          items.length > few.length && h('button', { type: 'button', class: 'ca-block small', 'aria-label': t`${many(items.length - few.length, '{n} more event', '{n} more events')} on ${days.dayText(day)}`, on: { click: () => shared.choose(day, 'day') } }, t`${items.length - few.length} more`));
       })],
       h('div', { class: 'ca-times small soft', 'aria-hidden': 'true' }, Array.from({ length: last - first }, (_, index) => h('span', {}, days.timeText(days.timeOf((first + index) * 60))))),
       shown.map(day => {
@@ -75,14 +76,14 @@ export function createHours(host, shared, count) {
       }));
     grid.style.setProperty('--count', String(last - first));
     const items = whole.get(shown[0]) || [];
-    fill(element, single && items.length > 0 && h('section', { class: 'card stack stack-tight fill' }, h('h2', {}, 'All day'), h('ul', { class: 'list ca-list' }, items.map(item => eventRow(host, item, shown[0], range.calendars)))), grid);
+    fill(element, single && items.length > 0 && h('section', { class: 'card stack stack-tight fill' }, h('h2', {}, t('All day')), h('ul', { class: 'list ca-list' }, items.map(item => eventRow(host, item, shown[0], range.calendars)))), grid);
   };
   const drawList = (/** @type {import('./parts.js').Range} */ range, /** @type {string[]} */ shown, /** @type {Map<string, Item[]>} */ found) => {
     fill(element, shown.map(day => {
       const items = found.get(day) || [];
       return h('section', { class: 'card stack stack-tight fill' }, h('div', { class: 'row row-apart' }, h('h2', { class: day === range.today ? 'ca-today' : '' }, days.dayText(day, { weekday: 'long', day: 'numeric', month: 'long' })),
-        button({ label: 'New', icon: 'plus', iconOnly: true, kind: 'quiet', about: days.dayText(day), onClick: () => shared.add(day) })),
-      items.length ? h('ul', { class: 'list ca-list' }, items.map(item => eventRow(host, item, day, range.calendars))) : h('p', { class: 'soft small' }, 'Nothing planned.'));
+        button({ label: t('New'), icon: 'plus', iconOnly: true, kind: 'quiet', about: days.dayText(day), onClick: () => shared.add(day) })),
+      items.length ? h('ul', { class: 'list ca-list' }, items.map(item => eventRow(host, item, day, range.calendars))) : h('p', { class: 'soft small' }, t('Nothing planned.')));
     }));
   };
   const draw = (/** @type {string} */ day) => {

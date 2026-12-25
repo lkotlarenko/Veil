@@ -2,8 +2,9 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Learning: a question, its answer, and how well it was known.
 
+import { many, t } from '../../kit/i18n.js';
 import { createContent, createPlayer } from './content.js';
-import { attempt, choose, duration, FLAGS, flagSign, some } from './parts.js';
+import { attempt, choose, duration, FLAGS, flagSign } from './parts.js';
 
 /**
  * @typedef {{ id: number, note: number, revision: number, flag: number, state: 'new' | 'learning' | 'review', waits: string[], sound: boolean,
@@ -13,7 +14,7 @@ import { attempt, choose, duration, FLAGS, flagSign, some } from './parts.js';
  * @typedef {{ right: boolean, typed: [string, string][], wanted: [string, string][] }} Compared
  */
 
-const RATINGS = ['Again', 'Hard', 'Good', 'Easy'];
+const RATINGS = [t('Again'), t('Hard'), t('Good'), t('Easy')];
 /** The buttons of a gamepad that answer at once. @type {Record<string, number>} */
 const BUTTONS = { extra: 1, zoomOut: 2, search: 4 };
 
@@ -38,20 +39,20 @@ export function createStudy(host, setTitle) {
   let sounds = [];
 
   const counts = h('p', { class: 'cd-counts grow', role: 'status' });
-  const undo = button({ label: 'Take back the last answer', icon: 'undo-2', iconOnly: true, kind: 'quiet', onClick: () => { void takeBack(); } });
-  const replay = button({ label: 'Play the sounds again', icon: 'volume-2', iconOnly: true, kind: 'quiet', onClick: () => player.play(sounds) });
-  const more = button({ label: 'More for this card', icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: () => { void menu(); } });
+  const undo = button({ label: t('Take back the last answer'), icon: 'undo-2', iconOnly: true, kind: 'quiet', onClick: () => { void takeBack(); } });
+  const replay = button({ label: t('Play the sounds again'), icon: 'volume-2', iconOnly: true, kind: 'quiet', onClick: () => player.play(sounds) });
+  const more = button({ label: t('More for this card'), icon: 'ellipsis', iconOnly: true, kind: 'quiet', onClick: () => { void menu(); } });
   const sign = h('span');
   const face = h('div', { class: 'cd-face' });
-  const flip = button({ label: 'Show answer', kind: 'primary cd-flip', onClick: () => { void reveal(); } });
+  const flip = button({ label: t('Show answer'), kind: 'primary cd-flip', onClick: () => { void reveal(); } });
   const rates = RATINGS.map((label, index) => h('button', { type: 'button', class: `button cd-rate ${index === 2 ? 'primary' : ''}`, on: { click: () => { void answer(index + 1); } } }, h('strong', {}, label), h('span', { class: 'small' })));
-  const rating = h('div', { class: 'cd-rates', role: 'group', 'aria-label': 'How well did you know it?' }, rates);
+  const rating = h('div', { class: 'cd-rates', role: 'group', 'aria-label': t('How well did you know it?') }, rates);
   const answers = h('div', { class: 'cd-answers' }, flip, rating);
   const work = h('div', { class: 'cd-study' }, h('div', { class: 'cd-bar' }, counts, sign, undo, replay, more), face, answers);
   const end = h('div', { hidden: true });
   const element = h('div', {}, work, end);
 
-  const field = h('input', { class: 'input', 'aria-label': 'Your answer', placeholder: 'Type the answer', autocomplete: 'off', autocapitalize: 'none', spellcheck: false, enterKeyHint: 'done', maxLength: 2000 });
+  const field = h('input', { class: 'input', 'aria-label': t('Your answer'), placeholder: t('Type the answer'), autocomplete: 'off', autocapitalize: 'none', spellcheck: false, enterKeyHint: 'done', maxLength: 2000 });
   const form = h('form', { class: 'cd-type', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); void reveal(); } } }, field);
 
   /** @param {import('./content.js').Node[]} tree @param {HTMLElement} [typed] */
@@ -96,13 +97,13 @@ export function createStudy(host, setTitle) {
   const finish = () => {
     const later = state?.later;
     if (!state || !later) return;
-    const text = !later.cards ? 'There are no cards here yet, or all of them are paused or wait until tomorrow.'
-      : later.wait ? `The next card comes back in ${duration(later.wait)}.`
-        : later.new || later.review ? `You reached the limit of today. ${some(later.new + later.review, 'card waits', 'cards wait')} for the next days. You can change the limit in the options of the deck.`
-          : 'Nothing is due any more. Veil shows each card again right before you would forget it.';
-    const empty = host.emptyState({ icon: later.cards ? 'circle-check' : 'layers', title: later.cards ? 'Done for now' : 'Nothing to learn here', text,
-      action: later.cards ? { label: 'Back to the decks', run: () => host.go('') } : { label: 'Add a card', icon: 'plus', run: () => host.go(`add/${deck}`) } });
-    if (state.undo) empty.append(button({ label: 'Take back the last answer', icon: 'undo-2', onClick: () => { void takeBack(); } }));
+    const text = !later.cards ? t('There are no cards here yet, or all of them are paused or wait until tomorrow.')
+      : later.wait ? t`The next card comes back in ${duration(later.wait)}.`
+        : later.new || later.review ? t`You reached the limit of today. ${many(later.new + later.review, '{n} card waits', '{n} cards wait')} for the next days. You can change the limit in the options of the deck.`
+          : t('Nothing is due any more. Veil shows each card again right before you would forget it.');
+    const empty = host.emptyState({ icon: later.cards ? 'circle-check' : 'layers', title: later.cards ? t('Done for now') : t('Nothing to learn here'), text,
+      action: later.cards ? { label: t('Back to the decks'), run: () => host.go('') } : { label: t('Add a card'), icon: 'plus', run: () => host.go(`add/${deck}`) } });
+    if (state.undo) empty.append(button({ label: t('Take back the last answer'), icon: 'undo-2', onClick: () => { void takeBack(); } }));
     fill(end, empty);
     if (shown) /** @type {HTMLElement} */ (empty.querySelector('button')).focus();
   };
@@ -154,8 +155,8 @@ export function createStudy(host, setTitle) {
     /** @param {[string, string][]} parts */
     const line = parts => parts.map(([kind, text]) => (kind === 'same' ? h('span', {}, text) : h(kind === 'wrong' ? 'del' : 'ins', { class: `cd-${kind}` }, text)));
     return h('div', { class: 'cd-compare' }, compared.right
-      ? h('p', { class: 'cd-green row' }, icon('check'), h('span', {}, h('span', { class: 'hidden-label' }, 'Right: '), compared.typed.map(([, text]) => text).join('')))
-      : [h('p', { class: 'small soft' }, 'You wrote'), h('p', { class: 'cd-line' }, compared.typed.length ? line(compared.typed) : '–'), h('p', { class: 'small soft' }, 'Right is'), h('p', { class: 'cd-line' }, line(compared.wanted))]);
+      ? h('p', { class: 'cd-green row' }, icon('check'), h('span', {}, h('span', { class: 'hidden-label' }, t('Right: ')), compared.typed.map(([, text]) => text).join('')))
+      : [h('p', { class: 'small soft' }, t('You wrote')), h('p', { class: 'cd-line' }, compared.typed.length ? line(compared.typed) : '–'), h('p', { class: 'small soft' }, t('Right is')), h('p', { class: 'cd-line' }, line(compared.wanted))]);
   };
 
   /** @param {number} rate */
@@ -164,7 +165,7 @@ export function createStudy(host, setTitle) {
     if (!card || !revealed) return;
     try {
       const done = await host.api('answer', { id: card.id, revision: card.revision, rating: rate, took: Math.round(performance.now() - started) });
-      if (done.leech) host.toast(done.stopped ? 'You forgot this card often, so it is paused now. Try to write it in another way.' : 'You forget this card often. Try to write it in another way.', { action: { label: 'Edit', run: () => host.go(`edit/${card.note}`) } });
+      if (done.leech) host.toast(done.stopped ? t('You forgot this card often, so it is paused now. Try to write it in another way.') : t('You forget this card often. Try to write it in another way.'), { action: { label: t('Edit'), run: () => host.go(`edit/${card.note}`) } });
     } catch (error) {
       if (!['changed', 'gone'].includes(/** @type {any} */ (error).code)) throw error;
       host.toast(host.explain(error));
@@ -175,7 +176,7 @@ export function createStudy(host, setTitle) {
   const takeBack = () => alone(async () => {
     if (!state?.undo) return;
     const back = await host.api('undo', {});
-    host.toast('The last answer was taken back.');
+    host.toast(t('The last answer was taken back.'));
     if (deck !== back.deck && !(await host.api('overview')).decks.some((/** @type {any} */ item) => item.id === deck)) deck = back.deck;
     await load(back.card);
   });
@@ -183,20 +184,20 @@ export function createStudy(host, setTitle) {
   const menu = async () => {
     const card = state?.card;
     if (!card) return;
-    const chosen = await choose(host, 'This card', [
-      { value: 'edit', label: 'Edit', icon: 'pencil' }, { value: 'flag', label: 'Flag', note: FLAGS[card.flag], icon: 'flag' },
-      { value: 'bury', label: 'Not today', note: 'It comes back tomorrow.', icon: 'moon' }, { value: 'suspend', label: 'Pause', note: 'It stays away until you allow it again in the list of cards.', icon: 'pause' },
-      { value: 'delete', label: 'Delete', icon: 'trash', danger: true },
+    const chosen = await choose(host, t('This card'), [
+      { value: 'edit', label: t('Edit'), icon: 'pencil' }, { value: 'flag', label: t('Flag'), note: FLAGS[card.flag], icon: 'flag' },
+      { value: 'bury', label: t('Not today'), note: t('It comes back tomorrow.'), icon: 'moon' }, { value: 'suspend', label: t('Pause'), note: t('It stays away until you allow it again in the list of cards.'), icon: 'pause' },
+      { value: 'delete', label: t('Delete'), icon: 'trash', danger: true },
     ]);
     if (chosen === 'edit') { host.go(`edit/${card.note}`); return; }
     /** @type {Record<string, unknown>} */
     const data = { action: chosen, ids: [card.id] };
     if (chosen === 'flag') {
-      const flag = await choose(host, 'Flag', FLAGS.map((label, index) => ({ value: index, label, sign: flagSign(host, index) || icon('x') })), card.flag);
+      const flag = await choose(host, t('Flag'), FLAGS.map((label, index) => ({ value: index, label, sign: flagSign(host, index) || icon('x') })), card.flag);
       if (flag === undefined) return;
       data.flag = flag;
     } else if (chosen === 'delete') {
-      if (!await host.ask({ title: 'Delete this card?', text: 'Its text and all other cards made from it are deleted, too. This cannot be undone.', confirm: 'Delete' })) return;
+      if (!await host.ask({ title: t('Delete this card?'), text: t('Its text and all other cards made from it are deleted, too. This cannot be undone.'), confirm: t('Delete') })) return;
     } else if (!chosen) return;
     await alone(async () => {
       await host.api('chosen', data);
@@ -214,9 +215,9 @@ export function createStudy(host, setTitle) {
     if (revealed && !repeated) void answer(BUTTONS[action]);
     return revealed || action !== 'zoomOut';
   });
-  host.showPrompts(face, [[['south'], 'Select or type'], [['l1'], 'Undo'], [['r1'], 'Sound'], [['stick'], 'Scroll'], [['east'], 'Back']]);
-  host.showPrompts(answers, [[['south'], 'Show answer'], [['l1'], 'Undo'], [['r1'], 'Sound'], [['stick'], 'Scroll'], [['east'], 'Back']]);
-  host.showPrompts(rating, [[['west'], 'Again'], [['l2'], 'Hard'], [['south'], 'Good'], [['north'], 'Easy'], [['l1'], 'Undo'], [['r1'], 'Sound'], [['east'], 'Back']]);
+  host.showPrompts(face, [[['south'], t('Select or type')], [['l1'], t('Undo')], [['r1'], t('Sound')], [['stick'], t('Scroll')], [['east'], t('Back')]]);
+  host.showPrompts(answers, [[['south'], t('Show answer')], [['l1'], t('Undo')], [['r1'], t('Sound')], [['stick'], t('Scroll')], [['east'], t('Back')]]);
+  host.showPrompts(rating, [[['west'], t('Again')], [['l2'], t('Hard')], [['south'], t('Good')], [['north'], t('Easy')], [['l1'], t('Undo')], [['r1'], t('Sound')], [['east'], t('Back')]]);
   document.addEventListener('keydown', event => {
     if (!shown || !state || event.defaultPrevented || event.altKey || document.querySelector('dialog[open]')) return;
     // A key that is held down must not run through all cards.

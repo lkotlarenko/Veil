@@ -6,6 +6,8 @@
 // and a table that says which sign each one means. So no text can become a command, and every script works. The font has
 // one sign, a line without any thickness, because nobody ever sees it. Some programs skip signs that have no size.
 
+import { t } from '../../kit/i18n.js';
+
 /**
  * A line as the server gives it: [start, direction, [x1, y1, x2, y2], [[left, top, right, bottom, confidence, text], …]]
  * @typedef {[number, 0 | 1 | 2, number[], [number, number, number, number, number, string][]]} Line
@@ -87,7 +89,7 @@ function pageText({ width, height, lines }, [wide, high], code) {
         : direction === 1 ? [-cos, -sin, -sin, cos, start * across, y1 + (start * across - x1) * slope]
           : [cos, sin, -sin, cos, start * across, y1 + (start * across - x1) * slope];
       const stretch = Math.max(0.1, (length / cos / (signs.length * size * WIDE / 1000)) * 100);
-      content.push(`${place.map(number).join(' ')} Tm ${number(stretch)} Tz <${signs.map(code).join('')}${next && !together ? code(' ') : ''}> Tj`);
+      content.push(t`${place.map(number).join(' ')} Tm ${number(stretch)} Tz <${signs.map(code).join('')}${next && !together ? code(' ') : ''}> Tj`);
     });
   }
   return `${[...content, 'ET'].join('\n')}\n`;
@@ -112,7 +114,7 @@ export async function textLayer(pages) {
   for (const { paper, words } of pages) texts.push(words?.lines.length ? await packed('<<', encode(pageText(words, paper, code))) : null);
   const signs = [...known];
   const groups = Array.from({ length: Math.ceil(signs.length / 100) }, (_, at) => signs.slice(at * 100, at * 100 + 100));
-  const table = `/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n${groups.map(group => `${group.length} beginbfchar\n${group.map(([sign, value]) => `<${hex(value)}> <${Array.from({ length: sign.length }, (_, at) => hex(sign.charCodeAt(at))).join('')}>`).join('\n')}\nendbfchar\n`).join('')}endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n`;
+  const table = `/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n${groups.map(group => t`${group.length} beginbfchar\n${group.map(([sign, value]) => `<${hex(value)}> <${Array.from({ length: sign.length }, (_, at) => hex(sign.charCodeAt(at))).join('')}>`).join('\n')}\nendbfchar\n`).join('')}endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n`;
   const glyphs = new Uint8Array((signs.length + 1) * 2).map((_, at) => at % 2); // Every number shows the same sign.
   const font = thinFont();
   const streams = [await packed('<<', encode(table)), await packed('<<', glyphs), await packed(`<< /Length1 ${font.length}`, font)];

@@ -10,6 +10,7 @@ import { definePrompts } from '../input/prompts.js';
 import { toast } from '../kit/dialog.js';
 import { explain } from '../kit/dom.js';
 import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
+import { t } from '../kit/i18n.js';
 import { createLive } from '../kit/live.js';
 import { chosenFiles } from './files.js';
 import { taskPage } from './task-page.js';
@@ -166,7 +167,7 @@ export function createGuestHost(addon, root, ask) {
 
     // --- What the browser only lets Veil do ---
     /** Copy a text. This only works while the user presses something. @param {string} text @param {string} [message] @returns {Promise<boolean>} whether it was copied */
-    copyText: async (text, message = 'Copied.') => {
+    copyText: async (text, message = t('Copied.')) => {
       try { await ask('text.copy', { text }); } catch (error) { toast(explain(error), { problem: true }); return false; }
       toast(message);
       return true;
@@ -211,7 +212,7 @@ export function createGuestHost(addon, root, ask) {
     if (!repeated) buttons[wanted.name]();
     return true;
   });
-  if (addon.pad_actions.length) host.showPrompts(root, [[['south'], 'Select'], ...addon.pad_actions.map(({ button, label }) => /** @type {[string[], string]} */ ([[button], label])), [['east'], 'Back']]);
+  if (addon.pad_actions.length) host.showPrompts(root, [[['south'], t('Select')], ...addon.pad_actions.map(({ button, label }) => /** @type {[string[], string]} */ ([[button], label])), [['east'], t('Back')]]);
   // Links in texts lead to websites. The frame itself cannot open them.
   root.addEventListener('click', event => {
     const link = event.target instanceof Element ? event.target.closest('a[href]') : null;

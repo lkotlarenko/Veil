@@ -2,9 +2,11 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // The only place that talks to Veil.
 
+import { t } from './i18n.js';
+
 let csrf = '';
 /** @type {() => Promise<void>} */
-let askForLogin = () => Promise.reject(new Error('Please log in again.'));
+let askForLogin = () => Promise.reject(new Error(t('Please log in again.')));
 
 export class VeilError extends Error {
   /**
@@ -51,11 +53,11 @@ async function send(path, data, read) {
   try {
     response = await fetch(path, { ...options, credentials: 'same-origin', cache: 'no-store' });
   } catch {
-    throw new VeilError('Veil does not answer. Check that it is still running.', 'offline');
+    throw new VeilError(t('Veil does not answer. Check that it is still running.'), 'offline');
   }
   if (read && response.ok) return read(response);
   const reply = await response.json().catch(() => ({}));
-  if (!response.ok || !reply.ok) throw new VeilError(reply.error || 'Something went wrong in Veil. Please try again.', reply.code || '');
+  if (!response.ok || !reply.ok) throw new VeilError(reply.error || t('Something went wrong in Veil. Please try again.'), reply.code || '');
   return reply;
 }
 
@@ -119,7 +121,7 @@ export async function upload(path, file, progress, signal) {
     const alive = () => { clearTimeout(timer); timer = window.setTimeout(() => request.abort(), SILENCE); };
     const stop = () => request.abort();
     request.onloadend = () => { clearTimeout(timer); signal.removeEventListener('abort', stop); };
-    const lost = () => reject(new VeilError('The file could not be sent. Please try again.', 'offline'));
+    const lost = () => reject(new VeilError(t('The file could not be sent. Please try again.'), 'offline'));
     request.open('POST', path);
     request.setRequestHeader('Content-Type', 'application/octet-stream');
     request.setRequestHeader('X-Veil-CSRF', csrf);
@@ -131,7 +133,7 @@ export async function upload(path, file, progress, signal) {
     request.onload = () => {
       let reply;
       try { reply = JSON.parse(request.responseText); } catch { reply = {}; }
-      if (reply.ok) resolve(reply); else reject(new VeilError(reply.error || 'The file could not be sent. Please try again.', reply.code || ''));
+      if (reply.ok) resolve(reply); else reject(new VeilError(reply.error || t('The file could not be sent. Please try again.'), reply.code || ''));
     };
     signal.addEventListener('abort', stop);
     alive();

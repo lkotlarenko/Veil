@@ -5,6 +5,7 @@
 import { api } from '../kit/api.js';
 import { openDialog, toast } from '../kit/dialog.js';
 import { h, icon } from '../kit/dom.js';
+import { t } from '../kit/i18n.js';
 import { memory } from '../kit/memory.js';
 
 /** @typedef {import('../kit/folders.js').Folder} Folder */
@@ -27,17 +28,17 @@ export function rememberFolder(folder) { memory.setItem(LAST, folder.name); }
 /** Explain that there is no folder yet. @param {{ id: string, name: string }[]} owners */
 export function askForFolders(owners) {
   const owner = owners[0];
-  if (owner) toast(`Choose a folder in the ${owner.name} first. Then you can save files there.`, { action: { label: `Open the ${owner.name}`, run: () => { location.hash = `#/${owner.id}`; } } });
-  else toast('There is no folder to save files in.', { problem: true });
+  if (owner) toast(t`Choose a folder in the ${owner.name} first. Then you can save files there.`, { action: { label: t`Open the ${owner.name}`, run: () => { location.hash = `#/${owner.id}`; } } });
+  else toast(t('There is no folder to save files in.'), { problem: true });
 }
 
 /** @param {Folder[]} folders @param {string} inside the folder that Veil makes there @returns {Promise<Folder | null>} */
 export async function askFolder(folders, inside) {
   /** @type {Folder | null} */
   let chosen = null;
-  const dialog = openDialog({ title: 'Save to which folder?', content: [
+  const dialog = openDialog({ title: t('Save to which folder?'), content: [
     h('div', { class: 'folder-list' }, folders.map((folder, index) => h('button', { type: 'button', class: 'folder', data: index ? {} : { first: '' }, on: { click: () => { chosen = folder; dialog.close(); } } }, icon('folder'), h('span', { class: 'cut' }, folder.name)))),
-    h('p', { class: 'soft small' }, `Veil makes a folder “${inside}” inside and never replaces your files.`),
+    h('p', { class: 'soft small' }, t`Veil makes a folder “${inside}” inside and never replaces your files.`),
   ] });
   await dialog.closed;
   return chosen;

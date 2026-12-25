@@ -3,6 +3,7 @@
 // Plays an edited sound from its parts. Nothing is made for this: the browser plays the original, jumps
 // over what was cut out, and does what it can by itself.
 
+import { t } from '../../kit/i18n.js';
 import { timeOf, totalOf } from './cuts.js';
 import { createDesk } from './sound-desk.js';
 import { PLAIN } from './sound-look.js';
@@ -67,7 +68,7 @@ export function createSoundPlayer(host, { moved, played, unknown }) {
       if (!(error instanceof DOMException) || error.name !== 'NotAllowedError') return; // It was only interrupted.
       if (!playing || audio.error) return;
       audio.muted = true;
-      try { await audio.play(); host.toast('Your browser plays without sound until you touch or click the page once.'); } catch { pause(); }
+      try { await audio.play(); host.toast(t('Your browser plays without sound until you touch or click the page once.')); } catch { pause(); }
     }
   };
   /** @param {Spot} next */

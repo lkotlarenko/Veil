@@ -5,11 +5,12 @@
 import { api } from '../kit/api.js';
 import { emptyState } from '../kit/dialog.js';
 import { explain, fill, h, icon } from '../kit/dom.js';
+import { t } from '../kit/i18n.js';
 import { buildPart } from './build.js';
 import { lookPart } from './look.js';
 import { mapPart } from './map.js';
 
-const PARTS = [['', 'How it works'], ['build', 'Plan yours'], ['look', 'Look']];
+const PARTS = [['', t('How it works')], ['build', t('Plan yours')], ['look', t('Look')]];
 const GUIDE = 'https://github.com/lkotlarenko/Veil/blob/main/docs/ADDON_SDK.md';
 
 /** @param {{ href: string }} [demo] */
@@ -17,14 +18,14 @@ export function studioPage(demo) {
   /** @type {{ element: HTMLElement, stop?: () => void } | null} */
   let part = null;
   let current = '-';
-  const tabs = h('nav', { class: 'choice', 'aria-label': 'Parts of the studio' }, PARTS.map(([name, label]) => h('a', { href: `#/settings/studio${name && `/${name}`}` }, label)));
+  const tabs = h('nav', { class: 'choice', 'aria-label': t('Parts of the studio') }, PARTS.map(([name, label]) => h('a', { href: `#/settings/studio${name && `/${name}`}` }, label)));
   const place = h('div', {});
-  const element = h('div', { class: 'studio stack fill' }, h('a', { class: 'button quiet studio-back', href: '#/settings/advanced' }, icon('arrow-left'), 'Back to the settings'), h('h2', { class: 'studio-title' }, 'Build an addon'),
-    h('p', { class: 'soft' }, 'Make a tool of your own for Veil. You need some JavaScript, and nothing else. ', h('a', { href: GUIDE, target: '_blank', rel: 'noopener noreferrer' }, 'The whole guide')), tabs, place);
+  const element = h('div', { class: 'studio stack fill' }, h('a', { class: 'button quiet studio-back', href: '#/settings/advanced' }, icon('arrow-left'), t('Back to the settings')), h('h2', { class: 'studio-title' }, t('Build an addon')),
+    h('p', { class: 'soft' }, t('Make a tool of your own for Veil. You need some JavaScript, and nothing else. '), h('a', { href: GUIDE, target: '_blank', rel: 'noopener noreferrer' }, t('The whole guide'))), tabs, place);
 
   /** @returns {Promise<{ element: HTMLElement, stop?: () => void }>} */
   async function build() {
-    if (demo) return { element: emptyState({ icon: 'monitor', title: 'This is part of the desktop app', text: 'There you plan an addon with a few switches, see the question that people will get, and download the first files.', action: { label: 'Get Veil', icon: 'download', run: () => { location.assign(demo.href); } } }) };
+    if (demo) return { element: emptyState({ icon: 'monitor', title: t('This is part of the desktop app'), text: t('There you plan an addon with a few switches, see the question that people will get, and download the first files.'), action: { label: t('Get Veil'), icon: 'download', run: () => { location.assign(demo.href); } } }) };
     try { return buildPart(await api('/api/studio')); } catch (error) { return { element: h('p', { class: 'problem' }, explain(error)) }; }
   }
   /** @param {string} name */

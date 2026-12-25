@@ -5,6 +5,7 @@
 
 import { onAction } from '../input/actions.js';
 import { fill, h, svg } from './dom.js';
+import { t } from './i18n.js';
 
 /** @typedef {{ name: string, value: number | null, text: string }} Mark ``name`` is what stands below it, ``text`` the value for people. */
 
@@ -16,7 +17,7 @@ const ROUND = 4;
 const letter = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
 
 /** The numbers of a chart for people who would rather read them. @param {string} first @param {string} second @param {Mark[]} marks */
-export const tableOf = (first, second, marks) => h('details', { class: 'chart-table' }, h('summary', {}, 'Show as a table'),
+export const tableOf = (first, second, marks) => h('details', { class: 'chart-table' }, h('summary', {}, t('Show as a table')),
   h('div', { class: 'chart-scroll' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, first), h('th', { scope: 'col' }, second))),
     h('tbody', {}, marks.map(mark => h('tr', {}, h('th', { scope: 'row' }, mark.name), h('td', {}, mark.value === null ? '–' : mark.text)))))));
 
@@ -28,14 +29,14 @@ function plot({ label, tall, draw, marks, at, middle }) {
   const drawing = svg('svg', { class: 'chart-drawing', 'aria-hidden': 'true' });
   const tip = h('div', { class: 'chart-tip', hidden: true, role: 'status' });
   const line = h('span', { class: 'chart-line', hidden: true, 'aria-hidden': 'true' });
-  const element = h('div', { class: 'chart-plot', tabIndex: 0, role: 'group', 'aria-label': `${label}. Left and right read the values.` }, drawing, line, tip);
+  const element = h('div', { class: 'chart-plot', tabIndex: 0, role: 'group', 'aria-label': t`${label}. Left and right read the values.` }, drawing, line, tip);
   let shown = -1;
   const show = (/** @type {number} */ index) => {
     const mark = marks()[index];
     shown = mark ? index : -1;
     tip.hidden = line.hidden = !mark;
     if (!mark) return;
-    fill(tip, h('strong', {}, mark.value === null ? 'Nothing' : mark.text), h('span', { class: 'soft' }, mark.name));
+    fill(tip, h('strong', {}, mark.value === null ? t('Nothing') : mark.text), h('span', { class: 'soft' }, mark.name));
     const x = middle(index) * element.clientWidth;
     line.style.translate = `${x}px 0`;
     tip.style.translate = `${Math.max(0, Math.min(element.clientWidth - tip.offsetWidth, x - tip.offsetWidth / 2))}px 0`;
@@ -134,7 +135,7 @@ export function liveLine({ label, most, points }) {
     /** @param {Mark} mark @param {string} [more] */
     push: (mark, more = '') => {
       marks = [...marks, mark].slice(-points);
-      now.textContent = mark.value === null ? 'Not known' : mark.text;
+      now.textContent = mark.value === null ? t('Not known') : mark.text;
       note.textContent = more;
       redraw();
     },

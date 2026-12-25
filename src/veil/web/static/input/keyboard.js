@@ -4,6 +4,7 @@
 
 import { currentScope } from '../kit/dialog.js';
 import { fill, h, icon } from '../kit/dom.js';
+import { t } from '../kit/i18n.js';
 import { prefs } from '../kit/prefs.js';
 import { isTextField, onAction, setKeyboard } from './actions.js';
 import { focusables, focusElement } from './focus.js';
@@ -80,8 +81,8 @@ export function openKeyboard(field) {
   let upper = false;
   const preview = h('div', { class: 'keys-preview' });
   const rows = h('div', { class: 'keys-rows' });
-  const label = field.getAttribute('aria-label') || field.labels?.[0]?.textContent || field.placeholder || 'Text';
-  const element = h('div', { class: 'keys', role: 'group', 'aria-label': 'On-screen keyboard', data: { prompts: 'keyboard', region: 'keyboard' } },
+  const label = field.getAttribute('aria-label') || field.labels?.[0]?.textContent || field.placeholder || t('Text');
+  const element = h('div', { class: 'keys', role: 'group', 'aria-label': t('On-screen keyboard'), data: { prompts: 'keyboard', region: 'keyboard' } },
     h('div', { class: 'keys-head' }, h('span', { class: 'small soft' }, label), preview), rows);
 
   const showText = () => {
@@ -116,16 +117,16 @@ export function openKeyboard(field) {
       return key(shown, shown, () => { insert(field, shown); if (upper) { upper = false; draw(shown.toLowerCase()); } });
     })));
     /** @param {Layer} next @param {string} name @param {string} text */
-    const toLayer = (next, name, text) => key(name, text, () => { layer = layer === next ? 'letters' : next; draw(name); }, `wide ${layer === next ? 'on' : ''}`);
+    const toLayer = (next, name, text) => key(name, text, () => { layer = layer === next ? 'letters' : next; draw(name); }, t`wide ${layer === next ? 'on' : ''}`);
     fill(rows, letters, h('div', { class: 'keys-row' },
-      key('Capital letters', icon('arrow-big-up'), () => { upper = !upper; draw('Capital letters'); }, `wide ${upper ? 'on' : ''}`),
-      toLayer('accents', 'Accents', 'áçõ'), toLayer('symbols', 'Signs', '?#+'),
-      key('Space', 'Space', () => insert(field, ' '), 'space'),
-      field instanceof HTMLTextAreaElement && key('New line', icon('corner-down-left'), () => insert(field, '\n'), 'wide'),
-      key('Delete', icon('delete'), () => deleteBefore(field), 'wide'),
-      key('Clear', 'Clear', () => replace(field, 0, field.value.length, ''), 'wide'),
-      key('Done', 'Done', submit, 'wide done'),
-      key('Close keyboard', icon('chevron-down'), () => closeKeyboard(true), 'wide')));
+      key(t('Capital letters'), icon('arrow-big-up'), () => { upper = !upper; draw(t('Capital letters')); }, t`wide ${upper ? 'on' : ''}`),
+      toLayer('accents', t('Accents'), 'áçõ'), toLayer('symbols', t('Signs'), '?#+'),
+      key(t('Space'), t('Space'), () => insert(field, ' '), 'space'),
+      field instanceof HTMLTextAreaElement && key(t('New line'), icon('corner-down-left'), () => insert(field, '\n'), 'wide'),
+      key(t('Delete'), icon('delete'), () => deleteBefore(field), 'wide'),
+      key(t('Clear'), t('Clear'), () => replace(field, 0, field.value.length, ''), 'wide'),
+      key(t('Done'), t('Done'), submit, t('wide done')),
+      key(t('Close keyboard'), icon('chevron-down'), () => closeKeyboard(true), 'wide')));
     const target = focus && [...rows.querySelectorAll('button')].find(item => item.dataset.key === focus);
     if (target) target.focus();
   };

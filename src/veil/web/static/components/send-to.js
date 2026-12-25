@@ -5,6 +5,7 @@
 import { api } from '../kit/api.js';
 import { openDialog, toast } from '../kit/dialog.js';
 import { explain, h, icon } from '../kit/dom.js';
+import { t } from '../kit/i18n.js';
 import { fits } from '../kit/kinds.js';
 import { chooseSharedFolder } from './shared-folder.js';
 
@@ -39,16 +40,16 @@ export async function placesFor(files, { self, inside }) {
   /** @param {() => Promise<void>} work */
   const calm = work => () => { void work().catch(error => toast(explain(error), { problem: true })); };
   /** @type {Extra[]} */
-  const places = keepers.filter(({ id }) => id !== self).map(({ id, name }) => ({ icon: 'inbox', action: `Save in ${name}`, description: 'It stays there until you delete it.', run: calm(async () => {
+  const places = keepers.filter(({ id }) => id !== self).map(({ id, name }) => ({ icon: 'inbox', action: t`Save in ${name}`, description: t('It stays there until you delete it.'), run: calm(async () => {
     for (const { ref } of files) await api('/api/files/keep', { ref, keeper: id });
-    toast(files.length === 1 ? `Saved in ${name}.` : `${files.length} files saved in ${name}.`);
+    toast(files.length === 1 ? t`Saved in ${name}.` : t`${files.length} files saved in ${name}.`);
   }) }));
   if (files.every(({ kind }) => ['image', 'video', 'audio'].includes(kind))) {
-    places.unshift({ icon: 'folder-down', action: 'Save to a folder', description: 'Keep it in one of the folders of your Gallery.', run: calm(async () => {
+    places.unshift({ icon: 'folder-down', action: 'Save to a folder', description: t('Keep it in one of the folders of your Gallery.'), run: calm(async () => {
       const place = await chooseSharedFolder({ inside });
       if (!place) return;
       const { names, folder } = await api('/api/files/save', { refs: files.map(({ ref }) => ref), folder: place.folder.id });
-      toast(names.length === 1 ? `Saved as “${names[0]}” in “${folder}”.` : `${names.length} files saved in “${folder}”.`);
+      toast(names.length === 1 ? t`Saved as “${names[0]}” in “${folder}”.` : t`${names.length} files saved in “${folder}”.`);
     }) });
   }
   return places;
@@ -67,7 +68,7 @@ export async function chooseReceiver(choices, files, extras = [], note = '') {
     ...extras.map(item => ({ icon: item.icon, action: item.action, description: item.description, choose: () => { extra = item; } })),
     ...choices.map(addon => ({ icon: addon.icon, action: actionFor(addon, files), description: addon.description, choose: () => { chosen = addon; } })),
   ];
-  const dialog = openDialog({ title: files.length === 1 ? 'What would you like to do?' : `What would you like to do with ${files.length} files?`, content: [
+  const dialog = openDialog({ title: files.length === 1 ? t('What would you like to do?') : t`What would you like to do with ${files.length} files?`, content: [
     note && h('p', { class: 'soft' }, note),
     h('div', { class: 'folder-list short' }, rows.map((row, index) => h('button', { type: 'button', class: 'folder', data: index ? {} : { first: '' }, on: { click: () => { row.choose(); dialog.close(); } } },
       icon(row.icon), h('span', { class: 'stack stack-none' }, h('strong', {}, row.action), h('span', { class: 'soft small' }, row.description))))),

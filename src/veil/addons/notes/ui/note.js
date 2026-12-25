@@ -2,6 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // One note: reading, ticking off, and writing. What is written is saved by itself.
 
+import { t } from '../../kit/i18n.js';
 import { createPictures, picturesOf, withoutFiles, written } from './pictures.js';
 import { createSounds, heardAs, soundsOf } from './sounds.js';
 import { continueList, insert, insertBelow, insertHere, prefix, takeAway, wrap } from './writing.js';
@@ -37,22 +38,22 @@ export function createNote(host, place, folders) {
   const status = h('p', { class: 'soft small', role: 'status' });
   const heading = h('h1', { tabIndex: -1, class: 'any-name' });
   const text = h('div', { class: 'card fill notes-page' });
-  const title = host.textField({ label: 'Title', maxLength: 200, autocapitalize: 'sentences', spellcheck: true, on: { input: () => { draft.title = title.input.value; changed(); } } });
-  const body = host.textField({ label: 'Text', multiline: true, rows: 14, maxLength: LONGEST, autocapitalize: 'sentences', spellcheck: true, on: {
+  const title = host.textField({ label: t('Title'), maxLength: 200, autocapitalize: 'sentences', spellcheck: true, on: { input: () => { draft.title = title.input.value; changed(); } } });
+  const body = host.textField({ label: t('Text'), multiline: true, rows: 14, maxLength: LONGEST, autocapitalize: 'sentences', spellcheck: true, on: {
     input: () => { draft.body = body.input.value; changed(); },
     keydown: (/** @type {KeyboardEvent} */ event) => { if (event.key === 'Enter' && !event.isComposing && !event.shiftKey && continueList(area)) event.preventDefault(); },
   } });
   const area = /** @type {HTMLTextAreaElement} */ (/** @type {unknown} */ (body.input));
   area.classList.add('notes-area');
-  const folder = host.textField({ label: 'Folder', maxLength: 60, autocapitalize: 'sentences', on: { input: () => { draft.folder = folder.input.value.trim(); changed(); } } });
-  const known = button({ label: 'Choose a folder', icon: 'folder-open', onClick: async () => {
-    const chosen = await host.choose('Folder', [{ value: '', label: 'No folder' }, ...folders().map(name => ({ value: name, label: name }))], draft.folder);
+  const folder = host.textField({ label: t('Folder'), maxLength: 60, autocapitalize: 'sentences', on: { input: () => { draft.folder = folder.input.value.trim(); changed(); } } });
+  const known = button({ label: t('Choose a folder'), icon: 'folder-open', onClick: async () => {
+    const chosen = await host.choose(t('Folder'), [{ value: '', label: t('No folder') }, ...folders().map(name => ({ value: name, label: name }))], draft.folder);
     if (chosen !== undefined) { folder.input.value = chosen; draft.folder = chosen; changed(); }
   } });
-  const tags = host.tagInput({ label: 'Tags', placeholder: 'Add a tag', spaces: true, onChange: next => { draft.tags = next.map(tag => tag.toLowerCase().slice(0, 40)).slice(0, 20); changed(); } });
+  const tags = host.tagInput({ label: t('Tags'), placeholder: t('Add a tag'), spaces: true, onChange: next => { draft.tags = next.map(tag => tag.toLowerCase().slice(0, 40)).slice(0, 20); changed(); } });
   /** Put pictures where the cursor is. @param {File[]} files */
   const attach = async files => {
-    host.toast(files.length === 1 ? 'Adding the picture…' : `Adding ${files.length} pictures…`);
+    host.toast(files.length === 1 ? t('Adding the picture…') : t`Adding ${files.length} pictures…`);
     await pictures.send(files, { sent: picture => insert(area, written(picture)) });
     host.focusElement(area);
   };
@@ -61,7 +62,7 @@ export function createNote(host, place, folders) {
     const { current } = visit;
     await sounds.send(files, { sent: async sound => {
       if (active && visit.current === current) { if (!writing) { writing = true; draw(); } insert(area, heardAs(sound)); return; }
-      if (await host.attempt(() => host.api('save', { body: heardAs(sound) }))) host.toast(`“${sound.name}” is in a new note.`);
+      if (await host.attempt(() => host.api('save', { body: heardAs(sound) }))) host.toast(t`“${sound.name}” is in a new note.`);
     } });
     if (active && visit.current === current) host.focusElement(area);
   };
@@ -70,69 +71,69 @@ export function createNote(host, place, folders) {
   const addDay = async () => {
     const now = new Date();
     const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-');
-    const day = await host.askDay({ title: 'Which day?', value: today, today });
+    const day = await host.askDay({ title: t('Which day?'), value: today, today });
     if (day) insertHere(area, day);
     host.focusElement(area);
   };
   /** @param {string} label @param {string} icon @param {() => void} run */
   const sign = (label, icon, run) => button({ label, icon, iconOnly: true, onClick: () => { run(); host.focusElement(area); } });
-  const tools = h('div', { class: 'row', role: 'group', 'aria-label': 'Signs' },
-    sign('Heading', 'heading-2', () => prefix(area, '## ')), button({ label: 'Bold', onClick: () => { wrap(area, '**'); host.focusElement(area); } }), sign('List', 'list', () => prefix(area, '- ')),
-    sign('List to tick off', 'list-checks', () => prefix(area, '- [ ] ')), button({ label: 'Day', icon: 'calendar', iconOnly: true, onClick: () => { void addDay(); } }), sign('Code', 'code', () => wrap(area, '`')), pictures.picker('Picture', files => { void attach(files); }), sounds.picker(files => { void attachSounds(files); }));
+  const tools = h('div', { class: 'row', role: 'group', 'aria-label': t('Signs') },
+    sign(t('Heading'), 'heading-2', () => prefix(area, '## ')), button({ label: t('Bold'), onClick: () => { wrap(area, '**'); host.focusElement(area); } }), sign(t('List'), 'list', () => prefix(area, '- ')),
+    sign(t('List to tick off'), 'list-checks', () => prefix(area, '- [ ] ')), button({ label: t('Day'), icon: 'calendar', iconOnly: true, onClick: () => { void addDay(); } }), sign(t('Code'), 'code', () => wrap(area, '`')), pictures.picker(t('Picture'), files => { void attach(files); }), sounds.picker(files => { void attachSounds(files); }));
   const heard = h('section', { class: 'stack fill', hidden: true });
-  const form = h('div', { class: 'card stack fill' }, title.element, tools, sounds.progress, body.element, heard, h('div', { class: 'row notes-folder' }, h('div', { class: 'grow' }, folder.element), known), h('div', { class: 'field' }, h('span', { class: 'label' }, 'Tags'), tags.element));
+  const form = h('div', { class: 'card stack fill' }, title.element, tools, sounds.progress, body.element, heard, h('div', { class: 'row notes-folder' }, h('div', { class: 'grow' }, folder.element), known), h('div', { class: 'field' }, h('span', { class: 'label' }, t('Tags')), tags.element));
 
   /** What was just written into the note, with a way back. */
   const news = h('div', { class: 'card row row-apart notes-news', role: 'status', hidden: true });
   const forget = () => { news.hidden = true; fill(news); };
 
-  const name = () => draft.title.trim() || host.plainText(draft.body).trim().split('\n')[0].slice(0, 60) || 'New note';
-  const edit = button({ label: 'Edit', icon: 'pencil', kind: 'primary', first: true, onClick: () => { writing = !writing; draw(); host.focusElement(writing ? area : edit); } });
-  const pin = button({ label: 'Pin', icon: 'pin', iconOnly: true, pressed: false, onClick: () => host.attempt(async () => {
+  const name = () => draft.title.trim() || host.plainText(draft.body).trim().split('\n')[0].slice(0, 60) || t('New note');
+  const edit = button({ label: t('Edit'), icon: 'pencil', kind: 'primary', first: true, onClick: () => { writing = !writing; draw(); host.focusElement(writing ? area : edit); } });
+  const pin = button({ label: t('Pin'), icon: 'pin', iconOnly: true, pressed: false, onClick: () => host.attempt(async () => {
     if (!(await save()) || !note.id) return;
     take((await host.api('save', { id: note.id, version: note.version, pinned: !note.pinned })).note);
   }) });
   const actions = h('div', { class: 'row' }, edit, pin,
-    button({ label: 'Copy', icon: 'copy', iconOnly: true, onClick: () => { void host.copyText(draft.body); } }),
-    button({ label: 'Save as a file', icon: 'download', iconOnly: true, onClick: async () => {
-      const kind = await host.choose('Save as a file', [{ value: 'md', label: 'Markdown', note: 'With all signs, for other programs for notes' }, { value: 'txt', label: 'Plain text', note: 'Without signs' }]);
+    button({ label: t('Copy'), icon: 'copy', iconOnly: true, onClick: () => { void host.copyText(draft.body); } }),
+    button({ label: t('Save as a file'), icon: 'download', iconOnly: true, onClick: async () => {
+      const kind = await host.choose(t('Save as a file'), [{ value: 'md', label: 'Markdown', note: t('With all signs, for other programs for notes') }, { value: 'txt', label: t('Plain text'), note: t('Without signs') }]);
       const full = draft.title.trim() ? `# ${draft.title.trim()}\n\n${draft.body}` : draft.body;
       // The pictures lie in Veil, so another program could not find them.
       if (kind) host.saveFile(`${name()}.${kind}`, kind === 'md' ? withoutFiles(full) : host.plainText(full));
-      if (kind && (picturesOf(full).length || soundsOf(full).length)) host.toast('The file has the text only. Pictures and sounds have a download of their own.');
+      if (kind && (picturesOf(full).length || soundsOf(full).length)) host.toast(t('The file has the text only. Pictures and sounds have a download of their own.'));
     } }),
-    host.canSend(['text']) && button({ label: 'Use in another tool', icon: 'wrench', iconOnly: true, onClick: async () => {
+    host.canSend(['text']) && button({ label: t('Use in another tool'), icon: 'wrench', iconOnly: true, onClick: async () => {
       if ((await save()) && note.id) await host.sendTo([{ id: note.id, name: `${name()}.md`, kind: 'text', size: new Blob([note.body]).size, thumb: '' }]);
     } }),
-    button({ label: 'Delete', icon: 'trash', iconOnly: true, kind: 'danger', onClick: async () => {
-      if (!(await host.ask({ title: `Delete “${name()}”?`, text: 'This cannot be undone.', confirm: 'Delete' }))) return;
+    button({ label: t('Delete'), icon: 'trash', iconOnly: true, kind: 'danger', onClick: async () => {
+      if (!(await host.ask({ title: t`Delete “${name()}”?`, text: t('This cannot be undone.'), confirm: t('Delete') }))) return;
       clearTimeout(timer);
       if (saving) await saving;
       const { id } = note;
       active = false; // The news about it are not news here.
       if (await host.attempt(async () => { if (id) await host.api('remove', { ids: [id] }); })) host.go(''); else active = true;
     } }));
-  fill(place, h('div', {}, button({ label: 'All notes', icon: 'arrow-left', kind: 'quiet', onClick: () => host.go('') })), heading, actions, status, news, form, text);
+  fill(place, h('div', {}, button({ label: t('All notes'), icon: 'arrow-left', kind: 'quiet', onClick: () => host.go('') })), heading, actions, status, news, form, text);
 
   /** Put what was said below its sound. @param {import('./sounds.js').Sound} sound @param {string} words */
   const putText = (sound, words) => {
     if (!active || !soundsOf(draft.body).includes(sound.id)) return;
-    if (!words.trim()) { host.toast('Veil heard no speech in this sound.'); return; }
-    if (draft.body.length + words.length + 4 > LONGEST) { host.toast('This note would get too long. Use “More” next to the sound to copy the text or to save it.', { problem: true }); return; }
+    if (!words.trim()) { host.toast(t('Veil heard no speech in this sound.')); return; }
+    if (draft.body.length + words.length + 4 > LONGEST) { host.toast(t('This note would get too long. Use “More” next to the sound to copy the text or to save it.'), { problem: true }); return; }
     const piece = insertBelow(area, `](sound:${sound.id})`, words);
     draft.body = area.value;
     changed(0);
     draw();
-    const undo = button({ label: 'Undo', icon: 'undo-2', onClick: () => {
-      if (!takeAway(area, piece)) { host.toast('The text was changed since then. You can delete it by hand.'); return; }
+    const undo = button({ label: t('Undo'), icon: 'undo-2', onClick: () => {
+      if (!takeAway(area, piece)) { host.toast(t('The text was changed since then. You can delete it by hand.')); return; }
       draft.body = area.value;
       changed(0);
       draw();
       forget();
       host.focusElement(writing ? area : edit);
     } });
-    fill(news, h('span', { class: 'grow' }, `The text of “${sound.name}” is in your note.`), h('div', { class: 'row' }, undo,
-      button({ label: 'Clean up the text', icon: 'wand-sparkles', onClick: () => { void sounds.clean(sound); } }), button({ label: 'Close', icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { forget(); host.focusElement(edit); } })));
+    fill(news, h('span', { class: 'grow' }, t`The text of “${sound.name}” is in your note.`), h('div', { class: 'row' }, undo,
+      button({ label: t('Clean up the text'), icon: 'wand-sparkles', onClick: () => { void sounds.clean(sound); } }), button({ label: t('Close'), icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => { forget(); host.focusElement(edit); } })));
     news.hidden = false;
   };
 
@@ -144,11 +145,11 @@ export function createNote(host, place, folders) {
     if (!writing) return;
     const now = there.map(sound => sounds.view(sound.id, sound.name));
     if (now.length === heard.childElementCount - 1 && now.every((element, at) => heard.children[at + 1] === element)) return;
-    fill(heard, there.length > 0 && h('h2', {}, there.length === 1 ? 'Sound in this note' : 'Sounds in this note'), now);
+    fill(heard, there.length > 0 && h('h2', {}, there.length === 1 ? t('Sound in this note') : t('Sounds in this note')), now);
   };
   const draw = () => {
     fill(heading, name());
-    fill(edit, host.icon(writing ? 'check' : 'pencil'), writing ? 'Done' : 'Edit');
+    fill(edit, host.icon(writing ? 'check' : 'pencil'), writing ? t('Done') : t('Edit'));
     pin.setAttribute('aria-pressed', String(note.pinned));
     drawSounds();
     form.hidden = !writing;
@@ -160,7 +161,7 @@ export function createNote(host, place, folders) {
       const shown = new Set();
       const line = document.activeElement instanceof HTMLElement && text.contains(document.activeElement) ? document.activeElement.dataset.line : undefined;
       const about = [draft.folder, ...draft.tags.map(tag => `#${tag}`)].filter(Boolean).join(' · ');
-      fill(text, about && h('p', { class: 'soft small' }, about), draft.body.trim() ? host.markdown(draft.body, { copy: code => { void host.copyText(code); }, picture: (id, title) => pictures.preview(id, title, () => picturesOf(draft.body)), sound: (id, title) => (shown.has(id) ? title : shown.add(id) && sounds.view(id, title)), check: (at, done) => { draft.body = host.setCheck(draft.body, at, done); changed(0); draw(); } }) : h('p', { class: 'soft' }, 'This note is empty.'));
+      fill(text, about && h('p', { class: 'soft small' }, about), draft.body.trim() ? host.markdown(draft.body, { copy: code => { void host.copyText(code); }, picture: (id, title) => pictures.preview(id, title, () => picturesOf(draft.body)), sound: (id, title) => (shown.has(id) ? title : shown.add(id) && sounds.view(id, title)), check: (at, done) => { draft.body = host.setCheck(draft.body, at, done); changed(0); draw(); } }) : h('p', { class: 'soft' }, t('This note is empty.')));
       if (inside) inside.focus({ preventScroll: true });
       if (line) /** @type {HTMLElement | null} */ (text.querySelector(`[data-line="${line}"]`))?.focus();
     }
@@ -184,7 +185,7 @@ export function createNote(host, place, folders) {
   /** @param {number} [pause] */
   const changed = (pause = PAUSE) => {
     fill(heading, name());
-    fill(status, dirty() ? 'Not saved yet' : '');
+    fill(status, dirty() ? t('Not saved yet') : '');
     drawSounds();
     clearTimeout(timer);
     timer = setTimeout(() => { void save(); }, pause);
@@ -209,25 +210,25 @@ export function createNote(host, place, folders) {
       for (const part of PARTS) if (JSON.stringify(draft[part]) === JSON.stringify(sent[part])) Object.assign(draft, { [part]: saved[part] });
       note = saved;
       if (made && active) history.replaceState(null, '', `#/notes/note/${note.id}`);
-      fill(status, 'Saved');
+      fill(status, t('Saved'));
       return true;
     } catch (error) {
       const code = /** @type {{ code?: string }} */ (error).code;
       if (code === 'changed') return conflict();
-      if (code === 'gone') { note = fresh(); fill(status, 'This note was deleted on another device. Your text becomes a new note.'); return true; }
-      fill(status, `Not saved: ${host.explain(error)}`);
+      if (code === 'gone') { note = fresh(); fill(status, t('This note was deleted on another device. Your text becomes a new note.')); return true; }
+      fill(status, t`Not saved: ${host.explain(error)}`);
       if (active) timer = setTimeout(() => { void save(); }, AGAIN);
       return false;
     }
   };
   const conflict = async () => {
     const other = (await host.api(`note?id=${note.id}`)).note;
-    const choice = await host.choose('This note was changed on another device', [
-      { value: 'both', label: 'Keep both', note: 'Your text becomes a note of its own' }, { value: 'mine', label: 'Keep the text of this device' }, { value: 'other', label: 'Keep the text of the other device' }]);
+    const choice = await host.choose(t('This note was changed on another device'), [
+      { value: 'both', label: t('Keep both'), note: t('Your text becomes a note of its own') }, { value: 'mine', label: t('Keep the text of this device') }, { value: 'other', label: t('Keep the text of the other device') }]);
     if (choice === 'mine') { note = other; return true; }
     if (choice === 'other') { take(other); return true; }
     note = fresh(); // Without an answer, nothing is lost either.
-    if (!draft.title.endsWith('(copy)')) draft.title = `${name()} (copy)`;
+    if (!draft.title.endsWith('(copy)')) draft.title = t`${name()} (copy)`;
     title.input.value = draft.title;
     return true;
   };
@@ -238,7 +239,7 @@ export function createNote(host, place, folders) {
     try {
       const next = (await host.api(`note?id=${id}`)).note;
       if (active && note.id === id && next.version > version && !saving && !dirty()) take(next);
-    } catch (error) { if (/** @type {{ code?: string }} */ (error).code === 'gone' && active && note.id === id && !saving && !dirty()) { active = false; host.toast('This note was deleted on another device.'); host.go(''); } }
+    } catch (error) { if (/** @type {{ code?: string }} */ (error).code === 'gone' && active && note.id === id && !saving && !dirty()) { active = false; host.toast(t('This note was deleted on another device.')); host.go(''); } }
   });
   addEventListener('beforeunload', event => { if (active && dirty()) event.preventDefault(); }, { signal: host.signal });
 

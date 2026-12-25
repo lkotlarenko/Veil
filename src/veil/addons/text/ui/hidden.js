@@ -5,6 +5,8 @@
 // Some of them are needed: emoji are often several characters joined by a hidden one, and some
 // scripts use hidden characters to shape their letters. Those are never reported or removed.
 
+import { t } from '../../kit/i18n.js';
+
 /**
  * @typedef {'marker' | 'zero' | 'space' | 'direction' | 'tag' | 'variation' | 'control' | 'line' | 'accent' | 'private'} Group
  * @typedef {{ at: number, length: number, count: number, group: Group, code: string, name: string }} Find ``count`` equal characters in a row
@@ -13,30 +15,30 @@
 
 /** What the groups are called, and what happens to them. @type {Record<Group, [string, string]>} */
 export const GROUPS = {
-  marker: ['Leftover markers of AI chats', 'Removed'],
-  zero: ['Characters without a width', 'Removed'],
-  space: ['Unusual spaces', 'Become normal spaces'],
-  direction: ['Characters that change the direction', 'Removed'],
-  tag: ['Hidden tag letters', 'Removed'],
-  variation: ['Stray style selectors', 'Removed'],
-  control: ['Control characters', 'Removed'],
-  line: ['Unusual line breaks', 'Become normal line breaks'],
-  accent: ['Split accents', 'Become one character'],
-  private: ['Characters without a fixed meaning', 'Removed'],
+  marker: [t('Leftover markers of AI chats'), t('Removed')],
+  zero: [t('Characters without a width'), t('Removed')],
+  space: [t('Unusual spaces'), t('Become normal spaces')],
+  direction: [t('Characters that change the direction'), t('Removed')],
+  tag: [t('Hidden tag letters'), t('Removed')],
+  variation: [t('Stray style selectors'), t('Removed')],
+  control: [t('Control characters'), t('Removed')],
+  line: [t('Unusual line breaks'), t('Become normal line breaks')],
+  accent: [t('Split accents'), t('Become one character')],
+  private: [t('Characters without a fixed meaning'), t('Removed')],
 };
 /** Some fonts put their logos there, so these only go if somebody wants that. @type {Group[]} */
 export const OPTIONAL = ['private'];
 
 /** @type {Record<number, string>} */
 const NAMES = {
-  0xad: 'Soft hyphen', 0x34f: 'Combining grapheme joiner', 0x61c: 'Arabic letter mark', 0x115f: 'Hangul filler', 0x1160: 'Hangul filler', 0x17b4: 'Khmer inherent vowel', 0x17b5: 'Khmer inherent vowel',
-  0x180e: 'Mongolian vowel separator', 0x200b: 'Zero width space', 0x200c: 'Zero width non-joiner', 0x200d: 'Zero width joiner', 0x2060: 'Word joiner', 0x2061: 'Invisible function sign', 0x2062: 'Invisible times', 0x2063: 'Invisible separator', 0x2064: 'Invisible plus',
-  0x3164: 'Hangul filler', 0xfeff: 'Byte order mark', 0xffa0: 'Hangul filler', 0xfff9: 'Annotation mark', 0xfffa: 'Annotation mark', 0xfffb: 'Annotation mark',
-  0xa0: 'No-break space', 0x1680: 'Ogham space', 0x2000: 'En quad', 0x2001: 'Em quad', 0x2002: 'En space', 0x2003: 'Em space', 0x2004: 'Three-per-em space', 0x2005: 'Four-per-em space', 0x2006: 'Six-per-em space',
-  0x2007: 'Figure space', 0x2008: 'Punctuation space', 0x2009: 'Thin space', 0x200a: 'Hair space', 0x202f: 'Narrow no-break space', 0x205f: 'Mathematical space', 0x3000: 'Ideographic space',
-  0x200e: 'Left-to-right mark', 0x200f: 'Right-to-left mark', 0x202a: 'Left-to-right embedding', 0x202b: 'Right-to-left embedding', 0x202c: 'End of direction', 0x202d: 'Left-to-right override', 0x202e: 'Right-to-left override',
-  0x2066: 'Left-to-right isolate', 0x2067: 'Right-to-left isolate', 0x2068: 'First strong isolate', 0x2069: 'End of isolate',
-  0x0b: 'Vertical tab', 0x0c: 'Form feed', 0x85: 'Next line', 0x2028: 'Line separator', 0x2029: 'Paragraph separator', 0x00: 'Null', 0x7f: 'Delete', 0x1b: 'Escape',
+  0xad: t('Soft hyphen'), 0x34f: t('Combining grapheme joiner'), 0x61c: t('Arabic letter mark'), 0x115f: t('Hangul filler'), 0x1160: t('Hangul filler'), 0x17b4: t('Khmer inherent vowel'), 0x17b5: t('Khmer inherent vowel'),
+  0x180e: t('Mongolian vowel separator'), 0x200b: t('Zero width space'), 0x200c: t('Zero width non-joiner'), 0x200d: t('Zero width joiner'), 0x2060: t('Word joiner'), 0x2061: t('Invisible function sign'), 0x2062: t('Invisible times'), 0x2063: t('Invisible separator'), 0x2064: t('Invisible plus'),
+  0x3164: t('Hangul filler'), 0xfeff: t('Byte order mark'), 0xffa0: t('Hangul filler'), 0xfff9: t('Annotation mark'), 0xfffa: t('Annotation mark'), 0xfffb: t('Annotation mark'),
+  0xa0: t('No-break space'), 0x1680: t('Ogham space'), 0x2000: t('En quad'), 0x2001: t('Em quad'), 0x2002: t('En space'), 0x2003: t('Em space'), 0x2004: t('Three-per-em space'), 0x2005: t('Four-per-em space'), 0x2006: t('Six-per-em space'),
+  0x2007: t('Figure space'), 0x2008: t('Punctuation space'), 0x2009: t('Thin space'), 0x200a: t('Hair space'), 0x202f: t('Narrow no-break space'), 0x205f: t('Mathematical space'), 0x3000: t('Ideographic space'),
+  0x200e: t('Left-to-right mark'), 0x200f: t('Right-to-left mark'), 0x202a: t('Left-to-right embedding'), 0x202b: t('Right-to-left embedding'), 0x202c: t('End of direction'), 0x202d: t('Left-to-right override'), 0x202e: t('Right-to-left override'),
+  0x2066: t('Left-to-right isolate'), 0x2067: t('Right-to-left isolate'), 0x2068: t('First strong isolate'), 0x2069: t('End of isolate'),
+  0x0b: t('Vertical tab'), 0x0c: t('Form feed'), 0x85: t('Next line'), 0x2028: t('Line separator'), 0x2029: t('Paragraph separator'), 0x00: t('Null'), 0x7f: t('Delete'), 0x1b: 'Escape',
 };
 const ZERO = new Set([0xad, 0x34f, 0x115f, 0x1160, 0x17b4, 0x17b5, 0x180e, 0x200b, 0x200c, 0x200d, 0x2060, 0x2061, 0x2062, 0x2063, 0x2064, 0x3164, 0xfeff, 0xffa0, 0xfff9, 0xfffa, 0xfffb]);
 const SPACES = new Set([0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a, 0x202f, 0x205f, 0x3000]);
@@ -118,10 +120,10 @@ function judge(text, at, code, rightToLeft) {
 /** @param {number} code @param {Group} group */
 function nameOf(code, group) {
   if (NAMES[code]) return NAMES[code];
-  if (group === 'tag') return code > 0xe0020 && code < 0xe007f ? `Hidden letter “${String.fromCharCode(code - 0xe0000)}”` : 'Hidden tag';
-  if (group === 'variation') return `Style selector ${code >= 0xe0100 ? code - 0xe0100 + 17 : code >= 0xfe00 ? code - 0xfe00 + 1 : code - 0x180a}`;
-  if (group === 'private') return 'Private character';
-  return code >= 0xd800 && code <= 0xdfff ? 'Half a character' : 'Control character';
+  if (group === 'tag') return code > 0xe0020 && code < 0xe007f ? t`Hidden letter “${String.fromCharCode(code - 0xe0000)}”` : t('Hidden tag');
+  if (group === 'variation') return t`Style selector ${code >= 0xe0100 ? code - 0xe0100 + 17 : code >= 0xfe00 ? code - 0xfe00 + 1 : code - 0x180a}`;
+  if (group === 'private') return t('Private character');
+  return code >= 0xd800 && code <= 0xdfff ? t('Half a character') : t('Control character');
 }
 
 /** Letters whose accents are characters of their own, and Korean letters in parts. */
@@ -138,7 +140,7 @@ export function scan(text) {
   const markers = [];
   for (const { 0: found, index } of text.matchAll(MARKER)) {
     markers.push([index, index + found.length]);
-    finds.push({ at: index, length: found.length, count: 1, group: 'marker', code: 'U+E200', name: 'Source marker' });
+    finds.push({ at: index, length: found.length, count: 1, group: 'marker', code: 'U+E200', name: t('Source marker') });
   }
   let line = { from: 0, to: -1, right: false };
   const rightToLeft = (/** @type {number} */ at) => {
@@ -166,7 +168,7 @@ export function scan(text) {
   for (const { index, 0: found } of text.matchAll(SPLIT)) {
     const whole = found.normalize('NFC');
     if (whole === found || whole.length >= found.length) continue;
-    finds.push({ at: index, length: found.length, count: 1, group: 'accent', code: [...found].map(char => codeText(/** @type {number} */ (char.codePointAt(0)))).join(' '), name: `“${whole}” in ${[...found].length} parts` });
+    finds.push({ at: index, length: found.length, count: 1, group: 'accent', code: [...found].map(char => codeText(/** @type {number} */ (char.codePointAt(0)))).join(' '), name: t`“${whole}” in ${[...found].length} parts` });
   }
   return finds.sort((a, b) => a.at - b.at);
 }

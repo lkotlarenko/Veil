@@ -2,6 +2,8 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Speaks Japanese with a voice of this device. Voices that send the text to a service are never used.
 
+import { t } from '../../kit/i18n.js';
+
 /** @returns {{ own: SpeechSynthesisVoice | null, remote: boolean }} */
 function find() {
   const voices = 'speechSynthesis' in window ? speechSynthesis.getVoices().filter(voice => /^ja\b|^ja[-_]/i.test(voice.lang)) : [];
@@ -12,8 +14,8 @@ export const voice = {
   ready: () => !!find().own,
   /** Why there is no sound, and what to do about it. */
   why: () => (find().remote
-    ? 'The Japanese voice of this browser works through the internet, so Veil does not use it. Add a Japanese voice in the language settings of your device, and restart the browser.'
-    : 'This browser has no Japanese voice. Add one in the language settings of your device, and restart the browser. Until then, the text below each character tells you how it sounds.'),
+    ? t('The Japanese voice of this browser works through the internet, so Veil does not use it. Add a Japanese voice in the language settings of your device, and restart the browser.')
+    : t('This browser has no Japanese voice. Add one in the language settings of your device, and restart the browser. Until then, the text below each character tells you how it sounds.')),
   /** @param {string} text */
   say: text => {
     const { own } = find();
