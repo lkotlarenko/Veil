@@ -31,7 +31,7 @@ on a phone, a tablet, a TV or the computer itself.
 - **Safe in your network.** Only this computer can connect until you allow your Wi-Fi. Then every device needs your password or a code
   from you, and the connection is encrypted.
 - **For the whole household.** Everybody can have an own password and own things that nobody else sees. You decide which folders the others may look at.
-- **Light.** 0 ms of processor time and no wake-ups while idle, and about 50 MB of memory for the server.
+- **Light.** 0 ms of processor time and no wake-ups while idle, and about 55 MB of memory for the server.
 - **From the desk to the sofa.** Everything works by touch, mouse, keyboard, or with a gamepad alone, including typing.
 - **One app for many small jobs.** The tools work together: send files from the Gallery to a tool, and find the results in the Gallery.
 - **Nothing gets lost.** One encrypted file keeps everything of Veil, made by hand or by itself, and Veil brings it back with a few clicks.

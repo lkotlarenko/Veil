@@ -162,7 +162,9 @@ class Changes:
         real = root.resolve(strict=True)
         path = exact_folder(real, directory)
         if path is None:
-            raise Problem("This folder no longer exists. Please choose another one.")
+            raise Problem(
+                "This folder no longer exists. Please choose another one.", status=404, code="folder_gone"
+            )
         self._context.rights.check_change(path)
         name = safe_name(inside, "").lstrip(".- ")
         try:
