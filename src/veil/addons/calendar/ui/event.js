@@ -47,7 +47,7 @@ export function createEvent(host, leave) {
       h('div', { class: 'row' }, calendar?.writable && change, button({ label: t('Save as file'), icon: 'download', onClick: () => host.attempt(async () => {
         const file = await host.api(`export?event=${event.id}`);
         await host.shareFile({ name: file.name, kind: 'calendar', content: new Blob([file.text], { type: 'text/calendar' }) });
-      }) }), calendar?.writable && button({ label: t('Delete'), icon: 'trash', kind: 'danger', onClick: () => { void remove(event); } }))));
+      }) }), host.canShare && button({ label: t('Share with somebody'), icon: 'share-2', onClick: () => host.share('event', event.id, titleOf(event)) }), calendar?.writable && button({ label: t('Delete'), icon: 'trash', kind: 'danger', onClick: () => { void remove(event); } }))));
   };
   return {
     element,

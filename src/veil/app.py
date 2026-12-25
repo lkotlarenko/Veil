@@ -300,6 +300,7 @@ class Application:
                 self.host_database, self.host_secrets, self.household.people, folders, self.keepers, own.contents, own.steps,
             )  # fmt: skip
             own.furnish(self.outbound, self.binaries, self.services, self.household.seat(own.profile), copies)
+            self.household.connect(own)
             self.addons, self.backups, self.navigation, self.home = (
                 own.addons,
                 own.backups,

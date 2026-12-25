@@ -29,6 +29,7 @@ from veil.security.paths import new_file_flags, resolve_inside
 
 UPLOADS = "upload"
 RESULTS = "job"  # The finished file of a task, until it is deleted.
+SHARED = "shared"  # What somebody else shares, see ``sharing.py``.
 MAX_FILES = 100
 MAX_PAGE = 60
 MAX_UPLOAD = 4 * 1024**3
@@ -129,6 +130,7 @@ class InputFiles:
         self._sources: dict[str, tuple[str, FileSource, Sequence[str]]] = {}
         self._keepers: dict[str, tuple[str, FileKeeper]] = {}
         self.find_result: Callable[[str], OfferedFile | None] = lambda job_id: None
+        self.find_shared: Callable[[str], OfferedFile | None] = lambda name: None
         self._arriving: dict[str, int] = {}
         self.clean_up()
 
@@ -196,6 +198,8 @@ class InputFiles:
             found = OfferedFile(path, path.name) if path else None
         elif source_id == RESULTS:
             found = self.find_result(item_id)
+        elif source_id == SHARED:
+            found = self.find_shared(item_id)
         elif offered := self._sources.get(source_id):
             found = offered[1].locate_file(item_id)
         if found is None:

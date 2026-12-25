@@ -33,6 +33,7 @@ from veil.core.services.folder import ScopedFolder
 from veil.core.services.registry import Services
 from veil.core.settings import Settings
 from veil.core.shared import SharedFolders
+from veil.core.sharing import Parcel, SharedItem
 from veil.core.stands import Alarms
 from veil.core.transcription import LIBRARY as SPEECH
 from veil.core.transcription import Transcriber
@@ -498,6 +499,29 @@ class Addon(Described):
 
     def keep_cards(self, source: str, deck: str, cards: Sequence[StudyCard]) -> KeptCards:
         """Take cards from another addon, and update those with the same key."""
+        raise NotImplementedError
+
+    # --- What people show each other, see ``core/sharing.py``. The item was checked to be shared, and never comes from the other person.
+
+    def shared_item(self, kind: str, item: str) -> SharedItem | None:
+        """Say how something looks that is or will be shared, or nothing if it is gone for good. If it is only out of reach, raise a
+        Problem. It has to be quick."""
+        raise NotImplementedError
+
+    def shared_file(self, kind: str, item: str, file_id: str, *, small: bool) -> OfferedFile | None:
+        """Find a file that ``shared_item`` has just named. With ``small``, a small picture of it."""
+        return None
+
+    def change_shared(self, kind: str, item: str, values: Mapping[str, Any], version: str) -> None:
+        """Change some of the ``fields`` of a shared thing. If ``version`` is not the present one, raise a Problem."""
+        raise NotImplementedError
+
+    def pack_shared(self, job: Job, kind: str, item: str) -> Parcel:
+        """Make a copy for somebody else, without anything that is only about the giver, such as folders or progress."""
+        raise NotImplementedError
+
+    def unpack_shared(self, job: Job, parcel: Parcel) -> str:
+        """Keep a copy that the same addon of somebody else has packed. Return the path that opens it."""
         raise NotImplementedError
 
     def glance(self, name: str) -> Glance | None:

@@ -75,6 +75,7 @@ export default function start(host) {
   const albumName = h('h2', { class: 'any-name' });
   const albumHead = h('div', { class: 'row', hidden: true },
     button({ label: t('All albums'), icon: 'arrow-left', iconOnly: true, onClick: () => host.go('albums') }), albumName,
+    host.canShare && button({ label: t('Share with somebody'), icon: 'share-2', iconOnly: true, kind: 'quiet', onClick: () => host.share('album', album, albumName.textContent || t('Album')) }),
     button({ label: t('Rename album'), icon: 'pencil', iconOnly: true, kind: 'quiet', onClick: () => { void renameAlbum(); } }),
     button({ label: t('Delete album'), icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => { void deleteAlbum(); } }));
 

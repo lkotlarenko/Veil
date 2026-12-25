@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from veil.core import settings
+from veil.core import settings, sharing
 from veil.core.community import tables as community
 from veil.core.database import Database, Migration, fit
 from veil.core.household import activity, people
@@ -27,6 +27,7 @@ STEPS: Mapping[str, Sequence[Migration]] = {
     "community": community.MIGRATIONS,
     "household": people.MIGRATIONS,
     "activity": activity.MIGRATIONS,
+    "sharing": sharing.MIGRATIONS,
 }
 # What moves, and which rows of it.
 HOSTS: Mapping[str, str] = {

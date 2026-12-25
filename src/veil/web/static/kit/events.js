@@ -70,6 +70,7 @@ function connect() {
   source.addEventListener('moved', event => tell('moved', JSON.parse(event.data).port));
   source.addEventListener('addons', () => tell('addons'));
   source.addEventListener('themes', () => tell('themes'));
+  source.addEventListener('shares', event => tell('shares', JSON.parse(event.data)));
   source.addEventListener('note', event => tell('note', JSON.parse(event.data)));
   for (const kind of ['services', 'backup', 'notifications', 'users']) source.addEventListener(kind, () => tell(kind));
   source.addEventListener('job', event => noteJob(JSON.parse(event.data)));

@@ -32,13 +32,16 @@ from veil.core.manifest import (
 from veil.core.media_types import FILE_KINDS, KINDS
 from veil.core.notifications.notes import NoteError, Topic, check_topics
 from veil.core.settings import Setting
+from veil.core.sharing import Shareable
 
 if TYPE_CHECKING:
     from veil.core.contract import Addon
 
 SWITCHES = "addons"  # Whose settings tell which addons are on.
 # Names that already belong to a part of Veil: its programs, addons, uploads, addons by others, notifications and Veil itself.
-RESERVED = frozenset({"programs", SWITCHES, "upload", "community", "notifications", "veil"})
+RESERVED = frozenset(
+    {"programs", SWITCHES, "upload", "community", "notifications", "veil", "shared", "sharing", "settings"}
+)
 
 
 class ContractError(TypeError):
@@ -141,7 +144,8 @@ class Described:
     ``notifies`` lists what the owner can hear about in notifications, see ``core/notifications/notes.py``.
     ``calendar_feeds`` lists dates that a calendar may show, see ``core/calendar_feeds.py``. ``own_times`` says that the addon
     does something by itself at certain moments, see ``AddonContext.wake_at``. With ``tells_figures``, it has ``figures`` for the statistics.
-    With ``can_search``, it has ``find_items``. The search wakes no other addon.
+    With ``can_search``, it has ``find_items``. The search wakes no other addon. ``shares`` lists what people can share with each
+    other, see ``core/sharing.py``.
     """
 
     id: ClassVar[str]
@@ -172,6 +176,7 @@ class Described:
     own_times: ClassVar[bool] = False
     tells_figures: ClassVar[bool] = False
     can_search: ClassVar[bool] = False
+    shares: ClassVar[tuple[Shareable, ...]] = ()
     # Whether files that others put into its folders can be seen in it. Then it has ``files_added``.
     shows_new_files: ClassVar[bool] = False
     frame: ClassVar[Frame | None] = None  # Only addons by other people have one.

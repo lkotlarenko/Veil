@@ -8,6 +8,7 @@ import asyncio
 import secrets
 import threading
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -74,6 +75,8 @@ class EventBus:
         self._recent: deque[Event] = deque(maxlen=MAX_REMEMBERED)
         self._subscriptions: set[Subscription] = set()
         self._closed = False
+        # Parts of Veil that want to know as well. They run in the thread of whoever tells, so they have to be quick.
+        self.listeners: list[Callable[[str, dict[str, Any]], None]] = []
 
     def publish(self, kind: str, data: dict[str, Any]) -> None:
         with self.lock:
@@ -82,6 +85,8 @@ class EventBus:
             self._recent.append(event)
             for subscription in self._subscriptions:
                 subscription.push(event)
+        for listener in self.listeners:
+            listener(kind, data)
 
     @property
     def last_id(self) -> str:

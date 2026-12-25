@@ -12,10 +12,11 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from veil.addons.cards.about import DAILY, AboutCards
+from veil.addons.cards.about import DAILY
+from veil.addons.cards.given import SharedDecks
 from veil.addons.cards.schema import MAX_FIELDS, TIMEOUT
 from veil.core.calendar_feeds import DatedItem
-from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
+from veil.core.contract import AddonContext, Call, FileReply, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.figures import Columns, Figures, Number, Point
@@ -43,7 +44,7 @@ MAX_FILES = 20  # For one card at once.
 DAYS = 30  # In the statistics.
 
 
-class CardsAddon(AboutCards, Addon):
+class CardsAddon(SharedDecks):
     @classmethod
     def restored(cls, database: Database, storage: Path) -> None:
         # Without its row, a missing picture can be added again.

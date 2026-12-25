@@ -113,6 +113,12 @@
   .avatar { position: relative; overflow: hidden; font-size: var(--text-small); letter-spacing: 0; }
   .avatar > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .login-card > .avatar { font-size: var(--text-title); }
+  .offers { margin-bottom: var(--space-5); }
+  .offers > .list > li, .offer { flex-wrap: wrap; }
+  .offer > .grow { flex-basis: 9rem; }
+  .whose { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+  .things a { display: grid; align-content: center; min-height: var(--tap); color: inherit; text-decoration: none; }
+  .things a:hover .any-name { text-decoration: underline; }
   .portrait-row { align-items: center; gap: var(--space-4); }
   .portrait-row > .avatar { width: calc(var(--space-7) * 1.5); height: calc(var(--space-7) * 1.5); font-size: var(--text-title); }
   .portrait-row > .stack { flex: 1 1 calc(var(--space-7) * 4); }

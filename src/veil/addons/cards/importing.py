@@ -98,13 +98,15 @@ class Importer:
         self._clock = clock
 
     def run(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
-        file = self._context.inputs.open(params["ref"])
+        return self.take(job, self._context.inputs.open(params["ref"]).path, progress=bool(params["progress"]))  # fmt: skip
+
+    def take(self, job: Job, package: Path, *, progress: bool) -> dict[str, Any]:
         job.progress(total=100, current="Opening the package")
-        self._open(job, file.path, bool(params["progress"]))
+        self._open(job, package, progress)
         head = json.loads((job.folder / "head.json").read_text(encoding="utf-8"))
         result = Result(skipped=head["damaged"], left_out=head["missing"])
         added: list[str] = []
-        stage = Stage(job.folder / "stage.db", head["created"], bool(params["progress"]), self._clock())
+        stage = Stage(job.folder / "stage.db", head["created"], progress, self._clock())
         try:
             names = self._take_media(job, head["media"], result, added)
             models = self._prepare(job, head, names, stage, result)

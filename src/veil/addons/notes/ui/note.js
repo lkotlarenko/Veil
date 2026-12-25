@@ -105,6 +105,7 @@ export function createNote(host, place, folders) {
     host.canSend(['text']) && button({ label: t('Use in another tool'), icon: 'wrench', iconOnly: true, onClick: async () => {
       if ((await save()) && note.id) await host.sendTo([{ id: note.id, name: `${name()}.md`, kind: 'text', size: new Blob([note.body]).size, thumb: '' }]);
     } }),
+    host.canShare && button({ label: t('Share with somebody'), icon: 'share-2', iconOnly: true, onClick: async () => { if ((await save()) && note.id) await host.share('note', note.id, name()); } }),
     button({ label: t('Delete'), icon: 'trash', iconOnly: true, kind: 'danger', onClick: async () => {
       if (!(await host.ask({ title: t`Delete “${name()}”?`, text: t('This cannot be undone.'), confirm: t('Delete') }))) return;
       clearTimeout(timer);

@@ -153,6 +153,10 @@ export function createHost(addon, root, shell) {
       const chosen = await chooseReceiver(receivers(shell.addons(), files, addon.id), files, [...extras, ...(save ? await placesFor(files, { self: addon.id, inside: addon.name }) : [])]);
       if (chosen) shell.open(chosen.id, files);
     },
+    /** Whether somebody else uses this Veil, with whom one could share something. */
+    get canShare() { return shell.list().household; },
+    /** Let others who use this Veil see something of one's own. The addon says what in ``shares``. @param {string} kind @param {string | number} item @param {string} title */
+    share: (kind, item, title) => host.attempt(async () => { const { shareDialog } = await import('./shares.js'); await shareDialog({ addon: addon.id, kind, item, title }); }),
     /** Every tool in its group, also those that are off. ``demo`` leads to the downloads, and is only there on the website. */
     tools: () => {
       const { all, categories, demo } = shell.list();

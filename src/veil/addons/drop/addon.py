@@ -8,12 +8,13 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from veil.addons.drop.about import KEEP, AboutDrop
+from veil.addons.drop.about import KEEP
 from veil.addons.drop.arriving import Part
+from veil.addons.drop.given import SharedDropFiles
 from veil.addons.drop.keeping import GIGABYTE, MAX_NAME, check_ids, check_start, reply_with
 from veil.addons.drop.store import DropStore
 from veil.addons.drop.together import MARK, SharedShelf
-from veil.core.contract import Addon, AddonContext, Call, Reply, Route
+from veil.core.contract import AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance, size_text
@@ -27,7 +28,9 @@ FETCH = "fetch"
 SMALL = 64 * 1000**2
 
 
-class DropAddon(AboutDrop, Addon):
+class DropAddon(SharedDropFiles):
+    small = SMALL
+
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         settings = context.settings

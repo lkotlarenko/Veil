@@ -10,16 +10,16 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from veil.addons.notes.about import AboutNotes
 from veil.addons.notes.clips import MAX_CLIP, ClipStore
 from veil.addons.notes.dates import written
+from veil.addons.notes.given import SharedNotes
 from veil.addons.notes.images import Image, ImageStore
 from veil.addons.notes.sound_desk import SOUND, SoundDesk
 from veil.addons.notes.sounds import SoundStore
 from veil.addons.notes.store import MAX_BODY, NoteStore
 from veil.addons.notes.texts import decode, line, without_files
 from veil.core.calendar_feeds import MAX_ITEMS, DatedItem
-from veil.core.contract import Addon, AddonContext, Call, FileReply, Receiver, Reply, Route
+from veil.core.contract import AddonContext, Call, FileReply, Receiver, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
@@ -45,7 +45,7 @@ _PICTURE = "image-"  # In front of the ids of pictures that other addons see.
 _UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
 
 
-class NotesAddon(AboutNotes, Addon):
+class NotesAddon(SharedNotes):
     @classmethod
     def restored(cls, database: Database, storage: Path) -> None:
         """A shared picture without its file would show nothing. A note says that its picture is missing."""

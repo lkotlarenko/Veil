@@ -31,6 +31,9 @@ the page for logging in. With it, they choose a password that only they know. Th
   allows adding, moving and deleting files.
 - **New password:** if somebody forgot theirs, choose **New password** and give them the new code. Their devices are logged out, and their things stay.
 - **Switch off** keeps everything but lets nobody in. **Delete** removes the profile with everything in it. Folders on your computer stay as they are.
+- **Share single things:** choose **Share with somebody** at a note, an event, a file in Drop, a deck of cards, or an album or file of the Gallery. For each person you say **Only look**, **Look and copy** or, for
+  notes and events, **Change together**. They see it as soon as they accept it, on the homepage or under **Shared things**. There you also find everything that you share, and can take it back at any time.
+  Nobody learns in which folder something lies, how you sorted it or how well you know your cards. Copies that somebody already made stay with them.
 - **Change the person** on a shared device: choose the name on the homepage, then **Switch person**.
 - **What only you see:** you look after the computer, so the network, updates, helper programs, addons by other people, services and automatic backups are only in your settings.
 

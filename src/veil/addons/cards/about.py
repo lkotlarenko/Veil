@@ -12,6 +12,7 @@ from veil.core.database import Migration
 from veil.core.described import Described, Later, OwnFiles
 from veil.core.i18n import N
 from veil.core.notifications.notes import Topic
+from veil.core.sharing import Shareable
 
 if TYPE_CHECKING:
     from veil.core.contract import Addon
@@ -39,6 +40,7 @@ class AboutCards(Described):
     calendar_feeds = (Feed("due", N("Cards that are due"), N("How many cards come back on each day.")),)
     tells_figures = True
     can_search = True
+    shares = (Shareable("deck", whole=True),)
 
     @classmethod
     def load(cls) -> type[Addon]:

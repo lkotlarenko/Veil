@@ -11,13 +11,14 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from veil.addons.calendar import events, ics
-from veil.addons.calendar.about import SOON, AboutCalendar
+from veil.addons.calendar.about import SOON
 from veil.addons.calendar.book import ALL, Book, Calendar, check_colour
 from veil.addons.calendar.events import Event
+from veil.addons.calendar.given import SharedEvents
 from veil.addons.calendar.schema import COLOURS, MAX_DAYS, MAX_EVENTS
 from veil.addons.calendar.sync import DAV, Source, Sync
 from veil.core.calendar_feeds import MAX_DAYS as FEED_DAYS
-from veil.core.contract import Addon, AddonContext, Call, Reply, Route
+from veil.core.contract import AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
@@ -32,7 +33,7 @@ MAX_BODY = 256 * 1024
 MAX_FOUND = 12
 
 
-class CalendarAddon(AboutCalendar, Addon):
+class CalendarAddon(SharedEvents):
     def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:
         super().__init__(context)
         self._clock = clock

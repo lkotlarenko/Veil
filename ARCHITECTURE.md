@@ -140,6 +140,11 @@ them. They only know these names. So nothing else would have been safe for peopl
 
 - An addon gets its `AddonContext` and does not know that there are other people. `context.seat` says who somebody is only for what is shared, and `context.common` is that shared part or `None`.
 - `context.rights.check_change(path)` comes before every change of a file in a folder of the user. Members cannot choose folders, only get them.
+- What people share on purpose goes through `core/sharing.py`, and only through it. A row in `shares` (in `server.db`) says who gave what to whom, and how. Somebody who got something only knows the id of the
+  share. `Sharing.opened` looks up the row for every request, checks person, answer and mode, opens the space of the giver, and lets the addon there describe the thing. So nothing has to be copied to take it back,
+  and an id of a note or a file never comes from the other person. If the thing is gone, or its `mark` shows that the same id is something new, the share ends.
+- An addon lists what can be shared in `shares` and answers `shared_item`, `shared_file`, `change_shared`, `pack_shared` and `unpack_shared`. All of them speak the same words, so one page (`shell/shares.js`) shows
+  every kind. A copy is packed in the space of the giver and unpacked by the same addon in the space of the receiver, as a task of the receiver.
 - A route for the computer is marked with `owner=True`. `tests/test_household_attacks.py` lists all of them and fails for a new route that is in no list.
 - Unknown ids and those of other people get the same `404`.
 - Members have no storage services, reach no server in the home network, and never write to the screen of the computer.
@@ -1313,6 +1318,7 @@ other connection and never touches the real key store.
 high-contrast themes. It finds small or pale text, small buttons, broken words, words that leave their place, pages that are too wide and missing names or headings.
 `tests/test_ui_site.py` does this for the website, which it serves from a folder without a program.
 
+`tests/test_sharing.py` lets one person share something of every kind, and tries to get more than that as the receiver and as a third person.
 `tests/test_household_attacks.py` puts something into every part of Veil for one person, and tries every route as another person, as a member and as a stranger. The other `test_household*.py` test
 folders, backups and the shared Drop, and `tests/test_ui_household.py` two people in one browser.
 

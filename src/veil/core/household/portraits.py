@@ -9,7 +9,6 @@ from contextlib import closing
 from pathlib import Path
 
 from veil.core.errors import Problem
-from veil.core.media.pictures import ask_for_picture, picture_workers
 from veil.security.files import private_folder
 
 MAX_SENT = 2 * 1024 * 1024  # What a page may send. It cuts out a small square before.
@@ -19,7 +18,9 @@ _MEMORY = 1024**3
 
 
 def _ask(path: Path, edge: int, *, square: bool) -> bytes:
-    # This happens a few times in the life of a Veil, so no helper stays for the next time.
+    # This happens a few times in the life of a Veil, so nothing for it is loaded at the start, and no helper stays for the next time.
+    from veil.core.media.pictures import ask_for_picture, picture_workers
+
     with closing(picture_workers(1, _MEMORY)) as workers:
         return ask_for_picture(workers, {"path": str(path), "edge": edge, "square": square}, timeout=60.0)
 

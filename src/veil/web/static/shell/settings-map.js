@@ -41,6 +41,7 @@ export const SECTIONS = [
   { id: 'users', name: t('Users'), icon: 'users', text: t('Your profile, and the people who use this Veil'), member: t('How the others see you'), cards: [
     { title: t('You'), options: [t('Greet me by name')], words: t('name picture photo avatar colour profile') },
     { title: t('People'), owner: true, options: [t('Add a person')], words: t('profiles family members users accounts user account child children guest password folders permission') },
+    { title: t('Shared things'), words: t('share give offer inbox notes albums') },
     { title: t('Shared by everybody'), owner: true, words: t('household family common together') }] },
   { id: 'services', name: t('Services & Cloud'), icon: 'cloud', owner: true, text: t('Storage that you already have'), cards: [
     { title: t('Services'), options: [t('Connect a service')], words: t('cloud s3 webdav nas nextcloud storage account') }] },

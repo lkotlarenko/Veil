@@ -147,9 +147,10 @@ class SoundStore(AttachedStore):
             raise Problem("There is nothing to hear in this file.")
         if info.duration > 2 and kept.duration < info.duration * 0.9 - 1:
             raise Problem("Only a part of this file could be read. It may be damaged.")
-        return self._keep(job, clean_name(name, AUDIO | EXTENSIONS, "Sound"), made, ending, kept.duration)
+        return self.keep(job, clean_name(name, AUDIO | EXTENSIONS, "Sound"), made, ending, kept.duration)
 
-    def _keep(self, job: Job, name: str, made: Path, ending: str, seconds: float) -> Sound:
+    def keep(self, job: Job, name: str, made: Path, ending: str, seconds: float) -> Sound:
+        """Take a finished file of the job. It was made by ``add``, here or for somebody else."""
         size = made.stat().st_size
         self.check_room(size)
         if not has_room(self._folder, size):

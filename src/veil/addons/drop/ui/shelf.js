@@ -148,6 +148,7 @@ export function createShelf(host, { together, learned }) {
         SHOWN.includes(file.kind) && button({ label: t`Open ${file.name}`, icon: file.kind === 'image' ? 'eye' : 'play', iconOnly: true, kind: 'quiet', onClick: () => { void open(file); } }),
         (SHOWN.includes(file.kind) || (file.kind && host.canSend([file]))) && button({ label: t`Use ${file.name}`, icon: 'wand-sparkles', iconOnly: true, kind: 'quiet', onClick: () => { void use(latest(file)); } }),
         h('a', { class: 'button icon-only', href: host.url(`${base}download/${file.id}`), download: file.name, 'aria-label': t`Download ${file.name}`, title: t('Download') }, icon('download')),
+        !together && host.canShare && button({ label: t`Share ${file.name} with somebody`, icon: 'share-2', iconOnly: true, kind: 'quiet', onClick: () => host.share('file', file.id, file.name) }),
         file.mine !== false && button({ label: t`Delete ${file.name}`, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: () => { void remove(file); } }))) };
   };
 

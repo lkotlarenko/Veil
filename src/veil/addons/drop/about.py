@@ -12,6 +12,7 @@ from veil.core.described import Described, Later
 from veil.core.household.common import Common, Part, Together
 from veil.core.i18n import N
 from veil.core.settings import Setting
+from veil.core.sharing import Shareable
 
 if TYPE_CHECKING:
     from veil.core.contract import Addon
@@ -51,6 +52,7 @@ class AboutDrop(Described):
     together = TOGETHER
     own_times = True
     can_search = True
+    shares = (Shareable("file"),)
 
     @classmethod
     def load(cls) -> type[Addon]:

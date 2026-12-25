@@ -17,7 +17,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from veil.core import home, jobs, navigation, settings, stands, statistics, themes
+from veil.core import home, jobs, navigation, settings, sharing, stands, statistics, themes
 from veil.core.backup import center as backup
 from veil.core.backup.contents import Contents
 from veil.core.backup.swap import TRYING, Swap
@@ -40,7 +40,7 @@ from veil.core.lifecycle import Lifecycle, Rhythm
 from veil.core.navigation import Navigation
 from veil.core.notifications import store as notes
 from veil.core.notifications import tasks
-from veil.core.notifications.center import VEIL, Notifications
+from veil.core.notifications.center import VEIL, Notifications, Sender
 from veil.core.notifications.host import HostNotes
 from veil.core.notifications.notes import Source
 from veil.core.picker import FolderPicker
@@ -97,6 +97,7 @@ class Space:
     addons: AddonRegistry
     backups: backup.Backups
     guests: Guests
+    sender: Sender
     navigation: Navigation
     home: Home
     statistics: statistics.Statistics
@@ -126,7 +127,7 @@ class Space:
         self.steps = steps(addons)
         # A backup changes places with the present data before anything is opened.
         self.swap = Swap(folders.data)
-        restoring = self.swap.apply() == TRYING or restored
+        restoring = self.restoring = self.swap.apply() == TRYING or restored
         if profile is not None:
             fit(folders.data / "veil.db", self.steps)
         self.database = Database(folders.data / "veil.db")
@@ -195,8 +196,16 @@ class Space:
         ``everybody`` is what only the owner has: a way to put the whole household into a backup.
         """
         folders, owner = self.folders, self.rights.chooses
-        sender = self.notifications.take(
-            Source(VEIL, "Veil", "house", (backup.TOPIC, tasks.TOPIC), usual=True, page=False, kind="veil")
+        sender = self.sender = self.notifications.take(
+            Source(
+                VEIL,
+                "Veil",
+                "house",
+                (backup.TOPIC, tasks.TOPIC, sharing.TOPIC),
+                usual=True,
+                page=False,
+                kind="veil",
+            )
         )
         self.jobs.on_end.append(tasks.TaskNews(sender, self._place_of))
         contents = self.contents(folders.data)
@@ -234,6 +243,8 @@ class Space:
         """The name of whoever runs a job, and where its page is."""
         if stand := self.addons.stands.get(worker):
             return stand.name, stand.id
+        if worker == sharing.OWNER:
+            return t("Shared with you"), "shared"
         return (t("Backups"), "settings/backup") if worker == backup.OWNER else ("Veil", "settings/program")
 
     def get_ready(self) -> list[str]:

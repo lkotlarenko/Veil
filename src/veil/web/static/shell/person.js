@@ -32,10 +32,11 @@ export async function leaveSession() {
 /** Say who is logged in, and let somebody else in. @param {AddonList} list */
 function openPerson({ person }) {
   openDialog({ title: person.name, content: [
-    h('p', { class: 'soft' }, person.owner ? t('You are the owner of this Veil. Only you can change how it runs and who may use it.') : t('What you keep in Veil is only for you. The other people who use this Veil do not see it.')),
+    h('p', { class: 'soft' }, person.owner ? t('You are the owner of this Veil. Only you can change how it runs and who may use it.') : t('What you keep in Veil is only for you. The others only see what you share with them.')),
     h('div', { class: 'stack fill' },
       button({ label: t('Switch person'), icon: 'log-out', kind: 'primary', first: true, onClick: () => { leaveSession().catch(error => { toast(explain(error), { problem: true }); }); } }),
       person.owner && h('a', { class: 'button', href: '#/settings/users/people' }, icon('users'), t('People who use this Veil')),
+      h('a', { class: 'button', href: '#/shared' }, icon('share-2'), t('Shared things')),
       h('a', { class: 'button', href: '#/settings/users/you' }, icon('user'), t('Name and picture')),
       h('a', { class: 'button', href: '#/settings/security' }, icon('key-round'), t('Password and devices')))] });
 }

@@ -84,7 +84,9 @@ function openFolders(profile, change) {
 /** Who somebody is, and for the owner also everybody else. @param {import('./home-choices.js').Shell} shell @returns {import('./settings.js').Part} */
 export function usersPart(shell) {
   const you = youSection(shell);
-  if (!shell.list().person.owner) return { element: h('div', { class: 'settings-part' }, you.element), show: you.draw };
+  const things = section(t('Shared things'), 'share-2', h('p', { class: 'soft' }, t('Show somebody a note, an album, a file in Drop, a deck of cards or an event. Everything else stays yours alone.')),
+    h('div', {}, h('a', { class: 'button', href: '#/shared' }, icon('share-2'), t('Open shared things'))));
+  if (!shell.list().person.owner) return { element: h('div', { class: 'settings-part' }, you.element, things), show: you.draw };
   const people = h('ul', { class: 'list' });
   const add = button({ label: t('Add a person'), icon: 'plus', kind: 'primary', onClick: () => { void addPerson(); } });
   const full = h('p', { class: 'soft', hidden: true });
@@ -157,6 +159,7 @@ export function usersPart(shell) {
   const stops = ['users', 'missed'].map(kind => onNews(kind, () => { load().catch(() => {}); }));
   return { element: h('div', { class: 'settings-part' }, you.element,
     section(t('People'), 'users', h('p', { class: 'soft' }, t('Everybody gets an own password and own notes, cards, books, looks and everything else. Nobody sees what belongs to somebody else. The person who looks after this computer can always reach the files on it.')), people, h('div', {}, add, full)),
+    things,
     section(t('Shared by everybody'), 'inbox', shared)),
   show: you.draw,
   stop: () => stops.forEach(stop => stop()) };

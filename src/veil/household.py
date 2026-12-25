@@ -12,7 +12,8 @@ import logging
 import shutil
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -24,17 +25,22 @@ from veil.core.household.common import Commons, Seat
 from veil.core.household.copies import Copies
 from veil.core.household.keys import forget_key
 from veil.core.household.people import OWNER, People, Profile
-from veil.core.i18n import N
+from veil.core.i18n import N, speaking, t
+from veil.core.jobs import JobHandler
 from veil.core.lifecycle import COLD, RESTING, RETRY, WARM, Rhythm
 from veil.core.notifications.host import NoNotes
+from veil.core.notifications.notes import Note
 from veil.core.services.registry import Services
 from veil.core.settings import Settings
+from veil.core.sharing import KEEP, TOPIC, Share, Sharing
+from veil.core.sharing import OWNER as SHARING
 from veil.security.paths import FolderRights, Grant
 from veil.security.service_client import ServiceClient
 from veil.space import Space
 
 if TYPE_CHECKING:
     from veil.app import Application
+    from veil.core.stands import Stand
 
 log = logging.getLogger("veil")
 SWITCHED_OFF = N("This profile is switched off. Ask the owner of this Veil.")
@@ -67,6 +73,9 @@ class Household:
             app.folders.household / "shared", database, app.host_secrets, app.classes, self._tell_about,
             app.lifecycle.look,
         )  # fmt: skip
+        self.sharing = Sharing(
+            database, self._people, self.visit, self._tell_person, self._invited, self._settled
+        )
         self.copies: Copies  # How everybody gets into a backup of the owner. ``Application`` sets it.
         said = own.swap.read()
         # Whose data came from a backup that the owner tries now.
@@ -83,6 +92,58 @@ class Household:
     @property
     def open_spaces(self) -> list[Space]:
         return list(self._spaces.values())
+
+    # --- What people show each other, see ``core/sharing.py`` ---
+
+    @contextmanager
+    def visit(self, profile_id: str, addon_id: str) -> Iterator[Stand | None]:
+        """Keep the space of somebody open and go to one of their addons. Only ``Sharing`` does this for somebody else."""
+        space = self.hold(profile_id) or self.enter_and_hold(profile_id)
+        try:
+            yield space.addons.stands.get(addon_id)
+        finally:
+            self.release(space)
+
+    def connect(self, space: Space) -> None:
+        """Let somebody use what others share with them, and tell the others when something of it changes."""
+        me = space.profile.id
+        if space.restoring:
+            self.sharing.forget_giver(me)
+
+        def heard(kind: str, data: dict[str, Any]) -> None:
+            if kind == "addon":
+                self.sharing.changed(me, data["addon"])
+
+        space.events.listeners.append(heard)
+        space.addons.inputs.find_shared = partial(self.sharing.locate, me)
+        space.jobs.register(
+            SHARING, {KEEP: JobHandler(lambda job, params: self.sharing.copy(me, params["id"], job), timeout=1800.0, keep=60.0)}
+        )  # fmt: skip
+
+    def _tell_person(self, profile_id: str, data: dict[str, Any]) -> None:
+        if space := self._spaces.get(profile_id):
+            space.events.publish("shares", data)
+
+    def _in_space(self, profile_id: str, work: Callable[[Space], object]) -> None:
+        """Do something for somebody who may not be there. What they get to see later is not worth a failure now."""
+        try:
+            space = self.hold(profile_id) or self.enter_and_hold(profile_id)
+        except Problem:
+            return
+        try:
+            with speaking(space.voice()):
+                work(space)
+        finally:
+            self.release(space)
+
+    def _invited(self, share: Share, giver: str) -> None:
+        """The title of what is shared may be nobody else's business, so it only appears inside of Veil."""
+        self._in_space(share.receiver, lambda space: space.sender.notify(
+            Note(TOPIC.id, t("{name} shares something with you", name=giver), private=share.title, path="shared", key=f"share:{share.id}")
+        ))  # fmt: skip
+
+    def _settled(self, share: Share) -> None:
+        self._in_space(share.receiver, lambda space: space.sender.withdraw(f"share:{share.id}"))
 
     def _tell_about(self, addon_id: str) -> None:
         """Something that all people share has changed. Every page asks again what it may see of it."""
@@ -146,6 +207,7 @@ class Household:
             client = ServiceClient(app.outbound, app.is_veil, may_stay_home=False)
             services = Services(space.database, space.secrets, client, active=False)
             space.furnish(app.outbound, app.binaries, services, self.seat(profile))
+            self.connect(space)
             app.community.join(space.guests)
             space.start()
             if space.swap.state == TRYING:

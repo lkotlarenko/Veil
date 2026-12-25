@@ -102,6 +102,7 @@ export function createSelection(host, { files, grid, list, album, library, chang
         ...(own && hasPlace() && free ? [{ value: 'move', label: t('Move to a folder'), icon: 'folder' }] : []),
         ...(own && hasPlace() ? [{ value: 'copy', label: t('Copy to a folder'), icon: 'copy' }] : []),
         ...(items.some(item => item.web) && hasPlace() ? [{ value: 'download', label: t('Save links to a folder'), icon: 'folder-down' }] : []),
+        ...(items.length === 1 && own && host.canShare ? [{ value: 'share', label: t('Share with somebody'), icon: 'share-2' }] : []),
         ...(free ? [{ value: 'delete', label: t('Delete'), icon: 'trash', danger: true }] : []),
       ] : []),
     ]);
@@ -113,6 +114,7 @@ export function createSelection(host, { files, grid, list, album, library, chang
     else if (chosen === 'out') await change(items => host.attempt(() => mark(items, { album: album(), inside: false })));
     else if (chosen === 'move' || chosen === 'copy') await change(items => move(items, chosen === 'copy'));
     else if (chosen === 'download') await change(download);
+    else if (chosen === 'share') await host.share('file', items[0].id, items[0].name);
     else if (chosen === 'delete') await change(remove);
   };
 

@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 from veil.core.database import Migration
 from veil.core.described import Described, Later
+from veil.core.sharing import Shareable
 
 if TYPE_CHECKING:
     from veil.core.contract import Addon
@@ -30,6 +31,7 @@ class AboutGallery(Described):
     }
     tells_figures = True
     can_search = True
+    shares = (Shareable("file"), Shareable("album"))
 
     @classmethod
     def load(cls) -> type[Addon]:

@@ -70,6 +70,7 @@ from it. The owner password is only used by your own copy of Veil.
   of cards, and the chapters in Folio are not part of it.
 - A backup that you make under **Settings**, **Backup & Restore** waits in a private folder for an hour, so that you can download it. An encrypted one contains your
   passwords and keys, and one without encryption contains none. But it does contain your notes, searches and lists, so anyone who has the file can read them.
+- What you share with another person stays in your own data. They only see this one thing, after they accepted it, until you take it back. The list of what is shared is kept on the computer, with the title of each thing.
 - A backup of the owner contains the data of everybody who uses this Veil, one of somebody else only their own. Passwords for logging in are in neither.
 - After you restore a backup, the data from before stays on this computer for 14 days, so that you can go back.
 - **Uninstall Veil** asks whether to delete all of this. With **keep my data**, only

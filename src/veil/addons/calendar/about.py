@@ -11,6 +11,7 @@ from veil.core.database import Migration
 from veil.core.described import Described, Later
 from veil.core.i18n import N
 from veil.core.notifications.notes import Topic
+from veil.core.sharing import MODES, Shareable
 
 if TYPE_CHECKING:
     from veil.core.contract import Addon
@@ -29,6 +30,7 @@ class AboutCalendar(Described):
     notifies = (Topic(SOON, N("Something is coming up"), N("At the time that you chose for an event."), settings=("titles",)),)  # fmt: skip
     own_times = True
     can_search = True
+    shares = (Shareable("event", MODES, whole=True),)
 
     @classmethod
     def load(cls) -> type[Addon]:

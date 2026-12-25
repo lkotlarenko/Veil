@@ -34,12 +34,14 @@ export function createDecks(host) {
     const chosen = await choose(host, deck.name.replaceAll('::', ' › '), [
       { value: 'add', label: t('Add a card'), icon: 'plus' }, { value: 'browse', label: t('Show its cards'), icon: 'search' }, { value: 'stats', label: t('Statistics'), icon: 'chart-column' },
       { value: 'options', label: t('Learning options'), icon: 'sliders-horizontal' }, { value: 'rename', label: t('Rename or move'), icon: 'pencil' }, { value: 'export', label: t('Export'), icon: 'download' },
+      ...(host.canShare ? [{ value: 'share', label: t('Share with somebody'), icon: 'share-2' }] : []),
       { value: 'delete', label: t('Delete'), icon: 'trash', danger: true },
     ]);
     if (chosen === 'add' || chosen === 'browse' || chosen === 'stats') host.go(`${chosen}/${deck.id}`);
     else if (chosen === 'options') await deckOptions(host, deck);
     else if (chosen === 'rename') await askText(host, t('Rename or move'), t('Name. Two colons put a deck into another one, such as Language::Words.'), deck.name, t('Save'), name => host.api('rename', { id: deck.id, name }));
     else if (chosen === 'export') await exportCards(host, deck);
+    else if (chosen === 'share') await host.share('deck', deck.id, deck.short);
     else if (chosen === 'delete' && await host.ask({ title: t`Delete “${deck.short}”?`, text: deck.inside ? t('All cards in it and in the decks inside of it are deleted, with everything you learned about them. This cannot be undone.') : t('All cards in it are deleted, with everything you learned about them. This cannot be undone.'), confirm: t('Delete') })) {
       await attempt(host, async () => { host.toast(t`Deleted, with ${many((await host.api('delete', { id: deck.id })).cards, '{n} card', '{n} cards')}.`); });
     }

@@ -11,6 +11,7 @@ from veil.core.calendar_feeds import Feed
 from veil.core.database import Migration
 from veil.core.described import Described, Later, OwnFiles
 from veil.core.i18n import N
+from veil.core.sharing import MODES, Shareable
 
 if TYPE_CHECKING:
     from veil.core.contract import Addon
@@ -34,6 +35,7 @@ class AboutNotes(Described):
     )
     own_times = True
     can_search = True
+    shares = (Shareable("note", MODES, whole=True),)
 
     @classmethod
     def load(cls) -> type[Addon]:

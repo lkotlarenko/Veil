@@ -15,10 +15,10 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from veil.addons.gallery.about import AboutGallery
 from veil.addons.gallery.changes import Changes
 from veil.addons.gallery.desk import Desk
 from veil.addons.gallery.explorer import TOP, Explorer
+from veil.addons.gallery.given import SharedMedia
 from veil.addons.gallery.index import SHOWN, Choice, MediaIndex
 from veil.addons.gallery.library import Library
 from veil.addons.gallery.links import Links
@@ -29,7 +29,6 @@ from veil.addons.gallery.previews import TILE, Previews
 from veil.addons.gallery.tables import WEB
 from veil.core.contract import (
     MAX_LIST_BODY,
-    Addon,
     AddonContext,
     Call,
     FileReply,
@@ -83,7 +82,7 @@ def _moment(value: object) -> int:
     return value if type(value) is int and 0 < value < 10**11 else 0
 
 
-class GalleryAddon(AboutGallery, Addon):
+class GalleryAddon(SharedMedia):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self._version = 0

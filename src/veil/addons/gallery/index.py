@@ -356,6 +356,13 @@ class MediaIndex:
         info = path.stat()
         return path, f"{path}\0{info.st_size}\0{info.st_mtime_ns}", mime
 
+    def is_away(self, media_id: int) -> bool:
+        """Whether a file belongs to a chosen folder that cannot be read now, such as one on a drive that is not connected."""
+        rows = self._database.read(
+            "SELECT path FROM gallery_folders WHERE id = (SELECT folder FROM gallery_media WHERE id = ?)", media_id
+        )  # fmt: skip
+        return bool(rows) and not Path(rows[0]["path"]).is_dir()
+
     def place_of(self, media_id: object) -> tuple[int, str]:
         """Return the number of the folder and the place in it. These two never leave Veil."""
         rows = self._database.read("SELECT folder, relative FROM gallery_media WHERE id = ?", media_id)

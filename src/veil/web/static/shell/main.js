@@ -55,6 +55,8 @@ const KEPT = 3;
 let leave = () => {};
 /** @type {ReturnType<typeof import('./settings.js').settingsPage> | null} */
 let settings = null;
+/** @type {ReturnType<typeof import('./shares.js').sharedPage> | null} */
+let shared = null;
 
 /** @type {ReturnType<typeof homePage> | null} */
 let home = null;
@@ -108,7 +110,7 @@ async function show() {
   bar.mark();
   if (list.demo && list.all.some(item => item.id === id && !item.enabled)) { location.replace(list.demo.href); return; }
   const addon = list.addons.find(item => item.id === id && item.has_page);
-  document.title = addon ? t`${addon.name} – Veil` : id === 'settings' ? t('Settings – Veil') : 'Veil';
+  document.title = addon ? t`${addon.name} – Veil` : id === 'settings' ? t('Settings – Veil') : id === 'shared' ? t('Shared things – Veil') : 'Veil';
   main.toggleAttribute('data-wide', !!addon);
   main.toggleAttribute('data-home', !id);
   if (addon && isNew) void countUse(addon.id);
@@ -126,6 +128,17 @@ async function show() {
       }
       // An address of one place takes the focus there.
       if (settings?.show(path)) { settling = false; return; }
+    } else if (id === 'shared') {
+      if (!shared) {
+        showLoading(main);
+        await learn('shell');
+        const { sharedPage } = await import('./shares.js');
+        if (mine !== turn) return;
+        shared = sharedPage(shell);
+        leave = () => { shared?.stop(); shared = null; };
+        fill(main, shared.element);
+      }
+      shared.show(path);
     } else if (id) {
       fill(main, emptyState({ page: true, icon: 'compass', title: t('There is nothing at this address'), text: t('Perhaps the addon that belongs here was switched off. You can switch it on again in the settings.'), action: { label: t('Go to the homepage'), run: () => { location.hash = '#/'; } } }));
     } else if (isNew) await showHome();
@@ -155,13 +168,15 @@ async function showHome() {
   const [network, update, trouble] = await Promise.all([api('/api/network'), list.person.owner ? api('/api/update') : null, list.person.owner && !list.demo ? api('/api/diagnostics') : null]);
   // A card about updates is rare.
   const notice = update?.notice?.kind ? await learn('shell').then(() => import('./upkeep.js')) : null;
+  const offers = list.household && !list.demo ? await learn('shell').then(() => import('./shares.js')) : null;
   const recovery = trouble && (trouble.safe || trouble.news) ? await learn('shell').then(() => import('./diagnostics.js')) : null;
   if (current) return;
   leave();
   const page = homePage({ list: () => list, use: useAddons, search }, network, () => { void showHome(); });
   home = page;
-  leave = () => { page.stop(); home = null; };
-  fill(main, recovery && recovery.recoveryNotice(trouble), notice && notice.updateNotice(update), page.element);
+  const offered = offers?.offersNotice(() => list);
+  leave = () => { page.stop(); offered?.stop(); home = null; };
+  fill(main, offered?.element, recovery && recovery.recoveryNotice(trouble), notice && notice.updateNotice(update), page.element);
 }
 
 /** @param {string} id */
@@ -305,6 +320,7 @@ function search() {
 
 function back() {
   if (current === 'settings') location.hash = settings?.up() || '#/';
+  else if (current === 'shared') location.hash = route().path ? '#/shared' : '#/';
   else if (route().path) location.hash = `#/${current}`;
   else if (current) location.hash = '#/';
 }
