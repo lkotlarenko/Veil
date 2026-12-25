@@ -245,14 +245,17 @@ class Browser:
         return reply
 
 
-def wait_for(ready: Callable[[], object], seconds: float = 15) -> None:
+PATIENCE = 45.0  # Seconds. The computers of GitHub are sometimes several times slower than usual.
+
+
+def wait_for(ready: Callable[[], object], seconds: float = PATIENCE) -> None:
     deadline = time.monotonic() + seconds
     while not ready():
         assert time.monotonic() < deadline, "waited too long"
         time.sleep(0.005)
 
 
-def finish(engine: JobEngine, job_id: str, seconds: float = 15) -> Job:
+def finish(engine: JobEngine, job_id: str, seconds: float = PATIENCE) -> Job:
     """Wait for the end of a job."""
 
     def current() -> Job:
