@@ -29,9 +29,9 @@ from veil.addons.meds.schema import (
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.glances import one_line
-from veil.core.i18n import t
+from veil.core.i18n import N, t
 
-_WRONG = "Veil could not read this request."
+_WRONG = N("Veil could not read this request.")
 _OPEN = ""  # A schedule that has not ended.
 
 

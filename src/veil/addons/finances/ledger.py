@@ -121,7 +121,7 @@ class Ledger:
         return dict(rows[0])
 
     def save_account(self, data: dict[str, Any]) -> int:
-        name = line(data.get("name"), wanted="Give the account a name.")
+        name = line(data.get("name"), wanted=N("Give the account a name."))
         kind, colour = one_of(data.get("kind"), ACCOUNTS), one_of(data.get("colour"), COLOURS)
         start = amount(data.get("start"), -MAX_AMOUNT)
         currency = one_of(data.get("currency"), CURRENCIES)
@@ -170,7 +170,7 @@ class Ledger:
         return [{"id": row["id"], "name": row["name"] if row["own"] else t(row["name"]), "kind": row["kind"], "icon": row["icon"], "colour": row["colour"]} for row in rows]  # fmt: skip
 
     def save_category(self, data: dict[str, Any]) -> int:
-        name, kind = line(data.get("name"), wanted="Give the category a name."), one_of(data.get("kind"), (IN, OUT))  # fmt: skip
+        name, kind = line(data.get("name"), wanted=N("Give the category a name.")), one_of(data.get("kind"), (IN, OUT))  # fmt: skip
         icon, colour = one_of(data.get("icon"), ICONS), one_of(data.get("colour"), COLOURS)
         with self._database.transaction():
             old = next((row for row in self.categories() if row["id"] == key(data.get("id"))), None)

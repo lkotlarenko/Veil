@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import ast
 import sys
 import threading
 from collections.abc import Iterator
@@ -113,6 +114,15 @@ def test_a_sentence_that_nobody_marked_is_found() -> None:
     """
     found = [text for text, _line in i18n_check.forgotten_texts(script)]
     assert found == ["This one is not.", ". Saved in “{} / {}”."]
+    program = """
+def remove(name):
+    'This only explains the program.'
+    raise ValueError("This is for programmers only.") if name else Problem("This is translated by itself.")
+KEPT = N("This one is marked.")
+line(name, wanted="Give the account a name.")
+"""
+    said = i18n_check.forgotten_sentences(ast.parse(program), {"Problem"})
+    assert [text for text, _line in said] == ["Give the account a name."]
     assert i18n_check.forgotten() == []
 
 

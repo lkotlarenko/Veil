@@ -280,7 +280,7 @@ class Runner:
             self._fail(active, N("Veil cannot write into the folder for this file. Look whether there is room and whether you may change it."))  # fmt: skip
         except Exception:
             log.exception("A download failed")
-            self._fail(active, "Something went wrong. Please try again.")
+            self._fail(active, N("Something went wrong. Please try again."))
         finally:
             if self._store.find(item.id) is None:  # It was removed in the meantime.
                 self.leftovers(item)

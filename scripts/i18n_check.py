@@ -249,6 +249,25 @@ def program_texts(tree: ast.Module, problems: set[str]) -> Iterator[tuple[str, i
                     yield text.value, text.lineno, False  # type: ignore[misc]
 
 
+def forgotten_sentences(tree: ast.Module, problems: set[str]) -> Iterator[tuple[str, int]]:
+    """Return what looks like a sentence for people in a program, but is not marked. Errors for programmers are no such thing."""
+    fine: set[int] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
+            fine.add(id(node.value))
+        elif isinstance(node, ast.JoinedStr):
+            fine |= {id(value) for value in node.values}
+        elif isinstance(node, ast.Call):
+            name = node.func.id if isinstance(node.func, ast.Name) else getattr(node.func, "attr", "")
+            said = {"t", "N", "many", *SAYS_FIRST, *problems}
+            named = [word.value for word in node.keywords if (name, word.arg) in SAYS_NAMED]
+            plain = name.endswith(("Error", "Exit")) or ast.unparse(node.func).startswith("log.")
+            fine |= {id(text) for value in [*(node.args if name in said or plain else ()), *named] for text in _literals(value)}  # fmt: skip
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in fine and _SENTENCE.match(node.value):  # fmt: skip
+            yield node.value, node.lineno
+
+
 def described_texts(manifest: dict[str, Any]) -> Iterator[str]:
     """Return what an addon says about itself in ``veil-addon.json``."""
     yield from (manifest.get(name, "") for name in ("name", "short_name", "description"))
@@ -446,12 +465,21 @@ def check(parts: list[Part]) -> list[str]:
 
 
 def forgotten() -> list[str]:
-    """Return the sentences of the pages that nobody marked. What only developers read stays English."""
-    return [
-        f"{_shown(file)}:{line}: “{text}” is not marked, so nobody can translate it."
+    """Return the sentences of the pages and addons that nobody marked. What only developers read stays English."""
+    trees = {file: ast.parse(file.read_text("utf-8")) for file in sorted(VEIL.rglob("*.py"))}
+    problems = _problems(trees.values())
+    found = [
+        (file, text, line)
         for file in sorted(VEIL.rglob("*.js"))
         if not set(file.relative_to(VEIL).parts) & {*LEFT_OUT, "words", "guest", "studio", "community"}
         for text, line in forgotten_texts(file.read_text("utf-8"))
+    ]
+    for file, tree in trees.items():
+        if file.is_relative_to(VEIL / "addons"):
+            found += [(file, text, line) for text, line in forgotten_sentences(tree, problems)]
+    return [
+        f"{_shown(file)}:{line}: “{text}” is not marked, so nobody can translate it."
+        for file, text, line in found
     ]
 
 

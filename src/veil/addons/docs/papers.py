@@ -24,7 +24,7 @@ from veil.addons.docs.pictures import PictureStore, dumped
 from veil.addons.docs.store import MAX_FOLDER, MAX_TITLE, line, number, searchable
 from veil.core.database import Database
 from veil.core.errors import Problem
-from veil.core.i18n import number_text, t
+from veil.core.i18n import N, number_text, t
 from veil.core.text.checked import clean_text
 from veil.security.files import private_folder
 
@@ -40,7 +40,7 @@ FAR = 20_000.0  # Points. No page is larger.
 _KEY = re.compile(r"[0-9a-f]{32}")
 _COLOUR = re.compile(r"[0-9a-f]{6}")
 _FIELD = re.compile(r"\d{1,4}-\d{1,4}")
-_WRONG = "Veil could not read this request."
+_WRONG = N("Veil could not read this request.")
 
 
 def _part(value: object, least: float, most: float, usual: float | None = None) -> float:

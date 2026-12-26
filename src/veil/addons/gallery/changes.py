@@ -46,7 +46,7 @@ MAX_NUMBER = 999
 MAX_LISTED = 1000
 _ID = re.compile(r"[0-9a-f]{32}")
 GONE = N("The file no longer exists.")
-REFUSED = "Veil cannot change files in this folder."
+REFUSED = N("Veil cannot change files in this folder.")
 TOO_MANY = N("There are too many files with this name in the folder.")
 MAX_UNDO = 10  # Moves that can be taken back, with up to 1,000 files each.
 

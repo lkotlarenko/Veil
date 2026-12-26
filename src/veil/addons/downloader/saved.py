@@ -12,11 +12,12 @@ from typing import Any
 from veil.addons.downloader.choice import MAX_SAVED
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
+from veil.core.i18n import N
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.media_types import kind_of
 from veil.security.paths import resolve_inside
 
-NOT_THERE = "This file is not there any more. It may have been moved or deleted."
+NOT_THERE = N("This file is not there any more. It may have been moved or deleted.")
 
 
 class Saved:

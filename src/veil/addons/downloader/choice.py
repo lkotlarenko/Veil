@@ -12,7 +12,7 @@ from typing import Any
 from veil.addons.downloader.fetch import LANGUAGE
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
-from veil.core.i18n import t
+from veil.core.i18n import N, t
 
 SOUNDS = ("m4a", "mp3", "opus")
 CONTAINERS = ("", "mp4", "mkv")  # Without a choice, the one that fits what the website sends.
@@ -28,7 +28,7 @@ MIGRATIONS: tuple[Migration, ...] = (
         " size INTEGER NOT NULL, saved REAL NOT NULL)",
     ),
 )
-WRONG = "Choose what to save."
+WRONG = N("Choose what to save.")
 
 
 @dataclass(frozen=True)
