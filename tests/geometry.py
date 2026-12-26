@@ -56,6 +56,15 @@ CHECK_ALIGNMENT = r"""() => {
     const texts = [...range.getClientRects()].filter(r => r.width > 1 && r.height < 60 && !(r.left >= box(input).left - 1 && r.right <= box(input).right + 1));
     if (!texts.length) continue;
     const top = Math.min(...texts.map(r => r.top)), bottom = Math.max(...texts.map(r => r.bottom)), line = texts.find(r => r.top === top);
+    // A switch goes below its text only if the longest word does not fit beside it.
+    const words = label.matches('.switch') && label.querySelector(':scope > .text');
+    if (words && box(input).top >= bottom - 1 && box(input).top - bottom < 48 && Math.abs(box(input).right - box(label).right) <= 1) {
+      const before = words.style.cssText;
+      words.style.cssText = 'flex: none; width: min-content';
+      const needs = box(words).width;
+      words.style.cssText = before;
+      if (needs + parseFloat(getComputedStyle(label).columnGap) + box(input).width > box(label).width - 1) continue;
+    }
     if (Math.min(Math.abs(middle(input) - (top + bottom) / 2), Math.abs(middle(input) - (line.top + line.height / 2))) > 3) problems.push(`a box is not next to its text: ${name(label)}`);
   }
 

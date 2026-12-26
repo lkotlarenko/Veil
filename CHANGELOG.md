@@ -6,7 +6,7 @@ No new tools this time. Everything that is there was looked at again, in English
 
 ### Better
 - **Spanish and Portuguese everywhere:** units, doses, amounts, numbers of cards and the names in the statistics are translated now, too. Many sentences sound more natural, and each word is the same in every tool.
-- **More room for long names and large letters:** headings, lists, buttons and dialogs keep their shape with the longest words and the largest text on the smallest phone.
+- **More room for long names and large letters:** headings, lists, buttons and dialogs keep their shape with the longest words and the largest text on the smallest phone. A switch moves below its text if a long word needs the room.
 - **Numbers on the on-screen keyboard:** fields for numbers show large number keys. Amounts such as 1.5 could not be typed there before.
 - **The homepage opens faster.** It is ready in about a quarter of the time of 1.7.0, because answers do not wait any more and nothing is loaded twice.
 - **The website** shows Books, Docs, Finances, Health, the statistics and Credits in the demo, in three languages. The download page explains each step and answers the most common questions.
@@ -15,6 +15,7 @@ No new tools this time. Everything that is there was looked at again, in English
 ### Fixed
 - **Damaged backups, books, comics and packages** always say what is wrong, instead of "Something went wrong".
 - **The player of Tunes** fits on small phones, and the list of folders no longer covers the button below it.
+- **New books and songs that arrive together** are listed by name on every computer, not in the order of the disk.
 - **An addon that did not ask for files** cannot be given any.
 
 ### Good to know

@@ -75,7 +75,8 @@ def _entries(root: Path, accepts: Callable[[str], bool]) -> Iterator[tuple[str, 
         files: dict[str, tuple[int, float]] = {}
         try:
             with os.scandir(root / directory) as entries:
-                for entry in entries:
+                # What comes together is numbered by name, not by the order of the disk.
+                for entry in sorted(entries, key=lambda entry: entry.name):
                     relative = f"{directory}/{entry.name}" if directory else entry.name
                     if entry.name.startswith("."):
                         continue

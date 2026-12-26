@@ -84,8 +84,9 @@
 @layer components {
   .grow-more { justify-content: center; }
   .grow-more[hidden] { display: none; }
-  .switch { display: flex; align-items: center; gap: var(--space-4); width: 100%; min-height: var(--tap); cursor: pointer; }
-  .switch > .text { display: grid; flex: 1 1 0; min-width: 0; }
+  .switch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); width: 100%; min-height: var(--tap); cursor: pointer; }
+  .switch > .text { display: grid; flex: 1 1 min-content; min-width: 0; overflow-wrap: break-word; } /* If a long word does not fit beside it, the switch goes below. */
+  .switch > [role="switch"] { margin-inline-start: auto; }
   .switch > .text > :first-child { font-weight: var(--weight-medium); }
   [role="switch"] {
     appearance: none; position: relative; flex: none; margin: 0; vertical-align: middle; cursor: inherit;

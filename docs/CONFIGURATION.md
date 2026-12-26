@@ -144,7 +144,7 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Docs | 5,000 documents with 1,500,000 characters each, and 50 older versions with a name and 12 without one for each. 5,000 pictures, 4 GB together. 500 PDFs with 1,000 pages each, 20 GB together. 20 signatures |
 | Scan | 2,000 documents with 200 pages each |
 | PDF | 3,000 pages and 300 files as the result of one task |
-| Text | 2,000,000 characters or 8 MB, and 400,000 for HTML. Patterns are stopped after 2 seconds, everything else after 8. 50 recipes with 20 steps each |
+| Text | 2,000,000 characters or 8 MB, and 400,000 for HTML. With tens of thousands of lines, browsers such as Chrome need some seconds to show the field. Patterns are stopped after 2 seconds, everything else after 8. 50 recipes with 20 steps each |
 | Media Downloader | 2 at a time, 8 GB and 6 hours each |
 | Uploads to Veil | 4 GiB each, 200 files and 8 GiB together. They are removed after a day |
 | Cards | 500,000 notes, 5,000 decks, 65,536 characters in a field. Pictures and sounds: 100 MB each, 2 GB together, or what you choose. A package can have 500,000 notes and 100,000 files, and unpack to 12 GB. An import ends after an hour |

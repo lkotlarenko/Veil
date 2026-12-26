@@ -57,7 +57,7 @@ def twins(visit: Open, veil: Application, browser: Browser, tmp_path: Path) -> I
     twins = Twins(visit("#/math"), browser, "books", {"opened", "version", "created", "place_name", "language", "keepers", "scan"})  # fmt: skip
     twins.begin(EMPTY)
     yield twins
-    if addon._scan:
+    if addon._scan and veil.jobs.get(addon._scan):  # A finished one may be forgotten already.
         finish(veil.jobs, addon._scan)
 
 

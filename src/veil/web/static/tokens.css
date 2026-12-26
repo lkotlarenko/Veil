@@ -90,6 +90,7 @@
     --space-5: 1.5rem;
     --space-6: 2rem;
     --space-7: 3rem;
+    --space-inside: max(var(--space-1), min(var(--space-4), 10vw - 1rem)); /* On a small phone, the largest letters get the room of the edges. */
     --radius-1: 0.5rem;
     --radius-2: 0.875rem;
     --radius-3: 1.25rem;

@@ -4,8 +4,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
+from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -57,6 +59,27 @@ def scan(books: BooksAddon) -> dict[str, Any]:
     job = finish(books.context._jobs, books.start_scan()["id"])
     assert job.state == "succeeded", job.error
     return job.result
+
+
+@pytest.mark.parametrize("backwards", [False, True])
+def test_new_books_have_the_same_order_on_every_disk(
+    veil: Application, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, backwards: bool
+) -> None:
+    """Some disks list a folder by name, others in any order."""
+    real = os.scandir
+
+    @contextlib.contextmanager
+    def any_order(path: Any) -> Iterator[Any]:
+        with real(path) as entries:
+            yield iter(sorted(entries, key=lambda entry: entry.name, reverse=backwards))
+
+    for name in ("one.txt", "three.txt", "two.txt"):
+        (tmp_path / name).write_text(f"The story of {name}.")
+    addon = books_of(veil)
+    addon.context.settings.set("folders", [str(tmp_path)])
+    monkeypatch.setattr("veil.core.folder_index.os.scandir", any_order)
+    scan(addon)
+    assert [number(addon, title) for title in ("one", "three", "two")] == [1, 2, 3]
 
 
 def number(books: BooksAddon, title: str) -> int:

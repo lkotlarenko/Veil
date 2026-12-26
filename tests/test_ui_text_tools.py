@@ -351,7 +351,8 @@ def test_every_tool_works_with_a_gamepad(open_page: OpenPage, browser: Browser) 
 
 
 def test_a_large_text_does_not_stop_the_page(page: Any) -> None:
-    page.evaluate("text => { const a = document.querySelector('textarea'); a.value = text.repeat(40000); a.dispatchEvent(new Event('input', { bubbles: true })); }", "some words, here and 12 there\n")  # fmt: skip
+    """1.2 MB in long lines. With 40,000 short ones, Chromium itself needs seconds for the field, on an empty page, too."""
+    page.evaluate("text => { const a = document.querySelector('textarea'); a.value = text.repeat(2000); a.dispatchEvent(new Event('input', { bubbles: true })); }", "some words, here and 12 there " * 20 + "\n")  # fmt: skip
     for tool in ("statistics", "checksums", "markup", "address"):
         open_tool(page, tool)
     page.evaluate("window.ticks = 0; setInterval(() => { window.ticks += 1; }, 20)")
