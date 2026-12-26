@@ -424,7 +424,9 @@ def test_the_end_of_an_answer_is_sent_at_once() -> None:
             await writer.wait_closed()
         return found
 
-    (chosen,) = asyncio.run(options())
+    # The loop that Veil uses. The usual one of Windows accepts connections in another way.
+    with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
+        (chosen,) = runner.run(options())
     assert chosen
 
 
