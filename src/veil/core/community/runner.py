@@ -19,7 +19,7 @@ from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
 from veil.core.jobs import DISK_RESERVE, Job, Stopped
-from veil.core.media_types import kind_of
+from veil.core.media_types import WEB_PAGES, kind_of
 from veil.core.process import ProcessError, RunningProcess
 from veil.core.sandbox import FOLDER, MAX_MESSAGE, MAX_PROCESS, OPTIONS, QUIET, pack, second_try, unpack
 from veil.core.zipping import safe_name
@@ -153,7 +153,7 @@ def _write(job: Job, given: Mapping[str, Any]) -> None:
     """Add to the one file that a task can make."""
     if not job.file:
         name = safe_name(str(given.get("name") or ""), "result.txt").lstrip(".")
-        if kind_of(name) is None:
+        if kind_of(name) is None or name.lower().endswith(WEB_PAGES):
             raise Problem(t("Veil does not know this kind of file: “{name}”.", name=name))
         job.file = name
     data = to_bytes(given.get("body"), MAX_MESSAGE // 2)

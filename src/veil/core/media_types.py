@@ -57,7 +57,9 @@ BOOKS = (".cbz", ".pdf")
 # Books that are mostly text, in formats of other reading programs.
 EBOOKS = (".epub", ".fb2", ".mobi", ".azw", ".azw3", ".prc")
 # Texts of other writing programs. Only an addon with a locked-in helper opens them.
-DOCUMENTS = (".docx", ".odt", ".html", ".htm")
+# Web pages can contain scripts, so addons by other people never make them.
+WEB_PAGES = (".html", ".htm")
+DOCUMENTS = (".docx", ".odt", *WEB_PAGES)
 BACKUPS = (".aib",)
 # What is said in a video. A page only gets plain text from these, see core/subtitles.py.
 SUBTITLES = (".srt", ".vtt", ".ass", ".ssa")

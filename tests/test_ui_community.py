@@ -333,7 +333,7 @@ def test_a_page_hands_its_file_to_another_addon(open_page: OpenPage, busy: str, 
     assert run("() => window.shared") is True
     expect(page.get_by_text("Saved as “words.txt” in Drop.")).to_be_visible()
     # An addon cannot pass on what could do more than a file, or lie about what it is.
-    for name, kind in (("a.veiladdon", "addon"), ("a.aib", "backup"), ("a.html", "text"), ("a.txt", "image"), ("a.txt", "toString")):  # fmt: skip
+    for name, kind in (("a.veiladdon", "addon"), ("a.aib", "backup"), ("a.html", "text"), ("a.html", "document"), ("A.HTM", "document"), ("a.txt", "image"), ("a.txt", "toString")):  # fmt: skip
         said = run("async file => { try { await testHost.shareFile(file); } catch (error) { return error.message; } }", {"name": name, "kind": kind, "content": "x"})  # fmt: skip
         assert "is no file of the kind" in said
     assert "too large" in run("async () => { try { await testHost.shareFile({ name: 'a.txt', kind: 'text', content: {} }); } catch (error) { return error.message; } }")  # fmt: skip

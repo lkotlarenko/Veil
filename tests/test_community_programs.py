@@ -193,7 +193,7 @@ def test_a_result_can_go_to_another_addon(addon: str, browser: Browser, veil: Ap
         assert browser.post(f"/api/addons/{addon}/keep", wrong).status in {400, 404}
 
 
-@pytest.mark.parametrize("name", ["program.exe", "page.html", "../../up.sh", "", "a.svg"])
+@pytest.mark.parametrize("name", ["program.exe", "page.html", "PAGE.HTM", "../../up.sh", "", "a.svg"])
 def test_a_task_only_makes_known_kinds_of_files(addon: str, browser: Browser, veil: Application, name: str) -> None:  # fmt: skip
     job = finish(veil.jobs, task(browser, addon, "wrong", data={"name": name})["job"]["id"])
     assert (job.state, job.file) == (("succeeded", "result.txt") if not name else ("failed", ""))

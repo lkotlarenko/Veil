@@ -1,32 +1,29 @@
 {
-  "version": "1.8.0",
+  "version": "1.9.0",
   "notes": {
     "en": [
-      "Veil speaks English, Portuguese and Spanish. Everybody chooses their own language.",
-      "A friendlier start: choose a look, your name and a few first steps.",
-      "Make your own theme from one colour, with a live sample.",
-      "Share things with the other people who use your Veil.",
-      "Use Veil as an app with its own icon, and put it on your desktop.",
-      "Choose for each tool which notifications you want.",
-      "Boards and Media Downloader are the new names of Booru Explorer and Video Downloader."
+      "Tunes plays the music in your folders, with playlists, lyrics, an equalizer and podcasts.",
+      "Books reads e-books, comics and PDFs, with notes, highlights and a goal for the year.",
+      "Docs writes documents, and opens and makes Word, OpenDocument and PDF files.",
+      "Edit PDFs: add text, pictures and signatures, fill in forms and sort pages.",
+      "Media Downloader adds covers, titles, subtitles and chapters, and takes whole playlists.",
+      "Share playlists, books and documents with the other people who use your Veil."
     ],
     "es": [
-      "Veil habla inglés, portugués y español. Cada persona elige el suyo.",
-      "Un comienzo más amable: elige un aspecto, tu nombre y unos primeros pasos.",
-      "Crea tu propio tema a partir de un color, con una muestra en vivo.",
-      "Comparte cosas con las demás personas que usan tu Veil.",
-      "Usa Veil como una aplicación con su propio icono y ponlo en tu escritorio.",
-      "Elige para cada herramienta qué notificaciones quieres.",
-      "Boards y Media Downloader son los nuevos nombres de Booru Explorer y Video Downloader."
+      "Tunes reproduce la música de tus carpetas, con listas, letras, un ecualizador y pódcasts.",
+      "Books lee libros electrónicos, cómics y PDF, con notas, resaltados y una meta para el año.",
+      "Docs escribe documentos, y abre y crea archivos de Word, OpenDocument y PDF.",
+      "Edita PDF: añade texto, imágenes y firmas, rellena formularios y ordena páginas.",
+      "Media Downloader añade portadas, títulos, subtítulos y capítulos, y descarga listas enteras.",
+      "Comparte listas, libros y documentos con las demás personas que usan tu Veil."
     ],
     "pt-BR": [
-      "O Veil fala inglês, português e espanhol. Cada pessoa escolhe o seu.",
-      "Um começo mais acolhedor: escolha um visual, o seu nome e alguns primeiros passos.",
-      "Crie o seu próprio tema a partir de uma cor, com uma amostra ao vivo.",
-      "Compartilhe coisas com as outras pessoas que usam o seu Veil.",
-      "Use o Veil como um aplicativo com ícone próprio e coloque-o na área de trabalho.",
-      "Escolha para cada ferramenta quais notificações você quer.",
-      "Boards e Media Downloader são os novos nomes do Booru Explorer e do Video Downloader."
+      "O Tunes toca as músicas das suas pastas, com playlists, letras, equalizador e podcasts.",
+      "O Books lê e-books, quadrinhos e PDFs, com notas, destaques e uma meta para o ano.",
+      "O Docs escreve documentos, e abre e cria arquivos do Word, OpenDocument e PDF.",
+      "Edite PDFs: adicione texto, imagens e assinaturas, preencha formulários e organize páginas.",
+      "O Media Downloader adiciona capas, títulos, legendas e capítulos, e baixa playlists inteiras.",
+      "Compartilhe playlists, livros e documentos com as outras pessoas que usam o seu Veil."
     ]
   }
 }

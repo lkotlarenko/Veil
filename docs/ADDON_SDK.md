@@ -444,7 +444,7 @@ export default {
 - Data and answers are plain JSON values.
 - An error is shown to the user as the sentence that you throw. Write one that says what to do.
 - A task can make one file. The first `veil.write(name, data)` names it, and later calls add to it. The name needs the ending of a
-  kind that Veil knows. If a task fails or is stopped, Veil removes the file.
+  kind that Veil knows. Web pages (`.html`) are refused, because they can contain scripts. If a task fails or is stopped, Veil removes the file.
 - A user can stop a task at any time. The process then ends at once.
 - `import` cannot load anything, neither from the internet nor from your package. Bundle other modules into the one file.
 - `console.log` writes nothing that anybody sees.
