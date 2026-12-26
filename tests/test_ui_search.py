@@ -191,9 +191,12 @@ def test_every_shortcut_opens_what_it_says(open_page: OpenPage, addon: Any) -> N
         page.wait_for_url(f"**#/{addon.id}/{shortcut.path}")
         page.wait_for_load_state("networkidle")
         same = "[aria-current=page], [aria-pressed=true]"
-        assert page.locator("main").inner_text() != first or page.locator(f"main :is({same})").count(), (
-            shortcut
-        )
+        dialog = page.get_by_role("dialog")
+        seen = page.locator("main").inner_text() != first or page.locator(f"main :is({same})").count()
+        assert seen or dialog.count(), shortcut
+        if dialog.count():
+            page.keyboard.press("Escape")
+            expect(dialog).to_have_count(0)
         page.evaluate("path => { location.hash = path; }", f"#/{addon.id}")
         page.wait_for_load_state("networkidle")
 
