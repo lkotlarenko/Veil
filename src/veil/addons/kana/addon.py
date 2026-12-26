@@ -18,9 +18,9 @@ from veil.core.errors import Problem
 from veil.core.figures import Figures, Number, Part
 from veil.core.finding import Found, Query
 from veil.core.i18n import many, t
-from veil.core.learning import MAX_PICTURE
+from veil.core.learning import MAX_PICTURE, StudyCard
 from veil.core.notifications.notes import Note, Reminder
-from veil.core.times import check_time, next_time, read_time
+from veil.core.times import DAYS, EVERY_DAY, check_time, next_time, read_time
 
 MAX_SENT = 40  # Characters in one request. The page sends more in parts, so it can show how far it is.
 MAX_BODY = MAX_SENT * (MAX_PICTURE * 4 // 3 + 100) + 10_000
@@ -37,12 +37,13 @@ class KanaAddon(AboutKana, Addon):
     # --- The daily reminder ---
 
     def _setting_changed(self, name: str) -> None:
-        if name == "remind_at":
+        if name in {"remind_at", "remind_days"}:
             self.plan_reminders(self._clock())
 
     def plan_reminders(self, now: float) -> None:
         at = read_time(self.context.settings.get("remind_at")) or (19, 0)
-        self.context.remind(Reminder(STREAK, t("Time for a few characters"), t("Five are enough for today."), key=STREAK, at=next_time(now, at)))  # fmt: skip
+        on = DAYS.get(self.context.settings.get("remind_days"), DAYS[EVERY_DAY])
+        self.context.remind(Reminder(STREAK, t("Time for a few characters"), t("Five are enough for today."), key=STREAK, at=next_time(now, at, on)))  # fmt: skip
 
     def reminder_due(self, reminder: Reminder) -> Note | None:
         """Whoever has practised today already is not disturbed."""
@@ -50,9 +51,14 @@ class KanaAddon(AboutKana, Addon):
         days, done = self.progress.streak()
         if done:
             return None
-        if not days:
-            return reminder
-        return replace(reminder, text=many(days, "You practised yesterday. Five characters keep it going.", "You practised on {n} days in a row. Five characters keep it going."))  # fmt: skip
+        said = [many(days, "You practised yesterday. Five characters keep it going.", "You practised on {n} days in a row. Five characters keep it going.")] if days else []  # fmt: skip
+        if waiting := len(self.progress.due()):
+            said.insert(
+                0, many(waiting, "{n} character waits for a review.", "{n} characters wait for a review.")
+            )
+        return replace(
+            reminder, text=" ".join(said) or reminder.text, path="practise/review" if waiting else ""
+        )
 
     def find_items(self, query: Query) -> Sequence[Found]:
         """A character by its sign or its sound, and words by their sound or meaning."""
@@ -95,6 +101,7 @@ class KanaAddon(AboutKana, Addon):
             Route("GET", "content", self._content),
             Route("GET", "state", lambda call: self._state()),
             Route("POST", "answer", self._answer),
+            Route("POST", "practised", self._practised),
             Route("POST", "prefs", self._prefs),
             Route("POST", "reset", self._reset),
             Route("POST", "cards", self._cards, max_body=MAX_BODY),
@@ -102,14 +109,14 @@ class KanaAddon(AboutKana, Addon):
 
     def _content(self, call: Call) -> Reply:
         """Everything there is to learn. It only changes with a new version of Veil."""
-        from veil.addons.kana.content import public
+        from veil.addons.kana import content, material
 
-        return public()
+        return content.public() | material.public()
 
     def _state(self) -> dict[str, Any]:
         return {
             "progress": self.progress.all(), "weakest": self.progress.weakest(), "mixups": self.progress.mixups(),
-            "prefs": self.progress.prefs(), "keepers": self.context.card_keepers(),
+            "reviews": self.progress.reviews(), "speed": self.progress.speed(), "prefs": self.progress.prefs(), "keepers": self.context.card_keepers(),
         }  # fmt: skip
 
     def _changed(self) -> dict[str, Any]:
@@ -118,6 +125,11 @@ class KanaAddon(AboutKana, Addon):
 
     def _answer(self, call: Call) -> Reply:
         self.progress.answer(call.data.get("answers"))
+        self.context.withdraw_note(STREAK)
+        return self._changed()
+
+    def _practised(self, call: Call) -> Reply:
+        self.progress.practised(call.data.get("answers"), call.data.get("right"), call.data.get("speed", 0))
         self.context.withdraw_note(STREAK)
         return self._changed()
 
@@ -130,19 +142,26 @@ class KanaAddon(AboutKana, Addon):
         return self._changed()
 
     def _cards(self, call: Call) -> Reply:
-        """Give characters to an addon that keeps cards. The pictures were drawn by the page."""
-        from veil.addons.kana.cards import cards_for
+        """Give characters, words or sentences to an addon that keeps cards. The pictures were drawn by the page."""
+        from veil.addons.kana.cards import cards_for, cards_of_words
 
+        if "words" in call.data:
+            return self._keep(
+                call.text("to", 50), cards_of_words(call.text("set", 20), call.data["words"], MAX_SENT)
+            )
         ids, pictures = call.data.get("ids"), call.data.get("pictures", {})
         if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_SENT or not isinstance(pictures, dict):
             raise Problem(t("Choose between 1 and {most} characters.", most=MAX_SENT))
-        kept = {"added": 0, "changed": 0, "same": 0, "own": 0}
         drawn = {name: _picture(value) for name, value in pictures.items()}
         decks = cards_for(
             ids, drawn, weak=call.data.get("weak") is True, writing=call.data.get("writing") is True
         )
+        return self._keep(call.text("to", 50), decks)
+
+    def _keep(self, keeper: str, decks: dict[str, list[StudyCard]]) -> dict[str, int]:
+        kept = {"added": 0, "changed": 0, "same": 0, "own": 0}
         for deck, cards in decks.items():
-            done = asdict(self.context.keep_cards(call.text("to", 50), deck, cards))
+            done = asdict(self.context.keep_cards(keeper, deck, cards))
             kept = {name: count + done[name] for name, count in kept.items()}
         return kept
 

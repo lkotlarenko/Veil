@@ -51,6 +51,34 @@
       "label": "Time of the daily reminder",
       "default": "19:00",
       "help": "Hours and minutes, for example 19:00. Switch the reminder on in the settings under Notifications."
+    },
+    {
+      "name": "remind_days",
+      "kind": "choice",
+      "label": "Days of the reminder",
+      "choices": [
+        "Every day",
+        "Monday to Friday",
+        "Saturday and Sunday",
+        "Monday, Wednesday and Friday",
+        "Tuesday, Thursday and Saturday",
+        "Only on Sunday"
+      ],
+      "default": "Every day"
+    },
+    {
+      "name": "remind_least",
+      "kind": "number",
+      "label": "Only remind if so many cards wait",
+      "minimum": 1,
+      "maximum": 500,
+      "presets": [
+        1,
+        10,
+        20,
+        50
+      ],
+      "default": 1
     }
   ],
   "widgets": [

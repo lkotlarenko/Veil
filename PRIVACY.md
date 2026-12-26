@@ -55,8 +55,8 @@ from it. The owner password is only used by your own copy of Veil.
   A file that you bring from your phone is only read. What you save as a file is up to you. Backups contain Finances and Health, so choose one with encryption.
 - **Calendar** keeps your events in the database, also copies of those from calendars elsewhere. The address and the password of a connection are encrypted, and are never sent back to a browser. A notification outside of Veil only names an event if you switch that
   on. Dates of your other tools are read when you look at them and are not copied.
-- **Kana** keeps how well you know each character and which ones you mix up. It only speaks with voices that are on your
-  device, never with those that send the text to a company.
+- **Kana** keeps how well you know each character and which ones you mix up, when each one comes back, and your fastest typing of each day. It only speaks with voices that are on your
+  device or that Veil calculates there, never with those that send the text to a company.
 - **Math** keeps your last 100 calculations, results that you gave a name, and how you arranged the tools. You can clear them.
   What you type into the other tools never leaves the browser.
 - **Folio** keeps your library, the place in each chapter with its time, the history, bookmarks and notes on this computer,

@@ -2,26 +2,33 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // A round of questions.
 
-import { t, woven } from '../../kit/i18n.js';
+import { many, t, woven } from '../../kit/i18n.js';
 import { openDetail, sayButton } from './detail.js';
 import { createDrawing } from './draw.js';
 import { mixed, pick, SCRIPTS } from './parts.js';
-import { voice } from './voice.js';
+import { keepWeak } from './send.js';
+import { createSounds, SOUND_MODES } from './sounds.js';
 
 /**
- * @typedef {'read' | 'recall' | 'draw' | 'listen' | 'match' | 'pairs' | 'words'} Mode
+ * @typedef {'read' | 'recall' | 'draw' | 'listen' | 'match' | 'pairs' | 'words' | 'review' | 'marks' | 'joined' | 'length' | 'loan'} Mode
  * @typedef {{ mode: Mode, items: import('./parts.js').Kana[], pairs?: { ids: string[], text: string }[] }} Round
  * @typedef {{ label: string, right: boolean, ja: boolean, id?: string }} Choice
+ * @typedef {{ right: boolean, ids: string[], text: import('../../../web/static/kit/dom.js').Child[], say?: string, sound?: string, compare?: { label: string, say: string, sound: string }[], open?: string, other?: string, answers?: { id: string, skill: string, right: boolean, other?: string }[] }} Result
  */
 
 /** @type {Record<Mode, { name: string, note: string, icon: string }>} */
 export const MODES = {
+  review: { name: t('Review'), note: t('What should come back now, before you forget it.'), icon: 'repeat' },
   read: { name: t('Read'), note: t('See a character and say how it sounds.'), icon: 'eye' },
   recall: { name: t('Remember'), note: t('Read the sound and find the character.'), icon: 'lightbulb' },
   draw: { name: t('Write'), note: t('Draw it, stroke by stroke.'), icon: 'brush' },
   listen: { name: t('Listen'), note: t('Hear a sound and find the character.'), icon: 'volume-2' },
   match: { name: t('Match'), note: t('Find the same sound in the other script.'), icon: 'arrow-left-right' },
   pairs: { name: t('Mix-ups'), note: t('Tell apart what looks almost the same.'), icon: 'shapes' },
+  marks: { name: t('Marks'), note: t('か or が? は, ば or ぱ? By ear and by eye.'), icon: 'sparkles' },
+  joined: { name: t('Joined'), note: t('きゃ is one beat, きや are two.'), icon: 'link' },
+  length: { name: t('Long and short'), note: t('Hear long sounds and the short stop っ.'), icon: 'audio-lines' },
+  loan: { name: t('Loanwords'), note: t('Katakana words from other languages.'), icon: 'globe' },
   words: { name: t('Words'), note: t('Read real words made of what you know.'), icon: 'book-open' },
 };
 const CHOICES = 4;
@@ -30,7 +37,7 @@ const plain = text => text.trim().toLowerCase().replaceAll(/[\s'’-]/g, '');
 
 /** @param {import('./parts.js').Desk} desk @param {{ leave: () => void, title: (text: string) => void }} page */
 export function createDrill(desk, page) {
-  const { host } = desk;
+  const { host, voice } = desk;
   const { h, fill, button, icon } = host;
   /** @type {Round | null} */
   let round = null;
@@ -56,7 +63,10 @@ export function createDrill(desk, page) {
   const place = h('div', { class: 'kn-question' });
   const element = h('div', { class: 'stack fill kn-round' }, h('div', { class: 'row kn-head' }, h('div', { class: 'grow' }, bar), count, typing), place);
 
-  const length = () => Math.max(1, desk.state.prefs.length);
+  /** A review ends when nothing waits any more. */
+  const length = () => Math.max(1, Math.min(desk.state.prefs.length, round?.mode === 'review' ? round.items.length : Infinity));
+  /** How the characters of a review are asked, one way after another. @type {('read' | 'recall' | 'listen')[]} */
+  const WAYS = ['read', 'recall', 'listen'];
   /** @param {string} id */
   const skillOf = id => (round?.mode === 'pairs' ? 'recall' : round?.mode || id);
 
@@ -88,17 +98,19 @@ export function createDrill(desk, page) {
   /** @param {string} text @param {string} [ja] */
   const face = (text, ja = '') => h('p', { class: `kn-face ${ja ? '' : 'latin'}`, lang: ja || undefined }, text);
 
-  /** @param {{ right: boolean, ids: string[], text: import('../../../web/static/kit/dom.js').Child[], say?: string, open?: string, other?: string, answers?: { id: string, skill: string, right: boolean, other?: string }[] }} result */
-  const settle = ({ right, text, say, open, answers, ids }) => {
+  /** @param {Result} result */
+  const settle = ({ right, text, say, sound, compare, open, answers, ids }) => {
     choose = null;
+    // In a review, each one comes once, and what went wrong comes once more at the end.
+    if (!right && round?.mode === 'review' && !missed.has(ids[0])) round = { ...round, items: [...round.items, ...ids.map(desk.get)] };
     if (right) correct += 1; else for (const id of ids) { missed.add(id); again.push({ id, at: number + 3 }); }
     if (answers?.length) void host.attempt(() => desk.answer(answers));
-    if (say) voice.say(say);
+    if (say) voice.say(say, sound);
     const go = button({ label: number >= length() ? t('Finish') : t('Next'), icon: 'arrow-right', kind: 'primary', onClick: () => next?.() });
     next = () => { next = null; if (number >= length()) finish(); else ask(); };
     const result = h('div', { class: `kn-result ${right ? 'right' : 'wrong'}` },
       h('p', { class: 'row', role: 'status' }, icon(right ? 'circle-check' : 'x'), h('strong', {}, right ? t('Right') : t('Not quite')), h('span', {}, text)),
-      h('div', { class: 'row' }, go, open ? button({ label: t('Look at it'), icon: 'info', onClick: () => { void openDetail(desk, open); } }) : null, say ? sayButton(host, say, t('Say it')) : null));
+      h('div', { class: 'row' }, go, open ? button({ label: t('Look at it'), icon: 'info', onClick: () => { void openDetail(desk, open); } }) : null, compare ? compare.map(item => button({ label: item.label, icon: 'volume-2', onClick: () => voice.say(item.say, item.sound) })) : say ? sayButton(desk, say, t('Say it'), sound) : null));
     host.showPrompts(result, [[['south'], t('Next')], [['east'], t('Back')]]);
     place.append(result);
     go.focus({ preventScroll: true });
@@ -114,7 +126,8 @@ export function createDrill(desk, page) {
       buttons.forEach((item, at) => { if (options[at].right || at === index) item.append(icon(options[at].right ? 'check' : 'x')); });
       chosen(options[index]);
     };
-    const group = h('div', { class: 'kn-choices', role: 'group', 'aria-label': t('Answers') }, buttons);
+    const wide = options.some(option => option.label.length > (option.ja ? 2 : 5));
+    const group = h('div', { class: `kn-choices ${wide ? 'wide' : ''}`, role: 'group', 'aria-label': t('Answers') }, buttons);
     host.showPrompts(group, [[['south'], t('Choose')], [['east'], t('Back')]]);
     return group;
   };
@@ -139,7 +152,7 @@ export function createDrill(desk, page) {
   /** Read a character, remember it, hear it, or find its twin. @param {import('./parts.js').Kana} kana */
   const askKana = kana => {
     if (!round) return;
-    const { mode } = round;
+    const mode = round.mode === 'review' ? WAYS[number % WAYS.length] : round.mode;
     const pair = mixed((round.pairs || []).filter(item => item.ids.includes(kana.id)))[0];
     const reading = mode === 'read';
     const script = mode === 'match' ? (kana.script === 'h' ? 'k' : 'h') : kana.script;
@@ -190,11 +203,13 @@ export function createDrill(desk, page) {
     start();
   };
 
+  const sounds = createSounds(desk, { put, face, choicesOf, settle });
+
   /** @param {import('./parts.js').Word} word */
   const askWord = word => {
     /** @param {boolean} right */
-    const done = right => settle({ right, ids: [word.kana], say: word.kana, answers: right ? word.parts.slice(0, 50).map(id => ({ id, skill: 'read', right: true })) : [],
-      text: woven(t('{0} is {1}: {2}'), h('span', { lang: 'ja', class: 'kn-word' }, word.kana), word.romaji, h('strong', {}, word.meaning)) });
+    const done = right => { if (!right) void host.attempt(() => desk.practised(1, false)); settle({ right, ids: [word.kana], say: word.kana, answers: right ? word.parts.slice(0, 50).map(id => ({ id, skill: 'read', right: true })) : [],
+      text: woven(t('{0} is {1}: {2}'), h('span', { lang: 'ja', class: 'kn-word' }, word.kana), word.romaji, h('strong', {}, word.meaning)) }); };
     const ask = h('div', { class: 'kn-ask' }, h('p', { class: 'kn-face long', lang: 'ja' }, word.kana), h('p', { class: 'soft' }, t('Read this word.')));
     if (desk.state.prefs.typing) { put(ask, typed(t('Type it in Latin letters'), text => done(plain(text) === word.romaji))); return; }
     const wrong = mixed(desk.content.words.filter(item => item.romaji !== word.romaji))
@@ -209,12 +224,19 @@ export function createDrill(desk, page) {
     bar.max = length();
     bar.value = number - 1;
     count.textContent = t`${Math.min(number, length())} of ${length()}`;
-    typing.hidden = round.mode === 'draw' || round.mode === 'pairs';
+    typing.hidden = ['draw', 'pairs', ...SOUND_MODES].includes(round.mode);
     typing.setAttribute('aria-pressed', String(desk.state.prefs.typing));
     if (round.mode === 'words') {
       const words = desk.readable().map(word => ({ ...word, id: word.kana }));
       const id = same && last[0] ? last[0] : choice(words);
       askWord(words.find(word => word.id === id) || words[0]);
+      return;
+    }
+    if (SOUND_MODES.includes(round.mode)) { sounds.ask(round.mode, choice(sounds.pool(round.mode))); return; }
+    if (round.mode === 'review' && !same) {
+      const id = round.items[number - 1]?.id;
+      last = [id];
+      askKana(desk.get(id));
       return;
     }
     const kana = desk.get(same && last[0] ? last[0] : choice(round.items));
@@ -229,13 +251,17 @@ export function createDrill(desk, page) {
     typing.hidden = true;
     const ids = [...missed].filter(id => desk.kana.has(id));
     const all = correct === length();
+    const waiting = mine.mode === 'review' ? desk.state.reviews.due.filter(id => !mine.items.some(item => item.id === id)).length : 0;
+    const kept = h('p', { class: 'small soft', role: 'status' });
+    if (desk.state.prefs.keep) void keepWeak(desk).then(name => { if (name) kept.textContent = t`Your weakest characters are in ${name}, too.`; });
     fill(place, h('div', { class: 'empty' }, icon(all ? 'sparkles' : 'circle-check'), h('h2', { tabIndex: -1 }, t`${correct} of ${length()} right`),
       h('p', { class: 'soft' }, all ? t('That was perfect.') : ids.length ? t('These need a little more practice:') : t('Well done. A little every day works best.')),
       ids.length ? h('div', { class: 'row kn-steps' }, ids.map(id => h('button', { type: 'button', class: 'chip kn-chip', lang: 'ja', 'aria-label': `${desk.get(id).sign}, ${desk.get(id).romaji}`, on: { click: () => { void openDetail(desk, id); } } }, desk.get(id).sign))) : null,
-      h('div', { class: 'row kn-steps' }, button({ label: t('One more round'), icon: 'repeat', kind: 'primary', onClick: () => begin(mine) }),
-        ids.length > 1 ? button({ label: t('Only these'), icon: 'list-checks', onClick: () => begin({ mode: mine.mode === 'pairs' ? 'recall' : mine.mode, items: ids.map(desk.get) }) }) : null,
+      kept,
+      h('div', { class: 'row kn-steps' }, mine.mode === 'review' ? (waiting ? button({ label: many(waiting, '{n} more character', '{n} more characters'), icon: 'repeat', kind: 'primary', onClick: () => begin({ mode: 'review', items: desk.state.reviews.due.map(desk.get) }) }) : null) : button({ label: t('One more round'), icon: 'repeat', kind: 'primary', onClick: () => begin(mine) }),
+        ids.length > 1 ? button({ label: t('Only these'), icon: 'list-checks', onClick: () => begin({ mode: ['pairs', 'review', ...SOUND_MODES].includes(mine.mode) ? 'recall' : mine.mode, items: ids.map(desk.get) }) }) : null,
         button({ label: t('Done'), onClick: page.leave }))));
-    if (shown) /** @type {HTMLElement} */ (place.querySelector('.button.primary')).focus();
+    if (shown) /** @type {HTMLElement} */ (place.querySelector('.button.primary, .kn-steps:last-child .button')).focus();
   };
 
   /** @param {Round} wanted */

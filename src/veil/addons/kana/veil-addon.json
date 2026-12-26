@@ -14,11 +14,36 @@
   },
   "settings_schema": [
     {
+      "name": "voice",
+      "kind": "choice",
+      "label": "Voice",
+      "choices": [
+        "The Japanese voice of my device",
+        "The voice of Veil"
+      ],
+      "default": "The Japanese voice of my device",
+      "help": "If your device has no Japanese voice, the voice of Veil always speaks. It is calculated on your device and needs no internet."
+    },
+    {
       "name": "remind_at",
       "kind": "text",
       "label": "Time of the practice reminder",
       "default": "19:00",
       "help": "Hours and minutes, for example 19:00. Switch the reminder on in the settings under Notifications."
+    },
+    {
+      "name": "remind_days",
+      "kind": "choice",
+      "label": "Days of the reminder",
+      "choices": [
+        "Every day",
+        "Monday to Friday",
+        "Saturday and Sunday",
+        "Monday, Wednesday and Friday",
+        "Tuesday, Thursday and Saturday",
+        "Only on Sunday"
+      ],
+      "default": "Every day"
     }
   ],
   "shortcuts": [
@@ -46,10 +71,32 @@
       "path": "practise/draw",
       "text": "Draw it yourself.",
       "words": "practise stroke order hiragana katakana"
+    },
+    {
+      "title": "Review characters",
+      "path": "practise/review",
+      "text": "Those that should come back now.",
+      "words": "repeat spaced repetition weak srs",
+      "icon": "repeat"
+    },
+    {
+      "title": "Read sentences",
+      "path": "reading",
+      "text": "Short Japanese sentences with the characters you know.",
+      "words": "practise reading phrases japanese",
+      "icon": "book-open"
+    },
+    {
+      "title": "Type Japanese",
+      "path": "speed",
+      "text": "Type words in Latin letters, as on a Japanese keyboard.",
+      "words": "romaji typing speed ime keyboard",
+      "icon": "keyboard"
     }
   ],
   "tips": [
     "Five characters at a time are enough. The next ones come when you know these.",
-    "Practise in Cards makes a deck of the characters that are hard for you."
+    "Practise in Cards makes a deck of the characters that are hard for you.",
+    "Characters come back for a review just before you would forget them. Look at the top of the page Practise."
   ]
 }

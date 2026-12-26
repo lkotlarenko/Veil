@@ -19,6 +19,8 @@ from tests.browser import (  # type: ignore[attr-defined]
 )
 from tests.helpers import Browser, wait_for
 from veil.addons.kana.content import KANA, PAIRS, words
+from veil.addons.kana.material import contrasts, loanwords, phrases
+from veil.app import Application
 
 expect = playwright.expect
 API = "/api/addons/kana"
@@ -27,14 +29,22 @@ PHONE = {"viewport": {"width": 360, "height": 740}, "has_touch": True, "is_mobil
 SIGNS = {kana.sign: kana for kana in KANA.values()}
 
 
-def speaking(*, local: bool) -> str:
-    """A browser with a Japanese voice. Remembers what it said."""
+# Remembers every sound that the browser really began to play, and how long it is. Nothing is heard.
+PLAYING = """(() => {
+  window.played = [];
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () { this.muted = true; return play.call(this).then(() => { window.played.push(this.duration); }); };
+})()"""
+
+
+def speaking(*, local: bool, begins: bool = True) -> str:
+    """A browser with a Japanese voice. Remembers what it said. Some voices never begin to speak."""
     return """(() => {
       window.said = [];
       const voices = [{ lang: 'en-US', localService: true, name: 'Other' }, { lang: 'ja-JP', localService: LOCAL, name: 'Voice' }];
-      Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => voices, speak: words => window.said.push([words.voice.name, words.text]), cancel() {}, addEventListener() {}, removeEventListener() {} } });
+      Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => voices, speak: words => { window.said.push([words.voice.name, words.text]); if (BEGINS) words.onstart(); }, resume() {}, cancel() {}, addEventListener() {}, removeEventListener() {} } });
       window.SpeechSynthesisUtterance = function (text) { this.text = text; };
-    })()""".replace("LOCAL", str(local).lower())
+    })()""".replace("LOCAL", str(local).lower()).replace("BEGINS", str(begins).lower())
 
 
 def know(browser: Browser, *ids: str, times: int = 2) -> None:
@@ -347,15 +357,89 @@ def test_only_voices_of_this_device_speak(open_page: OpenPage) -> None:
     expect(page.locator(".kn-result")).to_contain_text("Right")
 
 
-def test_a_voice_that_needs_the_internet_is_never_used(open_page: OpenPage) -> None:
+@pytest.mark.parametrize(
+    "voices",
+    [None, speaking(local=False), speaking(local=True, begins=False)],
+    ids=["none", "only online", "silent"],
+)
+def test_every_character_can_be_heard_without_a_voice(open_page: OpenPage, voices: str | None) -> None:
     page = open_page("#/kana")
-    page.context.add_init_script(speaking(local=False))
+    page.context.add_init_script(PLAYING)
+    page.context.add_init_script(
+        voices or "Object.defineProperty(window, 'speechSynthesis', { value: undefined })"
+    )
+    page.goto(re.sub("#.*", "#/kana/chart", page.url))
     page.reload()
-    page.get_by_role("button", name=re.compile("^Listen Needs a Japanese voice")).click()
-    expect(page.get_by_text("works through the internet, so Veil does not use it")).to_be_visible()
-    page.goto(re.sub("#.*", "#/kana/words", page.url))
-    page.get_by_role("button", name="Say ai").first.click()
+    page.get_by_role("button", name=re.compile("^か, ka")).click()
+    wait_for(lambda: page.evaluate("played.length") == 1)
+    page.get_by_role("dialog").get_by_role("button", name="Say ka").click()
+    wait_for(lambda: page.evaluate("played.length") == 2)
+    assert min(page.evaluate("played")) > 0.2
+    said = page.evaluate("window.said || []")
+    assert said == ([["Voice", "か"]] if voices and "true" in voices and "false) words" in voices else []), (
+        "asked once, and never again"
+    )
+
+
+def test_somebody_can_choose_the_voice_of_veil(open_page: OpenPage, filled: Application) -> None:
+    filled.addons.addons["kana"].context.settings.set("voice", "The voice of Veil")
+    page = open_page("#/kana")
+    page.context.add_init_script(PLAYING)
+    page.context.add_init_script(speaking(local=True))
+    page.goto(re.sub("#.*", "#/kana/words/ai", page.url))
+    page.reload()
+    page.get_by_role("button", name="Say ai", exact=True).click()
+    wait_for(lambda: page.evaluate("played.length") == 1)
     assert page.evaluate("said") == []
+
+
+def test_a_browser_that_holds_the_sound_back_is_explained(open_page: OpenPage) -> None:
+    page = open_page("#/kana/words/ai")
+    page.evaluate(
+        "HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException('', 'NotAllowedError')); 0"
+    )
+    page.get_by_role("button", name="Say ai", exact=True).click()
+    expect(page.get_by_text("Your browser holds the sound back")).to_be_visible()
+
+
+def test_the_calculated_voice_says_everything_there_is(open_page: OpenPage) -> None:
+    """Every character and every word gives a clean sound that is as long as it has beats, and no two characters are alike."""
+    page = open_page("#/kana")
+    found = page.evaluate("""async () => {
+      const { speak, beats, wave, RATE } = await import('/addons/kana/synth.js');
+      const content = await (await fetch('/api/addons/kana/content')).json();
+      const look = text => {
+        const sound = speak(text);
+        let loud = 0, sum = 0, fine = true;
+        for (const value of sound) { loud = Math.max(loud, Math.abs(value)); sum += value * value; fine &&= Number.isFinite(value); }
+        return { text, beats: beats(text).filter(beat => beat[0] !== ' ').length, seconds: sound.length / RATE, loud, mean: Math.sqrt(sum / sound.length), fine };
+      };
+      const header = new TextDecoder('latin1').decode(wave('か').slice(0, 12));
+      const signs = content.kana.map(kana => [kana.romaji, String(speak(kana.sign).filter((_, at) => at % 50 === 0))]);
+      const all = [...content.kana.map(kana => kana.sign), ...[...content.words, ...content.loanwords, ...content.phrases, ...content.contrasts.flat()].map(item => item.sound || item.kana)];
+      const begin = performance.now();
+      const looked = all.map(look);
+      return { looked, signs, header, took: (performance.now() - begin) / all.length, nothing: [speak('').length, speak('abc 1').length], long: speak('あ'.repeat(5000)).length / RATE };
+    }""")
+    for item in found["looked"]:
+        assert item["fine"] and 0.75 < item["loud"] <= 0.81 and item["mean"] > 0.04, item
+        assert 0.09 * item["beats"] < item["seconds"] < 0.4 * item["beats"] + 0.4, item
+    by_name: dict[str, set[str]] = {}
+    for name, sound in found["signs"]:
+        by_name.setdefault(sound, set()).add(name)
+    # Most people in Japan say ヴァ like バ.
+    alike = [names for names in by_name.values() if len(names) > 1]
+    assert sorted(map(sorted, alike)) == [["ba", "va"], ["bu", "vu"]]
+    assert found["header"].startswith("RIFF") and found["header"].endswith("WAVE")
+    assert found["nothing"] == [0, 0] and found["long"] < 30 and found["took"] < 100
+    lengths = {item["text"]: item["beats"] for item in found["looked"]}
+    assert (
+        lengths["きゃ"],
+        lengths["きって"],
+        lengths["おばあさん"],
+        lengths["とうきょう"],
+        lengths["ファン"],
+    ) == (1, 3, 5, 4, 2)
 
 
 def test_own_choice_of_rows(open_page: OpenPage, browser: Browser) -> None:
@@ -402,7 +486,7 @@ def test_words_are_found_and_hidden(open_page: OpenPage, browser: Browser) -> No
     press(page, "Show")
     expect(page.locator(".kn-words")).to_contain_text("sakura")
     assert page.evaluate(CHECK_DESIGN) == []
-    page.locator("label").filter(has_text="Only words I can read").click()
+    page.locator("label").filter(has_text="Only what I can read").click()
     expect(page.get_by_text("No word matches.")).to_be_visible()
 
 
@@ -465,3 +549,169 @@ def test_everything_works_with_a_gamepad(open_page: OpenPage, browser: Browser) 
     pad.press("B")
     expect(page.get_by_role("dialog")).to_have_count(0)
     assert "あ" in pad.focused()
+
+
+# --- Review, sounds, sentences and typing ---
+
+
+def all_known(browser: Browser, script: str = "h") -> None:
+    know(browser, *(kana.id for kana in KANA.values() if kana.script in script))
+
+
+def test_a_review_asks_what_waits_and_ends(
+    open_page: OpenPage, browser: Browser, filled: Application
+) -> None:
+    know(browser, "h-a", "h-i", "h-u")
+    page = open_page("#/kana", **PHONE)
+    page.context.add_init_script(PLAYING)
+    page.reload()
+    expect(
+        page.get_by_text(re.compile("Nothing waits. The next one comes back (today|tomorrow) at"))
+    ).to_be_visible()
+    filled.database.write("UPDATE kana_reviews SET due = 1000 WHERE id != 'h-u'")
+    page.reload()
+    expect(page.get_by_text("2 characters should come back now.")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    press(page, "Begin the review")
+    # The first one goes wrong and comes once more at the end. Each is asked in another way.
+    for right, wanted in ((False, "あ"), (True, "い"), (True, "a")):
+        expect(choices(page).first).to_be_enabled()
+        labels = [label.strip() for label in choices(page).all_inner_texts()]
+        at = labels.index(wanted)
+        choices(page).nth(at if right else (at + 1) % 4).click()
+        expect(page.locator(".kn-result")).to_contain_text("Right" if right else "Not quite")
+        page.locator(".kn-result").get_by_role("button", name=re.compile("Next|Finish")).click()
+    expect(page.get_by_role("heading", name=re.compile("^2 of 3 right"))).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+
+
+@pytest.mark.parametrize("mode", ["marks", "joined", "length", "loan"])
+def test_sounds_are_practised_by_ear_and_eye(open_page: OpenPage, browser: Browser, mode: str) -> None:
+    all_known(browser, "hk")
+    page = open_page("#/kana")
+    page.context.add_init_script(PLAYING)
+    page.goto(re.sub("#.*", f"#/kana/practise/{mode}", page.url))
+    page.reload()
+    days = {word.kana: word for word in loanwords()}
+    for _ in range(4):
+        expect(choices(page).first).to_be_enabled()
+        labels = [label.strip() for label in choices(page).all_inner_texts()]
+        assert len(labels) == (2 if mode == "length" else 4) and len(set(labels)) == len(labels)
+        assert page.evaluate(CHECK_DESIGN) == []
+        shown = page.locator(".kn-face").first.inner_text().strip()
+        if mode == "loan":
+            choices(page).nth(labels.index(days[shown].meaning)).click()
+            expect(page.locator(".kn-result")).to_contain_text("Right")
+        else:
+            if shown not in SIGNS:
+                wait_for(lambda: page.evaluate("played.length") > 0)
+            choices(page).first.click()
+            expect(page.locator(".kn-result")).to_be_visible()
+        assert page.evaluate(CHECK_DESIGN) == []
+        page.locator(".kn-result").get_by_role("button", name="Next").click()
+    if mode == "length":
+        assert set(labels) in [{word.kana for word in pair} for pair in contrasts()]
+
+
+def test_sentences_open_with_the_characters(open_page: OpenPage, browser: Browser) -> None:
+    page = open_page("#/kana/reading", **PHONE)
+    expect(page.get_by_role("heading", name="Your first sentence is close")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    all_known(browser)
+    page.reload()
+    sentence = page.locator(".kn-face")
+    known = {phrase.kana: phrase for phrase in phrases()}
+    now = known[sentence.inner_text()]
+    assert all(part.startswith("h-") for part in now.parts)
+    expect(page.get_by_text(now.meaning, exact=True)).to_be_visible()
+    for name in ("Show the Latin letters", "Show the meaning"):
+        page.locator("label").filter(has_text=name).click()
+    expect(page.get_by_text(now.meaning, exact=True)).to_be_hidden()
+    expect(page.get_by_text(now.romaji, exact=True)).to_be_hidden()
+    assert page.evaluate(CHECK_DESIGN) == []
+    press(page, "Show the answer")
+    expect(page.get_by_text(now.meaning, exact=True)).to_be_visible()
+    press(page, "I could read it")
+    expect(sentence).not_to_have_text(now.kana)
+    wait_for(lambda: state(browser)["progress"][now.parts[0]]["seen"] >= 3)
+    page.locator("label").filter(has_text="Only characters that I know").click()
+    expect(page.get_by_text(f"{len(known)} sentences")).to_be_visible()
+
+
+@pytest.mark.parametrize(
+    ("word", "typed", "fits"),
+    [("きって", "kitte", True), ("ほんや", "honnya", True), ("ほんや", "hon'ya", True), ("ほんや", "honya", False), ("さんぽ", "sanpo", True), ("しゃしん", "syasinn", True),
+     ("しゃしん", "shashin", True), ("コーヒー", "ko-hi-", True), ("コーヒー", "koohii", True), ("ちょっと", "chotto", True), ("ねこ", "ねこ", True), ("ねこ", "nako", False),
+     ("マッチ", "macchi", True), ("マッチ", "matchi", True), ("そんな", "sonna", False), ("そんな", "sonnna", True)],
+)  # fmt: skip
+def test_every_usual_way_to_type_counts(open_page: OpenPage, word: str, typed: str, fits: bool) -> None:
+    page = open_page("#/kana")
+    found = page.evaluate("""async ([word, typed]) => {
+      const { cut, follow } = await import('/addons/kana/typing.js');
+      const { kana } = await (await fetch('/api/addons/kana/content')).json();
+      const signs = new Map(kana.map(one => [one.sign, one.answers]));
+      const parts = cut(word, signs);
+      const steps = [...typed].map((_, at) => follow(typed.slice(0, at + 1), parts, signs));
+      return { every: steps.every(step => step.fits), complete: steps.at(-1).done === parts.length && !steps.at(-1).rest };
+    }""", [word, typed])  # fmt: skip
+    assert (found["every"] and found["complete"]) is fits
+
+
+def test_words_are_typed_as_on_a_japanese_keyboard(open_page: OpenPage, browser: Browser) -> None:
+    page = open_page("#/kana/speed", **PHONE)
+    field = page.get_by_label("Type it in Latin letters")
+    known = {word.kana: word for word in words()}
+    for number in range(10):
+        expect(page.get_by_text(f"{number + 1} of 10")).to_be_visible()
+        word = known[page.locator(".kn-typed").inner_text().replace("\n", "")]
+        if not number:
+            field.press_sequentially("q")
+            expect(page.get_by_text("Not that letter.")).to_be_visible()
+            expect(field).to_have_value("")
+            assert page.evaluate(CHECK_DESIGN) == []
+        if "ん" in word.kana:
+            field.fill(word.kana)  # With the keyboard of somebody who has a Japanese one.
+        else:
+            field.press_sequentially(word.romaji)
+    expect(page.get_by_text("1 letter was wrong.")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    wait_for(lambda: state(browser)["speed"]["best"] > 0)
+    press(page, "One more round")
+    expect(page.get_by_text("1 of 10")).to_be_visible()
+
+
+def test_the_weakest_stay_in_cards_after_each_round(open_page: OpenPage, browser: Browser) -> None:
+    prefer(browser, length=10, keep=True)
+    page = open_page("#/kana/practise/read")
+    for _ in range(10):
+        shown = SIGNS[page.locator(".kn-face").inner_text()]
+        choices(page).filter(has_not_text=re.compile(f"^{shown.romaji}$")).first.click()
+        page.locator(".kn-result").get_by_role("button", name=re.compile("Next|Finish")).click()
+    expect(page.get_by_text("Your weakest characters are in Cards, too.")).to_be_visible()
+    assert [deck["name"] for deck in browser.get("/api/addons/cards/overview").json["decks"]].count(
+        "Kana::Weakest"
+    ) == 1
+
+
+def test_new_pages_with_a_gamepad(open_page: OpenPage, browser: Browser) -> None:
+    all_known(browser)
+    page = open_page("#/kana")
+    page.context.add_init_script(FAKE_PAD)
+    page.reload()
+    expect(page.get_by_role("heading", name="Words and sentences")).to_be_visible()
+    pad = Pad(page)
+    pad.walk_to("Read short sentences")
+    pad.press("A")
+    expect(page.get_by_role("heading", name="Read sentences")).to_be_visible()
+    pad.walk_to("Not yet")
+    pad.press("A")
+    pad.press("B")
+    expect(page.get_by_role("heading", name="Kana", exact=True)).to_be_visible()
+    pad.walk_to("Type words in Latin letters")
+    pad.press("A")
+    field = page.get_by_label("Type it in Latin letters")
+    expect(field).to_be_focused()
+    word = page.locator(".kn-hint").inner_text()
+    pad.press("A")
+    pad.type(word[0])
+    expect(field).to_have_value(word[0])

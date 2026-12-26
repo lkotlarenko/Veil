@@ -26,7 +26,8 @@ from veil.core.i18n import many, t
 from veil.core.jobs import JobHandler
 from veil.core.learning import KeptCards, StudyCard
 from veil.core.notifications.notes import Note, Reminder
-from veil.core.times import check_time, next_time, read_time
+from veil.core.times import DAYS as WEEKDAYS
+from veil.core.times import EVERY_DAY, check_time, next_time, read_time
 
 if TYPE_CHECKING:
     from veil.addons.cards.browse import CardBrowser
@@ -155,20 +156,35 @@ class CardsAddon(SharedDecks):
     # --- The daily reminder ---
 
     def _setting_changed(self, name: str) -> None:
-        if name == "remind_at":
+        if name in {"remind_at", "remind_days"}:
             self.plan_reminders(self._clock())
 
     def plan_reminders(self, now: float) -> None:
         at = read_time(self.context.settings.get("remind_at")) or (19, 0)
-        self.context.remind(Reminder(DAILY, t("Time to learn"), t("Cards are waiting."), key=DAILY, at=next_time(now, at)))  # fmt: skip
+        on = WEEKDAYS.get(self.context.settings.get("remind_days"), WEEKDAYS[EVERY_DAY])
+        self.context.remind(Reminder(DAILY, t("Time to learn"), t("Cards are waiting."), key=DAILY, at=next_time(now, at, on)))  # fmt: skip
 
     def reminder_due(self, reminder: Reminder) -> Note | None:
         """The cards are only counted now. If there are none, nobody is disturbed."""
         self.plan_reminders(self._clock())
-        count = self._waiting()
-        if not count:
+        due = self.study.due()
+        again = due.learning + due.review
+        count = again + due.new
+        if count < max(1, int(self.context.settings.get("remind_least"))):
             return None
-        return replace(reminder, text=many(count, "{n} card is waiting.", "{n} cards are waiting."))
+        said = [many(count, "{n} card is waiting.", "{n} cards are waiting.")]
+        if again and due.new:
+            said = [
+                t(
+                    "{all} cards are waiting: {again} to repeat and {new} new.",
+                    all=count,
+                    again=again,
+                    new=due.new,
+                )
+            ]
+        if minutes := self.study.minutes_for(count):
+            said.append(many(minutes, "That takes about {n} minute.", "That takes about {n} minutes."))
+        return replace(reminder, text=" ".join(said))
 
     @property
     def routes(self) -> Sequence[Route]:

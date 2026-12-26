@@ -63,7 +63,7 @@ on a phone, a tablet, a TV or the computer itself.
 | **Finances** | Accounts in any currency, income, expenses, bills, budgets, savings goals and debts, with charts. Reads and makes CSV and Excel files. Never talks to your bank |
 | **Text** | Finds and removes hidden characters, for example from AI chats. 17 small tools: tidy up, compare, patterns, JSON and tables, passwords, recipes with several steps. Your text never leaves the browser |
 | **Cards** | Learning with cards that come back right before you would forget them. Pictures, sound, gaps and typed answers. Opens and makes packages for Anki |
-| **Kana** | Teaches the Japanese scripts hiragana and katakana: strokes in their order, drawing, memory aids, questions and first words. Makes cards for Cards |
+| **Kana** | Teaches the Japanese scripts hiragana and katakana: strokes in their order, drawing, memory aids, a voice that always works, reviews in time, loanwords, sentences and typing. Makes cards for Cards |
 | **Math** | Rule of three, percentages, units, equations, statistics, money and dates, each step explained. And a calculator with a history |
 | **Compressor** | Makes videos, pictures and sound smaller, also down to a certain size. Says first how small they will get |
 | **Converter** | Changes the format of videos, sound and pictures, for example HEIC photos into JPG, or a video into a GIF |

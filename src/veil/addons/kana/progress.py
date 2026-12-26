@@ -24,6 +24,14 @@ MIGRATIONS: tuple[Migration, ...] = (
     ),
     # On which days somebody practised, and how much. ``day`` counts days, so two that follow each other differ by one.
     ("CREATE TABLE kana_days (day INTEGER PRIMARY KEY, answers INTEGER NOT NULL)",),
+    # When each character comes back. What somebody knew before gets a place that fits. Days before this have no count of right answers.
+    (
+        "CREATE TABLE kana_reviews (id TEXT PRIMARY KEY, step INTEGER NOT NULL, due REAL NOT NULL) WITHOUT ROWID",
+        "INSERT INTO kana_reviews SELECT id, CASE WHEN AVG(score) >= 0.8 THEN 3 WHEN AVG(score) >= 0.5 THEN 2 ELSE 0 END,"
+        " MAX(last) + CASE WHEN AVG(score) >= 0.8 THEN 604800 WHEN AVG(score) >= 0.5 THEN 259200 ELSE 0 END FROM kana_progress GROUP BY id",
+        "ALTER TABLE kana_days ADD COLUMN correct INTEGER",
+        "CREATE TABLE kana_speed (day INTEGER PRIMARY KEY, best REAL NOT NULL)",
+    ),
 )
 SKILLS = ("read", "recall", "draw", "listen", "match")
 MAX_ANSWERS = 50  # In one request.
@@ -32,14 +40,21 @@ KNOWN = 0.5  # Two right answers in a row.
 STRONG = 0.8  # From here on, a character is not weak any more.
 MAX_WEAKEST = 20
 MAX_STREAK = 10_000
+MAX_SPEED = 2000  # Characters in a minute. Nobody types faster.
+HOUR = 3600.0
+# How long a character stays away after each right answer in a row. The first is for a wrong one. Those that count in days come
+# back a little early, so that somebody who practises at the same time each day finds them.
+WAITS = (600.0, *(days * 24 * HOUR - 6 * HOUR for days in (1, 3, 7, 16, 35, 90)))
 ROWS = frozenset(f"{kana.script}-{kana.row}" for kana in KANA.values())
+# "latin" and "meaning" belong to the sentences, and "keep" gives what is weak to an addon with cards after each round.
 # "outline" shows the character while somebody draws it, and "typing" asks for letters instead of a choice.
 PREFS: dict[str, Any] = {
     "path": "guided", "script": "h", "rows": ["h-a"], "length": 20, "outline": True, "typing": False,
+    "latin": True, "meaning": True, "keep": False,
 }  # fmt: skip
 CHOICES: dict[str, tuple[object, ...]] = {
     "path": ("guided", "free"), "script": ("h", "k", "hk"), "length": (10, 20, 40), "outline": (True, False),
-    "typing": (True, False),
+    "typing": (True, False), "latin": (True, False), "meaning": (True, False), "keep": (True, False),
 }  # fmt: skip
 
 
@@ -65,10 +80,7 @@ class Progress:
             raise Problem("Veil could not read this answer.")
         answers = [_read_answer(value) for value in values]
         with self._database.transaction():
-            self._database.write(
-                "INSERT INTO kana_days VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET answers = answers + excluded.answers",
-                self._today(), len(answers),
-            )  # fmt: skip
+            self._count(len(answers), sum(right for _kana, _skill, right, _other in answers))
             for kana, skill, right, other in answers:
                 self._database.write(
                     "INSERT INTO kana_progress VALUES (?, ?, 1, ?, ?, ?) ON CONFLICT (id, skill) DO UPDATE SET"
@@ -76,6 +88,7 @@ class Progress:
                     " score = score + (excluded.correct - score) * ?, last = excluded.last",
                     kana, skill, int(right), WEIGHT * right, self._clock(), WEIGHT,
                 )  # fmt: skip
+                self._plan(kana, right)
                 if other:
                     self._database.write(
                         "INSERT INTO kana_mixups VALUES (?, ?, 1) ON CONFLICT (id, other) DO UPDATE SET times = times + 1",
@@ -84,6 +97,57 @@ class Progress:
                 elif right:  # What is known now is not confusing for ever.
                     self._database.write("UPDATE kana_mixups SET times = times - 1 WHERE id = ?", kana)
                     self._database.write("DELETE FROM kana_mixups WHERE id = ? AND times < 1", kana)
+
+    def _count(self, answers: int, right: int) -> None:
+        self._database.write(
+            "INSERT INTO kana_days (day, answers, correct) VALUES (?, ?, ?) ON CONFLICT (day) DO UPDATE SET"
+            " answers = answers + excluded.answers, correct = COALESCE(correct, 0) + excluded.correct",
+            self._today(), answers, right,
+        )  # fmt: skip
+
+    def _plan(self, kana: str, right: bool) -> None:
+        """Choose when a character comes back. Being right again before that proves nothing, and being wrong always counts."""
+        now = self._clock()
+        row = next(iter(self._database.read("SELECT step, due FROM kana_reviews WHERE id = ?", kana)), None)
+        if right and row and row["due"] > now:
+            return
+        step = min((row["step"] if row else 0) + 1, len(WAITS) - 1) if right else 0
+        self._database.write(
+            "INSERT OR REPLACE INTO kana_reviews VALUES (?, ?, ?)", kana, step, now + WAITS[step]
+        )
+
+    def due(self) -> list[str]:
+        """The characters that should come back now. Those that wait longest come first."""
+        rows = self._database.read(
+            "SELECT id FROM kana_reviews WHERE due <= ? ORDER BY due, id", self._clock()
+        )
+        return [row["id"] for row in rows if row["id"] in KANA]
+
+    def reviews(self) -> dict[str, Any]:
+        """What waits now, and when the next one comes if nothing does."""
+        due = self.due()
+        later = self._database.read("SELECT MIN(due) AS due FROM kana_reviews WHERE due > ?", self._clock())
+        return {"due": due, "next": None if due or not later else later[0]["due"]}
+
+    def practised(self, answers: object, right: object, speed: object) -> None:
+        """Count questions that are not about single characters. ``speed`` is how many somebody typed in a minute."""
+        if (
+            not isinstance(answers, int) or not isinstance(right, int) or not 0 <= right <= answers <= MAX_ANSWERS or not answers
+            or not isinstance(speed, int | float) or not 0 <= speed <= MAX_SPEED
+        ):  # fmt: skip
+            raise Problem("Veil could not read this answer.")
+        with self._database.transaction():
+            self._count(answers, right)
+            if speed:
+                self._database.write(
+                    "INSERT INTO kana_speed VALUES (?, ?) ON CONFLICT (day) DO UPDATE SET best = MAX(best, excluded.best)",
+                    self._today(), float(speed),
+                )  # fmt: skip
+
+    def speed(self) -> dict[str, float]:
+        """The fastest of all days, and the fastest of today."""
+        found = self._database.read("SELECT MAX(best) AS best, MAX(CASE WHEN day = ? THEN best END) AS today FROM kana_speed", self._today())  # fmt: skip
+        return {"best": round(found[0]["best"] or 0, 1), "today": round(found[0]["today"] or 0, 1)}
 
     def _today(self) -> int:
         return date.fromtimestamp(self._clock()).toordinal()
@@ -104,6 +168,8 @@ class Progress:
             self._database.write("DELETE FROM kana_progress")
             self._database.write("DELETE FROM kana_mixups")
             self._database.write("DELETE FROM kana_days")
+            self._database.write("DELETE FROM kana_reviews")
+            self._database.write("DELETE FROM kana_speed")
 
     def all(self) -> dict[str, dict[str, Any]]:
         """Return what is known about each character that somebody has practised."""

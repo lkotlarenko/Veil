@@ -6,6 +6,11 @@ import { t } from '../../kit/i18n.js';
 import { createDrill, MODES } from './drill.js';
 import { createChart, createLesson, createPractise, createWords } from './pages.js';
 import { createDesk } from './parts.js';
+import { createReading } from './reading.js';
+import { createTyping } from './typing.js';
+
+/** The pages with a way back. */
+const INSIDE = ['learn', 'practise', 'reading', 'speed'];
 
 /** @type {[string, string][]} */
 const TABS = [['', t('Practise')], ['chart', t('Characters')], ['words', t('Words')]];
@@ -28,7 +33,7 @@ export default function start(host) {
   fill(host.root, h('div', { class: 'stack fill kn-page' }, h('div', { class: 'row' }, back, title), tabs, place));
 
   host.onAction(host.root, ({ action }) => {
-    if (action !== 'back' || !['learn', 'practise'].includes(current)) return false;
+    if (action !== 'back' || !INSIDE.includes(current)) return false;
     host.go('');
     return true;
   });
@@ -42,7 +47,7 @@ export default function start(host) {
   const view = (own, name) => {
     const known = views.get(name);
     if (known) return known;
-    const made = name === 'chart' ? createChart(own) : name === 'words' ? createWords(own) : name === 'learn' ? createLesson(own) : createPractise(own);
+    const made = name === 'chart' ? createChart(own) : name === 'words' ? createWords(own) : name === 'learn' ? createLesson(own) : name === 'reading' ? createReading(own) : name === 'speed' ? createTyping(own) : createPractise(own);
     views.set(name, made);
     return made;
   };
@@ -52,6 +57,10 @@ export default function start(host) {
     const row = own.row(rest);
     let items = (row ? [row] : own.chosen()).flatMap(item => item.kana);
     const wanted = /** @type {import('./drill.js').Mode} */ (mode in MODES ? mode : 'read');
+    if (wanted === 'review') {
+      const due = own.state.reviews.due.map(own.get);
+      return due.length ? { mode: wanted, items: due } : { mode: /** @type {const} */ ('read'), items: items.length ? items : own.rows[0].kana };
+    }
     if (wanted === 'match') items = items.filter(kana => kana.twin);
     if (wanted === 'pairs') {
       const scripts = own.scripts();
@@ -72,15 +81,15 @@ export default function start(host) {
       }
       const own = desk;
       const [name = '', mode = '', rest = ''] = next.split('/');
-      const known = ['chart', 'words', 'learn', 'practise'].includes(name) ? name : '';
+      const known = ['chart', 'words', ...INSIDE].includes(name) ? name : '';
       if (current === 'practise') drill?.hide(); else if (current !== known) views.get(current)?.hide?.();
       current = known;
-      const inside = known === 'learn' || known === 'practise';
+      const inside = INSIDE.includes(known);
       tabs.hidden = inside;
       back.hidden = !inside;
       [...tabs.children].forEach((tab, index) => { if (TABS[index][0] === known) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current'); });
       if (known === 'practise' && drill) { fill(place, drill.element); drill.start(roundOf(own, mode, rest)); return; }
-      fill(title, known === 'learn' ? t('New characters') : host.addon.name);
+      fill(title, known === 'learn' ? t('New characters') : known === 'reading' ? t('Read sentences') : known === 'speed' ? t('Type Japanese') : host.addon.name);
       const now = view(own, known);
       if (now.element.parentElement !== place) fill(place, now.element);
       await now.show(mode);

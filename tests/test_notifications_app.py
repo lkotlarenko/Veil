@@ -193,6 +193,33 @@ def test_cards_remind_at_the_chosen_time_and_only_if_cards_wait(
     assert notes(browser) == []
 
 
+def test_cards_remind_on_chosen_days_and_say_how_long_it_takes(
+    browser: Browser, veil: Application, screen: Screen
+) -> None:
+    friday = datetime(2030, 3, 8, 12)
+    wall = Wall(veil, friday.timestamp())
+    on(browser, ("cards", ""))
+    values = {"remind_days": "Monday to Friday", "remind_least": 2}
+    assert browser.post("/api/settings", {"addon": "cards", "values": values}).status == 200
+    evening = friday.replace(hour=19)
+    wait_for(lambda: planned(veil) == [evening])
+    deck = browser.post("/api/addons/cards/deck", {"name": "Words"}).json["id"]
+    browser.post("/api/addons/cards/add", {"kind": 1, "deck": deck, "fields": ["Hund", "x"]})
+    wall.reach(evening.timestamp())
+    assert notes(browser) == [], "one card is not enough"
+    monday = datetime(2030, 3, 11, 19)
+    assert planned(veil) == [monday], "nobody is asked at the weekend"
+    browser.post("/api/addons/cards/add", {"kind": 1, "deck": deck, "fields": ["Katze", "x"]})
+    for index in range(12):  # Somebody needs 45 seconds for each card.
+        veil.database.write("INSERT INTO cards_reviews (card, deck, at, day, rating, state, days, next, took) VALUES (1, ?, ?, 1, 3, 1, 1, 1, 45000)", deck, index)  # fmt: skip
+    veil.database.write(
+        "UPDATE cards_cards SET state = 2, due = 0 WHERE id = (SELECT MIN(id) FROM cards_cards)"
+    )
+    wall.reach(monday.timestamp())
+    (note,) = notes(browser)
+    assert note["text"] == "2 cards are waiting: 1 to repeat and 1 new. That takes about 2 minutes."
+
+
 @pytest.mark.parametrize("value", ["", "7", "24:00", "19:00; DROP TABLE", "19:60", "١٩:٠٠"])
 def test_cards_refuse_a_strange_time(browser: Browser, value: str) -> None:
     assert browser.post("/api/settings", {"addon": "cards", "values": {"remind_at": value}}).status == 400

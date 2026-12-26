@@ -7,7 +7,9 @@ import { detailOf, openDetail, sayButton } from './detail.js';
 import { MODES } from './drill.js';
 import { characters, LEVELS, SCRIPTS } from './parts.js';
 import { openSend } from './send.js';
-import { voice } from './voice.js';
+
+/** What there is to practise, in its order. "reading" and "speed" are pages of their own. @type {[string, string[]][]} */
+const PARTS = [[t('Characters'), ['read', 'recall', 'draw', 'listen', 'match', 'pairs']], [t('Sounds'), ['marks', 'joined', 'length']], [t('Words and sentences'), ['words', 'loan', 'reading', 'speed']]];
 
 /** @param {import('./parts.js').Desk} desk @returns {import('./parts.js').View} */
 export function createPractise(desk) {
@@ -33,6 +35,26 @@ export function createPractise(desk) {
         : h('p', { class: 'row' }, icon('circle-check'), t('You know all rows. Keep them fresh with a round now and then.')));
   });
 
+  /** What waits for a review. Whoever has not begun yet sees nothing of it. */
+  const review = () => {
+    const { reviews, progress } = desk.state;
+    if (!Object.keys(progress).length) return null;
+    const { due, next } = reviews;
+    return h('section', { class: 'card stack fill' }, h('div', { class: 'row row-apart' }, h('div', {}, h('h2', { class: 'row' }, icon('repeat'), t('Review')),
+      h('p', { class: 'soft' }, due.length ? many(due.length, '{n} character should come back now.', '{n} characters should come back now.') : next ? t`Nothing waits. The next one comes back ${when(next)}.` : t('Nothing waits.'))),
+    due.length ? button({ label: t('Begin the review'), icon: 'play', kind: 'primary', onClick: () => host.go('practise/review') }) : null),
+    due.length ? h('p', { lang: 'ja', class: 'kn-row-signs' }, due.slice(0, 12).map(id => desk.get(id).sign).join(' '), due.length > 12 ? ' …' : '') : null);
+  };
+  /** The day and the time on the clock of this device. @param {number} at */
+  const wall = at => new Date(at - new Date(at).getTimezoneOffset() * 60000).toISOString().slice(0, 16).split('T');
+  /** @param {number} at in seconds */
+  const when = at => {
+    const [day, clock] = wall(at * 1000);
+    const [today] = wall(Date.now());
+    const time = host.days.timeText(clock);
+    return day === today ? t`today at ${time}` : day === host.days.addDays(today, 1) ? t`tomorrow at ${time}` : t`on ${host.days.dayText(day, { weekday: 'long', day: 'numeric', month: 'long' })}`;
+  };
+
   const free = () => {
     /** @type {HTMLElement[]} */
     const groups = desk.scripts().flatMap(script => desk.content.groups.map(group => {
@@ -57,19 +79,21 @@ export function createPractise(desk) {
     const words = desk.readable().length;
     const twins = desk.chosen().some(row => row.kana.some(kana => kana.twin));
     /** @type {Record<string, string>} */
-    const closed = { listen: voice.ready() ? '' : t('Needs a Japanese voice.'), words: words >= 5 ? '' : t('Opens when you know enough characters for five words.'), match: twins ? '' : t('These sounds only exist in katakana.') };
-    fill(element,
+    const closed = { words: words >= 5 ? '' : t('Opens when you know enough characters for five words.'), match: twins ? '' : t('These sounds only exist in katakana.') };
+    fill(element, review(),
       prefs.path === 'guided' ? path() : free(),
       h('div', { class: 'row kn-options' },
         host.choiceField({ label: t('Script'), options: [['h', t('Hiragana')], ['k', t('Katakana')], ['hk', t('Both')]], value: prefs.script, onChange: script => prefer({ script }) }),
         host.choiceField({ label: t('Way'), options: [['guided', t('Row by row')], ['free', t('My choice')]], value: prefs.path, onChange: way => prefer({ path: way }) }),
         host.choiceField({ label: t('Questions'), options: [['10', '10'], ['20', '20'], ['40', '40']], value: String(prefs.length), onChange: value => prefer({ length: Number(value) }) })),
-      h('section', { class: 'stack fill' }, h('div', { class: 'row row-apart' }, h('h2', {}, t('Practise')), h('span', { class: 'small soft' }, characters(count))),
-        h('div', { class: 'presets' }, Object.entries(MODES).map(([mode, { name, note, icon: sign }]) => h('button', { type: 'button', class: 'preset kn-mode', data: { mode }, on: { click: () => {
-          if (mode === 'listen' && !voice.ready()) { host.toast(voice.why()); return; }
-          if (closed[mode]) { host.toast(closed[mode]); return; }
-          host.go(`practise/${mode}`);
-        } } }, icon(sign), h('span', { class: 'stack stack-tight' }, h('strong', {}, name), h('span', { class: 'small soft' }, closed[mode] || note)))))),
+      PARTS.map(([title, modes], index) => h('section', { class: 'stack fill' }, h('div', { class: 'row row-apart' }, h('h2', {}, title), index ? null : h('span', { class: 'small soft' }, characters(count))),
+        h('div', { class: 'presets' }, modes.map(mode => {
+          const { name, note, icon: sign } = mode === 'reading' ? { name: t('Sentences'), note: t('Read short sentences with what you know.'), icon: 'message-square' } : mode === 'speed' ? { name: t('Type'), note: t('Type words in Latin letters, as in Japan.'), icon: 'keyboard' } : MODES[/** @type {import('./drill.js').Mode} */ (mode)];
+          return h('button', { type: 'button', class: 'preset kn-mode', data: { mode }, on: { click: () => {
+            if (closed[mode]) { host.toast(closed[mode]); return; }
+            host.go(mode === 'reading' || mode === 'speed' ? mode : `practise/${mode}`);
+          } } }, icon(sign), h('span', { class: 'stack stack-tight' }, h('strong', {}, name), h('span', { class: 'small soft' }, closed[mode] || note)));
+        })))),
       h('div', { class: 'row' },
         keepers.length ? button({ label: t`Practise in ${keepers[0].name}`, icon: 'layers', onClick: () => { void openSend(desk); } }) : null,
         Object.keys(progress).length ? button({ label: t('Start over'), icon: 'rotate-ccw', kind: 'quiet', onClick: () => { void (async () => {
@@ -81,7 +105,6 @@ export function createPractise(desk) {
       same?.focus({ preventScroll: true });
     }
   };
-  voice.onChange(() => { if (element.isConnected) draw(); });
   return { element, show: draw, changed: draw };
 }
 
@@ -104,11 +127,11 @@ export function createLesson(desk) {
       h('section', { class: 'card' }, detail.element),
       h('div', { class: 'row kn-steps' }, at ? button({ label: t('Back'), icon: 'arrow-left', onClick: () => { at -= 1; draw(); } }) : null, next));
     detail.play();
-    voice.say(kana.sign);
+    desk.voice.say(kana.sign);
     next.focus({ preventScroll: true });
     scrollTo(0, 0);
   };
-  return { element, show: id => { row = desk.row(id) || desk.rows[0]; at = 0; draw(); }, hide: () => { detail?.stop(); voice.stop(); } };
+  return { element, show: id => { row = desk.row(id) || desk.rows[0]; at = 0; draw(); }, hide: () => { detail?.stop(); desk.voice.stop(); } };
 }
 
 /** All characters in a table. @param {import('./parts.js').Desk} desk @returns {import('./parts.js').View} */
@@ -164,25 +187,29 @@ export function createWords(desk) {
   const { host } = desk;
   const { h, fill, button } = host;
   let only = false;
+  /** @type {'words' | 'loanwords' | 'phrases'} */
+  let kind = 'words';
   let search = '';
   let hidden = false;
   const field = h('input', { class: 'input', type: 'search', 'aria-label': t('Search words'), placeholder: t('Search words'), autocomplete: 'off', on: { input: () => { search = field.value.trim().toLowerCase(); draw(); } } });
   const list = h('ul', { class: 'kn-words' });
   const count = h('p', { class: 'small soft', role: 'status' });
   const draw = () => {
-    const known = new Set(desk.readable());
-    const words = desk.content.words.filter(word => (!only || known.has(word)) && (!search || `${word.kana} ${word.romaji} ${word.meaning.toLowerCase()}`.includes(search)));
+    /** A search looks through everything. @type {(import('./parts.js').Word | import('./parts.js').Phrase)[]} */
+    const all = search ? [...new Map([...desk.content.words, ...desk.content.loanwords, ...desk.content.phrases].map(word => [word.kana, word])).values()] : desk.content[kind];
+    const words = all.filter(word => (!only || desk.knows(word)) && (!search || `${word.kana} ${word.romaji} ${word.meaning.toLowerCase()}`.includes(search)));
     count.textContent = words.length ? many(words.length, '{n} word', '{n} words') : only && !search ? t('None yet. Practise a few rows first.') : t('No word matches.');
-    fill(list, words.map(word => h('li', {}, sayButton(host, word.kana, t`Say ${word.romaji}`), h('span', { class: 'kn-word grow', lang: 'ja' }, word.kana),
+    fill(list, words.map(word => h('li', {}, sayButton(desk, word.kana.replaceAll(' ', ''), t`Say ${word.romaji}`, 'sound' in word ? word.sound : word.kana), h('span', { class: 'kn-word grow', lang: 'ja' }, word.kana),
       hidden ? button({ label: t('Show'), kind: 'quiet', onClick: event => { const item = /** @type {HTMLElement} */ (event.currentTarget); item.replaceWith(meaning(word)); } }) : meaning(word))));
   };
-  /** @param {import('./parts.js').Word} word */
+  /** @param {{ romaji: string, meaning: string }} word */
   const meaning = word => h('span', { class: 'kn-meaning' }, h('span', {}, word.romaji), h('span', { class: 'soft small' }, word.meaning));
   const element = h('div', { class: 'stack fill' }, h('div', { class: 'search' }, host.icon('search'), field),
-    host.switchField({ label: t('Only words I can read'), checked: only, onChange: value => { only = value; draw(); } }).element,
+    host.choiceField({ label: t('What to show'), options: [['words', t('Words')], ['loanwords', t('Loanwords')], ['phrases', t('Sentences')]], value: kind, onChange: value => { kind = value; draw(); } }),
+    host.switchField({ label: t('Only what I can read'), checked: only, onChange: value => { only = value; draw(); } }).element,
     host.switchField({ label: t('Hide the answers'), help: t('Read a word first, and then look.'), checked: hidden, onChange: value => { hidden = value; draw(); } }).element, count, list);
   return { element, show: wanted => {
     if (wanted) { search = field.value = wanted; only = false; }
     draw();
-  }, changed: () => { if (only) draw(); }, hide: voice.stop };
+  }, changed: () => { if (only) draw(); }, hide: desk.voice.stop };
 }

@@ -64,7 +64,15 @@
   .kn-face.latin { font-size: var(--space-7); font-weight: var(--weight-strong); }
   .kn-face.long { font-size: clamp(2rem, 11vw, 4rem); overflow-wrap: anywhere; }
   div.kn-face { padding-block: var(--space-5); font-size: var(--text-body); }
+  .kn-hint { font-size: var(--text-large); overflow-wrap: anywhere; }
+  .kn-line-of { display: block; }
+  .kn-sentence { justify-items: center; text-align: center; }
+  .kn-sentence .kn-face { font-size: clamp(1.75rem, 8vw, 3rem); word-break: keep-all; }
+  .kn-typed .done { color: var(--good); }
+  .kn-typed .now { text-decoration: underline; text-decoration-color: var(--accent); }
   .kn-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  .kn-choices.wide { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+  .kn-choices.wide > .kn-choice.ja { font-size: var(--text-title); }
   .kn-choice { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: calc(var(--tap) * 1.6); padding: var(--space-2); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-2); background: var(--surface-raised); font-size: var(--text-large); font-weight: var(--weight-medium); overflow-wrap: anywhere; }
   .kn-choice.ja { font-size: var(--space-6); font-weight: inherit; }
   .kn-choice:hover:not(:disabled) { background: var(--surface-hover); }

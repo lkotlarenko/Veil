@@ -27,6 +27,7 @@ from i18n_check import script_texts  # noqa: E402 - lies next to this file
 
 from veil import __version__  # noqa: E402 - needs the path above
 from veil.addons.kana.content import public as kana_content  # noqa: E402
+from veil.addons.kana.material import public as kana_material  # noqa: E402
 from veil.app import ADDONS  # noqa: E402
 from veil.core.home import USUAL  # noqa: E402
 from veil.core.i18n import (  # noqa: E402  # fmt: skip
@@ -218,7 +219,7 @@ def build(folder: Path, release: tuple[str, dict[str, int]] | None = None) -> No
     for language in languages():
         with speaking(language):
             write_json(folder / "demo" / f"addons.{language}.json", spoken(demo_addons()))
-            write_json(folder / "demo" / f"kana.{language}.json", spoken(kana_content()))
+            write_json(folder / "demo" / f"kana.{language}.json", spoken(kana_content() | kana_material()))
         if language != ENGLISH:
             write_words(folder / "words" / language, language)
     names = json.dumps(dict(languages()), ensure_ascii=False)

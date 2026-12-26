@@ -33,8 +33,10 @@ class AboutCards(Described):
         Topic(
             DAILY,
             N("Daily reminder"),
-            N("Once a day, if cards are waiting to be learned."),
-            settings=("remind_at",),
+            N(
+                "How many cards wait and how long they take, on the days that you choose. If nothing waits, nobody is disturbed."
+            ),
+            settings=("remind_at", "remind_days", "remind_least"),
         ),
     )
     calendar_feeds = (Feed("due", N("Cards that are due"), N("How many cards come back on each day.")),)

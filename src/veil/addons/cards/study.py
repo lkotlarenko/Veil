@@ -31,6 +31,10 @@ from veil.core.errors import Problem
 AHEAD = 20 * 60.0  # A card that is due this soon comes at once if there is nothing else to do.
 UNDO_STEPS = 200
 LONGEST_ANSWER = 60_000  # Milliseconds that count for one card. Somebody may leave the page open.
+PACE, PACE_LEAST = (
+    200,
+    10,
+)  # So many of the newest answers tell how fast somebody is, and so few are not enough.
 _FREE = "suspended = 0 AND buried <= ?"
 
 
@@ -151,6 +155,18 @@ class Study:
                 total.learning += found.learning
                 total.review += found.review
         return total
+
+    def minutes_for(self, count: int) -> int:
+        """How long so many cards take, going by the newest answers. Without enough of them, nobody knows: 0."""
+        row = self._database.read(
+            "SELECT COUNT(*) AS n, COALESCE(SUM(took), 0) AS took FROM (SELECT took FROM cards_reviews ORDER BY id DESC LIMIT ?)",
+            PACE,
+        )[0]
+        return (
+            0
+            if row["n"] < PACE_LEAST or not row["took"]
+            else max(1, round(count * row["took"] / row["n"] / 60_000))
+        )
 
     # --- The next card ---
 

@@ -272,7 +272,7 @@
  "program": {
   "Pictures and sounds of cards": "Imagens e sons dos cartões",
   "Daily reminder": "Lembrete diário",
-  "Once a day, if cards are waiting to be learned.": "Uma vez por dia, se há cartões esperando para serem aprendidos.",
+  "How many cards wait and how long they take, on the days that you choose. If nothing waits, nobody is disturbed.": "Quantos cartões esperam e quanto tempo levam, nos dias que você escolher. Se nada espera, ninguém é incomodado.",
   "Cards that are due": "Cartões do dia",
   "How many cards come back on each day.": "Quantos cartões voltam em cada dia.",
   "Veil could not read this card.": "O Veil não conseguiu ler este cartão.",
@@ -281,6 +281,10 @@
    "other": "{n} cartões"
   },
   "Ready to learn": "Prontos para aprender",
+  "{n} cards are waiting.": {
+   "one": "{n} cartão está esperando.",
+   "other": "{n} cartões estão esperando."
+  },
   "all cards": "todos os cartões",
   "Answers on each day": "Respostas em cada dia",
   "All done": "Tudo pronto",
@@ -292,9 +296,10 @@
   "Deck": "Baralho",
   "Time to learn": "Hora de aprender",
   "Cards are waiting.": "Há cartões esperando.",
-  "{n} cards are waiting.": {
-   "one": "{n} cartão está esperando.",
-   "other": "{n} cartões estão esperando."
+  "{all} cards are waiting: {again} to repeat and {new} new.": "{all} cartões esperam: {again} para repetir e {new} novos.",
+  "That takes about {n} minutes.": {
+   "one": "Isso leva cerca de {n} minuto.",
+   "other": "Isso leva cerca de {n} minutos."
   },
   "Days in a row": "Dias seguidos",
   "Longest time in a row": "Maior sequência",
@@ -397,6 +402,14 @@
   "Veil always leaves at least 1 GB of the disk free.": "O Veil sempre deixa pelo menos 1 GB do disco livre.",
   "Time of the daily reminder": "Hora do lembrete diário",
   "Hours and minutes, for example 19:00. Switch the reminder on in the settings under Notifications.": "Horas e minutos, por exemplo 19:00. Ative o lembrete nas configurações, em Notificações.",
+  "Days of the reminder": "Dias do lembrete",
+  "Every day": "Todos os dias",
+  "Monday to Friday": "De segunda a sexta",
+  "Saturday and Sunday": "Sábado e domingo",
+  "Monday, Wednesday and Friday": "Segunda, quarta e sexta",
+  "Tuesday, Thursday and Saturday": "Terça, quinta e sábado",
+  "Only on Sunday": "Só no domingo",
+  "Only remind if so many cards wait": "Só lembrar se tantos cartões esperam",
   "New card": "Novo cartão",
   "Write a card for learning.": "Escreva um cartão para aprender.",
   "add create flashcard vocabulary": "adicionar criar flashcard vocabulário",

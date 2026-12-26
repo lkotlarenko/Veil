@@ -26,11 +26,11 @@ def _tables() -> Sequence[Migration]:
 
 
 class AboutKana(Described):
-    migrations = Later(2, _tables)
+    migrations = Later(3, _tables)
     notifies = (
         Topic(
-            STREAK, N("Practice reminder"), N("Once a day, if you have not practised yet. It also says how many days in a row you have."),
-            settings=("remind_at",),
+            STREAK, N("Practice reminder"), N("If you have not practised yet, on the days that you choose. It says what waits for a review, and how many days in a row you have."),
+            settings=("remind_at", "remind_days"),
         ),
     )  # fmt: skip
     tells_figures = True

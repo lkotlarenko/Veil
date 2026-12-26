@@ -3,15 +3,17 @@
 // What all parts of Kana share: the content, what somebody knows, and which question comes next.
 
 import { many, t } from '../../kit/i18n.js';
+import { createVoice } from './voice.js';
 
 /**
  * @typedef {import('../../../web/static/shell/host.js').Host} Host
  * @typedef {{ id: string, sign: string, romaji: string, answers: string[], script: 'h' | 'k', group: string, row: string, column: number, sound: string, aid: string, twin: string }} Kana
  * @typedef {{ kana: string, romaji: string, meaning: string, parts: string[] }} Word
- * @typedef {{ groups: { id: string, name: string, text: string }[], kana: Kana[], words: Word[], pairs: { ids: string[], text: string }[] }} Content
+ * @typedef {{ kana: string, sound: string, romaji: string, meaning: string, parts: string[] }} Phrase
+ * @typedef {{ groups: { id: string, name: string, text: string }[], kana: Kana[], words: Word[], pairs: { ids: string[], text: string }[], phrases: Phrase[], loanwords: Phrase[], contrasts: Phrase[][] }} Content
  * @typedef {{ seen: number, correct: number, last: number, score: number, skills: Record<string, number> }} Known
- * @typedef {{ path: 'guided' | 'free', script: 'h' | 'k' | 'hk', rows: string[], length: number, outline: boolean, typing: boolean }} Prefs
- * @typedef {{ progress: Record<string, Known>, weakest: string[], mixups: { id: string, other: string, times: number }[], prefs: Prefs, keepers: { id: string, name: string }[] }} State
+ * @typedef {{ path: 'guided' | 'free', script: 'h' | 'k' | 'hk', rows: string[], length: number, outline: boolean, typing: boolean, latin: boolean, meaning: boolean, keep: boolean }} Prefs
+ * @typedef {{ progress: Record<string, Known>, weakest: string[], mixups: { id: string, other: string, times: number }[], reviews: { due: string[], next: number | null }, speed: { best: number, today: number }, prefs: Prefs, keepers: { id: string, name: string }[] }} State
  * @typedef {{ id: string, script: 'h' | 'k', group: string, kana: Kana[] }} Row
  * @typedef {ReturnType<typeof createDesk>} Desk
  * @typedef {{ element: HTMLElement, show: (rest: string) => void | Promise<unknown>, hide?: () => void, changed?: () => void }} View
@@ -61,8 +63,12 @@ export function createDesk(host, content, state) {
     const next = await answer;
     if (mine > used) { used = mine; desk.state = next; }
   };
+  /** Whether somebody can read a character. @param {string} id */
+  const reads = id => (desk.state.progress[id]?.skills.read || 0) >= KNOWN;
   const desk = {
-    host, content, kana, rows, state,
+    host, content, kana, rows, state, voice: createVoice(host), reads,
+    /** Whether somebody can read all characters of a word or sentence. @param {{ parts: string[] }} item */
+    knows: item => item.parts.every(reads),
     /** @param {string} id */
     get: id => /** @type {Kana} */ (kana.get(id)),
     /** @param {string} id */
@@ -90,7 +96,7 @@ export function createDesk(host, content, state) {
       return own.length ? own : [rows[0]];
     },
     /** Words that only need characters which somebody knows. */
-    readable: () => content.words.filter(word => word.parts.every(id => (desk.state.progress[id]?.skills.read || 0) >= KNOWN)),
+    readable: () => content.words.filter(word => word.parts.every(reads)),
     /** What people mix up with a character. @param {string} id @returns {string[]} */
     lookalikes: id => [...new Set([
       ...desk.state.mixups.filter(item => item.id === id).map(item => item.other),
@@ -101,6 +107,8 @@ export function createDesk(host, content, state) {
     reload: () => use(host.api('state')),
     /** @param {{ id: string, skill: string, right: boolean, other?: string }[]} answers */
     answer: answers => use(host.api('answer', { answers })),
+    /** Count questions that are not about single characters. @param {number} answers @param {number | boolean} right @param {number} [speed] */
+    practised: (answers, right, speed = 0) => use(host.api('practised', { answers, right: Number(right), speed })),
     reset: () => use(host.api('reset', {})),
   };
   return desk;

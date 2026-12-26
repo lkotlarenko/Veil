@@ -9,6 +9,10 @@
   Habits count the days you stay away from something or keep something up. Starting again never takes away the days before.
 - **Meds** knows medicines that you take once every few days, such as every 10 or 14 days, and tells when the next dose is. Refills have their own list and take two presses. The history shows only what was missed or late if you like, and compares
   times of the day and days of the week. Veil can ask once more when a dose stays open.
+- **Kana can always be heard:** without a Japanese voice on the device, Veil now calculates one itself, without the internet. A voice that stays silent is replaced, too.
+- **More to learn in Kana:** reviews that bring each character back in time, drills for marks, joined characters, long sounds and short stops, loanwords, sentences with only the characters you know, and typing in Latin letters.
+  Words and sentences can go to Cards, and your weakest characters can stay there by themselves.
+- **Better reminders to learn:** Cards and Kana remind you on the days you choose. Cards says how many wait and about how long they take, and stays quiet if there are only a few.
 - **Health data from your phone:** Health reads the exports of Apple Health and Health Connect, and tables. It shows what is new before anything is written, and can take everything back. Save all of it as CSV, for Excel, or as an open JSON file.
 - **CSV and Excel:** bring entries from your bank or another program. Veil guesses the columns, shows what would happen, leaves out what is there already, and can take everything back. Exports go to CSV and Excel, and texts in them can never run as formulas.
 - **Share a budget** with another person who uses your Veil. Both can write down what they spent, and nobody sees the accounts of the other.

@@ -15,11 +15,12 @@ import pytest
 
 from tests.cards import png
 from tests.helpers import Browser, wait_for
-from veil.addons.kana import content
+from veil.addons.kana import content, material
 from veil.addons.kana.about import STREAK
 from veil.addons.kana.addon import KanaAddon
-from veil.addons.kana.progress import MAX_WEAKEST
+from veil.addons.kana.progress import MAX_WEAKEST, MIGRATIONS
 from veil.app import Application
+from veil.core.database import Database
 from veil.core.notifications.notes import Reminder
 
 API = "/api/addons/kana"
@@ -200,6 +201,9 @@ def test_choices_stay_for_every_device(browser: Browser) -> None:
         "length": 20,
         "outline": True,
         "typing": False,
+        "latin": True,
+        "meaning": True,
+        "keep": False,
     }
     changed = {"path": "free", "rows": ["k-ka", "h-a", "k-ka"], "length": 40}
     assert browser.post(f"{API}/prefs", {"prefs": changed}).status == 200
@@ -233,6 +237,148 @@ def test_nothing_is_open_to_strangers(server: Browser) -> None:
     for path in ("content", "state"):
         assert server.get(f"{API}/{path}").status == 401
     assert server.post(f"{API}/answer", {"answers": []}).status in {401, 403}
+
+
+# --- When characters come back ---
+
+
+def test_characters_come_back_later_each_time(kana: KanaAddon, monkeypatch: pytest.MonkeyPatch) -> None:
+    now = [datetime(2026, 3, 9, 18).timestamp()]
+    monkeypatch.setattr(kana.progress, "_clock", lambda: now[0])
+    monkeypatch.setattr(kana, "_clock", lambda: now[0])
+
+    def say(right: bool, name: str = "h-a") -> None:
+        kana.progress.answer([{"id": name, "skill": "read", "right": right}])
+
+    def wait() -> float:
+        """How many days it takes until something waits, rounded up."""
+        assert kana.progress.due() == []
+        later = kana.progress.reviews()["next"]
+        days = (later - now[0]) / 86400
+        now[0] = later
+        assert kana.progress.due() == ["h-a"]
+        return float(days)
+
+    assert kana.progress.reviews() == {"due": [], "next": None}
+    waits = []
+    for _ in range(8):
+        say(True)
+        waits.append(wait())
+    assert [round(days + 0.25) for days in waits] == [1, 3, 7, 16, 35, 90, 90, 90]
+    say(True)
+    before = kana.progress.reviews()["next"]
+    say(True)
+    assert kana.progress.reviews()["next"] == before, "right again on the same day proves nothing"
+    say(False)
+    assert wait() * 86400 == pytest.approx(600)
+    now[0] -= 1
+    say(True, "h-i")
+    now[0] += 1
+    assert kana.progress.due() == ["h-a"], "only what waits"
+    now[0] += 86400  # A day later, nobody has practised yet.
+    note = kana.reminder_due(Reminder(STREAK, "Time", "Five are enough", key=STREAK, at=now[0]))
+    assert note is not None and note.path == "practise/review"
+    assert (
+        note.text == "2 characters wait for a review. You practised yesterday. Five characters keep it going."
+    )
+    kana.progress.reset()
+    assert kana.progress.reviews() == {"due": [], "next": None}
+
+
+def test_what_was_known_before_gets_its_place(tmp_path: Path) -> None:
+    database = Database(tmp_path / "old.db")
+    database.migrate({"kana": MIGRATIONS[:2]})
+    for name, score in (("h-a", 0.9), ("h-i", 0.6), ("h-u", 0.1)):
+        database.write("INSERT INTO kana_progress VALUES (?, 'read', 5, 4, ?, 1000)", name, score)
+    database.write("INSERT INTO kana_days VALUES (5, 20)")
+    database.migrate({"kana": MIGRATIONS})
+    rows = database.read("SELECT id, step, due FROM kana_reviews ORDER BY id")
+    assert [tuple(row) for row in rows] == [
+        ("h-a", 3, 1000 + 604800),
+        ("h-i", 2, 1000 + 259200),
+        ("h-u", 0, 1000),
+    ]
+    assert database.read("SELECT answers, correct FROM kana_days")[0]["correct"] is None
+    database.close()
+
+
+def test_questions_without_a_character_count_too(browser: Browser) -> None:
+    state = browser.post(f"{API}/practised", {"answers": 10, "right": 9, "speed": 81.5}).json
+    assert state["speed"] == {"best": 81.5, "today": 81.5}
+    assert (
+        browser.post(f"{API}/practised", {"answers": 1, "right": 0, "speed": 20}).json["speed"]["best"]
+        == 81.5
+    )
+    assert browser.post(f"{API}/practised", {"answers": 1, "right": 1}).json["progress"] == {}
+
+
+@pytest.mark.parametrize("data", [{}, {"answers": 0, "right": 0}, {"answers": 1, "right": 2}, {"answers": 51, "right": 1}, {"answers": "1", "right": 1},
+    {"answers": 1, "right": -1}, {"answers": 1, "right": 1, "speed": 2001}, {"answers": 1, "right": 1, "speed": "9"}, {"answers": 1, "right": 1, "speed": -1}])  # fmt: skip
+def test_strange_counts_are_refused(browser: Browser, data: dict[str, Any]) -> None:
+    assert browser.post(f"{API}/practised", data).status == 400
+
+
+# --- Sentences, words from other languages, and pairs ---
+
+
+def test_the_sentences_are_complete() -> None:
+    found = {phrase.kana: phrase for phrase in material.phrases()}
+    assert len(found) >= 70
+    for phrase in (*found.values(), *material.loanwords(), *(word for pair in material.contrasts() for word in pair)):  # fmt: skip
+        pieces = [part for part in content.split(phrase.kana) if part not in " ?"]
+        assert (
+            phrase.meaning and phrase.parts and all(part in SIGNS or part in "っッー" for part in pieces)
+        ), phrase
+        assert re.fullmatch(r"[a-z]+( [a-z]+)*\??", phrase.romaji), phrase
+        assert not set(phrase.sound) & set(" ?"), phrase
+    assert found["うみ へ いく"].romaji == "umi e iku" and found["うみ へ いく"].sound == "うみえいく"
+    assert found["これ は なに?"].romaji == "kore wa nani?" and found["みず を のむ"].romaji == "mizu o nomu"
+    # Somebody who knows five rows has a few already.
+    early = {
+        kana.id for kana in content.KANA.values() if kana.script == "h" and kana.row in {"a", "ka", "sa"}
+    }
+    assert sum(set(phrase.parts) <= early for phrase in found.values()) >= 7
+
+
+def test_the_words_of_a_pair_differ_in_one_beat() -> None:
+    pairs = material.contrasts()
+    assert len(pairs) >= 24
+    for one, other in pairs:
+        assert abs(len(content.split(one.kana)) - len(content.split(other.kana))) == 1, (one.kana, other.kana)
+        assert one.romaji != other.romaji and one.meaning != other.meaning
+    text = "".join(word.kana for pair in pairs for word in pair)
+    assert "っ" in text and "ー" in text and "ッ" in text
+
+
+def test_loanwords_are_katakana_and_come_once() -> None:
+    words = material.loanwords()
+    assert len({word.kana for word in words}) == len(words) >= 190
+    assert all(part.startswith("k-") for word in words for part in word.parts)
+
+
+def test_words_and_sentences_become_cards(veil: Application, browser: Browser) -> None:
+    def add(kind: Any, *texts: Any) -> Any:
+        return browser.post(f"{API}/cards", {"to": "cards", "set": kind, "words": list(texts)})
+
+    assert add("words", "ねこ", "いぬ").json["added"] == 2
+    assert (
+        add("loanwords", "カレー").json["added"] == 1
+        and add("phrases", "ねこ が すき です").json["added"] == 1
+    )
+    assert add("words", "ねこ").json["same"] == 1
+    assert sorted(deck for _fields, deck in notes(veil).values()) == ["Kana::Loanwords", "Kana::Sentences", "Kana::Words", "Kana::Words"]  # fmt: skip
+    assert any(
+        "neko ga suki desu" in fields and "I like cats" in fields for fields, _deck in notes(veil).values()
+    )
+    for wrong in (
+        add("words"),
+        add("other", "ねこ"),
+        add("words", "カレー"),
+        add("words", *["ねこ"] * 41),
+        add("words", 5),
+    ):
+        assert wrong.status == 400
+    assert browser.post(f"{API}/cards", {"to": "cards", "set": "words", "words": "ねこ"}).status == 400
 
 
 # --- Cards ---

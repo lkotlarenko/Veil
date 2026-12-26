@@ -6,11 +6,10 @@ import { t } from '../../kit/i18n.js';
 import { createDrawing } from './draw.js';
 import { calm, figure } from './glyph.js';
 import { LEVELS, SCRIPTS } from './parts.js';
-import { voice } from './voice.js';
 
-/** A button that says something, if this device can. @param {import('./parts.js').Host} host @param {string} text @param {string} label */
-export function sayButton(host, text, label) {
-  return host.button({ label, icon: 'volume-2', iconOnly: true, kind: 'quiet', onClick: () => { if (voice.ready()) voice.say(text); else host.toast(voice.why()); } });
+/** A button that says something. @param {import('./parts.js').Desk} desk @param {string} text @param {string} label @param {string} [sound] as it is said */
+export function sayButton(desk, text, label, sound) {
+  return desk.host.button({ label, icon: 'volume-2', iconOnly: true, kind: 'quiet', onClick: () => desk.voice.say(text, sound) });
 }
 
 /**
@@ -56,7 +55,7 @@ export function detailOf(desk, kana, open) {
     element: h('div', { class: 'kn-detail' },
       h('div', { class: 'stack fill' }, place, h('div', { class: 'row kn-steps' }, try_)),
       h('div', { class: 'stack' },
-        h('div', { class: 'row' }, h('p', { class: 'kn-romaji' }, kana.romaji), sayButton(host, kana.sign, t`Say ${kana.romaji}`), h('span', { class: 'soft small' }, SCRIPTS[kana.script])),
+        h('div', { class: 'row' }, h('p', { class: 'kn-romaji' }, kana.romaji), sayButton(desk, kana.sign, t`Say ${kana.romaji}`), h('span', { class: 'soft small' }, SCRIPTS[kana.script])),
         h('p', {}, t`Sounds ${kana.sound}.`),
         h('p', { class: 'kn-aid' }, host.icon('lightbulb'), h('span', {}, kana.aid)),
         pairs.map(pair => h('div', { class: 'stack stack-tight' }, h('p', { class: 'small' }, h('strong', {}, t('Easy to mix up.')), ' ', pair.text), h('div', { class: 'row' }, pair.ids.filter(id => id !== kana.id).map(other)))),
@@ -82,7 +81,9 @@ export async function openDetail(desk, id, closed) {
   const detail = detailOf(desk, kana, other => { next = other; dialog.close(); });
   const dialog = desk.host.openDialog({ title: `${kana.sign} · ${kana.romaji}`, content: [detail.element], className: 'large' });
   detail.play();
+  desk.voice.say(kana.sign);
   await dialog.closed;
   detail.stop();
+  desk.voice.stop();
   if (next) await openDetail(desk, next, closed); else closed?.();
 }

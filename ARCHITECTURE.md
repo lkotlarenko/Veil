@@ -963,15 +963,24 @@ only when somebody sends it again.
 | Module | Task |
 |---|---|
 | `content.py` | All characters, sounds, memory aids, words and pairs that look alike. It checks itself at the first use |
-| `progress.py` | How well each one is known, what was mixed up, and how somebody wants to learn |
-| `cards.py` | Characters as `StudyCard`s |
+| `material.py` | Loanwords, sentences, and pairs of words that differ in one beat |
+| `progress.py` | How well each one is known, when it comes back, what was mixed up, and how somebody wants to learn |
+| `cards.py` | Characters, words and sentences as `StudyCard`s |
 | `ui/strokes.js`, `ui/glyph.js` | The strokes, drawing them in order, and judging a line that somebody drew |
-| `ui/drill.js`, `ui/draw.js`, `ui/voice.js` | Questions, drawing and speaking |
+| `ui/drill.js`, `ui/sounds.js`, `ui/draw.js` | Questions and drawing |
+| `ui/reading.js`, `ui/typing.js` | Sentences, and typing in Latin letters |
+| `ui/voice.js`, `ui/synth.js` | Speaking with a voice of the device, or with one that is calculated |
 
 Each answer moves a value between 0 and 1 a third of the way. From 0.5 on a character is known, from 0.8 on it is not weak any more. The
 next row comes when somebody can read every character of the one before. A drawn line is compared with the real one at 24 points, on
 average and at its ends, also backwards and with the strokes that come later. So Veil can say what was wrong. The page draws the pictures for Cards itself and
 sends them as PNG.
+
+**A sound for every character.** `ui/voice.js` takes a Japanese voice of the device, never one that works through a service. If there is none, or if it has not begun after 1.5 seconds, `ui/synth.js` calculates the
+sound: a buzz and a hiss go through a few resonances that move like a mouth. It has no recordings and nothing of anybody else, is about 20 KB of source, and needs a few milliseconds for a word. The result is played as a WAV file from
+memory, because phones also play that with their ringer switched off. If the browser refuses, the page says why.
+
+**Reviews.** A right answer sends a character away for 1, 3, 7, 16, 35 and then 90 days, but only if it was due. A wrong one brings it back after ten minutes.
 
 ## Math
 

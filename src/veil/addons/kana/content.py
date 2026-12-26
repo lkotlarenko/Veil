@@ -334,14 +334,14 @@ def _make() -> dict[str, Kana]:
 
 
 KANA = _make()
-_BY_SIGN = {kana.sign: kana for kana in KANA.values()}
+BY_SIGN = {kana.sign: kana for kana in KANA.values()}
 
 
 def split(text: str) -> list[str]:
     """Cut a word into characters as they are learned. っ and ー stay for themselves."""
     parts: list[str] = []
     for sign in text:
-        if parts and parts[-1] + sign in _BY_SIGN:
+        if parts and parts[-1] + sign in BY_SIGN:
             parts[-1] += sign
         else:
             parts.append(sign)
@@ -358,7 +358,7 @@ def romaji(text: str) -> str:
         elif part == "ー":
             out += out[-1:]
         else:
-            piece = _BY_SIGN[part].romaji
+            piece = BY_SIGN[part].romaji
             out += ("t" if piece.startswith("ch") else piece[0]) * double + piece
             double = False
     return out
@@ -368,7 +368,7 @@ def romaji(text: str) -> str:
 def words() -> tuple[Word, ...]:
     found = []
     for text, meaning in _WORDS.items():
-        parts = dict.fromkeys(_BY_SIGN[part].id for part in split(text) if part in _BY_SIGN)
+        parts = dict.fromkeys(BY_SIGN[part].id for part in split(text) if part in BY_SIGN)
         found.append(Word(text, romaji(text), meaning, tuple(parts)))
     return tuple(found)
 
@@ -379,5 +379,5 @@ def public() -> dict[str, Any]:
         "groups": [{"id": key, "name": name, "text": text} for key, (name, text) in GROUPS.items()],
         "kana": [asdict(kana) for kana in KANA.values()],
         "words": [asdict(word) for word in words()],
-        "pairs": [{"ids": [_BY_SIGN[sign].id for sign in signs.split()], "text": text} for signs, text in PAIRS],
+        "pairs": [{"ids": [BY_SIGN[sign].id for sign in signs.split()], "text": text} for signs, text in PAIRS],
     }  # fmt: skip

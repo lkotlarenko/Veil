@@ -211,6 +211,7 @@ Open **Cards**, create a deck and add cards, or choose **Import** for a package 
 Think of the answer, show it, and say honestly how well you knew it: **Again**, **Hard**, **Good** or
 **Easy**. Veil plans the rest. Under **···** each deck has options, for example how many new cards you want a
 day. If you learn on your phone, your computer shows the same state at once.
+To be reminded, switch on **Cards** under **Notifications**. Choose the time and the days, and from how many cards on it is worth it. The message says how many cards wait and about how long they take.
 
 | | Show the answer | Again, Hard, Good, Easy | Take back | Play again |
 |---|---|---|---|---|
@@ -224,9 +225,15 @@ asks for them. The next row comes when you can read all of the last one, or you 
 reading, you can write, draw, listen, match the two scripts, and practise the ones that look alike. **Words** opens
 as soon as you can read five of them.
 
-Listening needs a Japanese voice on your device. Veil does not use voices that work through the internet, and
-explains each sound in words as well. **Practise in Cards** makes a deck of the characters you choose, or of your weakest.
-Doing it again updates the same cards.
+- **Review** at the top of the page brings each character back just before you would forget it: after a day, three days, a week and so on. A wrong answer brings it back soon.
+- **Sounds:** **Marks** trains か and が or は, ば and ぱ, **Joined** trains きゃ and its family, and **Long and short** lets you hear pairs such as ゆき and ゆうき or きて and きって.
+- **Loanwords** are katakana words from other languages. **Sentences** shows short sentences with only the characters you know. Hide the Latin letters or the meaning if you like.
+- **Type** turns Latin letters into Japanese while you type, as on a Japanese keyboard, and tells you how fast you were. Nothing ends by itself.
+
+Everything can be heard. If your device has a Japanese voice, it speaks. If not, or if it stays silent, Veil calculates a voice on your device. It sounds a little like a machine, but it needs no internet. Choose
+which one you like in the settings of Kana. Veil never uses voices that work through the internet.
+
+**Practise in Cards** makes a deck of the characters you choose, of your weakest, or of words and sentences. Doing it again updates the same cards, and **Keep my weakest characters there** does it after each round.
 
 ## Math: calculate
 
@@ -474,7 +481,7 @@ Open **Settings**, **Notifications** and switch them on. A bell called **Alerts*
 - **Where:** messages of the computer that runs Veil also appear while no browser is open. **Messages in this browser** are for the device in your hand: the
   browser asks for permission, and a page of Veil has to stay open in the background. Phones often stop such pages, so do not rely on them there. **Show details** decides
   whether messages outside of Veil say what happened. **Send a test notification** tries each way.
-- **What:** each tool has its own switch and is off at first. **Cards** reminds you once a day, only if cards are waiting, and **Kana** if you have not practised yet. **Fetch** tells you when everything is
+- **What:** each tool has its own switch and is off at first. **Cards** and **Kana** remind you on the days and at the time that you choose, only if cards are waiting or if you have not practised yet. **Fetch** tells you when everything is
   loaded. Veil itself tells you when an automatic backup did not work and, if you like, when a long task is done. For each kind of news you can choose **Pop up** or **Only in the list**.
 - **Snooze** brings a notification back after 10 minutes, after an hour or tomorrow at 8:00.
 - **Quiet times:** during quiet hours and **Do not disturb**, notifications only go to the list. **While a game or a recording runs**, you can let only reminders appear on the computer, or nothing.

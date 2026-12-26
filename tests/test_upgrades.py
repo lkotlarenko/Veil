@@ -63,7 +63,7 @@ PUBLISHED: dict[str, tuple[str, ...]] = {
     "tool/gallery": ("785e57acfa5b9488", "4d0ffe77e440153c", "25b3905203cd5a4f", "50ed3957a35de7d2", "77fc019fe6590d1e"),
     "tool/booru": ("f059dd35808af27d", "767c0ea9ec55ab21"), "tool/drop": ("1791c54fe10356ae", "eb34e7f5e64ba5f7", "5cb96c801c09be8b"),
     "tool/folio": ("de4ca921d6371a38",), "tool/cards": ("63f60baa81757312", "ca1b3fdc5f0d9adb"),
-    "tool/kana": ("47007ad28b79ce14", "06da486a657bfb52"), "tool/math": ("ba7c52bf9be96602",), "tool/editor": ("e184e70a109352c7",),
+    "tool/kana": ("47007ad28b79ce14", "06da486a657bfb52", "285fb0dc27723c02"), "tool/math": ("ba7c52bf9be96602",), "tool/editor": ("e184e70a109352c7",),
     "services": ("489249855fe7df2c",), "backup": ("3089f9e230552bef",),
     "navigation": ("fd6be7cde3359142",), "tool/notes": ("82a390811acdb8a6", "57b511548fc863eb", "cd81b0d04792842c", "a038ff1c93ed2d6a"), "tool/scan": ("8ce8c763776424b2", "b80ae8f919c33bf5"),
     "tool/fetch": ("bd3408e349cb4c8e",), "tool/text": ("5c5ed0585e5f155f",),
