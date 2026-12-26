@@ -158,7 +158,7 @@ class FetchAddon(AboutFetch, Addon):
                 {"id": folder.id, "name": folder.name if folder.path in own else f"{folder.name} / {INSIDE}"}
                 for folder in self.context.shared.all()
             ],
-            "keepers": [{"id": one["id"], "name": one["name"]} for one in self.context.inputs.keepers()],
+            "keepers": self.context.inputs.keepers(),
         }
 
     # --- Collecting links ---

@@ -15,20 +15,27 @@ const LAST = 'veil.last-folder';
 /** @returns {Promise<{ folders: Folder[], owners: { id: string, name: string }[] }>} */
 export async function sharedFolders() { return api('/api/shared-folders'); }
 
-/** The folder that was used last, or the only one. @param {Folder[]} folders */
-export function usualFolder(folders) {
+/**
+ * The folder that was used last, or the only one. For one ``kind`` of files, such as songs, it is the last one for
+ * them, or the one of an addon that is made for them.
+ * @param {Folder[]} folders @param {string} [kind] @returns {Folder | null}
+ */
+export function usualFolder(folders, kind = '') {
   if (folders.length === 1) return folders[0];
-  const known = folders.filter(folder => folder.name === memory.getItem(LAST));
-  return known.length === 1 ? known[0] : null;
+  const known = folders.filter(folder => folder.name === memory.getItem(kind ? `${LAST}.${kind}` : LAST));
+  if (known.length === 1) return known[0];
+  if (!kind) return null;
+  const others = folders.filter(folder => !folder.made_for?.length);
+  return folders.find(folder => folder.made_for?.includes(kind)) || usualFolder(others) || others[0] || null;
 }
 
-/** @param {Folder} folder */
-export function rememberFolder(folder) { memory.setItem(LAST, folder.name); }
+/** @param {Folder} folder @param {string} [kind] */
+export function rememberFolder(folder, kind = '') { memory.setItem(kind ? `${LAST}.${kind}` : LAST, folder.name); }
 
 /** Explain that there is no folder yet. @param {{ id: string, name: string }[]} owners */
 export function askForFolders(owners) {
   const owner = owners[0];
-  if (owner) toast(t`Choose a folder in the ${owner.name} first. Then you can save files there.`, { action: { label: t`Open the ${owner.name}`, run: () => { location.hash = `#/${owner.id}`; } } });
+  if (owner) toast(t`Choose a folder in ${owner.name} first. Then you can save files there.`, { action: { label: t`Open ${owner.name}`, run: () => { location.hash = `#/${owner.id}`; } } });
   else toast(t('There is no folder to save files in.'), { problem: true });
 }
 

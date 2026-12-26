@@ -34,6 +34,7 @@ classifiers = [
 dependencies = [
   "cryptography>=45",
   "jeepney>=0.9; sys_platform == 'linux'",
+  "mutagen>=1.48",
   "pillow>=13",
   "pillow-heif>=1.9",
   "pypdfium2>=5.16",
@@ -98,6 +99,7 @@ python_version = "3.11"
 strict = true
 files = ["scripts", "src/veil", "tests"]
 mypy_path = "src:scripts"
+untyped_calls_exclude = ["mutagen"]  # Its functions have no types.
 
 [[tool.mypy.overrides]]
 module = "jeepney.*"  # Has no types, and is only there on Linux.

@@ -189,7 +189,10 @@ class NotesAddon(SharedNotes):
     def bring_in(self, call: Call) -> Reply:
         """Make a note from a text file."""
         (file,) = self.context.inputs.open_all([call.text("file", 200)], ("text",))
-        if file.size > MAX_FILE:
+        return {"note": self._written(file.name, file.path)}
+
+    def _written(self, name: str, path: Path) -> dict[str, Any]:
+        if path.stat().st_size > MAX_FILE:
             raise Problem(
                 t(
                     "This file is too large. A note can have up to {most} characters.",
@@ -197,9 +200,12 @@ class NotesAddon(SharedNotes):
                 ),
                 status=413,
             )
-        return {
-            "note": self.notes.save({"title": Path(file.name).stem, "body": decode(file.path.read_bytes())})
-        }
+        return self.notes.save({"title": Path(name).stem, "body": decode(path.read_bytes())})
+
+    def keep_file(self, name: str, path: Path) -> str:
+        """Another addon made a text. It becomes a note."""
+        note = self._written(name, path)
+        return str(note["title"] or t("Note"))
 
     # --- Shared texts ---
 

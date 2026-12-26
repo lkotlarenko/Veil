@@ -15,13 +15,13 @@ from pathlib import Path
 from typing import Any
 
 from veil.addons.pdf.about import AboutPdf
-from veil.addons.pdf.paper import Layout, Papers, is_pdf
 from veil.core.contract import Addon, AddonContext, Call, Reply, Route, StreamReply
 from veil.core.errors import Problem
 from veil.core.i18n import N, many, number_text, t
 from veil.core.inputs import InputFile
 from veil.core.jobs import DISK_RESERVE, Job, JobHandler
 from veil.core.media.work import Delivery, FileTool, Made, NotNeeded, attempt, check_folder, conclude, new_row
+from veil.core.pdf.paper import Layout, Papers, is_pdf
 from veil.security.files import private_folder
 
 PDFS, SOURCES = ("book",), ("book", "image")

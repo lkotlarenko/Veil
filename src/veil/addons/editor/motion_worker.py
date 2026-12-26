@@ -19,10 +19,10 @@ sys.path.append(str(Path(__file__).resolve().parents[3]))
 from PIL import Image
 
 from veil.addons.editor.draw import render
-from veil.addons.editor.fonts import MissingLetters
 from veil.addons.editor.recipe import PLAIN
 from veil.core.media.animated_painting import alpha_of
 from veil.core.media.animated_worker import MAX_WRITTEN, SHEET_HEIGHT, Film, Work, look, make
+from veil.core.media.fonts import MissingLetters
 from veil.core.media.picture_worker import Refused, encode, on_paper, open_plain, open_upright, serve
 
 STAMP_EDGE = 3000

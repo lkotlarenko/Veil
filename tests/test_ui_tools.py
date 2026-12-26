@@ -78,7 +78,7 @@ def test_a_picture_goes_from_the_gallery_through_the_compressor(
     expect(page.get_by_text("smaller", exact=False).last).to_be_visible()
     check("result")
     assert (media / "Compressed" / "holiday photo.jpg").is_file()
-    page.get_by_role("button", name="Open the Gallery").click()
+    page.get_by_role("button", name="Open Gallery").click()
     expect(page.locator(".tile")).to_have_count(2)  # The new file is there at once.
 
 
@@ -217,7 +217,7 @@ def test_a_video_is_saved_from_a_page(
     assert (media / "Downloads" / "Summer film.mp4").is_file()
     page.get_by_role("button", name="Another video").click()
     address.fill("file:///etc/passwd")
-    page.get_by_role("button", name="Look for the video").click()
+    page.get_by_role("button", name="Look for videos").click()
     expect(page.get_by_text("Only addresses that begin with https")).to_be_visible()
 
 
@@ -243,7 +243,7 @@ def test_the_tools_can_be_used_with_a_gamepad_alone(
     expect(page.get_by_role("heading", name="Summer film")).to_be_visible(timeout=20_000)
     pad.walk_to("Save")
     pad.press("A")
-    expect(page.get_by_role("button", name="Open the Gallery")).to_be_focused(timeout=20_000)
+    expect(page.get_by_role("button", name="Open Gallery")).to_be_focused(timeout=20_000)
     pad.press("A")
     expect(page.locator(".tile").first).to_be_visible()
     pad.press("Y", "Y")  # The search of everything, and then the one of the page.

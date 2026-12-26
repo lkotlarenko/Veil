@@ -140,6 +140,12 @@ maturin==1.17.0 \
     --hash=sha256:ece3b46703e5885b350026e65da3f8a54198294d4a0905b29d1ba9a1c45b58c0 \
     --hash=sha256:fb047be59162017baf23dae2134abb5b956968b3c56bb0898ddb16d140b3568f
     # via veil-media (pyproject.toml:mac-intel)
+mutagen==1.48.1 \
+    --hash=sha256:4f077fe87d3fc7fba259aa63d8c026b18382ca6a42ef37c61e16f1b1b5b82fe7 \
+    --hash=sha256:8f95637ab9f6f305cec6bd1294e197debe207998e3e068596563c74f86b0a173
+    # via
+    #   -c requirements-dev.txt
+    #   veil-media (pyproject.toml)
 pillow==13.0.0 \
     --hash=sha256:02464da86f561f410e13b061ec37c3068a9cb557a095494157742d07b3c24a27 \
     --hash=sha256:04a63720f79e22fd54d897c233a68314c50ca0603360f54ce2bd5db8f0f43782 \

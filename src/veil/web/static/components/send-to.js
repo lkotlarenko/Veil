@@ -25,6 +25,18 @@ export function receivers(addons, files, except = '') {
  * @typedef {{ icon: string, action: string, description: string, run: () => void }} Extra
  */
 
+/**
+ * An addon that takes new files, and which kinds. Without ``kinds``, it takes all of them.
+ * @typedef {{ id: string, name: string, kinds?: string[] }} Keeper
+ */
+
+/** The addons that keep a copy of all these files. @param {{ kind: string }[]} files @param {string} [except] @returns {Promise<Keeper[]>} */
+export async function keepersFor(files, except = '') {
+  /** @type {{ keepers: Keeper[] }} */
+  const { keepers } = await api('/api/files');
+  return keepers.filter(({ id, kinds }) => id !== except && files.every(({ kind }) => !kinds || kinds.includes(kind)));
+}
+
 const SMALL = 100_000_000; // The same as MAX_AT_ONCE in core/shared.py.
 const FEW = 50;
 
@@ -35,12 +47,11 @@ const FEW = 50;
  */
 export async function placesFor(files, { self, inside }) {
   if (files.length > FEW || files.reduce((sum, file) => sum + file.size, 0) > SMALL) return [];
-  /** @type {{ keepers: { id: string, name: string }[] }} */
-  const { keepers } = await api('/api/files').catch(() => ({ keepers: [] }));
+  const keepers = await keepersFor(files, self).catch(() => []);
   /** @param {() => Promise<void>} work */
   const calm = work => () => { void work().catch(error => toast(explain(error), { problem: true })); };
   /** @type {Extra[]} */
-  const places = keepers.filter(({ id }) => id !== self).map(({ id, name }) => ({ icon: 'inbox', action: t`Save in ${name}`, description: t('It stays there until you delete it.'), run: calm(async () => {
+  const places = keepers.map(({ id, name }) => ({ icon: 'inbox', action: t`Save in ${name}`, description: t('It stays there until you delete it.'), run: calm(async () => {
     for (const { ref } of files) await api('/api/files/keep', { ref, keeper: id });
     toast(files.length === 1 ? t`Saved in ${name}.` : t`${files.length} files saved in ${name}.`);
   }) }));
@@ -55,8 +66,8 @@ export async function placesFor(files, { self, inside }) {
   return places;
 }
 
-/** What an addon would do with these files. @param {AddonInfo} addon @param {InputFile[]} files */
-const actionFor = ({ accepts, name }, files) => (files.every(({ kind }) => kind === files[0].kind) && accepts?.actions?.[files[0].kind]) || accepts?.action || name;
+/** What an addon would do with these files. @param {AddonInfo} addon @param {{ kind: string }[]} files */
+export const actionFor = ({ accepts, name }, files) => (files.every(({ kind }) => kind === files[0].kind) && accepts?.actions?.[files[0].kind]) || accepts?.action || name;
 
 /** @param {AddonInfo[]} choices @param {InputFile[]} files @param {Extra[]} [extras] @param {string} [note] what to know before @returns {Promise<AddonInfo | null>} */
 export async function chooseReceiver(choices, files, extras = [], note = '') {

@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Callable
+import re
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +25,10 @@ LOOK_BYTES = 128 * 1024**2
 LOOK_TIMEOUT = 120.0
 LOAD_TIMEOUT = 6 * 3600.0
 MAX_BYTES = 8 * 1024**3
-MAX_LINE = 64 * 1024
+MAX_LINE = 1024 * 1024
+MAX_ITEMS = 200  # Videos of one list.
+MAX_CHAPTERS = 500
+LANGUAGE = re.compile(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}")
 REASONS = {
     "nothing": N("Veil found no video on this page. Open the page of the video itself and copy its address."),
     "protected": N("This video is protected against copying. Veil does not get around such protection."),
@@ -87,6 +92,39 @@ def number(value: object) -> float:
     return float(value) if good else 0.0  # type: ignore[arg-type]
 
 
+@dataclass(frozen=True)
+class Wish:
+    """What to load from a page."""
+
+    url: str
+    number: int = 0  # Which video of a list, if it has no address of its own.
+    height: int = 0  # 0 is the best one.
+    sound: bool = False
+    words: Sequence[str] = ()  # Languages of subtitles.
+    cover: bool = False
+
+
+@dataclass(frozen=True)
+class Loaded:
+    title: str
+    parts: list[Path]  # One or two files.
+    details: Mapping[str, str] = field(default_factory=dict)
+    chapters: Sequence[tuple[float, float, str]] = ()
+    cover: Path | None = None
+    words: Sequence[tuple[Path, str, str]] = ()  # File, language and ending.
+
+
+def _chapters(value: object) -> list[tuple[float, float, str]]:
+    """Return those that follow each other."""
+    found: list[tuple[float, float, str]] = []
+    for item in value[:MAX_CHAPTERS] if isinstance(value, list) else ():
+        if isinstance(item, list) and len(item) == 3:
+            start, end = number(item[0]), number(item[1])
+            if end > start >= (found[-1][1] if found else 0.0) - 0.001:
+                found.append((start, end, text(item[2])))
+    return found
+
+
 class Fetcher:
     def __init__(self, context: AddonContext) -> None:
         self._context = context
@@ -121,8 +159,14 @@ class Fetcher:
         return answers.last
 
     def look(self, job: Job, url: str) -> dict[str, Any]:
-        """Find out what a page offers."""
+        """Find out what a page offers: one video, or a list of them."""
         found = self._run(job, {"url": url}, LOOK_BYTES, LOOK_TIMEOUT, lambda answer: None)
+        about = {
+            "url": url, "title": text(found.get("title")) or t("Video"), "site": text(found.get("site"), 60),
+            "by": text(found.get("by"), 100),
+        }  # fmt: skip
+        if items := self._items(found.get("items")):
+            return {**about, "items": items, "more": found.get("more") is True}
         sizes = [
             {"height": int(number(item[0])), "bytes": int(number(item[1]))}
             for item in (found.get("sizes") or [])[:10]
@@ -131,16 +175,32 @@ class Fetcher:
         sound = found.get("sound")
         if not sizes and not sound:
             raise Problem(REASONS["nothing"])
+        words = [
+            {"code": item[0], "name": text(item[1], 60), "automatic": item[2] is True}
+            for item in (found.get("words") or [])[:60]
+            if isinstance(item, list) and len(item) == 3 and LANGUAGE.fullmatch(str(item[0]))
+        ]
         return {
-            "url": url, "title": text(found.get("title")) or t("Video"), "site": text(found.get("site"), 60),
-            "by": text(found.get("by"), 100), "duration": number(found.get("duration")),
-            "several": found.get("several") is True, "sizes": sizes,
+            **about, "duration": number(found.get("duration")), "sizes": sizes,
             "sound": {"bytes": int(number(sound[0]))} if isinstance(sound, list) and sound else None,
+            "words": words, "chapters": int(number(found.get("chapters"))), "cover": found.get("cover") is True,
         }  # fmt: skip
 
-    def load(self, job: Job, url: str, height: int, sound: bool, check_room: Callable[[int], None],
-             tell: Callable[[float], None]) -> tuple[str, list[Path]]:  # fmt: skip
-        """Load a video into the job's folder. Return its title and one or two files."""
+    @staticmethod
+    def _items(value: object) -> list[dict[str, Any]]:
+        found = []
+        for item in value[:MAX_ITEMS] if isinstance(value, list) else ():
+            if isinstance(item, list) and len(item) == 5 and int(number(item[0])):
+                url = item[1] if isinstance(item[1], str) and len(item[1]) <= MAX_ADDRESS else ""
+                found.append({
+                    "number": int(number(item[0])), "url": url, "duration": number(item[3]), "by": text(item[4], 100),
+                    "title": text(item[2]) or t("Video {number}", number=int(number(item[0]))),
+                })  # fmt: skip
+        return found
+
+    def load(self, job: Job, wish: Wish, check_room: Callable[[int], None],
+             tell: Callable[[float], None]) -> Loaded:  # fmt: skip
+        """Load a video into the folder of the job."""
         facts: dict[str, Any] = {"title": "", "files": 1}
 
         def hear(answer: dict[str, Any]) -> None:
@@ -156,11 +216,26 @@ class Fetcher:
             elif "part" in answer:
                 tell((int(number(answer.get("file"))) + min(1.0, number(answer["part"]))) / facts["files"])
 
-        task = {"url": url, "load": True, "height": height, "sound": sound}
+        task = {"url": wish.url, "number": wish.number, "load": True, "height": wish.height, "sound": wish.sound,
+                "words": list(wish.words), "cover": wish.cover}  # fmt: skip
         last = self._run(job, task, MAX_BYTES, LOAD_TIMEOUT, hear)
-        paths = [job.folder / f"part{index}" for index in range(facts["files"])]
-        if last.get("finished") is not True or not all(
-            path.is_file() and not path.is_symlink() for path in paths
-        ):
+
+        def there(name: str) -> Path | None:
+            path = job.folder / name
+            return path if path.is_file() and not path.is_symlink() else None
+
+        parts = [there(f"part{index}") for index in range(facts["files"])]
+        good = [part for part in parts if part is not None]
+        if last.get("finished") is not True or len(good) != len(parts):
             raise Problem(REASONS["other"])
-        return facts["title"] or t("Video"), paths
+        words = []
+        for item in (last.get("words") or [])[: len(wish.words)]:
+            file = there(f"words{int(number(item[0]))}")
+            if file and item[1] in wish.words and item[2] in {"vtt", "srt", "ass"}:
+                words.append((file, str(item[1]), f".{item[2]}"))
+        told = last.get("details") if isinstance(last.get("details"), dict) else {}
+        about = {name: str(value) for name, value in (told or {}).items() if isinstance(value, (str, int))}
+        return Loaded(
+            facts["title"] or t("Video"), good, {name: line for name, value in about.items() if (line := text(value))},
+            _chapters(last.get("chapters")), there("cover") if last.get("cover") is True else None, words,
+        )  # fmt: skip

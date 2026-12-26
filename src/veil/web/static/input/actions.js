@@ -26,6 +26,18 @@ export function isTextField(element) {
   return element instanceof HTMLTextAreaElement || (element instanceof HTMLInputElement && !NOT_TEXT.has(element.type));
 }
 
+/**
+ * The text field that belongs to an element. A page for formatted texts has a field of its own, which holds the paragraph
+ * with the cursor. ``data-typing`` has its id, so the on-screen keyboard works there, too.
+ * @param {unknown} element @returns {HTMLInputElement | HTMLTextAreaElement | null}
+ */
+export function fieldOf(element) {
+  if (isTextField(element)) return element;
+  const page = element instanceof Element ? element.closest('[data-typing]') : null;
+  const field = page instanceof HTMLElement ? document.getElementById(page.dataset.typing || '') : null;
+  return isTextField(field) ? field : null;
+}
+
 const OWN_ARROWS = 'select, input:is([type="number"], [type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"], [type="radio"])';
 
 /** A gamepad cannot open the list of a browser, so it goes from one choice to the next. @param {HTMLSelectElement} select @param {1 | -1} step */
@@ -77,7 +89,7 @@ export function onAction(element, handler) {
 /** What a browser does by itself when somebody presses a field, but not for a gamepad. @param {Element} element @returns {boolean} whether it was a field */
 export function openFor(element) {
   const near = element.closest('button, a[href], label, input, textarea, select');
-  const field = near instanceof HTMLLabelElement ? near.control : near;
+  const field = near instanceof HTMLLabelElement ? near.control : near || fieldOf(element);
   if (isTextField(field) && !field.disabled) openKeyboard(field);
   else if (field instanceof HTMLSelectElement && !field.multiple) nextChoice(field, 1);
   else return false;
@@ -89,9 +101,9 @@ function keyboardHere() {
   const scope = currentScope();
   const active = document.activeElement;
   const seen = (/** @type {string} */ kind) => [...scope.querySelectorAll(kind)].find(field => isTextField(field) && !field.disabled && field.checkVisibility() && !field.closest('[inert]'));
-  const field = isTextField(active) ? active : seen('[data-search]') || seen('input, textarea');
+  const field = fieldOf(active) || seen('[data-search]') || seen('input, textarea');
   if (!isTextField(field)) return;
-  focusElement(field);
+  if (field === active || !fieldOf(active)) focusElement(field);
   openKeyboard(field);
 }
 
@@ -181,6 +193,8 @@ export function startKeyboardAndPointer() {
       if (!event.repeat) perform('search');
       return;
     }
+    const writes = event.target instanceof HTMLElement && event.target.isContentEditable; // All signs belong to the text.
+    if (writes && event.key !== 'Escape') return;
     if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
     const target = event.target;
     const typing = isTextField(target);

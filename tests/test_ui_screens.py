@@ -14,12 +14,16 @@ import pytest
 from tests.browser import CHECK_DESIGN, OpenPage, playwright  # type: ignore[attr-defined]
 from tests.community import Repository, allow, install, manifest
 from tests.files import picture
-from tests.helpers import Browser, FakeWeb
+from tests.helpers import Answer, Browser, FakeWeb, finish
 from tests.household import invite
+from tests.music import mp3
 from tests.test_household_drop import put, switch
+from tests.test_tunes_podcasts import FEED, XML, feed, item
 from tests.test_ui_cards import Cards
 from tests.test_ui_folio import folio  # noqa: F401 - a fixture
 from veil.addons.scan.addon import ScanAddon
+from veil.addons.tunes.addon import TunesAddon
+from veil.addons.tunes.library import Choice
 from veil.app import Application
 from veil.core.notifications.notes import Note
 from veil.core.recognition import PageText
@@ -72,7 +76,9 @@ SCREENS = [
     "kana", "kana/chart", "kana/words", "kana/learn/h-a", "kana/practise/read", "math", "math/calculator", "math/three", "math/percent", "math/statistics", "math/units",
     "meds", "meds/medicines", "meds/medicine/1", "meds/edit/new", "meds/edit/1", "meds/history", "calendar", "calendar/week", "calendar/day", "calendar/agenda", "calendar/calendars",
     "calendar/new", "calendar/event/1", "guide", "guide/start", "guide/phone", "guide/together", "guide/gamepad", "guide/keyboard", "guide/privacy",
-    "notes", "scan", "scan/document/1", "pdf", "fetch", "compressor", "converter", "editor", "downloader", "x-hello", "nowhere",
+    "tunes", "tunes/songs", "tunes/albums", "tunes/artists", "tunes/genres", "tunes/places", "tunes/album/1", "tunes/artist/1", "tunes/song/1", "tunes/mix/new", "tunes/playlists", "tunes/playlists/1",
+    "tunes/podcasts", "tunes/podcasts/1", "tunes/podcasts/1/1", "tunes/statistics", "tunes/now",
+    "notes", "docs", "scan", "scan/document/1", "pdf", "fetch", "compressor", "converter", "editor", "downloader", "x-hello", "nowhere",
 ]  # fmt: skip
 DESKTOP, FULL, WINDOW = [{"viewport": {"width": w, "height": h}} for w, h in ((1366, 768), (1920, 1080), (1024, 768))]  # fmt: skip
 PHONE, SMALL = [{"viewport": {"width": w, "height": 740}, "has_touch": True, "is_mobile": True} for w in (390, 320)]  # fmt: skip
@@ -130,8 +136,26 @@ def plan(browser: Browser) -> None:
     assert browser.post(f"{base}/save", event).status == 200
 
 
+def listen(veil: Application, web: FakeWeb, folder: Path) -> None:
+    """Songs with long names, a playlist, some hours of listening and a podcast."""
+    addon = veil.addons.addons["tunes"]
+    assert isinstance(addon, TunesAddon)
+    long = "Donaudampfschifffahrtsgesellschaftskapitän"
+    for number in (1, 2, 3):
+        mp3(folder / f"{number}.mp3", 3700 * number, title=f"{long} {number}", artist=f"{long} and friends", album=f"{long}, live", genre="Schlagermusik", year=2019, track=number, cover=1, lyrics="La la la " * 30)  # fmt: skip
+    addon.context.settings.set("folders", [str(folder)])
+    assert finish(addon.context._jobs, addon.start_scan()["id"]).state == "succeeded"
+    songs = addon.library.ids(Choice())
+    addon.playlists.add(addon.playlists.save(0, f"{long}, for the evening"), songs)
+    for song in songs:
+        addon.listening.heard(song, 4000)
+    web.pages["pod.example/feed"] = Answer(200, XML, feed(item(1), item(2), title=f"{long}, the podcast"))
+    web.pages["pod.example/cover.png"] = Answer(200, {"Content-Type": "image/png"}, picture(3, 300, 300))
+    addon.podcasts.follow(FEED)
+
+
 @pytest.fixture
-def lived_in(filled: Application, browser: Browser, web: FakeWeb, folio: Any) -> Application:  # noqa: F811
+def lived_in(filled: Application, browser: Browser, web: FakeWeb, folio: Any, tmp_path: Path) -> Application:  # noqa: F811
     """Veil after some weeks of use."""
     cards = Cards(browser)
     deck = cards.deck("Words")
@@ -142,6 +166,7 @@ def lived_in(filled: Application, browser: Browser, web: FakeWeb, folio: Any) ->
     share(filled, browser)
     scan(filled, browser)
     plan(browser)
+    listen(filled, web, tmp_path / "songs")
     allow(filled)
     Repository(web).offer(manifest())
     install(filled)
@@ -203,7 +228,7 @@ def test_no_tool_changes_how_another_one_looks(open_page: OpenPage, lived_in: Ap
     """The styles of every tool stay loaded. So they must only be about its own parts."""
     measure = """() => [...document.querySelectorAll('main > *, main > * > *, main > * > * > *, main h1')].filter(e => e.checkVisibility())
       .map(e => { const { x, width } = e.getBoundingClientRect(); const { fontSize, color, display } = getComputedStyle(e); return [e.className || e.tagName, Math.round(x), Math.round(width), fontSize, color, display].join(' '); })"""
-    places = ["cards", "drop", "math", "kana", "text", "folio/history", "gallery/albums", "compressor", "converter", "editor", "booru"]  # fmt: skip
+    places = ["cards", "tunes", "drop", "math", "kana", "text", "folio/history", "gallery/albums", "compressor", "converter", "editor", "booru"]  # fmt: skip
 
     def look(page: Any, place: str) -> Any:
         page.evaluate("place => { location.hash = `#/${place}`; }", place)

@@ -41,7 +41,7 @@ const batch = async statements => question('db.run', { statements: statements.ma
 
 const veil = Object.freeze({
   /** The version of the SDK. It grows with what Veil offers. The same as ``SDK`` in core/manifest.py. */
-  sdk: '1.6',
+  sdk: '1.7',
   /** Whether this Veil offers something, such as ``store.all``. @param {string} name */
   has: name => Boolean(String(name).split('.').reduce((/** @type {any} */ at, key) => (at && Object.hasOwn(at, key) ? at[key] : null), veil)),
   /** The language of the person who asks, such as ``es``. */

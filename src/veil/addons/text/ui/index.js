@@ -230,7 +230,7 @@ export default function start(host) {
     if (!text) { say(t('There is no text yet.')); return; }
     /** @type {{ id: string, name: string }[]} */
     let keepers = [];
-    try { keepers = await host.keepers(); } catch { /* Then only this device is offered. */ }
+    try { keepers = await host.keepers('text'); } catch { /* Then only this device is offered. */ }
     let crlf = windows;
     const field = host.textField({ label: t('Name'), value: name || `${t('Text')}.txt`, maxLength: 200, first: true });
     const problem = h('p', { class: 'problem', role: 'alert' });

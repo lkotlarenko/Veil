@@ -152,7 +152,7 @@ def test_a_batch_goes_from_the_gallery_through_the_editor_and_back(
     assert not any(picture.getexif() for picture in results.values())
     assert {path.name: path.read_bytes() for path in media.glob("trip*.jpg")} == before
 
-    page.get_by_role("button", name="Open the Gallery").click()
+    page.get_by_role("button", name="Open Gallery").click()
     page.get_by_role("searchbox").fill("trip one.png")
     expect(page.get_by_role("button", name="trip one.png")).to_be_visible()
 

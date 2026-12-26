@@ -7,7 +7,7 @@
   "author": "Elly (lkotlarenko)",
   "license": "AGPL-3.0-or-later",
   "description": "Save videos and sound from web pages.",
-  "words": "video downloader save film clip music sound",
+  "words": "video downloader save film clip music sound playlist channel subtitles mp3 mp4",
   "category": "media-tools",
   "icon": "cloud-download",
   "entry_frontend": "ui/index.js",
@@ -21,11 +21,18 @@
       "deno",
       "ffmpeg",
       "ffprobe"
-    ]
+    ],
+    "input_files": true
   },
   "accepts_links": {
     "action": "Look for a video",
     "needs": "enabled"
+  },
+  "provides": {
+    "files": [
+      "video",
+      "audio"
+    ]
   },
   "settings_schema": [
     {
@@ -38,6 +45,7 @@
   ],
   "tips": [
     "It is off at first. Switch it on inside the tool.",
-    "Choose sound to keep only the music or the talk of a video."
+    "Choose sound to keep only the music or the talk of a video.",
+    "The address of a playlist or a channel shows all of its videos. Choose the ones that you want."
   ]
 }

@@ -6,7 +6,7 @@ import { currentScope } from '../kit/dialog.js';
 import { fill, h, icon } from '../kit/dom.js';
 import { t } from '../kit/i18n.js';
 import { prefs } from '../kit/prefs.js';
-import { isTextField, onAction, setKeyboard } from './actions.js';
+import { fieldOf, onAction, setKeyboard } from './actions.js';
 import { focusables, focusElement } from './focus.js';
 
 /** @typedef {HTMLInputElement | HTMLTextAreaElement} Field */
@@ -198,10 +198,11 @@ export function startScreenKeyboard() {
   started = true;
   setKeyboard(openKeyboard);
   document.addEventListener('focusin', event => {
-    const field = event.target;
-    if (open && field instanceof Node && !open.element.contains(field) && field !== open.field) closeKeyboard(false);
-    if (prefs.keyboard === 'always' && !closing && isTextField(field) && open?.field !== field) {
-      field.inputMode = 'none'; // Keep the keyboard of the device away.
+    const { target } = event;
+    const field = fieldOf(target);
+    if (open && target instanceof Node && !open.element.contains(target) && field !== open.field) closeKeyboard(false);
+    if (prefs.keyboard === 'always' && !closing && field && open?.field !== field) {
+      /** @type {HTMLElement} */ (target).inputMode = 'none'; // Keep the keyboard of the device away.
       openKeyboard(field);
     }
   });

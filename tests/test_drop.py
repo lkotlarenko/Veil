@@ -665,7 +665,12 @@ def test_another_addon_can_give_a_file_to_drop(
     veil: Application, browser: Browser, store: DropStore, tmp_path: Path
 ) -> None:
     inputs = veil.addons.inputs
-    assert browser.get("/api/files").json["keepers"] == [{"id": "drop", "name": "Drop"}]
+    assert browser.get("/api/files").json["keepers"] == [
+        {"id": "tunes", "name": "Tunes", "kinds": ["audio"]},
+        {"id": "books", "name": "Books", "kinds": ["ebook"]},
+        {"id": "drop", "name": "Drop"},
+        {"id": "notes", "name": "Notes", "kinds": ["text"]},
+    ]
     data = b"some text " * 200_000  # More than one part.
     path = tmp_path / "made"
     path.write_bytes(data)

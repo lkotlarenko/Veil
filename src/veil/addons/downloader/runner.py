@@ -19,6 +19,10 @@ import subprocess  # noqa: F401
 import sys
 from typing import Any
 
+MAX_ITEMS = 200  # The same as in fetch.py.
+MAX_WORDS = 8 * 1024**2  # Of one file with subtitles.
+MAX_COVER = 12 * 1024**2
+WORDS = ("vtt", "srt", "ass")  # What Veil can read, see core/subtitles.py. The best one first.
 PROTOCOLS = {"http", "https", "m3u8", "m3u8_native", "http_dash_segments", "http_dash_segments_generator"}
 STEPS = (144, 240, 360, 480, 720, 1080, 1440, 2160, 4320)
 _WRITING = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
@@ -190,6 +194,107 @@ def choose(formats: list[dict[str, Any]], height: int, sound: bool) -> list[dict
     return [best, *sounds[-1:]] if best.get("acodec") == "none" else [best]
 
 
+def spoken(info: dict[str, Any]) -> dict[str, tuple[dict[str, Any], bool]]:
+    """Return the subtitles that Veil can read, and whether a computer wrote them. It leaves out what one translated."""
+    found: dict[str, tuple[dict[str, Any], bool]] = {}
+    own = str(info.get("language") or "")
+    for name, automatic in (("subtitles", False), ("automatic_captions", True)):
+        for language, files in (info.get(name) or {}).items():
+            if automatic and language != own and not str(language).endswith("-orig"):
+                continue
+            usual = [
+                item
+                for item in files or ()
+                if item.get("ext") in WORDS and (item.get("url") or item.get("data"))
+            ]
+            code = str(language).removesuffix("-orig")
+            if usual and code not in found:
+                found[code] = min(usual, key=lambda item: WORDS.index(item["ext"])), automatic
+    return found
+
+
+def details(info: dict[str, Any]) -> dict[str, Any]:
+    """What a file can say about itself later. The website decides about all of this, so Veil checks it again."""
+    day = str(info.get("release_date") or info.get("upload_date") or "")
+    return {
+        "title": info.get("track") or info.get("title"),
+        "artist": info.get("artist") or info.get("creator") or str(info.get("uploader") or "").removesuffix(" - Topic"),
+        "album": info.get("album"), "album_artist": info.get("album_artist"), "genre": info.get("genre"),
+        "track": info.get("track_number"), "disc": info.get("disc_number"), "date": info.get("release_year") or day[:4],
+    }  # fmt: skip
+
+
+def chapters(info: dict[str, Any]) -> list[list[Any]]:
+    return [
+        [item.get("start_time"), item.get("end_time"), str(item.get("title") or "")[:300]]
+        for item in list(info.get("chapters") or ())[:500]
+        if isinstance(item, dict)
+    ]
+
+
+def covers(info: dict[str, Any]) -> list[str]:
+    """Return the addresses of the best pictures, of which some may be missing."""
+    pictures = [item for item in info.get("thumbnails") or () if item.get("url")]
+    fitting = [item for item in pictures if (item.get("width") or 0) <= 2000] or pictures
+    found = [item["url"] for item in reversed(fitting[-4:])] or [info.get("thumbnail")]
+    return [str(url) for url in found if str(url or "").startswith(("http://", "https://"))]
+
+
+def load_cover(loader: Any, info: dict[str, Any], target: str) -> bool:
+    for url in covers(info):
+        try:
+            with loader.urlopen(url) as reply:
+                data = reply.read(MAX_COVER + 1)
+        except Exception:  # noqa: S112 - a file without a cover is still good
+            continue
+        if 0 < len(data) <= MAX_COVER:
+            with open(target, "wb") as file:  # noqa: PTH123
+                file.write(data)
+            return True
+    return False
+
+
+def load_words(loader: Any, info: dict[str, Any], wanted: list[str], folder: str) -> list[list[Any]]:
+    """Load subtitles into files of their own. Return the language and the ending of each."""
+    known, found = spoken(info), []
+    for number, language in enumerate(code for code in wanted if code in known):
+        item, _automatic = known[language]
+        target = f"{folder}{os.sep}words{number}"
+        loader._progress_hooks[:] = []
+        try:
+            if item.get("data"):
+                with open(target, "w", encoding="utf-8") as file:  # noqa: PTH123
+                    file.write(str(item["data"])[:MAX_WORDS])
+            else:
+                plain = {
+                    key: value for key, value in info.items() if key not in {"formats", "requested_formats"}
+                }
+                loader.dl(target, {**plain, **item}, subtitle=True)
+        except Exception:  # noqa: S112 - a video without its subtitles is still good
+            continue
+        if os.path.isfile(target) and 0 < os.path.getsize(target) <= MAX_WORDS:  # noqa: PTH113, PTH202
+            found.append([number, language, item["ext"]])
+    return found
+
+
+def entry_of(item: dict[str, Any], number: int, page: str) -> list[Any]:
+    """Describe one video of a list: its number, its own address if it has one, its name and its length."""
+    url = str(item.get("webpage_url") or item.get("url") or "")
+    if (
+        item.get("_type") not in {"url", "url_transparent"}
+        or not url.startswith(("http://", "https://"))
+        or url == page
+    ):
+        url = ""
+    return [
+        number,
+        url,
+        str(item.get("title") or "")[:300],
+        item.get("duration"),
+        str(item.get("uploader") or "")[:100],
+    ]
+
+
 def main() -> None:
     task = json.loads(sys.stdin.buffer.read())
     folder = os.getcwd()  # noqa: PTH109 - yt-dlp works with texts
@@ -213,11 +318,12 @@ def main() -> None:
 def work(task: dict[str, Any], folder: str) -> None:
     from yt_dlp import YoutubeDL  # type: ignore[import-not-found,import-untyped,unused-ignore]
 
-    limit, quiet = task["max_bytes"], Quiet()
+    limit, quiet, loads = task["max_bytes"], Quiet(), bool(task.get("load"))
     options: dict[str, Any] = {
         "proxy": task["proxy"], "logger": quiet, "quiet": True, "no_warnings": False, "noprogress": True,
         "cachedir": False, "enable_file_urls": False, "allow_unplayable_formats": False, "geo_bypass": False,
-        "noplaylist": True, "playlist_items": "1", "format": "bv*/ba*/b", "check_formats": False,
+        "noplaylist": True, "playlist_items": str(int(task.get("number") or 1)) if loads else f"1:{MAX_ITEMS + 1}",
+        "extract_flat": False if loads else "in_playlist", "writesubtitles": True, "writeautomaticsub": True, "format": "bv*/ba*/b", "check_formats": False,
         "format_sort": ["lang", "res", "fps", "vcodec:h264", "acodec:aac"],
         "js_runtimes": {"deno": {"path": task["deno"]}}, "remote_components": [],
         "external_downloader": "native", "hls_prefer_native": True, "skip_unavailable_fragments": False,
@@ -229,9 +335,19 @@ def work(task: dict[str, Any], folder: str) -> None:
         info = loader.extract_info(task["url"], download=False)
         several = False
         if info and info.get("_type") in {"playlist", "multi_video"}:
-            entries = [entry for entry in info.get("entries") or () if entry]
+            numbered = [(number, entry) for number, entry in enumerate(info.get("entries") or (), 1) if entry]
+            entries = [entry for _number, entry in numbered]
             several = (info.get("playlist_count") or len(entries)) != 1
+            if entries and several and not loads:
+                tell(
+                    title=info.get("title"), site=info.get("extractor_key"), by=info.get("uploader") or info.get("channel"),
+                    more=len(entries) > MAX_ITEMS,
+                    items=[entry_of(entry, number, task["url"]) for number, entry in numbered[:MAX_ITEMS]],
+                )  # fmt: skip
+                return
             info = entries[0] if entries else None
+            if info and info.get("_type") in {"url", "url_transparent"}:  # A list with a single video.
+                info = loader.extract_info(info["url"], download=False)
         if not info:
             raise Unusable("nothing")
         if info.get("is_live") or info.get("live_status") in {"is_live", "is_upcoming"}:
@@ -243,11 +359,13 @@ def work(task: dict[str, Any], folder: str) -> None:
         if not formats:
             raise Unusable("protected" if any(item.get("has_drm") for item in found) else "nothing")
         duration = float(info.get("duration") or 0)
-        if not task.get("load"):
+        if not loads:
             videos = [item for item in formats if item.get("vcodec") != "none"]
             sizes = sorted({step(lines(item)) if lines(item) else 0 for item in videos}, reverse=True)
             tell(
-                title=info.get("title"), site=info.get("extractor_key"), by=info.get("uploader"), duration=duration, several=several,
+                title=info.get("title"), site=info.get("extractor_key"), by=info.get("uploader"), duration=duration,
+                words=[[code, item.get("name"), automatic] for code, (item, automatic) in list(spoken(info).items())[:60]],
+                chapters=len(chapters(info)), cover=bool(covers(info)),
                 sizes=[[size, expected(choose(formats, size, False), duration)] for size in sizes],
                 sound=[expected(choose(formats, 0, True), duration)] if choose(formats, 0, True) else [],
             )  # fmt: skip
@@ -268,18 +386,18 @@ def work(task: dict[str, Any], folder: str) -> None:
                 tell(file=number, part=min(1.0, done / total) if total else 0.0)
 
             loader._progress_hooks[:] = [hook]
-            details = {
-                key: value for key, value in info.items() if key not in {"formats", "requested_formats"}
-            }
+            plain = {key: value for key, value in info.items() if key not in {"formats", "requested_formats"}}
             try:
-                good, _ = loader.dl(f"{folder}{os.sep}part{number}", {**details, **item})
+                good, _ = loader.dl(f"{folder}{os.sep}part{number}", {**plain, **item})
             except Exception:
                 if quiet.encrypted:
                     raise Unusable("protected") from None
                 raise
             if not good:
                 raise Unusable("protected" if quiet.encrypted else "other")
-        tell(finished=True)
+        cover = bool(task.get("cover")) and load_cover(loader, info, f"{folder}{os.sep}cover")
+        words = load_words(loader, info, list(task.get("words") or ()), folder)
+        tell(finished=True, details=details(info), chapters=chapters(info), cover=cover, words=words)
 
 
 if __name__ == "__main__":

@@ -152,6 +152,8 @@ def test_gallery_files_are_offered_by_reference(browser: Browser, gallery: Galle
     gallery.index.scan(lambda: None, lambda seen: None)
     assert browser.get("/api/files").json["sources"] == [
         {"id": "gallery", "name": "Gallery", "kinds": ["image", "video", "audio", "subtitle"]},
+        {"id": "tunes", "name": "Tunes", "kinds": ["audio"]},
+        {"id": "books", "name": "Books", "kinds": ["ebook", "book"]},
         {
             "id": "drop",
             "name": "Drop",
@@ -162,6 +164,8 @@ def test_gallery_files_are_offered_by_reference(browser: Browser, gallery: Galle
                 "text",
                 "deck",
                 "book",
+                "ebook",
+                "document",
                 "backup",
                 "extension",
                 "subtitle",
@@ -178,6 +182,8 @@ def test_gallery_files_are_offered_by_reference(browser: Browser, gallery: Galle
                 "text",
                 "deck",
                 "book",
+                "ebook",
+                "document",
                 "backup",
                 "extension",
                 "subtitle",
@@ -187,6 +193,7 @@ def test_gallery_files_are_offered_by_reference(browser: Browser, gallery: Galle
         {"id": "notes", "name": "Notes", "kinds": ["text", "image", "audio"]},
         {"id": "scan", "name": "Scan", "kinds": ["image"]},
         {"id": "folio", "name": "Folio", "kinds": ["book"]},
+        {"id": "downloader", "name": "Media Downloader", "kinds": ["video", "audio"]},
     ]
     page = browser.get("/api/files?source=gallery&kinds=image,audio&limit=1").json
     assert page["total"] == 2 and len(page["items"]) == 1
@@ -234,7 +241,7 @@ def test_made_up_lists_are_refused(inputs: InputFiles, refs: Any) -> None:
 @pytest.mark.parametrize(
     "wrong",
     [{"category": "other"}, {"accepts": Accepts("Do", ("image",))},
-     {"accepts": Accepts("Do", ("document",)), "capabilities": Capabilities(input_files=True)}],
+     {"accepts": Accepts("Do", ("nonsense",)), "capabilities": Capabilities(input_files=True)}],
 )  # fmt: skip
 def test_wrong_declarations_are_noticed(wrong: dict[str, Any]) -> None:
     parts = {
@@ -260,7 +267,12 @@ def test_the_page_learns_categories_and_folders(browser: Browser, gallery: Galle
     assert {addon["category"] for addon in reply["addons"]} <= set(reply["categories"])
     shared = browser.get("/api/shared-folders").json
     assert [folder["name"] for folder in shared["folders"]] == ["media"]
-    assert shared["owners"] == [{"id": "gallery", "name": "Gallery"}, {"id": "fetch", "name": "Fetch"}]
+    assert shared["owners"] == [
+        {"id": "gallery", "name": "Gallery"},
+        {"id": "tunes", "name": "Tunes"},
+        {"id": "books", "name": "Books"},
+        {"id": "fetch", "name": "Fetch"},
+    ]
     assert str(gallery.context.folders("folders")[0]) not in str(shared)
     assert shared["folders"][0]["shown_in"] == {"id": "gallery", "name": "Gallery"}
 

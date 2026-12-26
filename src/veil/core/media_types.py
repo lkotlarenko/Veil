@@ -50,8 +50,14 @@ TEXT = {
 }
 # Packages with cards to learn. Only an addon that says so ever opens one.
 DECKS = (".apkg", ".colpkg")
+# Pictures that can be the page of a comic.
+PAGES = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".bmp", ".heic", ".heif")
 # Comics and books. A plain .zip can be anything, so only folders of comics are searched for those.
 BOOKS = (".cbz", ".pdf")
+# Books that are mostly text, in formats of other reading programs.
+EBOOKS = (".epub", ".fb2", ".mobi", ".azw", ".azw3", ".prc")
+# Texts of other writing programs. Only an addon with a locked-in helper opens them.
+DOCUMENTS = (".docx", ".odt", ".html", ".htm")
 BACKUPS = (".aib",)
 # What is said in a video. A page only gets plain text from these, see core/subtitles.py.
 SUBTITLES = (".srt", ".vtt", ".ass", ".ssa")
@@ -61,7 +67,18 @@ EXTENSION_FILES = (".aix",)
 # Addons by other people, see core/community.
 ADDON = "addon"
 ADDON_FILES = (".veiladdon",)
-FILE_KINDS = (*KINDS, "text", "deck", "book", "backup", "extension", "subtitle", "calendar")
+FILE_KINDS = (
+    *KINDS,
+    "text",
+    "deck",
+    "book",
+    "ebook",
+    "document",
+    "backup",
+    "extension",
+    "subtitle",
+    "calendar",
+)
 _OTHER_NAMES = {
     "image/jpg": "image/jpeg",
     "image/pjpeg": "image/jpeg",
@@ -110,6 +127,12 @@ def ending_for(url: str, media_type: str) -> str:
     return ending if ending in EXTENSIONS else next(fitting, "")
 
 
+def is_page(name: str) -> bool:
+    """Tell whether a file can be a page. Hidden files and leftovers of macOS are none."""
+    path = PurePosixPath(name)
+    return path.suffix.lower() in PAGES and not any(part.startswith((".", "__MACOSX")) for part in path.parts)
+
+
 def type_for_name(name: str) -> str | None:
     return EXTENSIONS.get(PurePosixPath(name).suffix.lower())
 
@@ -122,12 +145,18 @@ def local_type(name: str) -> str | None:
 def kind_of(name: str) -> str | None:
     """Return one of ``FILE_KINDS``."""
     ending = PurePosixPath(name).suffix.lower()
+    if name.lower().endswith(".fb2.zip"):  # These books are often packed.
+        return "ebook"
     if ending in TEXT:
         return "text"
     if ending in DECKS:
         return "deck"
     if ending in BOOKS:
         return "book"
+    if ending in EBOOKS:
+        return "ebook"
+    if ending in DOCUMENTS:
+        return "document"
     if ending in BACKUPS:
         return "backup"
     if ending in EXTENSION_FILES:

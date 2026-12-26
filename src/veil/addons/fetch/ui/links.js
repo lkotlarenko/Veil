@@ -78,7 +78,7 @@ export function createLinks(host, added) {
     let places = [HERE];
     const loadPlaces = async () => {
       const reply = await host.api('places');
-      places = [...reply.folders.map((/** @type {{ id: string, name: string }} */ item) => ({ kind: 'folder', ...item })), ...reply.keepers.map((/** @type {{ id: string, name: string }} */ item) => ({ kind: 'keeper', ...item })), HERE];
+      places = [...reply.folders.map((/** @type {{ id: string, name: string }} */ item) => ({ kind: 'folder', ...item })), ...reply.keepers.filter((/** @type {{ kinds?: string[] }} */ { kinds }) => !kinds || links.every(({ name }) => kinds.includes(host.kindOf(name)))).map((/** @type {{ id: string, name: string }} */ { id, name }) => ({ kind: 'keeper', id, name })), HERE];
     };
     await attempt(loadPlaces);
     const last = host.memory.getItem(LAST);

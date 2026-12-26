@@ -24,7 +24,7 @@ from veil.core.media_types import FILE_KINDS, kind_of
 from veil.core.settings import Setting
 
 SDK_VERSION = 1
-SDK = "1.6"  # What addons read as ``host.sdk``. The second number grows with each addition.
+SDK = "1.7"  # What addons read as ``host.sdk``. The second number grows with each addition.
 FILE = "veil-addon.json"
 MAX_MANIFEST = 64 * 1024
 MAX_SETTINGS = 30
@@ -182,6 +182,7 @@ class Manifest:
     pad_actions: tuple[PadAction, ...] = ()
     offered_kinds: tuple[str, ...] = ()
     keeps_files: bool = False
+    kept_kinds: tuple[str, ...] = ()  # Without any, all kinds are welcome.
     keeps_cards: bool = False
     data: Mapping[str, Any] = field(default_factory=dict)  # What the file says, word for word.
 
@@ -465,7 +466,9 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
         migrations=_migrations(item.get("migrations", []), capabilities.database),
         pad_actions=_pad_actions(item.get("gamepad_actions", [])),
         offered_kinds=_names(provides["files"], "files", FILE_KINDS) if "files" in provides else (),
-        keeps_files=_switch(provides, "keeps_files"), keeps_cards=_switch(provides, "keeps_cards"), data=item,
+        keeps_files=isinstance(provides.get("keeps_files"), list) or _switch(provides, "keeps_files"),
+        kept_kinds=_names(provides["keeps_files"], "keeps_files", FILE_KINDS) if isinstance(provides.get("keeps_files"), list) else (),
+        keeps_cards=_switch(provides, "keeps_cards"), data=item,
     )  # fmt: skip
 
 

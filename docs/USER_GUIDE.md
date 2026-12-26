@@ -236,6 +236,67 @@ rule of three, leave the box empty that you want to know. Number fields also tak
 Under **Customize tools** you pin the tools you use, hide the others and change their order, for all your devices. There
 you also choose between a decimal point and a comma.
 
+## Tunes: hear music and podcasts
+
+Open **Tunes** and choose the folder with your music. Tunes only reads it. It plays MP3, FLAC, Ogg, Opus, M4A, AAC and WAV files, and
+finds their albums, artists and covers. The music goes on while you use other tools, and the keys of your keyboard or headphones
+can pause it.
+
+- **Playlists:** choose **Add to a playlist** next to a song. **Bring in a playlist file** reads the `.m3u` files of other players.
+- **Lyrics** appear if they are inside of the song, or in a file with the same name and the ending `.lrc` next to it.
+- The player has an **equalizer**, a **sleep timer**, speeds for podcasts, and can blend songs into each other.
+- **Listen** has mixes made from what you hear, and **Statistics** shows it. Only you see this, and you can delete it.
+- **Podcasts:** choose **Follow a podcast** and paste the address of its feed or web page. Veil suggests none. **Look for new episodes** asks for
+  news. You can download episodes and hear them without the internet.
+
+| | Pause | Songs | Back and ahead |
+|---|---|---|---|
+| Player | The large button | The arrows next to it | The line, or 15 seconds back and 30 ahead in podcasts |
+
+## Books: read e-books
+
+Open **Books** and choose the folder with your e-books, or add single files with the plus. Books reads EPUB, FB2, MOBI, AZW3, PDF, CBZ, text and
+Markdown. Files with copy protection cannot be opened, and Veil does not get around it.
+
+- Tap the right or left side to turn the page, and the middle for the contents, the search and **Display** with letters, sizes and paper.
+- Select some words to mark them, write a note or **make a card** for learning. The button with the marker does the same without a mouse. All
+  marked passages can become a note or a file.
+- Your place, marks and time are the same on every device. Set a **reading goal** for the year, give stars, and put books on **shelves**.
+- **Read aloud** uses the voices of your device. Only voices that work without the internet are offered.
+
+## Docs: write documents
+
+1. Choose **New document** and write. Everything is saved by itself.
+2. The buttons above the text change how it looks. **Insert** adds pictures, tables, links and new pages. `#` and a space begin a heading, `-` and a space
+   a list. **Show pages** shows the paper with its edges.
+3. **Save as a file** makes a PDF, a Word or OpenDocument file, a web page, Markdown or plain text.
+
+**Open a file** makes a document of a Word, OpenDocument, Markdown, web page or text file. The file itself never changes. Rare things, such as footnotes
+in columns or drawings made in Word, can be lost, so look through the document once.
+
+Under **More** are the **paper and letters**, folders, copies and sharing. **Versions** keeps earlier texts: give one a name before you change
+a lot. If you change a document on two devices at once, Veil asks which text you want, and can keep both.
+
+With a gamepad, press A in the text to write with the on-screen keyboard, X to get to the buttons, and **Select** to mark a word, a paragraph or everything.
+
+## Docs: write on a PDF
+
+1. Choose **Edit a PDF** and one or more files. Several become one. **Edit in Docs** also appears for PDFs in other tools.
+2. **Text**, **Picture**, **Signature** and **Shape** put something on the page. Drag it to its place. The corners change its size, and the round handle turns it.
+   **Draw** and **Highlight** stay on until you press them again.
+3. If the PDF has a form, its fields are next to the page.
+4. **All pages** sorts, turns, copies and deletes pages, and adds empty ones or those of another PDF.
+5. **Save as PDF** makes a new file. The one that you opened stays as it is.
+
+Draw your signature once, and Veil keeps it for the next time. Only you can see it. This is a picture of your signature, not a digital
+signature that proves who signed.
+
+With keys or a gamepad, press what lies on the page once, and the arrows move it. The arrows also lead to its corners and the round handle, which
+work in the same way. Press again to let go.
+
+A filled box covers what is below, but does not remove it from the file. To remove something secret for good, save the finished PDF as pictures with the
+tool **PDF**.
+
 ## Folio: read comics and books
 
 Open **Folio** and choose the folders with your CBZ and PDF files or pictures, or add single files. Choose a work, then
@@ -347,6 +408,10 @@ form becomes a normal part of the page. Veil does not open PDFs with a password 
 
 It is off at first. Switch it on in the tool, paste the address of a page and choose video or sound. It never gets around copy
 protection. Only save what you are allowed to.
+
+- The address of a playlist or a channel shows its videos. Choose the ones that you want, and number them if their order matters.
+- **More choices** puts the cover and the names into the file, and also chapters and subtitles. **My choices** keeps what you use often under a name.
+- When it is done, one click opens the file in another tool, such as Tunes or the Editor.
 
 ## Make the homepage yours
 

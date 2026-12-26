@@ -29,6 +29,8 @@ ONLY_FILES = ("-protocol_whitelist", "file", "-format_whitelist",
 # Moving pictures that Veil's own helper wrote for FFmpeg, and the colours for a GIF. No file of a user is ever read this way.
 OWN_REEL = ("-protocol_whitelist", "file", "-format_whitelist", "apng,png_pipe")
 PROBE_TIMEOUT = 20.0
+# Files that Veil itself wrote, to put them into another one: names and chapters, subtitles, and a cover.
+OWN_KINDS = ("ffmetadata", "srt", "jpeg_pipe")
 MAX_REMEMBERED = 500
 MAX_SIDE = 16384
 NEAR = 0.002  # Seconds. Some containers round their times.
@@ -296,13 +298,28 @@ class FFmpeg:
         tell: Callable[[float], None],
         limit: int = 0,
         subtitles: bool = False,
+        own: Sequence[tuple[str, Path]] = (),
     ) -> None:
         """Make ``target`` from one or more files. Without a target, only the measurements of ``options`` are made.
 
         ``options`` come from Veil's own code. Subtitles are left out unless ``subtitles`` allows them. Raises TooLarge once the result has more than ``limit`` bytes.
+        ``own`` are files that Veil itself wrote, each with one of OWN_KINDS. They are the next inputs.
         """
         sources = [source] if isinstance(source, (Path, Cut)) else source
         inputs = [option for item in sources for option in _open(item)]
+        for kind, path in own:
+            if kind not in OWN_KINDS:
+                raise ValueError("Veil does not write files of this kind.")
+            inputs += [
+                "-protocol_whitelist",
+                "file",
+                "-format_whitelist",
+                kind,
+                "-f",
+                kind,
+                "-i",
+                _file(path),
+            ]
         self._write(
             job, inputs, target, options, duration=duration, tell=tell, limit=limit, subtitles=subtitles
         )

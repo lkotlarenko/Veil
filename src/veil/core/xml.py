@@ -20,23 +20,27 @@ class BadXml(ValueError):
     """This is no XML that Veil reads."""
 
 
-def read_xml(data: bytes, encoding: str | None = None) -> ElementTree.Element:
+def read_xml(
+    data: bytes, encoding: str | None = None, *, may_name_type: bool = False, parts: int = MAX_PARTS
+) -> ElementTree.Element:
     """Return the root. Names with a namespace look like ``{address}name``.
 
-    ``encoding`` counts more than what the file says about itself.
+    ``encoding`` counts more than what the file says about itself. With ``may_name_type``, a file may name a
+    document type, as old books do. It is never loaded, and a file that defines anything itself is still refused.
     """
+    most = parts
     builder = ElementTree.TreeBuilder()
     parser = expat.ParserCreate(encoding, "}")
     parser.buffer_text = True
-    depth = parts = 0
+    depth = count = 0
 
     def full(name: str) -> str:
         return f"{{{name}" if "}" in name else name
 
     def start(name: str, attributes: dict[str, str]) -> None:
-        nonlocal depth, parts
-        depth, parts = depth + 1, parts + 1
-        if depth > MAX_DEPTH or parts > MAX_PARTS:
+        nonlocal depth, count
+        depth, count = depth + 1, count + 1
+        if depth > MAX_DEPTH or count > most:
             raise BadXml("too large")
         builder.start(full(name), {full(key): value for key, value in attributes.items()})
 
@@ -48,10 +52,14 @@ def read_xml(data: bytes, encoding: str | None = None) -> ElementTree.Element:
     def refuse(*_details: Any) -> None:
         raise BadXml("document type")
 
+    def name_type(_name: str, _system: str | None, _public: str | None, defines: int) -> None:
+        if defines or not may_name_type:
+            raise BadXml("document type")
+
     parser.StartElementHandler = start
     parser.EndElementHandler = end
     parser.CharacterDataHandler = builder.data
-    parser.StartDoctypeDeclHandler = refuse
+    parser.StartDoctypeDeclHandler = name_type
     parser.EntityDeclHandler = refuse
     try:
         parser.Parse(data, True)

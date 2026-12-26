@@ -82,7 +82,9 @@ removed, and the rest still works.
 | `core/calendar_feeds.py` | Dates of addons that a calendar can show, without either knowing the other |
 | `core/services/` | Storage services: S3, WebDAV and the folder that a part of Veil has there |
 | `security/proxy.py` | The way to the internet for programs that Veil starts |
-| `core/media/` | FFmpeg, writing pictures, and jobs that make new files |
+| `core/media/` | FFmpeg, writing pictures, fonts, and jobs that make new files |
+| `core/pdf/` | Everything that has to do with the inside of a PDF |
+| `core/text/` | Formatted texts as plain data, and reading them from HTML and Markdown |
 | `security/paths.py`, `security/files.py` | The only way to the user's files; private files |
 | `security/secrets.py`, `security/tls.py` | Encrypted secrets, certificates |
 
@@ -778,8 +780,8 @@ written, and puts everything into a new folder that gets its name at the end.
 
 ## PDF
 
-PDFs come from strangers, so nothing of them is opened in Veil itself. `addon.py` checks requests, `paper.py` asks for work, and
-`pdf_worker.py` does it in a process with limited memory, time and size of files, with PDFium as in Folio.
+PDFs come from strangers, so nothing of them is opened in Veil itself. `addon.py` checks requests. The rest is in `core/pdf/`, because Docs uses
+it, too: `paper.py` asks for work, and `pdf_worker.py` does it in a process with limited memory, time and size of files, with PDFium as in Folio.
 
 A new PDF is made in two steps. PDFium copies the pages in the wanted order into a new file. It keeps more than people expect, such as the
 place where a photo inside was taken. So `objects.py` reads the simple file that PDFium wrote, and `cleaning.py` keeps only what a page needs to look
@@ -976,6 +978,84 @@ The page calculates, and the server only remembers. So no text is ever evaluated
 | `ui/forms.js` | A tool that is some fields and a result. `ui/tools.js` and `ui/everyday.js` only describe such tools |
 | `memory.py` | History, names, pinned and hidden tools |
 
+## Formatted texts
+
+Books and Docs show texts of strangers. Neither ever sends markup to a page. `core/text/` turns HTML and Markdown into **blocks**: small
+dictionaries that say "a heading with these words" or "a table with these cells". `blocks.py` lists all of them. A reader only takes over what
+it knows, so a script or a handler has no way into the result. `checked.py` does the same with what a browser sends. In the page, `kit/rich-text.js`
+builds elements out of the blocks, one by one, and never uses `innerHTML`. Colours are names, so every theme shows them in a way people can read.
+
+## Tunes
+
+| Module | Task |
+|---|---|
+| `library.py`, `playlists.py`, `listening.py` | Songs, lists, and what somebody heard |
+| `tags.py`, `tag_worker.py`, `lyrics.py` | Reads names, covers and lyrics in a process of its own, with mutagen |
+| `podcasts.py`, `rss.py` | Follows podcasts: reads their feeds, plays and downloads episodes |
+
+The browser plays the files, and Veil only sends the parts that it asks for. The music goes on while other tools are open, because the player belongs to the page
+of Tunes, which is not closed while something plays. The graph of the equalizer is only made when somebody uses it.
+
+Veil only asks the server of a podcast when somebody opens Tunes, hears or loads something, and at most once an hour by itself. There is no clock for it. A feed is
+XML of a stranger: declarations of document types are refused, and every text becomes plain and short.
+
+| Limit | Value |
+|---|---|
+| Songs | 200,000 |
+| Playlists, songs in one | 500, 5,000 |
+| Podcasts, episodes of one | 300, 3,000 |
+| A feed, an episode | 24 MB, 4 GB |
+| Covers | 512 MB, the oldest go first |
+
+## Books
+
+`book_worker.py` opens a book in a process with little memory and time. It makes one **prepared file** of it: all parts as blocks, all pictures, and a list
+where each of them is. A page only ever reads the part that it needs. Prepared files can be made again, so they may be deleted at any time.
+`formats/` has one reader for each kind. MOBI files are read by Veil's own code, which stops at a lock instead of opening it. PDFs are shown as pictures with
+their words on top, so that people can select them.
+
+Marks lie at the number of a letter in a part, not at an element of the page. So they stay right with every size of letters.
+
+| Limit | Value |
+|---|---|
+| Books, shelves | 50,000, 200 |
+| Marks in one book | 5,000 |
+| Prepared books, covers | 1 GB, 256 MB, the oldest go first |
+| The helper | 1 minute, or 15 for very large books, and 1.5 GB of memory |
+
+## Docs
+
+| Module | Task |
+|---|---|
+| `store.py`, `papers.py`, `pictures.py`, `schema.py` | Documents with versions, PDFs that somebody works on, pictures, tables |
+| `exchange.py`, `docs_worker.py`, `formats/` | Reads and writes Word, OpenDocument, web pages, Markdown and text, in a process of its own |
+| `typeset.py`, `letters.py` | Sets a document into the pages of a PDF, with the fonts of this computer |
+| `compose.py` | Puts things onto the pages of a PDF, and fills in its form |
+| `ui/model.js`, `ui/tables.js` | Every change of a text as a pure function: old blocks in, new blocks out |
+| `ui/surface.js`, `ui/reading.js` | The writing area: what the browser typed becomes blocks, and new blocks are drawn |
+| `ui/geometry.js`, `ui/stage.js`, `ui/paper.js` | The editor for PDFs |
+
+**Writing.** The browser only types letters into a paragraph. Everything else goes through `model.js`, so Undo is a list of older blocks, and a test can
+press buttons at random and see that no text gets lost. The on-screen keyboard cannot write into such an area by itself. It gets a hidden field with
+the paragraph, and `data-typing` tells it which one.
+
+**Saving.** Each change says on which version it is based. If another device was faster, the server answers 409, and a person decides. Nobody's
+text is replaced without a word.
+
+**Files of others.** `.docx` and `.odt` are ZIP files with XML. Names inside of them are only texts, document types are refused, and the sizes are checked before
+something is unpacked. Macros, fields, embedded programs and pictures at addresses are left out.
+
+**PDFs.** The PDF is copied once and never changed. Veil remembers a list of pages and what lies on them, in points and as somebody sees the page. A new file is made in the
+order fill in the form, join the pages, draw, turn, clean. The last step is the one of the addon PDF, so nothing hidden comes along. PDFium only sets one letter after
+the other, so scripts whose letters change with their neighbours, such as Arabic, are drawn as pictures.
+
+| Limit | Value |
+|---|---|
+| PDFs that somebody works on | 500, with 1,000 pages, 50 files and 5,000 things each |
+| One PDF, all of them | 512 MB, 20 GB |
+| Pages of a document as a PDF | 3,000 |
+| Signatures | 20 |
+
 ## Folio
 
 | Module | Task |
@@ -1024,6 +1104,9 @@ yt-dlp works with whatever a website sends, so Veil trusts neither of them.
    own files and start Deno without rights.
 4. yt-dlp only fetches the parts. `core/media/ffmpeg.py` joins them, with its own limits.
 5. `fetch.py` treats every answer as if the website had written it.
+
+6. `packing.py` puts names, chapters, subtitles and the cover into the file with FFmpeg, without encoding it again. `saved.py` offers the last files
+   to other addons.
 
 Formats with copy protection are never offered or loaded. Without the lock, yt-dlp would hand some
 streams to FFmpeg, past the proxy. `tests/test_downloader.py` attacks each of these steps.

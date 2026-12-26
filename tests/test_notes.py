@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import threading
 import time
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -15,6 +16,7 @@ from veil.addons.notes import clips, store
 from veil.addons.notes.addon import NotesAddon
 from veil.app import Application
 from veil.core.contract import Addon
+from veil.core.errors import Problem
 
 
 class Desk:
@@ -285,3 +287,13 @@ def test_what_somebody_deleted_is_not_left_in_the_database(desk: Desk) -> None:
     database.read("PRAGMA wal_checkpoint(TRUNCATE)")
     data = database.path.read_bytes()
     assert b"VERYSECRETNOTE" not in data and b"VERYSECRETCLIP" not in data
+
+
+def test_a_text_of_another_addon_becomes_a_note(desk: Desk, tmp_path: Path) -> None:
+    file = tmp_path / "made"
+    file.write_bytes("A café by the sea".encode())
+    assert desk.addon.keep_file("Marked passages.md", file) == "Marked passages"
+    assert desk.titles("search=caf%C3%A9") == ["Marked passages"]
+    file.write_bytes(b"x" * (4 * store.MAX_BODY + 1))
+    with pytest.raises(Problem, match="too large"):
+        desk.addon.keep_file("large.txt", file)

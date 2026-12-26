@@ -14,7 +14,7 @@ import { keepJob } from '../components/keep-job.js';
 import { manyField } from '../components/many-field.js';
 import { setupCard } from '../components/programs.js';
 import { resultCard } from '../components/result-card.js';
-import { chooseReceiver, placesFor, receivers } from '../components/send-to.js';
+import { actionFor, chooseReceiver, keepersFor, placesFor, receivers } from '../components/send-to.js';
 import { shareFile } from '../components/share-file.js';
 import { chooseSharedFolder } from '../components/shared-folder.js';
 import { askSpeech } from '../components/speech-dialog.js';
@@ -24,10 +24,11 @@ import { definePrompts } from '../input/prompts.js';
 import { api, apiBytes, apiPicture, upload } from '../kit/api.js';
 import * as days from '../kit/days.js';
 import { openDialog, toast } from '../kit/dialog.js';
-import { explain } from '../kit/dom.js';
+import { explain, loadStyle } from '../kit/dom.js';
 import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
 import { pickFolder } from '../kit/folders.js';
 import { settingsForm } from '../kit/form.js';
+import { growingList } from '../kit/growing.js';
 import { t } from '../kit/i18n.js';
 import { kindOf } from '../kit/kinds.js';
 import { createLive } from '../kit/live.js';
@@ -90,8 +91,10 @@ export function createHost(addon, root, shell) {
     bytes: (path, query) => apiBytes(host.url(path, query)),
     /** Choose one file: of this device, which is a ``File``, or of another addon. */
     pickOne,
-    /** The addons that take new files, see ``Addon.keeps_files``. @returns {Promise<{ id: string, name: string }[]>} */
-    keepers: async () => (await api('/api/files')).keepers,
+    /** The kind of a file, by its name. */
+    kindOf,
+    /** The addons that take new files of this kind, see ``Addon.keeps_files``. @param {string} kind */
+    keepers: kind => keepersFor([{ kind }], addon.id),
     /** Send a part of a file to an own route. @param {string} path @param {Record<string, string>} query @param {Blob} part @param {(done: number) => void} progress @param {AbortSignal} signal @returns {Promise<any>} */
     upload: (path, query, part, progress, signal) => upload(host.url(path, query), part, progress, signal),
     /** Learn that something changed on the server, perhaps because of another device. @param {() => void} handler */
@@ -153,6 +156,10 @@ export function createHost(addon, root, shell) {
       const chosen = await chooseReceiver(receivers(shell.addons(), files, addon.id), files, [...extras, ...(save ? await placesFor(files, { self: addon.id, inside: addon.name }) : [])]);
       if (chosen) shell.open(chosen.id, files);
     },
+    /** What other addons do with one kind of files, for buttons that open a file there at once. @param {string} kind */
+    openers: kind => receivers(shell.addons(), [{ kind }], addon.id).map(other => ({ id: other.id, icon: other.icon, action: actionFor(other, [{ kind }]), name: other.name })),
+    /** Open own files in one of these addons. @param {string} id @param {{ id: string | number, name: string, kind: string, size: number, thumb: string }[]} items */
+    openIn: (id, items) => { shell.open(id, items.map(item => ({ ...item, ref: `${addon.id}:${item.id}` }))); },
     /** Whether somebody else uses this Veil, with whom one could share something. */
     get canShare() { return shell.list().household; },
     /** Let others who use this Veil see something of one's own. The addon says what in ``shares``. @param {string} kind @param {string | number} item @param {string} title */
@@ -164,6 +171,12 @@ export function createHost(addon, root, shell) {
     },
     /** What the buttons of the gamepad do now. It follows every change until the page ends. */
     padSheet: () => { const sheet = padSheet(); stops.push(sheet.end); return sheet.element; },
+    /** Charts with a table of the same numbers, see kit/chart.js. They are only loaded when a page shows some. */
+    charts: async () => { const [charts] = await Promise.all([import('../kit/chart.js'), loadStyle(`kit/chart.css?v=${shell.list().version}`)]); return charts; },
+    /** What shows formatted texts, see kit/rich-text.js, and finds places in them. It is only loaded when a page needs it. */
+    richText: async () => { const [text, places] = await Promise.all([import('../kit/rich-text.js'), import('../kit/places.js'), loadStyle(`kit/rich-text.css?v=${shell.list().version}`)]); return { ...text, ...places }; },
+    /** A long list that loads more while somebody reads it. @template T @param {Omit<Parameters<typeof growingList<T>>[0], 'signal'>} options */
+    growingList: options => growingList({ ...options, signal: life.signal }),
     /** What the keys do on every page. */
     keySheets,
     /** The addons that can do something with the address of a web page now. */

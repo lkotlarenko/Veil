@@ -6,14 +6,15 @@ import { api, VeilError } from '../kit/api.js';
 import { choose } from '../kit/choose.js';
 import { toast } from '../kit/dialog.js';
 import { t } from '../kit/i18n.js';
+import { kindOf } from '../kit/kinds.js';
+import { keepersFor } from './send-to.js';
 
 /**
  * The addon needs the route ``keep``, which calls ``AddonContext.keep_result``.
- * @param {string} base the address of the addon @param {{ id: string }} job @returns {Promise<boolean>} whether it was done
+ * @param {string} base the address of the addon @param {{ id: string, file?: string }} job @returns {Promise<boolean>} whether it was done
  */
 export async function keepJob(base, job) {
-  /** @type {{ keepers: { id: string, name: string }[] }} */
-  const { keepers } = await api('/api/files');
+  const keepers = await keepersFor([{ kind: kindOf(job.file || '') }]);
   if (!keepers.length) throw new VeilError(t('There is no addon that takes files. Switch one on in the settings, such as the Gallery.'), '');
   const keeper = await choose(t('Where should the file go?'), keepers.map(item => ({ value: item.id, label: item.name })));
   if (!keeper) return false;

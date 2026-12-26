@@ -30,8 +30,8 @@ from tests.test_editor_engine import (  # noqa: F401 - a fixture
 )
 from veil.addons.editor import effects, hiding, hues
 from veil.addons.editor.engine import Engine
-from veil.addons.editor.fonts import font_for
 from veil.addons.editor.recipe import HIDES, HUES, MAX_HIDDEN, PLAIN, clean, look_of
+from veil.core.media.fonts import font_for
 
 # What Veil 1.3.0 made of ``scene((300, 200))``: the size, and the colours of 15 places. Without watermarks.
 BEFORE: dict[str, tuple[tuple[int, int], str]] = {

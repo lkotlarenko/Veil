@@ -128,7 +128,7 @@ class InputFiles:
         self._clock = clock
         self._lock = threading.Lock()
         self._sources: dict[str, tuple[str, FileSource, Sequence[str]]] = {}
-        self._keepers: dict[str, tuple[str, FileKeeper]] = {}
+        self._keepers: dict[str, tuple[str, FileKeeper, Sequence[str]]] = {}
         self.find_result: Callable[[str], OfferedFile | None] = lambda job_id: None
         self.find_shared: Callable[[str], OfferedFile | None] = lambda name: None
         self._arriving: dict[str, int] = {}
@@ -153,23 +153,28 @@ class InputFiles:
         offered = self._sources.get(ref.partition(":")[0])
         return offered[0] if offered else "Veil"
 
-    def take(self, keeper_id: str, name: str, keeper: FileKeeper) -> None:
-        self._keepers[keeper_id] = name, keeper
+    def take(self, keeper_id: str, name: str, keeper: FileKeeper, kinds: Sequence[str] = ()) -> None:
+        self._keepers[keeper_id] = name, keeper, kinds
 
     def arrange(self, addon_ids: Sequence[str]) -> None:
         """Keep only these addons, in this order."""
         self._sources = {name: self._sources[name] for name in addon_ids if name in self._sources}
         self._keepers = {name: self._keepers[name] for name in addon_ids if name in self._keepers}
 
-    def keepers(self) -> list[dict[str, str]]:
-        """The addons to which a new file can be given."""
-        return [{"id": keeper_id, "name": name} for keeper_id, (name, _keeper) in self._keepers.items()]
+    def keepers(self) -> list[dict[str, Any]]:
+        """The addons to which a new file can be given. Some only take certain ``kinds``."""
+        return [
+            {"id": keeper_id, "name": name, **({"kinds": list(kinds)} if kinds else {})}
+            for keeper_id, (name, _keeper, kinds) in self._keepers.items()
+        ]
 
     def keep(self, keeper_id: str, name: str, path: Path) -> str:
         """Give a copy of a finished file to another addon and return the name it got there."""
         keeper = self._keepers.get(keeper_id)
         if keeper is None:
             raise Problem("Choose where the file should go.")
+        if keeper[2] and kind_of(name) not in keeper[2]:
+            raise Problem(t("{name} does not take files of this kind.", name=keeper[0]))
         return keeper[1].keep_file(name, path)
 
     def find(

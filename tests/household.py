@@ -56,17 +56,17 @@ def invite(app: Application, owner: Browser, name: str, colour: str = "blue") ->
     return person
 
 
-def folder_id(owner: Browser, person: Person, path: Path) -> str:
-    """The id under which the page of the owner knows a folder of the Gallery."""
+def folder_id(owner: Browser, person: Person, path: Path, addon: str = "gallery") -> str:
+    """The id under which the page of the owner knows a folder of an addon."""
     profiles = owner.get("/api/users").json["profiles"]
     folders = next(item for item in profiles if item["id"] == person.id)["folders"]
-    return str(next(item["id"] for item in folders if item["name"] == path.name))
+    return str(next(item["id"] for item in folders if (item["name"], item["addon"]) == (path.name, addon)))
 
 
-def open_folders(owner: Browser, person: Person, folders: dict[Path, bool]) -> None:
+def open_folders(owner: Browser, person: Person, folders: dict[Path, bool], addon: str = "gallery") -> None:
     """Open these folders for a member. The value says whether they may also change something there."""
     given: list[dict[str, Any]] = [
-        {"addon": "gallery", "folder": folder_id(owner, person, path), "change": change}
+        {"addon": addon, "folder": folder_id(owner, person, path, addon), "change": change}
         for path, change in folders.items()
     ]
     reply = owner.post("/api/users/folders", {"id": person.id, "folders": given})

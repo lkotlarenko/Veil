@@ -16,7 +16,7 @@ import { sizeText } from './job-card.js';
 export const MAX_FILES = 100;
 const PAGE = 60;
 /** @type {Record<string, string>} */
-export const KIND_ICONS = { image: 'image', video: 'film', audio: 'file-music', text: 'file-text', deck: 'layers', book: 'book-open', backup: 'file-archive', extension: 'puzzle', subtitle: 'captions', addon: 'blocks', calendar: 'calendar-days' };
+export const KIND_ICONS = { image: 'image', video: 'film', audio: 'file-music', text: 'file-text', deck: 'layers', book: 'book-open', ebook: 'book-open-text', document: 'file-pen-line', backup: 'file-archive', extension: 'puzzle', subtitle: 'captions', addon: 'blocks', calendar: 'calendar-days' };
 
 /** @param {InputFile} file */
 export function thumbnail(file) {
@@ -121,7 +121,7 @@ export function plainList(row) {
 /**
  * The part of a page in which files are chosen.
  * With ``most: 1``, a new file replaces the old one. ``endings`` limits a kind to files with these endings, such as ``.pdf``.
- * With ``sorted``, people can put the files in order.
+ * With ``sorted``, people can put the files in order. While ``busy()`` is true, more of them are on their way.
  * @param {{ kinds: string[], endings?: string[], sorted?: boolean, changed: (files: InputFile[]) => void, most?: number }} options
  */
 export function fileField({ kinds, endings = [], sorted = false, changed, most = MAX_FILES }) {
@@ -135,6 +135,8 @@ export function fileField({ kinds, endings = [], sorted = false, changed, most =
       const left = list.element.querySelectorAll('li');
       /** @type {HTMLElement | null} */ (left[Math.min(index, left.length - 1)]?.querySelector('button') || sources.querySelector('button'))?.focus();
     } })];
+  /** How many files are still on their way. */
+  let waiting = 0;
   const list = sorted ? createOrder({ label: t('Files'), name: file => file.name, row, changed: next => { files = next; changed(files); } }) : plainList(row);
   const sending = h('div', { class: 'stack fill' });
   const status = h('p', { class: 'soft', role: 'status' });
@@ -164,13 +166,21 @@ export function fileField({ kinds, endings = [], sorted = false, changed, most =
   const room = () => (most === 1 ? 1 : most - files.length);
   /** Send files to Veil, one after another. @param {File[]} chosen */
   const send = async chosen => {
-    for (const file of chosen.slice(0, room())) {
+    const fitting = chosen.slice(0, room());
+    waiting += fitting.length;
+    for (const file of fitting) {
       const bar = h('progress', { class: 'progress', max: 1, value: 0, 'aria-label': t`Sending ${file.name}` });
       const abort = new AbortController();
       const row = h('div', { class: 'stack stack-tight fill' }, h('div', { class: 'row row-apart' }, h('p', { class: 'grow cut' }, t`Sending ${file.name}`), button({ label: t('Stop'), icon: 'x', onClick: () => abort.abort() })), bar);
       sending.append(row);
-      try { add([(await upload('/api/files/upload', file, part => { bar.value = part; }, abort.signal)).file]); } catch (error) {
+      try {
+        const { file: arrived } = await upload('/api/files/upload', file, part => { bar.value = part; }, abort.signal);
+        waiting -= 1;
+        add([arrived]);
+      } catch (error) {
+        waiting -= 1;
         if (!abort.signal.aborted) toast(explain(error), { problem: true });
+        changed(files);
       } finally { row.remove(); }
     }
   };
@@ -186,5 +196,5 @@ export function fileField({ kinds, endings = [], sorted = false, changed, most =
       button({ label: t('From this device'), icon: 'upload', onClick: () => input.click() }));
   };
   set([]);
-  return { element, load, set, files: () => files };
+  return { element, load, set, files: () => files, busy: () => waiting > 0 };
 }

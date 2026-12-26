@@ -14,11 +14,13 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from veil.addons.books.about import AboutBooks
 from veil.addons.booru.about import AboutBooru
 from veil.addons.calendar.about import AboutCalendar
 from veil.addons.cards.about import AboutCards
 from veil.addons.compressor.about import AboutCompressor
 from veil.addons.converter.about import AboutConverter
+from veil.addons.docs.about import AboutDocs
 from veil.addons.downloader.about import AboutDownloader
 from veil.addons.drop.about import AboutDrop
 from veil.addons.editor.about import AboutEditor
@@ -33,6 +35,7 @@ from veil.addons.notes.about import AboutNotes
 from veil.addons.pdf.about import AboutPdf
 from veil.addons.scan.about import AboutScan
 from veil.addons.text.about import AboutText
+from veil.addons.tunes.about import AboutTunes
 from veil.core.addresses import network_addresses
 from veil.core.backup.swap import TRYING, Swap
 from veil.core.binaries import Binaries
@@ -83,9 +86,12 @@ log = logging.getLogger("veil")
 ADDONS: tuple[type[Described], ...] = (
     AboutGallery,
     AboutBooru,
+    AboutTunes,
+    AboutBooks,
     AboutDrop,
     AboutFetch,
     AboutNotes,
+    AboutDocs,
     AboutScan,
     AboutMeds,
     AboutCalendar,

@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.9.0 — Listen, read and write
+
+### Added
+- **Tunes** plays the music in your folders: albums, artists, genres, favorites and playlists, also `.m3u` files of other players. Lyrics move along with the song, an equalizer and a sleep timer are there, and songs can blend into each other.
+  Mixes such as **On repeat** and **Forgotten gems** come from what you hear, and nothing of that leaves your computer. **Podcasts** have chapters, speeds and downloads. You add them by their address, Veil suggests none.
+- **Books** reads EPUB, FB2, MOBI, AZW3, PDF, CBZ, text and Markdown files. Mark passages in five colours, write notes, make learning cards of them, search, or let your device read aloud. Shelves, series, ratings, your place on every device, and a goal for the year.
+  Books that a shop has locked stay locked.
+- **Docs** writes documents: headings, colours, lists, tables, pictures, pages as on paper, and older versions that you can go back to. It opens and makes Word (`.docx`), OpenDocument (`.odt`), web page, Markdown and text files, and makes PDFs.
+- **Edit PDFs** in Docs: put texts, pictures, signatures, highlights and shapes on the pages, move, size and turn them, fill in forms, and sort, turn, add or delete pages. The PDF that you opened never changes.
+- **Media Downloader:** the cover, title, artist and album go into songs, and subtitles and chapters into videos. Choose videos of a playlist or channel and number them, keep your own choices, and send the result to Tunes, the Gallery, the Editor or Drop.
+- **Share** playlists, songs, books, shelves and documents with another person who uses your Veil.
+
+### Better
+- **Choosing several files:** a tool waits until all of them have arrived, and no longer begins without the last ones.
+
+### Fixed
+- Pictures that Veil makes anew no longer keep a hidden remark that some cameras and programs write into JPEG files.
+
+### Good to know
+- Letters on a page of a PDF can look a little different while you edit than in the finished file, because your browser and Veil use different fonts.
+- A filled box in a PDF covers what is below, but does not remove it from the file.
+- Joined cells, colours and alignment have no form in Markdown, so they are left out there.
+- For people who write tools: the SDK is 1.7. Files can have the kinds `ebook` and `document`.
+
 ## 1.8.0 — In your language
 
 ### Added

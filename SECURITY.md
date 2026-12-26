@@ -46,7 +46,7 @@ flowchart TB
     subgraph locked["Locked in, each in a process or frame of its own"]
       guests["Addons by other people<br>page in a frame, program in Deno"]
       ext["Extensions of Folio<br>WebAssembly in Deno"]
-      readers["Readers of pictures,<br>PDFs and archives"]
+      readers["Readers of pictures, PDFs,<br>books, documents and archives"]
       dl["Media Downloader"]
     end
     out["One way out<br>public addresses only"]
@@ -172,6 +172,12 @@ flowchart TB
 | Hostile packages of cards | The database of a package is opened by a separate process, read-only, without extensions, and only in real tables with real columns. Views, triggers, calculated columns and broken files end with a message. That process has limits for memory, time, entries and bytes after unpacking. Names in the archive never become paths. Everything is checked again before one single step writes it into Veil, so a stopped or failed import changes nothing |
 | Pictures and sounds of cards | Only known types, recognised by their first bytes and never SVG. They have random names on the disk, readable only by your user account, and leave Veil only after a login, with a policy that allows nothing. 2 GB together to begin with, and 1 GB of the disk stays free |
 | Broken or hostile comics and books | CBZ and PDF files are opened by a separate process with limits for time, memory, entries and size, which cannot write files on Linux and macOS. Names in an archive never become paths. Pages leave it only as pictures |
+| Broken or hostile e-books | A separate process with limits for time, memory and size opens them. Their pages are never sent to your browser as they are: Veil only takes over texts, a few looks, pictures and links, and builds the page anew. Scripts, forms, frames and addresses that load something have no way in. Books that a shop has locked are not opened |
+| Music files that attack the program for their names | A separate process reads names, covers and lyrics, with limits for time, memory, texts and pictures. It never writes, and pages show the texts only as text |
+| Podcasts that point Veil at your private network, or never end | Public addresses only, checked again after each redirect. The list of episodes may not define anything, so it cannot grow without end or read files. Lists, episodes and pictures have limits for size |
+| Word and OpenDocument files made to do harm | A separate process opens them. Names inside never become paths, sizes are checked before anything is unpacked, and document types are refused. Macros, fields, embedded programs and pictures at addresses are left out. What is left is checked again before it is saved |
+| Text that somebody pastes into a document | It is taken apart in the same way as a hostile e-book. Only known pieces arrive, never markup |
+| Things that a page puts on a PDF | Every number, colour and text is checked before the separate process gets it. Pictures are written anew without details. The PDF that you opened is never changed, and hidden details are taken out of the new one |
 | Catalogues that point Veil at your private network | Like every source: public addresses only, checked again after each redirect. A login is only sent to the site it was entered for |
 | Extensions of Folio that want your files, your network or your computer | They are off until you switch them on. Each one runs in a process without any permission, not even for a connection. It can only ask Veil to load an address, and Veil refuses everything that is not on the public internet. Its time, its memory, the number of its requests and their size have limits, and the process ends after each answer |
 | Scripts of web pages that an extension runs | They run in another process without permissions, which has no way to the extension or to Veil except to answer with a text |

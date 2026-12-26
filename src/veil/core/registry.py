@@ -174,7 +174,7 @@ class AddonRegistry:
         if addon.offers_files:
             self.inputs.offer(addon.id, addon.name, stand, addon.offered_kinds)
         if addon.keeps_files:
-            self.inputs.take(addon.id, addon.name, stand)
+            self.inputs.take(addon.id, addon.name, stand, addon.kept_kinds)
         if addon.keeps_cards:
             self.learning.take(addon.id, addon.name, stand)
         if addon.calendar_feeds:
@@ -196,6 +196,7 @@ class AddonRegistry:
                     partial(context.folders_to_fill, setting.name),
                     stand.files_added,
                     addon.shows_new_files,
+                    tuple(addon.offered_kinds) if addon.offers_files else (),
                 )
         self._arrange({**self.stands, addon.id: stand})
         return stand

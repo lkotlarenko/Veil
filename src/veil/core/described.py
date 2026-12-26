@@ -138,7 +138,7 @@ class Described:
     ``category`` is a key of ``CATEGORIES``. With ``accepts``, other addons offer to
     hand over files, which reach ``receive`` of the page. With ``offers_files``,
     the addon answers ``find_files`` and ``locate_file`` for its ``offered_kinds``. With
-    ``keeps_files``, it takes new files from other addons in ``keep_file``, and with ``keeps_cards``
+    ``keeps_files``, it takes new files of the ``kept_kinds`` from other addons in ``keep_file``, and with ``keeps_cards``
     cards for learning in ``keep_cards``. ``own_files`` may go into a backup. ``together`` is what all people of a household share in it. ``stays_here`` names tables that are never
     part of one, because they are about things that only this computer has, and which rows stay after a restore.
     ``notifies`` lists what the owner can hear about in notifications, see ``core/notifications/notes.py``.
@@ -161,6 +161,7 @@ class Described:
     offers_files: ClassVar[bool] = False
     offered_kinds: ClassVar[tuple[str, ...]] = KINDS
     keeps_files: ClassVar[bool] = False
+    kept_kinds: ClassVar[tuple[str, ...]] = ()  # Without any, all kinds are welcome.
     keeps_cards: ClassVar[bool] = False
     settings_schema: ClassVar[tuple[Setting, ...]] = ()
     widgets: ClassVar[tuple[Widget, ...]] = ()
@@ -217,7 +218,11 @@ class Described:
             manifest.settings,
         )
         cls.offers_files, cls.offered_kinds = bool(manifest.offered_kinds), manifest.offered_kinds or KINDS
-        cls.keeps_files, cls.keeps_cards = manifest.keeps_files, manifest.keeps_cards
+        cls.keeps_files, cls.kept_kinds, cls.keeps_cards = (
+            manifest.keeps_files,
+            manifest.kept_kinds,
+            manifest.keeps_cards,
+        )
         cls.widgets, cls.shortcuts, cls.tips = manifest.widgets, manifest.shortcuts, manifest.tips
         cls.words = manifest.words
 

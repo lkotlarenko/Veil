@@ -35,6 +35,7 @@ class _Offer:
     folders: Callable[[], list[Path]]
     added: Callable[[Path, Sequence[Path]], None]
     shows: bool = True  # Whether new files can be seen in the addon, as in the Gallery.
+    kinds: Sequence[str] = ()  # What the addon shows.
 
 
 class SharedFolders:
@@ -48,9 +49,10 @@ class SharedFolders:
         folders: Callable[[], list[Path]],
         added: Callable[[Path, Sequence[Path]], None],
         shows: bool = True,
+        kinds: Sequence[str] = (),
     ) -> None:
         """Share folders. ``added`` is told about every new file. ``shows`` says whether they can be seen there."""
-        self._offers.append(_Offer(owner, folders, added, shows))
+        self._offers.append(_Offer(owner, folders, added, shows, kinds))
 
     def arrange(self, addon_ids: Sequence[str]) -> None:
         """Keep only the folders of these addons, in this order."""
@@ -70,6 +72,13 @@ class SharedFolders:
         return next(
             (offer.owner for offer in self._offers if offer.shows and folder.path in offer.folders()), None
         )
+
+    def made_for(self, folder: SharedFolder) -> list[str]:
+        """The only kinds of files that the addon of this folder shows, such as songs. Empty if it shows many."""
+        kinds = next(
+            (offer.kinds for offer in self._offers if offer.shows and folder.path in offer.folders()), ()
+        )
+        return list(kinds) if len(kinds) == 1 else []
 
     def find(self, folder_id: str) -> SharedFolder:
         for folder in self.all():

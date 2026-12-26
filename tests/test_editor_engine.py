@@ -22,11 +22,11 @@ from PIL import ExifTags, Image, ImageChops, ImageDraw, ImageFilter, ImageStat
 
 from veil.addons.editor import draw, shape
 from veil.addons.editor.engine import EDGES, Engine
-from veil.addons.editor.fonts import MissingLetters, font_for
 from veil.addons.editor.recipe import HIDES, MAX_TEXT, PLAIN, SLIDERS, clean, look_of
 from veil.core.errors import Problem
 from veil.core.inputs import FilePage, InputFiles, OfferedFile
 from veil.core.jobs import Job, JobEngine, JobHandler, Stopped
+from veil.core.media.fonts import MissingLetters, font_for
 from veil.core.media.pictures import PICTURE_FORMATS
 
 TEXT = {

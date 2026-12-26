@@ -2,29 +2,25 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // Paste an address, see what the page offers, choose, save.
 
-import { t } from '../../kit/i18n.js';
+import { many, t } from '../../kit/i18n.js';
+import { createChoices } from './choices.js';
+import { createList, length } from './list.js';
 
-/** @typedef {import('../../../web/static/kit/events.js').Job} Job */
-/** @typedef {{ url: string, title: string, by: string, site: string, duration: number, several: boolean, sizes: { height: number, bytes: number }[], sound: { bytes: number } | null }} Found */
-
-/** @type {Record<number, string>} */
-const NAMES = { 4320: '8K', 2160: '4K', 1440: '1440p', 1080: t('Full HD (1080p)'), 720: 'HD (720p)', 480: '480p', 360: '360p', 240: '240p', 144: '144p' };
-/** @type {Record<number, string>} */
-const HELP = { 4320: t('For very large screens'), 2160: t('For large televisions'), 1440: t('Sharper than Full HD'), 1080: t('Sharp on every usual screen'), 720: t('Good on phones and tablets'), 480: t('Small file'), 360: t('Smaller file'), 240: t('Very small file'), 144: t('The smallest file') };
-
-/** @param {number} seconds */
-function length(seconds) {
-  const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, Math.floor(seconds) % 60];
-  return parts.slice(parts[0] ? 0 : 1).map((part, index) => (index ? String(part).padStart(2, '0') : String(part))).join(':');
-}
+/**
+ * @typedef {import('../../../web/static/kit/events.js').Job} Job
+ * @typedef {{ url: string, title: string, by: string, site: string, duration: number, items?: import('./list.js').Item[], more?: boolean } & import('./choices.js').Offer} Found
+ * @typedef {{ name: string, state: 'done' | 'failed', after: number, note: string, id: number | null }} File
+ */
 
 /** @type {import('../../../web/static/shell/host.js').StartPage} */
 export default function start(host) {
-  const { h, fill, button, icon, textField, toast, explain, sizeText, presetCards, jobCard, jobProblem, downloadJob } = host;
+  const { h, fill, button, icon, textField, toast, explain, sizeText, manyField, attempt, jobCard, jobProblem, downloadJob } = host;
   const area = h('div', { class: 'stack fill' });
   const folder = host.folderField({ inside: t('Downloads') });
   let following = '';
   let address = '';
+  /** What the page learned at last. @type {{ presets: import('./choices.js').Preset[], keepers: { id: string, name: string, kinds?: string[] }[] }} */
+  let state = { presets: [], keepers: [] };
 
   /** Before anything else, the owner has to want this. */
   function drawOff() {
@@ -51,55 +47,83 @@ export default function start(host) {
 
   function drawForm() {
     const field = textField({ label: t('Address of the page'), type: 'url', inputMode: 'url', value: address, placeholder: 'https://', autocomplete: 'off', maxLength: 2000 });
-    const go = button({ label: t('Look for the video'), icon: 'search', kind: 'primary', type: 'submit' });
+    const go = button({ label: t('Look for videos'), icon: 'search', kind: 'primary', type: 'submit' });
     const form = h('form', { class: 'card stack fill', on: { submit: async (/** @type {Event} */ event) => {
       event.preventDefault();
       address = field.input.value.trim();
       go.disabled = true;
       try { follow((await host.api('look', { url: address })).job, drawFound); } catch (error) { toast(explain(error), { problem: true }); } finally { go.disabled = false; }
-    } } }, field.element, h('p', { class: 'soft small' }, t('Open the video in your browser, copy its address and paste it here.')), h('div', {}, go));
+    } } }, field.element, h('p', { class: 'soft small' }, t('Open the video in your browser, copy its address and paste it here. A playlist or a channel works, too.')), h('div', {}, go));
     fill(area, form);
     host.focusElement(field.input);
   }
 
-  /** The choices for one video. @param {Job} job */
+  /** The addons that take such a file. @param {string} kind */
+  const keepersOf = kind => state.keepers.filter(({ kinds }) => !kinds || kinds.includes(kind));
+
+  /** The choices for one video or a whole list. @param {Job} job */
   function drawFound(job) {
     const found = /** @type {Found} */ (job.result);
-    const size = (/** @type {number} */ bytes) => (bytes ? t`, about ${sizeText(Number(bytes.toPrecision(2)))}` : '');
-    const presets = [
-      ...found.sizes.map(({ height, bytes }) => ({ id: `v${height}`, icon: 'film', name: height ? NAMES[height] || `${height}p` : t('Video'), help: `${height ? HELP[height] || t('Video') : t('As the website offers it')}${size(bytes)}` })),
-      ...(found.sound ? [{ id: 'm4a', icon: 'file-music', name: t('Only sound (M4A)'), help: t`Good quality${size(found.sound.bytes)}` }, { id: 'mp3', icon: 'file-music', name: t('Only sound (MP3)'), help: t('For older players') }] : []),
-    ];
-    let choice = (presets.find(preset => preset.id === 'v1080') || presets[0]).id;
+    let keeper = '';
+    let sound = false;
+    const place = h('div', { class: 'stack fill' });
+    const drawPlace = () => {
+      const keepers = keepersOf(sound ? 'audio' : 'video');
+      if (!keepers.some(({ id }) => id === keeper)) keeper = '';
+      folder.element.hidden = !!keeper;
+      fill(place, keepers.length > 0 && manyField({ label: t('Where it goes'), one: true, options: [{ value: '', label: t('A folder or this device') }, ...keepers.map(({ id, name }) => ({ value: id, label: name }))], chosen: [keeper], onChange: ([next]) => { keeper = next || ''; folder.element.hidden = !!keeper; } }), folder.element);
+    };
     const save = button({ label: t('Save'), icon: 'download', kind: 'primary', onClick: async () => {
       save.disabled = true;
-      const video = choice.startsWith('v');
       try {
-        follow((await host.api('start', { url: found.url, title: found.title, height: video ? Number(choice.slice(1)) : 0, sound: video ? '' : choice, folder: folder.value()?.id || '' })).job, drawSaved);
+        const { job: next } = await host.api('start', { url: found.url, title: found.title, ...choices.value(), ...list?.value(), folder: keeper ? '' : folder.value()?.id || '', keeper });
+        state = await host.api('state').catch(() => state);
+        follow(next, drawSaved);
       } catch (error) { toast(explain(error), { problem: true }); } finally { save.disabled = false; }
     } });
+    const choices = createChoices(host, { offer: found.items ? null : found, presets: state.presets, changed: only => { sound = only; folder.prefer(only ? 'audio' : 'video'); drawPlace(); } });
+    const list = found.items ? createList(host, { items: found.items, more: !!found.more, changed: count => { save.disabled = !count; } }) : null;
     const facts = [found.by, found.duration ? length(found.duration) : '', new URL(found.url).hostname].filter(Boolean).join(' · ');
-    return [h('h2', {}, found.title), h('p', { class: 'soft small' }, facts),
-      found.several && h('p', { class: 'row' }, icon('info'), h('span', { class: 'grow' }, t('This page has several videos. Veil takes the first one. For another one, open its own page.'))),
-      presetCards({ label: t('What to save'), presets, value: choice, onChange: id => { choice = id; } }),
-      h('h3', {}, t('Where it goes')), folder.element,
+    return [h('h2', { class: 'any-name' }, found.title), h('p', { class: 'soft small' }, facts), list?.element, choices.element, place,
       h('div', { class: 'row' }, save, button({ label: t('Another address'), kind: 'quiet', onClick: () => { address = ''; drawForm(); } }))];
+  }
+
+  /** Buttons that put a saved file into other addons. @param {Job} job @param {File} file @param {string} [shown] the addon that shows it already */
+  function further(job, file, shown = '') {
+    const item = { id: file.id ?? '', name: file.name, kind: host.kindOf(file.name), size: file.after, thumb: '' };
+    if (!file.id && !job.file) return [];
+    const keepers = keepersOf(item.kind).filter(({ id }) => id !== shown);
+    return [...keepers.map(({ id, name }) => button({ label: t`Put into ${name}`, icon: 'inbox', onClick: event => attempt(async () => {
+      const pressed = /** @type {HTMLButtonElement} */ (event.currentTarget);
+      const reply = await (file.id ? host.api('give', { id: file.id, keeper: id }) : host.api('keep', { job: job.id, keeper: id }));
+      pressed.replaceWith(h('p', { class: 'row', role: 'status', tabIndex: -1 }, icon('check'), t`“${reply.name}” is in ${name}.`));
+    }) })), ...(file.id ? host.openers(item.kind).map(({ id, icon: sign, action }) => button({ label: action, icon: sign, onClick: () => { host.openIn(id, [item]); } })) : [host.canSend([item]) && button({ label: t('Use in another tool'), icon: 'wrench', onClick: () => { void host.sendJob(job); } })])];
   }
 
   /** @param {Job} job */
   function drawSaved(job) {
-    const { files: [file], folder: name, inside } = job.result;
+    /** @type {{ files: File[], folder: string, inside: string, keeper: string }} */
+    const { files, folder: name, inside, keeper } = job.result;
     const place = folder.owner();
-    return [h('h2', { class: 'row' }, icon('circle-check'), t('Saved')), h('p', {}, h('strong', {}, file.name), `, ${sizeText(file.after)}`), name && h('p', { class: 'soft' }, t`In “${name} / ${inside}”.`),
+    const done = files.filter(file => file.state === 'done');
+    const single = files.length === 1;
+    const again = button({ label: t('Another video'), onClick: () => { address = ''; drawForm(); } });
+    return [h('h2', { class: 'row' }, icon('circle-check'), single ? t('Saved') : many(files.length, '{0} of {n} video saved', '{0} of {n} videos saved', String(done.length))),
+      single && h('p', { class: 'any-name' }, h('strong', {}, files[0].name), `, ${sizeText(files[0].after)}`),
+      (keeper || name) && h('p', { class: 'soft' }, keeper ? t`In ${keeper}.` : t`In “${name} / ${inside}”.`),
       h('div', { class: 'row' }, job.file && button({ label: t('Download'), icon: 'download', kind: 'primary', onClick: () => downloadJob(job) }),
-        name && place && button({ label: t`Open the ${place.name}`, icon: 'images', onClick: () => { location.hash = `#/${place.id}`; } }),
-        button({ label: t('Another video'), onClick: () => { address = ''; drawForm(); } }))];
+        name && place && button({ label: t`Open ${place.name}`, icon: 'folder', onClick: () => { location.hash = `#/${place.id}`; } }),
+        single && further(job, files[0], place && name ? place.id : ''), again),
+      !single && h('ul', { class: 'list' }, files.map(file => h('li', { class: 'dl-saved' }, icon(file.state === 'done' ? 'circle-check' : 'triangle-exclamation-point'),
+        h('div', { class: 'grow' }, h('p', { class: 'any-name' }, file.name), h('p', { class: `small ${file.state === 'done' ? 'soft' : 'problem'}` }, file.state === 'done' ? sizeText(file.after) : file.note)),
+        file.id && host.canSend([{ kind: host.kindOf(file.name), name: file.name }]) && button({ label: t('Use in another tool'), about: file.name, icon: 'wrench', iconOnly: true, kind: 'quiet', onClick: () => { void host.sendTo([{ id: /** @type {number} */ (file.id), name: file.name, kind: host.kindOf(file.name), size: file.after, thumb: '' }], [], { save: true }); } }))))];
   }
 
   async function draw() {
     if (!host.addon.values.enabled) { drawOff(); return; }
     const setup = await host.setupCard(t('Veil needs a few free programs to find videos and save them.'), () => { void draw(); });
     if (setup) { fill(area, setup); return; }
+    state = await host.api('state');
     const running = host.runningJob();
     if (running) follow(running, running.kind === 'look' ? drawFound : drawSaved);
     else drawForm();

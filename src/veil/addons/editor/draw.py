@@ -16,11 +16,11 @@ from typing import Any
 from PIL import Image, ImageDraw, ImageFilter
 
 from veil.addons.editor.effects import add_grain, add_light
-from veil.addons.editor.fonts import font_for
 from veil.addons.editor.hiding import hide
 from veil.addons.editor.hues import Hues, change_hues
 from veil.addons.editor.recipe import COLOURS
 from veil.addons.editor.shape import frame, result_size, upright_size
+from veil.core.media.fonts import font_for
 
 STEPS = 33  # Points of the colour table in each direction.
 SHARP_RADIUS = 0.0006  # Of the longer side.

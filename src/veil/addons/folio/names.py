@@ -7,7 +7,6 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from pathlib import PurePosixPath
 
 from veil.core.naming import natural
 
@@ -19,7 +18,6 @@ _CHAPTER = re.compile(
     re.IGNORECASE,
 )
 _PLAIN = re.compile(r"(?<![\w.])(\d{1,5}(?:\.\d{1,3})?)(?![\w])")
-PICTURES = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".bmp", ".heic", ".heif"}
 _EDGES = " \t-–—_.,:;~#+"
 
 
@@ -31,14 +29,6 @@ class Name:
     volume: float | None
     number: float | None
     title: str
-
-
-def is_picture(name: str) -> bool:
-    """Tell whether a file can be a page. Hidden files and leftovers of macOS are none."""
-    path = PurePosixPath(name)
-    return path.suffix.lower() in PICTURES and not any(
-        part.startswith((".", "__MACOSX")) for part in path.parts
-    )
 
 
 def _tidy(text: str) -> str:

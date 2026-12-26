@@ -64,6 +64,18 @@ export const FLOWS = [
     { tool: 'gallery', text: t('Open the picture and hand it to the Editor.') },
     { tool: 'editor', text: t('Hide names and numbers. Under “Export”, all details such as the place are removed.') },
     { tool: 'drop', text: t('Save the result in Drop, and take it from there on your phone.') }] },
+  { id: 'form', icon: 'signature', title: t('Fill in and sign a form'), text: t('For a contract, a school or the authorities.'), parts: [
+    { tool: 'scan', text: t('Photograph the form with your phone. If you have it as a PDF already, begin with the next step.') },
+    { tool: 'docs', text: t('Choose “Edit a PDF”. Write into the fields or anywhere on the page, and draw your signature.') },
+    { tool: 'drop', text: t('Save the finished PDF in Drop, and take it from there on any device.') }] },
+  { id: 'reading', icon: 'book-open-text', title: t('Remember what you read'), text: t('For a textbook, or a book in another language.'), parts: [
+    { tool: 'books', text: t('Select a passage to mark it. Choose “Make a card” for what you want to remember.') },
+    { tool: 'cards', text: t('The card comes back right before you would forget it.') },
+    { tool: 'notes', text: t('In Books, choose “Save as a note or a file” to get all marked passages in one place.') }] },
+  { id: 'song', icon: 'music', title: t('From a recording to your music'), text: t('For a concert of your own, or a talk that you may keep.'), parts: [
+    { tool: 'downloader', text: t('Choose sound instead of video. The cover and the names are put into the file.') },
+    { tool: 'editor', text: t('Cut away the beginning and the end, and make it evenly loud.') },
+    { tool: 'tunes', text: t('Listen to it, and put it into a playlist.') }] },
   { id: 'files', icon: 'folder-down', title: t('From a list of links to every device'), text: t('For large files that take a while.'), parts: [
     { tool: 'fetch', text: t('Paste the links and choose Drop as the place. You can close the page meanwhile.') },
     { tool: 'drop', text: t('Open Drop on the other device, and the files are there.') }] },

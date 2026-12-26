@@ -20,8 +20,8 @@ sys.path.append(str(Path(__file__).resolve().parents[3]))
 from PIL import Image
 
 from veil.addons.editor.draw import render
-from veil.addons.editor.fonts import MissingLetters
 from veil.addons.editor.recipe import PLAIN
+from veil.core.media.fonts import MissingLetters
 from veil.core.media.picture_details import inspect, notes_for, opened, relabel, save_options
 from veil.core.media.picture_worker import WRITERS, Refused, encode, on_paper, open_upright, serve
 

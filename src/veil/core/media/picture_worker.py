@@ -108,6 +108,7 @@ def encode(picture: Image.Image, form: str, quality: int, extra: dict[str, Any])
         "WEBP": {"quality": quality, "method": 4},
         "AVIF": {"quality": quality, "speed": 7, "max_threads": 2},
     }[form]
+    picture.info.pop("comment", None)  # Pillow would write it again, and nobody sees that it is there.
     result = io.BytesIO()
     try:
         picture.save(result, form, **options, **extra)
@@ -176,10 +177,16 @@ def open_upright(path: str, edge: int = 0, *, details: bool = False
     return fit(picture, edge), full, extra
 
 
-def write(path: str, name: str, quality: int, edge: int, limit: int, details: bool) -> bytes:
+def write(
+    path: str, name: str, quality: int, edge: int, limit: int, details: bool, square: bool = False
+) -> bytes:
     """Return the picture in another format or size, turned the right way up."""
     form, may_see_through, longest = WRITERS[name]
     picture, _full, extra = open_upright(path, details=details)
+    if square:  # The middle, as for the cover of a song.
+        side = min(picture.size)
+        left, top = (picture.width - side) // 2, (picture.height - side) // 2
+        picture = picture.crop((left, top, left + side, top + side))
     picture = fit(picture if may_see_through else on_paper(picture), edge)
     if max(picture.size) > longest:
         raise Refused("large")
@@ -246,7 +253,7 @@ def do(task: dict[str, Any]) -> bytes:
         return grey(task["path"], int(task["edge"]))
     if task.get("do") == "write":
         return write(task["path"], task["format"], int(task["quality"]), int(task["edge"]),
-                     int(task["limit"]), bool(task["details"]))  # fmt: skip
+                     int(task["limit"]), bool(task["details"]), bool(task.get("square")))  # fmt: skip
     with open_plain(task["path"]) as file:
         return shrink(file, int(task["edge"]), bool(task["square"]))
 

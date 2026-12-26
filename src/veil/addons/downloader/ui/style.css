@@ -1,0 +1,11 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+@layer addon {
+  .dl-list { max-height: 60vh; overflow: auto; overscroll-behavior: contain; }
+  .dl-choice { min-height: var(--tap); cursor: pointer; flex-wrap: nowrap; }
+  .dl-choice > input, .dl-number { flex: none; }
+  .dl-number { min-width: var(--space-5); font-variant-numeric: tabular-nums; text-align: end; }
+  .dl-more { width: 100%; }
+  .dl-more > .stack { padding-block: var(--space-3); }
+  .dl-saved { flex-wrap: nowrap; }
+}

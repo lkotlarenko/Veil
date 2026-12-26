@@ -44,7 +44,7 @@ export function resultCard(job, { owner, back, keep, use, more }) {
       h('div', { class: 'row' }, now.file && button({ label: t('Download'), icon: 'download', kind: 'primary', onClick: () => downloadJob(now) }),
         now.file && keep && button({ label: t('Save in Veil'), icon: 'inbox', onClick: () => { void keep(); } }),
         next && button({ label: t('Use in another tool'), icon: 'wrench', onClick: () => { void next(); } }),
-        now.result.folder && place && button({ label: t`Open the ${place.name}`, icon: 'images', onClick: () => { location.hash = `#/${place.id}`; } }),
+        now.result.folder && place && button({ label: t`Open ${place.name}`, icon: 'folder', onClick: () => { location.hash = `#/${place.id}`; } }),
         more.map(({ label, run }) => button({ label, onClick: run }))),
       h('ul', { class: 'list' }, now.result.files.map(resultRow))];
   });

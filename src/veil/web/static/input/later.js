@@ -4,7 +4,7 @@
 
 import { attempt } from '../kit/attempt.js';
 import { prefs } from '../kit/prefs.js';
-import { isTextField, setKeyboard } from './actions.js';
+import { fieldOf, setKeyboard } from './actions.js';
 import { learn } from '../kit/i18n.js';
 
 const keyboard = () => learn('shell').then(() => import('./keyboard.js'));
@@ -21,14 +21,16 @@ export function keyboardLater() {
       startScreenKeyboard();
       // Somebody may have gone on in the meantime.
       const now = document.activeElement;
-      if (isTextField(now)) openKeyboard(now); else if (field.isConnected && now === document.body) openKeyboard(field);
+      const wanted = fieldOf(now);
+      if (wanted) openKeyboard(wanted); else if (field.isConnected && now === document.body) openKeyboard(field);
     } finally { loading = false; }
   });
   /** @param {FocusEvent} event */
   const watch = ({ target }) => {
-    if (prefs.keyboard !== 'always' || !isTextField(target)) return;
-    target.inputMode = 'none'; // Keep the keyboard of the device away.
-    if (!loading) void open(target);
+    const field = prefs.keyboard === 'always' ? fieldOf(target) : null;
+    if (!field) return;
+    /** @type {HTMLElement} */ (target).inputMode = 'none'; // Keep the keyboard of the device away.
+    if (!loading) void open(field);
   };
   setKeyboard(field => { if (!loading) void open(field); });
   document.addEventListener('focusin', watch);

@@ -13,7 +13,7 @@ import zlib
 from collections import Counter
 from collections.abc import Iterator
 
-from veil.addons.pdf.objects import Name, Objects, Ref, Value
+from veil.core.pdf.objects import Name, Objects, Ref, Value
 
 MAX_UNPACKED = 256 * 1024**2
 _NEXT_MARK = re.compile(rb"\xff[^\x00\xd0-\xd7\xff]")

@@ -17,9 +17,11 @@ from typing import Any
 
 import pytest
 
+from tests.books import epub
 from tests.files import picture
 from tests.helpers import Browser, FakeWeb, definition, finish
 from tests.household import Person, invite, open_folders
+from tests.pdfs import pages as empty_pages
 from veil.addons.booru.addon import BooruAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
@@ -109,6 +111,17 @@ def use(person: Person, tmp_path: Path) -> None:
     (space.folders.files / "cards" / ("a" * 32)).write_bytes(SECRET.encode())
     post("addons/meds/save", {"name": f"{SECRET} pill", "strength": 5, "unit": "mg", "form": "tablet", "colour": "blue", "note": "", "stock": None, "low": 0, "remind": True, "plan": PLAN})  # fmt: skip
     post("addons/calendar/save", {"calendar": 1, "title": f"{SECRET} event", "start": "2026-12-24T09:00", "finish": "2026-12-24T10:00"})  # fmt: skip
+    shown = post("addons/docs/pictures", {"files": [upload(picture(2), "letterhead.png")]})["pictures"][0]
+    letter = post("addons/docs/save", {"title": f"{SECRET} letter", "blocks": [{"t": "p", "r": [f"{SECRET} words"]}, {"t": "img", "src": shown["id"]}]})["document"]  # fmt: skip
+    post("addons/docs/versions/keep", {"id": letter["id"], "name": f"{SECRET} version"})
+    post("addons/docs/open", {"files": [upload(empty_pages((100, 100)), f"{SECRET}.pdf")]})
+    post(
+        "addons/docs/signatures/keep",
+        {"lines": [[[0, 0], [1, 1]]], "w": 90, "h": 30, "c": "000000", "width": 2},
+    )
+    post("addons/tunes/playlist/save", {"name": f"{SECRET} songs", "songs": []})
+    post("addons/books/take", {"files": [upload(epub(title=f"{SECRET} book"), "book.epub")]})
+    post("addons/books/shelf/save", {"name": f"{SECRET} shelf"})
     post("themes", {"theme": {"name": f"{SECRET} sea", "accent": "#0088aa", "surface": "#ffffff", "raised": "#eeeeee", "text": "#111111",
                     "roundness": 100, "density": "comfortable", "contrast": "normal"}})  # fmt: skip
     post("home", {"greeting": "own", "title": f"{SECRET} home"})

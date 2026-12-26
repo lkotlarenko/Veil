@@ -50,6 +50,10 @@ VERSIONS: dict[str, dict[str, int]] = {
               "settings": 1, "stands": 1, "statistics": 1, "themes": 1, "tool/booru": 2, "tool/calendar": 1, "tool/cards": 2, "tool/drop": 3,
               "tool/editor": 1, "tool/fetch": 1, "tool/folio": 1, "tool/gallery": 5, "tool/kana": 1, "tool/math": 1, "tool/meds": 1, "tool/notes": 4,
               "tool/scan": 2, "tool/text": 1},
+    "1.8.0": {"activity": 1, "backup": 1, "community": 2, "home": 1, "household": 3, "jobs": 3, "navigation": 1, "notifications": 3, "secrets": 1,
+              "services": 1, "settings": 1, "sharing": 1, "stands": 1, "statistics": 1, "themes": 1, "tool/booru": 2, "tool/calendar": 1,
+              "tool/cards": 2, "tool/drop": 3, "tool/editor": 1, "tool/fetch": 1, "tool/folio": 1, "tool/gallery": 5, "tool/kana": 2,
+              "tool/math": 1, "tool/meds": 1, "tool/notes": 4, "tool/scan": 2, "tool/text": 1},
 }  # fmt: skip
 # A step that was published once is never edited. A new step gets a new line here.
 PUBLISHED: dict[str, tuple[str, ...]] = {
@@ -67,8 +71,10 @@ PUBLISHED: dict[str, tuple[str, ...]] = {
     "notifications": ("1f2966b0cd6f0c5c", "41fd13ece24d761d", "ba2bd89cfb645d11"),
     "tool/calendar": ("d498ea77b11cc6b0",), "tool/meds": ("9a6a5172553264ae",),
     "stands": ("f8d1a876dec2b535",), "statistics": ("4c36032ee105fdb2",),
-    # New in 1.8.0, with the third steps of household and notifications and the second of Kana. These may change until it is published.
     "activity": ("f2eb48447c9a4bd3",), "sharing": ("78e00103685f3513",),
+    # New in 1.9.0. This may change until it is published.
+    "tool/tunes": ("69af24c45fa6c45f",), "tool/books": ("9c1af151b139982e",),
+    "tool/downloader": ("0f4d7503229777b7",), "tool/docs": ("b3a10a24aeec3294",),
 }  # fmt: skip
 
 Steps = dict[str, Sequence[Migration]]

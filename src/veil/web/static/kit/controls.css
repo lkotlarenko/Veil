@@ -82,6 +82,8 @@
 }
 
 @layer components {
+  .grow-more { justify-content: center; }
+  .grow-more[hidden] { display: none; }
   .switch { display: flex; align-items: center; gap: var(--space-4); width: 100%; min-height: var(--tap); cursor: pointer; }
   .switch > .text { display: grid; flex: 1 1 0; min-width: 0; }
   .switch > .text > :first-child { font-weight: var(--weight-medium); }

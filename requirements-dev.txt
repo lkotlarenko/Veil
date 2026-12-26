@@ -378,6 +378,12 @@ librt==0.17.0 ; platform_python_implementation != 'PyPy' \
     --hash=sha256:fc93f5a5ce10be674b0707dec0e33fc5f0beb14a5077d103179f3518fcb48a9a \
     --hash=sha256:fd18d1f708f78577556a7d76505048b9e3ad6ff61b8d9c91616a5a3f1e6c770b
     # via mypy
+mutagen==1.48.1 \
+    --hash=sha256:4f077fe87d3fc7fba259aa63d8c026b18382ca6a42ef37c61e16f1b1b5b82fe7 \
+    --hash=sha256:8f95637ab9f6f305cec6bd1294e197debe207998e3e068596563c74f86b0a173
+    # via
+    #   -c requirements-dev.txt
+    #   veil-media (pyproject.toml)
 mypy==2.5.0 \
     --hash=sha256:066e84a9c585c585a0dae979d77b1312d0deac510bf10356ee6aed7581a60253 \
     --hash=sha256:0a851fbdf56e4cb1e059e3615a84f7617660c21dc325b0a3d7b2688432e3199d \

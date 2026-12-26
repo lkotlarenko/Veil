@@ -1,0 +1,60 @@
+{
+  "sdk_version": 1,
+  "id": "docs",
+  "name": "Docs",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Write documents, and add texts, pictures and signatures to PDFs.",
+  "category": "devices",
+  "icon": "file-pen-line",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "input_files": true,
+    "storage": true
+  },
+  "accepts": {
+    "action": "Open in Docs",
+    "actions": {
+      "book": "Edit in Docs"
+    },
+    "kinds": [
+      "document",
+      "text",
+      "book"
+    ],
+    "endings": [
+      ".txt",
+      ".md",
+      ".pdf"
+    ]
+  },
+  "widgets": [
+    {
+      "id": "last",
+      "name": "Last document"
+    }
+  ],
+  "shortcuts": [
+    {
+      "title": "New document",
+      "path": "document/new",
+      "text": "Write with headings, lists, tables and pictures.",
+      "words": "write text letter word processor",
+      "icon": "plus"
+    },
+    {
+      "title": "Edit a PDF",
+      "path": "paper/open",
+      "text": "Add texts, pictures and signatures, and fill in forms.",
+      "words": "sign signature fill form annotate stamp highlight",
+      "icon": "signature"
+    }
+  ],
+  "tips": [
+    "Paste a text from a web page or another program. Veil keeps its form and leaves out everything else.",
+    "Give a version a name before you change a lot. You can always go back to it.",
+    "Draw your signature once, and use it in every PDF."
+  ],
+  "words": "docx odt word document writer text editor pdf sign"
+}

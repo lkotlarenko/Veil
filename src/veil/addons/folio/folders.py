@@ -16,11 +16,12 @@ from pathlib import Path
 from typing import Any
 
 from veil.addons.folio.library import Library
-from veil.addons.folio.names import Name, is_picture, parse
+from veil.addons.folio.names import Name, parse
 from veil.addons.folio.schema import MAX_CHAPTERS
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.i18n import number_text, t
+from veil.core.media_types import is_page
 from veil.security.paths import resolve_inside
 
 KINDS = {".cbz": "zip", ".zip": "zip", ".pdf": "pdf"}
@@ -77,7 +78,7 @@ def walk(root: Path) -> Iterator[Directory]:
                             if os.path.splitext(entry.name)[1].lower() in KINDS:  # noqa: PTH122 - much faster
                                 info = entry.stat(follow_symlinks=False)
                                 found.books.append((entry.name, info.st_size, info.st_mtime))
-                            elif is_picture(entry.name):
+                            elif is_page(entry.name):
                                 found.pictures += 1
                     except (OSError, UnicodeError):
                         continue

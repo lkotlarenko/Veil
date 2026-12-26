@@ -579,7 +579,7 @@ def test_a_post_is_saved_into_a_gallery_folder(
     page.goto(page.url.split("#")[0] + OPEN_API)
     page.locator(".tile").first.tap()
     page.get_by_role("button", name="Save to a Gallery folder").tap()
-    page.get_by_role("button", name="Open the Gallery").tap()
+    page.get_by_role("button", name="Open Gallery").tap()
     expect(page.get_by_role("button", name="Choose folder")).to_be_visible()
 
 

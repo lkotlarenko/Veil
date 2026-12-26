@@ -4,9 +4,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from veil.core.described import Described
+from veil.core.database import Migration
+from veil.core.described import Described, Later
 from veil.core.i18n import N
 from veil.core.notifications.notes import Topic
 
@@ -17,7 +19,14 @@ if TYPE_CHECKING:
 TOPIC = Topic("saved", N("Finished downloads"), N("When a video or a song is saved, or could not be."))
 
 
+def _tables() -> Sequence[Migration]:
+    from veil.addons.downloader.choice import MIGRATIONS
+
+    return MIGRATIONS
+
+
 class AboutDownloader(Described):
+    migrations = Later(1, _tables)
     notifies = (TOPIC,)
 
     @classmethod

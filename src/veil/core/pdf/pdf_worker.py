@@ -26,8 +26,6 @@ import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 from PIL import Image
 
-from veil.addons.pdf.cleaning import clean, clean_jpeg, filters, unpack
-from veil.addons.pdf.objects import Name, Objects, Value
 from veil.core.media.picture_worker import (
     FORMATS,
     MAX_PIXELS,
@@ -39,6 +37,8 @@ from veil.core.media.picture_worker import (
     serve,
     shrink,
 )
+from veil.core.pdf.cleaning import clean, clean_jpeg, filters, unpack
+from veil.core.pdf.objects import Name, Objects, Value
 
 MAX_PAGES = 3000
 MAX_FILE = 1024**3

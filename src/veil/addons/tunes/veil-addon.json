@@ -1,0 +1,95 @@
+{
+  "sdk_version": 1,
+  "id": "tunes",
+  "name": "Tunes",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Play your own music, and follow podcasts.",
+  "category": "browse",
+  "icon": "music",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "folders": [
+      "folders"
+    ],
+    "network": [
+      "*"
+    ],
+    "input_files": true,
+    "storage": true
+  },
+  "accepts": {
+    "action": "Add to Tunes",
+    "kinds": [
+      "audio"
+    ]
+  },
+  "provides": {
+    "files": [
+      "audio"
+    ],
+    "keeps_files": [
+      "audio"
+    ]
+  },
+  "settings_schema": [
+    {
+      "name": "folders",
+      "kind": "folders",
+      "label": "Folders with your music",
+      "maximum": 32,
+      "help": "Tunes only reads your music. New songs from other addons are saved here.",
+      "shared": true
+    },
+    {
+      "name": "look_for_episodes",
+      "kind": "switch",
+      "label": "Look for new episodes when I open Podcasts",
+      "default": false,
+      "help": "Veil then asks the servers of your podcasts, at most once an hour. Otherwise it only looks when you ask for it."
+    }
+  ],
+  "widgets": [
+    {
+      "id": "listened",
+      "name": "Listened this week"
+    }
+  ],
+  "shortcuts": [
+    {
+      "title": "Podcasts",
+      "path": "podcasts",
+      "text": "Shows that you follow.",
+      "words": "podcast rss episodes shows",
+      "icon": "podcast"
+    },
+    {
+      "title": "Playlists",
+      "path": "playlists",
+      "text": "Your own lists of songs.",
+      "words": "m3u playlist queue",
+      "icon": "list-music"
+    },
+    {
+      "title": "Favorite songs",
+      "path": "songs/loved",
+      "text": "What you marked with a heart.",
+      "words": "favorites favourites loved likes",
+      "icon": "heart"
+    },
+    {
+      "title": "Listening statistics",
+      "path": "statistics",
+      "text": "What you listen to, and how much.",
+      "words": "stats top charts time",
+      "icon": "chart-column"
+    }
+  ],
+  "tips": [
+    "Put a file with the ending .lrc next to a song, with the same name, and its lyrics move along with the music.",
+    "The moon in the player stops the music after a while, or at the end of the song.",
+    "Music goes on while you use other addons. Your keyboard, headphones or lock screen can pause it."
+  ],
+  "words": "music audio songs player mp3 radio"
+}

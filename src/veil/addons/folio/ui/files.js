@@ -42,7 +42,7 @@ export async function download(host, ids) {
 /** Save chapters somewhere else. @param {Host} host @param {number[]} ids */
 export async function saveChapters(host, ids) {
   const { h, icon } = host;
-  const keepers = await host.keepers().catch(() => []);
+  const keepers = await host.keepers('book').catch(() => []);
   const chosen = await host.choose(t`Save ${many(ids.length, '{n} chapter', '{n} chapters')}`, [
     { value: '', label: t('On this device'), note: ids.length === 1 ? t('As one file') : t('As a ZIP file'), icon: 'download' },
     ...keepers.map(({ id, name }) => ({ value: id, label: t`In ${name}`, icon: 'inbox' })),

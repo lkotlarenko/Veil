@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Keeps small pictures that can be made again at any time."""
+"""Keeps small pictures and other files that can be made again at any time."""
 
 from __future__ import annotations
 
@@ -39,8 +39,19 @@ class PictureCache:
             temporary.unlink(missing_ok=True)
             if not target.is_file():
                 raise Problem("There is not enough free disk space.", status=507) from None
+        self._count(len(data))
+
+    def take(self, target: Path, made: Path) -> None:
+        """Move a finished file in here. It has to be on the same disk, such as in the folder of a job."""
+        size = made.stat().st_size
+        private_folder(self._folder)
+        private_folder(target.parent)
+        made.replace(target)
+        self._count(size)
+
+    def _count(self, size: int) -> None:
         with self._lock:
-            self._written += len(data)
+            self._written += size
             clean, self._written = self._written >= CLEAN_EVERY, self._written % CLEAN_EVERY
         if clean:
             self.clean()

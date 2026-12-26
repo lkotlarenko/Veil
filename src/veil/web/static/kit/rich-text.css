@@ -1,0 +1,61 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Books and documents. How large, wide and dense a text is comes from the page around it, in ``--rt-…``. */
+@layer components {
+  .rt { --rt-gap: 0.75em; overflow-wrap: anywhere; hyphens: manual; }
+  .rt > :first-child { margin-block-start: 0; }
+  .rt :is(p, ul, ol, blockquote, aside, pre, figure, h1, h2, h3, h4, h5, h6) { margin: 0 0 var(--rt-gap); }
+  .rt :is(ul, ol) { padding-inline-start: 1.6em; list-style-position: outside; }
+  .rt ul { list-style-type: disc; }
+  .rt ol { list-style-type: decimal; }
+  .rt li > :is(ul, ol) { margin-block: 0.25em; }
+  .rt li { margin-block-end: 0.25em; }
+  .rt .rt-close:last-child { margin-block-end: 0; }
+  .rt .rt-checks { padding-inline-start: 0; list-style: none; }
+  .rt .rt-checks > li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.6em; align-items: start; }
+  .rt .rt-checks > li > :not(.rt-box) { grid-column: 2; }
+  .rt .rt-box { width: 1.1em; height: 1.1em; min-height: 0; margin: 0.2em 0 0; opacity: 1; }
+  .rt .rt-title { font-family: inherit; font-weight: var(--weight-strong); line-height: 1.25; margin-block: 1.2em 0.6em; break-after: avoid; text-align: start; text-wrap: balance; }
+  .rt .rt-title-1 { font-size: 1.6em; }
+  .rt .rt-title-2 { font-size: 1.35em; }
+  .rt .rt-title-3 { font-size: 1.18em; }
+  .rt :is(.rt-title-4, .rt-title-5, .rt-title-6) { font-size: 1.05em; }
+  .rt blockquote { padding-inline-start: 1em; border-inline-start: 3px solid var(--rt-line, var(--line)); }
+  .rt .rt-note { padding: 0.75em 1em; border: var(--hairline) solid var(--rt-line, var(--line)); border-radius: var(--radius-1); font-size: 0.94em; }
+  .rt :is(blockquote, .rt-note) > :last-child { margin-block-end: 0; }
+  .rt pre { padding: 0.75em 1em; border: var(--hairline) solid var(--rt-line, var(--line)); border-radius: var(--radius-1); font-family: var(--font-mono); font-size: 0.88em; line-height: 1.5; white-space: pre-wrap; text-align: start; }
+  .rt code { font-family: var(--font-mono); font-size: 0.92em; }
+  .rt hr { width: 30%; margin: 1.6em auto; border: 0; border-top: var(--hairline) solid var(--rt-line, var(--line-strong)); }
+  .rt a { color: var(--rt-link, var(--accent)); text-decoration: underline; text-underline-offset: 0.15em; }
+  .rt :is(sup, sub) { font-size: 0.75em; line-height: 0; }
+  .rt ruby > rt { font-size: 0.55em; }
+  .rt .rt-capitals { font-variant-caps: small-caps; }
+  .rt .rt-picture { display: grid; justify-items: center; break-inside: avoid; }
+  .rt img { max-width: 100%; max-height: var(--rt-tall, none); height: auto; object-fit: contain; }
+  .rt .rt-small { display: inline; vertical-align: middle; max-height: min(var(--rt-tall, 100vh), 12em); }
+  .rt .rt-lost { min-width: 3em; min-height: 1.5em; }
+  .rt .rt-table { overflow-x: auto; margin-block-end: var(--rt-gap); }
+  .rt table { border-collapse: collapse; font-size: 0.94em; text-align: start; }
+  .rt :is(td, th) { padding: 0.35em 0.6em; border: var(--hairline) solid var(--rt-line, var(--line)); vertical-align: top; text-align: start; overflow-wrap: normal; }
+  .rt th { font-weight: var(--weight-strong); }
+  .rt .rt-left { text-align: left; }
+  .rt .rt-center { text-align: center; }
+  .rt .rt-right { text-align: right; }
+  .rt .rt-justify { text-align: justify; }
+  .rt .rt-page { break-after: column; height: 0; }
+  .rt mark { color: inherit; border-radius: 0.15em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  .rt .rt-colour-red { color: var(--tag-red); }
+  .rt .rt-colour-orange { color: var(--tag-orange); }
+  .rt .rt-colour-yellow { color: var(--tag-yellow); }
+  .rt .rt-colour-green { color: var(--tag-green); }
+  .rt .rt-colour-teal { color: var(--tag-teal); }
+  .rt .rt-colour-blue { color: var(--tag-blue); }
+  .rt .rt-colour-purple { color: var(--tag-purple); }
+  .rt .rt-colour-pink { color: var(--tag-pink); }
+  .rt .rt-colour-gray { color: var(--tag-gray); }
+  .rt .rt-paint-yellow { background: var(--paint-yellow); }
+  .rt .rt-paint-green { background: var(--paint-green); }
+  .rt .rt-paint-blue { background: var(--paint-blue); }
+  .rt .rt-paint-pink { background: var(--paint-pink); }
+  .rt .rt-paint-purple { background: var(--paint-purple); }
+}

@@ -59,7 +59,7 @@ export async function exportCards(host, deck) {
   const options = { progress: false, media: true, to: '' };
   let stop = () => {};
   const problem = h('p', { class: 'problem', role: 'alert' });
-  const keepers = await host.keepers().catch(() => []);
+  const keepers = await host.keepers('deck').catch(() => []);
   const go = button({ label: t('Export'), icon: 'download', kind: 'primary', first: true, onClick: async () => {
     go.disabled = true;
     fill(problem);

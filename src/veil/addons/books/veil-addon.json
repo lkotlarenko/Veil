@@ -1,0 +1,90 @@
+{
+  "sdk_version": 1,
+  "id": "books",
+  "name": "Books",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Read your e-books, mark what matters, and see how much you read.",
+  "category": "browse",
+  "icon": "book-open-text",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "folders": [
+      "folders"
+    ],
+    "input_files": true,
+    "storage": true,
+    "study_cards": true
+  },
+  "accepts": {
+    "action": "Read in Books",
+    "kinds": [
+      "ebook",
+      "book",
+      "text"
+    ],
+    "endings": [
+      ".txt",
+      ".md"
+    ]
+  },
+  "provides": {
+    "files": [
+      "ebook",
+      "book"
+    ],
+    "keeps_files": [
+      "ebook"
+    ]
+  },
+  "settings_schema": [
+    {
+      "name": "folders",
+      "kind": "folders",
+      "label": "Folders with your books",
+      "maximum": 32,
+      "help": "EPUB, FB2, MOBI, AZW3, PDF, CBZ, text and Markdown files. Veil never changes your books.",
+      "shared": true
+    }
+  ],
+  "widgets": [
+    {
+      "id": "reading",
+      "name": "Continue reading"
+    },
+    {
+      "id": "goal",
+      "name": "Reading goal"
+    }
+  ],
+  "shortcuts": [
+    {
+      "title": "Bookshelves",
+      "path": "shelves",
+      "text": "Your own collections of books.",
+      "words": "shelf collection list",
+      "icon": "library"
+    },
+    {
+      "title": "Marked passages",
+      "path": "marks",
+      "text": "What you highlighted and wrote in your books.",
+      "words": "highlights annotations notes quotes",
+      "icon": "highlighter"
+    },
+    {
+      "title": "Reading statistics",
+      "path": "statistics",
+      "text": "How much you read, and your goal for the year.",
+      "words": "stats goal time streak",
+      "icon": "chart-column"
+    }
+  ],
+  "tips": [
+    "Select a few words in a book to mark them, to write a note, or to make a card for learning.",
+    "Tap the middle of a page for the contents, the search and the look of the text.",
+    "Your place is the same on every device."
+  ],
+  "words": "ebook epub reader novel library fb2 mobi"
+}

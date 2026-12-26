@@ -55,10 +55,23 @@
     --paper-sepia: #efe4cd;
     --paper-light: #ffffff;
     --paper-ink: #4a3f2c;
+    --paper-black: #000000;
+    --ink-light: #1c1f1e;
+    --ink-dark: #d5dbd9;
+    --ink-black: #c4cac8;
+    --ink-soft-light: #59615f;
+    --ink-soft-sepia: #6a5b40;
+    --ink-soft-dark: #9ba7a4;
+    --ink-link-light: #0a6157;
+    --ink-link-sepia: #7a3b12;
+    --ink-link-dark: #8fd9cc;
     --qr-paper: #ffffff;
     --qr-ink: #000000;
 
     --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+    --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Noto Serif", "DejaVu Serif", serif;
+    --font-classic: Georgia, "Times New Roman", "Liberation Serif", "Noto Serif", serif;
+    --font-easy: "Atkinson Hyperlegible", "OpenDyslexic", Verdana, "DejaVu Sans", "Noto Sans", sans-serif;
     --font-mono: ui-monospace, "SF Mono", Consolas, "Noto Sans Mono", monospace;
     --text-least: 12px;
     --text-small: 0.8125rem;
@@ -138,6 +151,23 @@
     --focus-gap: #06100e;
     --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 8px 24px rgb(0 0 0 / 35%);
     --veil: rgb(0 0 0 / 65%);
+  }
+
+  /* Behind marked words. The text on them keeps its own colour. A book can have another paper than the page around it. */
+  :root, :root [data-ink="light"] {
+    --paint-yellow: #fbe88a;
+    --paint-green: #c2ecc0;
+    --paint-blue: #c3ddfb;
+    --paint-pink: #fbcfe2;
+    --paint-purple: #dfd2fa;
+  }
+
+  :root[data-theme="dark"], :root [data-ink="dark"] {
+    --paint-yellow: #5a4c00;
+    --paint-green: #1e4d2e;
+    --paint-blue: #1e426c;
+    --paint-pink: #662345;
+    --paint-purple: #46307a;
   }
 
   @media (max-width: 47.99rem) {

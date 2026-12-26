@@ -18,11 +18,11 @@ from PIL import Image, ImageChops
 
 from tests.helpers import Browser, finish, wait_for
 from tests.pdfs import jpeg, pages, pdf, secrets, stream, talkative
-from veil.addons.pdf.cleaning import clean, clean_jpeg, clean_jpeg2000
-from veil.addons.pdf.objects import Name, Objects, Ref, Unreadable, parse, show
 from veil.app import Application
 from veil.core.jobs import FAILED, SUCCEEDED, Job
 from veil.core.media.picture_worker import Refused
+from veil.core.pdf.cleaning import clean, clean_jpeg, clean_jpeg2000
+from veil.core.pdf.objects import Name, Objects, Ref, Unreadable, parse, show
 
 
 class Desk:
@@ -240,7 +240,7 @@ def test_everything_that_pdf_makes_is_clean(desk: Desk) -> None:
 def test_a_result_that_is_not_clean_is_never_given_out(
     desk: Desk, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from veil.addons.pdf import pdf_worker
+    from veil.core.pdf import pdf_worker
 
     source = tmp_path / "raw.pdf"
     source.write_bytes(talkative())
@@ -377,7 +377,7 @@ def test_packed_bombs_end_calmly(desk: Desk) -> None:
 
 def test_descriptions_cannot_fill_the_disk(tmp_path: Path) -> None:
     """Objects can be packed too. What they become is limited while it is written."""
-    from veil.addons.pdf import pdf_worker
+    from veil.core.pdf import pdf_worker
 
     source = tmp_path / "a.pdf"
     source.write_bytes(pages((100, 100), text="x" * 200_000))
@@ -393,7 +393,7 @@ def test_descriptions_cannot_fill_the_disk(tmp_path: Path) -> None:
 
 
 def test_nothing_is_ever_written_over_another_file(tmp_path: Path) -> None:
-    from veil.addons.pdf import pdf_worker
+    from veil.core.pdf import pdf_worker
 
     source, victim = tmp_path / "a.pdf", tmp_path / "victim.pdf"
     source.write_bytes(pages((100, 100)))

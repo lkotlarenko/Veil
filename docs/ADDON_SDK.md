@@ -611,7 +611,7 @@ const bytes = await host.readFile(files[0], 0, 1024 * 1024);
 ```
 
 A file has `ref`, `name`, `kind` and `size`. `ref` only works in your addon and for the device on which it was handed over. The kinds
-are `image`, `video`, `audio`, `text`, `book`, `deck`, `subtitle`, `backup` and `extension`. `fileField` is the usual part of a page with a button, a list and
+are `image`, `video`, `audio`, `text`, `book`, `deck`, `subtitle`, `backup` and `extension`, and since Veil 1.9.0 `ebook` and `document`. `fileField` is the usual part of a page with a button, a list and
 the size of all files. Read large files in parts.
 
 ## Limits
@@ -735,7 +735,7 @@ with Veil, so they run inside of it, are written in Python and can do more. Thei
 | `permissions.shared_folders` | New files in folders that another addon shares |
 | `permissions.programs` | Any program that Veil can set up |
 | `provides.files` | Kinds of files that it offers to other addons |
-| `provides.keeps_files`, `provides.keeps_cards` | It takes files or cards from others |
+| `provides.keeps_files`, `provides.keeps_cards` | It takes files or cards from others. A list of kinds instead of `true` limits which files |
 | `accepts_links` | It takes the address of a web page from others: `action` is what the button says, and `needs` a switch in its settings that must be on |
 
 An addon by somebody else cannot use these fields. How such an addon is built is described in
@@ -762,3 +762,4 @@ if (host.has('shareFile')) actions.append(button({ label: 'Share', onClick: shar
 | 1.4 | Veil 1.4.0 | The fields `short_name` and `shortcuts`. A field with `data-search` is still the search of your page, and pressing the search button again leads to everything |
 | 1.5 | Veil 1.5.0 | The field `tips`, the category `life`, and the kind of files `calendar`, which `accepts` can name |
 | 1.6 | Veil 1.8.0 | Languages: the folder `locales`, `t`, `many`, `number` and `language`, also `veil.language`. The field `words` |
+| 1.7 | Veil 1.9.0 | The kinds of files `ebook` and `document` |

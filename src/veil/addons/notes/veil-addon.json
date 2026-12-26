@@ -39,6 +39,9 @@
       "text",
       "image",
       "audio"
+    ],
+    "keeps_files": [
+      "text"
     ]
   },
   "settings_schema": [

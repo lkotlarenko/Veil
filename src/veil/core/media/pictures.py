@@ -62,6 +62,7 @@ class PictureOptions:
     edge: int = 0
     limit: int = 0
     keep_details: bool = True
+    square: bool = False  # Only the middle of it.
 
 
 def ask_for_picture(
@@ -95,6 +96,6 @@ def ask_for_picture(
 def write_picture(pool: WorkerPool, path: Path, options: PictureOptions, job: Job | None = None) -> bytes:
     task = {
         "do": "write", "path": str(path), "format": options.format, "quality": options.quality,
-        "edge": options.edge, "limit": options.limit, "details": options.keep_details,
+        "edge": options.edge, "limit": options.limit, "details": options.keep_details, "square": options.square,
     }  # fmt: skip
     return ask_for_picture(pool, task, job)

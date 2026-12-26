@@ -7,7 +7,7 @@ import { openDialog, showLoading } from './dialog.js';
 import { button, explain, fill, h, icon } from './dom.js';
 import { t } from './i18n.js';
 
-/** @typedef {{ id: string, name: string, missing?: boolean, shown_in?: { id: string, name: string } | null }} Folder */ // ``shown_in`` is the addon in which new files can be seen.
+/** @typedef {{ id: string, name: string, missing?: boolean, shown_in?: { id: string, name: string } | null, made_for?: string[] }} Folder */ // ``shown_in`` is the addon in which new files can be seen.
 
 /** @returns {Promise<Folder | null>} */
 export async function pickFolder() {
