@@ -42,6 +42,11 @@ def test_a_browser_never_shows_kept_pictures_of_somebody_else(
     ask = "url => fetch(url).then(async reply => [reply.status, (await reply.blob()).size])"
     status, size = page.evaluate(ask, address)
     assert status == 200 and size > 0
+    # Veil itself would notice the other person and load its page again, so the questions come from a page without it.
+    page.route("**/empty", lambda route: route.fulfill(content_type="text/html", body="<title>Empty</title>"))
+    page.goto(f"{base(page)}/empty")
+    page.unroute("**/empty")  # As long as something is answered here, the browser keeps nothing.
+    assert page.evaluate(ask, address) == [200, size]
     become(page, anna.browser)
     assert page.evaluate(ask, address)[0] == 404
     become(page, browser)

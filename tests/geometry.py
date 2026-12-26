@@ -56,6 +56,8 @@ CHECK_ALIGNMENT = r"""() => {
     const texts = [...range.getClientRects()].filter(r => r.width > 1 && r.height < 60 && !(r.left >= box(input).left - 1 && r.right <= box(input).right + 1));
     if (!texts.length) continue;
     const top = Math.min(...texts.map(r => r.top)), bottom = Math.max(...texts.map(r => r.bottom)), line = texts.find(r => r.top === top);
+    const own = box(input);
+    if (texts.some(r => Math.min(r.right, own.right) - Math.max(r.left, own.left) > 1 && Math.min(r.bottom, own.bottom) - Math.max(r.top, own.top) > 1)) problems.push(`a box covers its text: ${name(label)}`);
     // A switch goes below its text only if the longest word does not fit beside it.
     const words = label.matches('.switch') && label.querySelector(':scope > .text');
     if (words && box(input).top >= bottom - 1 && box(input).top - bottom < 48 && Math.abs(box(input).right - box(label).right) <= 1) {

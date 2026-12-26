@@ -31,7 +31,7 @@ CHECK_STRUCTURE = """() => {
   const scrolls = e => { for (let p = e.parentElement; p; p = p.parentElement) if (['auto', 'scroll', 'hidden', 'clip'].includes(getComputedStyle(p).overflowX) && p !== document.body && p !== document.documentElement) return true; return false; };
   for (const e of all('main *')) { const box = e.getBoundingClientRect(); if ((box.right > Math.min(innerWidth, screen.width) + 1 || box.left < -1) && !scrolls(e)) { problems.push(`outside of the screen: ${e.className || e.tagName} ${e.textContent.slice(0, 40)}`); break; } }
   // Words are not broken in the middle, and nothing covers its neighbour.
-  for (const e of all('button, .nav-item, .choice > *, .pill, .chip, .badge')) {
+  for (const e of all('button, .nav-item, .choice > *, .pill, .chip, .badge, .switch > .text > :first-child')) {
     const range = document.createRange();
     for (const node of e.childNodes) if (node.nodeType === 3 || node.nodeName === 'SPAN') {
       const text = node.nodeType === 3 ? node : node.firstChild; if (!text || text.nodeType !== 3) continue;
