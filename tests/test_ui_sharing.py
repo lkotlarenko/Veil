@@ -134,7 +134,13 @@ def test_every_kind_has_a_page(open_page: OpenPage, filled: Application, browser
                          "start": "2026-12-24T09:00", "finish": "2026-12-24T10:00"}).json["event"]["id"]  # fmt: skip
     deck = browser.post("/api/addons/cards/deck", {"name": "Spanish"}).json["id"]
     browser.post("/api/addons/cards/add", {"kind": 1, "deck": deck, "fields": ["perro", "dog"]})
+    plan = {"kind": "times", "times": [{"at": "08:00", "amount": 1}], "days": {"kind": "all"}, "from": "2026-01-01", "until": ""}  # fmt: skip
+    pill = browser.post("/api/addons/meds/save", {"name": "Salt", "strength": 5, "unit": "mg", "form": "tablet", "colour": "teal", "note": "With food",
+                        "stock": 12, "low": 3, "remind": True, "plan": plan}).json["medicine"]["id"]  # fmt: skip
+    habit = browser.post("/api/addons/health/habit/save", {"name": "Stretch", "reason": "", "helps": "", "icon": "flame", "colour": "teal", "kind": "build"}).json["id"]  # fmt: skip
     shares = {
+        "medicine": accept(browser, anna, "meds", "medicine", pill, "copy"),
+        "habit": accept(browser, anna, "health", "habit", habit, "copy"),
         "file": accept(browser, anna, "gallery", "file", item["id"], "copy"),
         "album": accept(browser, anna, "gallery", "album", album, "copy"),
         "event": accept(browser, anna, "calendar", "event", event, "change"),
@@ -178,6 +184,15 @@ def test_the_other_tools_offer_it(open_page: OpenPage, browser: Browser, anna: P
     page.goto(f"{page.url.split('#')[0]}#/drop")
     page.get_by_role("button", name="with somebody").first.click()
     page.get_by_role("dialog").get_by_label("Anna may").wait_for()
+    page.keyboard.press("Escape")
+    plan = {"kind": "needed", "amount": 1, "gap": 0, "most": 0}
+    pill = browser.post("/api/addons/meds/save", {"name": "Salt", "form": "tablet", "colour": "teal", "plan": plan}).json["medicine"]["id"]  # fmt: skip
+    habit = browser.post("/api/addons/health/habit/save", {"name": "Stretch", "icon": "flame", "colour": "teal", "kind": "build"}).json["id"]  # fmt: skip
+    for place in (f"meds/medicine/{pill}", f"health/habit/{habit}"):
+        page.goto(f"{page.url.split('#')[0]}#/{place}")
+        page.get_by_role("button", name="Share with somebody").click()
+        page.get_by_role("dialog").get_by_label("Anna may").wait_for()
+        page.keyboard.press("Escape")
 
 
 def test_a_gamepad_is_enough(open_page: OpenPage, browser: Browser, anna: Person) -> None:
@@ -210,6 +225,24 @@ def test_large_letters_fit_on_a_small_phone(open_page: OpenPage, browser: Browse
         page.evaluate("() => { document.documentElement.style.fontSize = '150%'; }")
         page.get_by_text("Somebodys").first.wait_for()
         check(page, f"large-{place[2:8]}")
+
+
+@pytest.mark.parametrize("device", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_what_a_tool_made_goes_to_somebody(open_page: OpenPage, browser: Browser, anna: Person, device: Any) -> None:  # fmt: skip
+    """A tool that has nothing to share itself puts its file into one that has."""
+    page = open_page("#/text", **device)
+    page.get_by_role("textbox", name="Your text").fill("Milk, bread, cake")
+    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_role("textbox", name="Name").fill("Shopping")
+    page.get_by_role("button", name="Use in another tool").click()
+    page.get_by_role("dialog").get_by_role("button", name="Give to somebody here").click()
+    dialog = page.get_by_role("dialog", name="Share “Shopping.txt”")
+    dialog.get_by_role("group", name="Anna may").get_by_role("button", name="Look and copy").click()
+    check(page, f"give-{device['viewport']['width']}")
+    dialog.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_text("Shared. The others see it as soon as they accept it.").wait_for()
+    (got,) = anna.browser.get("/api/shares").json["got"]
+    assert (got["addon"], got["title"], got["mode"]) == ("drop", "Shopping.txt", "copy")
 
 
 def test_alone_nobody_is_offered_to_share(open_page: OpenPage, browser: Browser) -> None:

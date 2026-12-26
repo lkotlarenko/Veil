@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import tempfile
 from collections.abc import Iterable
+from pathlib import Path
 from typing import Any
 
 from veil.core.errors import Problem
@@ -19,7 +21,10 @@ from veil.core.manifest import (
     Manifest,
     check_manifest,
     describe,
+    needed_version,
 )
+from veil.core.media_types import ADDON
+from veil.security.files import private_folder
 from veil.web.exchange import Endpoint, Exchange
 
 # One example of each permission, in the order in which the page shows them.
@@ -35,6 +40,12 @@ _EXAMPLES: dict[str, dict[str, Any]] = {
     "study_cards": {"study_cards": True},
     "programs": {"programs": ["ffmpeg"]},
     "badge": {"badge": True},
+    "notifications": {"notifications": True},
+    "dates": {"dates": True},
+    "search": {"search": True},
+    "measures": {"measures": True},
+    "sharing": {"sharing": True},
+    "stay_awake": {"stay_awake": True},
 }
 
 
@@ -44,6 +55,8 @@ def _permission(name: str, permissions: dict[str, Any]) -> dict[str, Any]:
         "sdk_version": SDK_VERSION, "id": "example", "name": "Example", "version": "1.0.0", "author": "A", "license": "A", "description": "A",
         "category": "more", "icon": "blocks", "permissions": permissions, "entry_backend": "backend.js",
     }  # fmt: skip
+    for name in {"notifications", "dates", "measures"} & set(permissions):
+        sketch[name] = [{"id": "one", "label": "One"}]
     if "database" in permissions:
         sketch["migrations"] = ["1.sql"]
     if "services" in permissions:
@@ -51,7 +64,11 @@ def _permission(name: str, permissions: dict[str, Any]) -> dict[str, Any]:
     found = [
         want for want in describe(check_manifest(sketch)) if name == "library" or want["icon"] != "folder"
     ]
-    return {"name": name, **{key: found[0][key] for key in ("icon", "title", "text", "risk", "risk_name")}}
+    return {
+        "name": name,
+        "version": needed_version({"permissions": permissions}),
+        **{key: found[0][key] for key in ("icon", "title", "text", "risk", "risk_name")},
+    }
 
 
 def get_studio(_exchange: Exchange) -> dict[str, Any]:
@@ -71,7 +88,7 @@ def _sketch(exchange: Exchange) -> tuple[Manifest, dict[str, Any]]:
     package = pack({name: text for name, text in starter(manifest).items() if not name.startswith(".")})
     return manifest, {
         **exchange.host.community.facts(manifest), "sha256": hashlib.sha256(package).hexdigest(), "size": len(package),
-        "state": "new", "repository": "", "address": "", "before": "",
+        "state": "new", "repository": "", "address": "", "listed": False, "before": "",
     }  # fmt: skip
 
 
@@ -96,8 +113,21 @@ def post_starter(exchange: Exchange) -> dict[str, Any]:
     return {"name": f"{manifest.id}.zip", "data": base64.b64encode(package).decode("ascii")}
 
 
+def post_entry(exchange: Exchange) -> dict[str, Any]:
+    """Write the file with which somebody proposes a finished addon for the community list."""
+    from veil.core.community.catalog import entry_of, entry_text
+
+    file = exchange.app.addons.inputs.open_all([exchange.data.get("ref")], (ADDON,))[0]
+    with tempfile.TemporaryDirectory(
+        dir=private_folder(exchange.app.jobs.folder.parent / "community")
+    ) as place:
+        entry = entry_of(file.path, Path(place) / "addon", exchange.data.get("address"), exchange.host.community.taken)  # fmt: skip
+    return {"name": f"{entry['id']}.json", "text": entry_text(entry), "title": f"{entry['name']} {entry['version']}"}  # fmt: skip
+
+
 ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/studio", get_studio, owner=True),
     Endpoint("POST", "/api/studio/check", post_check, owner=True),
     Endpoint("POST", "/api/studio/starter", post_starter, owner=True),
+    Endpoint("POST", "/api/studio/entry", post_entry, owner=True),
 )

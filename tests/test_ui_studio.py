@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad, playwright  # type: ignore[attr-defined]
-from tests.community import allow
+from tests.community import allow, manifest, package
 from tests.helpers import wait_for
 from tests.test_studio import RIGHTS, plans
 from tests.test_ui_community import frame_of, look
@@ -140,6 +140,29 @@ def test_from_a_plan_to_an_addon_that_works(open_page: OpenPage, veil: Applicati
     expect(frame.get_by_role("list", name="Files")).to_contain_text("hello.txt")
 
 
+@pytest.mark.parametrize("options", [{}, DARK, PHONE])
+def test_the_studio_helps_with_a_proposal(
+    open_page: OpenPage, tmp_path: Path, options: dict[str, Any]
+) -> None:
+    page = open_page(f"{STUDIO}/share", expect="400", **options)
+    make = page.get_by_role("button", name="Make the file for the list")
+    expect(make).to_be_disabled()
+    look(page, f"studio-share-{len(options)}")
+    file = tmp_path / "hello.veiladdon"
+    file.write_bytes(package(manifest(homepage="https://github.com/ada/hello")))
+    page.get_by_label("Addon file").set_input_files(file)
+    page.get_by_label("Public address of this file").fill(
+        "https://github.com/ada/hello/raw/main/hello-1.0.0.veiladdon"
+    )
+    with page.expect_download() as download:
+        make.click()
+    assert download.value.suggested_filename == "hello.json"
+    assert json.loads(Path(download.value.path()).read_text(encoding="utf-8"))["id"] == "hello"
+    page.get_by_label("Public address of this file").fill("http://example.org/hello.veiladdon")
+    make.click()
+    expect(page.locator("form .problem")).to_contain_text("public address")
+
+
 @needs_tools
 @pytest.mark.parametrize("name", ["nothing", "everything", "input_files"])
 def test_the_first_files_run(name: str, open_page: OpenPage, veil: Application, tmp_path: Path) -> None:
@@ -157,12 +180,19 @@ def test_the_first_files_run(name: str, open_page: OpenPage, veil: Application, 
     frame.get_by_label("Your name").fill("Ada")
     frame.get_by_role("button", name="Say hello").click()
     expect(frame.locator(".answer")).to_have_text("Hello Ada!", timeout=20_000)
-    frame.get_by_role("button", name="Count").click()
+    frame.get_by_role("button", name="Count", exact=True).click()
     expect(frame.locator(".answer")).to_contain_text("Pressed 1 times")
     frame.get_by_role("button", name="Make a card").click()
     expect(frame.locator(".answer")).to_have_text("The card is ready.")
     frame.get_by_role("button", name="Show something").click()
     expect(frame.locator(".answer")).to_have_text("Look at the homepage.")
+    for label, answer in (("Put today into the calendar", "Your calendar can show it now."), ("Count this press", "It is in your statistics."),
+                          ("Let the search find something", "Look for “hello”"), ("Do not rest", "ready for ten minutes"), ("Remind me in a minute", "in a minute")):  # fmt: skip
+        frame.get_by_role("button", name=label).click()
+        expect(frame.locator(".answer")).to_contain_text(answer)
+    frame.get_by_role("button", name="Share a greeting").click()
+    expect(page.get_by_role("dialog")).to_contain_text("Share “A greeting”")
+    page.keyboard.press("Escape")
     wait_for(lambda: any(addon.id == "x-my-tool" for addon in veil.addons.addons.values()))
     look(page, "studio-everything")
 

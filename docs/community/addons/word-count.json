@@ -1,0 +1,99 @@
+{
+  "sdk_version": 2,
+  "id": "word-count",
+  "name": "Word count",
+  "version": "3.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Counts the words of texts, says how long they take to read, and remembers the results.",
+  "homepage": "https://github.com/lkotlarenko/Veil",
+  "category": "words",
+  "icon": "case-sensitive",
+  "permissions": {
+    "input_files": true,
+    "database": true,
+    "library": true,
+    "offer_files": [
+      "text"
+    ],
+    "keep_files": true,
+    "badge": true,
+    "notifications": true,
+    "dates": true,
+    "search": true,
+    "measures": true,
+    "sharing": true
+  },
+  "entry_frontend": "ui/index.js",
+  "entry_backend": "backend.js",
+  "migrations": [
+    "database/1.sql",
+    "database/2.sql"
+  ],
+  "accepts": {
+    "action": "Count words",
+    "kinds": [
+      "text"
+    ]
+  },
+  "widgets": [
+    {
+      "id": "total",
+      "name": "Words counted"
+    }
+  ],
+  "notifications": [
+    {
+      "id": "report",
+      "label": "Finished reports",
+      "help": "Tells you when all files are counted."
+    }
+  ],
+  "dates": [
+    {
+      "id": "counted",
+      "label": "Counted texts",
+      "help": ""
+    }
+  ],
+  "measures": [
+    {
+      "id": "words",
+      "label": "Words counted",
+      "unit": "words",
+      "help": ""
+    }
+  ],
+  "gamepad_actions": [
+    {
+      "name": "count",
+      "label": "Count",
+      "button": "west"
+    },
+    {
+      "name": "search",
+      "label": "Search",
+      "button": "north"
+    }
+  ],
+  "settings_schema": [
+    {
+      "name": "speed",
+      "kind": "number",
+      "label": "Words per minute",
+      "help": "How fast you read. Most people read 200 to 250 words.",
+      "minimum": 50,
+      "maximum": 1000,
+      "default": 230,
+      "presets": [
+        150,
+        230,
+        350
+      ],
+      "unit": "words"
+    }
+  ],
+  "package": "https://github.com/lkotlarenko/Veil/raw/main/docs/community/packages/word-count-3.0.0.veiladdon",
+  "sha256": "0abf4eebda3b174456597a34f407d7f3d4fd03351ce0c29b9770556ca056cd05",
+  "size": 7902
+}

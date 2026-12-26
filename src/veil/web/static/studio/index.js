@@ -9,8 +9,9 @@ import { t } from '../kit/i18n.js';
 import { buildPart } from './build.js';
 import { lookPart } from './look.js';
 import { mapPart } from './map.js';
+import { sharePart } from './share.js';
 
-const PARTS = [['', t('How it works')], ['build', t('Plan yours')], ['look', t('Look')]];
+const PARTS = [['', t('How it works')], ['build', t('Plan yours')], ['look', t('Look')], ['share', t('Share it')]];
 const GUIDE = 'https://github.com/lkotlarenko/Veil/blob/main/docs/ADDON_SDK.md';
 
 /** @param {{ href: string }} [demo] */
@@ -37,7 +38,7 @@ export function studioPage(demo) {
     part = null;
     [...tabs.children].forEach((tab, index) => { if (PARTS[index][0] === next) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current'); });
     /** @type {{ element: HTMLElement, stop?: () => void }} */
-    const made = next === 'build' ? await build() : next === 'look' ? lookPart() : mapPart();
+    const made = next === 'build' ? await build() : next === 'look' ? lookPart() : next === 'share' ? sharePart(!!demo) : mapPart();
     if (next !== current) { made.stop?.(); return; }
     part = made;
     fill(place, made.element);

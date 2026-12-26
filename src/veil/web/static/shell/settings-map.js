@@ -19,8 +19,7 @@ export const SECTIONS = [
     { title: t('Pictures'), options: [t('Blur pictures and videos'), t('Strength of the blur')], words: t('privacy hide') },
     { title: t('This computer'), owner: true, options: [t('Run Veil automatically in the background'), t('Show the icon next to the clock'), t('Put Veil on the desktop'), t('Quit Veil')], words: t('start startup autostart boot login tray stop close exit shortcut icon') },
     { title: t('Veil as an app'), words: t('install pwa web app home screen shortcut') },
-    { title: t('Updates'), owner: true, options: [t('Check for updates'), t('Look for updates once a day')], words: t('version upgrade new') },
-    { title: t('About'), words: t('version licence license source code') }] },
+    { title: t('Updates'), owner: true, options: [t('Check for updates'), t('Look for updates once a day')], words: t('version upgrade new') }] },
   { id: 'navigation', name: t('Navigation & Home'), icon: 'house', text: t('Homepage, summaries and the bar'), cards: [
     { title: t('Homepage'), options: [t('Greeting'), t('Tools'), t('In groups'), t('Background'), t('When Veil opens, begin with'), t('Get my favourite tools ready'), t('Order of the tools')], words: t('home layout cards list favourite start page preload fast') },
     { title: t('At a glance'), words: t('summary summaries widgets') },
@@ -28,7 +27,7 @@ export const SECTIONS = [
     { title: t('Start over'), options: [t('Reset the homepage')], words: t('default defaults') }] },
   { id: 'addons', name: t('Addons'), icon: 'blocks', text: t('Switch tools off and on, and set them up'), cards: [
     { title: t('Built-in addons'), words: t('tools apps enable disable') },
-    { title: t('Addons by other people'), options: [t('Allow addons by other people')], hidden: [t('Allow addons by other people')], words: t('install repository store extensions plugins') }] },
+    { title: t('Addons by other people'), options: [t('Allow addons by other people')], hidden: [t('Allow addons by other people')], words: t('install repository store extensions plugins community discover') }] },
   { id: 'notifications', name: t('Notifications'), icon: 'bell', text: t('What Veil may tell you, where and when'), cards: [
     { title: t('Notifications'), words: t('alerts messages bell') },
     { title: t('Where'), options: [t('Messages in this browser'), t('Messages on the computer that runs Veil'), t('Show details'), t('Send a test notification')], hidden: [t('Messages on the computer that runs Veil')], words: t('push desktop popup') },
@@ -69,6 +68,10 @@ export const SECTIONS = [
     { title: t('Diagnostics and bug reports'), options: [t('Create a bug report'), t('Start in safe mode')], words: t('crash error log problem broken help repair support') },
     { title: t('Your own tool'), options: [t('Build an addon')], words: t('studio developer sdk javascript make') },
     { title: t('Remove Veil'), words: t('uninstall delete') }] },
+  { id: 'credits', name: t('Credits & About'), icon: 'heart', text: t('Who made Veil, and what it is made with'), cards: [
+    { title: t('About Veil'), options: [t('Source code'), t('Report a problem'), t('Show the first steps again')], words: t('version licence license source code bug') },
+    { title: t('People'), words: t('creator author contributors translators designers thanks') },
+    { title: t('Libraries and licences'), options: [t('Search libraries and licences')], words: t('third party open source license mit gpl') }] },
 ];
 
 /** What somebody finds in the settings. Only the owner changes how Veil runs. @param {{ person: { owner: boolean } }} list @returns {Section[]} */
@@ -76,7 +79,7 @@ export const sectionsFor = ({ person }) => (person.owner ? SECTIONS : SECTIONS.f
   cards: section.cards.filter(card => !card.owner).map(card => ({ ...card, options: card.options?.filter(option => !card.hidden?.includes(option)) })) })));
 
 /** Addresses of earlier versions, and places that something links to, such as the icon next to the clock. @type {Record<string, string>} */
-export const MOVED = { program: 'general', household: 'users', appearance: 'general', home: 'navigation', bar: 'navigation/navigation-bar', updates: 'general/updates', diagnostics: 'advanced/diagnostics-and-bug-reports' };
+export const MOVED = { program: 'general', household: 'users', appearance: 'general', home: 'navigation', bar: 'navigation/navigation-bar', updates: 'general/updates', about: 'credits', diagnostics: 'advanced/diagnostics-and-bug-reports' };
 
 /** The part of an address for a title. @param {string} title */
 export const slug = title => original(title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

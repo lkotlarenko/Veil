@@ -63,6 +63,13 @@ release is explained in [docs/SIGNING_AND_RELEASES.md](docs/SIGNING_AND_RELEASES
 - Tests may not contact other machines. The test setup blocks it.
 - Never include real sources, API keys, passwords, file names or local paths.
 
+## Credits and libraries
+
+- **You belong on the Credits page.** Add yourself to [`credits.json`](src/veil/web/static/shell/credits.json) in your pull request: the name you want to be known by, what you did
+  (`code`, `design`, `translation`, `addons`), and a link if you like. No e-mail addresses.
+- **A new library, font, icon or program** gets a section in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) with the lines `Licence:` and `Used for:`. Then run `python scripts/credit_list.py`,
+  which writes the list on the Credits page.
+
 ## Sign your work
 
 Veil has no contributor licence agreement. You keep your copyright and license

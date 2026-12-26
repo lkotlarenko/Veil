@@ -1,29 +1,26 @@
 {
-  "version": "1.10.0",
+  "version": "1.11.0",
   "notes": {
     "en": [
-      "Finances keeps accounts, budgets, bills and savings goals, only on your computer.",
-      "Health counts water, sleep, mood and habits, and reads data from your phone.",
-      "Meds plans medicines every few days and keeps a list of refills.",
-      "Kana has a voice on every device, reviews, new drills and sentences.",
-      "Cards and Kana remind you to learn on the days you choose.",
-      "Statistics look closely at each tool, from a week to all time."
+      "Discover addons by other people in a list that you can switch on.",
+      "Addons can remind you, fill your calendar and be found by the search.",
+      "Give downloads, scans and videos straight to somebody who uses your Veil.",
+      "Share a medicine or a habit, and keep everything else to yourself.",
+      "Credits & About shows who made Veil, and every library in it."
     ],
     "es": [
-      "Finanzas guarda cuentas, presupuestos, facturas y metas de ahorro, solo en tu equipo.",
-      "Salud cuenta agua, sueño, ánimo y hábitos, y lee datos de tu teléfono.",
-      "Medicinas planifica tomas cada varios días y guarda una lista de reposiciones.",
-      "Kana tiene voz en cada dispositivo, repasos, ejercicios nuevos y frases.",
-      "Tarjetas y Kana te recuerdan estudiar los días que elijas.",
-      "Las estadísticas miran de cerca cada herramienta, desde una semana hasta siempre."
+      "Descubre complementos de otras personas en una lista que puedes activar.",
+      "Los complementos pueden avisarte, llenar tu calendario y aparecer en la búsqueda.",
+      "Da descargas, escaneos y videos directamente a alguien que usa tu Veil.",
+      "Comparte una medicina o un hábito, y guarda para ti todo lo demás.",
+      "Créditos y acerca de muestra quién hizo Veil y cada biblioteca que contiene."
     ],
     "pt-BR": [
-      "O Finanças guarda contas, orçamentos, boletos e metas de economia, só no seu computador.",
-      "O Saúde conta água, sono, humor e hábitos, e lê dados do seu celular.",
-      "O Remédios planeja doses a cada vários dias e guarda uma lista de reposições.",
-      "O Kana tem voz em todo dispositivo, revisões, exercícios novos e frases.",
-      "O Cartões e o Kana lembram você de estudar nos dias que escolher.",
-      "As estatísticas olham de perto cada ferramenta, de uma semana a todo o tempo."
+      "Descubra complementos de outras pessoas em uma lista que você pode ativar.",
+      "Os complementos podem lembrar você, preencher seu calendário e aparecer na busca.",
+      "Dê downloads, digitalizações e vídeos direto a alguém que usa o seu Veil.",
+      "Compartilhe um remédio ou um hábito, e guarde todo o resto para você.",
+      "Créditos e sobre mostra quem fez o Veil e cada biblioteca que há nele."
     ]
   }
 }

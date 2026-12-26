@@ -1242,6 +1242,8 @@ sequenceDiagram
 
 - **Finding.** `sources.py` turns the address of a repository into the one of its `addons.json` or `veil-addon.json`. Each entry is checked on
   its own, so a wrong one does not hide the others. Names and ids that look like a part of Veil are refused.
+- **The community list** is one more source, `docs/community/addons.json` of the main branch, and it is off by default. Only its address decides whether an addon is called listed, never what an entry says. It cannot replace an addon that came from
+  somewhere else. `core/community/catalog.py` has the rules for entries. The studio, `scripts/community.py` and the check on GitHub use the same ones. `.github/workflows/community.yml` reads the proposal with the rules of the main branch and never runs a file of it.
 - **Installing** is a job. The package is loaded, compared with the SHA-256 that the owner saw, unpacked by `security/unpack.py` into a new folder, and
   its description compared with the list. Only when the addon started does the database point to the new folder, and the old one goes.
 - **`Guest`** is the one class for all of them. It has the routes `ask`, `give`, `run`, `task` and `keep`, and the settings of its description.
@@ -1257,6 +1259,8 @@ sequenceDiagram
 - **Rights and risks** are in one table in `core/manifest.py`. The question before the installation, the details in the settings, the check of the author's script and the studio read the same table.
 - **Backups** contain the values, databases and libraries of these addons if the owner wants that, but not the addons. The data returns when an addon with the same id comes from
   the same address again.
+- **Elsewhere in Veil.** Since SDK 2.0, an addon can have notifications, reminders, dates, search results, numbers and things to share. `told.py` keeps what it wrote down for that, in tables of Veil and within fixed limits. So no program of an addon runs
+  when somebody opens the calendar, searches or looks at something shared. Only Veil's own dialog decides who gets something.
 - **The studio.** `web/studio.py` checks a description and makes the first files from the templates in `core/community/starter`, for the page and for
   `scripts/addon.py` alike. The page in `static/studio` is only loaded when somebody opens it.
 - **Files that changed** on the disk are noticed, because every file is compared with its SHA-256 when it is read.

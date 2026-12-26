@@ -11,7 +11,7 @@ import { t } from '../kit/i18n.js';
  *   program: boolean, rights: string[], hosts: string[], offers: string[], takes: string, kinds: string[], fields: Field[], widgets: string[],
  *   buttons: Record<string, string> }} Plan
  * @typedef {{ sdk: string, sdk_version: number, categories: Record<string, string>, kinds: string[], buttons: string[],
- *   permissions: { name: string, icon: string, title: string, text: string, risk: 'low' | 'some' | 'high', risk_name: string }[] }} About
+ *   permissions: { name: string, version: number, icon: string, title: string, text: string, risk: 'low' | 'some' | 'high', risk_name: string }[] }} About
  */
 
 const KEY = 'veil.studio';
@@ -81,12 +81,15 @@ export function manifestOf(plan, about) {
   const actions = names(pressed.map(name => plan.buttons[name]), 'action');
   const widgets = names(plan.widgets, 'widget');
   return {
-    sdk_version: about.sdk_version, id: idOf(plan), name: plan.name, version: '0.1.0', author: plan.author, license: plan.license, description: plan.description,
+    // The oldest one that is enough, so that the addon also works in older versions of Veil.
+    sdk_version: Math.max(1, ...about.permissions.filter(({ name }) => has(name)).map(({ version }) => version)), id: idOf(plan), name: plan.name, version: '0.1.0', author: plan.author, license: plan.license, description: plan.description,
     ...(plan.homepage && { homepage: plan.homepage }), category: plan.category, icon: plan.icon, permissions, entry_frontend: 'ui/index.js',
     ...(plan.program && { entry_backend: 'backend.js' }), ...(has('database') && { migrations: ['database/1.sql'] }),
     ...(has('input_files') && plan.takes && { accepts: { action: plan.takes, kinds: plan.kinds } }),
     ...(widgets.length && { widgets: widgets.map((id, index) => ({ id, name: plan.widgets[index] })) }),
     ...(pressed.length && { gamepad_actions: pressed.map((name, index) => ({ name: actions[index], label: plan.buttons[name], button: name })) }),
+    ...(has('notifications') && { notifications: [{ id: 'news', label: t('News') }] }), ...(has('dates') && { dates: [{ id: 'dates', label: t('Dates') }] }),
+    ...(has('measures') && { measures: [{ id: 'uses', label: t('Times used') }] }),
     ...(settings.length && { settings_schema: settings }),
   };
 }

@@ -14,7 +14,7 @@ import { moveTo } from './moving.js';
 import { computerSection } from './settings-computer.js';
 import { attempt, section } from './settings-parts.js';
 import { openUninstall, whyNotRemoved } from './uninstall.js';
-import { openNews, updatesSection } from './upkeep.js';
+import { updatesSection } from './upkeep.js';
 
 const STARTUP = {
   on: t('Veil starts when you log in to this computer.'),
@@ -84,7 +84,7 @@ function address() {
 }
 
 /** The cards about the program. How it runs is up to the owner. @param {import('./settings-addons.js').AddonList} list */
-export function programCards({ version, person }) {
+export function programCards({ person }) {
   const forOwner = () => {
     const updates = updatesSection();
     void attempt(updates.load);
@@ -92,10 +92,7 @@ export function programCards({ version, person }) {
   };
   const app = appCard();
   const [first, ...rest] = person.owner ? forOwner() : [];
-  return { stop: app.stop, elements: [first, app.element, ...rest,
-    section(t('About'), 'info', h('p', {}, t`Veil ${version}`), h('p', { class: 'soft' }, t('Free software by Elly and contributors, under the AGPL-3.0.'), ' ',
-      h('a', { href: 'https://github.com/lkotlarenko/Veil', target: '_blank', rel: 'noopener noreferrer' }, t('Source code'))),
-      h('div', { class: 'row' }, person.owner && button({ label: t('What is new'), icon: 'sparkles', onClick: () => { void attempt(openNews); } }), h('a', { class: 'button', href: '#/welcome' }, icon('compass'), t('Show the first steps again'))))].filter(card => !!card) };
+  return { stop: app.stop, elements: [first, app.element, ...rest].filter(card => !!card) };
 }
 
 /** What most people never need. @returns {import('./settings.js').Part} */

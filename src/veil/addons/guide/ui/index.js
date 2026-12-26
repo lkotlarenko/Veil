@@ -71,7 +71,8 @@ export default function start(host) {
         const count = steps?.filter(step => done.has(`${page.id}/${step.id}`)).length || 0;
         return h('li', {}, h('a', { class: 'card gd-page', href: `#/guide/${page.id}` }, sign(page.icon), h('span', { class: 'grow' }, h('strong', {}, page.title), h('span', { class: 'soft small' }, count && steps ? count === steps.length ? t('All done') : t`${count} of ${steps.length} done` : page.text)), icon('chevron-right')));
       })),
-      h('h2', {}, t('Every tool')), field.element, list, none];
+      h('h2', {}, t('Every tool')), field.element, list, none,
+      h('p', { class: 'soft' }, t('Veil was made by people, with the work of many others.'), ' ', h('a', { href: '#/settings/credits' }, t('See who made Veil')))];
   };
 
   // --- Step by step ---

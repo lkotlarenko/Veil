@@ -169,6 +169,7 @@ def test_gallery_files_are_offered_by_reference(browser: Browser, gallery: Galle
                 "extension",
                 "subtitle",
                 "calendar",
+                "export",
             ],
         },
         {
@@ -317,6 +318,24 @@ def test_a_sent_file_goes_to_an_addon_that_keeps_files(browser: Browser) -> None
             ref,
             keeper,
         )
+    assert len(browser.get("/api/addons/drop/files").json["files"]) == 1
+
+
+def test_a_file_is_put_where_it_can_be_shared(browser: Browser, monkeypatch: pytest.MonkeyPatch) -> None:
+    headers: dict[str, str | None] = {"Content-Type": "application/octet-stream", "X-Veil-Name": "Letter.pdf"}
+    sent = browser.send("POST", "/api/files/upload", b"%PDF-1.5 test", headers).json["file"]
+    lent = browser.post("/api/files/lend", {"ref": sent["ref"], "keeper": "drop"}).json
+    kept = browser.get("/api/addons/drop/files").json["files"]
+    assert [(file["id"], file["name"]) for file in kept] == [(lent["item"], "Letter.pdf")]
+    assert lent["name"] == "Letter.pdf"
+    # Tools that keep files, but have nothing that somebody could share like this, and made up ones.
+    for ref, keeper in ((sent["ref"], "gallery"), (sent["ref"], "notes"), (sent["ref"], "nothing"), ("upload:../../x", "drop"), ("job:1", "drop"), ("", "drop")):  # fmt: skip
+        assert browser.post("/api/files/lend", {"ref": ref, "keeper": keeper}).status in {400, 404}, (
+            ref,
+            keeper,
+        )
+    monkeypatch.setattr("veil.web.system.MAX_AT_ONCE", 5)
+    assert browser.post("/api/files/lend", {"ref": sent["ref"], "keeper": "drop"}).status == 413
     assert len(browser.get("/api/addons/drop/files").json["files"]) == 1
 
 

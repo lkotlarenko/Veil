@@ -7,6 +7,10 @@ in the repository that comes from someone else.
 
 ### Lucide 1.95.0
 
+Licence: ISC, and MIT for the icons of Feather
+
+Used for: All icons of Veil
+
 All icons of the page come from [Lucide](https://lucide.dev). They are in
 `src/veil/web/static/kit/icons.js`. Some of them were made for the Feather project,
 which has its own licence below.
@@ -56,6 +60,10 @@ SOFTWARE.
 ```
 
 ### parse5 8.1.1 and entities 9.0.0
+
+Licence: MIT and BSD-2-Clause
+
+Used for: Reading web pages for extensions of Folio
 
 Extensions of Folio read web pages with [parse5](https://github.com/inikulin/parse5), which
 uses [entities](https://github.com/fb55/entities). Both are in the one file
@@ -109,12 +117,20 @@ EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ### The interface of Aidoku extensions
 
+Licence: MIT
+
+Used for: The names and numbers that extensions of Folio use
+
 Folio runs extensions that were written for the app [Aidoku](https://github.com/Aidoku/Aidoku).
 Veil contains no code and no extensions of that project. The names and numbers of the
 interface come from its public library for extension authors,
 [aidoku-rs](https://github.com/Aidoku/aidoku-rs) (MIT).
 
 ### The strokes of KanjiVG, release of 2026-07-14
+
+Licence: CC BY-SA 4.0
+
+Used for: How each character of Kana is written
 
 Kana shows how each character is written. The strokes in `src/veil/addons/kana/ui/strokes.js` are an excerpt of
 [KanjiVG](https://kanjivg.tagaini.net), Copyright (C) 2009-2013 Ulrich Apel, which is shared under
@@ -141,6 +157,10 @@ The installers contain the [runtime packages](#runtime-packages) and the parts b
 | [AppImage runtime 20251108](https://github.com/AppImage/type2-runtime) with squashfuse, libfuse, zstd, zlib and musl | MIT. The parts: BSD-2-Clause, LGPL-2.1, BSD-3-Clause, Zlib, MIT | AppImage | Opens the AppImage. `scripts/build_installer.py` compares its SHA-256 |
 
 ### FSRS 6
+
+Licence: MIT
+
+Used for: The formulas that decide when a card comes back
 
 `src/veil/addons/cards/fsrs.py` is written for Veil. Its formulas and the 21 standard weights come from the
 [Open Spaced Repetition](https://github.com/open-spaced-repetition) project, whose Python library has this licence:
@@ -199,7 +219,7 @@ keeps it in its private data folder. Programs that are already on the computer a
 | FFmpeg 9.1 | GPL-3.0-or-later | [BtbN](https://github.com/BtbN/FFmpeg-Builds) for Linux and Windows, [Martin Riedl](https://ffmpeg.martin-riedl.de) for macOS | [ffmpeg.org](https://ffmpeg.org/download.html) and the pages of both builds | Reading and writing videos and sound |
 | yt-dlp 2026.12.12 | Unlicense | [PyPI](https://pypi.org/project/yt-dlp/) | [GitHub](https://github.com/yt-dlp/yt-dlp) | Finding the videos on a page |
 | yt-dlp-ejs 0.9.0 | Unlicense, MIT and ISC | [PyPI](https://pypi.org/project/yt-dlp-ejs/) | [GitHub](https://github.com/yt-dlp/ejs) | Scripts for yt-dlp |
-| Deno 2.9.10 | MIT | [GitHub](https://github.com/denoland/deno) | the same page | Running these scripts, and extensions of Folio, without access to files or the network |
+| Deno 2.9.10 | MIT | [GitHub](https://github.com/denoland/deno) | the same page | Runs the scripts of yt-dlp and the extensions of Folio, without access to files or the network |
 | Tesseract 5.5.4 | Apache-2.0 | The libraries inside [tesserocr 2.13.0](https://pypi.org/project/tesserocr/) (MIT). Its module for Python is not used | [GitHub](https://github.com/tesseract-ocr/tesseract) | Reading the text of scanned pages |
 | 23 languages for Tesseract | Apache-2.0 | [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast), commit 87416418657359cb625c412a48b6e1d6d41c29bd | the same page | One file for each language, two for Japanese |
 | whisper.cpp 1.9.6 | MIT | [GitHub](https://github.com/ggml-org/whisper.cpp), build b5907 | the same page | Writing down what is said |
@@ -225,22 +245,22 @@ brings the one of LLVM (Apache-2.0 WITH LLVM-exception).
 
 | Package | Licence | Size | Why Veil needs it |
 |---|---|---|---|
-| Starlette 1.11.2 | BSD-3-Clause | 348 KB | Requests and answers for the web server |
-| Uvicorn 0.58.0 | BSD-3-Clause | 380 KB | Web server |
-| cryptography 51.0.1 | Apache-2.0 OR BSD-3-Clause | 16 MB | Certificates and encrypted secrets. Python has neither |
-| Segno 1.6.6 | BSD-3-Clause | 288 KB | Draws the QR code on this computer. No other package is needed |
-| Pillow 13.0.0 | MIT-CMU | 20 MB | Makes the previews of the Gallery, and smaller or converted pictures. Python cannot read pictures itself |
-| pillow-heif 1.9.0 | BSD-3-Clause | 26 MB | Photos of iPhones (HEIC). Most browsers cannot show them |
-| pypdfium2 5.16.0 | BSD-3-Clause OR Apache-2.0 | 9 MB | Draws the pages of PDF files for Folio, and copies pages for PDF, in a separate process. Without its script engine, so nothing in a PDF can run |
-| mutagen 1.48.1 | GPL-2.0-or-later | 1.7 MB | Reads the title, artist, album, cover and lyrics inside music files for Tunes, in a separate process. Python cannot read them itself. Its licence allows version 3 of the GPL, which may be combined with the AGPL of Veil |
-| jeepney 0.9.0 | MIT | 488 KB | Shows the icon next to the clock on Linux through the message bus of the desktop. It needs no window toolkit. Not used on Windows and macOS |
-| AnyIO 4.16.0 | MIT | 608 KB | Needed by Starlette |
-| h11 0.16.0 | MIT | 124 KB | Needed by Uvicorn |
-| Click 8.5.1 | BSD-3-Clause | 468 KB | Needed by Uvicorn |
-| idna 3.22 | BSD-3-Clause | 356 KB | Needed by AnyIO |
-| typing_extensions 4.16.0 | PSF-2.0 | 164 KB | Needed by AnyIO and Starlette before Python 3.15 |
-| CFFI 2.1.1 | MIT-0 | 760 KB | Needed by cryptography |
-| pycparser 3.12 | BSD-3-Clause | 256 KB | Needed by CFFI |
+| [Starlette 1.11.2](https://pypi.org/project/starlette/) | BSD-3-Clause | 348 KB | Requests and answers for the web server |
+| [Uvicorn 0.58.0](https://pypi.org/project/uvicorn/) | BSD-3-Clause | 380 KB | Web server |
+| [cryptography 51.0.1](https://pypi.org/project/cryptography/) | Apache-2.0 OR BSD-3-Clause | 16 MB | Certificates and encrypted secrets. Python has neither |
+| [Segno 1.6.6](https://pypi.org/project/segno/) | BSD-3-Clause | 288 KB | Draws the QR code on this computer. No other package is needed |
+| [Pillow 13.0.0](https://pypi.org/project/pillow/) | MIT-CMU | 20 MB | Makes the previews of the Gallery, and smaller or converted pictures. Python cannot read pictures itself |
+| [pillow-heif 1.9.0](https://pypi.org/project/pillow-heif/) | BSD-3-Clause | 26 MB | Photos of iPhones (HEIC). Most browsers cannot show them |
+| [pypdfium2 5.16.0](https://pypi.org/project/pypdfium2/) | BSD-3-Clause OR Apache-2.0 | 9 MB | Draws the pages of PDF files for Folio, and copies pages for PDF, in a separate process. Without its script engine, so nothing in a PDF can run |
+| [mutagen 1.48.1](https://pypi.org/project/mutagen/) | GPL-2.0-or-later | 1.7 MB | Reads the title, artist, album, cover and lyrics inside music files for Tunes, in a separate process. Python cannot read them itself. Its licence allows version 3 of the GPL, which may be combined with the AGPL of Veil |
+| [jeepney 0.9.0](https://pypi.org/project/jeepney/) | MIT | 488 KB | Shows the icon next to the clock on Linux through the message bus of the desktop. It needs no window toolkit. Not used on Windows and macOS |
+| [AnyIO 4.16.0](https://pypi.org/project/anyio/) | MIT | 608 KB | Needed by Starlette |
+| [h11 0.16.0](https://pypi.org/project/h11/) | MIT | 124 KB | Needed by Uvicorn |
+| [Click 8.5.1](https://pypi.org/project/click/) | BSD-3-Clause | 468 KB | Needed by Uvicorn |
+| [idna 3.22](https://pypi.org/project/idna/) | BSD-3-Clause | 356 KB | Needed by AnyIO |
+| [typing_extensions 4.16.0](https://pypi.org/project/typing-extensions/) | PSF-2.0 | 164 KB | Needed by AnyIO and Starlette before Python 3.15 |
+| [CFFI 2.1.1](https://pypi.org/project/cffi/) | MIT-0 | 760 KB | Needed by cryptography |
+| [pycparser 3.12](https://pypi.org/project/pycparser/) | BSD-3-Clause | 256 KB | Needed by CFFI |
 
 The `cryptography` package contains OpenSSL (Apache-2.0). There is no finished package for Macs with
 an Intel processor, so there it is built from its source with locked tools and uses the OpenSSL of

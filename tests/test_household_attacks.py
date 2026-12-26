@@ -45,9 +45,9 @@ OF_THE_COMPUTER = {
     "GET /api/services", "POST /api/services", "POST /api/services/test", "POST /api/services/remove",
     "POST /api/backup/plan", "POST /api/backup/send", "GET /api/backup/snapshots", "GET /api/backup/snapshots/{name}",
     "GET /api/community", *(f"POST /api/community/{name}" for name in (
-        "allow", "offers", "repositories", "repositories/remove", "install", "file", "file/install", "retry", "remove", "forget")),
+        "allow", "discover", "offers", "repositories", "repositories/remove", "install", "file", "file/install", "retry", "remove", "forget")),
     "GET /api/diagnostics", *(f"POST /api/diagnostics/{name}" for name in ("seen", "clear", "report", "start")),
-    "GET /api/studio", "POST /api/studio/check", "POST /api/studio/starter",
+    "GET /api/studio", "POST /api/studio/check", "POST /api/studio/starter", "POST /api/studio/entry",
 }  # fmt: skip
 FOR_EVERYBODY = {
     "GET /api/health", "GET /api/session", "POST /api/setup", "POST /api/setup/link", "POST /api/login", "POST /api/join",

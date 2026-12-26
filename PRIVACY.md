@@ -49,9 +49,9 @@ from it. The owner password is only used by your own copy of Veil.
   import never loads anything from the internet: pictures that a package only links to are left out. An export
   contains what you learned only if you switch that on.
 - **Meds** keeps your medicines, their schedules, what you took and when, your reasons and a small photo of each box in the database and the data folder of this computer. The place, the time and the camera are removed from photos. Nothing of it goes
-  to a doctor, a company or a register. What you print or save as a file is up to you. A notification outside of Veil never names a medicine. A backup contains all of this, so choose one with encryption.
+  to a doctor, a company or a register. What you print or save as a file is up to you. A notification outside of Veil never names a medicine. If you share a medicine with another person, they see its schedule, its supply, its photo and the doses of today, and nothing else. A backup contains all of this, so choose one with encryption.
 - **Finances** keeps your accounts, entries, plans and photos of receipts in the database and the data folder of this computer. It never talks to a bank. Others only see a budget that you share, and never your accounts or entries.
-- **Health** keeps what you drank, measured and wrote down, your habits and your cravings in the database of this computer. Nothing of it goes anywhere, and it cannot be shared. A notification outside of Veil and the calendar never say what a habit is about.
+- **Health** keeps what you drank, measured and wrote down, your habits and your cravings in the database of this computer. Nothing of it goes anywhere. Another person who uses your Veil only sees a single habit that you share: its days and milestones, never your reasons or cravings. A notification outside of Veil and the calendar never say what a habit is about.
   A file that you bring from your phone is only read. What you save as a file is up to you. Backups contain Finances and Health, so choose one with encryption.
 - **Calendar** keeps your events in the database, also copies of those from calendars elsewhere. The address and the password of a connection are encrypted, and are never sent back to a browser. A notification outside of Veil only names an event if you switch that
   on. Dates of your other tools are read when you look at them and are not copied.
@@ -121,7 +121,8 @@ Folio contacts a catalogue, a repository or a site only when you add it, open it
 **Check for new chapters**. They see your IP address and what you ask for. An extension decides which addresses it
 needs. Your browser gets every picture from Veil. Your own files are never looked up on the internet.
 
-If you allow addons by other people, Veil contacts a repository when you add it, look for addons or install one. It sees your IP
+If you allow addons by other people, Veil contacts a repository when you add it, look for addons or install one. The community list is such a repository on GitHub. It is
+off until you switch it on, and Veil only loads it while you look for addons. It sees your IP
 address. An addon can contact the servers that you confirmed, or every public one if it says so before you install it. They get
 what it sends, which can be anything that you type into it or hand to it. The requests come from Veil, without cookies or details of your
 browser. Veil never looks for updates of addons by itself.

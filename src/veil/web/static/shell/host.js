@@ -14,7 +14,7 @@ import { keepJob } from '../components/keep-job.js';
 import { manyField } from '../components/many-field.js';
 import { setupCard } from '../components/programs.js';
 import { resultCard } from '../components/result-card.js';
-import { actionFor, chooseReceiver, keepersFor, placesFor, receivers } from '../components/send-to.js';
+import { actionFor, chooseReceiver, keepersFor, peopleFor, placesFor, receivers } from '../components/send-to.js';
 import { shareFile } from '../components/share-file.js';
 import { chooseSharedFolder } from '../components/shared-folder.js';
 import { askSpeech } from '../components/speech-dialog.js';
@@ -35,7 +35,7 @@ import { createLive } from '../kit/live.js';
 import { memory } from '../kit/memory.js';
 
 /**
- * @typedef {{ id: string, name: string, short_name: string, words?: string, description: string, icon: string, category: string, has_page: boolean, has_style: boolean, badge: string,
+ * @typedef {{ id: string, name: string, short_name: string, words?: string, description: string, icon: string, category: string, has_page: boolean, has_style: boolean, badge: string, lends?: string, shares?: boolean,
  *   frame: { token: string, entry: string, has_style: boolean, author: string, version: string, pad_actions: { name: string, label: string, button: string }[] } | null,
  *   accepts: { action: string, actions: Record<string, string>, kinds: string[], endings: string[] } | null, links: { action: string } | null, shortcuts: { title: string, path: string, text: string, words: string, icon: string }[], programs: string[],
  *   settings: import('../kit/form.js').Setting[], values: Record<string, any> }} AddonInfo
@@ -68,13 +68,15 @@ export function createHost(addon, root, shell) {
   const follow = (kind, handler) => { const stop = onNews(kind, handler); stops.push(stop); return stop; };
   /** The finished file of an own job as another addon gets it. @param {import('../kit/events.js').Job} job */
   const finished = job => [{ ref: `job:${job.id}`, name: job.file, kind: kindOf(job.file), size: job.size, thumb: '' }];
+  /** Somebody who uses this Veil can get one file. An addon that shares its own files has a better way. @param {{ kind: string, size?: number, ref?: string }[]} files */
+  const people = files => (files.length === 1 ? peopleFor(files[0], { addons: shell.addons().filter(({ id }) => id !== addon.id), household: shell.list().household, ref: () => files[0].ref || '' }) : []);
   /** @param {import('../kit/events.js').Job} job */
   const sendJob = async job => {
-    const chosen = await chooseReceiver(receivers(shell.addons(), finished(job), addon.id), finished(job));
+    const chosen = await chooseReceiver(receivers(shell.addons(), finished(job), addon.id), finished(job), people(finished(job)));
     if (chosen) shell.open(chosen.id, finished(job));
   };
   /** @param {import('../kit/events.js').Job} job */
-  const next = job => (receivers(shell.addons(), finished(job), addon.id).length ? () => sendJob(job) : undefined);
+  const next = job => (receivers(shell.addons(), finished(job), addon.id).length || people(finished(job)).length ? () => sendJob(job) : undefined);
   const host = {
     addon, root,
     /** It is aborted when the page is closed for good. Everything that listens outside of ``root`` gets it. */
@@ -145,15 +147,15 @@ export function createHost(addon, root, shell) {
     },
     /** Ask into which folder new files go. */
     chooseSharedFolder,
-    /** Whether another addon can use these files, or files of these kinds. @param {(string | { kind: string, name: string })[]} files */
-    canSend: files => receivers(shell.addons(), files.map(file => (typeof file === 'string' ? { kind: file } : file)), addon.id).length > 0,
+    /** Whether another addon or person can get these files, or files of these kinds. @param {(string | { kind: string, name: string })[]} files */
+    canSend: files => { const all = files.map(file => (typeof file === 'string' ? { kind: file, name: '' } : file)); return receivers(shell.addons(), all, addon.id).length > 0 || (!addon.shares && people(all).length > 0); },
     /**
      * Open own files in another addon, or do something else with them. With ``save``, small files can also go into a folder or into Drop.
      * @param {{ id: string | number, name: string, kind: string, size: number, thumb: string }[]} items @param {import('../components/send-to.js').Extra[]} [extras] @param {{ save?: boolean }} [options]
      */
     sendTo: async (items, extras = [], { save = false } = {}) => {
       const files = items.map(({ id, name, kind, size, thumb }) => ({ ref: `${addon.id}:${id}`, name, kind, size, thumb }));
-      const chosen = await chooseReceiver(receivers(shell.addons(), files, addon.id), files, [...extras, ...(save ? await placesFor(files, { self: addon.id, inside: addon.name }) : [])]);
+      const chosen = await chooseReceiver(receivers(shell.addons(), files, addon.id), files, [...extras, ...(addon.shares ? [] : people(files)), ...(save ? await placesFor(files, { self: addon.id, inside: addon.name }) : [])]);
       if (chosen) shell.open(chosen.id, files);
     },
     /** What other addons do with one kind of files, for buttons that open a file there at once. @param {string} kind */
@@ -189,7 +191,7 @@ export function createHost(addon, root, shell) {
      * Offer what can be done with a file that this page made: save it on the device, put it into another addon, or open it there.
      * @param {{ name: string, kind: string, content: Blob }} file
      */
-    shareFile: file => shareFile(file, { addons: shell.addons(), self: addon.id, open: shell.open }),
+    shareFile: file => shareFile(file, { addons: shell.addons(), self: addon.id, open: shell.open, household: shell.list().household }),
     /**
      * A card that sets up the programs this addon needs, or null if they are there. ``ready`` runs afterwards.
      * An addon that needs some programs only for a part of its work names those in ``programs``.

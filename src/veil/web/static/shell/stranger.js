@@ -9,7 +9,7 @@ import { sentences, t } from '../kit/i18n.js';
 
 /**
  * @typedef {{ icon: string, title: string, text: string, new: boolean, strong: boolean, risk: 'low' | 'some' | 'high', risk_name: string }} Want
- * @typedef {{ id: string, name: string, version: string, author: string, license: string, homepage: string, description: string, icon: string,
+ * @typedef {{ id: string, name: string, version: string, author: string, license: string, homepage: string, description: string, icon: string, category: string, words: string, listed: boolean,
  *   has_program: boolean, new_program: boolean, wants: Want[], repository: string, address: string }} Facts
  * @typedef {Facts & { sha256: string, size: number, state: 'new' | 'installed' | 'update' | 'other', before: string }} Offer
  */
@@ -33,6 +33,7 @@ export async function confirmInstall(offer) {
   const update = offer.state === 'update';
   const dialog = openDialog({ title: update ? t`Update “${offer.name}” to ${offer.version}?` : t`Install “${offer.name}”?`, className: 'large', content: [
     h('div', { class: 'warning' }, icon('triangle-exclamation-point'), h('div', { class: 'grow' }, h('p', {}, h('strong', {}, t('This addon was made by somebody else. It is not part of Veil, and nobody at Veil checked it.'))),
+      offer.listed && h('p', {}, t('It is in the community list. Automatic checks looked at its description, its licence and its files, but they cannot tell whether it means well.')),
       h('p', {}, t('Only go on if you know and trust its author. Never type passwords of other services into it.')))),
     update && h('p', {}, sentences(t`You have version ${offer.before}.`, offer.new_program && t('The new version also brings a program.'), offer.wants.some(want => want.new) && t('It wants more than before.'))),
     ...factsOf(offer),

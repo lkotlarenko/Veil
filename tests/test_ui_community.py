@@ -4,10 +4,12 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import pytest
 from addon import write_package
@@ -19,11 +21,13 @@ from tests.browser import (  # type: ignore[attr-defined]
     Pad,
     playwright,
 )
-from tests.community import SITE, Repository, allow, install, manifest
+from tests.community import SITE, Repository, allow, entry, install, manifest
 from tests.helpers import Answer, Browser, FakeWeb, wait_for
+from tests.household import invite
 from tests.test_ui_folio import DARK, PHONE
 from tests.tools import Listener, needs_tools, use_tools
 from veil.app import ADDONS, Application
+from veil.core.community.sources import CATALOG
 from veil.core.manifest import SDK, parse_manifest
 
 expect = playwright.expect
@@ -128,6 +132,37 @@ def test_it_looks_right_everywhere(open_page: OpenPage, shop: Repository, veil: 
     look(page, f"community-{options.get('color_scheme', 'phone')}-{options['viewport']['width'] if 'viewport' in options else 0}")  # fmt: skip
     page.locator("li", has_text="A name with exactly").get_by_role("button", name="Install").click()
     look(page, "community-warning-small")
+
+
+@pytest.mark.parametrize("options", [{}, DARK, PHONE, {**PHONE, "viewport": {"width": 320, "height": 640}}])
+def test_the_community_list(open_page: OpenPage, shop: Repository, veil: Application, web: FakeWeb, options: dict[str, Any]) -> None:  # fmt: skip
+    allow(veil)
+    parts = urlsplit(CATALOG)
+    listed = [
+        entry(manifest(id=f"tool-{number}", name=name, category=category, description=text), f"{number}".encode(), package=f"https://{SITE}/{number}.veiladdon")
+        for number, (name, category, text) in enumerate([("Recipes", "life", "Keeps what you cook."), ("Birds", "browse", "Names the birds outside."), ("Runes", "words", "Writes like long ago."), *((f"Tool {n}", "more", "Does more.") for n in range(4))])
+    ]  # fmt: skip
+    web.pages[f"{parts.hostname}{parts.path}"] = Answer(body=json.dumps({"veil_addons": 1, "name": "Community", "addons": listed}).encode())  # fmt: skip
+    page = open_page("#/settings/addons", **options)
+    expect(page.get_by_role("heading", name="Discover addons")).to_be_visible()
+    asked = len(web.requests)
+    page.get_by_role("switch", name="Show the community list").click()
+    offers = page.get_by_role("list", name="Addons to install")
+    expect(offers.get_by_role("listitem")).to_have_count(7)
+    assert len(web.requests) == asked + 1
+    expect(offers.get_by_text("Community list", exact=True)).to_have_count(7)
+    look(page, f"discover-{len(options)}-{options.get('viewport', {}).get('width', 0)}")
+    page.get_by_label("Search addons").fill("bird")
+    expect(offers.get_by_role("listitem")).to_have_count(1)
+    page.get_by_label("Search addons").fill("")
+    page.get_by_role("group", name="Category").get_by_text("Words").click()
+    expect(offers.get_by_role("listitem")).to_have_count(1)
+    expect(offers).to_contain_text("Runes")
+    offers.get_by_role("button", name="Install: Runes").click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog).to_contain_text("not part of Veil")
+    expect(dialog.get_by_role("button", name="Cancel")).to_be_focused()
+    look(page, f"discover-warning-{len(options)}")
 
 
 def test_everything_works_with_a_gamepad(open_page: OpenPage, shop: Repository, veil: Application) -> None:
@@ -563,6 +598,38 @@ def test_the_example_works(open_page: OpenPage, example: str, tmp_path: Path) ->
     frame.get_by_role("button", name="Back").click()
     frame.get_by_role("button", name="Reading speed").click()
     expect(page.get_by_role("dialog")).to_contain_text("Words per minute")
+
+
+@needs_tools
+def test_the_example_shares_a_text(
+    open_page: OpenPage, example: str, veil: Application, browser: Browser
+) -> None:
+    from tests.helpers import finish
+
+    ben = invite(veil, browser, "Ben")
+    page = open_page(f"#/{example}")
+    frame = frame_of(page)
+    frame.get_by_label("Your text").fill("Soup is good")
+    frame.get_by_role("button", name="Count", exact=True).click()
+    frame.get_by_role("button", name="Share: Soup is good").click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog).to_contain_text("Share “Soup is good”")
+    dialog.get_by_role("group", name="Ben may").get_by_role("button", name="Look and copy").click()
+    dialog.get_by_role("button", name="Save").click()
+    expect(dialog).to_have_count(0)
+    share = ben.browser.get("/api/shares").json["got"][0]
+    assert share["title"] == "Soup is good"
+    ben.browser.post("/api/shares/answer", {"id": share["id"], "accept": True})
+    job = ben.browser.post("/api/shared/keep", {"id": share["id"]}).json["job"]
+    assert finish(ben.space.jobs, job["id"]).state == "succeeded"
+    # The search leads to exactly this text.
+    page.goto(page.url.split("#")[0] + "#/")
+    page.keyboard.press("Control+k")
+    page.get_by_role("dialog").get_by_role("searchbox").or_(
+        page.get_by_role("dialog").get_by_role("combobox")
+    ).first.fill("soup")
+    page.get_by_role("dialog").get_by_text("Soup is good").first.click()
+    expect(frame.get_by_label("Search")).to_have_value("Soup is good")
 
 
 def test_the_example_follows_the_rules() -> None:

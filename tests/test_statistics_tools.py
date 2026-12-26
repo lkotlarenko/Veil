@@ -159,7 +159,7 @@ def test_percent_of_a_long_time_is_not_the_average_of_its_days(veil: Application
 
 def test_files_that_left_again_were_still_counted(veil: Application, browser: Browser) -> None:
     context = veil.own.addons.addons["drop"].context
-    ids = [veil.own.addons.addons["drop"].store.add("a.txt", path) for path in _files(veil)]  # type: ignore[attr-defined]
+    ids = [veil.own.addons.addons["drop"].store.add("a.txt", path)["id"] for path in _files(veil)]  # type: ignore[attr-defined]
     assert browser.post("/api/addons/drop/remove", {"ids": ids}).status == 200
     numbers = measured(look(browser, "drop"))
     assert (numbers["files"]["total"], numbers["size"]["total"], numbers["size"]["unit"]) == (2, 30, "B")

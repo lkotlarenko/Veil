@@ -53,6 +53,8 @@ class Source:
         (self.folder / name).write_bytes(path.read_bytes())
         return name
 
+    keep_to_share = keep_file
+
 
 @pytest.fixture
 def cards(veil: Application, tmp_path: Path) -> CardsAddon:

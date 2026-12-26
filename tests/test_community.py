@@ -12,17 +12,18 @@ import zipfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import pytest
 
-from tests.community import INDEX, SITE, Repository, allow, ask, install, manifest, package
+from tests.community import INDEX, SITE, Repository, allow, ask, entry, install, manifest, package
 from tests.helpers import Answer, Browser, FakeWeb, Seen, finish, wait_for
 from tests.languages import spanish
 from veil.app import Application
 from veil.core.community import guest, sources
 from veil.core.community.guests import DAMAGED
 from veil.core.community.library import CRASHING
-from veil.core.community.sources import candidates, find_index, read_index
+from veil.core.community.sources import CATALOG, candidates, find_index, read_index
 from veil.core.errors import Problem
 from veil.core.folders import Folders
 
@@ -697,3 +698,76 @@ def test_strangers_reach_nothing(able: str, browser: Browser) -> None:
     for origin in ("null", "https://evil.example", None):
         reply = browser.send("POST", f"/api/addons/{able}/ask", {}, {"Origin": origin})
         assert reply.status == 403
+
+
+# --- The community list ---
+
+
+def list_it(web: FakeWeb, *entries: dict[str, Any], name: str = "Community") -> None:
+    parts = urlsplit(CATALOG)
+    web.pages[f"{parts.hostname}{parts.path}"] = Answer(body=json.dumps({"veil_addons": 1, "name": name, "addons": list(entries)}).encode())  # fmt: skip
+
+
+def test_the_community_list_is_off_until_the_owner_wants_it(shop: Repository, veil: Application, web: FakeWeb, browser: Browser) -> None:  # fmt: skip
+    shop.offer(manifest())
+    list_it(web, {**shop.entries["hello"], "package": f"https://{SITE}/hello-1.0.0.veiladdon"})
+    veil.community.allow(False)
+    assert browser.get("/api/community").json["discover"] is False
+    assert (
+        browser.post("/api/community/discover", {"discover": True}).status == 403
+    )  # Nothing by others is allowed yet.
+    veil.community.allow(True)
+    asked = len(web.requests)
+    assert veil.community.offers(fresh=True)["offers"] == []
+    with pytest.raises(Problem, match="not in the list"):
+        veil.community.install(CATALOG, "x-hello", shop.entries["hello"]["sha256"])
+    assert len(web.requests) == asked
+    assert browser.post("/api/community/discover", {"discover": True}).json["discover"] is True
+    assert len(web.requests) == asked  # Switching it on asks nobody yet.
+    (offer,) = browser.post("/api/community/offers", {"fresh": True}).json["offers"]
+    assert offer["listed"] is True and offer["category"] == "more" and offer["repository"] == CATALOG
+    assert (
+        finish(veil.jobs, veil.community.install(CATALOG, "x-hello", offer["sha256"]).id).state == "succeeded"
+    )
+    (item,) = veil.community.public()["installed"]
+    assert item["listed"] is True and item["address"].startswith("https://github.com/")
+    veil.community.discover(False)
+    assert veil.community.offers(fresh=True)["offers"] == [] and "x-hello" in installed(veil)
+
+
+def test_no_list_can_say_that_it_is_the_community_list(
+    shop: Repository, veil: Application, web: FakeWeb
+) -> None:
+    veil.community.allow(True)
+    shop.offer(manifest(), listed=True)
+    index = {"veil_addons": 1, "addons": list(shop.entries.values())}
+    web.pages[f"{SITE}/addons.json"] = Answer(body=json.dumps({**index, "name": "Community list", "listed": True}).encode())  # fmt: skip
+    veil.community.add_repository(INDEX)
+    found = veil.community.offers(fresh=True)
+    assert found["offers"] == [] and "listed" in found["problems"][0]  # Unknown words are refused as always.
+    shop.offer(manifest())
+    assert [offer["listed"] for offer in veil.community.offers(fresh=True)["offers"]] == [False]
+    with pytest.raises(Problem, match="Switch it on above"):
+        veil.community.add_repository(CATALOG)
+
+
+def test_an_addon_of_a_repository_is_never_replaced_by_the_list(shop: Repository, veil: Application, web: FakeWeb) -> None:  # fmt: skip
+    veil.community.allow(True)
+    shop.offer(manifest())
+    install(veil)
+    veil.community.discover(True)
+    list_it(web, entry(manifest(version="9.0.0", author="Somebody else"), b"x", package=f"https://{SITE}/other.veiladdon"))  # fmt: skip
+    states = {offer["listed"]: offer["state"] for offer in veil.community.offers(fresh=True)["offers"]}
+    assert states == {True: "other", False: "installed"}
+    with pytest.raises(Problem, match="came from another place"):
+        veil.community.install(CATALOG, "x-hello", hashlib.sha256(b"x").hexdigest())
+
+
+def test_a_damaged_community_list_is_explained(shop: Repository, veil: Application, web: FakeWeb) -> None:
+    veil.community.allow(True)
+    veil.community.discover(True)
+    parts = urlsplit(CATALOG)
+    for body in (b"<html>", b'{"veil_addons": 7, "addons": []}', b"[" * 9000):
+        web.pages[f"{parts.hostname}{parts.path}"] = Answer(body=body)
+        found = veil.community.offers(fresh=True)
+        assert found["offers"] == [] and found["problems"][0].startswith("Community list: ")

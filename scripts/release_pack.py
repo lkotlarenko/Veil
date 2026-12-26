@@ -42,7 +42,7 @@ ALLOWED_FILES = (
 ALLOWED_TREES = {
     ".github": {".md", ".yml"},
     # With the example addon.
-    "docs": {".css", ".html", ".js", ".json", ".md", ".png", ".sql", ".svg", ".txt", ".webp"},
+    "docs": {".css", ".html", ".js", ".json", ".md", ".png", ".sql", ".svg", ".txt", ".veiladdon", ".webp"},
     "packaging": {"", ".desktop", ".iss", ".manifest", ".plist", ".xml"},
     "scripts": {".py"},
     # With the starter addon of the studio.

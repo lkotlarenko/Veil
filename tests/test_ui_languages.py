@@ -94,6 +94,7 @@ SETTINGS = [
     "gamepad",
     "security",
     "advanced",
+    "credits",
 ]
 PLACES = ["", *(f"#/{addon.id}" for addon in ADDONS), "#/shared", "#/welcome", "#/settings", *(f"#/settings/{name}" for name in SETTINGS)]  # fmt: skip
 

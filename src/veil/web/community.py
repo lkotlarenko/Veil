@@ -29,6 +29,12 @@ def post_allow(exchange: Exchange) -> dict[str, Any]:
     return get_community(exchange)
 
 
+def post_discover(exchange: Exchange) -> dict[str, Any]:
+    """Show the community list, or do not."""
+    exchange.host.community.discover(_switch(exchange, "discover"))
+    return get_community(exchange)
+
+
 def post_offers(exchange: Exchange) -> dict[str, Any]:
     """Ask all repositories what they offer. Nothing does this without a click."""
     return exchange.host.community.offers(fresh=exchange.data.get("fresh") is True)
@@ -93,6 +99,7 @@ def post_forget(exchange: Exchange) -> dict[str, Any]:
 ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/community", get_community, owner=True),
     Endpoint("POST", "/api/community/allow", post_allow, owner=True),
+    Endpoint("POST", "/api/community/discover", post_discover, owner=True),
     Endpoint("POST", "/api/community/offers", post_offers, owner=True),
     Endpoint("POST", "/api/community/repositories", post_repository, owner=True),
     Endpoint("POST", "/api/community/repositories/remove", post_remove_repository, owner=True),

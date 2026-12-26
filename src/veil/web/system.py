@@ -175,6 +175,19 @@ def post_keep_upload(exchange: Exchange) -> dict[str, Any]:
     return {"name": inputs.keep(exchange.text("keeper", 64), file.name, file.path)}
 
 
+def post_lend(exchange: Exchange) -> dict[str, Any]:
+    """Put a file, or the result of a task, where the user can share it with somebody. Who that is, the dialog for sharing asks."""
+    addons = exchange.app.addons
+    keeper, file = exchange.text("keeper", 64), addons.inputs.open(exchange.text("ref"))
+    if keeper not in {stand.id for stand in addons.stands.values() if stand.about.lends}:
+        raise Problem("Choose where the file should go.")
+    if file.size > MAX_AT_ONCE:
+        raise Problem(
+            "This file is too large for this way. Save it first, and share it from there.", status=413
+        )
+    return {"item": addons.inputs.keep_to_share(keeper, file.name, file.path), "name": file.name}
+
+
 def post_save_files(exchange: Exchange) -> dict[str, Any]:
     """Copy some small files into a shared folder, such as one of the Gallery. Anything larger is a job."""
     addons = exchange.app.addons
@@ -406,6 +419,7 @@ ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("POST", "/api/files/upload", _no_handler, upload=_Upload),
     Endpoint("POST", "/api/files/remove", post_remove_upload),
     Endpoint("POST", "/api/files/keep", post_keep_upload),
+    Endpoint("POST", "/api/files/lend", post_lend),
     Endpoint("POST", "/api/files/save", post_save_files),
     Endpoint("GET", "/api/subtitles", get_subtitles),
     Endpoint("GET", "/api/subtitles/cues", get_cues),

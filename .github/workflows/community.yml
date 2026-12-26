@@ -1,0 +1,44 @@
+name: Community list
+
+# Checks a proposal for docs/community. The rules come from the main branch, so a proposal cannot change how it is checked.
+# Nothing of an addon runs here, and the job can only read.
+on:
+  pull_request:
+    paths: ["docs/community/**"]
+  push:
+    branches: [main]
+    paths: ["docs/community/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: community-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Entries and packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: The rules, and the list as it is now
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          path: rules
+          persist-credentials: false
+      - name: The proposal
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: proposal
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - run: python -m pip install --require-hashes --only-binary :all: -r rules/requirements.txt
+      - name: Compare each new entry with its package
+        run: python rules/scripts/community.py --folder proposal/docs/community check --before rules/docs/community
+      - name: The list is up to date
+        if: github.event_name == 'push'
+        run: python rules/scripts/community.py --folder proposal/docs/community build --test

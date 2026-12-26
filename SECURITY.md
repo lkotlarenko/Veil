@@ -204,7 +204,9 @@ flowchart TB
 | Searching over everything | Needs a login like everything else. Addons that are switched off are not asked. An answer can only lead to a place in its own addon, and never contains a path of this computer. Words that somebody looks for are never logged |
 | Folders made or used by a request | A page only sends the number of a folder. Names with paths, drives, network names, names of devices, dots or spaces at the end, or only another size of letters than an existing one are refused. No part of the way below the chosen folder may be a link or a junction. The way is checked again after a folder was made and right before each moved file. Only empty folders can be removed, and never the chosen ones |
 | Notifications that try to run something | The scripts for the messages of the system are fixed. Texts are given to them as values, after the end of the options, quoted or as variables, and signs for markup are taken apart |
-| A tool that floods the screen | 12 notifications and 30 reminders in an hour, then a single one that only counts. Each addon can only change its own. Addons by other people cannot send any |
+| A tool that floods the screen | 12 notifications and 30 reminders in an hour, then a single one that only counts. Each addon can only change its own. Addons by other people need a permission for it, their name always stands next to the text, and you can switch off each kind |
+| An addon that puts things into other parts of Veil | Dates, search results, numbers, reminders and things to share are short plain texts in tables of Veil, with a limit for each. None of its programs run when somebody looks, so it does not learn who does. A result can only open a page of the addon itself. Only a dialog of Veil gives something to another person |
+| A harmful entry in the community list | The list is off by default. Each entry is checked like that of a stranger, and Veil only installs a package with exactly the listed SHA-256. The check of proposals uses the rules of the main branch, can only read, and never runs anything of the package |
 | Somebody who sees your screen | Names of files and services are only in the list inside Veil. **Show details** hides everything else outside of it |
 | Broken addons | Each one is loaded on its own. If that fails, it stays off and Veil starts without it. A page that does not answer within 10 seconds is closed, and a program that keeps crashing is switched off |
 | Pages from sites that are no pictures | Only known picture types, recognised by their first bytes, never SVG. Your browser gets them from Veil, so the site does not see it |
@@ -255,6 +257,7 @@ flowchart TB
   with your user account, so a fault in an image library could still read your files.
 - What an extension of Folio does with what it knows. It sees what you search and read on its site and the
   login that you enter for it, and it can send that to any public address. Only add repositories you trust.
+- What the checks of the community list cannot see. They find mistakes and simple tricks, but no hidden intention. Read what an addon may do, also if it is in the list.
 - What an addon by somebody else does with what you give it. It can send that to the servers that you confirmed. Inside its own
   frame it can show anything, also something that looks like Veil. Never type a password into it.
 - Small ways out of such a frame. Browsers have no complete switch for direct connections between browsers (WebRTC), and may look up names

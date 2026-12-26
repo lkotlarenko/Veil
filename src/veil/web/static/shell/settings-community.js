@@ -11,12 +11,13 @@ import { isFinished, jobs } from '../kit/events.js';
 import { settingsForm, switchField, textField } from '../kit/form.js';
 import { t } from '../kit/i18n.js';
 import { attempt, section } from './settings-parts.js';
+import { offerList, originBadge } from './settings-discover.js';
 import { confirmInstall, factsOf } from './stranger.js';
 
 /**
  * @typedef {import('./stranger.js').Offer} Offer
  * @typedef {import('./stranger.js').Facts & { trouble: string }} Installed
- * @typedef {{ allowed: boolean, installed: Installed[], repositories: { url: string, name: string, address: string }[],
+ * @typedef {{ allowed: boolean, discover: boolean, installed: Installed[], repositories: { url: string, name: string, address: string }[],
  *   kept: { id: string, name: string }[], jobs: import('../kit/events.js').Job[] }} Community
  */
 
@@ -33,16 +34,26 @@ export function communitySection(shell) {
   const body = h('div', { class: 'stack fill' });
   const progress = h('div', { class: 'stack fill' });
   const installedList = h('ul', { class: 'stack fill' });
-  const offerList = h('div', { class: 'stack fill', role: 'status' });
+  const told = h('div', { class: 'stack fill', role: 'status' });
+  const shown = offerList({ categories: () => shell.list().categories, install: offer => { void attempt(async () => {
+    if (await confirmInstall(offer)) follow((await api('/api/community/install', { repository: offer.repository, addon: offer.id, sha256: offer.sha256 })).job);
+  }); } });
   const kept = h('div', { class: 'stack fill' });
   const repositories = h('ul', { class: 'list' });
   const allow = switchField({ label: t('Allow addons by other people'), checked: false, help: t('They run locked in: they cannot see your files, your passwords or the rest of Veil. They can still misuse what you hand to them, so only install those that you trust.'),
     onChange: allowed => { void attempt(async () => {
       try { use(await api('/api/community/allow', { allowed })); } finally { allow.input.checked = !!now?.allowed; }
       await shell.reload();
-      toast(allowed ? t('Allowed. Add a repository to find some.') : t('Addons by other people are off. They stay installed, and their data stays.'));
+      toast(allowed ? t('Allowed. Switch on the community list, or add a repository.') : t('Addons by other people are off. They stay installed, and their data stays.'));
     }); } });
   allow.input.dataset.community = 'allow';
+  const discover = switchField({ label: t('Show the community list'), checked: false, help: t('A public list on GitHub to which everybody can propose an addon. Automatic checks look at each one before it gets in. Veil only opens the list when you look for addons here.'),
+    onChange: wanted => { void attempt(async () => {
+      try { use(await api('/api/community/discover', { discover: wanted })); } finally { discover.input.checked = !!now?.discover; }
+      offers = null;
+      await look(false);
+    }); } });
+  discover.input.dataset.community = 'discover';
 
   /** Show a new state and keep the focus. @param {Community} next */
   function use(next) {
@@ -50,6 +61,7 @@ export function communitySection(shell) {
     const id = /** @type {HTMLElement | null} */ (document.activeElement)?.dataset.community;
     const inside = body.contains(document.activeElement);
     allow.input.checked = next.allowed;
+    discover.input.checked = next.discover;
     body.hidden = !next.allowed;
     const open = [...installedList.querySelectorAll('details[open]')].map(item => /** @type {HTMLElement} */ (item).dataset.addon);
     fill(installedList, next.installed.map(installedCard));
@@ -84,7 +96,7 @@ export function communitySection(shell) {
     }); } });
     if (control) control.input.dataset.community = item.id;
     return h('li', { class: 'card stack fill', data: { addon: item.id } }, h('div', { class: 'row' }, icon(item.icon), h('div', { class: 'grow' }, control ? control.element : h('p', {}, h('strong', {}, item.name)))),
-      h('p', { class: 'small soft' }, h('span', { class: 'badge' }, t('By others')), ` ${item.author} · ${item.version}`),
+      h('p', { class: 'small soft' }, h('span', { class: 'badge' }, t('By others')), item.listed && [' ', originBadge(true)], ` ${item.author} · ${item.version}`),
       item.trouble && h('div', { class: 'warning' }, icon('triangle-exclamation-point'), h('div', { class: 'grow' }, h('p', {}, h('strong', {}, t('Veil switched this addon off.')), ` ${item.trouble}`), h('p', { class: 'soft small' }, t('Nothing else is affected.')))),
       h('div', { class: 'row' }, item.trouble && button({ label: t('Try again'), about: item.name, onClick: () => { void attempt(async () => { try { use(await api('/api/community/retry', { addon: item.id })); } finally { await shell.reload(); } }); } }),
         button({ label: t('Details'), about: item.name, icon: 'info', onClick: () => { openDialog({ title: item.name, content: factsOf(item, true) }).body.classList.add('fill'); } }),
@@ -111,22 +123,15 @@ export function communitySection(shell) {
   }
 
   function drawOffers() {
-    if (!offers) { fill(offerList); return; }
-    const shown = offers;
-    fill(offerList, problems.map(text => h('p', { class: 'problem' }, text)), !shown.length && !problems.length && h('p', { class: 'soft' }, t('There are no addons in your repositories.')),
-      shown.length > 0 && h('ul', { class: 'stack fill' }, shown.map(offer => h('li', { class: 'card stack fill' }, h('div', { class: 'row' }, icon(offer.icon), h('div', { class: 'grow' }, h('p', { class: 'any-name' }, h('strong', {}, offer.name)), h('p', { class: 'soft' }, offer.description))),
-        h('p', { class: 'small soft any-name' }, `${offer.author} · ${offer.version} · ${offer.license}`),
-        h('div', { class: 'row' }, offer.state === 'installed' ? h('span', { class: 'row' }, icon('circle-check'), t('Installed')) : offer.state === 'other' ? h('p', { class: 'soft small' }, t('An addon with the same id from another place is installed.'))
-          : button({ label: offer.state === 'update' ? t`Update to ${offer.version}` : t('Install'), about: offer.name, icon: 'cloud-download', kind: 'primary', onClick: () => { void attempt(async () => {
-            if (await confirmInstall(offer)) follow((await api('/api/community/install', { repository: offer.repository, addon: offer.id, sha256: offer.sha256 })).job);
-          }); } }))))));
+    fill(told, ...problems.map(text => h('p', { class: 'problem' }, text)), offers && !offers.length && !problems.length && h('p', { class: 'soft' }, t('There are no addons in these lists yet.')));
+    shown.set(offers || []);
   }
 
   /** Ask the repositories what they have. @param {boolean} fresh */
   async function look(fresh) {
-    if (!now?.repositories.length) { offers = null; drawOffers(); return; }
-    if (!offers) fill(offerList, h('p', { class: 'soft row' }, icon('loader-circle', 'spinner'), t('Looking…')));
-    try { ({ offers, problems } = await api('/api/community/offers', { fresh })); } catch (error) { offers = null; fill(offerList, h('p', { class: 'problem' }, explain(error))); return; }
+    if (!now?.repositories.length && !now?.discover) { offers = null; drawOffers(); return; }
+    if (!offers) fill(told, h('p', { class: 'soft row' }, icon('loader-circle', 'spinner'), t('Looking…')));
+    try { ({ offers, problems } = await api('/api/community/offers', { fresh })); } catch (error) { offers = null; drawOffers(); fill(told, h('p', { class: 'problem' }, explain(error))); return; }
     drawOffers();
   }
 
@@ -147,7 +152,7 @@ export function communitySection(shell) {
     card.element.querySelector('button')?.focus();
   }
 
-  const address = textField({ label: t('Address of a repository'), placeholder: 'https://github.com/name/repository', maxLength: 500, inputMode: 'url', help: t('The author of an addon tells you this address. Veil comes with none.') });
+  const address = textField({ label: t('Address of a repository'), placeholder: 'https://github.com/name/repository', maxLength: 500, inputMode: 'url', help: t('The author of an addon tells you this address.') });
   address.input.dataset.community = 'address';
   const add = button({ label: t('Add'), icon: 'plus', type: 'submit', kind: 'primary' });
   const form = h('form', { class: 'stack fill', on: { submit: (/** @type {Event} */ event) => { event.preventDefault(); void attempt(async () => {
@@ -156,8 +161,9 @@ export function communitySection(shell) {
     address.input.value = '';
     offers = null;
     await look(false);
-  }); } } }, address.element, h('div', { class: 'row' }, add,
-    button({ label: t('Look for addons and updates'), icon: 'search', onClick: () => { void look(true); } }), button({ label: t('Install from a file'), icon: 'folder-open', kind: 'quiet', onClick: () => input.click() })));
+  }); } } }, address.element, h('div', { class: 'row' }, add));
+  const actions = h('div', { class: 'row' }, button({ label: t('Look for addons and updates'), icon: 'search', onClick: () => { void look(true); } }),
+    button({ label: t('Install from a file'), icon: 'folder-open', kind: 'quiet', onClick: () => input.click() }));
   const input = h('input', { type: 'file', accept: '.veiladdon', hidden: true, 'aria-label': t('Addon file'), on: { change: () => { const file = input.files?.[0]; input.value = ''; if (file) void attempt(() => fromFile(file)); } } });
 
   /** @param {File} file */
@@ -168,7 +174,8 @@ export function communitySection(shell) {
     else void api('/api/files/remove', { ref }).catch(() => {});
   }
 
-  fill(body, progress, installedList, h('h3', {}, t('Find more')), form, input, offerList, h('h3', {}, t('Your repositories')), repositories, kept);
+  fill(body, progress, installedList, h('h3', {}, t('Discover addons')), discover.element, actions, input, told, shown.element, h('h3', {}, t('Your repositories')), form, repositories, kept,
+    h('p', { class: 'soft small' }, t('Did you make an addon yourself?'), ' ', h('a', { href: '#/settings/studio' }, t('Here is how to share it.'))));
   body.hidden = true;
   const element = section(t('Addons by other people'), 'blocks', allow.element, body);
   element.id = 'community';

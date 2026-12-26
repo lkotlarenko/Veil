@@ -17,7 +17,7 @@ import pytest
 from tests.helpers import Browser
 from veil.core.community.packages import open_package
 from veil.core.community.starter import pack, starter
-from veil.core.manifest import ManifestError, check_manifest
+from veil.core.manifest import ManifestError, check_manifest, needed_version
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = {
@@ -27,9 +27,11 @@ PLAN = {
 RIGHTS = {
     "storage": True, "database": True, "library": True, "input_files": True, "offer_files": ["text"], "keep_files": True, "services": True,
     "study_cards": True, "programs": ["ffmpeg"], "badge": True, "network": ["*.example.org"],
+    "notifications": True, "dates": True, "search": True, "measures": True, "sharing": True, "stay_awake": True,
 }  # fmt: skip
+LISTS = {name: [{"id": "one", "label": "One"}] for name in ("notifications", "dates", "measures")}
 EVERYTHING = {
-    **PLAN, "entry_backend": "backend.js", "migrations": ["database/1.sql"],
+    **PLAN, **LISTS, "sdk_version": 2, "entry_backend": "backend.js", "migrations": ["database/1.sql"],
     "permissions": RIGHTS,
     "accepts": {"action": "Look at it", "kinds": ["text"]}, "widgets": [{"id": "today", "name": "Today"}],
     "gamepad_actions": [{"name": "hello", "label": "Hello", "button": "west"}],
@@ -42,7 +44,9 @@ def plans() -> dict[str, dict[str, Any]]:
     found: dict[str, dict[str, Any]] = {"nothing": PLAN, "everything": EVERYTHING}
     for name, value in RIGHTS.items():
         rights = {name: value, **({"library": True} if name in {"offer_files", "keep_files"} else {})}
-        plan = {**PLAN, "permissions": rights}
+        plan = {**PLAN, "permissions": rights, "sdk_version": needed_version({"permissions": rights})}
+        if name in LISTS:
+            plan[name] = LISTS[name]
         if name == "database":
             plan["migrations"] = ["tables.sql", "more.sql"]
         if name == "services":

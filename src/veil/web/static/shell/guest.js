@@ -213,6 +213,14 @@ export function guestPage(addon, root, shell) {
       return agreed;
     }),
     'file.share': ({ name, kind, content }) => trusted(() => shareMade(String(name).slice(0, 150), String(kind), content)),
+    'sharing.choose': ({ id }) => trusted(async () => {
+      // The title comes from the server, so that the dialog names what the others really get.
+      const { answer } = await api(`${base}ask`, { service: 'sharing.list', given: {} });
+      const item = answer.find((/** @type {{ id: string }} */ one) => one.id === String(id));
+      if (!item) throw new VeilError(t('This is not there any more.'), '');
+      const { shareDialog } = await import('./shares.js');
+      await shareDialog({ addon: addon.id, kind: 'item', item: item.id, title: item.title });
+    }),
     'settings.open': () => trusted(changeSettings),
     'settings.save': async ({ values }) => {
       // Where the files of the owner go is a decision of the owner.

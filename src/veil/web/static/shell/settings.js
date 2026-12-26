@@ -36,14 +36,14 @@ const awayPart = ({ demo }) => h('div', { class: 'stack fill' }, emptyState({ ic
   action: { label: t('Get Veil'), icon: 'download', run: () => { location.assign(demo?.href || ''); } } }),
   h('p', { class: 'empty' }, h('a', { href: '#/settings/studio' }, t('See how addons are made'))));
 
-/** A part with charts. Its files are only loaded now. @param {string} version @param {() => Promise<() => Part>} load @returns {Part} */
-function chartPart(version, load) {
+/** A part whose files are only loaded now. @param {string} style @param {() => Promise<() => Part>} load @returns {Part} */
+function laterPart(style, load) {
   const element = h('div', {}, h('p', { class: 'soft', role: 'status' }, t('One moment…')));
   /** @type {Part | null} */
   let part = null;
   let over = false;
   let wanted = '';
-  Promise.all([load(), loadStyle(`kit/chart.css?v=${version}`)]).then(([make]) => { if (!over) { part = make(); fill(element, part.element); part.open?.(wanted); } })
+  Promise.all([load(), style && loadStyle(style)]).then(([make]) => { if (!over) { part = make(); fill(element, part.element); part.open?.(wanted); } })
     .catch(error => fill(element, h('p', { class: 'problem' }, explain(error))));
   return { element, open: path => { wanted = path; part?.open?.(path); }, stop: () => { over = true; part?.stop?.(); } };
 }
@@ -131,13 +131,15 @@ export function settingsPage(list, shell) {
     const program = list().demo ? null : programCards(list());
     return { element: h('div', { class: 'settings-part' }, look.elements, program?.elements), stop: () => { look.stop(); program?.stop(); } };
   };
+  const charts = () => `kit/chart.css?v=${list().version}`;
   /** @type {Record<string, () => Part>} */
   const all = {
+    credits: () => laterPart('', async () => { const { creditsPart } = await import('./credits.js'); return () => creditsPart(list()); }),
     general: generalPart, users: () => usersPart(homeShell), navigation: () => navigationPart(homeShell), addons: () => addonsPart(list(), shell),
     notifications: () => notificationsPart(list, shell.changed), services: servicesPart,
     backup: () => backupPart(list()), gamepad: gamepadPart, security: () => securityPart(list()), advanced: advancedPart,
-    [STATISTICS]: () => chartPart(list().version, async () => (await import('./statistics.js')).statisticsPart),
-    [HEALTH]: () => chartPart(list().version, async () => (await import('./health.js')).healthPage), [STUDIO]: () => studioPart(list()),
+    [STATISTICS]: () => laterPart(charts(), async () => (await import('./statistics.js')).statisticsPart),
+    [HEALTH]: () => laterPart(charts(), async () => (await import('./health.js')).healthPage), [STUDIO]: () => studioPart(list()),
   };
   const make = Object.fromEntries(Object.entries(all).filter(([name]) => (INNER.includes(name) ? list().person.owner : sectionsFor(list()).some(({ id }) => id === name))));
   let current = '';
@@ -168,7 +170,7 @@ export function settingsPage(list, shell) {
     if (name !== current) {
       part?.stop?.();
       current = name;
-      part = !name ? null : list().demo && !['general', 'navigation', 'gamepad', 'statistics', STUDIO].includes(name) ? { element: awayPart(list()) } : make[name]();
+      part = !name ? null : list().demo && !['general', 'navigation', 'gamepad', 'statistics', 'credits', STUDIO].includes(name) ? { element: awayPart(list()) } : make[name]();
       fill(place, part?.element);
     }
     const inside = name === STUDIO || name === STATISTICS;

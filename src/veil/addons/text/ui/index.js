@@ -246,8 +246,11 @@ export default function start(host) {
       pressed.disabled = true;
       try { done(t`Saved “${(await host.api('save', { to: keeper.id, name: fileName(), text: content() })).name}” to ${keeper.name}.`); } catch (error) { fill(problem, explain(error)); pressed.disabled = false; pressed.focus(); }
     } }));
+    const next = button({ label: t('Use in another tool'), icon: 'wrench', onClick: async () => {
+      if (await host.shareFile({ name: fileName(), kind: 'text', content: new Blob([content()], { type: 'text/plain' }) })) dialog.close();
+    } });
     const dialog = host.openDialog({ title: t('Save as a file'), content: [field.element,
-      host.choiceField({ label: t('Line breaks'), options: [['', t('Usual')], ['crlf', t('For old Windows programs')]], value: crlf ? 'crlf' : '', onChange: value => { crlf = !!value; } }), problem, h('div', { class: 'row' }, own, others)] });
+      host.choiceField({ label: t('Line breaks'), options: [['', t('Usual')], ['crlf', t('For old Windows programs')]], value: crlf ? 'crlf' : '', onChange: value => { crlf = !!value; } }), problem, h('div', { class: 'row' }, own, others, next)] });
     dialog.body.classList.add('fill');
     host.focusElement(own);
   };

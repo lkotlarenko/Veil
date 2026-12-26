@@ -940,7 +940,6 @@ def test_veil_can_be_used_with_a_gamepad_alone(chromium: Any, filled: Applicatio
         pad.press("A")
         expect(page.locator("html")).to_have_attribute("data-theme", "dark")
         pad.go_to("Quit Veil", ("DOWN",))
-        pad.go_to("Source code", ("DOWN",))
         pad.press("B")
         expect(page.locator(".addon-card").first).to_be_focused()
         assert problems == []

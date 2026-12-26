@@ -36,8 +36,9 @@ the page for logging in. With it, they choose a password that only they know. Th
   allows adding, moving and deleting files.
 - **New password:** if somebody forgot theirs, choose **New password** and give them the new code. Their devices are logged out, and their things stay.
 - **Switch off** keeps everything but lets nobody in. **Delete** removes the profile with everything in it. Folders on your computer stay as they are.
-- **Share single things:** choose **Share with somebody** at a note, an event, a file in Drop, a deck of cards, or an album or file of the Gallery. For each person you say **Only look**, **Look and copy** or, for
-  notes and events, **Change together**. They see it as soon as they accept it, on the homepage or under **Shared things**. There you also find everything that you share, and can take it back at any time.
+- **Share single things:** choose **Share with somebody** at a note, an event, a document, a book or shelf, a song or playlist, a deck of cards, a budget, a medicine, a habit, a file in Drop, or an album or file of the Gallery. For each person you
+  say **Only look**, **Look and copy** or, for notes, documents and events, **Change together**. They see it as soon as they accept it, on the homepage or under **Shared things**. There you also find everything that you share, and can take it back at any time.
+  What another tool made, such as a download, a scan or a video, goes to somebody with **Use in another tool** and **Give to somebody here**. A copy of it goes into Drop, up to 100 MB. Share something larger from the Gallery.
   Nobody learns in which folder something lies, how you sorted it or how well you know your cards. Copies that somebody already made stay with them.
 - **Change the person** on a shared device: choose the name on the homepage, then **Switch person**.
 - **What only you see:** you look after the computer, so the network, updates, helper programs, addons by other people, services and automatic backups are only in your settings.
@@ -168,6 +169,9 @@ once every few days such as every 10 or 14 days, every few hours, some days with
 - **Save or print** makes a page for your doctor, a table or a JSON file.
 - To be reminded, switch on **Notifications** in the settings. The message has a button that says you took it. If you like, Veil asks once more when a dose stays open: choose after how long in the settings of Meds. Outside of Veil, it never names the medicine.
 
+**Let somebody help you:** open a medicine and choose **Share with somebody**. The other person sees its schedule, how much is left, and what you took today, but no other day, no other medicine and none of your notes about a dose. With
+**Look and copy**, they can add the same schedule to their own Meds.
+
 A new schedule never changes the past. If you stop taking something, choose **Put away**: its history stays. Meds only repeats what you wrote down. It gives no medical advice and does not check
 whether medicines go together. Ask your doctor or pharmacist about that.
 
@@ -281,7 +285,9 @@ Markdown. Files with copy protection cannot be opened, and Veil does not get aro
 **Leave something behind, or keep something up:** under **Habits**, choose **Add a habit**. **I have a craving** shows what helps you and keeps what set it off. If you
 begin again, choose **Start again**. The time before stays in the list, and all your days still count. Stopping alcohol or some medicines suddenly can be dangerous, so talk to a doctor first.
 
-**Bring data from your phone:** under **Body**, choose **Bring or save data**. The steps for iPhone and Android are explained there. Veil shows what is new before it
+**Share a habit:** open it and choose **Share with somebody**. The other person sees how many days you managed and which milestone comes next, but not your reasons, cravings or earlier attempts.
+
+**Bring data from your phone:** under **Body**, choose **Bring or save data**. If the file is on your phone, put it into Drop first and choose **From the Drop** on the computer. The steps for iPhone and Android are explained there. Veil shows what is new before it
 writes anything, and **Take it back** undoes the whole import. In the same place, you can save everything as a file.
 
 Pounds, inches and fluid ounces are in the settings of Health. Reminders are off until you switch them on under **Settings, Notifications**. Health does not replace a doctor.
@@ -631,6 +637,10 @@ of others. If something there was not you, change your password and choose **Log
 
 After wrong passwords, Veil waits longer each time. On the computer where Veil runs, and on devices that you used before, others cannot make you wait.
 
+## See who made Veil
+
+Open **Settings**, then **Credits & About**. There are the version, the people behind Veil, the way to its source code, and a list of all libraries with their licences that you can search.
+
 ## If something goes wrong
 
 If Veil stops by itself, it starts again, and the owner sees a short message about it. Your data is safe. After three times within ten minutes, Veil starts in **safe mode**: addons by other people, automatic backups and unfinished tasks wait, and reminders
@@ -642,11 +652,12 @@ contains passwords, names, addresses, folders or file names. You can read all of
 ## Add tools by other people
 
 1. Open **Settings**, then **Addons**, and switch on **Allow addons by other people**.
-2. Paste the address of a repository that you know, for example from GitHub, and choose **Add**.
-3. Choose **Install**, and read who made the addon and what it may do before you confirm. Next to each permission it says how much trust that needs.
+2. Switch on **Show the community list**, or paste the address of a repository that you know and choose **Add**.
+3. Under **Discover addons**, search by name or choose a category. **Community list** marks addons that passed the automatic checks of that list, **Added by you** those from your own addresses.
+4. Choose **Install**, and read who made the addon and what it may do before you confirm. Next to each permission it says how much trust that needs. Updates appear in the same place, and you decide about each one.
 
 Such an addon cannot see your files, your passwords or the rest of Veil. It can still misuse what you type into it or hand to
-it, so only install what you trust. Veil comes with no addresses.
+it, so only install what you trust. That is also true for the community list: its checks cannot tell whether an addon means well. The list is off until you switch it on, and Veil only opens it while you look for addons.
 
 ## Build a tool of your own
 
@@ -656,5 +667,6 @@ You need to know some JavaScript. Open **Settings**, **Advanced**, and choose **
 - **Plan yours:** give your addon a name and an icon, and choose what it needs. You see the question that people will read before they install it. **Download the
   first files** gives you a complete addon that works at once.
 - **Look** shows all colours, sizes, parts and icons. Press on one to copy its name.
+- **Share it** checks your finished package and writes the file with which you propose it for the community list.
 
 The [guide](ADDON_SDK.md) has everything else.

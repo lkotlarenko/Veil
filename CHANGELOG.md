@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.11.0 — Together
+
+### Added
+- **Discover addons:** if you like, Veil shows a list of tools that people made for each other. Search by name or choose a category, see who made something and what it may do, and install or update it with one click. The list is off until you
+  switch it on under **Settings, Addons**, and Veil still asks before every installation.
+- **Propose your own addon** for this list without a terminal. **Share it** in **Build an addon** checks your package and writes the file, and a check on GitHub answers after a few minutes.
+- **Addons can do more:** those by other people can now send notifications and reminders, put dates into your calendar, be found by the search, show numbers in the statistics, and let you share things with the people who use your Veil. Each of these is a permission that you see first.
+- **Credits & About** in the settings shows who made Veil, where its source code is, and every library with its licence, with a search.
+- **Give what you made to somebody here:** downloads, scans, videos, texts and everything else that a tool makes can go straight to another person who uses your Veil, with **Use in another tool**.
+- **Share a medicine or a habit.** A relative can see whether you took everything today, or how many days you managed. Your notes, reasons and all other medicines stay with you.
+
+### Better
+- **Health** takes the export of your phone straight from Drop.
+- **Text** can hand a saved text to another tool.
+- **Tunes** shows new songs on its first page right away, also when they belong to no album.
+
+### Good to know
+- Shared copies have a limit of 100 MB. Share larger videos from the Gallery.
+- For people who write tools: the SDK is 2.0. Everything that was made for an older one works as before.
+
 ## 1.10.0 — Life and learning
 
 ### Added

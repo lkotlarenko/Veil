@@ -332,15 +332,15 @@ Build these core upgrades first so every new addon in `v1.9.0`–`v1.11.0` inher
 
 ### 1.11.0 — Community Addons Explorer, SDK v2, Modular `Credits` & Cross-Addon Sharing Polish
 
-- [ ] **1.** **Community Addons Explorer & Developer Submission Pipeline:**
-  - [ ] Add a **"Discover / Community Addons"** browser right inside Addon Manager: fetches an opt-in, schema-verified community catalog JSON (via `security/outbound.py`), showing searchable categories, descriptions, author, license, version, verified-registry vs. custom-URL badge, full permissions preview, and 1-click install/update (still showing the mandatory plain-language security warning before installing third-party code).
-  - [ ] Build a clean, transparent **developer submission workflow** directly in the repo (catalog folder/schema + automated submission validation script + GitHub Actions PR check verifying manifest schema, AGPL/OSS license, SHA-256 checksums, and security checks) with crystal-clear step-by-step docs in `docs/ADDON_SDK.md` and inside the in-app **Addon Studio**.
-- [ ] **2.** **SDK v2 Full-Parity Upgrade:**
-  - [ ] Extend the Addon SDK cleanly (backward-compatible with `v1` manifests) to expose **i18n catalogs**, **per-addon Notification events**, **Multi-User Sharing**, **Calendar feeds**, **Global Search**, **Statistics cards**, **Hibernation leases**, and **File Offers**—updating the reference example addon, scaffold generator, author test CLI, and `docs/ADDON_SDK.md`.
-- [ ] **3.** **Modular `Credits` Page (`Settings → Credits & About` + linked from `Guide`):**
-  - [ ] Build a warm, well-designed **Credits** page powered by a clean modular `credits.json` manifest listing Veil's creator, code/design/translation/addon contributors (with roles and links), a direct link to the open-source repository and bug-report tool, and a searchable, nicely formatted **Third-Party Libraries & Licenses** viewer generated from `THIRD_PARTY_NOTICES.md`.
-- [ ] **4.** **Full Multi-User Sharing & Integration Sweep:**
-  - [ ] Ensure smooth, secure sharing and cross-addon handoffs across **Notes, Gallery, Drop, Cards, Books, Tunes, Docs, Calendar, Finances, Meds, Health, Media Downloader, Fetch, Scan, Text, and Editor**.
+- [x] **1.** **Community Addons Explorer & Developer Submission Pipeline:**
+  - [x] Add a **"Discover / Community Addons"** browser right inside Addon Manager: fetches an opt-in, schema-verified community catalog JSON (via `security/outbound.py`), showing searchable categories, descriptions, author, license, version, verified-registry vs. custom-URL badge, full permissions preview, and 1-click install/update (still showing the mandatory plain-language security warning before installing third-party code).
+  - [x] Build a clean, transparent **developer submission workflow** directly in the repo (catalog folder/schema + automated submission validation script + GitHub Actions PR check verifying manifest schema, AGPL/OSS license, SHA-256 checksums, and security checks) with crystal-clear step-by-step docs in `docs/ADDON_SDK.md` and inside the in-app **Addon Studio**.
+- [x] **2.** **SDK v2 Full-Parity Upgrade:**
+  - [x] Extend the Addon SDK cleanly (backward-compatible with `v1` manifests) to expose **i18n catalogs**, **per-addon Notification events**, **Multi-User Sharing**, **Calendar feeds**, **Global Search**, **Statistics cards**, **Hibernation leases**, and **File Offers**—updating the reference example addon, scaffold generator, author test CLI, and `docs/ADDON_SDK.md`.
+- [x] **3.** **Modular `Credits` Page (`Settings → Credits & About` + linked from `Guide`):**
+  - [x] Build a warm, well-designed **Credits** page powered by a clean modular `credits.json` manifest listing Veil's creator, code/design/translation/addon contributors (with roles and links), a direct link to the open-source repository and bug-report tool, and a searchable, nicely formatted **Third-Party Libraries & Licenses** viewer generated from `THIRD_PARTY_NOTICES.md`.
+- [x] **4.** **Full Multi-User Sharing & Integration Sweep:**
+  - [x] Ensure smooth, secure sharing and cross-addon handoffs across **Notes, Gallery, Drop, Cards, Books, Tunes, Docs, Calendar, Finances, Meds, Health, Media Downloader, Fetch, Scan, Text, and Editor**.
 
 ### 2.0.0 — Polish: Deep Bug Hunt, UI/UX Consistency Pass, Repo & Codebase Cleanup, Docs & GitHub Pages Sync
 

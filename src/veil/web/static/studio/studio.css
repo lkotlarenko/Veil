@@ -63,4 +63,8 @@
   .studio-icon[hidden] { display: none; }
   .studio-icon:hover { background: var(--surface-hover); }
   .studio-icon[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  /* The numbers are drawn like this because the steps are stacks, which have no marks of their own. */
+  .studio-steps { display: grid; gap: var(--space-5); margin: 0; padding: 0; list-style: none; counter-reset: step; }
+  .studio-steps > li { position: relative; counter-increment: step; padding-inline-start: var(--space-7); }
+  .studio-steps > li::before { content: counter(step) '.'; position: absolute; inset-inline-start: 0; font-weight: 700; color: var(--accent); }
 }

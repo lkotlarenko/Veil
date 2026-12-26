@@ -59,12 +59,17 @@ VERSIONS: dict[str, dict[str, int]] = {
               "tool/booru": 2, "tool/calendar": 1, "tool/cards": 2, "tool/docs": 1, "tool/downloader": 1, "tool/drop": 3, "tool/editor": 1,
               "tool/fetch": 1, "tool/folio": 1, "tool/gallery": 5, "tool/kana": 2, "tool/math": 1, "tool/meds": 1, "tool/notes": 4,
               "tool/scan": 2, "tool/text": 1, "tool/tunes": 1},
+    "1.10.0": {"activity": 1, "backup": 1, "community": 2, "home": 1, "household": 3, "jobs": 3, "navigation": 1, "notifications": 3,
+               "secrets": 1, "services": 1, "settings": 1, "sharing": 1, "stands": 1, "statistics": 1, "themes": 1, "tool/books": 2,
+               "tool/booru": 2, "tool/calendar": 1, "tool/cards": 2, "tool/docs": 1, "tool/downloader": 1, "tool/drop": 3,
+               "tool/editor": 1, "tool/fetch": 1, "tool/finances": 1, "tool/folio": 1, "tool/gallery": 5, "tool/health": 1,
+               "tool/kana": 3, "tool/math": 1, "tool/meds": 2, "tool/notes": 4, "tool/scan": 2, "tool/text": 1, "tool/tunes": 1},
 }  # fmt: skip
 # A step that was published once is never edited. A new step gets a new line here.
 PUBLISHED: dict[str, tuple[str, ...]] = {
     "household": ("62cbe70a90899c79", "7dbbd69f71998396", "2d0d6fc73e69377a"),
     "secrets": ("f12fe6fbf5f7a5f6",), "settings": ("f83bef268f94e862",), "themes": ("d50a3a5c149bc356",),
-    "jobs": ("ff9738f120e4ca96", "1188ec8a7356ff54", "3c17463f4e5e64b1"), "community": ("543e90edbc062a0e", "e119d585bcadc85a"),
+    "jobs": ("ff9738f120e4ca96", "1188ec8a7356ff54", "3c17463f4e5e64b1"), "community": ("543e90edbc062a0e", "e119d585bcadc85a", "69d1104dacebb2e8"),
     "tool/gallery": ("785e57acfa5b9488", "4d0ffe77e440153c", "25b3905203cd5a4f", "50ed3957a35de7d2", "77fc019fe6590d1e"),
     "tool/booru": ("f059dd35808af27d", "767c0ea9ec55ab21"), "tool/drop": ("1791c54fe10356ae", "eb34e7f5e64ba5f7", "5cb96c801c09be8b"),
     "tool/folio": ("de4ca921d6371a38",), "tool/cards": ("63f60baa81757312", "ca1b3fdc5f0d9adb"),
@@ -79,8 +84,7 @@ PUBLISHED: dict[str, tuple[str, ...]] = {
     "activity": ("f2eb48447c9a4bd3",), "sharing": ("78e00103685f3513",),
     "tool/tunes": ("69af24c45fa6c45f",), "tool/books": ("9c1af151b139982e", "93b5badc8e89c728"),
     "tool/downloader": ("0f4d7503229777b7",), "tool/docs": ("b3a10a24aeec3294",),
-    # New in 1.10.0. This may change until it is published.
-    "tool/finances": ("c8cbdbd4d901ed79",), "tool/health": ("57ab813da0cbcc75",),
+    "tool/finances": ("c8cbdbd4d901ed79",), "tool/health": ("57ab813da0cbcc75", "80d76204208cfffb"),
 }  # fmt: skip
 
 Steps = dict[str, Sequence[Migration]]
