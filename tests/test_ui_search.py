@@ -185,15 +185,13 @@ def test_every_shortcut_opens_what_it_says(open_page: OpenPage, addon: Any) -> N
     """A wrong address would show the first page of the addon."""
     page = open_page(f"#/{addon.id}")
     page.wait_for_load_state("networkidle")
-    first = page.locator("main").inner_text()
+    first, dialog = page.locator("main").inner_text(), page.get_by_role("dialog")
+    chosen = page.locator("main :is([aria-current=page], [aria-pressed=true])")
     for shortcut in addon.shortcuts:
         page.evaluate("path => { location.hash = path; }", f"#/{addon.id}/{shortcut.path}")
         page.wait_for_url(f"**#/{addon.id}/{shortcut.path}")
         page.wait_for_load_state("networkidle")
-        same = "[aria-current=page], [aria-pressed=true]"
-        dialog = page.get_by_role("dialog")
-        seen = page.locator("main").inner_text() != first or page.locator(f"main :is({same})").count()
-        assert seen or dialog.count(), shortcut
+        wait_for(lambda: page.locator("main").inner_text() != first or chosen.count() or dialog.count())
         if dialog.count():
             page.keyboard.press("Escape")
             expect(dialog).to_have_count(0)
