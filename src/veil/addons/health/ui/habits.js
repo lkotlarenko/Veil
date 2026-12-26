@@ -55,7 +55,7 @@ export function createHabits(host) {
   /** @param {All} state */
   const draw = state => {
     if (!state.habits.length) {
-      fill(element, host.emptyState({ icon: 'flame', title: t('One day at a time'), text: t('Stay away from something, or do something every day. Only you see this. If you start again, the days before still count.'), action: { label: t('Add a habit'), icon: 'plus', run: () => { void add(state); } } }));
+      fill(element, host.emptyState({ icon: 'flame', title: t('One day at a time'), text: t('Stay away from something, or do something every day. Only you see this, unless you share it. If you start again, the days before still count.'), action: { label: t('Add a habit'), icon: 'plus', run: () => { void add(state); } } }));
       return;
     }
     const open = state.habits.filter(one => !one.archived);
@@ -121,7 +121,7 @@ export function createHabit(host) {
     const bar = h('span', {});
     bar.style.setProperty('--part', String(Math.min(1, habit.days / habit.next)));
     const change = button({ label: t('Change'), icon: 'pencil', onClick: async () => { if (await habitDialog(host, state, habit)) { const { habits } = await host.api('habits'); if (habits.some((/** @type {Habit} */ one) => one.id === habit.id)) await live.reload(); else host.go('habits'); } } });
-    fill(element, h('section', { class: 'card stack fill' }, h('div', { class: 'row row-apart' }, h('h2', { class: 'hl-name' }, sign(host, habit.icon, habit.colour), h('span', {}, habit.name)), change),
+    fill(element, h('section', { class: 'card stack fill' }, h('div', { class: 'row row-apart' }, h('h2', { class: 'hl-name' }, sign(host, habit.icon, habit.colour), h('span', {}, habit.name)), h('div', { class: 'row' }, change, host.canShare && button({ label: t('Share with somebody'), icon: 'share-2', onClick: () => host.share('habit', habit.id, habit.name) }))),
       h('p', { class: 'hl-big' }, h('strong', {}, daysText(habit.days)), quit && habit.hours ? h('span', { class: 'soft' }, many(habit.hours, 'and one hour', 'and {n} hours')) : null),
       quit && fresh(state, habit) && h('p', { class: 'hl-party', role: 'status' }, icon('party-popper'), t`${milestoneText(habit.days)}. Well done!`),
       h('div', { class: 'stack stack-tight fill' }, h('span', { class: 'bars-track', 'aria-hidden': 'true' }, bar), h('span', { class: 'soft small' }, t`Next milestone: ${milestoneText(habit.next)}`)),

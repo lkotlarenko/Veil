@@ -9,7 +9,7 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from veil.addons.health.about import CHECK_IN, DRINK, MILESTONE, AboutHealth
+from veil.addons.health.about import CHECK_IN, DRINK, MILESTONE
 from veil.addons.health.checked import (
     COLOURS,
     ENERGY,
@@ -24,9 +24,10 @@ from veil.addons.health.checked import (
 )
 from veil.addons.health.diary import DAY, Diary
 from veil.addons.health.exchange import Exporter, FileReader, Importer
+from veil.addons.health.given import SharedHabits
 from veil.addons.health.habits import MILESTONES, Habits, milestone_text
 from veil.core.calendar_feeds import DatedItem
-from veil.core.contract import Addon, AddonContext, Call, Reply, Route
+from veil.core.contract import AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
 from veil.core.figures import Columns, Details, Figures, Number, Point
 from veil.core.finding import Found, Query, best_first
@@ -47,7 +48,7 @@ MOODS = (N("Very bad"), N("Bad"), N("Fine"), N("Good"), N("Very good"))
 FILE_KINDS = ("export", "table", "text")
 
 
-class HealthAddon(AboutHealth, Addon):
+class HealthAddon(SharedHabits):
     def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:
         super().__init__(context)
         self._clock = clock

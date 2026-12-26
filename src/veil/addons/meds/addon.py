@@ -12,14 +12,15 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from veil.addons.meds.about import DOSE, REFILLS, SUPPLY, AboutMeds
+from veil.addons.meds.about import DOSE, REFILLS, SUPPLY
 from veil.addons.meds.cabinet import Cabinet, Medicine, number, wall
 from veil.addons.meds.exporting import as_json, as_table
+from veil.addons.meds.given import SharedMedicines
 from veil.addons.meds.log import DUE, LATE, MISSED, SKIPPED, STATES, TAKEN, Dose, Log
 from veil.addons.meds.numbers import counted, first_day, insights, rate, summary
 from veil.addons.meds.plans import Slot
 from veil.core.calendar_feeds import DatedItem
-from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
+from veil.core.contract import AddonContext, Call, FileReply, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.figures import Columns, Details, Figures, Number, Part, Point, Ranking
@@ -48,7 +49,7 @@ FORM_ICONS = {
 }  # fmt: skip
 
 
-class MedsAddon(AboutMeds, Addon):
+class MedsAddon(SharedMedicines):
     def __init__(self, context: AddonContext, clock: Callable[[], float] = time.time) -> None:
         super().__init__(context)
         self._clock = clock
@@ -88,13 +89,16 @@ class MedsAddon(AboutMeds, Addon):
             Route("POST", "undo", self._changing(self._undo)),
         )  # fmt: skip
 
+    def _changed(self) -> None:
+        self.plan_reminders(self._clock())
+        self.context.tell_pages()
+
     def _changing(self, handler: Callable[[Call], Reply]) -> Callable[[Call], Reply]:
         """After a change, the pages on other devices show the new state, and the next reminder is the right one."""
 
         def handle(call: Call) -> Reply:
             reply = handler(call)
-            self.plan_reminders(self._clock())
-            self.context.tell_pages()
+            self._changed()
             return reply
 
         return handle

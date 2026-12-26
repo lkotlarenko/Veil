@@ -45,4 +45,9 @@ MIGRATIONS: tuple[Migration, ...] = (
         "CREATE TABLE health_ticks (habit INTEGER NOT NULL REFERENCES health_habits (id) ON DELETE CASCADE, day TEXT NOT NULL,"
         " PRIMARY KEY (habit, day)) WITHOUT ROWID",
     ),
+    # 1.11.0: a habit can be shown to somebody. After a backup was restored, the same number may be another habit.
+    (
+        "ALTER TABLE health_habits ADD COLUMN mark TEXT NOT NULL DEFAULT ''",
+        "UPDATE health_habits SET mark = lower(hex(randomblob(8)))",
+    ),
 )  # fmt: skip

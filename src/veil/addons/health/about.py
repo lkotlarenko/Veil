@@ -13,6 +13,7 @@ from veil.core.described import Described, Later
 from veil.core.i18n import N
 from veil.core.measures import Measure
 from veil.core.notifications.notes import Topic
+from veil.core.sharing import Shareable
 
 if TYPE_CHECKING:
     from veil.core.contract import Addon
@@ -27,12 +28,13 @@ def _tables() -> Sequence[Migration]:
 
 
 class AboutHealth(Described):
-    migrations = Later(1, _tables)
+    migrations = Later(2, _tables)
     notifies = (
         Topic(DRINK, N("Time for some water"), N("Only between the two times that you choose, and only until you reached your goal of the day."), settings=("water_from", "water_until", "water_every")),
         Topic(CHECK_IN, N("How was your day?"), N("Once a day, if you did not write anything down yet."), settings=("check_in_at",)),
         Topic(MILESTONE, N("A milestone"), N("When you stayed away from something for a week, a month and so on. What it is about is only shown inside of Veil.")),
     )  # fmt: skip
+    shares = (Shareable("habit", whole=True),)
     calendar_feeds = (
         Feed("milestones", N("Milestones"), N("When you will reach the next ones. The calendar does not say what they are about.")),
         Feed("water", N("Water goal"), N("The days on which you reached it.")),

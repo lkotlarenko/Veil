@@ -13,6 +13,7 @@ from veil.core.described import Described, Later, OwnFiles
 from veil.core.i18n import N
 from veil.core.measures import Measure
 from veil.core.notifications.notes import Topic
+from veil.core.sharing import Shareable
 
 if TYPE_CHECKING:
     from veil.core.contract import Addon
@@ -34,6 +35,7 @@ class AboutMeds(Described):
         Topic(DOSE, N("Time to take something"), N("At the planned time, with a button to say that you took it. The names of medicines are only shown inside of Veil.")),
         Topic(SUPPLY, N("Running low"), N("When the supply of a medicine falls to the number that you chose for it.")),
     )  # fmt: skip
+    shares = (Shareable("medicine", whole=True),)
     calendar_feeds = (
         Feed("doses", N("Doses"), N("When to take something, and what you took.")),
         Feed(

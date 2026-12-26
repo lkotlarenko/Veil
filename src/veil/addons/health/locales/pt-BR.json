@@ -99,7 +99,7 @@
   "Delete “{0}”?": "Excluir “{0}”?",
   "All its days and notes are deleted as well. To keep them, put it away instead.": "Todos os seus dias e notas também são excluídos. Para mantê-los, guarde o hábito em vez disso.",
   "One day at a time": "Um dia de cada vez",
-  "Stay away from something, or do something every day. Only you see this. If you start again, the days before still count.": "Fique longe de algo ou faça algo todos os dias. Só você vê isto. Se você recomeçar, os dias de antes continuam contando.",
+  "Stay away from something, or do something every day. Only you see this, unless you share it. If you start again, the days before still count.": "Fique longe de algo ou faça algo todos os dias. Só você vê isto, a menos que compartilhe. Se você recomeçar, os dias anteriores ainda contam.",
   "Put away ({0})": "Guardadas ({0})",
   "If it gets too much, talk to somebody: a friend, your doctor, or a helpline in your country. You do not have to do this alone.": "Se ficar pesado demais, fale com alguém: um amigo, o seu médico ou uma linha de apoio do seu país. Você não precisa fazer isso sem ajuda.",
   "Or something else": "Ou outra coisa",
@@ -116,6 +116,7 @@
   "Every beginning counts.": "Todo começo conta.",
   "The last four weeks": "As últimas quatro semanas",
   "Days on which you did it": "Dias em que você fez",
+  "Share with somebody": "Compartilhar com alguém",
   "and {n} hours": {
    "one": "e uma hora",
    "other": "e {n} horas"
@@ -363,6 +364,12 @@
   "Days": "Dias",
   "Health": "Saúde",
   "Habits": "Hábitos",
+  "Days in a row": "Dias seguidos",
+  "Longest time": "Maior período",
+  "Next milestone": "Próximo marco",
+  "Today": "Hoje",
+  "Done today": "Feito hoje",
+  "Still open today": "Ainda falta hoje",
   "{n} years": {
    "one": "{n} ano",
    "other": "{n} anos"

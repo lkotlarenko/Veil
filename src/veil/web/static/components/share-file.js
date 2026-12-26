@@ -8,14 +8,14 @@ import { saveFile } from '../kit/clipboard.js';
 import { toast } from '../kit/dialog.js';
 import { explain } from '../kit/dom.js';
 import { t } from '../kit/i18n.js';
-import { chooseReceiver, keepersFor, receivers } from './send-to.js';
+import { chooseReceiver, keepersFor, peopleFor, receivers } from './send-to.js';
 
 /**
  * @param {{ name: string, kind: string, content: Blob }} file ``kind`` is one of core/media_types.py
- * @param {{ addons: import('./send-to.js').AddonInfo[], self: string, open: (id: string, files: import('./send-to.js').InputFile[]) => void, note?: string }} options ``note`` stands above the choices
+ * @param {{ addons: import('./send-to.js').AddonInfo[], self: string, open: (id: string, files: import('./send-to.js').InputFile[]) => void, household?: boolean, note?: string }} options ``note`` stands above the choices
  * @returns {Promise<boolean>} whether something was done with it
  */
-export async function shareFile({ name, kind, content }, { addons, self, open, note }) {
+export async function shareFile({ name, kind, content }, { addons, self, open, household = false, note }) {
   let saved = false;
   try {
     const send = async () => /** @type {import('./send-to.js').InputFile} */ ((await upload('/api/files/upload', new File([content], name), () => {}, new AbortController().signal)).file);
@@ -26,6 +26,7 @@ export async function shareFile({ name, kind, content }, { addons, self, open, n
     const chosen = await chooseReceiver(receivers(addons, [shown], self), [shown], [
       { icon: 'download', action: t('Save on this device'), description: name, run: () => { saveFile(name, content); saved = true; } },
       ...keepers.map(item => ({ icon: 'inbox', action: t`Save in ${item.name}`, description: t('It stays there until you delete it.'), run: () => { keeper = item; } })),
+      ...peopleFor(shown, { addons: addons.filter(({ id }) => id !== self), household, ref: async () => { saved = true; return (await send()).ref; } }),
     ], note);
     const target = /** @type {{ id: string, name: string } | null} */ (keeper);
     if (target) {

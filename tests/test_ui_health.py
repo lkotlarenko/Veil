@@ -19,6 +19,8 @@ from tests.browser import (  # type: ignore[attr-defined]
     Pad,
     playwright,
 )
+from tests.helpers import Browser
+from tests.test_drop import put
 from tests.test_ui_screens import LOOKS
 from veil.addons.health.addon import HealthAddon
 from veil.app import Application
@@ -254,3 +256,16 @@ def test_everything_works_with_a_gamepad(open_page: OpenPage, health: HealthAddo
     expect(page.get_by_text("Next milestone")).to_be_visible()
     pad.press("B")
     expect(page.get_by_role("button", name="Bottle")).to_be_visible()  # Back to where it came from.
+
+
+def test_the_export_of_a_phone_comes_through_drop(
+    open_page: OpenPage, browser: Browser, health: HealthAddon
+) -> None:
+    """A phone puts its export into Drop. On the computer, Health finds it there."""
+    put(browser, "export.xml", b'<?xml version="1.0"?><HealthData><Record type="HKQuantityTypeIdentifierBodyMass" unit="kg" startDate="2026-03-01 08:00:00 +0100" value="80.5"/></HealthData>')  # fmt: skip
+    page = open_page("#/health/import", **DESKTOP)
+    page.get_by_role("button", name="From the Drop").click()
+    page.get_by_role("dialog").get_by_text("export.xml").click()
+    page.get_by_role("dialog").get_by_role("button", name="Use").click()
+    page.get_by_role("button", name="Go on").click()
+    expect(page.get_by_text("New in “export.xml”")).to_be_visible()

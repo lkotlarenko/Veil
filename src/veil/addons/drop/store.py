@@ -334,7 +334,7 @@ class DropStore:
         self.cloud.wake()
         return {"id": file_id, "name": rows[0]["name"], "size": arrival.size}
 
-    def add(self, name: str, path: Path) -> str:
+    def add(self, name: str, path: Path) -> dict[str, Any]:
         """Take a copy of a file of this computer, under the same rules as an upload."""
         size = path.stat().st_size
         file_id = str(self.start(name, size)["id"])
@@ -348,7 +348,7 @@ class DropStore:
                         part.finish()
                     finally:
                         part.close()
-            return str(self.finish(file_id)["name"])
+            return self.finish(file_id)
         except BaseException:
             self.cancel(file_id)
             raise

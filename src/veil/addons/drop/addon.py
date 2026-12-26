@@ -219,7 +219,10 @@ class DropAddon(SharedDropFiles):
         return self.store.find(item_id)
 
     def keep_file(self, name: str, path: Path) -> str:
-        return self.store.add(name, path)
+        return str(self.store.add(name, path)["name"])
+
+    def keep_to_share(self, name: str, path: Path) -> str:
+        return str(self.store.add(name, path)["id"])
 
     def save(self, call: Call) -> Reply:
         """Copy pictures, videos and sound into a folder that another addon shares."""

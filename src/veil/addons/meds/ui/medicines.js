@@ -79,6 +79,7 @@ export function createMedicine(host) {
           medicine.note && h('p', { class: 'soft any-name md-lines' }, medicine.note),
           medicine.next && h('p', {}, t`Next: ${coming(host, medicine.next, numbers.today)}`), !medicine.archived && !medicine.remind && medicine.plan.kind !== 'needed' && h('p', { class: 'soft small' }, t('There are no reminders for it.')))),
       h('div', { class: 'row' }, button({ label: t('Change'), icon: 'pencil', kind: 'primary', first: true, onClick: () => host.go(`edit/${id}`) }), button({ label: medicine.photo ? t('Photo') : t('Add a photo'), icon: 'image', onClick: () => { void photo(medicine); } }),
+        host.canShare && button({ label: t('Share with somebody'), icon: 'share-2', onClick: () => host.share('medicine', id, medicine.name) }),
         button(medicine.archived ? { label: t('Take it again'), icon: 'rotate-ccw', onClick: () => archive(medicine, false) } : { label: t('Put away'), icon: 'archive', onClick: () => archive(medicine, true) }), button({ label: t('Delete'), icon: 'x', kind: 'danger', onClick: () => { void remove(medicine); } })),
       !medicine.archived && h('section', { class: 'card stack stack-tight fill' }, h('div', { class: 'row row-apart' }, h('h3', { class: 'row' }, icon('package'), t('Supply')), button({ label: t('Refill'), icon: 'plus', onClick: async () => { if (await refill(host, medicine)) await live.reload(); } })),
         medicine.stock === null ? h('p', { class: 'soft' }, t('Not counted. After a refill, Veil counts down with every dose that you tick.'))

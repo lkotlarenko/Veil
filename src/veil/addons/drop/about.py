@@ -58,6 +58,7 @@ class AboutDrop(Described):
     )
     can_search = True
     shares = (Shareable("file"),)
+    lends = "file"
 
     @classmethod
     def load(cls) -> type[Addon]:

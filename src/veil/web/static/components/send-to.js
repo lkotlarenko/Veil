@@ -66,6 +66,23 @@ export async function placesFor(files, { self, inside }) {
   return places;
 }
 
+/**
+ * Give one file to somebody who uses this Veil. A copy goes into an addon that lends files, and the dialog there asks who may see it.
+ * @param {{ kind: string, size?: number }} file @param {{ addons: AddonInfo[], household: boolean, ref: () => Promise<string> | string }} options ``ref`` is only asked if somebody wants this
+ * @returns {Extra[]}
+ */
+export function peopleFor({ kind, size = 0 }, { addons, household, ref }) {
+  const lender = household && kind && size <= SMALL ? addons.find(({ lends }) => lends) : null;
+  return !lender ? [] : [{ icon: 'share-2', action: t('Give to somebody here'), description: t`A copy goes into ${lender.name}, and you choose who sees it.`, run: () => {
+    void (async () => {
+      const from = await ref();
+      const { item, name } = await api('/api/files/lend', { ref: from, keeper: lender.id });
+      const { shareDialog } = await import('../shell/shares.js');
+      await shareDialog({ addon: lender.id, kind: lender.lends || '', item, title: name });
+    })().catch(error => toast(explain(error), { problem: true }));
+  } }];
+}
+
 /** What an addon would do with these files. @param {AddonInfo} addon @param {{ kind: string }[]} files */
 export const actionFor = ({ accepts, name }, files) => (files.every(({ kind }) => kind === files[0].kind) && accepts?.actions?.[files[0].kind]) || accepts?.action || name;
 

@@ -28,7 +28,8 @@
       "backup",
       "extension",
       "subtitle",
-      "calendar"
+      "calendar",
+      "export"
     ],
     "keeps_files": true
   },

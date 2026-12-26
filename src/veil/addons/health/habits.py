@@ -78,6 +78,10 @@ class Habits:
             raise Problem(GONE, status=404)
         return rows[0]
 
+    def mark(self, habit: object) -> str:
+        """What stays the same as long as it is the same habit."""
+        return str(self._row(habit)["mark"])
+
     def all(self) -> list[dict[str, Any]]:
         rows = self._database.read("SELECT * FROM health_habits ORDER BY archived, id")
         return [self._public(row) for row in rows]
@@ -176,7 +180,7 @@ class Habits:
             began = began or wall(now)
             told = last_milestone((now - datetime.fromisoformat(began)).days)
             rows = self._database.read(
-                "INSERT INTO health_habits (name, reason, helps, icon, colour, archived, kind, began, told) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+                "INSERT INTO health_habits (name, reason, helps, icon, colour, archived, kind, began, told, mark) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, lower(hex(randomblob(8)))) RETURNING id",
                 *fields, one_of(data.get("kind"), (QUIT, BUILD)), began, told,
             )  # fmt: skip
             return int(rows[0]["id"])
