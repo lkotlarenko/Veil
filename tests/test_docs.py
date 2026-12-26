@@ -16,12 +16,13 @@ from PIL import Image
 from tests.helpers import Browser, finish
 from tests.household import invite
 from tests.pdfs import pages as empty_pages
-from tests.pdfs import pdf
+from tests.pdfs import pdf, secrets, talkative
 from tests.test_docs_formats import BLOCKS, p, picture
 from veil.addons.docs.addon import DocsAddon
 from veil.addons.docs.given import as_markdown, merged
 from veil.addons.docs.store import BETWEEN, MAX_OWN
 from veil.app import Application
+from veil.core.errors import Problem
 
 API = "/api/addons/docs"
 A4 = (595.28, 841.89)
@@ -234,6 +235,8 @@ def test_pasting_takes_over_the_form_and_nothing_else(desk: Desk) -> None:
 def test_broken_files_say_why(desk: Desk, name: str, data: bytes, why: str) -> None:
     job = finish(desk.veil.jobs, desk.post("open", files=[desk.put(name, data)])["job"]["id"])
     assert job.state == "failed" and why in job.error, job.error
+    with pytest.raises(Problem, match="does not know"):
+        desk.addon.exchange.read(job, job.folder, "a.exe")
 
 
 # --- Sharing ---
@@ -342,6 +345,13 @@ def test_pages_of_other_pdfs_come_along(desk: Desk) -> None:
     assert list(folder.iterdir()) == []
 
 
+def test_a_finished_pdf_tells_nothing_hidden(desk: Desk) -> None:
+    before = talkative()
+    assert secrets(before)
+    paper = desk.paper(before)
+    assert not secrets(desk.written(paper=paper["id"], format="pdf"))
+
+
 def test_a_signature_is_kept_for_the_next_time(desk: Desk) -> None:
     ink = {"lines": [[[0, 0.5], [0.5, 0], [1, 1]]], "w": 120, "h": 40, "c": "1f55a5", "width": 2}
     (kept,) = desk.post("signatures/keep", **ink)["signatures"]
@@ -388,6 +398,7 @@ def test_pages_and_sources_of_others_cannot_be_reached(desk: Desk) -> None:
     for source in ("../../../etc/passwd", "a" * 32, "", "%2e%2e"):
         assert desk.browser.get(f"{API}/paper/page?source={source}").status == 404
         assert desk.browser.get(f"{API}/picture/{source or 'x'}").status in {400, 404}
+    assert desk.addon.pictures.find(["a" * 32]) is None
 
 
 def test_a_shared_document_is_changed_together_or_copied(desk: Desk) -> None:
