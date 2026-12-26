@@ -152,8 +152,6 @@ def test_gallery_files_are_offered_by_reference(browser: Browser, gallery: Galle
     gallery.index.scan(lambda: None, lambda seen: None)
     assert browser.get("/api/files").json["sources"] == [
         {"id": "gallery", "name": "Gallery", "kinds": ["image", "video", "audio", "subtitle"]},
-        {"id": "tunes", "name": "Tunes", "kinds": ["audio"]},
-        {"id": "books", "name": "Books", "kinds": ["ebook", "book"]},
         {
             "id": "drop",
             "name": "Drop",
@@ -191,6 +189,8 @@ def test_gallery_files_are_offered_by_reference(browser: Browser, gallery: Galle
             ],
         },
         {"id": "notes", "name": "Notes", "kinds": ["text", "image", "audio"]},
+        {"id": "tunes", "name": "Tunes", "kinds": ["audio"]},
+        {"id": "books", "name": "Books", "kinds": ["ebook", "book"]},
         {"id": "scan", "name": "Scan", "kinds": ["image"]},
         {"id": "folio", "name": "Folio", "kinds": ["book"]},
         {"id": "downloader", "name": "Media Downloader", "kinds": ["video", "audio"]},
@@ -269,9 +269,9 @@ def test_the_page_learns_categories_and_folders(browser: Browser, gallery: Galle
     assert [folder["name"] for folder in shared["folders"]] == ["media"]
     assert shared["owners"] == [
         {"id": "gallery", "name": "Gallery"},
+        {"id": "fetch", "name": "Fetch"},
         {"id": "tunes", "name": "Tunes"},
         {"id": "books", "name": "Books"},
-        {"id": "fetch", "name": "Fetch"},
     ]
     assert str(gallery.context.folders("folders")[0]) not in str(shared)
     assert shared["folders"][0]["shown_in"] == {"id": "gallery", "name": "Gallery"}
