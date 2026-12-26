@@ -109,7 +109,9 @@ class Connection(H11Protocol):
 
 def open_socket(host: str, port: int) -> socket.socket:
     """Listen on an address. Raises OSError if that is not possible."""
-    listener = socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET, socket.SOCK_STREAM)
+    # Only with the name of the protocol, asyncio sends the end of each answer at once instead of 40 ms later.
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    listener = socket.socket(family, socket.SOCK_STREAM, socket.IPPROTO_TCP)
     try:
         if sys.platform == "win32":
             # On Windows, only this stops other programs from taking over the port.

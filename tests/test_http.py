@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 import socket
 import threading
@@ -403,6 +404,28 @@ def test_slow_requests_are_cut_off(server: Browser, monkeypatch: pytest.MonkeyPa
         assert time.monotonic() - started < 4
         stop.set()
         thread.join(5)
+
+
+def test_the_end_of_an_answer_is_sent_at_once() -> None:
+    """Without this option, a system keeps the last part of an answer back for up to 40 ms on a connection that is used again."""
+
+    async def options() -> list[int]:
+        found: list[int] = []
+
+        def connected(_reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+            found.append(writer.get_extra_info("socket").getsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY))
+            writer.close()
+
+        listener = server_module.open_socket("127.0.0.1", 0)
+        async with await asyncio.start_server(connected, sock=listener):
+            reader, writer = await asyncio.open_connection(*listener.getsockname())
+            await reader.read()
+            writer.close()
+            await writer.wait_closed()
+        return found
+
+    (chosen,) = asyncio.run(options())
+    assert chosen
 
 
 def test_the_number_of_connections_is_limited(server: Browser, monkeypatch: pytest.MonkeyPatch) -> None:

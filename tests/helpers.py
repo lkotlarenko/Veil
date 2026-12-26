@@ -14,7 +14,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
-from contextlib import closing
+from contextlib import closing, contextmanager, nullcontext
 from dataclasses import dataclass, field
 from email.message import Message
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -193,15 +193,16 @@ class Reply:
 
 
 def _connect(connection: http.client.HTTPConnection) -> None:
-    """Windows sometimes picks a port of its own that it has not cleaned up yet. Nothing was sent by then, so another one can be used."""
-    for left in reversed(range(20)):
+    """Windows keeps the port of every closed connection for two minutes, and has 16000 of them. Nothing was sent by then, so waiting for a free one is safe."""
+    deadline = time.monotonic() + 240
+    while True:
         try:
             connection.connect()
             return
         except OSError as exc:
-            if getattr(exc, "winerror", None) != 10048 or not left:
+            if getattr(exc, "winerror", None) != 10048 or time.monotonic() > deadline:
                 raise
-            time.sleep(0.05)
+            time.sleep(0.25)
 
 
 class Browser:
@@ -213,6 +214,21 @@ class Browser:
         self.host = host
         self.cookie = ""
         self.csrf = ""
+        self._line: http.client.HTTPConnection | None = None
+
+    @contextmanager
+    def one_line(self) -> Iterator[None]:
+        """Send everything inside through a single connection. For thousands of requests, see ``_connect``."""
+        self._line = self._new_line()
+        with closing(self._line):
+            _connect(self._line)
+            yield
+        self._line = None
+
+    def _new_line(self) -> http.client.HTTPConnection:
+        if self.tls:
+            return http.client.HTTPSConnection(self.host, self.port, timeout=30, context=self.tls)
+        return http.client.HTTPConnection(self.host, self.port, timeout=30)
 
     def send(
         self, method: str, path: str, body: Any = None, headers: dict[str, str | None] | None = None
@@ -225,13 +241,11 @@ class Browser:
                 "X-Veil-CSRF": self.csrf or None,
             }
         sent |= headers or {}
-        connection = (
-            http.client.HTTPSConnection(self.host, self.port, timeout=30, context=self.tls)
-            if self.tls
-            else http.client.HTTPConnection(self.host, self.port, timeout=30)
-        )
-        with closing(connection):  # Also when Veil ends in the middle of a request.
-            _connect(connection)
+        connection = self._line or self._new_line()
+        # Closed also when Veil ends in the middle of a request.
+        with nullcontext() if self._line else closing(connection):
+            if not self._line:
+                _connect(connection)
             connection.request(
                 method,
                 path,

@@ -19,6 +19,9 @@
 - **CSV and Excel:** bring entries from your bank or another program. Veil guesses the columns, shows what would happen, leaves out what is there already, and can take everything back. Exports go to CSV and Excel, and texts in them can never run as formulas.
 - **Share a budget** with another person who uses your Veil. Both can write down what they spent, and nobody sees the accounts of the other.
 
+### Fixed
+- **Pages answer faster:** the end of each answer waited up to 40 milliseconds without a reason, on every device.
+
 ## 1.9.0 — Listen, read and write
 
 ### Added

@@ -227,19 +227,20 @@ def test_everything_of_others_does_not_exist(veil: Application, anna: Person, be
     assert len(ids) > 25, ids
     endpoints = [item for item in all_endpoints(ben.space) if "{" in item.path and item.method == "GET"]
     seen, compared = 0, 0
-    for endpoint in endpoints:
-        if endpoint.owner:
-            continue
-        for value in ids:
-            hers = ask(anna.browser, endpoint, value)
-            seen += hers.status == 200
-            his = ask(ben.browser, endpoint, value)
-            assert SECRET.encode() not in his.body, (named(endpoint), value)
-            if hers.status == 200:
-                invented = ask(ben.browser, endpoint, re.sub(r"[0-9]", "7", str(value))[::-1] if isinstance(value, str) else 987654)  # fmt: skip
-                assert his.status == invented.status == 404, (named(endpoint), value, his.status, invented.status)  # fmt: skip
-                assert his.body == invented.body
-                compared += 1
+    with anna.browser.one_line(), ben.browser.one_line():
+        for endpoint in endpoints:
+            if endpoint.owner:
+                continue
+            for value in ids:
+                hers = ask(anna.browser, endpoint, value)
+                seen += hers.status == 200
+                his = ask(ben.browser, endpoint, value)
+                assert SECRET.encode() not in his.body, (named(endpoint), value)
+                if hers.status == 200:
+                    invented = ask(ben.browser, endpoint, re.sub(r"[0-9]", "7", str(value))[::-1] if isinstance(value, str) else 987654)  # fmt: skip
+                    assert his.status == invented.status == 404, (named(endpoint), value, his.status, invented.status)  # fmt: skip
+                    assert his.body == invented.body
+                    compared += 1
     assert seen >= 10 and compared >= 10, "Anna herself sees her things, or this test would prove nothing"
 
 
@@ -283,11 +284,12 @@ def test_nobody_changes_anything_of_others(veil: Application, anna: Person, ben:
         if item.method == "POST" and not item.owner and not item.upload and not LEFT_OUT.fullmatch(item.path)
     ]  # fmt: skip
     assert len(endpoints) > 150
-    for endpoint, value in itertools.product(endpoints, ids[::6]):
-        body = {**dict.fromkeys(names, value), **{name: [value] for name in many}, "to": "", "action": "remove", "enabled": False}  # fmt: skip
-        reply = ask(ben.browser, endpoint, value, body)
-        assert reply.status != 500, (named(endpoint), value)
-        assert SECRET.encode() not in reply.body, (named(endpoint), value)
+    with ben.browser.one_line():
+        for endpoint, value in itertools.product(endpoints, ids[::6]):
+            body = {**dict.fromkeys(names, value), **{name: [value] for name in many}, "to": "", "action": "remove", "enabled": False}  # fmt: skip
+            reply = ask(ben.browser, endpoint, value, body)
+            assert reply.status != 500, (named(endpoint), value)
+            assert SECRET.encode() not in reply.body, (named(endpoint), value)
     for job in ben.space.jobs.all():
         finish(ben.space.jobs, job.id)
         assert SECRET not in json.dumps(job.snapshot())
