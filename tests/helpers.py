@@ -192,6 +192,18 @@ class Reply:
         return value
 
 
+def _connect(connection: http.client.HTTPConnection) -> None:
+    """Windows sometimes picks a port of its own that it has not cleaned up yet. Nothing was sent by then, so another one can be used."""
+    for left in reversed(range(20)):
+        try:
+            connection.connect()
+            return
+        except OSError as exc:
+            if getattr(exc, "winerror", None) != 10048 or not left:
+                raise
+            time.sleep(0.05)
+
+
 class Browser:
     """Talks to Veil like its own page does: with Origin, cookie and CSRF token."""
 
@@ -219,6 +231,7 @@ class Browser:
             else http.client.HTTPConnection(self.host, self.port, timeout=30)
         )
         with closing(connection):  # Also when Veil ends in the middle of a request.
+            _connect(connection)
             connection.request(
                 method,
                 path,

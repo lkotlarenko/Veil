@@ -193,10 +193,14 @@ class Notifications:
 
     def remind(self, owner: str, reminder: Reminder) -> bool:
         source = self._check(owner, reminder)
-        if source is None or not self.wants(owner, reminder.topic):
+        if source is None:
             return False
         reminder = clean(reminder, source.name)
         with self._lock:
+            if not self.wants(
+                owner, reminder.topic
+            ):  # Nobody can switch it off between this question and the plan.
+                return False
             if self._asked == owner and threading.current_thread() is self._thread:
                 reminder = replace(reminder, at=max(reminder.at, self._clock() + _AGAIN))
             planned = self._store.plan(owner, reminder)

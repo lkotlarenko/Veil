@@ -20,6 +20,7 @@ from veil.core import settings as settings_module
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.events import EventBus
+from veil.core.notifications import center as center_module
 from veil.core.notifications import store as store_module
 from veil.core.notifications.center import MOST_NOTES, MOST_REMINDERS, Notifications, Sender
 from veil.core.notifications.host import HostNotes, LinuxNotes, MacNotes, WindowsNotes
@@ -305,6 +306,24 @@ def test_an_addon_that_was_switched_off_says_nothing_any_more(desk: Desk) -> Non
     desk.addon(on=False)
     desk.settle()
     assert desk.titles() == ["Now"] and desk.database.read("SELECT * FROM notification_plans") == []
+
+
+@pytest.mark.parametrize("how", ["the addon", "its reminders"])
+def test_switching_off_while_a_reminder_is_being_planned(desk: Desk, monkeypatch: pytest.MonkeyPatch, how: str) -> None:  # fmt: skip
+    """Another thread does it after the question whether somebody wants this, and before it is written down."""
+    pills = desk.addon()
+    clean = center_module.clean  # type: ignore[attr-defined]
+
+    def meanwhile(note: Any, name: str) -> Any:
+        if how == "the addon":
+            desk.center.arrange([])
+        else:
+            desk.center.choose("pills", "", False)
+        return clean(note, name)
+
+    monkeypatch.setattr(center_module, "clean", meanwhile)
+    assert pills.remind(dose(desk.clock.now + 60)) is False
+    assert desk.database.read("SELECT * FROM notification_plans") == []
 
 
 def test_somebody_sets_the_clock_back(desk: Desk) -> None:
