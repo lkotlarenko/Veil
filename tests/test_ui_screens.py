@@ -256,7 +256,7 @@ def test_full_dialogs_and_long_names_keep_their_shape(open_page: OpenPage, lived
     assert page.evaluate(CHECK_DESIGN) == []
     page.keyboard.press("Escape")
     folders = [{"id": str(at), "name": f"Folder {at}"} for at in range(9)]
-    page.route("**/api/folders", lambda route: route.fulfill(json={"ok": True, "id": "", "name": "", "parent": None, "folders": folders, "more": False}))  # fmt: skip
+    page.route("**/api/folders", lambda route: route.fulfill(json={"ok": True, "id": "", "name": "", "parent": None, "folders": folders, "total": len(folders)}))  # fmt: skip
     page.evaluate("place => { location.hash = place; }", "#/settings/addons")
     page.locator('details[data-addon="books"] > summary').click()
     page.locator('details[data-addon="books"] .field[role=group] > div > .button').first.click()
