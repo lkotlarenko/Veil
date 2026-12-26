@@ -83,10 +83,11 @@ class CaptionStore:
             source, item, print_, stamp,
         )  # fmt: skip
 
-    def recognise(self, source: str, files: Iterable[tuple[str, str]]) -> int:
+    def recognise(self, source: str, files: Iterable[tuple[str, str]], find: Callable[[str], Path | None]) -> int:  # fmt: skip
         """Find out which of these new files are old ones with another name: ``files`` has their ids and stamps.
 
         So the words of a file are found after somebody renamed it with another program. Return how many there were.
+        Two files can have the same stamp, so the content decides. ``find`` opens only those few that may fit.
         """
         prints: dict[str, set[str]] = {}
         known = set()
@@ -94,11 +95,17 @@ class CaptionStore:
             prints.setdefault(row["stamp"], set()).add(row["print"])
             if row["source"] == source:
                 known.add(row["item"])
-        found = [(item, next(iter(prints[stamp])), stamp) for item, stamp in files if item not in known and len(prints.get(stamp, ())) == 1]  # fmt: skip
-        with self._database.transaction():
-            for item, print_, stamp in found:
-                self.remember(source, item, print_, stamp)
-        return len(found)
+        count = 0
+        for item, stamp in files:
+            if item in known or stamp not in prints or (path := find(item)) is None:
+                continue
+            try:
+                found = fingerprint(path)
+            except OSError:
+                continue
+            self.remember(source, item, found, stamp)
+            count += found in prints[stamp]
+        return count
 
     def is_empty(self) -> bool:
         return not self._database.read("SELECT 1 FROM captions LIMIT 1")

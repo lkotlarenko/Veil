@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import io
+import os
 import shutil
 import sys
 import threading
@@ -143,6 +144,10 @@ def test_words_stay_with_the_content_of_a_file(room: Room, eyes: Eyes) -> None:
     room.describe("sea.png")
     old = room.id("sea.png")
     (room.media / "sea.png").rename(room.media / "deep" / "renamed.png")
+    info = (room.media / "deep" / "renamed.png").stat()
+    twin = room.media / "twin.png"  # Another picture of the same size, from the same moment.
+    twin.write_bytes(bytes(info.st_size))
+    os.utime(twin, ns=(info.st_mtime_ns, info.st_mtime_ns))
     room.scan()
     assert room.id("deep/renamed.png") != old
     assert room.found("red square") == {"renamed.png"}, "nobody had to open it first"

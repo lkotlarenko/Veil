@@ -64,7 +64,7 @@ def test_a_device_at_home_is_connected_step_by_step(open_page: OpenPage, filled:
     expect(dialog.get_by_role("button", name="Test connection")).to_be_focused()
     plain = dialog.get_by_role("switch", name="Allow a connection without encryption")
     plain.check()
-    expect(dialog.get_by_text("others in your network can read your files")).to_be_visible()
+    expect(dialog.get_by_text("others in your network can read what Veil sends")).to_be_visible()
     plain.uncheck()
     dialog.get_by_role("button", name="Save").click()
     expect(dialog).to_be_hidden()
@@ -160,7 +160,7 @@ def test_drop_keeps_its_files_at_a_service(open_page: OpenPage, filled: Applicat
     page.get_by_role("button", name="Remove").click()
     page.get_by_role("dialog").get_by_role("button", name="Remove").click()
     expect(
-        page.get_by_text("Drop still uses this service. Choose another place there first.")
+        page.get_by_text("Drop still uses this service. Choose something else there first.")
     ).to_be_visible()
 
 

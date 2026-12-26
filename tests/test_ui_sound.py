@@ -215,9 +215,12 @@ def test_the_picture_of_a_sound_follows_zoom_and_theme(open_page: OpenPage, talk
       const data = copy.getImageData(0, 0, canvas.width, canvas.height).data;
       const seen = {}; for (let at = 0; at < data.length; at += 4) if (data[at + 3] === 255) { const key = [data[at], data[at + 1], data[at + 2]].join(','); seen[key] = (seen[key] || 0) + 1; }
       return seen; }"""
+    page.wait_for_function(
+        f"() => Object.keys(({colours})()).length > 0"
+    )  # It is drawn once the sound was read.
     light = page.evaluate(colours)
     page.emulate_media(color_scheme="dark")
-    page.wait_for_timeout(200)
+    page.wait_for_timeout(500)
     dark = page.evaluate(colours)
     assert light and dark and not set(light) & set(dark)
     track = page.locator(".ed-wave .ed-track")

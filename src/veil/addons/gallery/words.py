@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from pathlib import Path
 
 from veil.addons.gallery.index import MediaIndex
 from veil.core.captions.desk import CaptionDesk
@@ -47,7 +48,11 @@ class Words(CaptionDesk):
         call.data["ids"] = [str(number) for number in ids]
         return self.write(call)
 
+    def _path(self, item: str) -> Path | None:
+        found = self._index.locate(item)
+        return found[0] if found is not None else None
+
     def recognise(self) -> None:
         """Find the words again of files that somebody renamed or moved with another program."""
         if not self._texts.is_empty():
-            self._texts.recognise("gallery", self._index.stamps(stamp_of))
+            self._texts.recognise("gallery", self._index.stamps(stamp_of), self._path)

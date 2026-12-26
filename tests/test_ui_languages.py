@@ -27,7 +27,7 @@ MARK = "\u2060"
 PHONE = {"viewport": {"width": 360, "height": 740}, "has_touch": True, "is_mobile": True}
 # Names, units, dates of the browser, and what people wrote themselves.
 FREE = re.compile(
-    r"[\W\d_]*|Veil|FFmpeg|Deno|Tesseract|yt-dlp|whisper\.cpp|Xbox|Nintendo|PlayStation|[LR][123]"
+    r"[\W\d_]*|Veil|FFmpeg|Deno|Tesseract|yt-dlp|whisper\.cpp|llama\.cpp|Xbox|Nintendo|PlayStation|[LR][123]"
     r"|English|Español|Português \(Brasil\)|Owner|Gallery|Open API|Keyed API|picture \d+\.png"
     r"|(Apache-2\.0|GPL-3\.0-or-later|MIT|Unlicense) ·|https://|[\d.,\s]*[kKMGT]?B|[\d.,]+ ml|[a-zA-Z]"
     r"|(lun|mar|mié|jue|vie|sáb|dom)|(\w+, \d+ de )?\w*(bre|ero|rzo|ril|ayo|nio|lio|sto)( de \d+)?"
