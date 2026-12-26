@@ -114,7 +114,8 @@ def test_only_sound_goes_to_the_folder_with_the_music(
     saved(page)
     assert [path.name for path in songs.rglob("*.m4a")] == ["Sea song.m4a"]
     page.get_by_role("button", name="Open Tunes").click()
-    expect(page.get_by_text("Sea song").first).to_be_visible()
+    expect(page.get_by_role("list", name="Songs")).to_contain_text("Sea song")
+    assert page.evaluate(CHECK_DESIGN) == []
 
 
 @needs_tools

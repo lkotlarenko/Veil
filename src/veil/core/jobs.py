@@ -571,6 +571,10 @@ class JobEngine:
                 else:
                     self._finish(job, state, error)
                 self._running.pop(job.id, None)
+        except sqlite3.ProgrammingError:
+            if not self._closed:
+                raise
+            return  # Veil did not wait any longer. The next start finds a job that was interrupted.
         finally:
             with self._lock:
                 self._threads.discard(threading.current_thread())

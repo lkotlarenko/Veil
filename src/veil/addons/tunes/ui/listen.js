@@ -5,8 +5,10 @@
 import { many, t } from '../../kit/i18n.js';
 import { clock, coverUrl, covers, pictureOf, showPicture, songCount, tile } from './parts.js';
 
-/** @param {import('./parts.js').Kit} kit @returns {import('./parts.js').View} */
-export function createListen(kit) {
+/** @typedef {(songs: import('./parts.js').Song[], play: (index: number) => void) => HTMLElement} ListOf */
+
+/** @param {import('./parts.js').Kit} kit @param {ListOf} listOf @returns {import('./parts.js').View} */
+export function createListen(kit, listOf) {
   const { host, player } = kit;
   const { h, fill, button } = host;
   const element = h('div', { class: 'stack fill tn-page' });
@@ -24,18 +26,20 @@ export function createListen(kit) {
       about: t`Go on with ${episode.title}`, open: () => { void player.playEpisode(episode); host.go('now'); },
     }));
     const some = mixes.length || found.lately.length || found.newest.length || episodes.length;
+    const play = (/** @type {number} */ index) => { player.know(found.songs); void player.playSongs(found.songs.map((/** @type {{ id: number }} */ song) => song.id), index); };
     fill(element,
       h('div', { class: 'row' }, button({ label: t('Shuffle everything'), icon: 'shuffle', kind: 'primary', onClick: () => { void host.attempt(async () => { const { ids } = await host.api('ids'); await player.playSongs(ids, Math.floor(Math.random() * ids.length), { mix: true }); }); } }),
         button({ label: t('Favorites'), icon: 'heart', onClick: () => host.go('songs/loved') }),
         found.streak > 1 && h('span', { class: 'pill' }, host.icon('flame'), many(found.streak, 'One day in a row', '{n} days in a row'))),
       shelf(t('Go on listening'), episodes), shelf(t('Made for you'), mixes), shelf(t('Heard lately'), albums(found.lately)), shelf(t('New here'), albums(found.newest)),
+      found.songs.length > 0 && h('section', { class: 'stack stack-tight fill' }, h('h2', {}, t('New here')), listOf(found.songs, play)),
       !some && h('p', { class: 'soft' }, t('Albums and mixes appear here as soon as there are some songs with their names in the files.')));
   };
   const live = host.live(() => host.api('home'), draw);
   return { element, load: async () => { if (!element.childElementCount) host.showLoading(element); await live.reload(); } };
 }
 
-/** The songs of one mix. @param {import('./parts.js').Kit} kit @param {(songs: import('./parts.js').Song[], play: (index: number) => void) => HTMLElement} listOf @returns {import('./parts.js').View} */
+/** The songs of one mix. @param {import('./parts.js').Kit} kit @param {ListOf} listOf @returns {import('./parts.js').View} */
 export function createMix(kit, listOf) {
   const { host, player } = kit;
   const { h, fill, button } = host;

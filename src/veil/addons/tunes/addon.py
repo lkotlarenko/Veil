@@ -325,9 +325,11 @@ class TunesAddon(SharedTunes):
     # --- Listening ---
 
     def home(self, call: Call) -> Reply:
+        albums = self.library.albums(sort="newest")[0][:12]
         return {
             "mixes": self.listening.mixes(), "lately": self.listening.lately(), "episodes": self.podcasts.going_on(),
-            "newest": self.library.albums(sort="newest")[0][:12], "streak": self.listening.streak(),
+            "newest": albums, "streak": self.listening.streak(),
+            "songs": [] if albums else self.library.songs(Choice(sort="newest"), 0, 12)[0],  # Single songs belong to no album.
         }  # fmt: skip
 
     def forget(self, call: Call) -> Reply:

@@ -54,7 +54,7 @@ export default function start(host) {
       case 'show': return createShow(kit);
       case 'episode': return createEpisode(kit);
       case 'statistics': return createStatistics(kit);
-      default: return createListen(kit);
+      default: return createListen(kit, listOf);
     }
   };
   /** @param {string} name */

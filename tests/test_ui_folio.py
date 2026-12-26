@@ -401,6 +401,7 @@ def test_everything_with_a_gamepad(open_page: OpenPage, folio: FolioAddon) -> No
     pad.press("A", "A")
     pad.type("best")
     pad.press("START")  # Done, and with it the shelf.
+    expect(page.get_by_role("button", name="New shelf")).to_be_focused()
     pad.go_to("best", ("UP", "DOWN"))
     pad.press("A")
     pad.go_to("Done")

@@ -235,6 +235,28 @@ def test_a_job_that_crashes_veil_is_not_tried_forever(setup: Setup) -> None:
     assert finish(engine, job.id).state == FAILED
 
 
+def test_work_that_ends_after_closing_changes_nothing(setup: Setup, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(jobs, "STOP_TIMEOUT", 0.05)
+    began, stay = threading.Event(), threading.Event()
+
+    def stubborn(job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        began.set()
+        stay.wait(10)  # A program that needs a long time to end.
+        return {}
+
+    engine = setup.start(stubborn)
+    job = engine.submit("test", "work", {}, title="Work")
+    assert began.wait(5)
+    threads = list(engine._threads)
+    engine.close()
+    setup.engines.pop()[1].close()
+    stay.set()
+    for thread in threads:  # An error in it would fail this test.
+        thread.join(5)
+    again = setup.start(lambda job, params: {}, wait=True).get(job.id)
+    assert again is not None and again.state == FAILED and "closed" in again.error
+
+
 def test_closing_veil_is_quick_and_continues_later(setup: Setup) -> None:
     engine = setup.start(wait_until_stopped, resume=True)
     job = submit(engine, text="later")

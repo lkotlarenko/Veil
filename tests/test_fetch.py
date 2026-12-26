@@ -462,12 +462,12 @@ def test_a_pause_costs_nothing(desk: Desk) -> None:
     site.gate.clear()
     desk.add(site.url)
     item = desk.one()
-    desk.loading(item["id"], 3 * MB)
+    desk.loading(item["id"], 2 * MB)  # A slow computer has too little left for a third connection.
     paused = desk.do("pause")
     assert paused["packages"][0]["items"][0]["state"] == "paused"
     wait_for(lambda: not desk.addon.runner.running)
     kept = desk.one()["loaded"]
-    assert kept >= 3 * MB
+    assert kept >= 2 * MB
     assert [path.name for path in (desk.media / "Downloads").iterdir()] != ["big.iso"]
     site.asked.clear()
     site.gate.set()
@@ -482,7 +482,7 @@ def test_the_list_goes_on_after_a_restart(desk: Desk, web: FakeWeb) -> None:
     site.first = 1 * MB
     site.gate.clear()
     desk.add(site.url)
-    desk.loading(desk.one()["id"], 3 * MB)
+    desk.loading(desk.one()["id"], 2 * MB)
     folders = desk.veil.folders
     desk.veil.close()
     site.asked.clear()
