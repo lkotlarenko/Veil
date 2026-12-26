@@ -36,7 +36,7 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 import make_icons  # noqa: E402 - needs the path above
 
 from veil import __version__  # noqa: E402
-from veil.core.binaries import this_computer  # noqa: E402
+from veil.core.this_computer import this_computer  # noqa: E402
 from veil.desktop import logo  # noqa: E402
 
 IDENTIFIER = "io.github.lkotlarenko.veil"

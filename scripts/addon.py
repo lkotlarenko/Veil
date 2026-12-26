@@ -28,12 +28,13 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 import addon_trial  # noqa: E402 - needs the path above
 
 from veil.app import ADDONS  # noqa: E402 - needs the path above
+from veil.core.capabilities import Manifest  # noqa: E402
 from veil.core.community.packages import open_package  # noqa: E402
 from veil.core.community.sources import INDEX, INDEX_VERSION, check_stranger  # noqa: E402
 from veil.core.community.starter import starter  # noqa: E402
 from veil.core.errors import Problem  # noqa: E402
 from veil.core.folders import Folders  # noqa: E402
-from veil.core.manifest import FILE, Manifest, check_manifest  # noqa: E402
+from veil.core.manifest import FILE, check_manifest  # noqa: E402
 
 ENDING = ".veiladdon"
 TRIAL = "addon-trial"  # Marks a folder that belongs to a private Veil.

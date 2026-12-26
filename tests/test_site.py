@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import html
+import json
 import re
 from html.parser import HTMLParser
 from pathlib import Path
@@ -13,6 +15,11 @@ import build_site
 import pytest
 
 from veil.app import ADDONS
+from veil.core.i18n import languages
+
+ROOT = build_site.ROOT
+LANGUAGES = languages()
+PAGES = ["index.html", "download/es/index.html", "download/index.html", "download/pt-BR/index.html"]
 
 
 def files(version: str) -> list[dict[str, Any]]:
@@ -55,7 +62,7 @@ def site(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 def test_every_page_has_a_strict_policy_and_runs_nothing_of_its_own(site: Path) -> None:
     pages = sorted(site.rglob("*.html"))
-    assert [path.relative_to(site).as_posix() for path in pages] == ["404.html", "download/index.html", "index.html"]  # fmt: skip
+    assert [path.relative_to(site).as_posix() for path in pages] == ["404.html", *PAGES[1:], "index.html"]  # fmt: skip
     for path in pages:
         page = Page()
         page.feed(path.read_text(encoding="utf-8"))
@@ -67,16 +74,46 @@ def test_every_page_has_a_strict_policy_and_runs_nothing_of_its_own(site: Path) 
 
 
 def test_the_pages_work_in_any_folder_and_name_no_other_site(site: Path) -> None:
-    for name in ("index.html", "download/index.html"):
+    for name in PAGES:
         page = Page()
         page.feed((site / name).read_text(encoding="utf-8"))
         for address in page.addresses:
-            assert address.startswith(build_site.REPOSITORY) or not re.match(r"/|[a-z]+:", address), address
+            assert address.startswith((build_site.REPOSITORY, build_site.ADDRESS)) or not re.match(
+                r"/|[a-z]+:", address
+            ), address
+
+
+def test_the_downloads_speak_every_language(site: Path) -> None:
+    template = (build_site.SITE / "download" / "index.html").read_text(encoding="utf-8")
+    texts = [text for text in re.findall(r"\[\[(.+?)\]\]", template) if len(text) > 25]
+    for name in PAGES[1:]:
+        page = html.unescape((site / name).read_text(encoding="utf-8"))
+        assert "[[" not in page and "{version}" not in page and "$" not in page, name
+        english = [text for text in texts if html.unescape(text) in page]
+        assert english == (texts if name == "download/index.html" else []), name
+        assert page.count("hreflang=") == 2 * len(LANGUAGES) and 'aria-current="page"' in page
+
+
+def test_every_word_of_the_builder_is_translated(site: Path) -> None:
+    page = html.unescape((site / "download" / "es" / "index.html").read_text(encoding="utf-8"))
+    for text in ("Desktop app", "Try it here", *(item[2] for item in build_site.SYSTEMS), *(text for _, text in build_site.SHOTS)):  # fmt: skip
+        assert text not in page, text
+
+
+def test_the_news_belong_to_the_version(monkeypatch: pytest.MonkeyPatch) -> None:
+    version = json.loads((ROOT / "src" / "veil" / "whats_new.json").read_text(encoding="utf-8"))["version"]
+    assert version in build_site.news_of(version, "es", str) and build_site.news_of("0.1.0", "es", str) == ""
+
+
+def test_a_translation_cannot_end_a_tag() -> None:
+    assert build_site.said_in('<p data-a="[[one]]">[[two]]</p>', lambda text: f'{text}"') == '<p data-a="one&quot;">two"</p>'  # fmt: skip
 
 
 def test_only_the_parts_of_the_demo_are_published(site: Path) -> None:
     assert {path.name for path in (site / "addons").iterdir()} == set(build_site.LIVE)
-    assert {path.suffix for path in site.rglob("*") if path.is_file()} <= {".html", ".css", ".js", ".json", ".png", ".svg", ".webmanifest"}  # fmt: skip
+    books = site / "demo" / "books"
+    assert {path.suffix for path in books.rglob("*") if path.is_file()} == {".md"}
+    assert {path.suffix for path in site.rglob("*") if path.is_file() and not path.is_relative_to(books)} <= {".html", ".css", ".js", ".json", ".png", ".svg", ".webmanifest"}  # fmt: skip
 
 
 def test_the_demo_describes_every_addon_like_the_program() -> None:
@@ -104,8 +141,15 @@ def test_a_strange_or_incomplete_release_is_refused(answer: Any) -> None:
         build_site.read_release(answer)
 
 
+def test_a_missing_picture_stops_the_build(monkeypatch: pytest.MonkeyPatch) -> None:
+    build_site.download_page(None)
+    monkeypatch.setattr(build_site, "SHOTS", (("gallery", "Gallery"), ("nowhere", "Nowhere")))
+    with pytest.raises(SystemExit, match=r"docs/images: nowhere$"):
+        build_site.download_page(None)
+
+
 def test_links_to_the_website_show_a_picture(site: Path) -> None:
-    for name in ("index.html", "download/index.html"):
+    for name in PAGES:
         text = (site / name).read_text(encoding="utf-8")
         address = re.findall(r'<meta property="og:image" content="([^"]+)">', text)
         assert address == [f"{build_site.ADDRESS}images/social-preview.png"], name

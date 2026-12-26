@@ -4,6 +4,7 @@
 
 import { LOCALE, many, t } from '../kit/i18n.js';
 import { cards } from './cards.js';
+import { insightOf } from './insights.js';
 import { kana } from './kana.js';
 import { meds } from './meds.js';
 import { keep } from './store.js';
@@ -14,7 +15,7 @@ const DAY = 864e5;
 /** @type {Record<string, number>} */
 const RANGES = { 7: 7, 30: 30, 365: 365, all: 0 };
 const PAUSE = 60_000;
-const EXAMPLES = ['cards', 'notes', 'kana', 'math', 'calendar'];
+const EXAMPLES = ['cards', 'notes', 'books', 'health', 'docs'];
 /** Whole days since 1970 where this browser is. */
 const today = () => { const now = new Date(); return Math.floor((now.getTime() - now.getTimezoneOffset() * 60_000) / DAY); };
 const iso = (/** @type {number} */ day) => new Date(day * DAY).toISOString().slice(0, 10);
@@ -48,15 +49,18 @@ export function count(on) { usage.write({ counts: on, days: on ? usage.read().da
 /** The first day of anything. @param {number[]} days */
 const firstOf = days => Math.min(today(), ...days);
 
-/** Columns of a day, a week or a month, like core/measures.py. @param {Record<string, number>} values @param {number} first */
-function columns(values, first) {
+/** @param {number[]} values @param {boolean} mean */
+const together = (values, mean) => (mean && !values.length ? null : values.reduce((sum, value) => sum + value, 0) / (mean ? values.length : 1));
+
+/** Columns of a day, a week or a month, like core/measures.py. With ``mean``, they show averages. @param {Record<string, number>} values @param {number} first @param {boolean} [mean] */
+function columns(values, first, mean = false) {
   const length = today() - first + 1;
   const step = length <= 31 ? 'day' : length <= 100 ? 'week' : 'month';
   const nameOf = (/** @type {number} */ day) => (step === 'day' ? iso(day) : step === 'month' ? iso(day).slice(0, 7) : iso(day - ((day + 3) % 7)));
-  /** @type {Record<string, number>} */
-  const sums = {};
-  for (let day = first; day <= today(); day += 1) sums[nameOf(day)] = (sums[nameOf(day)] || 0) + (values[day] || 0);
-  return { step, points: Object.entries(sums).map(([name, value]) => ({ name, value })) };
+  /** @type {Record<string, number[]>} */
+  const found = {};
+  for (let day = first; day <= today(); day += 1) (found[nameOf(day)] ??= []).push(...(day in values ? [values[day]] : []));
+  return { step, points: Object.entries(found).map(([name, all]) => ({ name, value: together(all, mean) })) };
 }
 
 /** @param {Tool[]} tools @param {string} wanted */
@@ -80,15 +84,17 @@ export async function tool(tools, id, wanted) {
   const days = usage.read().days;
   const opened = Object.fromEntries(Object.entries(days).flatMap(([day, used]) => (used[id] ? [[day, used[id]]] : [])));
   const habit = (await habits(tools)).habits.find(one => one && one.id === id);
-  /** @type {[string, string, Record<string, number>][]} */
-  const measures = [['opened', t('Opened'), opened]];
-  if (id === 'cards' && habit && habit.columns) measures.unshift(['answers', t('Answers'), Object.fromEntries(habit.columns.points.filter((/** @type {any} */ one) => one.value).map((/** @type {any} */ one) => [Date.parse(one.name) / DAY, one.value]))]);
+  const own = await insightOf(id);
+  /** @type {import('./insights.js').Measure[]} */
+  const measures = [...(own?.measures || []).map(measure => ({ ...measure, values: Object.fromEntries(Object.entries(measure.values).map(([name, value]) => [Date.parse(name) / DAY, value])) })), { id: 'opened', label: t('Opened'), values: opened }];
+  if (id === 'cards' && habit && habit.columns) measures.unshift({ id: 'answers', label: t('Answers'), values: Object.fromEntries(habit.columns.points.filter((/** @type {any} */ one) => one.value).map((/** @type {any} */ one) => [Date.parse(one.name) / DAY, one.value])) });
   const length = RANGES[range];
-  const first = length ? today() - length + 1 : firstOf(measures.flatMap(([, , values]) => Object.keys(values).map(Number)));
-  const sum = (/** @type {Record<string, number>} */ values, /** @type {number} */ from, /** @type {number} */ to) => Object.entries(values).reduce((all, [day, value]) => all + (Number(day) >= from && Number(day) <= to ? value : 0), 0);
-  return { id, name, icon, range, first: iso(first), last: iso(today()), step: columns({}, first).step, counts: counts(), note: '', numbers: habit ? habit.numbers : [],
-    rankings: habit && habit.parts.length ? [{ title: t('Characters you know well'), parts: habit.parts }] : [],
-    measures: measures.map(([key, label, values]) => ({ id: key, label, unit: '', most: null, mean: false, digits: 0, path: '', days: 0, total: sum(values, first, today()), before: length ? sum(values, first - length, first - 1) : null, points: columns(values, first).points })).filter(one => one.total) };
+  const first = length ? today() - length + 1 : firstOf(measures.flatMap(({ values }) => Object.keys(values).map(Number)));
+  const between = (/** @type {Record<string, number>} */ values, /** @type {number} */ from, /** @type {number} */ to) => Object.entries(values).filter(([day]) => Number(day) >= from && Number(day) <= to).map(([, value]) => value);
+  return { id, name, icon, range, first: iso(first), last: iso(today()), step: columns({}, first).step, counts: counts(), note: '', numbers: own?.numbers || (habit ? habit.numbers : []),
+    rankings: own ? own.rankings : habit && habit.parts.length ? [{ title: t('Characters you know well'), parts: habit.parts }] : [],
+    measures: measures.map(({ values, ...measure }) => ({ unit: '', most: null, mean: false, digits: 0, path: '', ...measure, days: between(values, first, today()).length, total: together(between(values, first, today()), !!measure.mean),
+      before: length ? together(between(values, first - length, first - 1), !!measure.mean) : null, points: columns(values, first, measure.mean).points })).filter(one => one.total) };
 }
 
 /** What the demo keeps in this browser. @param {Tool[]} tools */
@@ -100,12 +106,14 @@ export function room(tools) {
 /** @param {Tool[]} tools */
 export async function habits(tools) {
   const none = new URLSearchParams();
-  const [learned, signs, script, taken] = await Promise.all([cards('stats', new URLSearchParams({ deck: '0' }), undefined), kana('state', none, undefined), kana('content', none, undefined), meds('numbers', none, undefined)]);
+  const [read, felt, learned, signs, script, taken] = await Promise.all([insightOf('books'), insightOf('health'), cards('stats', new URLSearchParams({ deck: '0' }), undefined), kana('state', none, undefined), kana('content', none, undefined), meds('numbers', none, undefined)]);
   const of = (/** @type {string} */ id) => { const { name, icon } = /** @type {Tool} */ (tools.find(tool => tool.id === id)); return { id, name, icon }; };
   const known = Object.values(signs.progress);
   const [seen, correct] = ['seen', 'correct'].map(name => known.reduce((/** @type {number} */ sum, /** @type {any} */ item) => sum + item[name], 0));
   const end = Date.parse(learned.today) / DAY;
   return { habits: [
+    read?.habit && { ...of('books'), ...read.habit },
+    felt?.habit && { ...of('health'), ...felt.habit },
     learned.answers > 0 && { ...of('cards'), parts: [], numbers: [{ label: t('Days in a row'), value: String(learned.streak) }, { label: t('Longest time in a row'), value: many(learned.longest, '{n} day', '{n} days') },
       { label: t('Remembered in the last 30 days'), value: learned.retention.all === null ? t('Nothing to say yet') : `${Math.round(learned.retention.all)} %` }, { label: t('Answers in all'), value: learned.answers.toLocaleString(LOCALE) }],
     columns: { title: t('Answers on each day'), unit: t('answers'), most: null, points: learned.days.slice(-30).map((/** @type {number} */ value, /** @type {number} */ index, /** @type {number[]} */ all) => ({ name: iso(end - all.length + 1 + index), value })) } },

@@ -1,151 +1,170 @@
 <!doctype html>
 <!-- SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
      SPDX-License-Identifier: AGPL-3.0-or-later -->
-<html lang="en">
+<html lang="$lang">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="$policy">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="description" content="Veil is a free toolbox for your own computer: pictures, comics, cards, videos and more. No account, no cloud, no tracking.">
-<title>Get Veil</title>
+<meta name="description" content="[[Veil is a free toolbox for your own computer: pictures, documents, books, learning cards, videos and more. No account, no cloud, no tracking.]]">
+<title>[[Get Veil]]</title>
 $card
-<link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../tokens.css">
-<link rel="stylesheet" href="../base.css">
-<link rel="stylesheet" href="../kit/controls.css">
-<link rel="stylesheet" href="site.css">
-<script type="module" src="download.js"></script>
+$alternates
+<link rel="icon" href="${root}favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="${root}tokens.css">
+<link rel="stylesheet" href="${root}base.css">
+<link rel="stylesheet" href="${root}kit/controls.css">
+<link rel="stylesheet" href="${here}site.css">
+<script type="module" src="${here}download.js"></script>
 </head>
 <body>
-<a class="button primary skip" href="#main">Skip to the page</a>
-<header class="top"><a class="brand" href="../"><img src="../favicon.svg" alt="" width="32" height="32">Veil</a>
-<nav aria-label="Main"><a class="button" href="../">Try the demo</a> <a class="button quiet" href="$repository">Source code</a></nav></header>
+<a class="button primary skip" href="#main">[[Skip to the page]]</a>
+<header class="top"><a class="brand" href="$root"><img src="${root}favicon.svg" alt="" width="32" height="32">Veil</a>
+<nav aria-label="[[Main]]"><a class="button" href="$root">[[Try the demo]]</a> <a class="button quiet" href="$repository">[[Source code]]</a></nav></header>
+<nav class="tongues" aria-label="[[Language]]">$tongues</nav>
 <main id="main" tabindex="-1">
 <section class="hero">
 <div class="stack">
-<h1>Your own toolbox, on your own computer</h1>
-<p class="lead">Pictures, comics, learning cards, video tools and more. Open them on every device at home, by touch, mouse, keyboard or gamepad.</p>
-<p class="soft">Free and open source. No account, no cloud, no tracking.</p>
-<div class="row" id="best" hidden><a class="button primary big" href="$latest"></a></div>
-<p class="soft small" id="other" hidden></p>
-<p><a href="#downloads">All downloads</a></p>
+<h1>[[Your own toolbox, on your own computer]]</h1>
+<p class="lead">[[Pictures, documents, books, learning, money, health and more. Open them on every device at home, by touch, mouse, keyboard or gamepad.]]</p>
+<p class="soft">[[Free and open source. No account, no cloud, no tracking.]]</p>
+<div class="row" id="best" hidden><a class="button primary big" href="$latest" data-text="[[Download for {name}]]"></a></div>
+<p class="soft small" id="other" hidden data-phone="[[Veil runs on a computer with Windows, macOS or Linux. Open this page there. Your phone then uses Veil through its browser.]]" data-mac="[[This is the file for Macs with Apple silicon, M1 or newer. A Mac with an Intel processor needs the other one below.]]" data-linux="[[This file is for Ubuntu, Debian and Mint. For all other systems there is an AppImage below.]]"></p>
+<p><a href="#downloads">[[All downloads]]</a></p>
 </div>
-<picture><source media="(prefers-color-scheme: dark)" srcset="../images/home-dark.png"><img class="shot" src="../images/home-light.png" alt="The start page of Veil with its tools" width="1680" height="1728"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="${root}images/home-dark.png"><img class="shot" src="${root}images/home-light.png" alt="[[The start page of Veil with its tools]]" width="1680" height="1728"></picture>
 </section>
 
-<section aria-labelledby="why"><h2 id="why">Why Veil</h2>
+<section aria-labelledby="downloads"><h2 id="downloads">[[Downloads]]</h2>
+<p class="soft">$version [[Everything Veil needs to run is included. Extra helpers, such as FFmpeg for videos, are set up inside Veil with one click.]]</p>
+<ul class="downloads">
+$downloads
+</ul>
+<p class="soft small">[[Veil is new and has no paid signature from Microsoft or Apple yet, so your system asks once.]] [[<strong>Windows:</strong> choose <strong>More info</strong>, then <strong>Run anyway</strong>.]] [[<strong>Mac:</strong> open Veil once, then choose <strong>Open Anyway</strong> under <strong>System Settings</strong>, <strong>Privacy &amp; Security</strong>.]] [[Only do this for a file from this page.]]</p>
+</section>
+
+<section aria-labelledby="start"><h2 id="start">[[Start in three steps]]</h2>
+<ol class="steps">
+<li class="card"><h3>[[Open the file]]</h3><p>[[Windows: follow the steps. Mac: drag Veil into Applications. Linux: open the .deb file, or allow the AppImage to run and open it.]]</p></li>
+<li class="card"><h3>[[Choose a password]]</h3><p>[[Veil opens in your browser. The password protects your tools from others in your network. Other people at home get a space of their own.]]</p></li>
+<li class="card"><h3>[[Connect your phone]]</h3><p>[[Press <strong>Connect a phone</strong> on the homepage and scan the code. The first time, the browser of the phone shows a warning. Veil explains the few steps that remove it.]]</p></li>
+</ol></section>
+
+$news
+<section aria-labelledby="why"><h2 id="why">[[Why Veil]]</h2>
 <ul class="points">
-<li class="card"><h3>Private from the start</h3><p>Only your computer can connect until you allow your Wi-Fi. Veil has no account, and nobody else learns what you do with it. Your files stay in your folders.</p></li>
-<li class="card"><h3>On every device at home</h3><p>Scan a code with your phone or tablet, or type a short one on your TV. The connection is encrypted, and those devices need no app.</p></li>
-<li class="card"><h3>From the desk to the sofa</h3><p>Everything works with a gamepad alone, including typing. Large text, high contrast and less motion are one click away.</p></li>
-<li class="card"><h3>Light</h3><p>Veil uses no processor time while you do nothing, and about 45 MB of memory after the start. Tools load when you open them, and rest when you do not need them.</p></li>
+<li class="card"><h3>[[Private from the start]]</h3><p>[[Only your computer can connect until you allow your Wi-Fi. Veil has no account, and nobody else learns what you do with it. Your files stay in your folders.]]</p></li>
+<li class="card"><h3>[[On every device at home]]</h3><p>[[Scan a code with your phone or tablet, or type a short one on your TV. The connection is encrypted, and those devices need no app.]]</p></li>
+<li class="card"><h3>[[From the desk to the sofa]]</h3><p>[[Everything works with a gamepad alone, including typing. Large text, high contrast and less motion are one click away.]]</p></li>
+<li class="card"><h3>[[Light on your computer]]</h3><p>[[Veil uses no processor time while you do nothing, and about 50 MB of memory after the start. Tools load when you open them, and rest when you do not need them.]]</p></li>
 </ul></section>
 
-<section aria-labelledby="tools"><h2 id="tools">The tools</h2>
+<section aria-labelledby="tools"><h2 id="tools">[[The tools]]</h2>
 <ul class="tools">
 $tools
 </ul></section>
 
-<section aria-labelledby="look"><h2 id="look">A look inside</h2>
+<section aria-labelledby="look"><h2 id="look">[[A look inside]]</h2>
 <div class="shots">
 $shots
 </div></section>
 
-<section aria-labelledby="how"><h2 id="how">How it works</h2>
+<section aria-labelledby="how"><h2 id="how">[[How it works]]</h2>
 <div class="flows">
-<figure class="card"><figcaption><h3>From your phone to your files</h3><p class="soft">Your computer does the work. Other devices only need a browser.</p></figcaption>
+<figure class="card"><figcaption><h3>[[From your phone to your files]]</h3><p class="soft">[[Your computer does the work. Other devices only need a browser.]]</p></figcaption>
 <ol class="flow">
-<li><strong>Your device</strong><span class="soft small">Phone, tablet, TV or computer</span></li>
-<li class="gate"><strong>Check</strong><span class="soft small">Encrypted, and only with your password or a code</span></li>
-<li><strong>Veil</strong><span class="soft small">The tools, on your own computer</span></li>
-<li><strong>Your folders</strong><span class="soft small">Your originals stay where they are</span></li>
+<li><strong>[[Your device]]</strong><span class="soft small">[[Phone, tablet, TV or computer]]</span></li>
+<li class="gate"><strong>[[Check]]</strong><span class="soft small">[[Encrypted, and only with your password or a code]]</span></li>
+<li><strong>Veil</strong><span class="soft small">[[The tools, on your own computer]]</span></li>
+<li><strong>[[Your folders]]</strong><span class="soft small">[[Your originals stay where they are]]</span></li>
 </ol></figure>
-<figure class="card"><figcaption><h3>Out to the internet</h3><p class="soft">Nothing in Veil has a way of its own. There is one, and it is guarded.</p></figcaption>
+<figure class="card"><figcaption><h3>[[Out to the internet]]</h3><p class="soft">[[Nothing in Veil has a way of its own. There is one, and it is guarded.]]</p></figcaption>
 <ol class="flow">
-<li><strong>A tool asks</strong><span class="soft small">Because you wanted something</span></li>
-<li class="gate"><strong>Check</strong><span class="soft small">Public addresses only, never your home, again after each redirect</span></li>
-<li><strong>The website</strong><span class="soft small">It sees no cookies and nothing about your devices</span></li>
+<li><strong>[[A tool asks]]</strong><span class="soft small">[[Because you wanted something]]</span></li>
+<li class="gate"><strong>[[Check]]</strong><span class="soft small">[[Public addresses only, never your home, again after each redirect]]</span></li>
+<li><strong>[[The website]]</strong><span class="soft small">[[It sees no cookies and nothing about your devices]]</span></li>
 </ol></figure>
-<figure class="card"><figcaption><h3>Tools by other people</h3><p class="soft">They are off until you allow them, and each one is locked in.</p></figcaption>
+<figure class="card"><figcaption><h3>[[Tools by other people]]</h3><p class="soft">[[They are off until you allow them, and each one is locked in.]]</p></figcaption>
 <ol class="flow">
-<li><strong>The addon</strong><span class="soft small">In a frame or a process without rights</span></li>
-<li class="gate"><strong>Check</strong><span class="soft small">Only what you read and confirmed before</span></li>
-<li><strong>Veil helps</strong><span class="soft small">With its own database, files, tasks or a folder in your cloud</span></li>
+<li><strong>[[The addon]]</strong><span class="soft small">[[In a frame or a process without rights]]</span></li>
+<li class="gate"><strong>[[Check]]</strong><span class="soft small">[[Only what you read and confirmed before]]</span></li>
+<li><strong>[[Veil helps]]</strong><span class="soft small">[[With its own database, files, tasks or a folder in your cloud]]</span></li>
 </ol></figure>
-<figure class="card"><figcaption><h3>Updates</h3><p class="soft">A new version has to prove where it comes from and that it works.</p></figcaption>
+<figure class="card"><figcaption><h3>[[Updates]]</h3><p class="soft">[[A new version has to prove where it comes from and that it works.]]</p></figcaption>
 <ol class="flow">
-<li><strong>New version</strong><span class="soft small">Built in public, approved by hand</span></li>
-<li class="gate"><strong>Check</strong><span class="soft small">Signature, size and checksum</span></li>
-<li><strong>A try</strong><span class="soft small">With a copy of your data kept aside</span></li>
-<li><strong>Done, or back</strong><span class="soft small">If it does not work, the old version returns</span></li>
+<li><strong>[[New version]]</strong><span class="soft small">[[Built in public, approved by hand]]</span></li>
+<li class="gate"><strong>[[Check]]</strong><span class="soft small">[[Signature, size and checksum]]</span></li>
+<li><strong>[[A try]]</strong><span class="soft small">[[With a copy of your data kept aside]]</span></li>
+<li><strong>[[Done, or back]]</strong><span class="soft small">[[If it does not work, the old version returns]]</span></li>
 </ol></figure>
-<figure class="card"><figcaption><h3>Backups</h3><p class="soft">One file, on your computer or in your own cloud.</p></figcaption>
+<figure class="card"><figcaption><h3>[[Backups]]</h3><p class="soft">[[One file, on your computer or in your own cloud.]]</p></figcaption>
 <ol class="flow">
-<li><strong>Your data</strong><span class="soft small">Settings, notes, cards and more</span></li>
-<li class="gate"><strong>Lock</strong><span class="soft small">With a passphrase. Without one, no password goes in</span></li>
-<li><strong>A folder of its own</strong><span class="soft small">Veil touches nothing else in your cloud</span></li>
-<li><strong>Restore</strong><span class="soft small">Checked first, and you can go back for 14 days</span></li>
+<li><strong>[[Your data]]</strong><span class="soft small">[[Settings, notes, cards and more]]</span></li>
+<li class="gate"><strong>[[Lock]]</strong><span class="soft small">[[With a passphrase. Without one, no password goes in]]</span></li>
+<li><strong>[[A folder of its own]]</strong><span class="soft small">[[Veil touches nothing else in your cloud]]</span></li>
+<li><strong>[[Restore]]</strong><span class="soft small">[[Checked first, and you can go back for 14 days]]</span></li>
 </ol></figure>
-<figure class="card"><figcaption><h3>One Veil for everybody at home</h3><p class="soft">Everybody has a space of their own. In Veil, nobody sees the things of others.</p></figcaption>
+<figure class="card"><figcaption><h3>[[One Veil for everybody at home]]</h3><p class="soft">[[Everybody has a space of their own, and others only see what somebody shares with them.]]</p></figcaption>
 <ol class="flow">
-<li><strong>A person</strong><span class="soft small">With a password of their own</span></li>
-<li class="gate"><strong>Check</strong><span class="soft small">Whose session is this? It opens one space and no other</span></li>
-<li><strong>The own space</strong><span class="soft small">Own database, files, themes and backups</span></li>
-<li><strong>Shared folders</strong><span class="soft small">Only those that the owner opened, to look or to change</span></li>
+<li><strong>[[A person]]</strong><span class="soft small">[[With a password of their own]]</span></li>
+<li class="gate"><strong>[[Check]]</strong><span class="soft small">[[Whose session is this? It opens one space and no other]]</span></li>
+<li><strong>[[The own space]]</strong><span class="soft small">[[Own database, files, themes and backups]]</span></li>
+<li><strong>[[Shared folders]]</strong><span class="soft small">[[Only those that the owner opened, to look or to change]]</span></li>
 </ol></figure>
-<figure class="card"><figcaption><h3>Tools wake up when you need them</h3><p class="soft">A new start loads nothing that nobody asked for.</p></figcaption>
+<figure class="card"><figcaption><h3>[[Tools wake up when you need them]]</h3><p class="soft">[[A new start loads nothing that nobody asked for.]]</p></figcaption>
 <ol class="flow">
-<li><strong>Cold</strong><span class="soft small">The tool only has a name and an icon</span></li>
-<li class="gate"><strong>Warm</strong><span class="soft small">You open it, and it is there</span></li>
-<li><strong>Hibernated</strong><span class="soft small">Not used for a while, so it closes. Your data is safe</span></li>
-<li><strong>Warm again</strong><span class="soft small">With everything where you left it</span></li>
+<li><strong>[[Cold]]</strong><span class="soft small">[[The tool only has a name and an icon]]</span></li>
+<li class="gate"><strong>[[Awake]]</strong><span class="soft small">[[You open it, and it is there]]</span></li>
+<li><strong>[[Hibernated]]</strong><span class="soft small">[[Not used for a while, so it closes. Your data is safe]]</span></li>
+<li><strong>[[Awake again]]</strong><span class="soft small">[[With everything where you left it]]</span></li>
 </ol></figure>
-<figure class="card"><figcaption><h3>Games come first</h3><p class="soft">Veil steps back while your computer is busy.</p></figcaption>
+<figure class="card"><figcaption><h3>[[Games come first]]</h3><p class="soft">[[Veil steps back while your computer is busy.]]</p></figcaption>
 <ol class="flow">
-<li><strong>Some work</strong><span class="soft small">A preview, a backup, a smaller video</span></li>
-<li class="gate"><strong>Check</strong><span class="soft small">One look: is there a game, a recording or little memory left?</span></li>
-<li><strong>Time enough</strong><span class="soft small">It starts at once, with low priority</span></li>
-<li><strong>Busy</strong><span class="soft small">What nobody waits for comes later, the rest one by one</span></li>
+<li><strong>[[Some work]]</strong><span class="soft small">[[A preview, a backup, a smaller video]]</span></li>
+<li class="gate"><strong>[[Check]]</strong><span class="soft small">[[One look: is there a game, a recording or little memory left?]]</span></li>
+<li><strong>[[Time enough]]</strong><span class="soft small">[[It starts at once, with low priority]]</span></li>
+<li><strong>[[Busy]]</strong><span class="soft small">[[What nobody waits for comes later, the rest one by one]]</span></li>
 </ol></figure>
 </div>
-<p><a href="../#/settings/studio">See how addons plug into Veil</a>, or read the details in <a href="$repository/blob/main/ARCHITECTURE.md">the architecture</a> and <a href="$repository/blob/main/SECURITY.md">the security of Veil</a>.</p>
+<div class="row"><a class="button" href="$root#/settings/studio">[[See how addons plug into Veil]]</a><a class="button quiet" href="$repository/blob/main/ARCHITECTURE.md">[[How Veil is built]]</a><a class="button quiet" href="$repository/blob/main/SECURITY.md">[[How Veil is protected]]</a></div>
 </section>
 
-<section aria-labelledby="downloads"><h2 id="downloads">Downloads</h2>
-<p class="soft">$version Everything Veil needs to run is included. Extra helpers, such as FFmpeg for videos, are set up inside Veil with one click.</p>
-<ul class="downloads">
-$downloads
-</ul>
-<p class="soft small">Veil is new and has no paid signature from Microsoft or Apple yet, so your system asks once. <strong>Windows:</strong> choose <strong>More info</strong>, then <strong>Run anyway</strong>. <strong>Mac:</strong> open Veil once, then choose <strong>Open Anyway</strong> under <strong>System Settings</strong>, <strong>Privacy &amp; Security</strong>. Only do this for a file from this page.</p>
+<section aria-labelledby="questions"><h2 id="questions">[[Questions]]</h2>
+<details class="card"><summary>[[Does Veil cost anything?]]</summary><p>[[No. Veil is free software, without ads and without a paid version. Everybody may read, change and share its source code.]]</p></details>
+<details class="card"><summary>[[Where are my things?]]</summary><p>[[In folders on your computer. Your own pictures, videos and books stay where they are, and Veil never changes them. A backup is one file, and you decide where it goes.]]</p></details>
+<details class="card"><summary>[[Does it need the internet?]]</summary><p>[[Only for what comes from there, such as downloads, a cloud that you connected, or looking for updates. Everything else works without it.]]</p></details>
+<details class="card"><summary>[[Can somebody from outside get in?]]</summary><p>[[No. Veil only answers your own computer. If you allow it, it also answers the devices in your home network, over an encrypted connection and after a login.]]</p></details>
+<details class="card"><summary>[[How do I update or remove it?]]</summary><p>[[Both are a click in the settings of Veil. Before an update, Veil keeps a copy of your data. Before it is removed, it asks whether your data should stay.]]</p></details>
+<details class="card"><summary>[[Which languages does it speak?]]</summary><p>[[English, Spanish and Brazilian Portuguese. It follows your browser, and you can change that in the settings.]]</p></details>
 </section>
 
-<section aria-labelledby="start"><h2 id="start">Start in three steps</h2>
-<ol class="steps">
-<li class="card"><h3>Open the file</h3><p>Windows: follow the steps. Mac: drag Veil into Applications. Linux: open the .deb file, or allow the AppImage to run and open it.</p></li>
-<li class="card"><h3>Choose a password</h3><p>Veil opens in your browser. The password protects your tools from others in your network. Other people at home get a space of their own.</p></li>
-<li class="card"><h3>Connect your phone</h3><p>Press <strong>Connect a phone</strong> on the homepage and scan the code. The first time, the browser of the phone shows a warning. Veil explains the few steps that remove it.</p></li>
-</ol></section>
-
-<section aria-labelledby="mine" id="own" hidden><h2 id="mine">Open your own Veil</h2>
-<p>Veil runs already? Write down its address once, and this page brings you there. It stays in this browser and is sent nowhere.</p>
-<form class="mine" novalidate><label class="field"><span class="label">Address of your Veil</span><input id="address" class="input" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="http://localhost:8765" aria-describedby="said"></label>
-<button type="submit" class="button primary">Open my Veil</button><button type="button" class="button quiet" id="forget" hidden>Forget it</button></form>
-<p class="small" id="said" role="status"></p>
-<p class="soft small">On the computer with Veil it is usually http://localhost:8765. On a phone, use the address that Veil shows under <strong>Connect a phone</strong>.</p>
+<section aria-labelledby="mine" id="own" hidden><h2 id="mine">[[Open your own Veil]]</h2>
+<p>[[Veil runs already? Write down its address once, and this page brings you there. It stays in this browser and is sent nowhere.]]</p>
+<form class="mine" novalidate><label class="field"><span class="label">[[Address of your Veil]]</span><input id="address" class="input" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="http://localhost:8765" aria-describedby="said"></label>
+<button type="submit" class="button primary">[[Open my Veil]]</button><button type="button" class="button quiet" id="forget" hidden>[[Forget it]]</button></form>
+<p class="small" id="said" role="status" data-wrong="[[This is not an address in your home network. Copy it from the address bar of your Veil.]]" data-forgotten="[[Forgotten.]]"></p>
+<p class="soft small">[[On the computer with Veil it is usually http://localhost:8765. On a phone, use the address that Veil shows under <strong>Connect a phone</strong>.]]</p>
 </section>
 
-<section aria-labelledby="check"><h2 id="check">Check a download</h2>
-<p>This is optional and for people who want to be sure. Each release has a list of checksums, and GitHub signs where every file was built.</p>
-<details class="card"><summary>Compare the checksum</summary>
-<p>Open <a href="$sums">SHA256SUMS.txt</a> of the release. Then let your system work out the checksum of the file and compare the two.</p>
-<p>Windows, in PowerShell:</p><pre><code>Get-FileHash .\$windows</code></pre>
-<p>Mac and Linux:</p><pre><code>shasum -a 256 $linux</code></pre></details>
-<details class="card"><summary>Check where it was built</summary>
-<p>With the command-line tool of GitHub:</p><pre><code>gh attestation verify $linux --repo lkotlarenko/Veil</code></pre>
-<p>It says that the file was built from the public source code. <a href="$repository/blob/main/docs/SIGNING_AND_RELEASES.md">How releases are made and signed</a>.</p></details>
+<section aria-labelledby="check"><h2 id="check">[[Check a download]]</h2>
+<p>[[This is optional and for people who want to be sure. Each release has a list of checksums, and GitHub signs where every file was built.]]</p>
+<details class="card"><summary>[[Compare the checksum]]</summary>
+<p>[[Let your system work out the checksum of the file, and compare it with the list of the release.]] <a href="$sums">SHA256SUMS.txt</a></p>
+<p>[[Windows, in PowerShell:]]</p><pre><code>Get-FileHash .\$windows</code></pre>
+<p>[[Mac and Linux:]]</p><pre><code>shasum -a 256 $linux</code></pre></details>
+<details class="card"><summary>[[Check where it was built]]</summary>
+<p>[[With the command-line tool of GitHub:]]</p><pre><code>gh attestation verify $linux --repo lkotlarenko/Veil</code></pre>
+<p>[[It says that the file was built from the public source code.]] <a href="$repository/blob/main/docs/SIGNING_AND_RELEASES.md">[[How releases are made and signed]]</a></p></details>
 </section>
+
+<section aria-labelledby="part"><h2 id="part">[[Take part]]</h2>
+<ul class="points">
+<li class="card"><h3>[[Build a tool]]</h3><p>[[Veil has a workshop for addons, with a guide, examples and a test in a locked space.]]</p><p><a href="$repository/blob/main/docs/ADDON_SDK.md">[[The guide for addons]]</a></p></li>
+<li class="card"><h3>[[Translate]]</h3><p>[[Add your language or make a sentence sound better. You need no program for that.]]</p><p><a href="$repository/blob/main/docs/TRANSLATING.md">[[How to translate]]</a></p></li>
+<li class="card"><h3>[[Tell us what is wrong]]</h3><p>[[Something does not work or is hard to understand? Every report helps.]]</p><p><a href="$repository/issues">[[Report a problem]]</a></p></li>
+</ul></section>
 </main>
-<footer><p class="soft small">Veil is free software under the AGPL, version 3 or later. <a href="$repository/blob/main/PRIVACY.md">Privacy</a> <a href="$repository/blob/main/SECURITY.md">Security</a> <a href="$repository/blob/main/THIRD_PARTY_NOTICES.md">Licences</a> <a href="$repository/issues">Report a problem</a></p>
-<p class="soft small">This website sets no cookies and loads nothing from other sites. It is served by GitHub.</p></footer>
+<footer><p class="soft small">[[Veil is free software under the AGPL, version 3 or later.]] <a href="$repository/blob/main/PRIVACY.md">[[Privacy]]</a> <a href="$repository/blob/main/SECURITY.md">[[Security]]</a> <a href="$repository/blob/main/THIRD_PARTY_NOTICES.md">[[Licences]]</a> <a href="$repository/blob/main/docs/USER_GUIDE.md">[[Guide]]</a></p>
+<p class="soft small">[[This website only remembers what you choose, in your own browser, and loads nothing from other sites. It is served by GitHub.]]</p></footer>
 </body>
 </html>

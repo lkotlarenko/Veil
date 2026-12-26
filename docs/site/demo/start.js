@@ -12,6 +12,6 @@ document.documentElement.lang = [chosen, ...navigator.languages].map(wish => wis
 const { askThrough } = await import('../kit/api.js');
 const { learn } = await import('../kit/i18n.js');
 await learn('demo');
-const { answer } = await import('./api.js');
-askThrough(answer);
+const { answer, place } = await import('./api.js');
+askThrough(answer, place);
 await import('../shell/main.js');

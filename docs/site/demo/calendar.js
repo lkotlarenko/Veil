@@ -5,6 +5,8 @@
 import { VeilError } from '../kit/api.js';
 import { addDays, daysBetween, isDay, weekday } from '../kit/days.js';
 import { LANGUAGE, LOCALE, t } from '../kit/i18n.js';
+import { billDates } from './finances.js';
+import { healthDates } from './health.js';
 import { medsDates } from './meds.js';
 import { notesDates } from './notes.js';
 import { repeats, wholeRule, withEnd } from './repeats.js';
@@ -93,7 +95,7 @@ const between = (state, first, last) => state.events.filter(event => calendarOf(
   .flatMap(event => seen(state, event, first, last).map(at => shown(event, at))).filter(item => item.finish.slice(0, 10) >= first && item.start.slice(0, 10) <= last);
 
 /** @param {string} source @param {string} feed @param {string} first @param {string} last */
-const dates = (source, feed, first, last) => (source === 'meds' ? medsDates(feed, first, last) : notesDates(feed, first, last)).sort((a, b) => (a.day + a.time < b.day + b.time ? -1 : 1));
+const dates = async (source, feed, first, last) => (await ({ finances: billDates, meds: medsDates, health: healthDates }[source] || notesDates)(feed, first, last)).sort((a, b) => (a.day + a.time < b.day + b.time ? -1 : 1));
 
 // --- Changing ---
 
@@ -233,7 +235,7 @@ const ANSWERS = {
     const events = between(state, first, last);
     for (const { source, feed, name } of /** @type {any[]} */ (await offered())) {
       const colour = state.overlays[`${source}/${feed}`];
-      if (colour) events.push(...dates(source, feed, first, last).map((/** @type {any} */ { title, day, time, text, path, icon, done }) => { const start = time ? `${day}T${time}` : day; return { id: 0, moment: '', calendar: 0, title, place: text, all_day: !time, start, finish: start, repeats: false, colour, from: name, icon, href: `${source}/${path}`, done }; }));
+      if (colour) events.push(...(await dates(source, feed, first, last)).map((/** @type {any} */ { title, day, time, text, path, icon, done }) => { const start = time ? `${day}T${time}` : day; return { id: 0, moment: '', calendar: 0, title, place: text, all_day: !time, start, finish: start, repeats: false, colour, from: name, icon, href: `${source}/${path}`, done }; }));
     }
     return { events: events.slice(0, MAX_SHOWN), more: events.length > MAX_SHOWN, failed: [], today: today(), now: now(), calendars: state.calendars.map(open) };
   },

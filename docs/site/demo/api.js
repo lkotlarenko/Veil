@@ -3,10 +3,15 @@
 // Answers what the pages of Veil ask for. In the desktop app, the program does this.
 
 import { VeilError } from '../kit/api.js';
-import { chosenLanguage, LANGUAGE, many, t } from '../kit/i18n.js';
+import { chosenLanguage, LANGUAGE, t } from '../kit/i18n.js';
 import { isTheme } from '../kit/theme.js';
+import { bookFile, books, findBooks } from './books.js';
 import { calendar, findEvents } from './calendar.js';
 import { cards } from './cards.js';
+import { docs, docsFile, findDocs } from './docs.js';
+import { finances, findMoney } from './finances.js';
+import { glances } from './glances.js';
+import { findHealth, health } from './health.js';
 import { kana } from './kana.js';
 import { math } from './math.js';
 import { findMedicines, meds } from './meds.js';
@@ -20,7 +25,7 @@ import { text } from './text.js';
 /** @typedef {(path: string, query: URLSearchParams, data: any) => any} Tool */
 
 /** @type {Record<string, Tool>} */
-const TOOLS = { calendar, cards, kana, math, meds, notes, scan, text };
+const TOOLS = { books, calendar, cards, docs, finances, health, kana, math, meds, notes, scan, text };
 /** @type {Promise<any> | null} */
 let list = null;
 const themes = keep('themes', () => /** @type {{ id: string, theme: any }[]} */ ([]));
@@ -48,9 +53,6 @@ async function homeNow() {
   return { home: { ...now, order: [...now.order.filter((/** @type {string} */ id) => usual.order.includes(id)), ...usual.order.filter((/** @type {string} */ id) => !now.order.includes(id))] } };
 }
 
-const WIDGETS = [{ id: 'cards/due', name: t('Cards that are due'), icon: 'layers', from: t('Cards') }, { id: 'notes/pinned', name: t('Pinned text or note'), icon: 'notebook-pen', from: t('Notes') }];
-
-/** What the summaries say. The program asks its addons. */
 /** Like the search of the real Veil, but in this browser. @param {string} text */
 async function search(text) {
   const words = text.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
@@ -59,7 +61,7 @@ async function search(text) {
   const fits = (/** @type {string[]} */ ...texts) => { const all = texts.join('\n').toLowerCase(); return words.every(word => all.includes(word)); };
   const [noted, shared, decks, found, signs] = await Promise.all([notes('list', query, undefined), notes('clips', query, undefined), cards('overview', query, undefined), cards('find', query, undefined), kana('content', query, undefined)]);
   const inside = {
-    calendar: findEvents(fits), meds: findMedicines(fits),
+    calendar: findEvents(fits), meds: findMedicines(fits), health: findHealth(fits), finances: await findMoney(fits), books: await findBooks(fits), docs: findDocs(words.join(' ')),
     notes: [...noted.notes.map((/** @type {any} */ note) => ({ title: note.title || note.excerpt, text: note.title ? note.excerpt : '', path: `note/${note.id}` })),
       ...shared.clips.filter((/** @type {any} */ clip) => clip.text && fits(clip.text)).map((/** @type {any} */ clip) => ({ title: clip.text.slice(0, 120), text: t('On all your devices'), icon: 'clipboard', path: `clip/${clip.id}` }))],
     cards: [...decks.decks.filter((/** @type {any} */ deck) => fits(deck.name)).map((/** @type {any} */ deck) => ({ title: deck.name, text: t('Deck'), icon: 'layers', path: `browse/${deck.id}` })),
@@ -72,22 +74,6 @@ async function search(text) {
     const { name, icon } = addons.find((/** @type {any} */ addon) => addon.id === id);
     return { addon: id, name, icon, items: items.slice(0, 6).map(item => ({ icon, ...item })) };
   }) };
-}
-
-async function glances() {
-  const found = [];
-  for (const id of home.read().widgets || []) {
-    const widget = WIDGETS.find(item => item.id === id);
-    if (id === 'cards/due') {
-      const { decks } = await cards('overview', new URLSearchParams(), undefined);
-      const count = decks.reduce((/** @type {number} */ sum, /** @type {any} */ deck) => sum + (deck.depth ? 0 : deck.new + deck.learning + deck.review), 0);
-      found.push({ ...widget, addon: 'cards', path: '', part: null, value: count ? many(count, '{n} card', '{n} cards') : t('All done'), text: count ? t('Ready to learn') : t('Nothing to learn right now') });
-    } else {
-      const clip = (await notes('clips', new URLSearchParams(), undefined)).clips.find((/** @type {any} */ item) => item.pinned && item.text);
-      if (clip) found.push({ ...widget, addon: 'notes', path: '', part: null, value: clip.text.slice(0, 80), text: t('Pinned for all your devices') });
-    }
-  }
-  return { glances: found, all: WIDGETS };
 }
 
 /** In the demo, there is only one person. */
@@ -120,7 +106,7 @@ const SHELL = {
   addons: async () => ({ ...await described(), ...await barNow(), ...await homeNow(), person: OWNER, household: false, language: chosenLanguage() || 'auto', languages: LANGUAGES, counts: counts() }),
   home: data => { home.write({ ...home.read(), ...data }); return homeNow(); },
   'home/reset': () => { home.write({}); return homeNow(); },
-  'home/glances': glances,
+  'home/glances': async () => glances(home.read().widgets || [], (await described()).addons),
   navigation: data => { bar.write({ ...bar.read(), ...data, ...(data.mode === 'fixed' && { used: {} }) }); return barNow(); },
   'navigation/opened': ({ addon }) => { opened(addon); const now = bar.read(); bar.write({ ...now, used: { ...now.used, [addon]: (now.used[addon] || 0) + 1 } }); return barNow(); },
   'navigation/forget': () => { bar.write({ ...bar.read(), used: {} }); return barNow(); },
@@ -141,6 +127,12 @@ const SHELL = {
   settings: data => { if (data?.addon !== 'notes') return undefined; keepNotes(data.values.keep); return { values: data.values }; },
   'themes/remove': ({ id }) => { themes.write(themes.read().filter(item => item.id !== id)); return ownThemes(); },
 };
+
+/** Some files are a part of this website. @param {string} address */
+export function place(address) {
+  const [, tool, inside] = /^\/api\/addons\/([a-z]+)\/([^?]+)/.exec(address) || [];
+  return (tool === 'books' ? bookFile(inside) : tool === 'docs' ? docsFile(inside) : '') || address;
+}
 
 /** @param {string} address @param {Record<string, unknown>} [data] */
 export async function answer(address, data) {

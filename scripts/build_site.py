@@ -17,21 +17,27 @@ import re
 import shutil
 import string
 import sys
+from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from i18n_check import script_texts  # noqa: E402 - lies next to this file
+from i18n_tokens import script_texts  # noqa: E402 - needs the path above
 
 from veil import __version__  # noqa: E402 - needs the path above
+from veil.addons.books.formats.common import prepared  # noqa: E402
+from veil.addons.books.formats.texts import read_text  # noqa: E402
+from veil.addons.finances.checked import CURRENCIES, digits  # noqa: E402
+from veil.addons.finances.ledger import FIRST, ICONS  # noqa: E402
 from veil.addons.kana.content import public as kana_content  # noqa: E402
 from veil.addons.kana.material import public as kana_material  # noqa: E402
 from veil.app import ADDONS  # noqa: E402
 from veil.core.home import USUAL  # noqa: E402
 from veil.core.i18n import (  # noqa: E402  # fmt: skip
     ENGLISH,
+    N,
     languages,
     page_words,
     program_words,
@@ -40,7 +46,9 @@ from veil.core.i18n import (  # noqa: E402  # fmt: skip
     spoken,
     words_script,
 )
+from veil.core.i18n import language as reading  # noqa: E402
 from veil.core.manifest import CATEGORIES  # noqa: E402
+from veil.core.text.blocks import length  # noqa: E402
 
 REPOSITORY = "https://github.com/lkotlarenko/Veil"
 ADDRESS = "https://lkotlarenko.github.io/Veil/"
@@ -50,7 +58,11 @@ SHARED = ("components", "input", "kit", "shell", "studio", "base.css", "tokens.c
 LIVE = (
     "notes",
     "scan",
+    "books",
+    "docs",
     "meds",
+    "finances",
+    "health",
     "calendar",
     "text",
     "cards",
@@ -63,28 +75,28 @@ POLICY = (
     "connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'"
 )
 SYSTEMS = (
-    ("windows", "Windows", "Windows 10 and 11", "windows-x64-setup.exe"),
-    ("mac", "Mac", "Mac with Apple silicon, macOS 11 or newer", "macos-arm64.dmg"),
-    ("mac", "Mac (Intel)", "Mac with an Intel processor, macOS 15 or newer", "macos-x64.dmg"),
-    ("linux", "Linux", "Ubuntu, Debian and Mint", "linux-x64.deb"),
-    ("linux", "Linux (AppImage)", "Other Linux systems", "linux-x64.AppImage"),
+    ("windows", "Windows", N("Windows 10 and 11"), "windows-x64-setup.exe"),
+    ("mac", "Mac", N("Mac with Apple silicon, macOS 11 or newer"), "macos-arm64.dmg"),
+    ("mac", "Mac (Intel)", N("Mac with an Intel processor, macOS 15 or newer"), "macos-x64.dmg"),
+    ("linux", "Linux", N("Ubuntu, Debian and Mint"), "linux-x64.deb"),
+    ("linux", "Linux (AppImage)", N("Other Linux systems"), "linux-x64.AppImage"),
 )
 # What other sites show for a link to the website.
 CARD = (
     '<meta property="og:type" content="website">\n<meta property="og:site_name" content="Veil">\n'
     '<meta property="og:title" content="Veil: your private toolbox, on every device at home">\n'
-    '<meta property="og:description" content="Photos, videos, comics, files, learning. Free, on your own computer, without a cloud.">\n'
+    '<meta property="og:description" content="Photos, music, books, documents, notes. Free, on your own computer, without a cloud.">\n'
     f'<meta property="og:image" content="{ADDRESS}images/social-preview.png">\n<meta name="twitter:card" content="summary_large_image">'
 )
 SHOTS = (
-    ("gallery", "The Gallery shows your own folders"),
-    ("math", "Math explains every step"),
-    ("kana", "Kana teaches the Japanese scripts"),
-    ("cards", "Cards come back right before you forget them"),
-    ("own-home", "The homepage looks the way you like it"),
-    ("studio", "Veil helps you to build a tool of your own"),
-    ("statistics", "Statistics show how you use Veil, only to you"),
-    ("health", "The owner sees how the computer is doing"),
+    ("gallery", N("The Gallery shows your own folders")),
+    ("math", N("Math explains every step")),
+    ("kana", N("Kana teaches the Japanese scripts")),
+    ("cards", N("Cards come back right before you forget them")),
+    ("own-home", N("The homepage looks the way you like it")),
+    ("studio", N("Veil helps you to build a tool of your own")),
+    ("statistics", N("Statistics show how you use Veil, only to you")),
+    ("health", N("The owner sees how the computer is doing")),
 )
 
 
@@ -116,11 +128,32 @@ def demo_addons() -> dict[str, Any]:
     ]  # fmt: skip
     feeds = [
         {"source": addon.id, "feed": feed.id, "name": addon.name, "icon": addon.icon, "label": feed.label, "help": feed.help}
-        for addon in ADDONS if addon.id in {"meds", "notes"} for feed in addon.calendar_feeds
+        for addon in ADDONS if addon.id in {"meds", "finances", "health", "notes"} for feed in addon.calendar_feeds
     ]  # fmt: skip
-    return {"version": __version__, "feeds": feeds, "categories": CATEGORIES, "addons": live, "all": described, "demo": {"href": "download/"},
+    download = "download/" if reading() == ENGLISH else f"download/{reading()}/"
+    return {"version": __version__, "feeds": feeds, "categories": CATEGORIES, "addons": live, "all": described, "demo": {"href": download},
             "bar": {"mode": "fixed", "order": [item["id"] for item in described], "hidden": [], "pinned": []},
             "home": {**USUAL, "order": [item["id"] for item in described]}}  # fmt: skip
+
+
+def money_basics() -> dict[str, Any]:
+    """What never changes in Finances."""
+    first = [
+        {"name": name, "kind": kind, "icon": icon, "colour": colour} for name, kind, icon, colour in FIRST
+    ]
+    return {"currencies": {name: digits(name) for name in CURRENCIES}, "icons": ICONS, "first": first}
+
+
+def example_books(folder: Path) -> list[dict[str, Any]]:
+    """The books of the demo, as the program would prepare them."""
+    found = []
+    for file in sorted(folder.glob("*.md")):
+        with file.open("rb") as text:
+            book = prepared(read_text(text, "md", file.name))
+        sections = [[length(blocks), blocks] for blocks in book["sections"]]
+        found.append({"file": file.name, "title": book["about"]["title"], "author": book["about"]["author"], "size": file.stat().st_size,
+                      "letters": sum(size for size, _ in sections), "contents": book["contents"], "sections": sections})  # fmt: skip
+    return found
 
 
 def write_json(path: Path, data: Any) -> None:
@@ -164,7 +197,41 @@ def demo_page() -> str:
     return page
 
 
-def download_page(release: tuple[str, dict[str, int]] | None) -> str:
+def said_in(page: str, say: Callable[[str], str]) -> str:
+    """Put the words of a language into a page. Inside a tag, no sign may end the tag."""
+    page = re.sub(r'="\[\[(.+?)\]\]"', lambda found: f'="{html.escape(say(found[1]))}"', page)
+    return re.sub(r"\[\[(.+?)\]\]", lambda found: say(found[1]), page)
+
+
+def site_words(language: str) -> Callable[[str], str]:
+    """The translations for the page with the downloads. Without one, a text stays English."""
+    if language == ENGLISH:
+        return lambda text: text
+    own = SITE / "download" / "locales" / f"{language}.json"
+    first = read_catalog(ROOT / "src" / "veil" / "locales" / f"{language}.json")["home"]
+    known = {**first, **program_words(language), **(read_catalog(own)["page"] if own.is_file() else {})}
+
+    def say(text: str) -> str:
+        words = known.get(text)
+        return words if isinstance(words, str) and words else text
+
+    return say
+
+
+def news_of(version: str, language: str, say: Callable[[str], str]) -> str:
+    """What the newest version brings, in the words that Veil shows after an update."""
+    news = json.loads((ROOT / "src" / "veil" / "whats_new.json").read_text(encoding="utf-8"))
+    if version not in ("", news["version"]):
+        return ""
+    title = say(N("New in Veil {version}")).replace("{version}", news["version"])
+    items = "\n".join(f'<li class="card">{html.escape(note)}</li>' for note in news["notes"][language])
+    more = f'<p><a href="{REPOSITORY}/blob/main/CHANGELOG.md">{say(N("Everything that changed"))}</a></p>'
+    return f'<section aria-labelledby="news"><h2 id="news">{title}</h2>\n<ul class="points">\n{items}\n</ul>\n{more}</section>\n'
+
+
+def download_page(release: tuple[str, dict[str, int]] | None, language: str = ENGLISH) -> str:
+    say, root = site_words(language), "../" if language == ENGLISH else "../../"
+    here = "" if language == ENGLISH else "../"
     latest = f"{REPOSITORY}/releases/latest"
     version, files = release or ("", {})
     items = []
@@ -173,28 +240,45 @@ def download_page(release: tuple[str, dict[str, int]] | None) -> str:
         address = f"{REPOSITORY}/releases/download/v{version}/{file}" if files else latest
         size = f"{file} · {files[file] / 1_000_000:.0f} MB" if files else f"…-{end}"
         items.append(
-            f'<li><a href="{address}" data-system="{system}" data-name="{name}"><strong>{text}</strong><span class="soft small">{size}</span></a></li>'
+            f'<li><a href="{address}" data-system="{system}" data-name="{name}"><strong>{say(text)}</strong><span class="soft small">{size}</span></a></li>'
         )
     tools = [
-        f'<li><h3>{html.escape(addon.name)}</h3><p class="soft">{html.escape(addon.description)}</p>'
-        + (f'<p><a href="../#/{addon.id}">Try it here</a></p></li>' if addon.id in LIVE else '<p class="place">Desktop app</p></li>')
+        f'<li><h3>{html.escape(say(addon.name))}</h3><p class="soft">{html.escape(say(addon.description))}</p>'
+        + (f'<p><a href="{root}#/{addon.id}">{say(N("Try it here"))}</a></p></li>' if addon.id in LIVE else f'<p class="place">{say(N("Desktop app"))}</p></li>')
         for addon in ADDONS
     ]  # fmt: skip
     shots = [
-        f'<figure><picture><source media="(prefers-color-scheme: dark)" srcset="../images/{name}-dark.png">'
-        f'<img class="shot" src="../images/{name}-light.png" alt="" width="1280" height="800" loading="lazy"></picture>'
-        f"<figcaption>{html.escape(text)}</figcaption></figure>"
+        f'<figure><picture><source media="(prefers-color-scheme: dark)" srcset="{root}images/{name}-dark.png">'
+        f'<img class="shot" src="{root}images/{name}-light.png" alt="" width="1280" height="800" loading="lazy"></picture>'
+        f"<figcaption>{html.escape(say(text))}</figcaption></figure>"
         for name, text in SHOTS
     ]
+    if lost := [
+        name
+        for name, _ in SHOTS
+        for look in ("light", "dark")
+        if not (ROOT / "docs" / "images" / f"{name}-{look}.png").is_file()
+    ]:
+        raise SystemExit("These pictures are missing in docs/images: " + ", ".join(sorted(set(lost))))
+    places = {code: "download/" if code == ENGLISH else f"download/{code}/" for code in languages()}
+    tongues = [
+        f'<a class="button quiet" lang="{code}" hreflang="{code}" href="{root}{places[code]}"'
+        + (' aria-current="page">' if code == language else ">")
+        + f"{name}</a>"
+        for code, name in languages().items()
+    ]
     shown = version or "0.0.0"
+    newest = say(N("The newest version is {version}.")).replace("{version}", version) if version else ""
     values = {
         "policy": POLICY, "card": CARD, "repository": REPOSITORY, "latest": latest, "downloads": "\n".join(items),
-        "tools": "\n".join(tools), "shots": "\n".join(shots), "version": f"The newest version is {version}." if version else "",
+        "tools": "\n".join(tools), "shots": "\n".join(shots), "version": newest, "news": news_of(version, language, say),
         "sums": f"{REPOSITORY}/releases/download/v{version}/SHA256SUMS.txt" if version else latest,
         "windows": f"Veil-{shown}-{SYSTEMS[0][3]}", "linux": f"Veil-{shown}-{SYSTEMS[3][3]}",
+        "lang": language, "root": root, "here": here, "tongues": " ".join(tongues),
+        "alternates": "\n".join(f'<link rel="alternate" hreflang="{code}" href="{ADDRESS}{place}">' for code, place in places.items()),
     }  # fmt: skip
-    text = (SITE / "download" / "index.html").read_text(encoding="utf-8")
-    return string.Template(text).substitute(values)
+    page = (SITE / "download" / "index.html").read_text(encoding="utf-8")
+    return string.Template(said_in(page, say)).substitute(values)
 
 
 def build(folder: Path, release: tuple[str, dict[str, int]] | None = None) -> None:
@@ -209,7 +293,7 @@ def build(folder: Path, release: tuple[str, dict[str, int]] | None = None) -> No
         if addon.id in LIVE:
             shutil.copytree(addon.ui(), folder / "addons" / addon.id)
     shutil.copytree(SITE / "demo", folder / "demo", ignore=shutil.ignore_patterns("locales"))
-    shutil.copytree(SITE / "download", folder / "download")
+    shutil.copytree(SITE / "download", folder / "download", ignore=shutil.ignore_patterns("locales"))
     shutil.copytree(ROOT / "docs" / "images", folder / "images")
     shutil.copy2(ROOT / "docs" / "assets" / "social-preview.png", folder / "images")
     shutil.copy2(SITE / "404.html", folder / "404.html")
@@ -219,13 +303,20 @@ def build(folder: Path, release: tuple[str, dict[str, int]] | None = None) -> No
     for language in languages():
         with speaking(language):
             write_json(folder / "demo" / f"addons.{language}.json", spoken(demo_addons()))
+            write_json(
+                folder / "demo" / f"books.{language}.json", example_books(SITE / "demo" / "books" / language)
+            )
+            write_json(folder / "demo" / f"finances.{language}.json", spoken(money_basics()))
             write_json(folder / "demo" / f"kana.{language}.json", spoken(kana_content() | kana_material()))
         if language != ENGLISH:
             write_words(folder / "words" / language, language)
     names = json.dumps(dict(languages()), ensure_ascii=False)
     (folder / "demo" / "languages.js").write_text(f"export default {names};\n", encoding="utf-8")
     (folder / "index.html").write_text(demo_page(), encoding="utf-8")
-    (folder / "download" / "index.html").write_text(download_page(release), encoding="utf-8")
+    for language in languages():
+        place = folder / "download" / ("" if language == ENGLISH else language)
+        place.mkdir(exist_ok=True)
+        (place / "index.html").write_text(download_page(release, language), encoding="utf-8")
 
 
 def main() -> None:

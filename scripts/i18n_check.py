@@ -20,22 +20,21 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from i18n_tokens import loaded_first, script_texts, tokens
+
 ROOT = Path(__file__).resolve().parents[1]
 VEIL = ROOT / "src" / "veil"
 STATIC = VEIL / "web" / "static"
 DEMO = ROOT / "docs" / "site" / "demo"
+HUB = ROOT / "docs" / "site" / "download"
+_MARKED = re.compile(r"\[\[(.+?)\]\]")  # In the page with the downloads.
 ENGLISH = "en"
-# What a page loads by itself, and what is never shown in a language: the inside of extensions and examples for programmers.
-FIRST = STATIC / "shell" / "main.js"
 LEFT_OUT = ("starter", "sandbox", "host")
 # A text for one and a text for many need every form that the language has.
 FORMS = {"en": ("one", "other"), "es": ("one", "other"), "pt": ("one", "other")}
 # How much longer than the English text a short one may be before it no longer fits on a button.
 SHORT, MOST_LONGER = 14, 2.6
 _PLACE = re.compile(r"\{\w+\}")
-_IMPORT = re.compile(
-    r"""^\s*(?:import|export)\s[^'"]*?from\s*['"](\.[^'"]+)['"]|^\s*import\s*['"](\.[^'"]+)['"]""", re.M
-)
 
 Words = str | dict[str, str]
 
@@ -56,136 +55,6 @@ class Part:
 
 
 # --- JavaScript ---
-
-
-@dataclass
-class Token:
-    kind: str  # name, sign, text, or template
-    value: Any
-    line: int
-
-
-_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "v": "\v", "0": "\0", "\n": ""}
-_SPACE = re.compile(r"\s+|//[^\n]*|/\*.*?\*/", re.S)
-_NAME = re.compile(r"[\w$#]+")
-_BEFORE_PATTERN = set("(,=:[!&|?{};+-*%<>~^") | {"return", "typeof", "case", "=>"}
-
-
-def _unescape(text: str) -> str:
-    def one(match: re.Match[str]) -> str:
-        code = match[1]
-        if code[0] in "ux" and len(code) > 1:
-            return chr(int(code[1:].strip("{}"), 16))
-        return _ESCAPES.get(code, code)
-
-    text = re.sub(r"\\(u\{[0-9a-fA-F]+\}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|.)", one, text, flags=re.S)
-    return text.encode("utf-16", "surrogatepass").decode("utf-16")
-
-
-def tokens(source: str, at: int = 0, line: int = 1, *, inside: bool = False) -> tuple[list[Token], int]:
-    """Split a script into its parts, as far as texts need it. ``inside`` ends at the bracket of a template."""
-    found: list[Token] = []
-    depth = 0
-    while at < len(source):
-        if space := _SPACE.match(source, at):
-            line, at = line + space[0].count("\n"), space.end()
-            continue
-        sign = source[at]
-        if sign in "'\"":
-            end = at + 1
-            while source[end] != sign:
-                end += 2 if source[end] == "\\" else 1
-            found.append(Token("text", _unescape(source[at + 1 : end]), line))
-            at = end + 1
-        elif sign == "`":
-            pieces, inner, start, end = [], [], line, at + 1
-            begin = end
-            while source[end] != "`":
-                if source[end] == "\\":
-                    end += 2
-                elif source.startswith("${", end):
-                    pieces.append(_unescape(source[begin:end]))
-                    more, end = tokens(source, end + 2, line + source.count("\n", at, end), inside=True)
-                    inner += more
-                    begin = end
-                else:
-                    end += 1
-            pieces.append(_unescape(source[begin:end]))
-            line += source.count("\n", at, end)
-            found.append(Token("template", pieces, start))
-            found += inner
-            at = end + 1
-        elif sign == "/" and (
-            not found
-            or (
-                isinstance(found[-1].value, str)
-                and found[-1].kind != "text"
-                and found[-1].value in _BEFORE_PATTERN
-            )
-        ):
-            end, group = at + 1, False
-            while source[end] != "/" or group:
-                group = True if source[end] == "[" else False if source[end] == "]" else group
-                end += 2 if source[end] == "\\" else 1
-            found.append(Token("pattern", source[at : end + 1], line))
-            at = end + 1
-        elif name := _NAME.match(source, at):
-            found.append(Token("name", name[0], line))
-            at = name.end()
-        else:
-            if inside and sign == "}" and not depth:
-                return found, at + 1
-            depth += {"{": 1, "}": -1}.get(sign, 0)
-            sign = "=>" if source.startswith("=>", at) else sign
-            found.append(Token("sign", sign, line))
-            at += len(sign)
-    return found, at
-
-
-def script_texts(source: str) -> Iterator[tuple[str, int, bool]]:
-    """Return the marked texts of a script, with their lines, and whether they are about a number."""
-    found, _ = tokens(source)
-    for index, token in enumerate(found[:-1]):
-        before = found[index - 1].value if index else ""
-        if token.kind != "name" or token.value not in {"t", "many"} or before in (".", "function"):
-            continue
-        after = found[index + 1]
-        if token.value == "t" and after.kind == "template":
-            yield (
-                "".join(f"{{{at - 1}}}{piece}" if at else piece for at, piece in enumerate(after.value)),
-                after.line,
-                False,
-            )
-        elif after.value == "(" and token.value == "t" and index + 2 < len(found):
-            if (text := found[index + 2]).kind == "text":
-                yield text.value, text.line, False
-            elif text.kind == "template" and len(text.value) == 1:
-                yield text.value[0], text.line, False
-        elif after.value == "(" and token.value == "many":
-            depth, commas = 0, 0
-            for later in found[index + 2 :]:
-                if later.kind == "sign":
-                    depth += {"(": 1, "[": 1, "{": 1, ")": -1, "]": -1, "}": -1}.get(later.value, 0)
-                    commas += later.value == "," and not depth
-                    if depth < 0:
-                        break
-                elif later.kind == "text" and not depth and commas == 2:
-                    yield later.value, later.line, True
-                    break
-
-
-def loaded_first() -> set[Path]:
-    """Return the scripts that every page loads at once."""
-    found: set[Path] = set()
-    waiting = [FIRST]
-    while waiting:
-        file = waiting.pop().resolve()
-        if file not in found:
-            found.add(file)
-            waiting += [
-                file.parent / (one or other) for one, other in _IMPORT.findall(file.read_text("utf-8"))
-            ]
-    return found
 
 
 # --- Python ---
@@ -279,6 +148,8 @@ def described_texts(manifest: dict[str, Any]) -> Iterator[str]:
         yield from accepts.get("actions", {}).values()
     for setting in manifest.get("settings_schema", ()):
         yield from (setting.get("label", ""), setting.get("help", ""), *setting.get("choices", ()))
+        if not (unit := setting.get("unit", "")).isupper():  # Such as GB.
+            yield unit
     for widget in manifest.get("widgets", ()):
         yield widget.get("name", "")
     for shortcut in manifest.get("shortcuts", ()):
@@ -310,7 +181,7 @@ def forgotten_texts(source: str) -> Iterator[tuple[str, int]]:
         if before == "(" and index > 1 and found[index - 2].value == "t":
             continue
         text = token.value if token.kind == "text" else "{}".join(token.value)
-        if _SENTENCE.search(text):
+        if _SENTENCE.search(text) or "{n} " in text:  # Only the words for a number have such a place.
             yield text, token.line
 
 
@@ -350,6 +221,13 @@ def collect() -> list[Part]:
     for file in sorted(DEMO.glob("*.js")):
         for text, line, many in script_texts(file.read_text("utf-8")):
             demo.add(text, f"{_shown(file)}:{line}", many)
+    hub = Part(HUB / "locales", "page")
+    page = (HUB / "index.html").read_text("utf-8")
+    for found in _MARKED.finditer(page):
+        hub.add(found[1], f"{_shown(HUB / 'index.html')}:{page.count(chr(10), 0, found.start()) + 1}")
+    builder = ROOT / "scripts" / "build_site.py"
+    for text, line, many in program_texts(ast.parse(builder.read_text("utf-8")), set()):
+        hub.add(text, f"{_shown(builder)}:{line}", many)
     # A text belongs to one part only. What is there already does not have to be loaded again.
     _without(shell, home)
     for part in pages.values():
@@ -357,8 +235,11 @@ def collect() -> list[Part]:
     for part in programs.values():
         _without(part, program)
     # The demo says much that the program says otherwise, and the builder of the website finds these words.
-    _without(demo, home, program, *programs.values())
-    return [part for part in (home, shell, program, *pages.values(), *programs.values(), demo) if part.texts]
+    for part in (demo, hub):
+        _without(part, home, program, *programs.values())
+    return [
+        part for part in (home, shell, program, *pages.values(), *programs.values(), demo, hub) if part.texts
+    ]
 
 
 def _without(part: Part, *others: Part) -> None:
@@ -402,6 +283,7 @@ def known_words(language: str) -> dict[str, Words]:
         VEIL / "locales" / f"{language}.json",
         *sorted((VEIL / "addons").glob(f"*/locales/{language}.json")),
         DEMO / "locales" / f"{language}.json",
+        HUB / "locales" / f"{language}.json",
     ]
     return {
         text: words for file in files for part in read(file).values() for text, words in part.items() if words

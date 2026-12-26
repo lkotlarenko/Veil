@@ -5,6 +5,7 @@
 import { VeilError } from '../kit/api.js';
 import { addDays, daysBetween, isDay, weekday } from '../kit/days.js';
 import { t } from '../kit/i18n.js';
+import { rounded } from './numbers.js';
 import { keep, notHere } from './store.js';
 
 /** Moments are texts such as 2026-03-09T08:00, so that they can be compared as they are. */
@@ -84,8 +85,10 @@ const expected = (medicine, start, end) => medicine.periods.flatMap(({ since, un
 
 /** @param {Medicine} medicine @returns {Plan} */
 const planOf = medicine => medicine.periods.at(-1)?.plan || { kind: 'needed', amount: 1, gap: 0, most: 0 };
+/** @type {Record<string, string>} */
+const UNITS = { IU: t('IU'), pill: t('pill'), drop: t('drop') };
 /** @param {Medicine} medicine */
-const doseOf = medicine => (medicine.strength === null ? '' : `${Number(medicine.strength.toFixed(4))} ${medicine.unit}`.trim());
+const doseOf = medicine => (medicine.strength === null ? '' : `${Number(medicine.strength.toFixed(4))} ${UNITS[medicine.unit] || medicine.unit}`.trim());
 /** The next moment at which something is planned. @param {Medicine} medicine */
 function next(medicine) {
   const period = medicine.periods.at(-1);
@@ -117,14 +120,11 @@ function between(state, first, last, medicines) {
 /** @param {Dose} dose */
 const line = ({ medicine, id, slot, state, amount, at, note }) => ({ id, medicine: medicine.id, name: medicine.name, dose: doseOf(medicine), form: medicine.form, colour: medicine.colour, slot, state, amount, at, note });
 
-/** The program rounds a half to the even number. @param {number} value */
-const even = value => (Math.round(value) - value === 0.5 && Math.round(value) % 2 ? Math.floor(value) : Math.round(value));
-
 /** @param {string[]} states */
 function counted(states) {
   const [taken, late, skipped, missed] = ['taken', 'late', 'skipped', 'missed'].map(name => states.filter(state => state === name).length);
   const all = taken + late + missed;
-  return { taken, late, skipped, missed, rate: !all ? null : missed ? Math.min(99, even(100 * (taken + late) / all)) : 100 };
+  return { taken, late, skipped, missed, rate: !all ? null : missed ? Math.min(99, rounded(100 * (taken + late) / all)) : 100 };
 }
 
 /** @param {State} state @param {Medicine[]} medicines */

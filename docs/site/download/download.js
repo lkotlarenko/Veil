@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
-// Offers the right file first. The page works without this, too.
+// Offers the right file first. The page works without this, too. All words are in index.html, where the builder translates them.
 
 import { applyPrefs } from '../kit/prefs.js';
 
@@ -20,7 +20,7 @@ const kind = system();
 const best = document.querySelector('#best');
 const other = /** @type {HTMLElement} */ (document.querySelector('#other'));
 if (kind === 'phone') {
-  other.textContent = 'Veil runs on a computer with Windows, macOS or Linux. Open this page there. Your phone then uses Veil through its browser.';
+  other.textContent = other.dataset.phone || '';
   other.hidden = false;
 } else {
   /** @type {NodeListOf<HTMLAnchorElement>} */
@@ -28,11 +28,10 @@ if (kind === 'phone') {
   const button = best?.querySelector('a');
   if (files[0] && best instanceof HTMLElement && button) {
     button.href = files[0].href;
-    button.textContent = `Download for ${files[0].dataset.name}`;
+    button.textContent = (button.dataset.text || '').replace('{name}', files[0].dataset.name || '');
     best.hidden = false;
     // No browser says for sure which processor a Mac has.
-    if (kind === 'mac') other.textContent = 'This is the file for Macs with Apple silicon, M1 or newer. A Mac with an Intel processor needs the other one below.';
-    if (kind === 'linux') other.textContent = 'This file is for Ubuntu, Debian and Mint. For all other systems there is an AppImage below.';
+    other.textContent = (kind === 'mac' && other.dataset.mac) || (kind === 'linux' && other.dataset.linux) || '';
     other.hidden = !other.textContent;
   }
 }
@@ -72,7 +71,7 @@ field.form?.addEventListener('submit', event => {
   event.preventDefault();
   const address = ownAddress(field.value || field.placeholder);
   if (!address) {
-    said.textContent = 'This is not an address in your home network. Copy it from the address bar of your Veil.';
+    said.textContent = said.dataset.wrong || '';
     field.setAttribute('aria-invalid', 'true');
     field.focus();
     return;
@@ -81,4 +80,4 @@ field.form?.addEventListener('submit', event => {
   location.assign(address);
 });
 field.addEventListener('input', () => { said.textContent = ''; field.removeAttribute('aria-invalid'); });
-forget.addEventListener('click', () => { remember(null); field.value = ''; forget.hidden = true; said.textContent = 'Forgotten.'; field.focus(); });
+forget.addEventListener('click', () => { remember(null); field.value = ''; forget.hidden = true; said.textContent = said.dataset.forgotten || ''; field.focus(); });

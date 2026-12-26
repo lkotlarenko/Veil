@@ -16,7 +16,7 @@ import build_site
 import pytest
 
 from tests.browser import CHECK_DESIGN, FAKE_PAD, Pad, playwright  # type: ignore[attr-defined]
-from tests.test_ui_screens import CHECK_STRUCTURE
+from tests.looks import CHECK_STRUCTURE
 from veil.addons.cards import fsrs
 from veil.app import ADDONS
 
@@ -281,6 +281,27 @@ def test_the_download_fits_the_computer(visit: Open, name: str) -> None:
     assert button.get_attribute("href") == file
 
 
+@pytest.mark.parametrize(
+    ("language", "download", "phone"),
+    [("es", "Descargar para Windows", "Veil funciona"), ("pt-BR", "Baixar para Windows", "O Veil funciona")],
+)
+def test_the_download_page_speaks_the_language_of_the_demo(visit: Open, site: str, language: str, download: str, phone: str) -> None:  # fmt: skip
+    page = visit("#/settings", locale=language)
+    expect(page.locator(f'a[href="download/{language}/"]').first).to_be_visible()
+    agent = AGENTS["Windows"][0]
+    page = visit(f"download/{language}/", user_agent=agent)
+    page.context.add_init_script("Object.defineProperty(navigator, 'userAgentData', { value: undefined })")
+    page.reload()
+    expect(page.locator("#best a")).to_have_text(download)
+    page.get_by_label(page.locator("label .label").inner_text()).fill("https://example.com")
+    page.locator(".mine button[type=submit]").click()
+    expect(page.locator("#said")).to_contain_text("Veil")
+    page.get_by_role("link", name="English").click()
+    page.wait_for_url(f"{site}download/")
+    page = visit(f"download/{language}/", user_agent="Mozilla/5.0 (Linux; Android 15; Pixel 9)")
+    expect(page.locator("#other")).to_contain_text(phone)
+
+
 def test_a_phone_is_not_offered_a_program_that_it_cannot_open(visit: Open) -> None:
     page = visit("download/", user_agent="Mozilla/5.0 (Linux; Android 15; Pixel 9)")
     expect(page.locator("#other")).to_contain_text("Veil runs on a computer")
@@ -298,7 +319,7 @@ def test_an_unknown_address_has_a_way_back(visit: Open) -> None:
     expect(page.locator(".addon-card").first).to_be_visible()
 
 
-@pytest.mark.parametrize("place", ["", "#/cards", "#/math", "#/kana", "#/settings/security", "#/settings/navigation", "#/settings/gamepad", "#/settings/studio", "#/settings/studio/look", "#/settings/statistics", "download/"])  # fmt: skip
+@pytest.mark.parametrize("place", ["", "#/cards", "#/math", "#/kana", "#/settings/security", "#/settings/navigation", "#/settings/gamepad", "#/settings/studio", "#/settings/studio/look", "#/settings/statistics", "download/", "download/es/", "download/pt-BR/"])  # fmt: skip
 @pytest.mark.parametrize("theme", ["light", "dark"])
 @pytest.mark.parametrize("width", [320, 390, 1024, 1366, 1920])
 def test_every_page_fits_and_can_be_read(visit: Open, place: str, theme: str, width: int) -> None:
@@ -427,7 +448,7 @@ def test_the_statistics_work_in_the_demo(visit: Open) -> None:
     page = visit("#/math")
     expect(page.get_by_role("heading", name="Math", exact=True)).to_be_visible()
     page.evaluate("location.hash = '#/settings/statistics'")
-    expect(page.get_by_role("link", name="Kana 40 times")).to_be_visible()
+    expect(page.get_by_role("link", name=re.compile("^Books [0-9]+ times$"))).to_be_visible()
     expect(page.get_by_text("The first weeks of this demo are examples.")).to_be_visible()
     expect(page.get_by_role("group", name="Taken doses of each month")).to_be_visible()
     assert page.evaluate(CHECK_DESIGN) == []
