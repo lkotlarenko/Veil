@@ -17,6 +17,7 @@
 
 ### Fixed
 - Pictures that Veil makes anew no longer keep a hidden remark that some cameras and programs write into JPEG files.
+- The page that says that Veil cannot be reached now goes away by itself as soon as Veil is back, also after a restart.
 
 ### Good to know
 - Letters on a page of a PDF can look a little different while you edit than in the finished file, because your browser and Veil use different fonts.

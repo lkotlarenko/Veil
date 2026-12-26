@@ -5,6 +5,20 @@
 const button = document.querySelector('button');
 document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 button?.addEventListener('click', () => location.reload());
-// The computer may just have woken up.
-addEventListener('online', () => location.reload());
+// The computer may just have woken up, or Veil begins again. Look for it, less and less often, and only while somebody sees this page.
+let pause = 2000;
+let timer = 0;
+const look = async () => {
+  clearTimeout(timer);
+  if (document.hidden) return;
+  const there = await fetch('/api/health', { cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(5000) }).then(reply => reply.ok, () => false);
+  if (there) { location.reload(); return; }
+  clearTimeout(timer);
+  timer = setTimeout(look, pause);
+  pause = Math.min(60_000, pause * 1.5);
+};
+const now = () => { pause = 2000; void look(); };
+addEventListener('online', now);
+document.addEventListener('visibilitychange', now);
+timer = setTimeout(look, pause);
 button?.focus();

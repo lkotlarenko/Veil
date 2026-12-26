@@ -65,16 +65,20 @@ def read(open_page: OpenPage, books: BooksAddon, title: str = TIDE, more: str = 
     return page
 
 
-def shown(page: Any) -> str:
-    """The first paragraph that somebody sees on the page now."""
-    return str(
+def on_the_page(page: Any) -> list[str]:
+    """The numbers of all paragraphs that somebody sees on the page now, at least in part."""
+    return list(
         page.evaluate("""() => {
         const window_ = (document.querySelector('.bk-window') || document.querySelector('.bk-area')).getBoundingClientRect();
-        for (const block of document.querySelectorAll('.bk-text p')) for (const box of block.getClientRects())
-            if (box.left >= window_.left - 2 && box.right <= window_.right + 2 && box.bottom > window_.top + 40 && box.top < window_.bottom) return block.textContent.split(' ')[0];
-        return '';
+        const seen = box => box.left >= window_.left - 2 && box.right <= window_.right + 2 && box.bottom > window_.top + 40 && box.top < window_.bottom;
+        return [...document.querySelectorAll('.bk-text p')].filter(block => [...block.getClientRects()].some(seen)).map(block => block.textContent.split(' ')[0]);
     }""")
     )
+
+
+def shown(page: Any) -> str:
+    """The first paragraph that somebody sees on the page now."""
+    return next(iter(on_the_page(page)), "")
 
 
 def place(books: BooksAddon, title: str = TIDE) -> tuple[int, int]:
@@ -291,16 +295,14 @@ def test_another_size_of_the_text_keeps_the_place(open_page: OpenPage, books: Bo
     page.get_by_role("slider", name="Size of the text").fill("200")
     page.get_by_role("button", name="Easy to read").click()
     page.keyboard.press("Escape")
-    after = shown(page)
-    assert before.startswith("3.") and abs(int(after.split(".")[1]) - int(before.split(".")[1])) <= 1, (
-        before,
-        after,
-    )
+    # A page with large letters may begin a little earlier, but what was read is on it.
+    assert before.startswith("3.")
+    wait_for(lambda: before in on_the_page(page))
     page.get_by_role("button", name="Display").click()
     page.get_by_role("button", name="One long page").click()
     page.keyboard.press("Escape")
     expect(page.locator(".bk-strip")).to_be_visible()
-    assert abs(int(shown(page).split(".")[1]) - int(before.split(".")[1])) <= 1
+    wait_for(lambda: before in on_the_page(page))
 
 
 def test_one_long_page_goes_on_in_both_directions(open_page: OpenPage, books: BooksAddon) -> None:

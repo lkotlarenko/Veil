@@ -143,10 +143,13 @@ def test_the_browser_installs_veil_with_one_click(open_page: OpenPage) -> None:
     wait_for(lambda: page.evaluate("window.asked === true"))
 
 
+@pytest.mark.parametrize("told", [True, False], ids=["the browser says so", "nobody says so"])
 def test_without_veil_the_app_shows_a_calm_page_and_nothing_private(
-    open_page: OpenPage, filled: Application
+    open_page: OpenPage, filled: Application, told: bool
 ) -> None:
     page = open_page("#/settings/veil-as-an-app", expect="ERR_")
+    if not told:  # As when Veil itself was away: the browser was online all the time.
+        page.context.add_init_script("addEventListener('online', event => event.stopImmediatePropagation());")
     ready = "navigator.serviceWorker.ready.then(helper => helper.active?.state === 'activated')"
     wait_for(lambda: page.evaluate(ready))
     page.reload()
@@ -162,4 +165,4 @@ def test_without_veil_the_app_shows_a_calm_page_and_nothing_private(
     expect(page.get_by_role("button", name="Try again")).to_be_focused()
     assert page.evaluate(CHECK_DESIGN) == []
     page.context.set_offline(False)  # It comes back by itself.
-    expect(page.locator(".tile").first).to_be_visible()
+    expect(page.locator(".tile").first).to_be_visible(timeout=20_000)
