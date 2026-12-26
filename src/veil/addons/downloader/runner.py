@@ -308,6 +308,9 @@ def main() -> None:
     own = [*sys.path, *task["libraries"], sys.executable if getattr(sys, "frozen", False) else ""]
     sys.path[:0] = task["libraries"]
     os.environ["YTDLP_NO_PLUGINS"] = "1"
+    os.environ["SSL_CERT_FILE"] = task[
+        "authorities"
+    ]  # Its own OpenSSL may not know where this system keeps them.
     lock(folder, own, int(task["port"]), task["deno"])
     try:
         work(task, folder)

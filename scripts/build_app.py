@@ -41,7 +41,7 @@ WITHOUT = {
     "turtledemo", "venv", "_tkinter",
 }  # fmt: skip
 NEVER = [*sorted(WITHOUT), "pytest", "mypy", "setuptools", "pip", "PyInstaller", "numpy", "IPython"]
-RUNTIME = ("anyio", "cffi", "click", "cryptography", "h11", "idna", "jeepney", "mutagen", "pillow", "pillow-heif", "pycparser", "pypdfium2", "segno", "starlette", "typing-extensions", "uvicorn")  # fmt: skip
+RUNTIME = ("anyio", "certifi", "cffi", "click", "cryptography", "h11", "idna", "jeepney", "mutagen", "pillow", "pillow-heif", "pycparser", "pypdfium2", "segno", "starlette", "typing-extensions", "uvicorn")  # fmt: skip
 
 
 def standard_library() -> list[str]:
@@ -232,6 +232,8 @@ def build(target: Path) -> Path:
             "veil",
             "--collect-submodules",
             "uvicorn",
+            "--collect-data",
+            "certifi",
         ]
         for module in (*PARTS, *standard_library()):
             options += ["--hidden-import", module]

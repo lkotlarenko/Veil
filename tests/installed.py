@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tries an installed Veil from its first start to its removal. The workflow for releases runs this.
 
-``python -m tests.installed LAUNCHER UPDATE [--uninstall]``. UPDATE is the update file of a later version.
+``python -m tests.installed LAUNCHER UPDATE [--uninstall] [--network]``. UPDATE is the update file of a later version.
+``--network`` opens Veil to other devices for a moment.
 scripts/build_later.py makes one.
 The installed copy stays exactly as it will be published: this program plays GitHub, signs the
 updates with a key that exists only while it runs, and leaves the exchange of the versions to the
@@ -25,6 +26,7 @@ from typing import Any
 
 from tests.comics import cbz, pdf
 from tests.helpers import PASSWORD, Browser, FakeWeb, finish, wait_for
+from tests.installed_parts import helpers, nowhere, pasted, phone, previews, websites
 from tests.signing import Signer
 from tests.test_cards_packages import modern
 from tests.test_updates import GitHub
@@ -59,7 +61,7 @@ class Installed:
         self._process: subprocess.Popen[bytes] | None = None
 
     def start(self) -> None:
-        environment = {**os.environ, "VEIL_KEY_STORE": "file"}
+        environment = {**os.environ, "VEIL_KEY_STORE": "file", **nowhere(self._base)}
         for name in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV"):
             environment.pop(name, None)
         # Some servers say in their settings that they have no desktop. This one has the usual folder.
@@ -213,7 +215,7 @@ def read(installed: Installed, base: Path) -> None:
         assert page.status == 200 and page.headers["Content-Type"].startswith("image/"), page.body[:300]
 
 
-def main(launcher: Path, update: Path, uninstall: bool) -> None:
+def main(launcher: Path, update: Path, uninstall: bool, network: bool) -> None:
     match = re.fullmatch(r"Veil-([\d.]+)-(.+)-update\.zip", update.name)
     assert match and match[2] == this_computer(), "The update is for another computer."
     good = match[1]
@@ -248,6 +250,16 @@ def main(launcher: Path, update: Path, uninstall: bool) -> None:
             step("A comic and a PDF")
             read(installed, base)
 
+            step("A folder in the Gallery, with previews")
+            previews(installed.browser, base)
+
+            step("Pictures in Notes and Scan")
+            pasted(installed.browser)
+
+            if network:
+                step("A phone")
+                phone(installed.browser)
+
             step(f"A signed update from {first} to {good}")
             offer(installed, good, update.read_bytes(), base)
             step("It is in place, and Veil starts again")
@@ -263,6 +275,9 @@ def main(launcher: Path, update: Path, uninstall: bool) -> None:
             assert list((installed.versions.updates / good).rglob("folio/host/host.js"))
             program = installed.versions.updates / good / PROGRAM
             subprocess.run([program, WARM_UP], check=True, timeout=PATIENCE)
+            step("Every helper, and the certificates of websites")
+            helpers(program)
+            websites(program, base)
 
             step(f"A signed update to {bad}, which cannot start")
             offer(installed, bad, broken(update.read_bytes()), base)
@@ -277,6 +292,7 @@ def main(launcher: Path, update: Path, uninstall: bool) -> None:
             installed.start()
             installed.login()
             assert installed.version() == good
+            assert "could not be started" not in installed.log(), installed.log()
             if uninstall:
                 step("Removal from the page, with all data")
                 assert installed.browser.post("/api/uninstall", {"delete_data": True}).status == 200
@@ -303,4 +319,9 @@ def main(launcher: Path, update: Path, uninstall: bool) -> None:
 if __name__ == "__main__":
     if len(sys.argv) < 3:
         raise SystemExit(__doc__)
-    main(Path(sys.argv[1]), Path(sys.argv[2]).resolve(), "--uninstall" in sys.argv[3:])
+    main(
+        Path(sys.argv[1]),
+        Path(sys.argv[2]).resolve(),
+        "--uninstall" in sys.argv[3:],
+        "--network" in sys.argv[3:],
+    )

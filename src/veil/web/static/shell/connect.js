@@ -11,7 +11,7 @@ import { setPrefs } from '../kit/prefs.js';
 import { onNews } from '../kit/events.js';
 
 /** @typedef {{ enabled: boolean, can_change: boolean, address: string, port: number, usual_port: number, can_change_port: boolean, for_owner?: boolean }} Network ``for_owner`` means that somebody else decides. */
-/** @typedef {'iphone' | 'android' | 'windows' | 'mac' | 'other'} Device */
+/** @typedef {'iphone' | 'android' | 'firefox' | 'windows' | 'mac' | 'other'} Device */
 
 /** @param {string} agent of a browser */
 export function deviceName(agent) {
@@ -27,7 +27,7 @@ export function thisDevice() {
   const agent = navigator.userAgent;
   // An iPad says that it is a Mac, but a Mac has no touch screen.
   if (/iPhone|iPad/.test(agent) || (agent.includes('Mac OS') && navigator.maxTouchPoints > 1)) return 'iphone';
-  if (agent.includes('Android')) return 'android';
+  if (agent.includes('Android')) return agent.includes('Firefox/') ? 'firefox' : 'android';
   if (agent.includes('Windows')) return 'windows';
   return agent.includes('Mac OS') ? 'mac' : 'other';
 }
@@ -56,6 +56,19 @@ export function qrPicture(qr) {
   return picture;
 }
 
+/** The warning has another name in every browser, and in Firefox it looks like a failure. */
+function firstTime() {
+  /** @param {string} browser @param {string} title @param {string} way */
+  const row = (browser, title, way) => h('li', {}, h('strong', {}, browser), h('span', {}, title), h('span', { class: 'soft' }, way));
+  return h('section', { class: 'first-time' }, h('h3', {}, t('The first time, the device shows a warning')),
+    h('p', { class: 'soft' }, t('That is normal. Your own computer made the certificate for this connection, so the device does not know it yet.')),
+    h('ul', {},
+      row(t('Firefox on Android'), t('“Secure Connection Failed”'), t('Tap “Advanced…”, then “Accept the Risk and Continue”.')),
+      row(t('Chrome and others on Android'), t('“Your connection is not private”'), t('Tap “Advanced”, then “Proceed”.')),
+      row(t('iPhone, iPad'), t('“This Connection Is Not Private”'), t('Tap “Show Details”, then “visit this website”.'))),
+    h('p', { class: 'soft' }, t('Afterwards, Veil shows on the device how to make the warning go away for good.')));
+}
+
 /** @param {(network: Network) => void} [changed] */
 export async function openConnect(changed = () => {}) {
   const area = h('div', { class: 'pairing' });
@@ -80,8 +93,7 @@ export async function openConnect(changed = () => {}) {
         h('p', { class: 'code' }, `${pairing.code.slice(0, 3)} ${pairing.code.slice(3)}`),
         h('p', { class: 'soft small' }, woven(t('Works once. Ends in {0}'), clock)),
         pairing.more && button({ label: t('Page does not open? Try another address'), icon: 'refresh-cw', kind: 'quiet', onClick: () => { turn += 1; void offer(); } }),
-        h('details', {}, h('summary', {}, t('The device shows a warning. Is that normal?')),
-          h('p', { class: 'soft' }, t('Yes, the first time. The connection is encrypted with a certificate that your own computer made, so the device does not know it yet. Choose “Advanced” or “Show details” and continue. Veil then shows how to get rid of the warning for good.'))));
+        firstTime());
       tick();
       timer = setInterval(tick, 1000);
     } catch (error) { fill(area, h('p', { class: 'problem' }, explain(error))); }
@@ -109,6 +121,11 @@ const GUIDES = {
     t('Download the certificate.'),
     t('Open the Settings app and search for “CA certificate”.'),
     t('Choose “Install anyway” and pick the file veil.crt.')] },
+  firefox: { name: t('Firefox on Android'), steps: [
+    t('Download the certificate.'),
+    t('Open the Settings app of the device and search for “CA certificate”. Choose “Install anyway” and pick the file veil.crt.'),
+    t('In Firefox, open Settings, then About Firefox, and tap the Firefox logo five times.'),
+    t('Go back one step. Open “Secret Settings”, switch on “Use third party CA certificates” and restart Firefox.')] },
   windows: { name: 'Windows', steps: [
     t('Download the certificate, open it and choose “Install Certificate”.'),
     t('Choose “Current User”, then “Place all certificates in the following store”.'),
@@ -147,7 +164,7 @@ export async function openCertificateGuide() {
 /** Offer the guide once on a device that came over the network. @param {() => void} done */
 export function certificateOffer(done) {
   return h('section', { class: 'card stack' }, h('h2', {}, t('This device is connected')),
-    h('p', { class: 'soft' }, t('If your browser showed a warning, three short steps make it go away for good.')),
+    h('p', { class: 'soft' }, t('If your browser showed a warning, a few short steps make it go away for good.')),
     h('div', { class: 'row' },
       button({ label: t('Show me how'), icon: 'shield-check', kind: 'primary', onClick: () => { done(); void openCertificateGuide(); } }),
       button({ label: t('No, thanks'), kind: 'quiet', onClick: () => { done(); setPrefs({ guideSeen: true }); } })));

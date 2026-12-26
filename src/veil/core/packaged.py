@@ -29,6 +29,7 @@ PARTS = (
     "veil.addons.docs.docs_worker",
     "veil.addons.health.export_worker",
     "veil.addons.downloader.runner",
+    "veil.security.trust_check",
 )
 
 
@@ -48,6 +49,15 @@ def part_command(script: Path, options: list[str]) -> list[str]:
     if name not in PARTS:
         raise ValueError("This part cannot run alone.")
     return [sys.executable, RUN, name]
+
+
+def part_folder(script: Path) -> Path:
+    """Return the folder in which such a part starts.
+
+    An installed Veil keeps its Python files inside the program. The folder of a script is only there if it also holds
+    other files, so a part must never be started in it.
+    """
+    return Path(sys.executable).parent if is_packaged() else script.parent
 
 
 def run_part(arguments: list[str]) -> bool:

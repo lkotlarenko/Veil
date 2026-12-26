@@ -14,7 +14,7 @@ function steps() {
   const agent = navigator.userAgent;
   const device = thisDevice();
   if (device === 'iphone') return [t('Open this page in Safari.'), t('Tap the button for sharing.'), t('Choose “Add to Home Screen”.')];
-  if (device === 'android') return [t('Open the menu of the browser.'), t('Choose “Install app” or “Add to Home screen”.')];
+  if (device === 'android' || device === 'firefox') return [t('Open the menu of the browser.'), t('Choose “Install app” or “Add to Home screen”.')];
   if (device === 'mac' && agent.includes('Safari/') && !agent.includes('Chrome/')) return [t('Open the menu “File”.'), t('Choose “Add to Dock”.')];
   if (agent.includes('Firefox/')) return [t('This browser cannot turn pages into apps. A bookmark works just as well, or open this page in Chrome, Edge or Brave.')];
   return [t('Open the menu of the browser, or look for the small sign for installing at the end of the address.'), t('Choose “Install Veil”. In some browsers it is under “Save and share”.')];

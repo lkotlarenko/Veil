@@ -37,6 +37,12 @@ def computer_names() -> list[str]:
     return [name, f"{name}.local"] if _NAME.fullmatch(name) and name != "localhost" else []
 
 
+def known_as() -> list[str]:
+    """Return every name and address under which a device may come in. The certificate covers all of them at once, so
+    a browser that was told to accept it does not have to ask again for the next address."""
+    return [*computer_names(), *network_addresses()]
+
+
 class Network:
     """The switch that lets other devices in. It is off until the owner turns it on."""
 

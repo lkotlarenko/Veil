@@ -74,13 +74,13 @@ jobs:
           dpkg-deb --info dist/*.deb
           sudo apt-get install --yes ./dist/*.deb
           test "$(command -v veil)" = /usr/bin/veil
-          PYTHONPATH=src "$RUNNER_TEMP/test/bin/python" -m tests.installed /usr/lib/veil/veil later/*-update.zip
+          PYTHONPATH=src "$RUNNER_TEMP/test/bin/python" -m tests.installed /usr/lib/veil/veil later/*-update.zip --network
           sudo apt-get purge --yes veil
           test ! -e /usr/lib/veil && test ! -e /usr/bin/veil
       - name: Try the AppImage
         run: |
           mkdir apps && cp dist/*.AppImage apps/Veil.AppImage
-          PYTHONPATH=src "$RUNNER_TEMP/test/bin/python" -m tests.installed apps/Veil.AppImage later/*-update.zip --uninstall
+          PYTHONPATH=src "$RUNNER_TEMP/test/bin/python" -m tests.installed apps/Veil.AppImage later/*-update.zip --network --uninstall
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-linux
@@ -168,7 +168,7 @@ jobs:
           installed="$LOCALAPPDATA/Programs/Veil"
           MSYS2_ARG_CONV_EXCL='*' ./dist/*-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=setup.log || { cat setup.log; exit 1; }
           test -f "$installed/Veil.exe" && test -f "$APPDATA/Microsoft/Windows/Start Menu/Programs/Veil.lnk"
-          PYTHONPATH=src "$RUNNER_TEMP/test/Scripts/python" -m tests.installed "$installed/Veil.exe" later/*-update.zip --uninstall
+          PYTHONPATH=src "$RUNNER_TEMP/test/Scripts/python" -m tests.installed "$installed/Veil.exe" later/*-update.zip --network --uninstall
           for _ in $(seq 30); do test -e "$installed" || break; sleep 1; done
           test ! -e "$installed" || { find "$installed" | head -50; exit 1; }
           test ! -e "$APPDATA/Microsoft/Windows/Start Menu/Programs/Veil.lnk"
@@ -282,7 +282,7 @@ jobs:
           plutil -p /Applications/Veil.app/Contents/Info.plist
           python scripts/check_build.py /Applications/Veil.app
           codesign --verify --strict --verbose=2 /Applications/Veil.app
-          PYTHONPATH=src "$RUNNER_TEMP/test/bin/python" -m tests.installed /Applications/Veil.app/Contents/MacOS/Veil later/*-update.zip --uninstall
+          PYTHONPATH=src "$RUNNER_TEMP/test/bin/python" -m tests.installed /Applications/Veil.app/Contents/MacOS/Veil later/*-update.zip --network --uninstall
           test ! -e /Applications/Veil.app
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

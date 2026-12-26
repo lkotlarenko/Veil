@@ -4,6 +4,14 @@
 
 No new tools this time. Everything that is there was looked at again, in English, Spanish and Portuguese, on small phones and large screens, with large letters and with a gamepad.
 
+### Fixed in the installed app
+- **Previews, and pictures in Notes and Scan, work again.** The installed Veil said "veil-app could not be started", because some of its helpers looked for a folder that an installed copy does not have. PDF, spreadsheets, animated pictures, text
+  recognition, speech and backups had the same problem.
+- **Websites are trusted on every kind of Linux and on macOS.** On Arch and Fedora, for example, Veil did not find the list of trusted authorities and called every certificate wrong, so nothing could be added to Boards, no helper program could be
+  set up, and Veil could not find its own updates. **If you use such a system, please download 2.0.0 once from the website.**
+- **Connecting a phone** explains the warning of each browser next to the code. Firefox on Android calls it "Secure Connection Failed", which looks like a fault and is none. Firefox gets its own steps to remove the warning for good.
+- Every installer is now tried on Linux, Windows and macOS with pictures, certificates and a second device before it is published.
+
 ### Better
 - **Spanish and Portuguese everywhere:** units, doses, amounts, numbers of cards and the names in the statistics are translated now, too. Many sentences sound more natural, and each word is the same in every tool.
 - **More room for long names and large letters:** headings, lists, buttons and dialogs keep their shape with the longest words and the largest text on the smallest phone. A switch moves below its text if a long word needs the room.

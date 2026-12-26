@@ -32,6 +32,7 @@ classifiers = [
 # requirements.txt locks them with hashes. Regenerate it with:
 #   uv pip compile --universal --generate-hashes --python-version 3.11 -o requirements.txt pyproject.toml
 dependencies = [
+  "certifi>=2026.11.20",
   "cryptography>=45",
   "jeepney>=0.9; sys_platform == 'linux'",
   "mutagen>=1.48",

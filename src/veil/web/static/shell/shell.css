@@ -246,6 +246,9 @@
   .qr { width: var(--qr); max-width: 100%; padding: var(--space-3); border-radius: var(--radius-2); background: var(--qr-paper); }
   .qr path { fill: var(--qr-ink); }
   .pairing { display: grid; justify-items: center; gap: var(--space-3); justify-self: stretch; text-align: center; }
+  .first-time { display: grid; gap: var(--space-2); justify-self: stretch; text-align: start; }
+  .first-time > ul { display: grid; gap: var(--space-3); }
+  .first-time li { display: grid; }
   .steps { display: grid; gap: var(--space-3); counter-reset: step; }
   .steps > li { display: grid; grid-template-columns: auto 1fr; gap: var(--space-3); counter-increment: step; }
   .steps > li::before { content: counter(step); display: grid; place-items: center; width: var(--space-6); height: var(--space-6); border-radius: var(--radius-round); background: var(--accent-soft); color: var(--accent); font-weight: var(--weight-strong); }

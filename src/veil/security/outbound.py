@@ -30,6 +30,7 @@ from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 from veil.core.i18n import t
+from veil.security.trust import client_context
 
 MAX_REDIRECTS = 5
 CHUNK = 64 * 1024
@@ -116,12 +117,6 @@ def _system_resolver(host: str) -> list[str]:
 
 def _system_connector(address: str, timeout: float, port: int = 443) -> socket.socket:
     return socket.create_connection((address, port), timeout)
-
-
-def _tls_context() -> ssl.SSLContext:
-    context = ssl.create_default_context()
-    context.minimum_version = ssl.TLSVersion.TLSv1_2
-    return context
 
 
 def _shut_down(connection: socket.socket) -> None:
@@ -289,7 +284,7 @@ class OutboundClient:
 
     def _wrap_tls(self, connection: socket.socket, host: str) -> socket.socket:
         if self._context is None:
-            self._context = _tls_context()
+            self._context = client_context()
         # The certificate must match the name, although we connect to the address.
         return self._context.wrap_socket(connection, server_hostname=host, do_handshake_on_connect=False)
 

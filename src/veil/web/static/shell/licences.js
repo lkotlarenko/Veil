@@ -29,6 +29,7 @@ export const LIBRARIES = [
   { group: 'packages', name: 'Starlette 1.11.2', licence: 'BSD-3-Clause', link: 'https://pypi.org/project/starlette/', text: t('Requests and answers for the web server') },
   { group: 'packages', name: 'Uvicorn 0.58.0', licence: 'BSD-3-Clause', link: 'https://pypi.org/project/uvicorn/', text: t('Web server') },
   { group: 'packages', name: 'cryptography 51.0.1', licence: 'Apache-2.0 OR BSD-3-Clause', link: 'https://pypi.org/project/cryptography/', text: t('Certificates and encrypted secrets') },
+  { group: 'packages', name: 'certifi 2026.11.20', licence: 'MPL-2.0', link: 'https://pypi.org/project/certifi/', text: t('Mozilla\'s list of trusted authorities, for computers whose own list Veil cannot find') },
   { group: 'packages', name: 'Segno 1.6.6', licence: 'BSD-3-Clause', link: 'https://pypi.org/project/segno/', text: t('Draws the QR code on this computer') },
   { group: 'packages', name: 'Pillow 13.0.0', licence: 'MIT-CMU', link: 'https://pypi.org/project/pillow/', text: t('Makes the previews of the Gallery, and smaller or converted pictures') },
   { group: 'packages', name: 'pillow-heif 1.9.0', licence: 'BSD-3-Clause', link: 'https://pypi.org/project/pillow-heif/', text: t('Photos of iPhones (HEIC)') },

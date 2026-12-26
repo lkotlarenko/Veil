@@ -26,7 +26,7 @@ from veil.core.i18n import N, t
 from veil.core.job import Job
 from veil.core.letters import is_dense, visible
 from veil.core.memory import free_memory
-from veil.core.packaged import part_command
+from veil.core.packaged import part_command, part_folder
 from veil.core.process import RunningProcess, passed_environment
 
 if TYPE_CHECKING:
@@ -202,7 +202,7 @@ class _Listening:
         # Without the variable, the library would start a debugger when it gives up.
         environment = passed_environment({"GGML_NO_BACKTRACE": "1"})
         self._process = RunningProcess(
-            command, SCRIPT.parent, environment, talk=True, memory=MEMORY, polite=True
+            command, part_folder(SCRIPT), environment, talk=True, memory=MEMORY, polite=True
         )
         self._withdraw = job.on_stop(self._process.stop)
         try:

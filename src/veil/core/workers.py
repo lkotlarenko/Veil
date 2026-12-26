@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from veil.core.errors import Problem
-from veil.core.packaged import part_command
+from veil.core.packaged import part_command, part_folder
 from veil.core.process import ProcessError, RunningProcess, passed_environment
 
 IDLE_SECONDS = 20.0
@@ -39,7 +39,7 @@ class _Worker:
         # -I: no user packages, no variables, and nothing from the current folder.
         command = [*part_command(script, ["-I"]), str(memory)]
         self._process = RunningProcess(
-            command, script.parent, passed_environment(), talk=True, memory=memory, polite=True
+            command, part_folder(script), passed_environment(), talk=True, memory=memory, polite=True
         )
         self.tasks = 0
 

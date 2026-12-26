@@ -19,6 +19,7 @@ from veil.core.job import Job, Stopped
 from veil.core.process import ProcessError
 from veil.security.outbound import OutboundError, page_address
 from veil.security.proxy import PublicProxy
+from veil.security.trust import authority_file
 
 MAX_ADDRESS = 2000
 LOOK_BYTES = 128 * 1024**2
@@ -141,7 +142,8 @@ class Fetcher:
         answers = _Answers(hear)
         with PublicProxy(self._context.outbound, max_bytes=max_bytes, spend=spend) as proxy:
             task = {**task, "proxy": proxy.url, "port": proxy.port, "max_bytes": max_bytes,
-                    "deno": str(deno or ""), "libraries": [str(path) for path in libraries]}  # fmt: skip
+                    "deno": str(deno or ""), "authorities": str(authority_file()),
+                    "libraries": [str(path) for path in libraries]}  # fmt: skip
             try:
                 self._context.run_script(
                     job, "runner.py", json.dumps(task).encode(), timeout=timeout, watch=answers.read

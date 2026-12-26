@@ -248,6 +248,7 @@ brings the one of LLVM (Apache-2.0 WITH LLVM-exception).
 | [Starlette 1.11.2](https://pypi.org/project/starlette/) | BSD-3-Clause | 348 KB | Requests and answers for the web server |
 | [Uvicorn 0.58.0](https://pypi.org/project/uvicorn/) | BSD-3-Clause | 380 KB | Web server |
 | [cryptography 51.0.1](https://pypi.org/project/cryptography/) | Apache-2.0 OR BSD-3-Clause | 16 MB | Certificates and encrypted secrets. Python has neither |
+| [certifi 2026.11.20](https://pypi.org/project/certifi/) | MPL-2.0 | 256 KB | Mozilla's list of trusted authorities, for computers whose own list Veil cannot find. Its licence may be combined with the AGPL |
 | [Segno 1.6.6](https://pypi.org/project/segno/) | BSD-3-Clause | 288 KB | Draws the QR code on this computer. No other package is needed |
 | [Pillow 13.0.0](https://pypi.org/project/pillow/) | MIT-CMU | 20 MB | Makes the previews of the Gallery, and smaller or converted pictures. Python cannot read pictures itself |
 | [pillow-heif 1.9.0](https://pypi.org/project/pillow-heif/) | BSD-3-Clause | 26 MB | Photos of iPhones (HEIC). Most browsers cannot show them |

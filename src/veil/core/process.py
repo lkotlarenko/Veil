@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import signal
 import subprocess
@@ -17,6 +18,8 @@ from pathlib import Path
 from typing import IO, Any
 
 from veil.core.i18n import t
+
+log = logging.getLogger("veil")
 
 KILL_GRACE = 2.0
 MAX_WORK = 600  # Seconds of processor time for a program that answers questions.
@@ -146,6 +149,14 @@ def _step_back(process: subprocess.Popen[bytes]) -> None:
             ctypes.CDLL(None).syscall(call, 1, number, _ONLY_WHEN_IDLE)
 
 
+def _not_started(program: str) -> str:
+    if program == sys.executable:  # The name of its own program file means nothing to anybody.
+        return t(
+            "A part of Veil could not be started. Restart Veil. If that does not help, install it again."
+        )
+    return t("{stem} could not be started.", stem=Path(program).stem)
+
+
 class RunningProcess:
     """A program together with every program it starts."""
 
@@ -182,7 +193,12 @@ class RunningProcess:
                 stdin=subprocess.PIPE if has_input or talk else subprocess.DEVNULL, close_fds=True, **options,
             )  # fmt: skip
         except OSError as exc:
-            raise ProcessError(t("{stem} could not be started.", stem=Path(command[0]).stem)) from exc
+            log.warning(
+                "%s could not be started: %s", Path(command[0]).name, exc.strerror or type(exc).__name__
+            )
+            if folder is not None and not folder.is_dir():
+                log.warning("The folder in which it should start does not exist.")
+            raise ProcessError(_not_started(command[0])) from exc
         if polite:
             _step_back(self._process)
         self._stopping = threading.Lock()

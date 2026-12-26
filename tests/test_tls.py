@@ -8,12 +8,14 @@ import ssl
 import stat
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
+from veil import network
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.security import secrets, tls
@@ -185,3 +187,48 @@ def test_wildcards_cover_one_level() -> None:
     assert matches("A.home.example", ["*.home.example"])
     for name in ("home.example", "a.b.home.example", "ahome.example"):
         assert not matches(name, ["*.home.example"]), name
+
+
+def test_the_certificate_covers_every_address_of_this_computer(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A phone that accepted it once is not asked again when it arrives under another address."""
+    addresses = ["192.168.1.5", "10.0.0.7"]
+    monkeypatch.setattr(network, "network_addresses", lambda: addresses)
+    setup = Setup(tmp_path)
+    setup.manager = CertificateManager(setup.store, tmp_path, network.known_as, lambda: setup.now)
+    context = setup.manager.context("127.0.0.1")
+    trusted = setup.manager.authority_pem()
+    for name in addresses:
+        assert handshake(context, trusted, name).startswith("TLSv1.")
+    first = setup.names()
+    addresses[:] = ["192.168.7.9"]  # The router gave it another one.
+    assert handshake(setup.manager.context("192.168.7.9"), trusted, "192.168.7.9").startswith("TLSv1.")
+    assert first <= setup.names(), "earlier addresses stay"
+    setup.database.close()
+
+
+def test_the_certificates_are_what_phones_demand(setup: Setup) -> None:
+    setup.manager.context("192.168.1.5")
+    stored = setup.manager._load("tls/certificate")
+    assert stored is not None
+    leaf = x509.load_pem_x509_certificate(stored["certificate"].encode())
+    authority = x509.load_pem_x509_certificate(setup.manager.authority_pem())
+    assert leaf.not_valid_after_utc - leaf.not_valid_before_utc <= datetime.timedelta(days=397)
+    leaf.verify_directly_issued_by(authority)
+
+    def of(certificate: x509.Certificate, kind: type[x509.ExtensionType]) -> Any:
+        return certificate.extensions.get_extension_for_class(kind)
+
+    limits, usage = of(authority, x509.BasicConstraints), of(authority, x509.KeyUsage)
+    assert limits.critical and limits.value.ca and limits.value.path_length == 0
+    assert usage.critical and usage.value.key_cert_sign and usage.value.crl_sign
+    own = of(authority, x509.SubjectKeyIdentifier).value.digest
+    assert of(leaf, x509.AuthorityKeyIdentifier).value.key_identifier == own
+    assert list(of(leaf, x509.ExtendedKeyUsage).value) == [x509.oid.ExtendedKeyUsageOID.SERVER_AUTH]
+    # Keys of this kind only sign. RFC 8813 forbids that such a certificate also claims to encrypt keys.
+    assert (
+        of(leaf, x509.KeyUsage).value.digital_signature and not of(leaf, x509.KeyUsage).value.key_encipherment
+    )
+    for certificate in (leaf, authority):
+        assert isinstance(certificate.signature_hash_algorithm, hashes.SHA256)

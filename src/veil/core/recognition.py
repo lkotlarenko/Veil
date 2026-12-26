@@ -24,7 +24,7 @@ from veil.core.i18n import t
 from veil.core.job import Job
 from veil.core.letters import is_dense, visible
 from veil.core.media.pictures import ask_for_picture
-from veil.core.packaged import part_command
+from veil.core.packaged import part_command, part_folder
 from veil.core.process import RunningProcess, passed_environment
 from veil.core.workers import WorkerPool
 from veil.security.files import private_folder
@@ -143,7 +143,7 @@ class Reading:
         command = [*part_command(SCRIPT, ["-I", "-S"]), str(MEMORY)]
         environment = passed_environment({"OMP_THREAD_LIMIT": "1"})  # One processor is enough for one page.
         self._process = RunningProcess(
-            command, SCRIPT.parent, environment, talk=True, memory=MEMORY, polite=True
+            command, part_folder(SCRIPT), environment, talk=True, memory=MEMORY, polite=True
         )
         ready = self._ask(self._start, b"", OPEN_TIMEOUT)
         self._job.check()

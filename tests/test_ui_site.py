@@ -162,6 +162,8 @@ def test_kana_shows_its_characters_and_keeps_the_progress(visit: Open, site: str
     state = page.evaluate(ask, ["/api/addons/kana/answer", right])
     assert state["progress"]["h-a"]["score"] == 0.35 and state["weakest"] == ["h-a"]
     page.reload()
+    # Before the page has started, nobody answers in place of the program.
+    expect(page.locator("main h1")).to_have_text("Kana")
     again = page.evaluate(ask, ["/api/addons/kana/state", None])
     assert again == state
 

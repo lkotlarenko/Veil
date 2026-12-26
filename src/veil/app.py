@@ -62,7 +62,7 @@ from veil.core.updates import Updates
 from veil.core.versions import Versions
 from veil.household import Household
 from veil.legacy import OldInstallation
-from veil.network import EVERYWHERE, LOOPBACK, Network, computer_names
+from veil.network import EVERYWHERE, LOOPBACK, Network, computer_names, known_as
 from veil.security import secrets, tls
 from veil.security.auth import LoginLimiter, OwnerPassword, SessionStore, SetupCode
 from veil.security.outbound import OutboundClient
@@ -227,7 +227,7 @@ class Application:
             self.host_database.close()
             self.database.close()
             raise
-        self.tls = CertificateManager(self.host_secrets, folders.data, computer_names)
+        self.tls = CertificateManager(self.host_secrets, folders.data, known_as)
         self.background = background or BackgroundService(None, [])
         self.desktop_icon = desktop_icon or DesktopIcon(None, [])
         self.network = Network(self)
