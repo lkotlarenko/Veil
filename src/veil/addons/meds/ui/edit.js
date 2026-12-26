@@ -69,10 +69,20 @@ export function createEdit(host, leave, saved) {
     const cycleOn = count({ label: t('Days with it'), value: old.kind === 'cycle' ? old.on : 1, min: 1, max: 366, whole: true });
     const cycleOff = count({ label: t('Days without it'), value: old.kind === 'cycle' ? old.off : 1, min: 1, max: 366, whole: true });
     const cycle = h('div', { class: 'stack stack-tight fill' }, h('div', { class: 'md-pair' }, cycleOn.element, cycleOff.element), h('p', { class: 'soft small' }, t('One day with it and one without means every other day. It begins on the first day below.')));
-    const showDays = () => { week.hidden = which !== 'week'; cycle.hidden = which !== 'cycle'; };
-    const daysField = host.choiceField({ label: t('On which days'), options: [['all', t('Every day')], ['week', t('Certain days')], ['cycle', t('Days on and off')]], value: which, onChange: next => { which = next; showDays(); } });
+    const gapDays = count({ label: t('Every how many days'), value: old.kind === 'every' ? old.days : 5, min: 2, max: 366, whole: true });
+    const preview = h('p', { class: 'soft small', role: 'status' });
+    /** Whoever chooses 10 days sees at once whether these are the right ones. */
+    const drawPreview = () => {
+      const step = gapDays.read();
+      const first = from.read();
+      fill(preview, step >= 2 && step <= 366 ? t`It begins on the first day below: ${[0, 1, 2].map(index => host.days.dayText(host.days.addDays(first, index * step), { day: 'numeric', month: 'short' })).join(', ')} and so on.` : '');
+    };
+    gapDays.element.addEventListener('input', drawPreview);
+    const everyDays = h('div', { class: 'stack stack-tight fill' }, gapDays.element, preview);
+    const showDays = () => { week.hidden = which !== 'week'; cycle.hidden = which !== 'cycle'; everyDays.hidden = which !== 'every'; };
+    const daysField = host.choiceField({ label: t('On which days'), options: [['all', t('Every day')], ['week', t('Certain days')], ['every', t('Every few days')], ['cycle', t('Days on and off')]], value: which, onChange: next => { which = next; showDays(); } });
     showDays();
-    const fixed = h('div', { class: 'stack fill' }, rows, h('div', {}, add), daysField, week, cycle);
+    const fixed = h('div', { class: 'stack fill' }, rows, h('div', {}, add), daysField, week, everyDays, cycle);
 
     const every = count({ label: t('Every how many hours'), value: plan?.kind === 'hours' ? plan.every : 8, min: 1, max: 72, whole: true });
     const start = host.timeField({ label: t('First time'), value: plan?.kind === 'hours' ? plan.at : '08:00' });
@@ -84,7 +94,8 @@ export function createEdit(host, leave, saved) {
     const most = count({ label: t('Most in a day'), value: plan?.kind === 'needed' ? plan.most : 0, max: 100, whole: true, help: t('0 for no limit.') });
     const need = h('div', { class: 'md-pair' }, needAmount.element, gap.element, most.element);
 
-    const from = host.dayField({ label: t('First day'), value: usual.from, today });
+    const from = host.dayField({ label: t('First day'), value: usual.from, today, onChange: () => drawPreview() });
+    drawPreview();
     const until = host.dayField({ label: t('Last day'), value: usual.until, today, clear: t('No last day'), none: t('No last day') });
     const range = h('div', { class: 'md-pair' }, from.element, until.element);
     const remind = host.switchField({ label: t('Remind me'), help: t('Notifications have to be on in the settings of Veil.'), checked: medicine?.remind ?? true });
@@ -106,7 +117,7 @@ export function createEdit(host, leave, saved) {
       form, colour: colour.read(), note: note.input.value, remind: remind.input.checked, stock: counts.input.checked ? stock.read() : null, low: counts.input.checked ? low.read() : medicine?.low || 0,
       plan: kind === 'needed' ? { kind, amount: needAmount.read(), gap: gap.read(), most: most.read() }
         : kind === 'hours' ? { kind, every: every.read(), at: start.read(), amount: hoursAmount.read(), from: from.read(), until: until.read() }
-          : { kind, times, days: which === 'week' ? { kind: which, on: [...chosen] } : which === 'cycle' ? { kind: which, on: cycleOn.read(), off: cycleOff.read() } : { kind: which }, from: from.read(), until: until.read() },
+          : { kind, times, days: which === 'week' ? { kind: which, on: [...chosen] } : which === 'cycle' ? { kind: which, on: cycleOn.read(), off: cycleOff.read() } : which === 'every' ? { kind: which, days: gapDays.read() } : { kind: which }, from: from.read(), until: until.read() },
     });
     const problem = h('p', { class: 'problem', role: 'alert' });
     const save = button({ label: t('Save'), type: 'submit', kind: 'primary' });

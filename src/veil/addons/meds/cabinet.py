@@ -22,6 +22,7 @@ from veil.addons.meds.schema import (
     MAX_NAME,
     MAX_NOTE,
     MAX_PLANS,
+    MAX_REFILLS,
     MAX_STOCK,
     MAX_UNIT,
 )
@@ -242,7 +243,39 @@ class Cabinet:
             medicine = self.get(medicine_id)
             stock = min(MAX_STOCK, max(0.0, medicine.stock or 0.0) + more)
             self._database.write("UPDATE meds_medicines SET stock = ?, version = version + 1 WHERE id = ?", stock, medicine_id)  # fmt: skip
+            self._database.write("INSERT INTO meds_refills (medicine, at, count, stock) VALUES (?, ?, ?, ?)", medicine_id, self.now().timestamp(), more, stock)  # fmt: skip
+            self._database.write(
+                "DELETE FROM meds_refills WHERE medicine = ? AND id NOT IN (SELECT id FROM meds_refills WHERE medicine = ? ORDER BY id DESC LIMIT ?)",
+                medicine_id, medicine_id, MAX_REFILLS,
+            )  # fmt: skip
         return replace(medicine, stock=stock, version=medicine.version + 1)
+
+    def refills(self, medicine_id: int) -> list[dict[str, Any]]:
+        """When somebody got more, the newest first."""
+        return [
+            {"id": row["id"], "at": wall(datetime.fromtimestamp(row["at"])), "count": row["count"], "stock": row["stock"]}
+            for row in self._database.read("SELECT * FROM meds_refills WHERE medicine = ? ORDER BY id DESC", medicine_id)
+        ]  # fmt: skip
+
+    def last_refills(self) -> dict[int, float]:
+        """How many somebody got the last time, for each medicine."""
+        return {
+            row["medicine"]: row["count"]
+            for row in self._database.read(
+                "SELECT medicine, count, MAX(id) FROM meds_refills GROUP BY medicine"
+            )
+        }
+
+    def undo_refill(self, refill_id: int) -> Medicine:
+        """Take a refill back that was typed wrongly."""
+        with self._database.transaction():
+            rows = self._database.read("DELETE FROM meds_refills WHERE id = ? RETURNING medicine, count", refill_id)  # fmt: skip
+            if not rows:
+                raise Problem("This entry is not there any more.", status=404, code="gone")
+            medicine = self.get(rows[0]["medicine"])
+            if medicine.stock is not None:
+                self._database.write("UPDATE meds_medicines SET stock = ROUND(MAX(0, stock - ?), 2), version = version + 1 WHERE id = ?", rows[0]["count"], medicine.id)  # fmt: skip
+        return self.get(medicine.id)
 
     def use(self, medicine: Medicine, amount: float) -> float:
         """Take pieces out of the supply, or put them back if ``amount`` is negative. Return how many really changed."""

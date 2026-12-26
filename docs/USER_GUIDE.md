@@ -157,16 +157,16 @@ Black and white makes the smallest files. The photo stays in Veil with its page,
 ## Meds: keep track of medicines
 
 Open **Meds** and choose **Add a medicine**. Its name is enough. If you like, add its dose, a colour, instructions such as “with food”, and a photo of the box. Then say when you take it: at fixed times on all or some days,
-every few hours, some days with it and some without, or only when you need it.
+once every few days such as every 10 or 14 days, every few hours, some days with it and some without, or only when you need it.
 
 - The list for today shows what is planned. Choose **Taken**. If it was at another time, choose **Taken at another time**. **Left out** is for what you skip on purpose, with a reason if you like. **Undo** takes back a mistake,
   and with **Day before** you can correct an earlier day.
 - For what you take only when needed, you can write down how many hours should lie between two times and how many are the most in a day. Veil then reminds you of your own numbers.
-- **Count what is left** takes off every dose that you tick, and tells you when it is time to refill.
+- **Count what is left** takes off every dose that you tick, and tells you when it is time to refill. **Refill** is on the list for today as soon as something runs low, and Veil keeps a list of what you got.
 - If the photo of the box is in the Gallery, Drop or Notes already, choose **Use as the photo of a medicine** there.
-- The history shows months, streaks and every single dose. What you leave out on purpose does not count as missed.
+- The history shows months, streaks and every single dose, or only what was missed or late. **Your pattern** compares mornings with evenings, and the days of the week. What you leave out on purpose does not count as missed.
 - **Save or print** makes a page for your doctor, a table or a JSON file.
-- To be reminded, switch on **Notifications** in the settings. The message has a button that says you took it. Outside of Veil, it never names the medicine.
+- To be reminded, switch on **Notifications** in the settings. The message has a button that says you took it. If you like, Veil asks once more when a dose stays open: choose after how long in the settings of Meds. Outside of Veil, it never names the medicine.
 
 A new schedule never changes the past. If you stop taking something, choose **Put away**: its history stays. Meds only repeats what you wrote down. It gives no medical advice and does not check
 whether medicines go together. Ask your doctor or pharmacist about that.

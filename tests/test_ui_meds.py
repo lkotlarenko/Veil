@@ -230,6 +230,62 @@ def test_a_name_is_never_read_as_a_page(open_page: OpenPage, meds: MedsAddon) ->
         assert page.locator("main img").count() == 0
 
 
+def test_something_that_is_taken_every_ten_days(open_page: OpenPage, meds: MedsAddon) -> None:
+    page = open_page("#/meds/edit/new", **PHONE)
+    page.get_by_label("Name", exact=True).fill("Vitamin D")
+    page.get_by_role("button", name="Every few days").click()
+    page.get_by_role("spinbutton", name="Every how many days").fill("10")
+    expect(page.get_by_text("Mar 9, Mar 19, Mar 29 and so on")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    page.get_by_role("button", name="Save").click()
+    wait_for(lambda: meds.cabinet.all())
+    assert meds.cabinet.all()[0].plan["days"] == {"kind": "every", "days": 10}
+    page.evaluate("location.hash = '#/meds/medicines'; 0")
+    expect(page.get_by_text("every 10 days")).to_be_visible()
+    expect(page.get_by_text("Next: Thursday, March 19, 8:00 AM")).to_be_visible()
+
+
+def test_a_refill_with_two_presses(open_page: OpenPage, meds: MedsAddon) -> None:
+    medicine = add(meds, stock=3, low=5)
+    meds.cabinet.refill(medicine, 0.5)
+    page = open_page("#/meds", **DESKTOP)
+    low = page.locator("section").filter(has=page.get_by_role("heading", name="Running low"))
+    low.get_by_role("button", name="Refill").click()
+    count = page.get_by_role("dialog").get_by_label("How many did you get?")
+    expect(count).to_have_value("0.5")  # As many as the last time.
+    count.fill("30")
+    page.get_by_role("dialog").get_by_role("button", name="Add").click()
+    expect(low).to_have_count(0)
+    page.evaluate(f"location.hash = '#/meds/medicine/{medicine}'; 0")
+    page.get_by_text("Refills (2)").click()
+    expect(page.get_by_text("+30 tablets")).to_be_visible()
+    page.get_by_role("button", name=re.compile("Take back")).click()
+    expect(page.get_by_text("Refills (1)")).to_be_visible()
+    assert meds.cabinet.get(medicine).stock == 3.5
+
+
+def test_the_history_can_be_searched_for_what_was_missed(open_page: OpenPage, meds: MedsAddon) -> None:
+    medicine = add(meds)
+    meds.log.write({"medicine": medicine, "slot": "2026-03-05T08:00", "state": "skipped", "note": "Was ill"})
+    page = open_page("#/meds/history", **PHONE)
+    expect(page.get_by_role("heading", name="Your pattern")).to_be_visible()
+    page.get_by_role("group", name="What to show").get_by_role("button", name="Left out").click()
+    days = page.locator(".md-dose")
+    expect(days).to_have_count(1)
+    expect(days).to_contain_text("Was ill")
+    page.get_by_role("group", name="What to show").get_by_role("button", name="Taken late").click()
+    expect(page.get_by_text("Nothing of this so far.")).to_be_visible()
+
+
+def test_a_dose_of_yesterday_that_was_only_taken_today(open_page: OpenPage, meds: MedsAddon) -> None:
+    add(meds)
+    page = open_page("#/meds/day/2026-03-08", **DESKTOP)
+    page.get_by_role("button", name=re.compile("Something else")).first.click()
+    page.get_by_role("button", name=re.compile("^Only taken today")).click()
+    page.get_by_role("dialog").get_by_role("button", name="Use this time").click()
+    expect(page.get_by_text("Taken late at Mar 9, 12:00 PM")).to_be_visible()
+
+
 def test_the_history_can_be_taken_along(open_page: OpenPage, meds: MedsAddon) -> None:
     add(meds)
     page = open_page("#/meds/history", accept_downloads=True, **DESKTOP)

@@ -87,6 +87,8 @@ def _days(given: object) -> dict[str, Any]:
             "on": _number(given.get("on"), 1, MAX_CYCLE, t("The number of days with this medicine")),
             "off": _number(given.get("off"), 1, MAX_CYCLE, t("The number of days without it")),
         }
+    if given.get("kind") == "every":
+        return {"kind": "every", "days": _number(given.get("days"), 2, MAX_CYCLE, t("The number of days"))}
     raise Problem(_WRONG)
 
 
@@ -130,6 +132,8 @@ def _is_day(days: dict[str, Any], day: date, first: date) -> bool:
         return day.isoweekday() in days["on"]
     if days["kind"] == "cycle":
         return bool((day - first).days % (days["on"] + days["off"]) < days["on"])
+    if days["kind"] == "every":
+        return bool((day - first).days % days["days"] == 0)
     return True
 
 

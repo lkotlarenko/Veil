@@ -6,11 +6,11 @@ import { LOCALE, many, t } from '../../kit/i18n.js';
 
 /**
  * @typedef {import('../../../web/static/shell/host.js').Host} Host
- * @typedef {{ kind: 'all' } | { kind: 'week', on: number[] } | { kind: 'cycle', on: number, off: number }} Days
+ * @typedef {{ kind: 'all' } | { kind: 'week', on: number[] } | { kind: 'cycle', on: number, off: number } | { kind: 'every', days: number }} Days
  * @typedef {{ kind: 'times', times: { at: string, amount: number }[], days: Days, from: string, until: string }
  *   | { kind: 'hours', every: number, at: string, amount: number, from: string, until: string } | { kind: 'needed', amount: number, gap: number, most: number }} Plan
  * @typedef {{ id: number, name: string, strength: number | null, unit: string, form: string, colour: string, note: string, photo: string, stock: number | null, low: number,
- *   remind: boolean, archived: boolean, version: number, plan: Plan, dose: string, empty?: string }} Medicine
+ *   remind: boolean, archived: boolean, version: number, plan: Plan, dose: string, empty?: string, next?: string, last_refill?: number }} Medicine
  * @typedef {{ id: number, medicine: number, name: string, dose: string, form: string, colour: string, slot: string, state: 'taken' | 'late' | 'skipped' | 'due' | 'open' | 'missed', amount: number, at: string, note: string }} Dose
  * @typedef {{ taken: number, late: number, skipped: number, missed: number, rate: number | null }} Counts
  * @typedef {{ element: HTMLElement, show: (rest: string) => Promise<unknown> | void, changed?: () => void }} View
@@ -59,7 +59,7 @@ export function describe(host, plan, form) {
   const { days } = plan;
   const names = weekdays(host, 'short');
   const when = days.kind === 'all' ? t('every day') : days.kind === 'week' ? t`on ${days.on.map(item => names[item - 1]).join(', ')}`
-    : days.on === 1 ? many(days.off + 1, 'every {n} day', 'every {n} days') : t`for ${many(days.on, '{n} day', '{n} days')}, then ${many(days.off, '{n} day', '{n} days')} without`;
+    : days.kind === 'every' ? many(days.days, 'every {n} day', 'every {n} days') : days.on === 1 ? many(days.off + 1, 'every {n} day', 'every {n} days') : t`for ${many(days.on, '{n} day', '{n} days')}, then ${many(days.off, '{n} day', '{n} days')} without`;
   return `${same ? t`${pieces(plan.times[0].amount, form)} at ${times}` : times}, ${when}${until}`;
 }
 
@@ -68,6 +68,26 @@ export const moment = (host, at, day) => `${at.slice(0, 10) === day ? '' : `${ho
 
 /** @param {Counts} counts */
 export const counted = counts => [counts.taken + counts.late && t`${number(counts.taken + counts.late)} taken`, counts.late && t`${number(counts.late)} of them late`, counts.skipped && t`${number(counts.skipped)} left out`, counts.missed && t`${number(counts.missed)} missed`].filter(Boolean).join(', ') || t('Nothing planned');
+
+/** The next moment of a schedule, such as "Tuesday, March 10, 9:00 AM". @param {Host} host @param {string} at @param {string} today */
+export const coming = (host, at, today) => `${at.slice(0, 10) === today ? t('today') : at.slice(0, 10) === host.days.addDays(today, 1) ? t('tomorrow') : host.days.dayText(at.slice(0, 10), { weekday: 'long', day: 'numeric', month: 'long' })}, ${host.days.timeText(at.slice(11))}`;
+
+/** Write down that there is more now. @param {Host} host @param {Medicine} medicine @returns {Promise<boolean>} whether something changed */
+export async function refill(host, medicine) {
+  const { h, fill, button } = host;
+  let changed = false;
+  const field = host.textField({ label: t('How many did you get?'), type: 'number', inputMode: 'decimal', min: 0, step: 'any', first: true, value: medicine.last_refill || '' });
+  const problem = h('p', { class: 'problem', role: 'alert' });
+  const dialog = host.openDialog({ title: t('Refill'), content: [h('form', { class: 'stack fill', noValidate: true, on: { submit: async (/** @type {SubmitEvent} */ event) => {
+    event.preventDefault();
+    if (!field.input.value) { fill(problem, t('Enter a number.')); return; }
+    try { await host.api('refill', { id: medicine.id, count: Number(field.input.value) }); changed = true; dialog.close(); } catch (error) { fill(problem, host.explain(error)); }
+  } } }, h('p', { class: 'soft' }, medicine.stock === null ? t('From now on, every dose that you tick is taken off.') : t`There are ${pieces(medicine.stock, medicine.form)} left. The new ones are added.`), field.element, medicine.last_refill ? h('p', { class: 'soft small' }, t('This is as many as the last time.')) : null, problem,
+  h('div', { class: 'dialog-actions' }, button({ label: t('Add'), type: 'submit', kind: 'primary' })))] });
+  dialog.body.classList.add('fill');
+  await dialog.closed;
+  return changed;
+}
 
 /** Ask when something was taken. @param {Host} host @param {string} title @param {string} now such as 2026-03-09T08:30 @param {string} [usual] @returns {Promise<string | undefined>} */
 export const askWhen = (host, title, now, usual) => host.askTime({ title, value: (usual || now).slice(11) });

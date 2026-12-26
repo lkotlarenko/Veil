@@ -866,10 +866,11 @@ A dose that is planned is not stored. It is worked out from the schedule, and on
 those of the clock on the wall.
 
 There is one reminder for all of Meds, the one for the next moment. It counts what is still open only when it is due. If no dose is planned or nobody wants to be reminded, nothing waits.
+Somebody can choose to be asked once more, which is a second entry in the same list. It is taken away as soon as the dose has an entry.
 
 | Limit | Value |
 |---|---|
-| Medicines | 200, each with up to 500 schedules and 24 times a day |
+| Medicines | 200, each with up to 500 schedules, 24 times a day and 200 refills |
 | Entries | 500,000 |
 
 ## Calendar

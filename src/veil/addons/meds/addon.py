@@ -15,8 +15,8 @@ from typing import Any
 from veil.addons.meds.about import DOSE, REFILLS, SUPPLY, AboutMeds
 from veil.addons.meds.cabinet import Cabinet, Medicine, number, wall
 from veil.addons.meds.exporting import as_json, as_table
-from veil.addons.meds.log import DUE, LATE, SKIPPED, STATES, TAKEN, Dose, Log
-from veil.addons.meds.numbers import counted, first_day, rate, summary
+from veil.addons.meds.log import DUE, LATE, MISSED, SKIPPED, STATES, TAKEN, Dose, Log
+from veil.addons.meds.numbers import counted, first_day, insights, rate, summary
 from veil.addons.meds.plans import Slot
 from veil.core.calendar_feeds import DatedItem
 from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
@@ -35,6 +35,10 @@ TITLE = N("Time for your medicine")
 GRACE = 3600.0  # Whoever answers a reminder later than this took the dose late.
 STALE = 4 * 3600.0  # Veil was off at the time of a reminder. After this, it says what is still open today.
 PAGE_DAYS = 14
+FILTERED_DAYS = 366  # That one request looks through for what somebody wants to see.
+AGAIN = "again"  # The key of a second reminder.
+# How long after a reminder Veil asks again, by the name of the choice in the settings.
+PAUSES = {"After 15 minutes": 900.0, "After 30 minutes": 1800.0, "After an hour": 3600.0}
 PHOTO_EDGE = 1000
 AHEAD = 366  # Days in which a supply is looked at.
 MAX_EXPORT_DAYS = 366 * 5
@@ -66,7 +70,8 @@ class MedsAddon(AboutMeds, Addon):
     def routes(self) -> Sequence[Route]:
         return (
             Route("GET", "day", self._day),
-            Route("GET", "medicines", lambda call: {"medicines": [medicine.public() | {"empty": self._empty(medicine)} for medicine in self.cabinet.all()]}),
+            Route("GET", "medicines", lambda call: {"medicines": self._listed(), "today": self._today()}),
+            Route("GET", "refills/{id}", lambda call: {"refills": self.cabinet.refills(self.cabinet.get(_id(call.params)).id)}),
             Route("GET", "medicine/{id}", lambda call: {"medicine": self.cabinet.get(_id(call.params)).public(), "today": self._today()}),
             Route("GET", "history", self._history),
             Route("GET", "numbers", self._numbers),
@@ -77,6 +82,7 @@ class MedsAddon(AboutMeds, Addon):
             Route("POST", "archive", self._changing(self._archive)),
             Route("POST", "delete", self._changing(self._delete)),
             Route("POST", "refill", self._changing(self._refill)),
+            Route("POST", "refill/undo", self._changing(self._undo_refill)),
             Route("POST", "photo", self._changing(self._set_photo)),
             Route("POST", "write", self._changing(self._write)),
             Route("POST", "undo", self._changing(self._undo)),
@@ -98,9 +104,28 @@ class MedsAddon(AboutMeds, Addon):
 
     # --- Reading ---
 
+    def _listed(self) -> list[dict[str, Any]]:
+        now, last = self.cabinet.now(), self.cabinet.last_refills()
+        found = []
+        for medicine in self.cabinet.all():
+            slot = medicine.next(now)
+            found.append(medicine.public() | {"empty": self._empty(medicine), "next": wall(slot.at) if slot else "", "last_refill": last.get(medicine.id, 0)})  # fmt: skip
+        return found
+
     def _day(self, call: Call) -> Reply:
-        day = _day(call.text("day", 10), self.cabinet.now().date())
-        return {**self.log.day(day), "day": day.isoformat(), "today": self._today(), "now": wall(self.cabinet.now()), "any": bool(self.cabinet.active())}  # fmt: skip
+        now, active, last = self.cabinet.now(), self.cabinet.active(), self.cabinet.last_refills()
+        day = _day(call.text("day", 10), now.date())
+        reply = {**self.log.day(day), "day": day.isoformat(), "today": self._today(), "now": wall(now), "any": bool(active)}  # fmt: skip
+        # Whoever takes something every ten days wants to know when it is the next time.
+        coming = [(slot.at, medicine) for medicine in active if (slot := medicine.next(now))]
+        if coming:
+            at = min(at for at, _ in coming)
+            reply["next"] = {
+                "at": wall(at),
+                "names": [medicine.title for when, medicine in coming if when == at],
+            }
+        reply["low"] = [medicine.public() | {"last_refill": last.get(medicine.id, 0)} for medicine in active if medicine.stock is not None and medicine.stock <= medicine.low]  # fmt: skip
+        return reply
 
     def _chosen(self, call: Call) -> list[Medicine]:
         medicine = _id(call.data, "medicine")
@@ -110,22 +135,28 @@ class MedsAddon(AboutMeds, Addon):
         """The days before and with ``before``, the newest first. Days on which nothing was planned are left out."""
         today = self.cabinet.now().date()
         last, medicines = min(_day(call.text("before", 10), today), today), self._chosen(call)
+        wanted = {TAKEN: {TAKEN, LATE}, LATE: {LATE}, SKIPPED: {SKIPPED}, MISSED: {MISSED}}.get(call.text("state", 10))  # fmt: skip
         begins = min((date.fromtimestamp(medicine.created) for medicine in medicines), default=today)
         rows = self.context.database.read("SELECT MIN(day) AS day FROM meds_doses")
         begins = min(begins, date.fromisoformat(rows[0]["day"])) if rows[0]["day"] else begins
-        first = last - timedelta(days=PAGE_DAYS - 1)
+        first = last - timedelta(days=(FILTERED_DAYS if wanted else PAGE_DAYS) - 1)
         days: dict[str, list[dict[str, Any]]] = {}
         for dose in self.log.between(first, last, medicines):
+            if wanted and dose.state not in wanted:
+                continue
             day = dose.slot[:10] or wall(datetime.fromtimestamp(dose.at))[:10]
             days.setdefault(day, []).append(dose.public())
-        return {
-            "days": [{"day": day, "doses": days[day]} for day in sorted(days, reverse=True)],
-            "before": (first - timedelta(days=1)).isoformat() if first > begins else "",
-        }
+        shown = sorted(days, reverse=True)
+        before = (first - timedelta(days=1)).isoformat() if first > begins else ""
+        if len(shown) > PAGE_DAYS:
+            shown = shown[:PAGE_DAYS]
+            before = (date.fromisoformat(shown[-1]) - timedelta(days=1)).isoformat()
+        return {"days": [{"day": day, "doses": days[day]} for day in shown], "before": before}
 
     def _numbers(self, call: Call) -> Reply:
         today = self.cabinet.now().date()
-        return {**summary(self.log.between(first_day(today), today, self._chosen(call)), today), "today": today.isoformat()}  # fmt: skip
+        doses = self.log.between(first_day(today), today, self._chosen(call))
+        return {**summary(doses, today), **insights(doses, today), "today": today.isoformat()}
 
     def figures(self) -> Figures | None:
         """The names of medicines stay out of the statistics."""
@@ -165,9 +196,10 @@ class MedsAddon(AboutMeds, Addon):
         medicines = self._chosen(call)
         doses = self.log.between(first, last, medicines)
         if call.text("form", 10) == "json":
+            refills = {medicine.id: self.cabinet.refills(medicine.id) for medicine in medicines}
             return {
                 "name": t("Medicines until {last}.json", last=last),
-                "text": as_json(medicines, doses, now),
+                "text": as_json(medicines, doses, now, refills),
             }
         return {"name": t("Medicines until {last}.csv", last=last), "text": as_table(doses)}
 
@@ -195,6 +227,10 @@ class MedsAddon(AboutMeds, Addon):
         medicine = self.cabinet.refill(_id(call.data), call.data.get("count"))
         self._forget_supply(medicine)
         return {"medicine": medicine.public()}
+
+    def _undo_refill(self, call: Call) -> Reply:
+        self.cabinet.undo_refill(_id(call.data))
+        return {}
 
     def _set_photo(self, call: Call) -> Reply:
         medicine = self.cabinet.get(_id(call.data)).id
@@ -226,14 +262,22 @@ class MedsAddon(AboutMeds, Addon):
 
     def reminder_due(self, reminder: Reminder) -> Note | None:
         now = self._clock()
-        self.plan_reminders(now)
-        slot = datetime.fromtimestamp(reminder.at).replace(second=0, microsecond=0)
+        again, _, planned = reminder.key.partition(":")
+        if again == AGAIN:
+            slot = datetime.fromisoformat(planned)
+        else:
+            self.plan_reminders(now)
+            slot = datetime.fromtimestamp(reminder.at).replace(second=0, microsecond=0)
         if now - reminder.at > STALE:
             count = len(self._due())
             return replace(_note(f"{DOSE}:{self._today()}"), text=many(count, "{n} planned for today is still open.", "{n} planned for today are still open.")) if count else None  # fmt: skip
         doses = self.log.open_at(slot)
         if not doses:
             return None
+        if again != AGAIN and (pause := PAUSES.get(str(self.context.settings.get("again")))):
+            self.context.remind(
+                Reminder(DOSE, TITLE, key=f"{AGAIN}:{wall(slot)}", at=now + pause, path="today")
+            )
         text = many(len(doses), "Planned for now.", "{n} medicines are planned for now.")
         return replace(_note(f"{DOSE}:{wall(slot)}"), text=text, private=", ".join(_described(dose) for dose in doses), actions=(Action(TAKEN, t("Taken")), Action(SKIPPED, t("Leave out"))))  # fmt: skip
 
@@ -243,6 +287,7 @@ class MedsAddon(AboutMeds, Addon):
         if kind != DOSE or "T" not in what or action not in STATES:
             return
         slot, now = datetime.fromisoformat(what), self.cabinet.now()
+        self.context.cancel_reminder(f"{AGAIN}:{what}")
         late = action == TAKEN and (now - slot).total_seconds() > GRACE
         for dose in self.log.open_at(slot):
             taken = {"day": now.date().isoformat(), "time": now.strftime("%H:%M")} if action == TAKEN else {}
@@ -258,6 +303,7 @@ class MedsAddon(AboutMeds, Addon):
         """Nobody needs a reminder of something that has an entry."""
         if slot and not self.log.open_at(datetime.fromisoformat(slot)):
             self.context.withdraw_note(f"{DOSE}:{slot}")
+            self.context.cancel_reminder(f"{AGAIN}:{slot}")
         if not self._due():
             self.context.withdraw_note(f"{DOSE}:{self._today()}")
 

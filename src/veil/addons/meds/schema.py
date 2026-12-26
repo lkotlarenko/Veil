@@ -21,10 +21,16 @@ MIGRATIONS: tuple[Migration, ...] = (
         "CREATE UNIQUE INDEX meds_doses_once ON meds_doses (medicine, slot) WHERE slot != ''",
         "CREATE INDEX meds_doses_by_day ON meds_doses (day, medicine)",
     ),
+    (
+        "CREATE TABLE meds_refills (id INTEGER PRIMARY KEY AUTOINCREMENT, medicine INTEGER NOT NULL REFERENCES meds_medicines (id) ON DELETE CASCADE,"
+        " at REAL NOT NULL, count REAL NOT NULL, stock REAL NOT NULL)",
+        "CREATE INDEX meds_refills_of ON meds_refills (medicine, at)",
+    ),
 )
 MAX_MEDICINES = 200
 MAX_PLANS = 500  # Of one medicine. Older ones are forgotten, together with what was missed then.
 MAX_DOSES = 500_000
+MAX_REFILLS = 200  # Of one medicine. Older ones are forgotten.
 MAX_NEEDED = 100  # In a day, of one medicine.
 MAX_NAME, MAX_UNIT, MAX_NOTE, MAX_REASON = 100, 20, 2000, 300
 MAX_STOCK = 1_000_000.0

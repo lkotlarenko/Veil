@@ -16,6 +16,9 @@ from typing import Any
 from veil.addons.meds.log import LATE, MISSED, SKIPPED, TAKEN, Dose
 
 MONTHS = 12
+INSIGHT_DAYS = 90
+# Parts of a day, with the hour at which each begins.
+PARTS = (("night", 0), ("morning", 5), ("noon", 11), ("evening", 17), ("night", 22))
 
 
 def rate(counts: Counter[str]) -> int | None:
@@ -63,3 +66,30 @@ def summary(doses: Iterable[Dose], today: date) -> dict[str, Any]:
         months.append({"month": f"{key[0]}-{key[1]:02}", **counted(counts)})
     recent = sum((found for day, found in days.items() if day > today - timedelta(days=30)), Counter())
     return {"streak": run, "longest": longest, "recent": counted(recent), "months": months, "needed": needed}
+
+
+def _part(slot: str) -> str:
+    hour = int(slot[11:13])
+    return [name for name, begins in PARTS if begins <= hour][-1]
+
+
+def insights(doses: Iterable[Dose], today: date) -> dict[str, Any]:
+    """When it works well and when it does not, in the last weeks. Only counted, never judged."""
+    parts: dict[str, Counter[str]] = {name: Counter() for name in ("morning", "noon", "evening", "night")}
+    weekdays = [Counter[str]() for _ in range(7)]
+    medicines: dict[int, Counter[str]] = {}
+    for dose in doses:
+        day = date.fromisoformat(dose.slot[:10]) if dose.slot else None
+        if (
+            day is None
+            or day <= today - timedelta(days=INSIGHT_DAYS)
+            or not (dose.done or dose.state == MISSED)
+        ):
+            continue
+        for counts in (parts[_part(dose.slot)], weekdays[day.weekday()], medicines.setdefault(dose.medicine.id, Counter())):  # fmt: skip
+            counts[dose.state] += 1
+    return {
+        "parts": [{"part": name, **counted(counts)} for name, counts in parts.items() if rate(counts) is not None],
+        "weekdays": [counted(counts) for counts in weekdays],
+        "medicines": [{"id": medicine, **counted(counts)} for medicine, counts in medicines.items() if rate(counts) is not None],
+    }  # fmt: skip

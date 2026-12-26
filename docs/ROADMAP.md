@@ -320,9 +320,9 @@ Build these core upgrades first so every new addon in `v1.9.0`–`v1.11.0` inher
   - [x] **Daily Check-In (Sleep, Mood, Energy & Custom Trackers):** Quick 10-second daily wellness check-in with trend graphs.
   - [x] **Open-Health Import/Export:** Clean local import/export for open standards (CSV, structured open JSON, and safe XXE-protected Apple Health / Health Connect export parsing) so the user always owns 100% of their health data.
   - [x] **Deep Integrations:** Tight decoupled links with **Meds** (view dose adherence beside wellness trends), **Calendar** (opt-in wellness/hydration/milestone overlays), and **Notifications** (gentle customizable reminders).
-- [ ] **3.** **Upgraded `Meds` Addon:**
-  - [ ] Add **every-N-days schedules** (e.g., once every 5 days, every 10 days, every 14 days, custom multi-day cycles from a start date) alongside fixed times, every-N-hours, weekdays, and PRN.
-  - [ ] Polish Meds UI/UX (clearer timeline cards, quick refill log, dose history filters, adherence insights) and deepen **Calendar**, **Health**, and **Notifications** integration.
+- [x] **3.** **Upgraded `Meds` Addon:**
+  - [x] Add **every-N-days schedules** (e.g., once every 5 days, every 10 days, every 14 days, custom multi-day cycles from a start date) alongside fixed times, every-N-hours, weekdays, and PRN.
+  - [x] Polish Meds UI/UX (clearer timeline cards, quick refill log, dose history filters, adherence insights) and deepen **Calendar**, **Health**, and **Notifications** integration.
 - [ ] **4.** **Upgraded `Kana` (Japanese Learning) + Audio Fix:**
   - [ ] **Audit & Fix Audio Pronunciation:** Test and guarantee that Kana audio pronunciation genuinely works reliably across desktop & phone browsers—keep `ja-JP` Web Speech when present AND provide a crisp, reliable offline pronunciation fallback (e.g., lightweight synthesized/bundled permissive open audio or clean Web Audio fallback—verify exact AGPL-3.0 compatibility and small size) so clicking any kana **never** fails silently.
   - [ ] **Expanded Japanese Learning Material:** Add dedicated **Katakana Loanwords** practice, **Dakuten/Handakuten & Yōon drills**, **Long Vowels (`ー`) & Sokuon (`っ`/`ッ`) listening/contrast drills**, **Real Reading Practice** (short Japanese phrases/sentences filtered to kana you've already learned, with toggleable romaji & meaning), **IME-Style Romaji Typing Speed Drill**, built-in **Spaced-Repetition weak-spot review queue**, deeper `Cards` deck sync, and **opt-in daily Learning Reminders** via Notifications.

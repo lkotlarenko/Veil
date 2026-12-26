@@ -3,7 +3,10 @@
 // How well a schedule was kept, every single day, and all of it to take along.
 
 import { many, t } from '../../kit/i18n.js';
-import { STATES, counted, describe, moment, number, pieces, sign } from './parts.js';
+import { STATES, counted, describe, moment, number, pieces, sign, weekdays } from './parts.js';
+
+/** @type {Record<string, string>} */
+const PARTS = { morning: t('Morning'), noon: t('Noon and afternoon'), evening: t('Evening'), night: t('Night') };
 
 /** @typedef {{ month: string } & import('./parts.js').Counts} Month */
 
@@ -14,6 +17,7 @@ export function createHistory(host) {
   let before = '';
   let today = '';
   let pages = 1;
+  let state = '';
 
   const name = h('span', { class: 'any-name' });
   const pill = h('button', { type: 'button', class: 'pill', data: { first: '' }, on: { click: async () => {
@@ -36,7 +40,10 @@ export function createHistory(host) {
   const numbers = h('div', { class: 'stack fill' });
   const list = h('div', { class: 'stack fill' });
   const more = button({ label: t('Show earlier days'), onClick: async () => { pages += 1; await host.attempt(async () => { list.append(...await part()); }); } });
-  const element = h('div', { class: 'stack fill' }, h('div', { class: 'row row-apart' }, pill, take), numbers, h('h2', {}, t('Every day')), list, h('div', {}, more));
+  const shown = host.choiceField({ label: t('What to show'), value: '', options: [['', t('All')], ['taken', t('Taken')], ['late', t('Taken late')], ['missed', t('Missed')], ['skipped', t('Left out')]], onChange: next => { state = next; pages = 1; before = ''; void host.attempt(async () => { const mine = run += 1; const found = await part(); if (mine === run) drawDays(found); }); } });
+  /** @param {HTMLElement[]} parts */
+  const drawDays = parts => fill(list, parts.length ? parts : h('p', { class: 'soft' }, state ? before ? t('Nothing of this in the last year.') : t('Nothing of this so far.') : t('Nothing here yet.')));
+  const element = h('div', { class: 'stack fill' }, h('div', { class: 'row row-apart' }, pill, take), numbers, h('h2', {}, t('Every day')), shown, list, h('div', {}, more));
 
   /** @param {string} label @param {string} value @param {string} note */
   const tile = (label, value, note) => h('div', { class: 'card md-tile' }, h('p', { class: 'small soft' }, label), h('p', { class: 'md-number' }, value), h('p', { class: 'small soft' }, note));
@@ -57,16 +64,27 @@ export function createHistory(host) {
   /** The next days further back. */
   const part = async () => {
     /** @type {{ days: { day: string, doses: import('./parts.js').Dose[] }[], before: string }} */
-    const found = await host.api(`history?${new URLSearchParams({ medicine: String(medicine), before })}`);
+    const found = await host.api(`history?${new URLSearchParams({ medicine: String(medicine), before, state })}`);
     before = found.before;
     more.hidden = !before;
     return found.days.map(({ day, doses }) => h('section', { class: 'card stack stack-tight fill' }, h('div', { class: 'row row-apart' }, h('h3', {}, days.dayText(day)), day !== today && h('a', { class: 'button', href: `#/meds/day/${day}`, 'aria-label': t`Change ${days.dayText(day)}` }, t('Change'))), h('ul', { class: 'list' }, doses.map(dose => row(dose, day)))));
   };
 
+  /** When it works well, and when less. @param {{ parts: ({ part: string } & import('./parts.js').Counts)[], weekdays: import('./parts.js').Counts[], medicines: ({ id: number } & import('./parts.js').Counts)[] }} found @param {import('./parts.js').Medicine[]} medicines @param {Awaited<ReturnType<import('./parts.js').Host['charts']>>} charts */
+  const insights = (found, medicines, charts) => {
+    if (!found.parts.length) return null;
+    /** @param {string} title @param {({ name: string, href?: string, sign?: HTMLElement } & import('./parts.js').Counts)[]} rows */
+    const bars = (title, rows) => (rows.length > 1 ? h('div', { class: 'stack stack-tight fill' }, h('h3', {}, title), charts.barList({ label: title, rows: rows.map(({ name: label, rate, href, sign: mark, ...counts }) => ({ name: label, text: `${rate} %`, part: (rate || 0) / 100, note: counted({ ...counts, rate }), href, sign: mark })) })) : null);
+    const names = weekdays(host, 'long');
+    const rows = [bars(t('By time of day'), found.parts.map(one => ({ ...one, name: PARTS[one.part] }))), bars(t('By day of the week'), found.weekdays.flatMap((one, index) => (one.rate === null ? [] : [{ ...one, name: names[index] }]))),
+      bars(t('By medicine'), found.medicines.flatMap(one => { const known = medicines.find(item => item.id === one.id); return known ? [{ ...one, name: `${known.name} ${known.dose}`.trim(), sign: sign(host, known), href: `#/meds/history/${one.id}` }] : []; }))].filter(Boolean);
+    return rows.length ? h('section', { class: 'card stack fill' }, h('h2', {}, t('Your pattern')), h('p', { class: 'small soft' }, t('Taken doses of the last 90 days.')), rows) : null;
+  };
+
   let run = 0;
   const load = async () => {
     const mine = run += 1;
-    const [{ medicines }, found] = await Promise.all([host.api('medicines'), host.api(`numbers?medicine=${medicine}`)]);
+    const [{ medicines }, found, charts] = await Promise.all([host.api('medicines'), host.api(`numbers?medicine=${medicine}`), host.charts()]);
     if (mine !== run) return;
     today = found.today;
     before = '';
@@ -76,10 +94,11 @@ export function createHistory(host) {
     const months = found.months.filter((/** @type {Month} */ month) => month.rate !== null || month.skipped).reverse();
     fill(numbers, h('div', { class: 'md-tiles' }, tile(t('Days in a row'), number(found.streak), t`without missing one. Longest: ${number(found.longest)}`), tile(t('Last 30 days'), recent.rate === null ? '–' : `${recent.rate} %`, counted(recent)),
       found.needed > 0 && tile(t('When needed'), number(found.needed), many(found.needed, 'time in the last year', 'times in the last year'))),
-    months.length > 0 && h('section', { class: 'card stack fill' }, h('h2', {}, t('Month by month')), h('ul', { class: 'stack stack-tight fill' }, months.map(bar)), h('p', { class: 'small soft' }, t('What you left out on purpose counts neither as taken nor as missed.'))));
+    months.length > 0 && h('section', { class: 'card stack fill' }, h('h2', {}, t('Month by month')), h('ul', { class: 'stack stack-tight fill' }, months.map(bar)), h('p', { class: 'small soft' }, t('What you left out on purpose counts neither as taken nor as missed.'))),
+    insights(found, medicines, charts));
     const parts = [];
     for (let count = 0; count < pages && (count === 0 || before); count += 1) parts.push(...await part());
-    if (mine === run) fill(list, parts.length ? parts : h('p', { class: 'soft' }, t('Nothing here yet.')));
+    if (mine === run) drawDays(parts);
   };
   return { element, show: rest => { const next = Number(rest) || 0; if (next !== medicine) pages = 1; medicine = next; return host.attempt(load); }, changed: () => { if (!list.contains(document.activeElement)) load().catch(() => {}); } };
 }
@@ -89,7 +108,7 @@ export function createSummary(host) {
   const { h, fill, button, days } = host;
   let long = '30';
   const sheet = h('article', { class: 'md-sheet stack fill' });
-  const span = host.choiceField({ label: t('How far back'), options: [['30', '30 days'], ['90', '90 days'], ['365', t('A year')]], value: long, onChange: next => { long = next; void host.attempt(load); } });
+  const span = host.choiceField({ label: t('How far back'), options: [['30', t('30 days')], ['90', t('90 days')], ['365', t('A year')]], value: long, onChange: next => { long = next; void host.attempt(load); } });
   const element = h('div', { class: 'stack fill' }, h('div', { class: 'stack fill no-print' }, span, h('div', { class: 'row' }, button({ label: t('Print'), icon: 'printer', kind: 'primary', first: true, onClick: () => { window.print(); } })), h('p', { class: 'soft small' }, t('Your browser can also save it as a PDF. Only what is on the sheet below is printed.'))), sheet);
   const load = async () => {
     /** @type {{ today: string, first: string, medicines: (import('./parts.js').Medicine & { counts: import('./parts.js').Counts & { needed: number } })[] }} */

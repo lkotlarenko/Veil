@@ -28,7 +28,7 @@ def _tables() -> Sequence[Migration]:
 
 
 class AboutMeds(Described):
-    migrations = Later(1, _tables)
+    migrations = Later(2, _tables)
     own_files = (OwnFiles("photos", N("Photos of medicines"), folder="photos"),)
     notifies = (
         Topic(DOSE, N("Time to take something"), N("At the planned time, with a button to say that you took it. The names of medicines are only shown inside of Veil.")),

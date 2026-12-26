@@ -97,6 +97,19 @@ def test_days_of_the_week_and_cycles() -> None:
     assert times(cycle, "2026-03-07T00:00", "2026-03-12T00:00") == ["07 08:00", "11 08:00"]
 
 
+@pytest.mark.parametrize(("days", "expected"), [(5, ["01", "06", "11", "16", "21", "26", "31"]), (10, ["01", "11", "21", "31"]), (14, ["01", "15", "29"])])  # fmt: skip
+def test_once_every_so_many_days(days: int, expected: list[str]) -> None:
+    plan = {**DAILY, "times": [{"at": "09:00", "amount": 1}], "days": {"kind": "every", "days": days}}
+    assert times(plan, "2026-02-01T00:00", "2026-04-01T00:00") == [f"{day} 09:00" for day in expected]
+    assert times({**plan, "until": "2026-03-12"}, "2026-03-02T00:00", "2026-04-01T00:00") == [f"{day} 09:00" for day in expected[1:] if day <= "12"]  # fmt: skip
+
+
+def test_the_first_day_may_be_far_away() -> None:
+    plan = check_plan({**DAILY, "days": {"kind": "every", "days": 366}, "from": "2026-03-10"})
+    found = next_slot(plan, datetime(2026, 3, 11))
+    assert found and found.at == datetime(2027, 3, 11, 8)
+
+
 def test_every_few_hours_counts_from_the_first_dose() -> None:
     plan = {"kind": "hours", "every": 10, "at": "06:00", "from": "2026-03-01", "until": "", "amount": 1}
     assert times(plan, "2026-02-27T00:00", "2026-03-02T13:00") == ["01 06:00", "01 16:00", "02 02:00", "02 12:00"]  # fmt: skip
@@ -393,6 +406,96 @@ def planned(app: Application) -> list[Reminder]:
 
 def notes(app: Application) -> list[dict[str, Any]]:
     return list(app.notifications.public()["notes"])
+
+
+def test_the_history_shows_only_what_somebody_looks_for(meds: MedsAddon, clock: Clock) -> None:
+    clock.at = datetime(2025, 12, 1, 0, 0)
+    medicine = meds.cabinet.save(form(plan={**DAILY, "from": "2025-12-01"})).id
+    clock.at = START
+    meds.log.write({"medicine": medicine, "slot": "2026-01-05T08:00", "state": "late", "day": "2026-01-05", "time": "10:00"})  # fmt: skip
+    meds.log.write({"medicine": medicine, "slot": "2026-02-02T08:00", "state": "taken"})
+    meds.log.write({"medicine": medicine, "slot": "2026-02-03T08:00", "state": "skipped"})
+
+    def shown(state: str, before: str = "") -> Any:
+        return meds._history(_call(state=state, before=before))
+
+    assert [day["day"] for day in shown("late")["days"]] == ["2026-01-05"] and not shown("late")["before"]
+    assert [day["day"] for day in shown("taken")["days"]] == ["2026-02-02", "2026-01-05"]
+    assert [[dose["state"] for dose in day["doses"]] for day in shown("skipped")["days"]] == [["skipped"]]
+    seen, before = [], ""
+    while True:
+        part = shown("missed", before)
+        assert len(part["days"]) <= 14
+        seen += [day["day"] for day in part["days"]]
+        before = part["before"]
+        if not before:
+            break
+    assert len(seen) == len(set(seen)) == 98 and seen[0] == "2026-03-08" and seen[-1] == "2025-12-01"
+
+
+def test_insights_only_count(meds: MedsAddon, clock: Clock) -> None:
+    clock.at = datetime(2026, 3, 1, 0, 0)
+    medicine = meds.cabinet.save(form()).id
+    clock.at = START
+    for day in range(1, 9):
+        meds.log.write({"medicine": medicine, "slot": f"2026-03-0{day}T08:00", "state": "taken"})
+    found = meds._numbers(_call())
+    assert isinstance(found, dict)
+    assert [(part["part"], part["rate"]) for part in found["parts"]] == [("morning", 100), ("evening", 0)]
+    assert [day["missed"] for day in found["weekdays"]] == [1, 1, 1, 1, 1, 1, 2]
+    assert [(one["id"], one["rate"]) for one in found["medicines"]] == [(medicine, 50)]
+
+
+def test_the_day_knows_what_comes_next(meds: MedsAddon) -> None:
+    plan = {**DAILY, "times": [{"at": "09:00", "amount": 1}], "days": {"kind": "every", "days": 14}}
+    meds.cabinet.save(form(name="Rarely", plan=plan))
+    meds.cabinet.save(form(name="When needed", plan={"kind": "needed", "amount": 1, "gap": 0, "most": 0}))
+    day = meds._day(_call())
+    assert isinstance(day, dict)
+    assert (day["doses"], day["next"]) == ([], {"at": "2026-03-15T09:00", "names": ["Rarely 400 mg"]})
+    assert [one["next"] for one in meds._listed()] == ["2026-03-15T09:00", ""]
+
+
+def test_refills_are_written_down_and_can_be_taken_back(meds: MedsAddon, clock: Clock, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    medicine = meds.cabinet.save(form(stock=3, low=5)).id
+    day = meds._day(_call())
+    assert isinstance(day, dict) and [one["id"] for one in day["low"]] == [medicine]
+    meds.cabinet.refill(medicine, 30)
+    clock.move(days=1)
+    meds.cabinet.refill(medicine, 20)
+    assert [(one["at"], one["count"], one["stock"]) for one in meds.cabinet.refills(medicine)] == [("2026-03-10T12:00", 20, 53), ("2026-03-09T12:00", 30, 33)]  # fmt: skip
+    assert meds._listed()[0]["last_refill"] == 20
+    newest = meds.cabinet.refills(medicine)[0]["id"]
+    assert meds.cabinet.undo_refill(newest).stock == 33
+    with pytest.raises(Problem):
+        meds.cabinet.undo_refill(newest)
+    monkeypatch.setattr("veil.addons.meds.cabinet.MAX_REFILLS", 2)
+    for count in (1, 2, 3):
+        meds.cabinet.refill(medicine, count)
+    assert [one["count"] for one in meds.cabinet.refills(medicine)] == [3, 2]
+    meds.cabinet.remove(medicine)
+    assert meds.cabinet.last_refills() == {}
+
+
+def test_a_reminder_can_ask_once_more(app: Application, meds: MedsAddon, clock: Clock) -> None:
+    medicine = meds.cabinet.save(form()).id
+    meds.context.settings.set("again", "After 15 minutes")
+    (first,) = on(app, clock)
+    clock.at = datetime(2026, 3, 9, 20, 0)
+    note = meds.reminder_due(first)
+    assert note and [action.id for action in note.actions] == ["taken", "skipped"]
+    again = next(one for one in planned(app) if one.key.startswith("again:"))
+    assert datetime.fromtimestamp(again.at) == datetime(2026, 3, 9, 20, 15)
+    clock.at = datetime(2026, 3, 9, 20, 15)
+    second = meds.reminder_due(again)
+    assert second and second.key == note.key
+    app.notifications._store.drop_plan("meds", again.key)
+    assert not [one for one in planned(app) if one.key.startswith("again:")], "only once more"
+    meds.reminder_due(first)
+    assert [one for one in planned(app) if one.key.startswith("again:")]
+    meds._write(_call(medicine=medicine, slot="2026-03-09T20:00", state="taken"))
+    assert not [one for one in planned(app) if one.key.startswith("again:")], "it was taken"
+    assert meds.reminder_due(again) is None
 
 
 def test_only_the_next_moment_is_planned(app: Application, meds: MedsAddon, clock: Clock) -> None:

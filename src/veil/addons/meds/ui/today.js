@@ -3,9 +3,9 @@
 // The checklist of a day. One press says that something was taken, and one more takes that back.
 
 import { many, t } from '../../kit/i18n.js';
-import { STATES, askWhen, moment, pieces, sign } from './parts.js';
+import { STATES, askWhen, coming, moment, pieces, refill, sign } from './parts.js';
 
-/** @typedef {{ doses: import('./parts.js').Dose[], needed: (import('./parts.js').Medicine & { last: string, again: string, count: number })[], day: string, today: string, now: string, any: boolean }} Day */
+/** @typedef {{ doses: import('./parts.js').Dose[], needed: (import('./parts.js').Medicine & { last: string, again: string, count: number })[], day: string, today: string, now: string, any: boolean, next?: { at: string, names: string[] }, low: import('./parts.js').Medicine[] }} Day */
 
 /** @param {import('./parts.js').Host} host @returns {import('./parts.js').View} */
 export function createToday(host) {
@@ -37,9 +37,13 @@ export function createToday(host) {
   /** @param {string} key @param {import('./parts.js').Dose} dose @param {Day} day */
   const more = async (key, dose, day) => {
     const chosen = await host.choose(dose.name, [
-      { value: 'late', label: t('Taken at another time'), icon: 'clock' }, { value: 'skipped', label: t('Left out'), icon: 'skip-forward', note: t('On purpose, with a reason if you like') },
+      { value: 'late', label: t('Taken at another time'), icon: 'clock' }, ...(day.day < day.today ? [{ value: 'today', label: t('Only taken today'), icon: 'calendar-check', note: t('It counts as late, and the schedule stays as it is') }] : []), { value: 'skipped', label: t('Left out'), icon: 'skip-forward', note: t('On purpose, with a reason if you like') },
       { value: 'open', label: t('About this medicine'), icon: 'info' }]);
     if (chosen === 'open') { host.go(`medicine/${dose.medicine}`); return; }
+    if (chosen === 'today') {
+      const time = await askWhen(host, t('When did you take it?'), day.now);
+      if (time) await write(key, { medicine: dose.medicine, slot: dose.slot, state: 'late', day: day.today, time });
+    }
     if (chosen === 'late') {
       const time = await askWhen(host, t('When did you take it?'), day.now, day.day === day.today ? day.now : dose.slot);
       if (time) await write(key, { medicine: dose.medicine, slot: dose.slot, state: 'late', day: day.day, time });
@@ -73,7 +77,10 @@ export function createToday(host) {
       for (const dose of open) await host.api('write', { medicine: dose.medicine, slot: dose.slot, state: 'taken' });
       await live.reload();
     }) });
-    return h('section', { class: 'card stack stack-tight fill' }, h('div', { class: 'row row-apart' }, h('h3', { class: 'row' }, icon('clock'), days.timeText(time)), all), h('ul', { class: 'list' }, doses.map(dose => row(dose, day))));
+    const waiting = doses.some(dose => dose.state === 'due');
+    const missed = doses.some(dose => dose.state === 'missed');
+    const [word, mark, tone] = !open.length ? [t('Done'), 'circle-check', 'md-good'] : missed ? [t('Missed'), 'triangle-exclamation-point', 'md-missed'] : waiting ? [t('To take now'), 'clock', 'md-due'] : [t('Later'), 'circle', 'soft'];
+    return h('section', { class: `card stack stack-tight fill md-group ${waiting ? 'now' : ''}` }, h('div', { class: 'row row-apart' }, h('div', { class: 'row' }, h('h3', { class: 'md-clock' }, days.timeText(time)), h('span', { class: `md-state small ${tone}` }, icon(mark), h('span', {}, word))), all), h('ul', { class: 'list' }, doses.map(dose => row(dose, day))));
   };
 
   /** @param {Day['needed'][number]} medicine @param {Day} day */
@@ -117,9 +124,12 @@ export function createToday(host) {
       return;
     }
     fill(body,
+      now && day.low.length > 0 && h('section', { class: 'card stack stack-tight fill' }, h('h3', { class: 'row' }, icon('package'), t('Running low')), h('ul', { class: 'list' }, day.low.map(medicine => h('li', { class: 'md-dose', data: { dose: `low-${medicine.id}` } }, sign(host, medicine), h('span', { class: 'grow stack stack-none' }, h('strong', { class: 'any-name' }, `${medicine.name} ${medicine.dose}`.trim()), h('span', { class: 'soft small' }, t`${pieces(medicine.stock || 0, medicine.form)} left`)),
+        button({ label: t('Refill'), icon: 'plus', about: medicine.name, onClick: async () => { if (await refill(host, medicine)) { wanted = `low-${medicine.id}`; await live.reload(); if (!body.contains(document.activeElement)) host.focusElement(before); } } }))))),
       planned.length > 0 && h('div', { class: 'stack stack-tight fill' }, h('p', { role: 'status' }, done === planned.length ? t('Everything is ticked.') : t`${done} of ${planned.length} ticked.`), h('progress', { max: planned.length, value: done, 'aria-label': t('Ticked') })),
       [...times].map(([time, doses]) => group(time, doses, day)),
       !planned.length && h('p', { class: 'soft' }, day.day > day.today ? t('Nothing is planned for this day.') : t('Nothing was planned for this day.')),
+      now && day.next && done === planned.length && h('p', { class: 'row' }, icon('calendar-clock'), h('span', { class: 'grow any-name' }, t`Next: ${coming(host, day.next.at, day.today)}`, h('br'), h('span', { class: 'soft small' }, day.next.names.join(', ')))),
       extra.length > 0 && h('section', { class: 'card stack stack-tight fill' }, h('h3', { class: 'row' }, icon('list'), t('Taken when needed')), h('ul', { class: 'list' }, extra.map(dose => row(dose, day)))),
       now && day.needed.length > 0 && h('section', { class: 'card stack stack-tight fill' }, h('h3', { class: 'row' }, icon('heart-pulse'), t('When needed')), h('ul', { class: 'list' }, day.needed.map(medicine => needed(medicine, day)))));
     if (wanted) {

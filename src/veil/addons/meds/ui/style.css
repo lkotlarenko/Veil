@@ -10,6 +10,8 @@
   .list > .md-dose { flex-wrap: wrap; }
   .md-dose > .grow { flex-basis: 9rem; }
   .md-dose > .button, .md-act { margin-inline-start: auto; }
+  .md-clock { font-size: var(--text-large); font-variant-numeric: tabular-nums; }
+  .md-group.now { border-inline-start: var(--space-1) solid var(--warn); }
   .md-act { flex-wrap: nowrap; align-items: stretch; }
   .md-dose.done > .grow > strong { color: var(--text-soft); }
   .md-state { display: flex; align-items: flex-start; gap: var(--space-1); }

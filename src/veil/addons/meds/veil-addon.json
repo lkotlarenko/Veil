@@ -19,6 +19,21 @@
       "image"
     ]
   },
+  "settings_schema": [
+    {
+      "name": "again",
+      "kind": "choice",
+      "label": "If a dose is still open",
+      "help": "Veil asks once more after this time. Switch reminders on under Notifications.",
+      "choices": [
+        "Do not ask again",
+        "After 15 minutes",
+        "After 30 minutes",
+        "After an hour"
+      ],
+      "default": "Do not ask again"
+    }
+  ],
   "widgets": [
     {
       "id": "today",
@@ -51,6 +66,7 @@
   "tips": [
     "Meds can remind you at the time of each dose. Switch that on in the settings, under Notifications.",
     "Write down how many you have, and Meds tells you when it is time to refill.",
-    "The summary for your doctor can be printed or saved as a file."
+    "The summary for your doctor can be printed or saved as a file.",
+    "Something that you only take every few days fits, too: choose “Every few days” and the number of days."
   ]
 }

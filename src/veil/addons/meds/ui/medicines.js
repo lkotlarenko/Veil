@@ -3,21 +3,23 @@
 // All medicines, and the page of each one.
 
 import { many, t } from '../../kit/i18n.js';
-import { counted, describe, number, pieces, sign } from './parts.js';
+import { coming, counted, describe, moment, number, pieces, refill, sign } from './parts.js';
 
 /** @param {import('./parts.js').Host} host @returns {import('./parts.js').View} */
 export function createMedicines(host) {
   const { h, fill, icon, button } = host;
   const list = h('div', { class: 'stack fill' });
+  let today = '';
   const element = h('div', { class: 'stack fill' }, h('div', {}, button({ label: t('Add a medicine'), icon: 'plus', kind: 'primary', onClick: () => host.go('edit/new') })), list);
 
   /** @param {import('./parts.js').Medicine} medicine */
   const row = medicine => h('li', {}, h('a', { class: 'md-link', href: `#/meds/medicine/${medicine.id}`, data: { medicine: medicine.id } }, sign(host, medicine),
-    h('span', { class: 'grow stack stack-none' }, h('strong', { class: 'any-name' }, `${medicine.name} ${medicine.dose}`.trim()), h('span', { class: 'soft small' }, describe(host, medicine.plan, medicine.form)),
+    h('span', { class: 'grow stack stack-none' }, h('strong', { class: 'any-name' }, `${medicine.name} ${medicine.dose}`.trim()), h('span', { class: 'soft small' }, describe(host, medicine.plan, medicine.form)), medicine.next && h('span', { class: 'small' }, t`Next: ${coming(host, medicine.next, today)}`),
       !medicine.archived && medicine.stock !== null && h('span', { class: `small ${medicine.stock <= medicine.low ? 'md-state md-due' : 'soft'}` }, medicine.stock <= medicine.low && icon('package'), h('span', {}, t`${pieces(medicine.stock, medicine.form)} left`))),
     icon('chevron-right')));
 
-  const live = host.live(async () => /** @type {import('./parts.js').Medicine[]} */ ((await host.api('medicines')).medicines), medicines => {
+  const live = host.live(async () => /** @type {{ medicines: import('./parts.js').Medicine[], today: string }} */ (await host.api('medicines')), ({ medicines, today: now }) => {
+    today = now;
     const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.medicine : undefined;
     const used = medicines.filter(medicine => !medicine.archived);
     const old = medicines.filter(medicine => medicine.archived);
@@ -34,18 +36,6 @@ export function createMedicine(host) {
   const element = h('div', { class: 'stack fill' });
   let id = 0;
 
-  /** @param {import('./parts.js').Medicine} medicine */
-  const refill = medicine => {
-    const field = host.textField({ label: t('How many did you get?'), type: 'number', inputMode: 'decimal', min: 0, step: 'any', first: true, value: '' });
-    const problem = h('p', { class: 'problem', role: 'alert' });
-    const dialog = host.openDialog({ title: t('Refill'), content: [h('form', { class: 'stack fill', noValidate: true, on: { submit: async (/** @type {SubmitEvent} */ event) => {
-      event.preventDefault();
-      if (!field.input.value) { fill(problem, t('Enter a number.')); return; }
-      try { await host.api('refill', { id: medicine.id, count: Number(field.input.value) }); dialog.close(); await live.reload(); } catch (error) { fill(problem, host.explain(error)); }
-    } } }, h('p', { class: 'soft' }, medicine.stock === null ? t('From now on, every dose that you tick is taken off.') : t`There are ${pieces(medicine.stock, medicine.form)} left. The new ones are added.`), field.element, problem,
-    h('div', { class: 'dialog-actions' }, button({ label: t('Add'), type: 'submit', kind: 'primary' })))] });
-    dialog.body.classList.add('fill');
-  };
   /** @param {import('./parts.js').Medicine} medicine */
   const photo = async medicine => {
     if (medicine.photo) {
@@ -77,8 +67,9 @@ export function createMedicine(host) {
     /** @type {import('./parts.js').Medicine[]} */
     const medicines = (await host.api('medicines')).medicines;
     const medicine = medicines.find(item => item.id === id); // Another device may have deleted it.
-    return { medicine, numbers: medicine && await host.api(`numbers?medicine=${id}`) };
-  }, ({ medicine, numbers }) => {
+    const [numbers, refills] = medicine ? await Promise.all([host.api(`numbers?medicine=${id}`), host.api(`refills/${id}`)]) : [];
+    return { medicine, numbers, refills: /** @type {{ id: number, at: string, count: number, stock: number }[]} */ (refills?.refills || []) };
+  }, ({ medicine, numbers, refills }) => {
     if (!medicine) { host.go('medicines'); return; }
     const focused = document.activeElement instanceof HTMLElement && element.contains(document.activeElement) ? document.activeElement.textContent : null;
     const { recent } = numbers;
@@ -86,12 +77,14 @@ export function createMedicine(host) {
       h('div', { class: 'card md-about' }, medicine.photo ? h('img', { class: 'md-photo private', src: host.url(`photo/${medicine.photo}`), alt: t`Photo of ${medicine.name}` }) : h('span', { class: `md-sign large tag-${medicine.colour}` }, sign(host, medicine).firstChild),
         h('div', { class: 'stack stack-tight grow' }, h('h2', { class: 'any-name' }, `${medicine.name} ${medicine.dose}`.trim()), h('p', {}, medicine.archived ? t('You do not take this any more.') : describe(host, medicine.plan, medicine.form)),
           medicine.note && h('p', { class: 'soft any-name md-lines' }, medicine.note),
-          !medicine.archived && !medicine.remind && medicine.plan.kind !== 'needed' && h('p', { class: 'soft small' }, t('There are no reminders for it.')))),
+          medicine.next && h('p', {}, t`Next: ${coming(host, medicine.next, numbers.today)}`), !medicine.archived && !medicine.remind && medicine.plan.kind !== 'needed' && h('p', { class: 'soft small' }, t('There are no reminders for it.')))),
       h('div', { class: 'row' }, button({ label: t('Change'), icon: 'pencil', kind: 'primary', first: true, onClick: () => host.go(`edit/${id}`) }), button({ label: medicine.photo ? t('Photo') : t('Add a photo'), icon: 'image', onClick: () => { void photo(medicine); } }),
         button(medicine.archived ? { label: t('Take it again'), icon: 'rotate-ccw', onClick: () => archive(medicine, false) } : { label: t('Put away'), icon: 'archive', onClick: () => archive(medicine, true) }), button({ label: t('Delete'), icon: 'x', kind: 'danger', onClick: () => { void remove(medicine); } })),
-      !medicine.archived && h('section', { class: 'card stack stack-tight fill' }, h('div', { class: 'row row-apart' }, h('h3', { class: 'row' }, icon('package'), t('Supply')), button({ label: t('Refill'), icon: 'plus', onClick: () => refill(medicine) })),
+      !medicine.archived && h('section', { class: 'card stack stack-tight fill' }, h('div', { class: 'row row-apart' }, h('h3', { class: 'row' }, icon('package'), t('Supply')), button({ label: t('Refill'), icon: 'plus', onClick: async () => { if (await refill(host, medicine)) await live.reload(); } })),
         medicine.stock === null ? h('p', { class: 'soft' }, t('Not counted. After a refill, Veil counts down with every dose that you tick.'))
-          : h('p', {}, h('strong', {}, t`${pieces(medicine.stock, medicine.form)} left.`), ' ', medicine.stock <= medicine.low ? t('It is time to get more.') : medicine.empty ? t`They reach ${number(medicine.low)} on ${days.dayText(medicine.empty)}.` : '')),
+          : h('p', {}, h('strong', {}, t`${pieces(medicine.stock, medicine.form)} left.`), ' ', medicine.stock <= medicine.low ? t('It is time to get more.') : medicine.empty ? t`They reach ${number(medicine.low)} on ${days.dayText(medicine.empty)}.` : ''),
+        refills.length > 0 && h('details', {}, h('summary', {}, t`Refills (${number(refills.length)})`), h('ul', { class: 'list' }, refills.map((one, index) => h('li', {}, h('span', { class: 'grow stack stack-none' }, h('strong', {}, `+${pieces(one.count, medicine.form)}`), h('span', { class: 'soft small' }, `${days.dayText(one.at.slice(0, 10), { day: 'numeric', month: 'long', year: 'numeric' })}, ${t`${pieces(one.stock, medicine.form)} afterwards`}`)),
+          index === 0 && button({ label: t('Take back'), icon: 'undo-2', kind: 'quiet', about: t`the refill of ${moment(host, one.at, '')}`, onClick: () => attempt(async () => { await host.api('refill/undo', { id: one.id }); await live.reload(); }) })))))),
       h('section', { class: 'card stack stack-tight fill' }, h('div', { class: 'row row-apart' }, h('h3', { class: 'row' }, icon('chart-column'), t('The last 30 days')), h('a', { class: 'button', href: `#/meds/history/${id}` }, t('History'))),
         medicine.plan.kind === 'needed' ? h('p', {}, t`Taken ${many(numbers.needed, '{n} time', '{n} times')} in the last year.`) : h('p', {}, recent.rate !== null && h('strong', {}, `${recent.rate} %. `), counted(recent), numbers.streak > 0 && t`. ${many(numbers.streak, '{n} day', '{n} days')} in a row without missing one.`)));
     if (focused) [...element.querySelectorAll('button')].find(item => item.textContent === focused)?.focus({ preventScroll: true });
