@@ -5,6 +5,9 @@
 ### Added
 - **Finances** keeps your accounts in any currency, with income, expenses, transfers, tags, receipts and entries that are split into several categories. Bills and subscriptions remind you, budgets warn you, and savings goals and debts show how far you are.
   Charts show where the money goes. Veil never talks to your bank.
+- **Health** keeps you company every day: one tap for a glass of water, a check-in of ten seconds for sleep, mood and energy, weight and other measures, and trackers of your own. Trends show the average of seven days, and what you took in Meds beside it.
+  Habits count the days you stay away from something or keep something up. Starting again never takes away the days before.
+- **Health data from your phone:** Health reads the exports of Apple Health and Health Connect, and tables. It shows what is new before anything is written, and can take everything back. Save all of it as CSV, for Excel, or as an open JSON file.
 - **CSV and Excel:** bring entries from your bank or another program. Veil guesses the columns, shows what would happen, leaves out what is there already, and can take everything back. Exports go to CSV and Excel, and texts in them can never run as formulas.
 - **Share a budget** with another person who uses your Veil. Both can write down what they spent, and nobody sees the accounts of the other.
 

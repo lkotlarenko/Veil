@@ -498,6 +498,12 @@ are fixed, and texts travel next to them.
 A hidden page usually ends its connection for live events. With messages of the browser on, exactly one hidden page of a browser stays connected. The service worker `shell/alerts-worker.js` exists only then. It opens Veil after
 a press and does nothing else: no cache and no requests.
 
+## One number for each day
+
+An addon can declare `measures`: a name, a unit and one number for each day, such as the water of a day. `core/measures.py` collects them. Another
+built-in addon reads them with the permission `other_measures`, without knowing who offers what: Health shows the taken doses of Meds this way. A measure
+that is `private` is never offered to other addons. Numbers are only worked out when somebody looks.
+
 ## Dates for the calendar
 
 `core/calendar_feeds.py` is the only thing that Calendar and the other addons share. Neither imports the other.
@@ -1052,6 +1058,26 @@ worked out when somebody looks, so nothing runs in the background. A reminder is
 |---|---|
 | Entries | 500,000 |
 | One amount | 100 million million of the smallest unit |
+
+## Health
+
+| Module | Task |
+|---|---|
+| `diary.py`, `schema.py`, `checked.py` | What somebody drank, measured and wrote down, trackers of their own, and what may be written |
+| `habits.py` | Habits, their milestones, cravings, and the times before a new start |
+| `tables.py`, `export_worker.py`, `exchange.py` | Read tables, exports of phones and own files in two steps (look, write), take an import back, and make exports |
+
+Everything is kept in kilograms, centimetres and millilitres. Pounds and ounces only exist on the page, so a change of the setting never rounds anything.
+
+`export_worker.py` runs in a process of its own with 768 MB of memory. It reads an Apple Health export as a stream, drops the document type at the
+beginning unread, and refuses every other one, so entities never exist. A Health Connect export is a database. It is opened read-only, may only be read
+with `SELECT`, and is refused if one of its tables has a computed column, because SQLite runs the functions of such a column without asking. Views are not used.
+
+| Limit | Value |
+|---|---|
+| Values | 500,000, and 200 of one kind on one day |
+| An export of a phone | 16 GB of XML or a database of 1 GB, 300,000 values of it, 20 minutes |
+| An own file | 64 MB |
 
 ## Docs
 

@@ -50,6 +50,9 @@ from it. The owner password is only used by your own copy of Veil.
   contains what you learned only if you switch that on.
 - **Meds** keeps your medicines, their schedules, what you took and when, your reasons and a small photo of each box in the database and the data folder of this computer. The place, the time and the camera are removed from photos. Nothing of it goes
   to a doctor, a company or a register. What you print or save as a file is up to you. A notification outside of Veil never names a medicine. A backup contains all of this, so choose one with encryption.
+- **Finances** keeps your accounts, entries, plans and photos of receipts in the database and the data folder of this computer. It never talks to a bank. Others only see a budget that you share, and never your accounts or entries.
+- **Health** keeps what you drank, measured and wrote down, your habits and your cravings in the database of this computer. Nothing of it goes anywhere, and it cannot be shared. A notification outside of Veil and the calendar never say what a habit is about.
+  A file that you bring from your phone is only read. What you save as a file is up to you. Backups contain Finances and Health, so choose one with encryption.
 - **Calendar** keeps your events in the database, also copies of those from calendars elsewhere. The address and the password of a connection are encrypted, and are never sent back to a browser. A notification outside of Veil only names an event if you switch that
   on. Dates of your other tools are read when you look at them and are not copied.
 - **Kana** keeps how well you know each character and which ones you mix up. It only speaks with voices that are on your

@@ -264,6 +264,21 @@ Markdown. Files with copy protection cannot be opened, and Veil does not get aro
 - Your place, marks and time are the same on every device. Set a **reading goal** for the year, give stars, and put books on **shelves**.
 - **Read aloud** uses the voices of your device. Only voices that work without the internet are offered.
 
+## Health: look after yourself
+
+1. **Today** has everything of a day. Tap a cup when you drink something, and tell how you slept and how you feel. **Goal and cups** changes your goal and the sizes of your cups.
+2. **Own trackers** asks for something else each day, such as steps, pages or a headache.
+3. **Body** keeps your weight, your blood pressure and other measures. A range is only drawn into the chart if you want one.
+4. **Trends** shows how all of it changes. **Compare with another tool** puts the doses that you took in Meds below it.
+
+**Leave something behind, or keep something up:** under **Habits**, choose **Add a habit**. **I have a craving** shows what helps you and keeps what set it off. If you
+begin again, choose **Start again**. The time before stays in the list, and all your days still count. Stopping alcohol or some medicines suddenly can be dangerous, so talk to a doctor first.
+
+**Bring data from your phone:** under **Body**, choose **Bring or save data**. The steps for iPhone and Android are explained there. Veil shows what is new before it
+writes anything, and **Take it back** undoes the whole import. In the same place, you can save everything as a file.
+
+Pounds, inches and fluid ounces are in the settings of Health. Reminders are off until you switch them on under **Settings, Notifications**. Health does not replace a doctor.
+
 ## Finances: know where your money goes
 
 1. Choose **Add an account**, such as your bank account or your cash, and write down what is on it today. Each account has its own currency.

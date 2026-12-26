@@ -1,0 +1,55 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+@layer addon {
+  .hl-page { max-width: 52rem; }
+  .hl-sign { display: grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-round); background: var(--surface-sunken); color: var(--tint); }
+  .hl-two { display: grid; min-width: 0; }
+  .hl-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-4); align-items: end; width: 100%; }
+  .hl-days { justify-content: center; align-items: stretch; flex-wrap: nowrap; }
+  .hl-days > .button { height: auto; }
+  .hl-days > .quiet { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .hl-water { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--space-4); align-items: center; width: 100%; }
+  .hl-round { position: relative; justify-self: center; width: min(100%, 12rem); }
+  .hl-ring { display: block; width: 100%; transform: rotate(-90deg); }
+  .hl-ring > circle { fill: none; stroke-width: 10; }
+  .hl-ring-track { stroke: var(--surface-sunken); }
+  .hl-ring-part { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray var(--speed) ease-out; }
+  .hl-round-text { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; padding: var(--space-5); text-align: center; }
+  .hl-round-text > strong { font-size: var(--text-title); font-variant-numeric: tabular-nums; }
+  .hl-cups > .row { flex-wrap: wrap; }
+  .hl-cup { flex: 1 1 8rem; justify-content: flex-start; text-align: start; }
+  .hl-marks { display: grid; gap: var(--space-4); width: 100%; }
+  .hl-mark { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+  .hl-mark > .label { flex: 1 1 7rem; min-width: 0; }
+  .hl-word { flex: 0 1 7rem; }
+  .hl-scale { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+  .hl-step, .hl-icon, .hl-square { display: grid; place-items: center; min-width: var(--tap); min-height: var(--tap); padding: 0; border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-1); background: var(--surface-raised); color: var(--text-soft); font: inherit; cursor: pointer; }
+  .hl-step { border-radius: var(--radius-round); }
+  :is(.hl-step, .hl-icon, .hl-square)[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+  .hl-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tap), 1fr)); gap: var(--space-1); }
+  .hl-hours { min-width: 6rem; text-align: center; font-variant-numeric: tabular-nums; }
+  .hl-row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: end; }
+  .hl-row > .field { flex: 1 1 7rem; min-width: 0; }
+  .hl-row > .field:first-child { flex: 2 1 12rem; }
+  .hl-more > summary { display: flex; align-items: center; min-height: var(--tap); }
+  .hl-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: var(--space-2); width: 100%; }
+  .hl-tile { display: flex; align-items: center; gap: var(--space-3); min-width: 0; min-height: var(--tap); padding: var(--space-3); border: var(--hairline) solid var(--line); border-radius: var(--radius-1); background: var(--surface-raised); color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+  .hl-tile[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 var(--hairline) var(--accent); }
+  .hl-list { padding-block: 0; }
+  .list > li:has(> .hl-link) { padding: 0; }
+  .hl-link { display: flex; flex: 1 1 14rem; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-width: 0; min-height: var(--tap); padding: var(--space-2) 0; border: 0; border-radius: var(--radius-1); background: none; color: var(--text); font: inherit; text-align: start; text-decoration: none; cursor: pointer; }
+  .hl-link:hover strong { text-decoration: underline; }
+  .hl-link > .grow { flex-basis: 8rem; }
+  .list > li.hl-habit { flex-wrap: wrap; padding-block: var(--space-2); }
+  .hl-count { display: inline-flex; align-items: center; gap: var(--space-2); font-variant-numeric: tabular-nums; }
+  .hl-tick[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+  .hl-big { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); margin: 0; }
+  .hl-big > strong { font-size: calc(var(--text-title) * 1.5); font-variant-numeric: tabular-nums; }
+  .hl-party { display: flex; align-items: center; gap: var(--space-2); margin: 0; padding: var(--space-3); border-radius: var(--radius-1); background: var(--accent-soft); }
+  .hl-helps { padding: var(--space-3); border-radius: var(--radius-1); background: var(--surface-sunken); }
+  .hl-lines { white-space: pre-wrap; }
+  .hl-weeks { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tap-least), 1fr)); gap: var(--space-1); width: 100%; max-width: calc(7 * var(--tap-least) + 9 * var(--space-1)); }
+  .hl-square { min-width: 0; }
+  .hl-name { display: flex; flex: 1 1 12rem; align-items: center; gap: var(--space-3); min-width: 0; margin: 0; }
+  .hl-name > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+}

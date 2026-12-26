@@ -58,6 +58,7 @@ on a phone, a tablet, a TV or the computer itself.
 | **Folio** | Reads comics, manga and books: CBZ, PDF and folders with pictures, catalogues, and extensions that you add. Keeps your place on every device. Veil ships with no sites |
 | **Drop** | Passes files of any kind between your devices. Put them in on one, get them on another at once. You choose how much fits, and whether they wait on your computer or in your own cloud storage. A second Drop can be there for everybody who uses this Veil |
 | **Meds** | A logbook for medicines and supplements: when to take what, what you took, how much is left, and a summary for your doctor. Reminds you if you like. It gives no advice |
+| **Health** | Water, weight, sleep, mood and trackers of your own with trends, and support for leaving a habit behind. Reads Apple Health, Health Connect and tables, and gives you everything back |
 | **Calendar** | Month, week, day and list, with reminders and events that repeat. Reads and writes `.ics` files, connects your calendars elsewhere, and shows dates of your other tools |
 | **Finances** | Accounts in any currency, income, expenses, bills, budgets, savings goals and debts, with charts. Reads and makes CSV and Excel files. Never talks to your bank |
 | **Text** | Finds and removes hidden characters, for example from AI chats. 17 small tools: tidy up, compare, patterns, JSON and tables, passwords, recipes with several steps. Your text never leaves the browser |

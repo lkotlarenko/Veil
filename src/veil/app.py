@@ -29,6 +29,7 @@ from veil.addons.finances.about import AboutFinances
 from veil.addons.folio.about import AboutFolio
 from veil.addons.gallery.about import AboutGallery
 from veil.addons.guide.about import AboutGuide
+from veil.addons.health.about import AboutHealth
 from veil.addons.kana.about import AboutKana
 from veil.addons.math.about import AboutMath
 from veil.addons.meds.about import AboutMeds
@@ -96,6 +97,7 @@ ADDONS: tuple[type[Described], ...] = (
     AboutScan,
     AboutMeds,
     AboutFinances,
+    AboutHealth,
     AboutCalendar,
     AboutFolio,
     AboutText,

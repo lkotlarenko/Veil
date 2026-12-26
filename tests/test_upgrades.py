@@ -75,7 +75,7 @@ PUBLISHED: dict[str, tuple[str, ...]] = {
     "tool/tunes": ("69af24c45fa6c45f",), "tool/books": ("9c1af151b139982e",),
     "tool/downloader": ("0f4d7503229777b7",), "tool/docs": ("b3a10a24aeec3294",),
     # New in 1.10.0. This may change until it is published.
-    "tool/finances": ("c8cbdbd4d901ed79",),
+    "tool/finances": ("c8cbdbd4d901ed79",), "tool/health": ("57ab813da0cbcc75",),
 }  # fmt: skip
 
 Steps = dict[str, Sequence[Migration]]

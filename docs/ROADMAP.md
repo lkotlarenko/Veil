@@ -313,13 +313,13 @@ Build these core upgrades first so every new addon in `v1.9.0`–`v1.11.0` inher
   - [x] **Complete Tracking:** Accounts (checking, savings, cash, credit cards, wallets), multi-currency support (formatted cleanly via i18n, e.g., `R$`, `$`, `€`), income/expense/transfer entries, recurring bills & subscriptions (with optional Calendar overlay & due-date Notifications), split transactions, custom categories/tags, and receipt photo attachment (from Gallery/Scan).
   - [x] **Budgets, Goals & Insights:** Monthly/category budgets with visual progress & overspend warnings, savings goals, installment/debt tracker, optional **shared household/multi-user budgets** via `core/sharing.py`, and sharp **native SVG charts** (monthly cashflow, category donut/bars, net worth trend, budget vs. actual).
   - [x] **Spreadsheet Power (`.csv` & `.xlsx`):** Full import (interactive column mapper + duplicate detection) and export to `.csv` and `.xlsx`—with **strict CSV/Excel formula-injection neutralization** (`=`, `+`, `-`, `@`, `\t`, `\r` safely escaped on export, verified by attack tests).
-- [ ] **2.** **New Addon — `Health` (Holistic Wellness Hub + Open-Health Interoperability):**
-  - [ ] **Water Intake Tracker:** Crisp visual daily hydration progress ring, 1-tap customizable cup/mL presets, streak tracking, and gentle opt-in hydration reminders via Notifications.
-  - [ ] **Weight & Body Metrics Tracker:** Fast logging (`kg`/`lb`), trend chart with 7-day moving average, optional gentle target range, and notes.
-  - [ ] **Addiction & Habit Support:** Compassionate, private streak & sobriety counters, milestone celebrations, trigger/craving quick-log & coping-note space, and non-judgmental reset keeping past streak progress visible.
-  - [ ] **Daily Check-In (Sleep, Mood, Energy & Custom Trackers):** Quick 10-second daily wellness check-in with trend graphs.
-  - [ ] **Open-Health Import/Export:** Clean local import/export for open standards (CSV, structured open JSON, and safe XXE-protected Apple Health / Health Connect export parsing) so the user always owns 100% of their health data.
-  - [ ] **Deep Integrations:** Tight decoupled links with **Meds** (view dose adherence beside wellness trends), **Calendar** (opt-in wellness/hydration/milestone overlays), and **Notifications** (gentle customizable reminders).
+- [x] **2.** **New Addon — `Health` (Holistic Wellness Hub + Open-Health Interoperability):**
+  - [x] **Water Intake Tracker:** Crisp visual daily hydration progress ring, 1-tap customizable cup/mL presets, streak tracking, and gentle opt-in hydration reminders via Notifications.
+  - [x] **Weight & Body Metrics Tracker:** Fast logging (`kg`/`lb`), trend chart with 7-day moving average, optional gentle target range, and notes.
+  - [x] **Addiction & Habit Support:** Compassionate, private streak & sobriety counters, milestone celebrations, trigger/craving quick-log & coping-note space, and non-judgmental reset keeping past streak progress visible.
+  - [x] **Daily Check-In (Sleep, Mood, Energy & Custom Trackers):** Quick 10-second daily wellness check-in with trend graphs.
+  - [x] **Open-Health Import/Export:** Clean local import/export for open standards (CSV, structured open JSON, and safe XXE-protected Apple Health / Health Connect export parsing) so the user always owns 100% of their health data.
+  - [x] **Deep Integrations:** Tight decoupled links with **Meds** (view dose adherence beside wellness trends), **Calendar** (opt-in wellness/hydration/milestone overlays), and **Notifications** (gentle customizable reminders).
 - [ ] **3.** **Upgraded `Meds` Addon:**
   - [ ] Add **every-N-days schedules** (e.g., once every 5 days, every 10 days, every 14 days, custom multi-day cycles from a start date) alongside fixed times, every-N-hours, weekdays, and PRN.
   - [ ] Polish Meds UI/UX (clearer timeline cards, quick refill log, dose history filters, adherence insights) and deepen **Calendar**, **Health**, and **Notifications** integration.

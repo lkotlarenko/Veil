@@ -130,16 +130,19 @@ export function pairChart({ label, series, marks, head, scale }) {
 
 /**
  * How something changed. The line need not begin at nothing, so the chart says what its top and its bottom are.
+ * ``limits`` are the least and the most that a value can be, such as 1 and 5.
  * With ``smooth``, such as an average of seven days, the marks are only dots. ``band`` is a range to stay in.
- * @param {{ label: string, marks: Mark[], names: [string, string], scale: (value: number) => string, smooth?: { name: string, values: (number | null)[], text: (value: number) => string }, band?: { name: string, from: number, to: number } }} options
+ * @param {{ label: string, marks: Mark[], names: [string, string], scale: (value: number) => string, smooth?: { name: string, values: (number | null)[], text: (value: number) => string }, band?: { name: string, from: number, to: number }, limits?: [number, number] }} options
  */
-export function lineChart({ label, marks, names, scale, smooth, band }) {
+export function lineChart({ label, marks, names, scale, smooth, band, limits }) {
   const values = [...marks.map(mark => mark.value), ...(smooth?.values || [])].filter(value => value !== null);
   let [low, top] = [Math.min(...values), Math.max(...values)];
   if (band) [low, top] = [Math.min(low, band.from), Math.max(top, band.to)];
   const air = (top - low) * 0.08 || Math.abs(top) * 0.05 || 1;
   // An amount that never fell below nothing is not drawn as if it did.
   [low, top] = [low >= 0 ? Math.max(0, low - air) : low - air, top + air];
+  if (limits) [low, top] = [Math.max(limits[0], low), Math.min(limits[1], top)];
+  if (low === top) [low, top] = [low - 1, top + 1];
   const said = marks.map((mark, index) => {
     const average = smooth?.values[index];
     return { ...mark, text: smooth && typeof average === 'number' ? `${mark.value === null ? '–' : mark.text} · ${smooth.name}: ${smooth.text(average)}` : mark.text, value: mark.value ?? average ?? null };

@@ -27,6 +27,7 @@ PARTS = (
     "veil.addons.tunes.tag_worker",
     "veil.addons.books.book_worker",
     "veil.addons.docs.docs_worker",
+    "veil.addons.health.export_worker",
     "veil.addons.downloader.runner",
 )
 

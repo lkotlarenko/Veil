@@ -1,0 +1,124 @@
+{
+  "sdk_version": 1,
+  "id": "health",
+  "name": "Health",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Water, weight, sleep, mood and habits, only on this computer.",
+  "category": "life",
+  "icon": "heart-pulse",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "input_files": true,
+    "other_measures": true
+  },
+  "settings_schema": [
+    {
+      "name": "weight_unit",
+      "kind": "choice",
+      "label": "Weights and lengths",
+      "choices": [
+        "Kilograms and centimeters",
+        "Pounds and inches"
+      ],
+      "default": "Kilograms and centimeters",
+      "help": "You can change this at any time. What you wrote down stays right."
+    },
+    {
+      "name": "drink_unit",
+      "kind": "choice",
+      "label": "Drinks",
+      "choices": [
+        "Milliliters",
+        "Fluid ounces"
+      ],
+      "default": "Milliliters"
+    },
+    {
+      "name": "water_from",
+      "kind": "text",
+      "label": "First reminder to drink",
+      "default": "09:00",
+      "help": "Hours and minutes, for example 09:00. Switch the reminder on under Notifications."
+    },
+    {
+      "name": "water_until",
+      "kind": "text",
+      "label": "Last reminder to drink",
+      "default": "20:00"
+    },
+    {
+      "name": "water_every",
+      "kind": "number",
+      "label": "Hours after the last drink",
+      "minimum": 1,
+      "maximum": 8,
+      "default": 2,
+      "help": "If you drank something, the next reminder waits this long."
+    },
+    {
+      "name": "check_in_at",
+      "kind": "text",
+      "label": "Time to ask how your day was",
+      "default": "20:30",
+      "help": "Hours and minutes, for example 20:30. Switch the reminder on under Notifications."
+    }
+  ],
+  "widgets": [
+    {
+      "id": "water",
+      "name": "Water of today"
+    },
+    {
+      "id": "habit",
+      "name": "Your longest present streak"
+    },
+    {
+      "id": "days",
+      "name": "Check-in of today"
+    }
+  ],
+  "shortcuts": [
+    {
+      "title": "Write down a drink",
+      "path": "today",
+      "text": "One tap for a glass of water.",
+      "words": "water hydration drink glass cup",
+      "icon": "glass-water"
+    },
+    {
+      "title": "Write down your weight",
+      "path": "body",
+      "text": "And other measures, such as your pulse.",
+      "words": "weight scale kilo pound body fat waist blood pressure pulse",
+      "icon": "scale"
+    },
+    {
+      "title": "Habits",
+      "path": "habits",
+      "text": "Stay away from something, or do something every day.",
+      "words": "habit streak sober sobriety quit smoking alcohol addiction craving",
+      "icon": "flame"
+    },
+    {
+      "title": "How you are doing over time",
+      "path": "trends",
+      "text": "Sleep, mood, energy, weight and water.",
+      "words": "trend chart sleep mood energy average",
+      "icon": "chart-line"
+    },
+    {
+      "title": "Bring health data from a phone",
+      "path": "import",
+      "text": "From Apple Health, Health Connect or a table.",
+      "words": "import apple health connect csv xml export",
+      "icon": "download"
+    }
+  ],
+  "tips": [
+    "Health can remind you to drink, but only until you reached your goal. Switch that on in the settings, under Notifications.",
+    "Starting again is no failure. Health keeps the time before, and counts all your days together.",
+    "Under Trends, you can look at your sleep or mood beside the doses you took in Meds."
+  ]
+}

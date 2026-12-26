@@ -57,6 +57,10 @@ export const FLOWS = [
     { tool: 'meds', text: t('Write down what to take and when, and how much is left.') },
     { tool: 'calendar', text: t('Under “Calendars”, switch on the doses and refills. They stand next to your appointments.') },
     { tool: 'meds', text: t('In the settings, under “Notifications”, let Meds remind you.') }] },
+  { id: 'wellness', icon: 'heart-pulse', title: t('Look after yourself'), text: t('Water, sleep and mood in ten seconds a day.'), parts: [
+    { tool: 'health', text: t('Tap a cup when you drink something, and tell once a day how you slept and how you feel.') },
+    { tool: 'meds', text: t('Under “Trends” in Health, choose “Compare with another tool” to see the doses you took below your sleep or mood.') },
+    { tool: 'drop', text: t('Send the health export of your phone to this computer, and choose it in Health under “Bring or save data”.') }] },
   { id: 'money', icon: 'wallet', title: t('Never miss a bill'), text: t('For rent, subscriptions and everything that comes back.'), parts: [
     { tool: 'finances', text: t('Under “Plans”, write down what comes back, and how many days before you want to know.') },
     { tool: 'calendar', text: t('Under “Calendars”, switch on the bills. They stand next to your appointments, without amounts.') },

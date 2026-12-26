@@ -159,6 +159,6 @@ def test_only_a_gamepad(open_page: OpenPage) -> None:
     expect(page.locator(".gd [role=status]")).to_have_text("1 of 5 done")
     pad.press("B")
     expect(page.get_by_role("link", name="Connect a phone")).to_contain_text("1 of 5 done")
-    pad.go_to("Open tool: Meds", ways=("DOWN",))
+    pad.walk_to("Open tool: Meds")
     pad.press("A")
     expect(page).to_have_url(re.compile("#/meds$"))

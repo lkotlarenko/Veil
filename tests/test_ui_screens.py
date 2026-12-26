@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -78,6 +79,7 @@ SCREENS = [
     "calendar/new", "calendar/event/1", "guide", "guide/start", "guide/phone", "guide/together", "guide/gamepad", "guide/keyboard", "guide/privacy",
     "tunes", "tunes/songs", "tunes/albums", "tunes/artists", "tunes/genres", "tunes/places", "tunes/album/1", "tunes/artist/1", "tunes/song/1", "tunes/mix/new", "tunes/playlists", "tunes/playlists/1",
     "tunes/podcasts", "tunes/podcasts/1", "tunes/podcasts/1/1", "tunes/statistics", "tunes/now",
+    "health", "health/body", "health/habits", "health/habit/1", "health/habit/2", "health/trends/weight", "health/trends/water", "health/trends/mood", "health/import",
     "finances", "finances/entries", "finances/entry/1", "finances/plans", "finances/insights", "finances/account/1", "finances/categories", "finances/import", "finances/new/out",
     "notes", "docs", "scan", "scan/document/1", "pdf", "fetch", "compressor", "converter", "editor", "downloader", "x-hello", "nowhere",
 ]  # fmt: skip
@@ -156,6 +158,32 @@ def spend(browser: Browser) -> None:
         assert browser.post(f"{api}/{path}", data).status == 200, path
 
 
+def feel_well(browser: Browser) -> None:
+    """Some weeks of health data, with long names."""
+    api, word = "/api/addons/health", "Donaudampfschifffahrtsgesellschaftskur"
+    today = date.fromisoformat(browser.get(f"{api}/day").json["today"])
+    tracker = browser.post(f"{api}/tracker/save", {"name": word, "kind": "number", "unit": "pages", "icon": "star", "colour": "teal"}).json["id"]  # fmt: skip
+    for name, kind in (("Headache", "yes"), ("Calm", "scale")):
+        browser.post(f"{api}/tracker/save", {"name": name, "kind": kind, "icon": "brain", "colour": "purple"})
+    own = next(one["what"] for one in browser.get(f"{api}/day").json["trackers"] if one["id"] == tracker)
+    for back in range(0, 40, 2):
+        day = (today - timedelta(days=back)).isoformat()
+        for what, value in (("water", 1500 + back * 20), ("weight", 80.2 + back / 9)):
+            assert browser.post(f"{api}/add", {"what": what, "value": value, "day": day, "time": "00:00", "note": word}).status == 200  # fmt: skip
+        marks = {"sleep": 7.5, "mood": 1 + back % 5, "energy": 3, own: 12_345}
+        assert browser.post(f"{api}/check-in", {"day": day, "marks": marks, "note": word}).status == 200
+    pressure = {"what": "pressure", "value": 128, "second": 84, "day": today.isoformat(), "time": "00:00"}
+    assert browser.post(f"{api}/add", pressure).status == 200
+    browser.post(f"{api}/goal", {"what": "weight", "low": 74, "high": 78})
+    began = f"{(today - timedelta(days=30)).isoformat()}T08:00"
+    habit = {"name": word, "kind": "quit", "began": began, "reason": word, "helps": word, "icon": "leaf", "colour": "green"}  # fmt: skip
+    first = browser.post(f"{api}/habit/save", habit).json["id"]
+    browser.post(f"{api}/habit/again", {"id": first, "at": f"{(today - timedelta(days=7)).isoformat()}T00:00", "note": word})  # fmt: skip
+    browser.post(f"{api}/urge", {"id": first, "strength": 4, "trigger": word, "note": word})
+    second = browser.post(f"{api}/habit/save", {**habit, "name": "Stretching", "kind": "build"}).json["id"]
+    assert browser.post(f"{api}/habit/tick", {"id": second, "day": today.isoformat(), "done": True}).status == 200  # fmt: skip
+
+
 def listen(veil: Application, web: FakeWeb, folder: Path) -> None:
     """Songs with long names, a playlist, some hours of listening and a podcast."""
     addon = veil.addons.addons["tunes"]
@@ -187,6 +215,7 @@ def lived_in(filled: Application, browser: Browser, web: FakeWeb, folio: Any, tm
     scan(filled, browser)
     plan(browser)
     spend(browser)
+    feel_well(browser)
     listen(filled, web, tmp_path / "songs")
     allow(filled)
     Repository(web).offer(manifest())
