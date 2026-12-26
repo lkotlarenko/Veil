@@ -21,6 +21,7 @@
 
 ### Fixed
 - **Pages answer faster:** the end of each answer waited up to 40 milliseconds without a reason, on every device.
+- **Cups in Health** have the same height next to each other, also with long names and large letters.
 
 ## 1.9.0 — Listen, read and write
 

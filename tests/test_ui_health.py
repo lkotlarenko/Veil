@@ -111,6 +111,15 @@ def test_water_with_one_tap(open_page: OpenPage, health: HealthAddon) -> None:
     expect(page.locator("main").get_by_text("Goal reached").first).to_be_visible()
 
 
+@pytest.mark.parametrize("size", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_cups_with_names_of_every_length_stand_straight(open_page: OpenPage, health: HealthAddon, size: dict[str, Any]) -> None:  # fmt: skip
+    health.diary.save_cups([{"name": name, "amount": amount, "icon": "cup-soda"} for name, amount in
+                            (("Tea", 200), ("The large glass from the kitchen", 300), ("Cup", 400), ("Bottle for the way to work", 500))])  # fmt: skip
+    page = open_page("#/health/today", **size)
+    expect(page.get_by_role("button", name="Bottle for the way to work")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+
+
 def test_a_check_in_takes_a_few_taps(open_page: OpenPage, health: HealthAddon) -> None:
     page = open_page("#/health", **PHONE)
     good = page.get_by_role("button", name="Good", exact=True)

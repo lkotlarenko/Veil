@@ -141,7 +141,7 @@ def test_a_picture_goes_to_a_folder_to_drop_and_to_a_tool(
     use.click()
     dialog.get_by_role("button", name="Change the format").click()
     expect(page.get_by_role("heading", name="Converter")).to_be_visible()
-    expect(page.get_by_text("Shot.png")).to_be_visible()
+    expect(page.locator("main").get_by_text("Shot.png", exact=True)).to_be_visible()
 
 
 def test_a_picture_goes_on_a_flashcard(open_page: OpenPage, browser: Browser) -> None:

@@ -17,7 +17,7 @@
   .hl-round-text { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; padding: var(--space-5); text-align: center; }
   .hl-round-text > strong { font-size: var(--text-title); font-variant-numeric: tabular-nums; }
   .hl-cups > .row { flex-wrap: wrap; }
-  .hl-cup { flex: 1 1 8rem; justify-content: flex-start; text-align: start; }
+  .hl-cup { flex: 1 1 8rem; align-self: stretch; justify-content: flex-start; text-align: start; }
   .hl-marks { display: grid; gap: var(--space-4); width: 100%; }
   .hl-mark { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
   .hl-mark > .label { flex: 1 1 7rem; min-width: 0; }
