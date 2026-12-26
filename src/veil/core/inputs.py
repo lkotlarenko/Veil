@@ -89,6 +89,8 @@ class FileKeeper(Protocol):
 
     def keep_file(self, name: str, path: Path) -> str: ...
 
+    def keep_to_share(self, name: str, path: Path) -> str: ...
+
 
 class Upload:
     """A file that is arriving. It only counts once it is complete."""
@@ -170,12 +172,19 @@ class InputFiles:
 
     def keep(self, keeper_id: str, name: str, path: Path) -> str:
         """Give a copy of a finished file to another addon and return the name it got there."""
+        return self._keeper(keeper_id, name).keep_file(name, path)
+
+    def keep_to_share(self, keeper_id: str, name: str, path: Path) -> str:
+        """The same for a file that is meant for somebody else here. Return the id that ``core/sharing.py`` needs."""
+        return self._keeper(keeper_id, name).keep_to_share(name, path)
+
+    def _keeper(self, keeper_id: str, name: str) -> FileKeeper:
         keeper = self._keepers.get(keeper_id)
         if keeper is None:
             raise Problem("Choose where the file should go.")
         if keeper[2] and kind_of(name) not in keeper[2]:
             raise Problem(t("{name} does not take files of this kind.", name=keeper[0]))
-        return keeper[1].keep_file(name, path)
+        return keeper[1]
 
     def find(
         self, source_id: str, search: str, kinds: Sequence[str], start: int, limit: int

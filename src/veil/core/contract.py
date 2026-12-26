@@ -513,6 +513,10 @@ class Addon(Described):
         """Take a copy of a finished file from another addon. Return the name for people."""
         raise NotImplementedError
 
+    def keep_to_share(self, name: str, path: Path) -> str:
+        """Like ``keep_file``, but return the id under which people can share it. It is of the kind ``lends``."""
+        raise NotImplementedError
+
     def keep_cards(self, source: str, deck: str, cards: Sequence[StudyCard]) -> KeptCards:
         """Take cards from another addon, and update those with the same key."""
         raise NotImplementedError

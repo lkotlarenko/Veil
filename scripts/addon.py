@@ -33,7 +33,7 @@ from veil.core.community.sources import INDEX, INDEX_VERSION, check_stranger  # 
 from veil.core.community.starter import starter  # noqa: E402
 from veil.core.errors import Problem  # noqa: E402
 from veil.core.folders import Folders  # noqa: E402
-from veil.core.manifest import FILE, SDK_VERSION, Manifest, check_manifest  # noqa: E402
+from veil.core.manifest import FILE, Manifest, check_manifest  # noqa: E402
 
 ENDING = ".veiladdon"
 TRIAL = "addon-trial"  # Marks a folder that belongs to a private Veil.
@@ -51,7 +51,8 @@ HINTS = (
 )  # fmt: skip
 USES = {
     "storage": r"\bstore\b", "network": r"\bfetch\b", "study_cards": r"\bcards\b", "database": r"\bdb\b", "library": r"\blibrary\b",
-    "services": r"\bservice\b", "badge": r"\bbadge\b",
+    "services": r"\bservice\b", "badge": r"\bbadge\b", "notifications": r"\b(?:notify|remind|reminders)\b", "dates": r"\bdates\b",
+    "search": r"\bsearch\.set\b", "measures": r"\bmeasures\b", "sharing": r"\bsharing\b", "stay_awake": r"\bstayAwake\b",
 }  # fmt: skip
 ICONS = ROOT / "src" / "veil" / "web" / "static" / "kit" / "icons.js"
 
@@ -130,8 +131,8 @@ def pack(folder: Path) -> Path:
 def new(folder: Path, name: str, author: str, license_: str) -> None:
     if folder.exists():
         raise Problem(f"{folder.name} exists already.")
-    manifest = {
-        "sdk_version": SDK_VERSION, "id": folder.name.lower(), "name": name, "version": "0.1.0", "author": author,
+    manifest = {  # With the first version of the rules, it also works in older versions of Veil.
+        "sdk_version": 1, "id": folder.name.lower(), "name": name, "version": "0.1.0", "author": author,
         "license": license_, "description": "Says what the addon does, in one sentence.", "category": "more",
         "icon": "blocks", "permissions": {}, "entry_frontend": "ui/index.js",
     }  # fmt: skip

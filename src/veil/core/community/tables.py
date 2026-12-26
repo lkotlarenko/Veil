@@ -20,6 +20,20 @@ MORE: Migration = (
     "CREATE TABLE community_shown (addon TEXT NOT NULL, name TEXT NOT NULL, value TEXT NOT NULL, text TEXT NOT NULL,"
     " path TEXT NOT NULL, part REAL, PRIMARY KEY (addon, name)) WITHOUT ROWID",
 )
+TOLD: Migration = (
+    # What addons by other people want to say or show elsewhere in Veil. ``about`` is JSON that Veil has checked.
+    "CREATE TABLE community_reminders (addon TEXT NOT NULL, key TEXT NOT NULL, at REAL NOT NULL, about TEXT NOT NULL,"
+    " PRIMARY KEY (addon, key)) WITHOUT ROWID",
+    "CREATE TABLE community_dates (addon TEXT NOT NULL, feed TEXT NOT NULL, day TEXT NOT NULL, about TEXT NOT NULL)",
+    "CREATE INDEX community_dates_by_day ON community_dates (addon, feed, day)",
+    "CREATE TABLE community_findable (addon TEXT NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL, words TEXT NOT NULL,"
+    " path TEXT NOT NULL, icon TEXT NOT NULL, PRIMARY KEY (addon, path)) WITHOUT ROWID",
+    "CREATE TABLE community_numbers (addon TEXT NOT NULL, measure TEXT NOT NULL, day TEXT NOT NULL, value REAL NOT NULL,"
+    " PRIMARY KEY (addon, measure, day)) WITHOUT ROWID",
+    # ``got`` is 0 for what this person offers to others, and 1 for copies that came from them.
+    "CREATE TABLE community_shared (addon TEXT NOT NULL, got INTEGER NOT NULL, id TEXT NOT NULL, title TEXT NOT NULL,"
+    " about TEXT NOT NULL, created REAL NOT NULL, PRIMARY KEY (addon, got, id)) WITHOUT ROWID",
+)
 MIGRATIONS: tuple[Migration, ...] = (
     ("CREATE TABLE community_repositories (url TEXT PRIMARY KEY, name TEXT NOT NULL, address TEXT NOT NULL, added REAL NOT NULL)",
      # ``about`` is the description that the owner confirmed. ``source`` is the list that it came from, or nothing.
@@ -29,4 +43,5 @@ MIGRATIONS: tuple[Migration, ...] = (
      "CREATE TABLE community_kept (id TEXT PRIMARY KEY, name TEXT NOT NULL, source TEXT NOT NULL)",
      *DATA),
     MORE,
+    TOLD,
 )  # fmt: skip

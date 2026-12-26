@@ -67,8 +67,9 @@ class Guests:
         from veil.core.community.extras import Places, Shown
         from veil.core.community.services import Data
         from veil.core.community.shelf import Databases, Library
+        from veil.core.community.told import TellTables
 
-        return Places(Data(self._database), Databases(self._folder), Library(self._database, self._folder), Shown(self._database))  # fmt: skip
+        return Places(Data(self._database), Databases(self._folder), Library(self._database, self._folder), Shown(self._database), TellTables(self._database))  # fmt: skip
 
     @cached_property
     def _runner(self) -> Runner:

@@ -119,6 +119,44 @@ export default function start(host) {
 §outside§
         say('Look at the homepage.');
       }) }))),
+//? notifications
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Notifications'),
+      h('div', { class: 'row' }, button({ label: 'Remind me in a minute', icon: 'bell', onClick: () => host.attempt(async () => {
+        await host.remind({ topic: '§topic§', key: 'later', title: 'Hello again', text: 'A minute has passed.', at: Date.now() / 1000 + 60 });
+        say('You will hear from this addon in a minute, also if you close it.');
+      }) }))),
+//? dates
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Calendar'),
+      h('div', { class: 'row' }, button({ label: 'Put today into the calendar', icon: 'calendar', onClick: () => host.attempt(async () => {
+        const now = new Date();
+        const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-');
+        await host.dates.set('§feed§', [{ title: host.addon.name, day }]);
+        say('Your calendar can show it now.');
+      }) }))),
+//? search
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Search'),
+      h('div', { class: 'row' }, button({ label: 'Let the search find something', icon: 'search', onClick: () => host.attempt(async () => {
+        await host.search.set([{ title: 'Hello from an addon', text: host.addon.name, path: 'hello' }]);
+        say('Look for “hello” in the search of Veil.');
+      }) }))),
+//? measures
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Statistics'),
+      h('div', { class: 'row' }, button({ label: 'Count this press', icon: 'chart-column', onClick: () => host.attempt(async () => {
+        await host.measures.add('§measure§');
+        say('It is in your statistics.');
+      }) }))),
+//? sharing
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Share something'),
+      h('div', { class: 'row' }, button({ label: 'Share a greeting', icon: 'share-2', onClick: () => host.attempt(async () => {
+        await host.sharing.put({ id: 'greeting', title: 'A greeting', text: 'Hello!', data: { text: 'Hello!' } });
+        await host.sharing.choose('greeting');
+      }) }))),
+//? awake
+    h('section', { class: 'card stack fill' }, h('h2', {}, 'Stay ready'),
+      h('div', { class: 'row' }, button({ label: 'Do not rest for ten minutes', icon: 'clock', onClick: () => host.attempt(async () => {
+        await host.stayAwake(600);
+        say('Veil keeps this addon ready for ten minutes.');
+      }) }))),
 //? settings
     h('section', { class: 'card stack fill' }, h('h2', {}, 'Settings'),
       h('div', {}, button({ label: 'Change the settings', icon: 'settings', onClick: () => host.openSettings() }))),

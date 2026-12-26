@@ -288,6 +288,10 @@ class Stand:
         with self.using() as addon:
             return addon.keep_file(name, path)
 
+    def keep_to_share(self, name: str, path: Path) -> str:
+        with self.using() as addon:
+            return addon.keep_to_share(name, path)
+
     def keep_cards(self, source: str, deck: str, cards: Sequence[StudyCard]) -> KeptCards:
         with self.using() as addon:
             return addon.keep_cards(source, deck, cards)

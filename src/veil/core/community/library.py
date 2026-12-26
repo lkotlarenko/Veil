@@ -43,6 +43,7 @@ MAX_REPOSITORIES = 30
 MAX_ADDONS = 50
 MAX_ALL = 400 * 1024**2
 KEEP_INDEX = 10 * 60.0
+COMMUNITY_PAGE = "https://github.com/lkotlarenko/Veil/tree/main/docs/community"
 NOT_ALLOWED = N("Allow addons by other people in the settings first.")
 CRASHING = N("It stopped working {most} times in a row, so Veil switched it off.", most=MAX_CRASHES)
 
@@ -63,7 +64,10 @@ class Community:
         self._folder = folder
         self._own = [(addon.id, addon.name) for addon in own]
         self._clock = clock
-        self._settings = Settings(database, secret_store, OWNER, (Setting("allowed", "switch", N("Addons by other people"), default=False),))  # fmt: skip
+        self._settings = Settings(database, secret_store, OWNER, (
+            Setting("allowed", "switch", N("Addons by other people"), default=False),
+            Setting("discover", "switch", N("Community list"), default=False),
+        ))  # fmt: skip
         self._known: dict[str, tuple[float, Index]] = {}
         self._lock = threading.RLock()
         jobs.register(OWNER, {KIND: JobHandler(run=self._install, needs_space=MAX_PACKAGE + MAX_UNPACKED, keep=3600.0, max_bytes=MAX_PACKAGE + MAX_UNPACKED)})  # fmt: skip
@@ -177,6 +181,16 @@ class Community:
             for item in self._installed():
                 self._stop_for_all(item.id)
 
+    @property
+    def discovers(self) -> bool:
+        """Whether the owner wants to see the community list."""
+        return bool(self._settings.get("discover"))
+
+    def discover(self, wanted: bool) -> None:
+        """Show the community list, or do not. Addons that came from it stay, but get no updates without it."""
+        self._need_permission()
+        self._settings.set("discover", wanted)
+
     def _need_permission(self) -> None:
         if not self.allowed:
             raise Problem(NOT_ALLOWED, status=403)
@@ -230,10 +244,19 @@ class Community:
         rows = self._database.read("SELECT * FROM community_repositories ORDER BY name COLLATE NOCASE")
         return [{"url": row["url"], "name": row["name"], "address": row["address"]} for row in rows]
 
+    def _sources(self) -> list[dict[str, Any]]:
+        """All lists that the owner wants to see. The community list comes first."""
+        from veil.core.community.sources import CATALOG
+
+        own = {"url": CATALOG, "name": t("Community list"), "address": COMMUNITY_PAGE}
+        return [*([own] if self.discovers else []), *self.repositories()]
+
     def add_repository(self, address: str) -> str:
-        from veil.core.community.sources import find_index
+        from veil.core.community.sources import CATALOG, candidates, find_index
 
         self._need_permission()
+        if CATALOG in candidates(address):
+            raise Problem("This is the community list. Switch it on above instead.")
         if len(self.repositories()) >= MAX_REPOSITORIES:
             raise Problem(
                 t("Veil can remember up to {most} repositories. Remove one first.", most=MAX_REPOSITORIES)
@@ -275,7 +298,7 @@ class Community:
         self._need_permission()
         found, problems = [], []
         installed = {item.id: item for item in self._installed()}
-        for repository in self.repositories():
+        for repository in self._sources():
             try:
                 index = self._index(repository["url"], fresh=fresh)
             except Problem as exc:
@@ -292,12 +315,14 @@ class Community:
 
         return {
             "id": PREFIX + manifest.id, "name": manifest.name, "version": manifest.version, "author": manifest.author,
-            "license": manifest.license, "homepage": manifest.homepage, "description": manifest.description, "icon": manifest.icon,
+            "license": manifest.license, "homepage": manifest.homepage, "description": manifest.description, "icon": manifest.icon, "category": manifest.category, "words": manifest.words,
             "has_program": bool(manifest.entry_backend), "new_program": bool(before and manifest.entry_backend and not before.entry_backend),
             "wants": describe(manifest, before.capabilities if before else None),
         }  # fmt: skip
 
     def _describe(self, offer: Offer, repository: Mapping[str, Any], old: Installed | None) -> dict[str, Any]:
+        from veil.core.community.sources import CATALOG
+
         state = "new"
         if old and old.source != repository["url"]:
             state = "other"  # Another author uses the same id.
@@ -306,20 +331,23 @@ class Community:
             state = "update" if newer else "installed"
         return {
             **self.facts(offer.manifest, old.package.manifest if old and state == "update" else None),
-            "repository": repository["url"], "address": repository["address"], "sha256": offer.sha256, "size": offer.size, "state": state,
+            "repository": repository["url"], "address": repository["address"], "listed": repository["url"] == CATALOG, "sha256": offer.sha256, "size": offer.size, "state": state,
             "before": old.package.manifest.version if old else "",
         }  # fmt: skip
 
     def public(self) -> dict[str, Any]:
+        from veil.core.community.sources import CATALOG
+
         installed: list[dict[str, Any]] = []
         for item in self._installed():
-            address = next((row["address"] for row in self.repositories() if row["url"] == item.source), item.source)  # fmt: skip
-            installed.append({**self.facts(item.package.manifest), "trouble": item.trouble, "repository": item.source, "address": address})  # fmt: skip
+            listed = item.source == CATALOG
+            address = COMMUNITY_PAGE if listed else next((row["address"] for row in self.repositories() if row["url"] == item.source), item.source)  # fmt: skip
+            installed.append({**self.facts(item.package.manifest), "trouble": item.trouble, "repository": item.source, "address": address, "listed": listed})  # fmt: skip
         running = [
             job.snapshot() for job in self._jobs.all() if job.addon == OWNER and job.state in UNFINISHED
         ]
         return {
-            "allowed": self.allowed, "installed": installed, "repositories": self.repositories(),
+            "allowed": self.allowed, "discover": self.discovers, "installed": installed, "repositories": self.repositories(),
             "kept": [{"id": name, "name": kept[0]} for name, kept in sorted(self._kept().items(), key=lambda item: item[1][0].casefold()) if name not in {item["id"] for item in installed}],
             "jobs": running,
         }  # fmt: skip
@@ -358,7 +386,7 @@ class Community:
         from veil.core.community.guest import PREFIX
 
         self._need_permission()
-        if repository not in {row["url"] for row in self.repositories()}:
+        if repository not in {row["url"] for row in self._sources()}:
             raise Problem("This repository is not in the list any more.", status=404)
         offer = next((item for item in self._index(repository).offers if PREFIX + item.manifest.id == addon_id), None)  # fmt: skip
         if offer is None or offer.sha256 != sha256:
@@ -384,7 +412,7 @@ class Community:
         old = next((item for item in self._installed() if item.id == PREFIX + package.manifest.id), None)
         return {
             **self.facts(package.manifest, old.package.manifest if old else None), "sha256": _digest(path),
-            "size": path.stat().st_size, "state": "update" if old else "new", "repository": "", "address": "",
+            "size": path.stat().st_size, "state": "update" if old else "new", "repository": "", "address": "", "listed": False,
             "before": old.package.manifest.version if old else "",
         }  # fmt: skip
 

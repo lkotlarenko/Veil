@@ -16,15 +16,19 @@ from pathlib import Path
 from typing import Any, NoReturn
 from urllib.parse import urlsplit
 
+from veil.core.calendar_feeds import Feed, FeedError, check_feeds
 from veil.core.errors import Problem
 from veil.core.finding import Shortcut
 from veil.core.glances import Widget
 from veil.core.i18n import N, t
+from veil.core.measures import Measure, MeasureError, check_measures
 from veil.core.media_types import FILE_KINDS, kind_of
+from veil.core.notifications.notes import NoteError, Topic, check_topics
 from veil.core.settings import Setting
 
-SDK_VERSION = 1
-SDK = "1.8"  # What addons read as ``host.sdk``. The second number grows with each addition.
+SDK_VERSION = 2
+SDK_VERSIONS = (1, 2)  # Those of the first version still work, but cannot use what came with the second.
+SDK = "2.0"  # What addons read as ``host.sdk``. The second number grows with each addition.
 FILE = "veil-addon.json"
 MAX_MANIFEST = 64 * 1024
 MAX_SETTINGS = 30
@@ -34,6 +38,7 @@ MAX_SHORTCUTS = 40
 MAX_TIPS = 6
 MAX_MIGRATIONS = 200
 MAX_LONG = 300
+MAX_TOPICS, MAX_FEEDS, MAX_MEASURES = 8, 8, 12
 EVERYWHERE = "*"
 # What the library of an addon by other people can hold. Backups and programs could do more than a file.
 GUEST_KINDS = ("image", "video", "audio", "text", "deck", "book", "subtitle")
@@ -59,6 +64,9 @@ _FIELDS = {
     "entry_frontend", "entry_backend", "permissions", "accepts", "settings_schema", "widgets",
     "migrations", "gamepad_actions", "short_name", "shortcuts", "tips", "words",
 }  # fmt: skip
+# What came with the second version. A permission and the field with the same name belong together.
+_SECOND = {"notifications", "dates", "measures"}
+_SECOND_PERMISSIONS = _SECOND | {"search", "sharing", "stay_awake"}
 # The rights of addons by other people. The second line came with version 1.3 of the kit.
 _PERMISSIONS = {"network", "storage", "input_files", "study_cards"} | {
     "database", "library", "offer_files", "keep_files", "services", "programs", "badge",
@@ -96,7 +104,9 @@ class Capabilities:
     The rest is for addons by other people. ``database`` allows a database of its own, ``library`` a folder for
     files, ``offer_files`` names the kinds of these that other addons may use, ``keep_files`` lets
     others put files in, ``services`` allows a folder at a service that the owner chooses in the
-    settings, and ``badge`` a small sign next to its name.
+    settings, and ``badge`` a small sign next to its name. ``notifications`` lets it say something outside of its page,
+    ``dates`` show something in a calendar, ``search`` be found by the search of Veil, ``measures`` have numbers in the statistics,
+    ``sharing`` offer something to other people who use this Veil, and ``stay_awake`` ask not to be put to rest for a while.
     """
 
     folders: tuple[str, ...] = ()
@@ -115,6 +125,12 @@ class Capabilities:
     keep_files: bool = False
     services: bool = False
     badge: bool = False
+    notifications: bool = False
+    dates: bool = False
+    search: bool = False
+    measures: bool = False
+    sharing: bool = False
+    stay_awake: bool = False
 
     def reaches(self, host: str) -> bool:
         """Tell whether the addon may ask this server."""
@@ -181,6 +197,9 @@ class Manifest:
     words: str = ""  # Other names for it, which only the search knows.
     migrations: tuple[str, ...] = ()  # Files with SQL, one for each step of its own database.
     pad_actions: tuple[PadAction, ...] = ()
+    notifications: tuple[Topic, ...] = ()
+    dates: tuple[Feed, ...] = ()
+    measures: tuple[Measure, ...] = ()
     offered_kinds: tuple[str, ...] = ()
     keeps_files: bool = False
     kept_kinds: tuple[str, ...] = ()  # Without any, all kinds are welcome.
@@ -221,11 +240,17 @@ def _switch(data: Mapping[str, Any], name: str) -> bool:
     return value
 
 
-def _only(data: object, known: set[str], place: str) -> dict[str, Any]:
+def needed_version(data: Mapping[str, Any]) -> int:
+    """The oldest version of the rules that a description can use. With it, the addon also works in older versions of Veil."""
+    return 2 if _SECOND_PERMISSIONS & set(data.get("permissions", {})) else 1
+
+
+def _only(data: object, known: set[str], place: str, version: int = SDK_VERSION) -> dict[str, Any]:
     if not isinstance(data, dict):
         _wrong(place, "use an object in { }.")
     if unknown := sorted(str(name) for name in set(data) - known):
-        _wrong(place, f"“{unknown[0][:40]}” does not exist in version {SDK_VERSION} of the rules for addons.")
+        later = version < SDK_VERSION and unknown[0] in _SECOND_PERMISSIONS
+        _wrong(place, f"“{unknown[0][:40]}” does not exist in version {version} of the rules for addons.{f' Use sdk_version {SDK_VERSION}.' if later else ''}")  # fmt: skip
     return data
 
 
@@ -371,8 +396,40 @@ def _tips(data: object) -> tuple[str, ...]:
     return tuple(_text({"tips": tip}, "tips", 200) for tip in data)
 
 
-def _capabilities(data: object, own: bool) -> Capabilities:
-    item = _only(data, (_PERMISSIONS - _GUEST_PERMISSIONS) | _OWN_PERMISSIONS if own else _PERMISSIONS, "permissions")  # fmt: skip
+def _said(data: object, place: str, most: int, more: set[str]) -> list[dict[str, Any]]:
+    """Things with an id, a name and perhaps an explanation, such as the kinds of notifications."""
+    if not isinstance(data, list) or not 0 < len(data) <= most:
+        _wrong(place, f"use a list with up to {most} entries.")
+    found = [_only(entry, {"id", "label", "help"} | more, place) for entry in data]
+    for item in found:
+        if not isinstance(item.get("id"), str):
+            _wrong(place, "an id consists of small letters, digits and -.")
+        item["label"], item["help"] = _text(item, "label", 60), _text(item, "help", 200, needed=False)
+    return found
+
+
+def _topics(data: object) -> tuple[Topic, ...]:
+    return tuple(Topic(item["id"], item["label"], item["help"]) for item in _said(data, "notifications", MAX_TOPICS, set()))  # fmt: skip
+
+
+def _feeds(data: object) -> tuple[Feed, ...]:
+    return tuple(Feed(item["id"], item["label"], item["help"]) for item in _said(data, "dates", MAX_FEEDS, set()))  # fmt: skip
+
+
+def _measures(data: object) -> tuple[Measure, ...]:
+    """They are always private, so no other addon gets the numbers."""
+    found = []
+    for item in _said(data, "measures", MAX_MEASURES, {"unit", "average", "digits"}):
+        digits = item.get("digits", 0)
+        if type(digits) is not int or not 0 <= digits <= 3:
+            _wrong("measures", "use a number from 0 to 3 for digits.")
+        found.append(Measure(item["id"], item["label"], _text(item, "unit", 12, needed=False), mean=_switch(item, "average"), digits=digits, private=True))  # fmt: skip
+    return tuple(found)
+
+
+def _capabilities(data: object, own: bool, sdk: int) -> Capabilities:
+    known = (_PERMISSIONS - _GUEST_PERMISSIONS) | _OWN_PERMISSIONS if own else _PERMISSIONS
+    item = _only(data, known | (_SECOND_PERMISSIONS if sdk > 1 and not own else set()), "permissions", sdk)
     hosts = item.get("network", [])
     if (
         not isinstance(hosts, list) or len(hosts) > MAX_HOSTS
@@ -397,7 +454,7 @@ def _capabilities(data: object, own: bool) -> Capabilities:
         other_measures=_switch(item, "other_measures"), own_servers=_switch(item, "own_servers"),
         storage=_switch(item, "storage"), required_binaries=tuple(programs), database=_switch(item, "database"),
         library=library, offer_files=offered, keep_files=keeps, services=_switch(item, "services"),
-        badge=_switch(item, "badge"),
+        badge=_switch(item, "badge"), **{name: _switch(item, name) for name in sorted(_SECOND_PERMISSIONS)},
     )  # fmt: skip
 
 
@@ -405,9 +462,10 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
     """Check a description and return it in one clean form. ``own`` addons are a part of Veil."""
     if isinstance(data, dict) and type(data.get("sdk_version")) is int and data["sdk_version"] > SDK_VERSION:
         raise ManifestError("This addon needs a newer version of Veil. Update Veil first.")
-    item = _only(data, _FIELDS | (_OWN_FIELDS if own else set()), FILE)
-    if type(item.get("sdk_version")) is not int or item["sdk_version"] != SDK_VERSION:
+    sdk = data.get("sdk_version") if isinstance(data, dict) else SDK_VERSION
+    if type(sdk) is not int or sdk not in SDK_VERSIONS:
         _wrong("sdk_version", f"use the number {SDK_VERSION}.")
+    item = _only(data, _FIELDS | (_OWN_FIELDS if own else _SECOND if sdk > 1 else set()), FILE, sdk)
     addon_id, version, icon, category = (item.get(name) for name in ("id", "version", "icon", "category"))
     if not isinstance(addon_id, str) or not ADDON_ID.fullmatch(addon_id):
         _wrong("id", "use 2 to 31 small letters, digits and -, and begin with a letter.")
@@ -422,7 +480,7 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
         urlsplit(homepage).scheme != "https" or not urlsplit(homepage).hostname or " " in homepage
     ):
         _wrong("homepage", "use an address that begins with https://.")
-    capabilities = _capabilities(item.get("permissions", {}), own)
+    capabilities = _capabilities(item.get("permissions", {}), own, sdk)
     accepts = None
     if (wanted := item.get("accepts")) is not None:
         wanted = _only(wanted, {"action", "actions", "kinds", "endings"}, "accepts")
@@ -450,6 +508,18 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
         )
         if links.needs and links.needs not in {entry.name for entry in settings if entry.kind == "switch"}:
             _wrong("accepts_links", "“needs” is the name of a switch in the settings.")
+    for name in sorted(_SECOND):
+        if getattr(capabilities, name) != (name in item):
+            _wrong(name, f"the permission {name} and the field {name} belong together.")
+    topics = _topics(item["notifications"]) if capabilities.notifications else ()
+    feeds = _feeds(item["dates"]) if capabilities.dates else ()
+    measures = _measures(item["measures"]) if capabilities.measures else ()
+    try:
+        check_topics(topics, set())
+        check_feeds(feeds)
+        check_measures(measures)
+    except (NoteError, FeedError, MeasureError):
+        _wrong("id", "in notifications, dates and measures, each id is there once, and consists of small letters, digits and -.")  # fmt: skip
     provides = _only(item.get("provides", {}), {"files", "keeps_files", "keeps_cards"}, "provides")
     frontend = _file(item, "entry_frontend", "ui/index.js")
     backend = _file(item, "entry_backend", "")
@@ -465,7 +535,7 @@ def check_manifest(data: object, *, own: bool = False) -> Manifest:
         widgets=_widgets(item.get("widgets", [])), shortcuts=_shortcuts(item.get("shortcuts", [])), tips=_tips(item.get("tips", [])),
         words=_text(item, "words", 200, needed=False),
         migrations=_migrations(item.get("migrations", []), capabilities.database),
-        pad_actions=_pad_actions(item.get("gamepad_actions", [])),
+        pad_actions=_pad_actions(item.get("gamepad_actions", [])), notifications=topics, dates=feeds, measures=measures,
         offered_kinds=_names(provides["files"], "files", FILE_KINDS) if "files" in provides else (),
         keeps_files=isinstance(provides.get("keeps_files"), list) or _switch(provides, "keeps_files"),
         kept_kinds=_names(provides["keeps_files"], "keeps_files", FILE_KINDS) if isinstance(provides.get("keeps_files"), list) else (),
@@ -534,6 +604,18 @@ def describe(manifest: Manifest, known: Capabilities | None = None) -> list[dict
         add("low", "database", t("Keep a list of its own"), t("It can keep up to 500 MB of its own entries on this computer, apart from everything else."), new=not before.database)  # fmt: skip
     if wants.storage:
         add("low", "hard-drive", t("Remember things"), t("It can keep up to 5 MB of its own data on this computer."), new=not before.storage)  # fmt: skip
+    if wants.sharing:
+        add("some", "users", t("Share with other people here"), t("You choose what it shares, and with whom. The others have to accept it first."), new=not before.sharing)  # fmt: skip
+    if wants.notifications:
+        add("low", "bell", t("Send you notifications"), t("Also as a reminder at a certain time. You can switch off each kind in the settings."), new=not before.notifications)  # fmt: skip
+    if wants.dates:
+        add("low", "calendar", t("Show dates in your calendar"), t("Only its own. It cannot read what else is in there."), new=not before.dates)  # fmt: skip
+    if wants.search:
+        add("low", "search", t("Be found by the search"), t("What it writes down for the search appears among the results. It does not learn what you look for."), new=not before.search)  # fmt: skip
+    if wants.measures:
+        add("low", "chart-column", t("Have numbers in the statistics"), t("Only you see them. It cannot read the numbers of other tools."), new=not before.measures)  # fmt: skip
+    if wants.stay_awake:
+        add("low", "clock", t("Stay ready for a while"), t("It may ask Veil not to put it to rest for up to an hour, which needs some memory."), new=not before.stay_awake)  # fmt: skip
     if wants.badge or manifest.widgets:
         add("low", "bell", t("Show you something outside of its page"), t("A small number next to its name, and short texts on the homepage if you switch them on."), new=wants.badge and not before.badge)  # fmt: skip
     return found

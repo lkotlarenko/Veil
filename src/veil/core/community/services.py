@@ -18,6 +18,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from veil.core.community.extras import Extras, Places
+from veil.core.community.told import Told
 from veil.core.contract import AddonContext
 from veil.core.database import Database
 from veil.core.errors import Problem
@@ -105,7 +106,7 @@ class Services:
     """Answers the questions of one addon."""
 
     def __init__(self, addon: str, manifest: Manifest, context: AddonContext, places: Places,
-                 steps: Callable[[], list[str]]) -> None:  # fmt: skip
+                 steps: Callable[[], list[str]], told: Told) -> None:  # fmt: skip
         self._addon = addon
         self._rights = manifest.capabilities
         self._context = context
@@ -118,6 +119,7 @@ class Services:
             "fetch": ("network", self._fetch), "cards.keepers": ("study_cards", self._keepers),
             "cards.keep": ("study_cards", self._cards), "files.read": ("input_files", self._read),
             **Extras(addon, manifest, context, places, steps, self._may_open).functions,
+            **told.functions,
         }  # fmt: skip
 
     def answer(

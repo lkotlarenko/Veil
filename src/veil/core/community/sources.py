@@ -1,6 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Lists of addons on the internet. Veil comes with none, and only opens one when the owner asks for it."""
+"""Lists of addons on the internet. Veil only opens one when the owner asks for it.
+
+There are the repositories whose addresses somebody typed in, and the community list in the repository of Veil. The owner has to
+switch that one on. Whether an addon comes from it is decided by its address alone, and never by what a list says about itself.
+"""
 
 from __future__ import annotations
 
@@ -22,6 +26,10 @@ INDEX = "addons.json"
 INDEX_VERSION = 1
 MAX_INDEX = 1024**2
 MAX_OFFERS = 200
+# Everybody can propose something for this list, see docs/community/README.md.
+CATALOG = "https://raw.githubusercontent.com/lkotlarenko/Veil/HEAD/docs/community/addons.json"
+MAX_CATALOG = 4 * 1024**2
+MAX_LISTED = 1000
 MAX_ADDRESS = 500
 MAX_ID = 28  # Veil puts two characters before it.
 NOTHING_THERE = N("There are no addons for Veil at this address. Check it, or ask the author.")
@@ -91,7 +99,7 @@ def check_stranger(manifest: Manifest, taken: Iterable[str]) -> None:
         raise ManifestError("The name of this addon mixes letters of different alphabets that look alike. Veil does not install it.")  # fmt: skip
 
 
-def _offer(entry: object, url: str, taken: Iterable[str]) -> Offer:
+def read_offer(entry: object, url: str, taken: Iterable[str]) -> Offer:
     if not isinstance(entry, dict):
         raise ManifestError("One of the entries is not an addon.")
     manifest = check_manifest({key: value for key, value in entry.items() if key not in {"package", "sha256", "size"}})  # fmt: skip
@@ -111,7 +119,8 @@ def _offer(entry: object, url: str, taken: Iterable[str]) -> Offer:
 def read_index(data: bytes, url: str, taken: Iterable[str]) -> Index:
     """Read a list, or the description of a single addon. A wrong entry does not hide the others."""
     taken = list(taken)
-    found = parse_json(data, MAX_INDEX)
+    listed = url == CATALOG
+    found = parse_json(data, MAX_CATALOG if listed else MAX_INDEX)
     name = urlsplit(url).hostname or ""
     if isinstance(found, dict) and "veil_addons" in found:
         if found["veil_addons"] != INDEX_VERSION or not isinstance(found.get("addons"), list):
@@ -119,7 +128,7 @@ def read_index(data: bytes, url: str, taken: Iterable[str]) -> Index:
         given = found.get("name")
         if isinstance(given, str) and given.strip() and given.isprintable():
             name = given.strip()[:80]
-        entries: list[Any] = found["addons"][:MAX_OFFERS]
+        entries: list[Any] = found["addons"][: MAX_LISTED if listed else MAX_OFFERS]
     elif isinstance(found, dict) and "sdk_version" in found:
         entries = [found]
     else:
@@ -128,7 +137,7 @@ def read_index(data: bytes, url: str, taken: Iterable[str]) -> Index:
     problems = []
     for entry in entries:
         try:
-            offer = _offer(entry, url, taken)
+            offer = read_offer(entry, url, taken)
             if offer.manifest.id in offers:
                 raise ManifestError(t("“{name}” is in the list twice.", name=offer.manifest.name))
             offers[offer.manifest.id] = offer
@@ -140,7 +149,8 @@ def read_index(data: bytes, url: str, taken: Iterable[str]) -> Index:
 def find_index(outbound: OutboundClient, address: str, taken: Iterable[str]) -> Index:
     """Open the list at an address that somebody typed or that was found before."""
     for url in candidates(address):
-        data = fetch_small(outbound, url, limit=MAX_INDEX, allow=lambda _url: True)
+        most = MAX_CATALOG if url == CATALOG else MAX_INDEX
+        data = fetch_small(outbound, url, limit=most, allow=lambda _url: True)
         if data is not None:
             return read_index(data, url, taken)
     raise Problem(NOTHING_THERE, status=404)

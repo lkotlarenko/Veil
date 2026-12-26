@@ -42,4 +42,4 @@ python scripts/addon.py pack ../§id§
 ```
 
 Put both into a public repository on GitHub together with the rest. People then add its address in Veil. The
-[guide](§guide§) explains everything.
+[guide](§guide§) explains everything, also how you propose your addon for the community list.

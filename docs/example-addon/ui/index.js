@@ -26,9 +26,15 @@ export default function start(host) {
   // What was counted before comes from the database of the addon. The page asks again whenever the program tells it to.
   const search = textField({ label: t('Search'), type: 'search', maxLength: 60 });
   const list = h('ul', { class: 'list', 'aria-label': t('Counted texts') });
+  // Veil asks in a dialog of its own who may see it. The addon never learns who that is.
+  const giveAway = async ({ id, name, words, letters }) => {
+    await host.sharing.put({ id: `text-${id}`, title: name, facts: [[t('Words'), number(words)], [t('Letters'), number(letters)]], data: { name, words, letters } });
+    await host.sharing.choose(`text-${id}`);
+  };
   const texts = host.live(
     () => host.db.all(FOUND, [`%${search.input.value.trim().replace(/[\\%_]/g, '\\$&')}%`]),
     rows => fill(list, rows.length ? rows.map(row => h('li', {}, h('div', { class: 'grow' }, h('p', { class: 'any-name' }, row.name), h('p', { class: 'soft small' }, `${many(row.words, '{n} word', '{n} words')} · ${many(row.letters, '{n} letter', '{n} letters')}`)),
+      button({ label: t('Share'), about: row.name, icon: 'share-2', iconOnly: true, onClick: () => host.attempt(() => giveAway(row)) }),
       button({ label: t('Remove'), about: row.name, icon: 'trash', iconOnly: true, onClick: () => host.attempt(() => host.run('forget', { id: row.id })) }))) : h('li', { class: 'soft' }, t('No texts here.'))));
   search.input.addEventListener('input', () => { void texts.reload(); });
 
@@ -39,18 +45,32 @@ export default function start(host) {
     button({ label: t('Download'), about: file.name, icon: 'download', iconOnly: true, onClick: () => host.attempt(() => host.library.save(file.id)) }),
     button({ label: t('Remove'), about: file.name, icon: 'trash', iconOnly: true, onClick: () => host.attempt(async () => { await host.library.remove(file.id); await library.reload(); }) }))) : h('li', { class: 'soft' }, t('No reports yet.'))));
 
+  // Copies that others gave to this person. Their content can be anything, so it is checked before it is used.
+  const copies = h('ul', { class: 'list', 'aria-label': t('From other people') });
+  const others = h('section', { class: 'card stack fill', hidden: true }, h('h2', {}, t('From other people')), copies);
+  const received = host.live(() => host.sharing.received(), found => {
+    others.hidden = !found.length;
+    fill(copies, found.map(({ id, title, data }) => h('li', {}, h('div', { class: 'grow' }, h('p', { class: 'any-name' }, title),
+      h('p', { class: 'soft small' }, Number.isInteger(data?.words) ? many(data.words, '{n} word', '{n} words') : '')),
+    button({ label: t('Remove'), about: title, icon: 'trash', iconOnly: true, onClick: () => host.attempt(async () => { await host.sharing.remove(id, { received: true }); await received.reload(); }) }))));
+  });
+
   fill(host.root, h('div', { class: 'tool' }, files.element, typing,
     h('section', { class: 'card stack fill' }, h('h2', {}, t('Counted before')), search.element, list),
-    h('section', { class: 'card stack fill' }, h('h2', {}, t('Reports')), reports)));
+    others, h('section', { class: 'card stack fill' }, h('h2', {}, t('Reports')), reports)));
 
   // Every action also has a visible button or field. These are shortcuts, named in the description of the addon.
   host.onGamepad('count', countNow);
   host.onGamepad('search', () => search.input.focus());
 
   return {
-    async show() {
+    /** ``path`` is the part of the address behind the addon. The search and calendars open texts like this. */
+    async show(path = '') {
       files.show();
-      await Promise.all([texts.reload(), library.reload(), host.badge('')]);
+      const [, id] = /^text\/(\d+)$/.exec(path) || [];
+      const wanted = id && await host.db.get('SELECT name FROM texts WHERE id = ?', [Number(id)]);
+      if (wanted) search.input.value = wanted.name;
+      await Promise.all([texts.reload(), received.reload(), library.reload(), host.badge('')]);
     },
     receive: files.receive,
   };

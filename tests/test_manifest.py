@@ -44,7 +44,7 @@ def test_the_addons_of_veil_use_the_same_description(addon: Any) -> None:
         ({"name": ""}, "missing"), ({"name": "x" * 41}, "up to 40"), ({"name": "Hel\u202elo"}, "plain text"),
         ({"author": "a\nb"}, "plain text"), ({"author": None}, "plain text"), ({"icon": "<svg>"}, "name of an icon"),
         ({"category": "veil"}, "use one of"), ({"homepage": "javascript:alert(1)"}, "https://"),
-        ({"homepage": "http://example.org"}, "https://"), ({"sdk_version": 2}, "newer version of Veil"),
+        ({"homepage": "http://example.org"}, "https://"), ({"sdk_version": 3}, "newer version of Veil"),
         ({"sdk_version": "1"}, "use the number"), ({"sdk_version": True}, "use the number"), ({"surprise": 1}, "does not exist"),
         ({"permissions": {"folders": ["folders"]}}, "does not exist"), ({"permissions": {"programs": ["ffmpeg"]}}, "entry_backend"),
         ({"permissions": {"shared_folders": True}}, "does not exist"), ({"provides": {"files": ["image"]}}, "does not exist"),

@@ -140,7 +140,7 @@ Change something, pack it again and install the file again. The same version may
 
 | Field | Needed | Meaning |
 |---|---|---|
-| `sdk_version` | yes | The number `1`. An older Veil refuses an addon for a newer SDK and says that Veil needs an update |
+| `sdk_version` | yes | `1`, or `2` if you use one of the permissions of [Elsewhere in Veil](#elsewhere-in-veil). With `1`, your addon also works in older versions. An older Veil refuses an addon for a newer SDK and says that Veil needs an update |
 | `id` | yes | 2 to 28 small letters, digits and `-`, beginning with a letter. It never changes. In Veil it gets `x-` in front, so it can never be the id of a part of Veil |
 | `name` | yes | Up to 40 characters. Names that look like those of Veil or its addons are refused |
 | `version` | yes | Three numbers, such as `1.2.0`. Veil offers an update when they are higher |
@@ -161,6 +161,7 @@ Change something, pack it again and install the file again. The same version may
 | `words` | no | Up to 200 characters with other names for your addon, separated by spaces. Only the search knows them. Since Veil 1.8.0 |
 | `tips` | no | Up to 6 short texts with up to 200 characters about what people may not find by themselves. The Guide shows them next to your addon. Since Veil 1.5.0 |
 | `gamepad_actions` | no | What the buttons `west`, `north`, `l2` and `r2` do on your page: `name`, `label` and `button`. See [Touch, mouse, keyboard and gamepad](#touch-mouse-keyboard-and-gamepad) |
+| `notifications`, `dates`, `measures` | with the permission of the same name | Lists of `id`, `label` and if you like `help`, see [Elsewhere in Veil](#elsewhere-in-veil). Up to 8, 8 and 12 entries. Since Veil 1.11.0 |
 | `settings_schema` | no | See [Settings](#settings) |
 
 Every other field is refused, so a typing mistake never stays unnoticed. All texts are plain text without line breaks. The whole file has up to 64 KB.
@@ -482,6 +483,14 @@ marked as new. Ask only for what you need: fewer permissions mean more trust.
 | `"services": true` | One folder at a storage service of the owner, see [below](#a-folder-in-the-cloud) | `host.service` | `veil.service` |
 | `"programs": ["ffmpeg"]` | Converting videos, sound and pictures, see [below](#ffmpeg). Needs a program | – | `veil.ffmpeg` |
 | `"badge": true` | A short sign next to its name, see [below](#outside-of-your-page) | `host.badge` | `veil.badge` |
+| `"notifications": true` | Notifications and reminders, see [Elsewhere in Veil](#elsewhere-in-veil) | `host.notify`, `host.remind`, `host.reminders` | the same with `veil` |
+| `"dates": true` | Dates for calendars | `host.dates` | `veil.dates` |
+| `"search": true` | Results in the search over everything | `host.search` | `veil.search` |
+| `"measures": true` | Numbers in the statistics | `host.measures` | `veil.measures` |
+| `"sharing": true` | Showing something to other people who use this Veil | `host.sharing` | `veil.sharing`, without `choose` |
+| `"stay_awake": true` | Not being put to rest for a while | `host.stayAwake` | `veil.stayAwake` |
+
+The last six came with Veil 1.11.0 and need `"sdk_version": 2`.
 
 Veil says next to each of them how much trust it needs: **Low risk**, **Some risk** or **High risk**. The dialog before the installation
 shows it, and later the details of the addon in the settings.
@@ -596,6 +605,40 @@ remove it when somebody looks. `widget(name, { value, text, path, part })` says 
 `value` is large, `text` small, `path` the place in your addon that opens, and `part` a bar from 0 to 1. `null` empties it. Veil remembers both, so nothing
 of your addon runs while people look at the homepage. `host.badge` and `host.widget` do the same as `veil.badge` and `veil.widget`.
 
+### Elsewhere in Veil
+
+Since Veil 1.11.0, with `"sdk_version": 2`. Your addon says once what there is, and Veil keeps it and shows it when somebody looks. Nothing of your addon runs for that, so it costs
+nothing while nobody uses it, and your addon does not learn who looked at what. Everybody who uses Veil has own entries.
+
+```js
+// In veil-addon.json:
+"permissions": { "notifications": true, "dates": true, "search": true, "measures": true, "sharing": true },
+"notifications": [{ "id": "report", "label": "Finished reports", "help": "Tells you when all files are counted." }],
+"dates": [{ "id": "counted", "label": "Counted texts" }],
+"measures": [{ "id": "words", "label": "Words counted", "unit": "words" }]
+```
+
+**Notifications.** `notify({ topic, title, text, private, path, key })` says something now and resolves to whether the person wants to hear it. `topic` is an `id` from your description, and
+people can switch off each of them. `private` replaces the text on locked screens, `path` opens a place in your addon, and a note with the same `key` replaces the
+old one. The name of your addon always stands next to it. `remind({ ...note, key, at })` does the same later, also if Veil was restarted by then: `at` is a `Date` or seconds since 1970, within two years.
+The same `key` moves a reminder, `reminders.cancel(key)` takes it back, and `reminders.list()` shows what is to come.
+
+**Dates.** `dates.set(feed, items)` replaces everything of one feed. An item has `title` and `day` such as `2026-03-09`, and if you like `time`, `until`, `text`, `path`, `icon` and `done`.
+People choose in their calendar whether they want to see your feeds.
+
+**Search.** `search.set(items)` replaces everything that the search over all of Veil finds: `title` and `path`, and if you like `text`, `words` that are looked at but not shown, and `icon`.
+Opening a result calls `show(path)`. Fixed places on your page belong into `shortcuts` instead.
+
+**Statistics.** `measures.add(measure, amount, day)` adds to a day, usually one to today. `measures.set(measure, { '2026-03-09': 4 })` says the values of some days, and `null` takes one away. A measure can have
+a `unit`, up to 3 `digits`, and `average` if several days should not be added up. Only the statistics of this person show them, and no other addon gets them.
+
+**Sharing.** `sharing.put({ id, title, detail, text, facts, pairs, data })` prepares something that the others can look at. `text` is Markdown, and `facts` and `pairs` are lists of two texts each. Then `host.sharing.choose(id)`
+opens a dialog of Veil, in which the person chooses who may see it. Only that dialog gives it to anybody, and your addon does not learn to whom. Changes with `put` are seen at once, and `sharing.remove(id)` takes it away from
+everybody. `sharing.list()` gives `{ id, title, created }` of everything that is prepared. With `data`, which is anything that JSON knows, the others can also keep a copy. It then waits in **their** addon: `sharing.received()` lists `{ id, title, created, data }`, and
+`sharing.remove(id, { received: true })` removes it. Check `data` like something from the internet, because another person made it.
+
+**Rest.** Veil puts addons to rest that nobody uses. `stayAwake(seconds)` asks it to wait for up to an hour, such as while somebody has only left the page for a moment. The last word counts, and `0` ends it. Tasks do not need it.
+
 ### What happens to it
 
 What your addon keeps belongs to the owner. The lists and files can go into a backup, and come back from one. When people uninstall your addon,
@@ -629,6 +672,10 @@ the size of all files. Read large files in parts.
 | `tasks` | 5 minutes without news, 1 hour together or up to 6 if you ask for it. The file has up to 2 GB. 1 GB of the disk always stays free |
 | Programs | 4 at a time for all addons, 256 MB of memory for values each |
 | Cards | 1000 at once |
+| Notifications | 30 in an hour, 100 planned reminders |
+| Dates and search | 2000 dates for each feed, 5000 results |
+| Statistics | 1000 days at once |
+| Sharing | 100 prepared things and 100 copies, 1 MB each |
 | Page | 10 seconds to open and to react. 32 questions at a time |
 
 An addon whose program stops working 5 times in a row is switched off, with a note to the user. So is one that cannot be loaded.
@@ -685,6 +732,8 @@ flowchart TB
   check --> pack["Pack it<br>addon.py pack"]
   pack --> push["Push the package<br>and addons.json"]
   push --> add["People add<br>your repository"]
+  push --> list["Or: propose it for<br>the community list"]
+  list --> read
   add --> read["They read what<br>it may do"]
   read --> use["They install and use it"]
   use -->|"new version, they decide"| read
@@ -719,6 +768,25 @@ a folder. Outside of GitHub, any address with `https://` works that leads to an 
 Each entry is the whole description of the addon plus three fields: `package` is an address, also relative to the list, `sha256` is
 the checksum of the package, and `size` its bytes. A repository with only one addon can also have these three fields in its `veil-addon.json` and no list.
 
+### Into the community list
+
+So that people find your addon by its name, propose it for the community list. It is a folder of this repository,
+[docs/community](community/README.md), and everything works without a terminal:
+
+1. Publish the source in a public repository with an open licence, and write its address into `homepage`.
+2. Publish the package in the same repository. Give each version a file of its own, such as `my-addon-1.0.0.veiladdon`.
+3. In Veil, open **Settings**, **Advanced**, **Build an addon**, **Share it**. Choose the package and paste its public address.
+   Veil looks at it like the check on GitHub does, and writes the file for the list. `scripts/community.py add ADDRESS` does the same.
+4. Drop this file into [the folder with the entries](https://github.com/lkotlarenko/Veil/upload/main/docs/community/addons), and choose **Propose changes**.
+
+A check on GitHub answers after a few minutes. It compares the package with its checksum, reads the description, the licence and the
+files, and never runs anything of it. Then a person looks at it. What they look for is written in [docs/community/README.md](community/README.md).
+
+People see the list only after they switched it on. An addon from it has the sign **Community list**, one from elsewhere **Added by you**. The
+question before the installation is the same for both, because no check can promise that an addon means well.
+
+### What people can rely on
+
 - Veil never updates an addon by itself. People see the new version when they look for updates.
 - An update has to come from the same repository. The same id from another one is refused, so nobody can take over your addon or
   what it saved.
@@ -745,7 +813,7 @@ An addon by somebody else cannot use these fields. How such an addon is built is
 
 Everything that worked with SDK 1.0 still works the same way. New permissions and fields are additions, and an older Veil says that it does not know them.
 
-`sdk_version` only goes up when something that this page describes stops working. New functions, fields and icons can come with any version
+`sdk_version` says which rules a description follows. Version 2 came with the permissions of [Elsewhere in Veil](#elsewhere-in-veil), and nothing of version 1 stopped working. New functions, fields and icons can come with any version
 of Veil. `host.sdk` and `veil.sdk` say which ones there are, and `host.has(name)` and `veil.has(name)` whether a certain one is there. Then
 your addon can do without it, or tell people calmly that it needs a newer Veil:
 
@@ -764,3 +832,4 @@ if (host.has('shareFile')) actions.append(button({ label: 'Share', onClick: shar
 | 1.6 | Veil 1.8.0 | Languages: the folder `locales`, `t`, `many`, `number` and `language`, also `veil.language`. The field `words` |
 | 1.7 | Veil 1.9.0 | The kinds of files `ebook` and `document` |
 | 1.8 | Veil 1.10.0 | The kinds of files `table` for `.xlsx` and `export` for `.xml` and `.zip` |
+| 2.0 | Veil 1.11.0 | `"sdk_version": 2` with `notify`, `remind`, `reminders`, `dates`, `search`, `measures`, `sharing` and `stayAwake`, their permissions, and the fields `notifications`, `dates` and `measures`. Addons with `"sdk_version": 1` work as before |

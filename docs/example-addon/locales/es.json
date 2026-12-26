@@ -27,7 +27,11 @@
   "{n} files": {
    "one": "{n} archivo",
    "other": "{n} archivos"
-  }
+  },
+  "Share": "Compartir",
+  "Words": "Palabras",
+  "Letters": "Letras",
+  "From other people": "De otras personas"
  },
  "program": {
   "Word count": "Contador de palabras",
@@ -37,6 +41,10 @@
   "Count": "Contar",
   "Search": "Buscar",
   "Words per minute": "Palabras por minuto",
-  "How fast you read. Most people read 200 to 250 words.": "Lo rápido que lees. La mayoría de las personas lee entre 200 y 250 palabras."
+  "How fast you read. Most people read 200 to 250 words.": "Lo rápido que lees. La mayoría de las personas lee entre 200 y 250 palabras.",
+  "Finished reports": "Informes terminados",
+  "Tells you when all files are counted.": "Te avisa cuando todos los archivos están contados.",
+  "Counted texts": "Textos contados",
+  "words": "palabras"
  }
 }

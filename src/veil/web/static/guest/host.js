@@ -22,6 +22,8 @@ import { taskPage } from './task-page.js';
  * @typedef {{ rows: Record<string, any>[], changes: number, lastId: number }} SqlAnswer
  * @typedef {{ ref: string, name: string, kind: string, size: number }} GivenFile
  * @typedef {(name: string, given?: Record<string, unknown>) => Promise<any>} Ask
+ * @typedef {{ topic: string, title: string, text?: string, private?: string, path?: string, key?: string }} NoteText ``private`` replaces the text where others can see it
+ * @typedef {{ title: string, day: string, time?: string, until?: string, text?: string, path?: string, icon?: string, done?: boolean }} DateItem
  * @typedef {ReturnType<typeof createGuestHost>} GuestHost
  * @typedef {{ show: (path: string) => void | Promise<unknown>, receive?: (files: GivenFile[]) => void }} GuestPage
  */
@@ -42,6 +44,8 @@ export function toText(data) {
 const intoSql = value => (value instanceof Uint8Array ? { $bytes: toText(value) } : value);
 /** @param {Record<string, any>} row @returns {Record<string, any>} */
 const fromSql = row => Object.fromEntries(Object.entries(row).map(([name, value]) => [name, value && typeof value === 'object' ? toBytes(value.$bytes) : value]));
+/** @param {Date | number} at */
+const secondsOf = at => (at instanceof Date ? at.getTime() / 1000 : at);
 /** The action that a button usually causes. Whoever moved it to another button finds it there. @type {Record<string, string>} */
 const PAD_ACTIONS = { west: 'extra', north: 'search', l2: 'zoomOut', r2: 'zoomIn' };
 
@@ -59,7 +63,7 @@ export function createGuestHost(addon, root, ask) {
     ...kit,
     addon, root,
     /** The version of the SDK. It grows with what Veil offers. The same as ``SDK`` in core/manifest.py. */
-    sdk: '1.8',
+    sdk: '2.0',
     /** The language of Veil for this person, such as ``es``, and texts in it. The words lie in ``locales/es.json`` of the addon. */
     language: LANGUAGE, t, many, number,
     /** Whether this Veil offers something, such as ``shareFile`` or ``store.all``. @param {string} name @returns {boolean} */
@@ -150,6 +154,49 @@ export function createGuestHost(addon, root, ask) {
     badge: text => service('badge', { text: String(text ?? '') }),
     /** What a widget of the homepage shows from now on. @param {string} name @param {{ value: string, text?: string, path?: string, part?: number } | null} state @returns {Promise<void>} */
     widget: (name, state) => service('widget', { name, state }),
+    // --- Elsewhere in Veil. The addon writes it down once, and Veil shows it without starting the addon. ---
+    /** Say something outside of the page. A note with the same key replaces the old one. @param {NoteText} note @returns {Promise<boolean>} whether the person wants to hear it */
+    notify: note => service('notify', { ...note }),
+    /** Say something later, also if the addon rests by then. @param {NoteText & { key: string, at: Date | number }} note ``at`` is a date, or seconds since 1970 @returns {Promise<void>} */
+    remind: note => service('remind', { ...note, at: secondsOf(note.at) }),
+    reminders: {
+      /** What is still to come. @returns {Promise<(NoteText & { key: string, at: number })[]>} */
+      list: () => service('reminders.list'),
+      /** @param {string} key @returns {Promise<void>} */
+      cancel: key => service('reminders.cancel', { key }),
+    },
+    /** What calendars show of the addon. */
+    dates: {
+      /** Replace everything of one of the ``dates`` in the description. @param {string} feed @param {DateItem[]} items @returns {Promise<void>} */
+      set: (feed, items) => service('dates.set', { feed, items }),
+    },
+    /** What the search over all of Veil finds. */
+    search: {
+      /** Replace everything. ``words`` are looked at, but not shown. @param {{ title: string, path: string, text?: string, words?: string, icon?: string }[]} items @returns {Promise<void>} */
+      set: items => service('search.set', { items }),
+    },
+    /** The numbers of ``measures`` in the description, for the statistics. */
+    measures: {
+      /** The values of some days, such as ``{ '2026-03-09': 4 }``. ``null`` takes one away. @param {string} measure @param {Record<string, number | null>} days @returns {Promise<void>} */
+      set: (measure, days) => service('measures.set', { measure, days }),
+      /** Add to a day, usually today. @param {string} measure @param {number} [amount] @param {string} [day] @returns {Promise<void>} */
+      add: (measure, amount = 1, day) => service('measures.add', { measure, amount, day }),
+    },
+    /** What people show each other. Only the person decides who gets something, in a dialog of Veil. */
+    sharing: {
+      /** Prepare something, or change it. Whoever may copy it gets ``data``. @param {{ id: string, title: string, detail?: string, text?: string, facts?: [string, string][], pairs?: [string, string][], data?: unknown }} item @returns {Promise<{ id: string, title: string }>} */
+      put: item => service('sharing.put', { ...item }),
+      /** @returns {Promise<{ id: string, title: string, created: number }[]>} */
+      list: () => service('sharing.list'),
+      /** Let the user choose who may see something that was prepared. @param {string} id @returns {Promise<void>} */
+      choose: id => ask('sharing.choose', { id }),
+      /** Copies that others gave to this person. Look closely at ``data`` before using it. @returns {Promise<{ id: string, title: string, created: number, data: any }[]>} */
+      received: () => service('sharing.received'),
+      /** @param {string} id @param {{ received?: boolean }} [options] @returns {Promise<void>} */
+      remove: (id, { received = false } = {}) => service('sharing.remove', { id, received }),
+    },
+    /** Ask Veil not to put the addon to rest for some seconds, up to an hour. Zero ends it. @param {number} seconds @returns {Promise<void>} */
+    stayAwake: seconds => service('stay_awake', { seconds }),
     /** Do something when somebody presses the button of ``gamepad_actions`` in the description. @param {string} name @param {() => void} run */
     onGamepad: (name, run) => { buttons[name] = run; },
     /** Ask a server on the internet. Veil does it, so the server learns nothing about the browser. @param {string} url @param {{ method?: string, headers?: Record<string, string>, body?: string | Uint8Array }} [options] */

@@ -41,7 +41,7 @@ const batch = async statements => question('db.run', { statements: statements.ma
 
 const veil = Object.freeze({
   /** The version of the SDK. It grows with what Veil offers. The same as ``SDK`` in core/manifest.py. */
-  sdk: '1.8',
+  sdk: '2.0',
   /** Whether this Veil offers something, such as ``store.all``. @param {string} name */
   has: name => Boolean(String(name).split('.').reduce((/** @type {any} */ at, key) => (at && Object.hasOwn(at, key) ? at[key] : null), veil)),
   /** The language of the person who asks, such as ``es``. */
@@ -136,6 +136,40 @@ const veil = Object.freeze({
   badge: async text => { question('badge', { text: String(text ?? '') }); },
   /** What a widget of the homepage shows from now on. @param {string} name @param {{ value: string, text?: string, path?: string, part?: number } | null} state */
   widget: async (name, state) => { question('widget', { name, state }); },
+  /** Say something outside of the page. @param {Record<string, unknown>} note topic, title, text, private, path and key @returns {Promise<boolean>} */
+  notify: async note => question('notify', { ...note }),
+  /** Say something later. @param {Record<string, any>} note as above, with a key and ``at``: a date, or seconds since 1970 */
+  remind: async note => { question('remind', { ...note, at: note.at instanceof Date ? note.at.getTime() / 1000 : note.at }); },
+  reminders: Object.freeze({
+    list: async () => question('reminders.list'),
+    /** @param {string} key */
+    cancel: async key => { question('reminders.cancel', { key }); },
+  }),
+  dates: Object.freeze({
+    /** Replace everything of one of the ``dates`` in the description. @param {string} feed @param {Record<string, unknown>[]} items */
+    set: async (feed, items) => { question('dates.set', { feed, items }); },
+  }),
+  search: Object.freeze({
+    /** Replace everything that the search over all of Veil finds. @param {Record<string, unknown>[]} items */
+    set: async items => { question('search.set', { items }); },
+  }),
+  measures: Object.freeze({
+    /** @param {string} measure @param {Record<string, number | null>} days */
+    set: async (measure, days) => { question('measures.set', { measure, days }); },
+    /** @param {string} measure @param {number} [amount] @param {string} [day] */
+    add: async (measure, amount = 1, day) => { question('measures.add', { measure, amount, day }); },
+  }),
+  /** What people show each other. Who gets something is only decided on the page, by the person. */
+  sharing: Object.freeze({
+    /** @param {Record<string, unknown>} item */
+    put: async item => question('sharing.put', { ...item }),
+    list: async () => question('sharing.list'),
+    received: async () => question('sharing.received'),
+    /** @param {string} id @param {{ received?: boolean }} [options] */
+    remove: async (id, { received = false } = {}) => { question('sharing.remove', { id, received }); },
+  }),
+  /** Ask Veil not to put the addon to rest for some seconds, up to an hour. @param {number} seconds */
+  stayAwake: async seconds => { question('stay_awake', { seconds }); },
   /** Let every open page of the addon hear ``host.onChange``, with a short message if there is one. @param {unknown} [data] */
   tellPages: async data => { question('pages.tell', { data: data ?? null }); },
   /** Only in tasks: stop early if the disk has no room for so many bytes. @param {number} bytes */

@@ -309,7 +309,7 @@ class AddonRegistry:
                 "frame": addon.frame and {"token": addon.frame.token, "entry": addon.frame.entry, "has_style": addon.frame.has_style, "author": addon.author, "version": addon.version, "pad_actions": list(addon.frame.pad_actions)},
                 "badge": addon.sign(),
                 "has_style": (addon.ui() / "style.css").is_file(),
-                "accepts": addon.accepts and {"action": addon.accepts.action, "actions": dict(addon.accepts.actions), "kinds": addon.accepts.kinds, "endings": addon.accepts.endings},
+                "lends": addon.lends, "shares": bool(addon.shares), "accepts": addon.accepts and {"action": addon.accepts.action, "actions": dict(addon.accepts.actions), "kinds": addon.accepts.kinds, "endings": addon.accepts.endings},
                 "links": _links_of(addon, settings),
                 "shortcuts": [asdict(shortcut) for shortcut in addon.shortcuts],
                 "programs": self.binaries.packages_of(addon.capabilities.required_binaries),

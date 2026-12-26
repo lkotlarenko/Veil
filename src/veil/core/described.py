@@ -129,6 +129,9 @@ def in_every_language(manifest: Manifest, name: Callable[[str], str] = N) -> Man
         pad_actions=tuple(replace(item, label=mark(item.label)) for item in manifest.pad_actions),
         accepts=accepts and replace(accepts, action=mark(accepts.action), actions={kind: mark(action) for kind, action in accepts.actions.items()}),
         accepts_links=links and replace(links, action=mark(links.action)),
+        notifications=tuple(replace(item, label=mark(item.label), help=mark(item.help)) for item in manifest.notifications),
+        dates=tuple(replace(item, label=mark(item.label), help=mark(item.help)) for item in manifest.dates),
+        measures=tuple(replace(item, label=mark(item.label)) for item in manifest.measures),
     )  # fmt: skip
 
 
@@ -140,7 +143,8 @@ class Described:
     hand over files, which reach ``receive`` of the page. With ``offers_files``,
     the addon answers ``find_files`` and ``locate_file`` for its ``offered_kinds``. With
     ``keeps_files``, it takes new files of the ``kept_kinds`` from other addons in ``keep_file``, and with ``keeps_cards``
-    cards for learning in ``keep_cards``. ``own_files`` may go into a backup. ``together`` is what all people of a household share in it. ``stays_here`` names tables that are never
+    cards for learning in ``keep_cards``. ``lends`` is a kind of its ``shares`` that such a file becomes, so that every tool can
+    hand its result to somebody through ``keep_to_share``. ``own_files`` may go into a backup. ``together`` is what all people of a household share in it. ``stays_here`` names tables that are never
     part of one, because they are about things that only this computer has, and which rows stay after a restore.
     ``notifies`` lists what the owner can hear about in notifications, see ``core/notifications/notes.py``.
     ``calendar_feeds`` lists dates that a calendar may show, see ``core/calendar_feeds.py``. ``own_times`` says that the addon
@@ -164,6 +168,7 @@ class Described:
     keeps_files: ClassVar[bool] = False
     kept_kinds: ClassVar[tuple[str, ...]] = ()  # Without any, all kinds are welcome.
     keeps_cards: ClassVar[bool] = False
+    lends: ClassVar[str] = ""
     settings_schema: ClassVar[tuple[Setting, ...]] = ()
     widgets: ClassVar[tuple[Widget, ...]] = ()
     shortcuts: ClassVar[tuple[Shortcut, ...]] = ()  # What the search always finds.

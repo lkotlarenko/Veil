@@ -12,21 +12,27 @@ import re
 import secrets
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
+from datetime import date
 from pathlib import Path
 from typing import Any, ClassVar, cast
 
+from veil.core.calendar_feeds import DatedItem
 from veil.core.community.extras import Places
 from veil.core.community.packages import Package
 from veil.core.community.runner import Crash, Runner
 from veil.core.community.services import Services
+from veil.core.community.told import SHARED_KIND, Told
 from veil.core.contract import Addon, AddonContext, Call, FileReply, Receiver, Reply, Route
 from veil.core.described import Frame, in_every_language
 from veil.core.errors import Problem
+from veil.core.figures import Figures
+from veil.core.finding import Found, Query
 from veil.core.glances import Glance
 from veil.core.i18n import by_others, language, languages, t
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import Job, JobHandler
 from veil.core.media_types import FILE_KINDS, local_type
+from veil.core.sharing import Parcel, Shareable, SharedItem
 
 PREFIX = "x-"  # No addon of Veil begins like this, so none can ever have the same id.
 MAX_GIVEN = 500
@@ -47,7 +53,8 @@ class Guest(Addon):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         manifest = self.package.manifest
-        self._services = Services(self.id, manifest, context, self.places, self.steps)
+        self._told = Told(self.id, manifest, context, self.places.told)
+        self._services = Services(self.id, manifest, context, self.places, self.steps, self._told)
 
     def steps(self) -> list[str]:
         """The files that make the tables of its database."""
@@ -199,6 +206,35 @@ class Guest(Addon):
     def glance(self, name: str) -> Glance | None:
         return self.places.shown.get(self.id, name)
 
+    def plan_reminders(self, now: float) -> None:
+        if self.capabilities.notifications:
+            self._told.plan(now)
+
+    def dated_items(self, feed: str, first: date, last: date) -> Sequence[DatedItem]:
+        return self._told.dated(feed, first, last)
+
+    def find_items(self, query: Query) -> Sequence[Found]:
+        return self._told.find(query)
+
+    def measured(self, measure: str, first: date, last: date) -> Mapping[date, float]:
+        return self._told.measured(measure, first, last)
+
+    def figures(self) -> Figures | None:
+        return self._told.figures()
+
+    def shared_item(self, kind: str, item: str) -> SharedItem | None:
+        return self._told.shared_item(item)
+
+    def pack_shared(self, job: Job, kind: str, item: str) -> Parcel:
+        return self._told.pack(item)
+
+    def unpack_shared(self, job: Job, parcel: Parcel) -> str:
+        self._told.unpack(parcel, secrets.token_hex(8))
+        return ""
+
+    def may_rest(self) -> bool:
+        return self._told.may_rest()
+
     @classmethod
     def sign(cls) -> str:
         found = cls.places.shown.get(cls.id, "") if cls.capabilities.badge else None
@@ -234,6 +270,8 @@ def make(package: Package, runner: Runner, places: Places, crashed: Callable[[st
     members = {
         "package": package, "runner": runner, "places": places, "crashed": staticmethod(crashed),
         "id": PREFIX + manifest.id, "service_place": f"veil-addon-{manifest.id}",
+        "notifies": manifest.notifications, "calendar_feeds": manifest.dates, "measures": manifest.measures, "tells_figures": wants.measures,
+        "can_search": wants.search, "shares": (Shareable(SHARED_KIND, whole=True),) if wants.sharing else (),
         "frame": Frame(secrets.token_urlsafe(24), manifest.entry_frontend.rpartition("/")[2], package.page_file, f"{package.page_folder}/style.css" in package.files, package.page_words, tuple(action.public() for action in manifest.pad_actions)),
     }  # fmt: skip
     addon = cast(type[Guest], type("InstalledAddon", (Guest,), members))

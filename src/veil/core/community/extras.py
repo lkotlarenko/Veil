@@ -15,6 +15,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
 
 from veil.core.community.shelf import MAX_FILE, Databases, Library, Writing
+from veil.core.community.told import TellTables
 from veil.core.contract import AddonContext
 from veil.core.database import Database
 from veil.core.errors import Problem
@@ -73,12 +74,14 @@ class Places:
     databases: Databases
     library: Library
     shown: Shown
+    told: TellTables
 
     def forget(self, addon: str) -> None:
         self.data.forget(addon)
         self.databases.forget(addon)
         self.library.forget(addon)
         self.shown.forget(addon)
+        self.told.forget(addon)
 
 
 def whole(given: Mapping[str, Any], name: str, usual: int, least: int, most: int) -> int:

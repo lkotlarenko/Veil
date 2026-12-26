@@ -12,8 +12,14 @@ function count(text, speed) {
   return { words: words.length, letters: [...text].length, minutes: Math.ceil(words.length / speed) };
 }
 
-/** Say on the homepage and on all open pages that something changed. */
+/**
+ * Say everywhere that something changed. Veil keeps what it gets here, and shows it on the homepage, in the search and in calendars
+ * without starting this program again.
+ */
 async function tellEverybody(veil, news = null) {
+  const newest = await veil.db.all('SELECT id, name, words, counted FROM texts ORDER BY id DESC LIMIT 1000');
+  await veil.search.set(newest.map(({ id, name, words }) => ({ title: name, text: `${words} words`, path: `text/${id}` })));
+  await veil.dates.set('counted', newest.map(({ id, name, counted }) => ({ title: name, day: counted.slice(0, 10), path: `text/${id}` })));
   const { texts, words } = await veil.db.get('SELECT COUNT(*) AS texts, COALESCE(SUM(words), 0) AS words FROM texts');
   await veil.widget('total', texts ? { value: `${words} words`, text: `in ${texts} ${texts === 1 ? 'text' : 'texts'}` } : null);
   await veil.tellPages(news);
@@ -28,12 +34,14 @@ export default {
       if (found.words) {
         const name = text.trim().replace(/\s+/g, ' ').slice(0, 60);
         await veil.db.run(ADD, [name, found.words, found.letters, new Date().toISOString()]);
+        await veil.measures.add('words', found.words);
         await tellEverybody(veil);
       }
       return found;
     },
     async forget({ id }, veil) {
       await veil.db.run('DELETE FROM texts WHERE id = ?', [id]);
+      await veil.sharing.remove(`text-${id}`);  // Nobody sees it any more.
       await tellEverybody(veil);
     },
   },
@@ -58,7 +66,10 @@ export default {
       await veil.write('words.csv', table);
       // Its own copy. Other addons can use it, because this addon offers its files of the kind text.
       await veil.library.add('words.csv', table);
+      if (words) await veil.measures.add('words', words);
       await veil.badge('New');
+      // It is only heard by people who left the page. Each of them decides in the settings whether they want that.
+      await veil.notify({ topic: 'report', key: 'report', title: 'The report is ready', text: `${words} words in ${files.length} ${files.length === 1 ? 'file' : 'files'}` });
       await veil.tellPages();
       return { files: files.length, words };
     },
