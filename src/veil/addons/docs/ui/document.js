@@ -262,7 +262,9 @@ export function createDocument(host, text, { leave, folders }) {
     /** @param {number} id 0 is a new one @param {Block[]} [first] */
     open: async (id, first) => {
       if (active && id && id === saved.id) return;
+      element.hidden = true; // Until it is there, nobody can write something that would be forgotten.
       const next = id ? (await host.api(`document?id=${id}`)).document : { ...fresh(), ...(first && { blocks: first }) };
+      element.hidden = false;
       active = true;
       saver.use(true);
       take(next);

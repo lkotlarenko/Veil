@@ -334,7 +334,10 @@ export function createPaper(host, { leave, folders }) {
     /** @param {number} id */
     open: async id => {
       if (active && id === saved.id) return;
+      // Until it is there, nobody can press something that would be forgotten.
+      element.hidden = true;
       const next = (await host.api(`paper?id=${id}`)).paper;
+      element.hidden = false;
       active = true;
       saver.use(true);
       at = 0;

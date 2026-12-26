@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import re
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -201,6 +203,24 @@ def test_a_form_is_filled_in_next_to_the_page(open_page: OpenPage, docs: DocsAdd
     with page.expect_download() as download:
         ready.click()
     assert "Ada Example" in words_in(download.value.path().read_bytes())
+
+
+def test_nothing_can_be_pressed_before_the_pdf_is_there(open_page: OpenPage, docs: DocsAddon) -> None:
+    """Otherwise a fast press would be forgotten as soon as the PDF arrives."""
+    page = open_page("#/docs")
+
+    def slowly(route: Any) -> None:
+        time.sleep(0.7)
+        route.continue_()
+
+    page.route(re.compile(r"/paper\?id="), slowly)
+    page.get_by_role("button", name="Edit a PDF").click()
+    with page.expect_file_chooser() as chooser:
+        page.get_by_role("dialog").get_by_role("button", name="From this device").click()
+    chooser.value.set_files([{"name": "one.pdf", "mimeType": "application/pdf", "buffer": empty_pages((100, 200), (200, 100))}])  # fmt: skip
+    page.get_by_role("dialog").get_by_role("button", name="Open", exact=True).click()
+    page.get_by_role("button", name="All pages").click(timeout=60_000)
+    expect(page.locator(".docs-pages .tile")).to_have_count(2)
 
 
 def test_pages_are_sorted_turned_added_and_deleted(open_page: OpenPage, docs: DocsAddon) -> None:
