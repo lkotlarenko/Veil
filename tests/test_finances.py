@@ -452,6 +452,8 @@ def test_people_share_a_budget_but_no_entries(purse: Purse) -> None:
     for values, status in (({"amount": "25,50", "what": "Market"}, 200), ({"amount": "-3"}, 400), ({"amount": "x"}, 400), ({"amount": "1.0055"}, 400)):  # fmt: skip
         reply = ben.browser.post("/api/shared/change", {"id": share["id"], "version": "1", "values": values})  # fmt: skip
         assert reply.status == status, reply.json
+    old = {"id": share["id"], "version": "0", "values": {"amount": "1"}}
+    assert ben.browser.post("/api/shared/change", old).status == 409
     (now,) = purse.get("plans")["budgets"]
     assert (now["spent"], now["shared"]) == (3550, 2550) and purse.balance(bank) == -1000
     (line,) = purse.get(f"guests/{budget}")["guests"]

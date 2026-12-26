@@ -31,7 +31,7 @@ the [changelog](../CHANGELOG.md).
 | 1.7 Quiet and quick | 1.7.0 | Graphs for addons and the computer, tools that rest while nobody needs them, room for games, new pages on the website | Done |
 | 1.8 In your language | 1.8.0 | Portuguese and Spanish, stronger protection of the login, recovery after a crash, users who share, simpler themes, a warm first start | Done |
 | 1.9 Listen, read and write | 1.9.0 | Tunes, Books and Docs, and more from the Media Downloader | Done |
-| 1.10 Life and learning | 1.10.0 | Finances and Health, more in Meds and Kana, deeper statistics | In progress |
+| 1.10 Life and learning | 1.10.0 | Finances and Health, more in Meds and Kana, deeper statistics | Done |
 | 1.11 Together | 1.11.0 | Addons by others to discover inside Veil, the second version of the SDK, credits, sharing everywhere | Planned |
 | 2.0 One whole | 2.0.0 | A pass over every screen in every language, a deep search for mistakes, tidy code and documents, a new website | Planned |
 

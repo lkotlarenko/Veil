@@ -134,7 +134,7 @@ def test_a_video_goes_straight_into_another_addon(
     page.get_by_role("button", name="Put into Drop").click()
     expect(page.get_by_text("is in Drop.")).to_be_visible()
     page.get_by_role("button", name="Edit", exact=True).click()
-    expect(page.get_by_role("heading", name="Editor")).to_be_visible()
+    expect(page.get_by_role("heading", name="Sea song.mp4")).to_be_visible()  # Open in the Editor already.
 
 
 @needs_tools

@@ -13,6 +13,7 @@ import json
 import sqlite3
 import zipfile
 from collections.abc import Callable, Iterator, Sequence
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -23,7 +24,8 @@ from tests.conftest import Serve
 from tests.helpers import finish
 from tests.test_health import API, Body, body, clock  # noqa: F401 - fixtures
 from tests.test_inputs import upload
-from veil.addons.health import exchange
+from veil.addons.health import exchange, export_worker
+from veil.core.media.picture_worker import Refused
 from veil.core.sheets.cells import looks_like_formula
 
 DTD = b"""<?xml version="1.0" encoding="UTF-8"?>
@@ -192,11 +194,10 @@ def test_a_huge_file_in_a_small_one_ends(files: Files, monkeypatch: pytest.Monke
 
 
 def connect(path: Path, *statements: tuple[str, Sequence[Any]]) -> bytes:
-    base = sqlite3.connect(path)
-    for sql, values in statements:
-        base.execute(sql, values)
-    base.commit()
-    base.close()
+    with closing(sqlite3.connect(path)) as base:
+        for sql, values in statements:
+            base.execute(sql, values)
+        base.commit()
     return path.read_bytes()
 
 
@@ -237,6 +238,40 @@ def test_a_database_can_do_nothing_but_give_rows(files: Files, tmp_path: Path) -
     }.items()):  # fmt: skip
         data = connect(tmp_path / f"b{number}.db", (f"CREATE TABLE {table} ({columns})", ()))
         files.refused(f"b{number}.zip", zipped(a_dot_db=data))
+
+
+def test_each_wall_of_the_reader_stands_alone(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The worker has several protections behind one another. This looks at each without the others."""
+    path = tmp_path / "a.db"
+    connect(path, ("CREATE TABLE t (a INTEGER)", ()))
+    base = export_worker.open_base(path)
+    assert base.execute("SELECT a FROM t").fetchall() == []
+    for sql in (
+        "SELECT abs(1)",
+        "ATTACH ':memory:' AS more",
+        "PRAGMA query_only = OFF",
+        "CREATE TEMP TABLE b (a)",
+        "DELETE FROM t",
+    ):
+        with pytest.raises(sqlite3.DatabaseError, match=r"authoriz|prohibited"):
+            base.execute(sql)
+    base.close()
+    virtual = tmp_path / "virtual.db"
+    try:
+        connect(virtual, ("CREATE VIRTUAL TABLE weight_record_table USING fts5(time, zone_offset, weight)", ()))  # fmt: skip
+    except sqlite3.OperationalError:
+        pass  # This Python has none, so nobody can use one either.
+    else:
+        with pytest.raises(Refused, match="format"):
+            export_worker.read_connect(virtual)
+    monkeypatch.setattr(export_worker, "MAX_BASE", 1000)
+    archive = zipfile.ZipFile(io.BytesIO(zipped(a_dot_db=bytes(5000))))
+    with pytest.raises(Refused, match="large"):
+        export_worker._unpack(archive, archive.infolist()[0], tmp_path / "large")
+    found = export_worker.Found()
+    for end in (datetime(2026, 3, 9, 22), datetime(2026, 3, 1, 22), datetime(2026, 2, 28)):
+        found.sleep(datetime(2026, 3, 1, 22), end)
+    assert json.loads(found.answer("connect", True))["sleep"] == []
 
 
 # --- Tables ---

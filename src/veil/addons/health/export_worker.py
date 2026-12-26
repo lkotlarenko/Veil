@@ -15,6 +15,7 @@ import sqlite3
 import sys
 import zipfile
 from collections.abc import Callable, Iterator
+from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import IO, Any
@@ -227,35 +228,37 @@ def _wall(millis: object, offset: object) -> datetime | None:
 
 
 def read_connect(path: Path) -> bytes:
-    found = Found()
     try:
-        base = open_base(path)
-        # A view or a virtual table could do more than give rows, so only real tables count.
-        tables = {
-            name for name, sql in base.execute("SELECT name, sql FROM sqlite_master WHERE type = 'table' LIMIT 2000")
-            if isinstance(name, str) and isinstance(sql, str) and re.match(r"\s*CREATE\s+TABLE\b", sql, re.IGNORECASE)
-        }  # fmt: skip
-        wanted = tables & {*CONNECT, PRESSURES, NIGHTS}
-        # SQLite asks nobody before it runs the functions of a computed column. A real export has none.
-        if not wanted or any(
-            row[6] for table in wanted for row in base.execute(f"PRAGMA table_xinfo({table})")
-        ):
-            raise Refused("format")
-        for table, (what, column, convert) in CONNECT.items():
-            rows = list(_rows(base, tables, table, ("time", "zone_offset", column))) or _rows(base, tables, table, ("start_time", "start_zone_offset", column))  # fmt: skip
-            for millis, offset, value in rows:
-                if (at := _wall(millis, offset)) and isinstance(value, int | float):
-                    found.add(what, f"{at:%Y-%m-%d}", f"{at:%H:%M}", convert(value))
-        for millis, offset, high, low in _rows(base, tables, PRESSURES, ("time", "zone_offset", "systolic", "diastolic")):  # fmt: skip
-            if (at := _wall(millis, offset)) and isinstance(high, int | float) and isinstance(low, int | float):  # fmt: skip
-                found.add("pressure", f"{at:%Y-%m-%d}", f"{at:%H:%M}", float(high), float(low))
-        for begins, shift, ends, end_shift in _rows(base, tables, NIGHTS, ("start_time", "start_zone_offset", "end_time", "end_zone_offset")):  # fmt: skip
-            begin, end = _wall(begins, shift), _wall(ends, end_shift)
-            if begin and end:
-                found.sleep(begin, end)
-        base.close()
+        # A file that stays open cannot be deleted on Windows.
+        with closing(open_base(path)) as base:
+            return _read_base(base)
     except sqlite3.DatabaseError as exc:
         raise Refused("broken") from exc
+
+
+def _read_base(base: sqlite3.Connection) -> bytes:
+    found = Found()
+    # A view or a virtual table could do more than give rows, so only real tables count.
+    tables = {
+        name for name, sql in base.execute("SELECT name, sql FROM sqlite_master WHERE type = 'table' LIMIT 2000")
+        if isinstance(name, str) and isinstance(sql, str) and re.match(r"\s*CREATE\s+TABLE\b", sql, re.IGNORECASE)
+    }  # fmt: skip
+    wanted = tables & {*CONNECT, PRESSURES, NIGHTS}
+    # SQLite asks nobody before it runs the functions of a computed column. A real export has none.
+    if not wanted or any(row[6] for table in wanted for row in base.execute(f"PRAGMA table_xinfo({table})")):
+        raise Refused("format")
+    for table, (what, column, convert) in CONNECT.items():
+        rows = list(_rows(base, tables, table, ("time", "zone_offset", column))) or _rows(base, tables, table, ("start_time", "start_zone_offset", column))  # fmt: skip
+        for millis, offset, value in rows:
+            if (at := _wall(millis, offset)) and isinstance(value, int | float):
+                found.add(what, f"{at:%Y-%m-%d}", f"{at:%H:%M}", convert(value))
+    for millis, offset, high, low in _rows(base, tables, PRESSURES, ("time", "zone_offset", "systolic", "diastolic")):  # fmt: skip
+        if (at := _wall(millis, offset)) and isinstance(high, int | float) and isinstance(low, int | float):  # fmt: skip
+            found.add("pressure", f"{at:%Y-%m-%d}", f"{at:%H:%M}", float(high), float(low))
+    for begins, shift, ends, end_shift in _rows(base, tables, NIGHTS, ("start_time", "start_zone_offset", "end_time", "end_zone_offset")):  # fmt: skip
+        begin, end = _wall(begins, shift), _wall(ends, end_shift)
+        if begin and end:
+            found.sleep(begin, end)
     return found.answer("connect", True)
 
 

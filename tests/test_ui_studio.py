@@ -188,7 +188,8 @@ def test_the_look_can_be_copied(open_page: OpenPage) -> None:
         page.get_by_role("button", name=button, exact=True).click()
         wait_for(lambda: page.evaluate("navigator.clipboard.readText()") == text)  # noqa: B023 - it is asked at once
     page.get_by_label("Search for an icon").fill("arrow left")
-    assert page.locator(".studio-icon:visible").count() == 2
+    found = page.locator(".studio-icon:visible").all_inner_texts()
+    assert "arrow-left" in found and all("arrow" in name and "left" in name for name in found), found
     page.get_by_role("button", name="arrow-left", exact=True).click()
     wait_for(lambda: page.evaluate("navigator.clipboard.readText()") == "arrow-left")
     page.get_by_label("Search for an icon").fill("nothing like it")

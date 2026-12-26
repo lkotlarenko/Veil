@@ -17,9 +17,9 @@ from tests.test_ui_site import Open, site, visit  # noqa: F401 - fixtures
 from veil.addons.calendar.book import Book
 from veil.addons.calendar.rules import between, check_rule, with_end
 from veil.addons.calendar.schema import MIGRATIONS as CALENDAR
-from veil.addons.meds.cabinet import Cabinet
+from veil.addons.meds.cabinet import Cabinet, wall
 from veil.addons.meds.log import Log
-from veil.addons.meds.numbers import first_day, summary
+from veil.addons.meds.numbers import first_day, insights, summary
 from veil.addons.meds.schema import MIGRATIONS as MEDS
 from veil.addons.notes.dates import written
 from veil.core.database import Database
@@ -185,6 +185,7 @@ def test_medicines_are_kept_like_in_the_program(visit: Open, database: Database)
         {"kind": "times", "times": [{"at": "12:00", "amount": 1}], "days": {"kind": "week", "on": [1, 3, 7]}, "from": "2026-01-01", "until": ""},
         {"kind": "hours", "every": 7, "at": "05:00", "amount": 1, "from": "2026-02-10", "until": ""},
         {"kind": "needed", "amount": 1, "gap": 6, "most": 3},
+        {"kind": "times", "times": [{"at": "22:30", "amount": 1}], "days": {"kind": "every", "days": 10}, "from": "2026-01-25", "until": ""},
     ]  # fmt: skip
     ids: list[tuple[int, int]] = []
     for number, plan in enumerate(plans):
@@ -208,7 +209,26 @@ def test_medicines_are_kept_like_in_the_program(visit: Open, database: Database)
             day = now.date() - timedelta(days=back)
             assert same(asked(page, "meds", f"day?day={day}"))["doses"] == same([{**dose, "medicine": next(ours for ours, theirs in ids if theirs == dose["medicine"])} for dose in log.day(day)["doses"]])  # fmt: skip
         today = now.date()
-        assert asked(page, "meds", "numbers?medicine=0") == {**summary(log.between(first_day(today), today, cabinet.all()), today), "today": str(today)}  # fmt: skip
+        doses = list(log.between(first_day(today), today, cabinet.all()))
+        ours = asked(page, "meds", "numbers?medicine=0")
+        for one in ours["medicines"]:
+            one["id"] = names[one["id"]]
+        theirs = {**summary(doses, today), **insights(doses, today), "today": str(today)}
+        for numbers in (ours, theirs):
+            numbers["medicines"].sort(key=lambda one: int(one["id"]))
+        assert ours == theirs
+        mine = {
+            names[one["id"]]: (one["next"], one["last_refill"])
+            for one in asked(page, "meds", "medicines")["medicines"]
+        }
+        last = cabinet.last_refills()
+        assert mine == {
+            one.id: (wall(slot.at) if (slot := one.next(now)) else "", last.get(one.id, 0))
+            for one in cabinet.all()
+        }
+        assert {names[one["id"]] for one in asked(page, "meds", "day")["low"]} == {
+            one.id for one in cabinet.active() if one.stock is not None and one.stock <= one.low
+        }
         assert [medicine["stock"] for medicine in asked(page, "meds", "medicines")["medicines"]] == [medicine.stock for medicine in cabinet.all()]  # fmt: skip
 
     def write(number: int, state: str, slot: str = "", **more: Any) -> None:
@@ -229,6 +249,18 @@ def test_medicines_are_kept_like_in_the_program(visit: Open, database: Database)
         write(4, "taken")
         write(4, "skipped")
         compare()
+        asked(page, "meds", "refill", {"id": ids[0][0], "count": 7})
+        cabinet.refill(ids[0][1], 7)
+        compare()
+    newest = asked(page, "meds", f"refills/{ids[0][0]}")["refills"]
+    theirs = cabinet.refills(ids[0][1])
+    assert [(one["at"], one["count"], one["stock"]) for one in newest] == [(one["at"], one["count"], one["stock"]) for one in theirs]  # fmt: skip
+    asked(page, "meds", "refill/undo", {"id": newest[0]["id"]})
+    cabinet.undo_refill(theirs[0]["id"])
+    compare()
+    for state in ("taken", "late", "skipped", "missed"):
+        found = asked(page, "meds", f"history?medicine=0&before=&state={state}")
+        assert found["days"] and all(dose["state"] in {state, *(["late"] if state == "taken" else [])} for day in found["days"] for dose in day["doses"])  # fmt: skip
     data = {**asked(page, "meds", f"medicine/{ids[0][0]}")["medicine"], "plan": plans[2]}
     asked(page, "meds", "save", data)
     cabinet.save({**data, "id": ids[0][1]})

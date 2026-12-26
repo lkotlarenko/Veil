@@ -12,11 +12,15 @@ import { keep, notHere } from './store.js';
 /** @typedef {{ since: string, until: string, plan: Plan }} Period */
 /** @typedef {{ id: number, name: string, strength: number | null, unit: string, form: string, colour: string, note: string, photo: string, stock: number | null, low: number, remind: boolean, archived: boolean, version: number, created: string, periods: Period[] }} Medicine */
 /** @typedef {{ id: number, medicine: number, day: string, slot: string, state: string, at: string, amount: number, used: number, note: string }} Entry */
+/** @typedef {{ id: number, medicine: number, at: string, count: number, stock: number }} Refill */
 /** @typedef {{ medicine: Medicine, slot: string, state: string, amount: number, id: number, at: string, note: string }} Dose */
 
 const MAX_MEDICINES = 30; // The browser gives a website little room.
 const MAX_DOSES = 5000;
 const PAGE_DAYS = 14;
+const FILTERED_DAYS = 366;
+const INSIGHT_DAYS = 90;
+const MAX_CYCLE = 366;
 const AHEAD = 366;
 const MINUTE = 60_000;
 
@@ -46,7 +50,7 @@ function fresh() {
     const slot = `${addDays(day, index)}T08:00`;
     return { id: index + 1, medicine: 1, day: slot.slice(0, 10), slot, state: index === 6 ? 'late' : 'taken', at: later(slot, index === 6 ? 90 : 5), amount: 1, used: 1, note: '' };
   });
-  return { last: 20, medicines, entries: /** @type {Entry[]} */ (entries) };
+  return { last: 20, medicines, entries: /** @type {Entry[]} */ (entries), refills: /** @type {Refill[]} */ ([]) };
 }
 const kept = keep('meds', fresh);
 /** @typedef {ReturnType<typeof fresh>} State */
@@ -67,7 +71,8 @@ function slots(plan, start, end) {
     return found;
   }
   for (let day = start.slice(0, 10); `${day}T00:00` < end; day = addDays(day, 1)) {
-    const { kind, on, off } = plan.days;
+    const { kind, on, off, days } = plan.days;
+    if (kind === 'every' && daysBetween(plan.from, day) % days) continue;
     if (kind === 'week' ? !on.includes(weekday(day) || 7) : kind === 'cycle' && daysBetween(plan.from, day) % (on + off) >= on) continue;
     for (const { at: clock, amount } of plan.times) { const at = `${day}T${clock}`; if (at >= start && at < end) found.push({ at, amount }); }
   }
@@ -81,6 +86,16 @@ const expected = (medicine, start, end) => medicine.periods.flatMap(({ since, un
 const planOf = medicine => medicine.periods.at(-1)?.plan || { kind: 'needed', amount: 1, gap: 0, most: 0 };
 /** @param {Medicine} medicine */
 const doseOf = medicine => (medicine.strength === null ? '' : `${Number(medicine.strength.toFixed(4))} ${medicine.unit}`.trim());
+/** The next moment at which something is planned. @param {Medicine} medicine */
+function next(medicine) {
+  const period = medicine.periods.at(-1);
+  if (medicine.archived || !period || period.until) return '';
+  const start = later(now(), 1) > period.since ? later(now(), 1) : period.since;
+  const begins = period.plan.kind !== 'needed' && `${period.plan.from}T00:00` > start ? `${period.plan.from}T00:00` : start;
+  return slots(period.plan, begins, later(begins, (MAX_CYCLE + 8) * 1440))[0]?.at || '';
+}
+/** The refills of a medicine, the newest first. A demo that was kept from before has none. @param {State} state @param {number} id */
+const refillsOf = (state, id) => (state.refills || []).filter(refill => refill.medicine === id).sort((a, b) => b.id - a.id);
 /** @param {Medicine} medicine */
 const shown = medicine => { const { periods, created, ...rest } = medicine; return { ...rest, plan: planOf(medicine), dose: doseOf(medicine) }; };
 
@@ -102,11 +117,14 @@ function between(state, first, last, medicines) {
 /** @param {Dose} dose */
 const line = ({ medicine, id, slot, state, amount, at, note }) => ({ id, medicine: medicine.id, name: medicine.name, dose: doseOf(medicine), form: medicine.form, colour: medicine.colour, slot, state, amount, at, note });
 
+/** The program rounds a half to the even number. @param {number} value */
+const even = value => (Math.round(value) - value === 0.5 && Math.round(value) % 2 ? Math.floor(value) : Math.round(value));
+
 /** @param {string[]} states */
 function counted(states) {
   const [taken, late, skipped, missed] = ['taken', 'late', 'skipped', 'missed'].map(name => states.filter(state => state === name).length);
   const all = taken + late + missed;
-  return { taken, late, skipped, missed, rate: !all ? null : missed ? Math.min(99, Math.round(100 * (taken + late) / all)) : 100 };
+  return { taken, late, skipped, missed, rate: !all ? null : missed ? Math.min(99, even(100 * (taken + late) / all)) : 100 };
 }
 
 /** @param {State} state @param {Medicine[]} medicines */
@@ -128,7 +146,22 @@ function numbers(state, medicines) {
   }
   /** @param {(day: string) => boolean} fits */
   const those = fits => counted([...days].flatMap(([day, states]) => (fits(day) ? states : [])));
-  return { streak: run, longest, recent: those(day => day > addDays(present, -30)), months: months.map(month => ({ month, ...those(day => day.startsWith(month)) })), needed, today: present };
+  return { streak: run, longest, recent: those(day => day > addDays(present, -30)), months: months.map(month => ({ month, ...those(day => day.startsWith(month)) })), needed, today: present, ...insights(state, present, medicines) };
+}
+
+/** When it works well and when it does not, like ``insights`` of the addon. @param {State} state @param {string} present @param {Medicine[]} medicines */
+function insights(state, present, medicines) {
+  const doses = between(state, addDays(present, 1 - INSIGHT_DAYS), present, medicines).filter(({ slot, state: what }) => slot && !['due', 'open'].includes(what));
+  /** @param {(dose: Dose) => boolean} fits */
+  const those = fits => counted(doses.filter(fits).map(dose => dose.state));
+  const hour = (/** @type {Dose} */ dose) => Number(dose.slot.slice(11, 13));
+  /** @type {[string, (hour: number) => boolean][]} */
+  const parts = [['morning', at => at >= 5 && at < 11], ['noon', at => at >= 11 && at < 17], ['evening', at => at >= 17 && at < 22], ['night', at => at >= 22 || at < 5]];
+  return {
+    parts: parts.map(([part, fits]) => ({ part, ...those(dose => fits(hour(dose))) })).filter(({ rate }) => rate !== null),
+    weekdays: Array.from({ length: 7 }, (_, index) => those(dose => (weekday(dose.slot.slice(0, 10)) || 7) === index + 1)),
+    medicines: medicines.map(medicine => ({ id: medicine.id, ...those(dose => dose.medicine === medicine) })).filter(({ rate }) => rate !== null),
+  };
 }
 
 // --- Changing ---
@@ -251,18 +284,27 @@ const ANSWERS = {
       const { gap } = planOf(medicine);
       return { ...shown(medicine), last, again: last && gap ? later(last, gap * 60) : '', count: doses.filter(dose => dose.medicine === medicine && dose.state !== 'skipped').length };
     });
-    return { doses: doses.map(line), needed, day, today: today(), now: now(), any: state.medicines.some(medicine => !medicine.archived) };
+    const active = state.medicines.filter(medicine => !medicine.archived);
+    const coming = inOrder(state).map(medicine => ({ medicine, at: next(medicine) })).filter(({ at }) => at);
+    const soonest = coming.map(({ at }) => at).sort()[0];
+    const low = active.filter(({ stock, low: least }) => stock !== null && stock <= least).map(medicine => ({ ...shown(medicine), last_refill: refillsOf(state, medicine.id)[0]?.count || 0 }));
+    return { low, ...(soonest && { next: { at: soonest, names: coming.filter(({ at }) => at === soonest).map(({ medicine }) => `${medicine.name} ${doseOf(medicine)}`.trim()) } }), doses: doses.map(line), needed, day, today: today(), now: now(), any: state.medicines.some(medicine => !medicine.archived) };
   },
-  medicines: state => ({ medicines: inOrder(state).map(medicine => ({ ...shown(medicine), empty: empty(medicine) })) }),
+  medicines: state => ({ medicines: inOrder(state).map(medicine => ({ ...shown(medicine), empty: empty(medicine), next: next(medicine), last_refill: refillsOf(state, medicine.id)[0]?.count || 0 })), today: today() }),
   history: (state, query) => {
     const last = [query.get('before') || today(), today()].sort()[0];
-    const first = addDays(last, 1 - PAGE_DAYS);
+    /** @type {Record<string, string[]>} */
+    const kinds = { taken: ['taken', 'late'], late: ['late'], skipped: ['skipped'], missed: ['missed'] };
+    const wanted = kinds[query.get('state') || ''];
+    const first = addDays(last, 1 - (wanted ? FILTERED_DAYS : PAGE_DAYS));
     const medicines = chosen(state, query);
     /** @type {Record<string, ReturnType<typeof line>[]>} */
     const days = {};
-    for (const dose of between(state, first, last, medicines)) (days[(dose.slot || dose.at).slice(0, 10)] ??= []).push(line(dose));
+    for (const dose of between(state, first, last, medicines)) if (!wanted || wanted.includes(dose.state)) (days[(dose.slot || dose.at).slice(0, 10)] ??= []).push(line(dose));
     const begins = [today(), ...medicines.map(medicine => medicine.created.slice(0, 10)), ...state.entries.map(entry => entry.day)].sort()[0];
-    return { days: Object.keys(days).sort().reverse().map(day => ({ day, doses: days[day] })), before: first > begins ? addDays(first, -1) : '' };
+    const all = Object.keys(days).sort().reverse();
+    const some = all.slice(0, PAGE_DAYS);
+    return { days: some.map(day => ({ day, doses: days[day] })), before: all.length > some.length ? addDays(some[some.length - 1], -1) : first > begins ? addDays(first, -1) : '' };
   },
   numbers: (state, query) => numbers(state, chosen(state, query)),
   sheet: (state, query) => {
@@ -288,12 +330,21 @@ const ANSWERS = {
     Object.assign(medicine, { archived, version: medicine.version + 1 });
     return {};
   },
-  delete: (state, _, { id }) => { const medicine = one(state, id); state.medicines = state.medicines.filter(item => item !== medicine); state.entries = state.entries.filter(entry => entry.medicine !== id); return {}; },
+  delete: (state, _, { id }) => { const medicine = one(state, id); state.medicines = state.medicines.filter(item => item !== medicine); state.entries = state.entries.filter(entry => entry.medicine !== id); state.refills = (state.refills || []).filter(refill => refill.medicine !== id); return {}; },
   refill: (state, _, { id, count }) => {
     if (typeof count !== 'number' || !(count >= 0 && count <= 1_000_000)) throw problem(t('Enter how many you got.'));
     const medicine = one(state, id);
     Object.assign(medicine, { stock: cents((medicine.stock || 0) + count), version: medicine.version + 1 });
+    state.refills = [...state.refills || [], { id: state.last += 1, medicine: id, at: now(), count, stock: /** @type {number} */ (medicine.stock) }].slice(-200);
     return { medicine: shown(medicine) };
+  },
+  'refill/undo': (state, _, { id }) => {
+    const refill = (state.refills || []).find(one => one.id === id);
+    if (!refill) throw problem(t('This entry is not there any more.'), 'gone');
+    state.refills = state.refills.filter(one => one !== refill);
+    const medicine = one(state, refill.medicine);
+    if (medicine.stock !== null) Object.assign(medicine, { stock: cents(Math.max(0, medicine.stock - refill.count)), version: medicine.version + 1 });
+    return {};
   },
   write: (state, _, data) => ({ dose: record(state, data) }),
   undo: (state, _, { id }) => { undo(state, id); return {}; },
@@ -309,6 +360,8 @@ export function meds(path, query, data) {
   const state = kept.read();
   const [, id] = /^medicine\/(\d+)$/.exec(path) || [];
   if (id) return { medicine: shown(one(state, id)), today: today() };
+  const [, refilled] = /^refills\/(\d+)$/.exec(path) || [];
+  if (refilled) return { refills: refillsOf(state, one(state, refilled).id).map(({ medicine: _, ...refill }) => refill) };
   if (path === 'photo') throw notHere();
   if (!Object.hasOwn(ANSWERS, path)) return undefined;
   const answer = structuredClone(ANSWERS[path](state, query, data));
