@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -253,6 +254,31 @@ def test_sounds_are_added_and_joined(open_page: OpenPage, talks: Path) -> None:
     expect(page.get_by_role("heading", name="Finished")).to_be_visible(timeout=40_000)
     heard = Heard(talks / "Edited" / "talk two.flac")
     assert abs(heard.seconds - 8) < 0.1 and abs(heard.pitch(0.5, 1.5) - 700) < 5
+
+
+def test_a_file_that_is_chosen_while_the_page_loads_stays(open_page: OpenPage, filled: Application) -> None:
+    """The page shows its field at once, but asks for more before it is ready."""
+    page = open_page("#/gallery")
+    waiting: list[Any] = []
+    page.route("**/api/addons/editor/motion/options", waiting.append)
+    page.evaluate("location.hash = '#/editor'")
+    chooser = page.locator("input[type=file]").first
+    chooser.wait_for(state="attached")
+    wait_for_page(page, lambda: bool(waiting))
+    chooser.set_input_files({"name": "early.mp3", "mimeType": "audio/mpeg", "buffer": b"ID3\x04" + b"\x01\xfe" * 900})  # fmt: skip
+    expect(page.get_by_text("early.mp3", exact=True)).to_be_visible()
+    waiting[0].continue_()
+    expect(page.get_by_role("button", name="Edit sound")).to_be_visible()
+    expect(page.get_by_text("early.mp3", exact=True)).to_be_visible()
+
+
+def wait_for_page(page: Any, done: Callable[[], bool]) -> None:
+    """Wait for something here that the browser causes. The page has to go on meanwhile."""
+    for _ in range(200):
+        if done():
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError("Nothing happened.")
 
 
 def test_a_damaged_sound_is_explained(open_page: OpenPage, filled: Application, talks: Path) -> None:

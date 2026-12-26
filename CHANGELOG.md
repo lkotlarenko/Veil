@@ -16,6 +16,7 @@
 - **Choosing several files:** a tool waits until all of them have arrived, and no longer begins without the last ones.
 
 ### Fixed
+- A file that you gave the Editor while its page was still loading could disappear. Now it stays.
 - Pictures that Veil makes anew no longer keep a hidden remark that some cameras and programs write into JPEG files.
 - The page that says that Veil cannot be reached now goes away by itself as soon as Veil is back, also after a restart.
 

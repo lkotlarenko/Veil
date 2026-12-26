@@ -206,6 +206,7 @@ def test_more_works_with_a_gamepad(open_page: OpenPage) -> None:
     page = open_page(viewport={"width": 360, "height": 640})
     page.context.add_init_script(FAKE_PAD)
     page.reload()
+    expect(page.locator(".addon-card").first).to_be_visible()  # Until then, the page may move the focus.
     more = page.get_by_role("button", name="More")
     more.focus()
     pad = Pad(page)

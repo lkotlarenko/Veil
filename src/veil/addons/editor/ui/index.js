@@ -144,7 +144,8 @@ export default function start(host) {
     const old = [moving, pictures.kept(), film.kept(), sound.kept()].filter(item => item !== null);
     ready = true;
     framed = new Set(moving?.files.map(({ ref }) => ref));
-    field.set([...new Map(old.flatMap(item => item.files).map(file => [file.ref, file])).values()]);
+    // Somebody may have chosen files while the page was still loading.
+    field.set([...new Map([...old.flatMap(item => item.files), ...field.files()].map(file => [file.ref, file])).values()]);
     await taking;
     for (const item of old) item.use();
   };
