@@ -14,11 +14,12 @@ import time
 from collections.abc import Collection, Mapping
 from typing import Any
 
+from veil.core.amounts import is_number
 from veil.core.community.services import Services, to_bytes
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
-from veil.core.jobs import DISK_RESERVE, Job, Stopped
+from veil.core.job import DISK_RESERVE, Job, Stopped
 from veil.core.media_types import WEB_PAGES, kind_of
 from veil.core.process import ProcessError, RunningProcess
 from veil.core.sandbox import FOLDER, MAX_MESSAGE, MAX_PROCESS, OPTIONS, QUIET, pack, second_try, unpack
@@ -135,7 +136,7 @@ class Runner:
                     job.progress(
                         done if type(done) is int and 0 <= done < 10**9 else None,
                         total if type(total) is int and 0 <= total < 10**9 else None,
-                        str(given.get("text") or ""), float(part) if isinstance(part, int | float) else 0.0,
+                        str(given.get("text") or ""), float(part) if is_number(part) else 0.0,
                     )  # fmt: skip
                 elif service == "result.write" and job:
                     _write(job, given)

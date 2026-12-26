@@ -22,7 +22,7 @@ from tests.tools import Listener, film, needs_tools, program
 from veil.addons.editor.addon import EditorAddon
 from veil.addons.editor.film_recipe import MAX_PARTS, clean_film
 from veil.core.errors import Problem
-from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job
+from veil.core.job import CANCELLED, FAILED, SUCCEEDED, Job
 from veil.core.media import ffmpeg as engine
 
 BASE = "/api/addons/editor/films"

@@ -12,7 +12,8 @@ import anyio
 import pytest
 
 from tests.helpers import PASSWORD, Browser
-from veil.app import Application, Network
+from veil.app import Application
+from veil.network import Network
 from veil.web.exchange import Endpoint, Exchange
 from veil.web.guard import Guard
 

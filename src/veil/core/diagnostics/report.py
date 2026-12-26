@@ -30,8 +30,19 @@ LONGEST_NOTE = 2000
 # Names of accounts that say nothing about anybody, and would only make the report hard to read.
 _HARMLESS = {"veil", "root", "user", "admin", "home", "core", "python", "linux", "windows", "localhost"}
 _MB, _GB = 1024**2, 1024**3
-_PATH = re.compile(r"(?:[A-Za-z]:\\|\\\\|~/|/(?:home|Users|root|mnt|media|run|tmp|var|Volumes)/)[^\s\"'<>|]*")
-_ADDRESS = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b|\b[\w.+-]+@[\w-]+\.[\w.-]+\b|https?://[^\s\"'<>]+")
+# The start of a path, folders whose names may have spaces, and a file whose name may have some before its ending.
+_PATH = re.compile(
+    r"""(?:(?<![A-Za-z])[A-Za-z]:[\\/]|\\\\|~/|file://|(?<![\w.])/(?:home|Users|root|mnt|media|run|srv|tmp|var|Volumes)/)
+        (?:[^\s\\/"'<>|]*(?:[ ][^\s\\/"'<>|]+){0,8}[\\/])* [^\s"'<>|]* (?:(?:[ ][^\s\\/"'<>|.]+){0,5}\.[A-Za-z0-9]{1,5}\b)?""",
+    re.VERBOSE,
+)
+_ADDRESS = re.compile(
+    r"https?://[^\s\"'<>]+|\b(?:\d{1,3}\.){3}\d{1,3}\b|(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+\b"
+)
+_COLONS = re.compile(
+    r"(?<![\w:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?:%\w+)?(?![\w:])"
+)  # IPv6, and those of network cards.
+_KEY = re.compile(r"(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[A-Za-z])[\w-]{20,}(?:\.[\w-]+)*")
 
 
 @dataclass(frozen=True)
@@ -82,9 +93,11 @@ def private_words(folders: Iterable[Path], more: Iterable[str]) -> list[str]:
 
 
 def clean(text: str, private: Iterable[str]) -> str:
+    text = _KEY.sub("***", redact(_ADDRESS.sub("***", text)))
+    text = _COLONS.sub(lambda found: "***" if "::" in found[0] or found[0].count(":") > 4 else found[0], text)
     for word in private:
-        text = re.sub(rf"(?<!\w){re.escape(word)}(?!\w)", "***", text, flags=re.IGNORECASE)
-    return redact(_ADDRESS.sub("***", _PATH.sub("***", text)))
+        text = re.sub(rf"(?<![^\W_]){re.escape(word)}(?![^\W_])", "***", text, flags=re.IGNORECASE)
+    return _PATH.sub("***", text)
 
 
 def _size(value: int | None, unit: int, name: str) -> str:

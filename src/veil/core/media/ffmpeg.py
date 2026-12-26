@@ -20,7 +20,7 @@ from typing import Any
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N
-from veil.core.jobs import Job, Stopped
+from veil.core.job import Job, Stopped
 from veil.core.media.metadata import describe
 from veil.core.process import ProcessError
 

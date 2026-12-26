@@ -31,7 +31,7 @@ from veil.app import Application
 from veil.core import snapshot
 from veil.core.errors import Problem
 from veil.core.folders import Folders
-from veil.core.jobs import DISK_RESERVE
+from veil.core.job import DISK_RESERVE
 from veil.desktop import uninstall
 
 API = "/api/addons/drop"

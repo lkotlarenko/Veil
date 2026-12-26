@@ -14,7 +14,7 @@ from typing import IO
 
 from veil.core.errors import Problem
 from veil.core.i18n import N
-from veil.core.jobs import DISK_RESERVE
+from veil.core.job import DISK_RESERVE
 from veil.security.paths import usable_name
 
 HEAD = 64

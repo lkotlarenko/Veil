@@ -38,7 +38,7 @@ function advice({ kind, addon }) {
 const startAgain = safe => restart('/api/diagnostics/start', { safe });
 
 /** Read the report first, then copy or save it. Nothing is sent by Veil. */
-export function openReport() {
+function openReport() {
   const note = textField({ label: t('What were you doing when it happened?'), help: t('It is best to write in English. Leave out names and private things.'), multiline: true, rows: 3, maxLength: 2000, spellcheck: true, first: true });
   const area = h('div', { class: 'stack fill' });
   const make = async () => {

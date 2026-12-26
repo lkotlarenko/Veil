@@ -14,7 +14,7 @@ from typing import Any
 
 from veil.core.errors import Problem
 from veil.core.i18n import t
-from veil.core.jobs import DISK_RESERVE
+from veil.core.job import DISK_RESERVE
 from veil.security.files import private_folder
 from veil.security.paths import new_file_flags
 

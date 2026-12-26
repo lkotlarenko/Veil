@@ -187,6 +187,15 @@ def test_the_player_remembers_and_waits(open_page: OpenPage, tunes: TunesAddon, 
     expect(page.locator(".tn-place .tn-time").first).to_have_text(re.compile("0:5[1-9]"))
 
 
+def test_the_light_behind_the_cover_never_makes_the_page_wider(open_page: OpenPage, music: Path) -> None:
+    for width in (320, 683, 991, 1100):
+        page = open_page("#/tunes/songs", viewport={"width": width, "height": 640})
+        row(page, "Hit 1").get_by_role("button").first.click()
+        page.evaluate("place => { location.hash = place; }", "#/tunes/now")
+        expect(page.locator(".tn-glow > img")).to_be_attached()
+        assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0, width
+
+
 def test_music_goes_on_in_other_addons(open_page: OpenPage, tunes: TunesAddon, music: Path) -> None:
     page = open_page("#/tunes/songs", **DESKTOP)
     row(page, "Hit 1").get_by_role("button").first.click()

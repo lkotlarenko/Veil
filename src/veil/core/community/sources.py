@@ -15,11 +15,12 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urljoin, urlsplit
 
+from veil.core.capabilities import Manifest
 from veil.core.community.tables import MAX_PACKAGE
 from veil.core.errors import Problem
 from veil.core.fetch import fetch_small
 from veil.core.i18n import N, t
-from veil.core.manifest import FILE, Manifest, ManifestError, check_manifest, parse_json
+from veil.core.manifest import FILE, ManifestError, check_manifest, parse_json
 from veil.security.outbound import OutboundClient, OutboundError, page_address
 
 INDEX = "addons.json"

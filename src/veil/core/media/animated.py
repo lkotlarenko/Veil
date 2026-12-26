@@ -19,7 +19,7 @@ from typing import Any
 from veil.core.errors import Problem
 from veil.core.filing import has_room
 from veil.core.i18n import N, number_text
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media.animated_files import (
     FOREVER,
     MAX_CANVAS,

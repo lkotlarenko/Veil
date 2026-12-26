@@ -19,7 +19,7 @@ from tests.browser import (  # type: ignore[attr-defined]
     Pad,
     playwright,
 )
-from tests.test_ui_screens import LOOKS
+from tests.looks import LOOKS
 from veil.addons.finances.addon import FinancesAddon
 from veil.app import Application
 
@@ -87,7 +87,7 @@ def look_at_all(page: Any, entry: int) -> None:
     for place, seen in (*PAGES, (f"entry/{entry}", "The parts add up."), ("account/1", "New entry")):
         page.goto(f"{start}#/finances/{place}")
         if place == "new/move":
-            page.locator("main").get_by_role("button", name="To: Cash").click()
+            page.locator("main").get_by_role("button", name="To account: Cash").click()
             page.get_by_role("dialog").get_by_role("button", name="Yen").click()
         expect(page.locator("main").get_by_text(seen).first).to_be_visible()
         assert page.evaluate(CHECK_DESIGN) == [], place

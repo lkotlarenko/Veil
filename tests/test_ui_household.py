@@ -14,7 +14,7 @@ from PIL import Image
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad, playwright  # type: ignore[attr-defined]
 from tests.helpers import PASSWORD, Browser
 from tests.household import Person, invite, open_folders
-from tests.test_ui_screens import SCREENS
+from tests.looks import SCREENS
 from veil.app import Application
 
 expect = playwright.expect

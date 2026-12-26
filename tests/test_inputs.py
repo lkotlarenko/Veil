@@ -15,15 +15,15 @@ import pytest
 from tests.files import picture
 from tests.helpers import Browser, Reply, finish, wait_for
 from veil.addons.gallery.addon import GalleryAddon
-from veil.addons.gallery.index import Choice
+from veil.addons.gallery.choice import Choice
 from veil.app import Application
 from veil.core import inputs as inputs_module
+from veil.core.capabilities import Accepts, Capabilities
 from veil.core.contract import Addon
 from veil.core.described import ContractError
 from veil.core.errors import Problem
 from veil.core.inputs import InputFiles
-from veil.core.jobs import Job, JobHandler
-from veil.core.manifest import Accepts, Capabilities
+from veil.core.job import Job, JobHandler
 from veil.core.registry import AddonRegistry
 from veil.web import server as server_module
 

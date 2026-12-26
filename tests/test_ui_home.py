@@ -18,7 +18,7 @@ from tests.browser import (  # type: ignore[attr-defined]
     playwright,
 )
 from tests.helpers import Browser, wait_for
-from tests.test_ui_screens import CHECK_STRUCTURE
+from tests.looks import CHECK_STRUCTURE
 from veil.app import Application
 
 expect = playwright.expect
@@ -54,6 +54,18 @@ def test_every_look_is_readable_and_easy_to_touch(
     expect(page.get_by_role("switch", name="Files in Drop")).to_be_checked()
     assert page.evaluate(CHECK_DESIGN) == []
     assert page.evaluate(CHECK_STRUCTURE) == []
+
+
+@pytest.mark.parametrize("layout", ["grid", "compact", "list", "minimal"])
+def test_roomy_cards_and_the_largest_text_fit_on_the_smallest_phone(open_page: OpenPage, veil: Application, layout: str) -> None:  # fmt: skip
+    """Descriptions have long words in Portuguese, which once pushed the cards out of the screen."""
+    veil.home.change({"layout": layout, "density": "cozy"})
+    page = open_page("", locale="pt-BR", viewport={"width": 320, "height": 640})
+    page.evaluate("localStorage.setItem('veil.prefs', JSON.stringify({ guideSeen: true, textSize: 150 }))")
+    page.reload()
+    expect(page.locator(".addon-card").first).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth - innerWidth") <= 0
+    assert page.evaluate(CHECK_DESIGN) == []
 
 
 def test_the_background_never_costs_readability(open_page: OpenPage) -> None:

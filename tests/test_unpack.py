@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import stat
 import zipfile
 from pathlib import Path
@@ -99,3 +100,17 @@ def test_a_kind_of_compression_that_needs_much_memory_is_refused(tmp_path: Path)
         zipped.writestr("good.txt", b"good")
     with pytest.raises(BadArchive):
         unpack_zip(tmp_path / "a.zip", tmp_path / "new")
+
+
+def test_a_damaged_archive_is_called_damaged_wherever_the_damage_is(tmp_path: Path) -> None:
+    data = archive(tmp_path / "a.zip", {"a.txt": b"tea and milk " * 40, "b.txt": os.urandom(40)}).read_bytes()
+    for at in range(len(data)):
+        for sign in (0xFF, 0x01, 0x80):
+            broken = bytearray(data)
+            broken[at] ^= sign
+            (tmp_path / "b.zip").write_bytes(broken)
+            try:
+                unpack_zip(tmp_path / "b.zip", tmp_path / "new")
+            except BadArchive:
+                pass
+            shutil.rmtree(tmp_path / "new")

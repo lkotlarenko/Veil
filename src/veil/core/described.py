@@ -15,20 +15,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, overload
 
 from veil.core.calendar_feeds import Feed, FeedError, check_feeds
+from veil.core.capabilities import Accepts, AcceptsLinks, Capabilities, Manifest
 from veil.core.database import Database, Migration
 from veil.core.finding import Shortcut
 from veil.core.glances import Widget
 from veil.core.household.common import Together
 from veil.core.i18n import N
-from veil.core.manifest import (
-    ADDON_ID,
-    CATEGORIES,
-    Accepts,
-    AcceptsLinks,
-    Capabilities,
-    Manifest,
-    own_manifest,
-)
+from veil.core.manifest import ADDON_ID, CATEGORIES, own_manifest
 from veil.core.measures import Measure, MeasureError, check_measures
 from veil.core.media_types import FILE_KINDS, KINDS
 from veil.core.notifications.notes import NoteError, Topic, check_topics
@@ -122,7 +115,7 @@ def in_every_language(manifest: Manifest, name: Callable[[str], str] = N) -> Man
 
     return replace(
         manifest, name=mark(manifest.name), description=mark(manifest.description), short_name=mark(manifest.short_name),
-        settings=tuple(replace(item, label=mark(item.label), help=mark(item.help), choices=tuple(map(mark, item.choices))) for item in manifest.settings),
+        settings=tuple(replace(item, label=mark(item.label), help=mark(item.help), choices=tuple(map(mark, item.choices)), unit=mark(item.unit)) for item in manifest.settings),
         widgets=tuple(replace(item, name=mark(item.name)) for item in manifest.widgets),
         shortcuts=tuple(replace(item, title=mark(item.title), text=mark(item.text), words=mark(item.words)) for item in manifest.shortcuts),
         tips=tuple(map(mark, manifest.tips)), words=mark(manifest.words),
@@ -131,7 +124,7 @@ def in_every_language(manifest: Manifest, name: Callable[[str], str] = N) -> Man
         accepts_links=links and replace(links, action=mark(links.action)),
         notifications=tuple(replace(item, label=mark(item.label), help=mark(item.help)) for item in manifest.notifications),
         dates=tuple(replace(item, label=mark(item.label), help=mark(item.help)) for item in manifest.dates),
-        measures=tuple(replace(item, label=mark(item.label)) for item in manifest.measures),
+        measures=tuple(replace(item, label=mark(item.label), unit=mark(item.unit)) for item in manifest.measures),
     )  # fmt: skip
 
 

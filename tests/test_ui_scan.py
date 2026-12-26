@@ -18,7 +18,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad, playwright  # type: ignore[attr-defined]
 from tests.helpers import Browser
-from tests.test_ui_screens import CHECK_STRUCTURE
+from tests.looks import CHECK_STRUCTURE
 
 expect = playwright.expect
 PHONE: dict[str, Any] = {"viewport": {"width": 390, "height": 844}, "has_touch": True, "is_mobile": True}

@@ -14,10 +14,10 @@ import pytest
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad, playwright  # type: ignore[attr-defined]
 from tests.files import picture
 from tests.helpers import wait_for
+from tests.looks import LOOKS
 from tests.pdfs import pages as empty_pages
-from tests.test_docs import drawn, form
-from tests.test_docs import words as words_in
-from tests.test_ui_screens import LOOKS
+from tests.test_docs_tool import drawn, form
+from tests.test_docs_tool import words as words_in
 from veil.addons.docs.addon import DocsAddon
 from veil.app import Application
 

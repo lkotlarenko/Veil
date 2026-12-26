@@ -11,9 +11,9 @@ import pytest
 
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad, playwright  # type: ignore[attr-defined]
 from tests.helpers import Answer, FakeWeb
+from tests.looks import CHECK_STRUCTURE, LOOKS
 from tests.test_downloader import MP4
 from tests.test_downloader_more import playlist, rich
-from tests.test_ui_screens import CHECK_STRUCTURE, LOOKS
 from tests.tools import film, needs_tools, use_tools
 from veil.app import Application
 

@@ -33,7 +33,7 @@ export function usualFolder(folders, kind = '') {
 export function rememberFolder(folder, kind = '') { memory.setItem(kind ? `${LAST}.${kind}` : LAST, folder.name); }
 
 /** Explain that there is no folder yet. @param {{ id: string, name: string }[]} owners */
-export function askForFolders(owners) {
+function askForFolders(owners) {
   const owner = owners[0];
   if (owner) toast(t`Choose a folder in ${owner.name} first. Then you can save files there.`, { action: { label: t`Open ${owner.name}`, run: () => { location.hash = `#/${owner.id}`; } } });
   else toast(t('There is no folder to save files in.'), { problem: true });

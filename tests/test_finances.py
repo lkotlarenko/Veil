@@ -359,7 +359,8 @@ def test_a_statement_of_a_bank_is_looked_at_then_brought_and_taken_back(purse: P
     purse.spend(bank, 100)
     assert purse.post("import/undo", created=done["created"])["count"] == 4
     assert purse.get("entries")["count"] == 1
-    purse.post("import/undo", 400, created="x")
+    for wrong in ("x", True, None, 10**400):
+        purse.post("import/undo", 400, created=wrong)
 
 
 def test_columns_for_what_came_and_went_and_bills_of_cards(purse: Purse) -> None:

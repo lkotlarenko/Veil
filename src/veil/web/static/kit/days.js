@@ -36,7 +36,7 @@ export function addMonths(day, count) {
 export const weekday = day => new Date(read(day)).getUTCDay();
 
 /** Where a week begins for the person at this device, from 0 for Sunday to 6. */
-export function weekStart() {
+function weekStart() {
   try {
     const locale = /** @type {any} */ (new Intl.Locale(LOCALE));
     return ((locale.getWeekInfo?.() || locale.weekInfo)?.firstDay ?? 1) % 7;

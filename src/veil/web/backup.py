@@ -7,9 +7,9 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
-from veil.core.contract import Receiver, RemoteReply
 from veil.core.errors import Problem
 from veil.core.i18n import N
+from veil.core.routes import Receiver, RemoteReply
 from veil.web.exchange import Endpoint, Exchange
 
 NO_UPDATE = N("Restart Veil first to finish its update. Then restore the backup.")

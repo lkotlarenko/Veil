@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any
 from veil.core.binaries import Binaries
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.letters import is_dense, visible
 from veil.core.memory import free_memory
 from veil.core.packaged import part_command

@@ -22,7 +22,7 @@ from tests.test_sounds import made
 from tests.test_sounds import make as make_sound
 from tests.test_sounds import part as piece
 from tests.tools import needs_tools, program
-from veil.core.jobs import SUCCEEDED, Job
+from veil.core.job import SUCCEEDED, Job
 from veil.core.media.metadata import FIELDS, Details, describe, fields_for, metadata_options, read_place
 
 BASE = "/api/addons/editor/details"

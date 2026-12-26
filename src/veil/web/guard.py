@@ -24,10 +24,10 @@ from starlette.responses import Response
 from starlette.routing import Match, Route
 from starlette.types import Message, Receive, Scope, Send
 
-from veil.core.contract import FileReply, Receiver, RemoteReply, Reply, StreamReply
 from veil.core.described import Frame
 from veil.core.errors import Problem
 from veil.core.i18n import N, choose, language, languages, speaking, spoken
+from veil.core.routes import FileReply, Receiver, RemoteReply, Reply, StreamReply
 from veil.security.redact import redact
 from veil.security.requests import is_loopback
 from veil.web.endpoints import core_endpoints

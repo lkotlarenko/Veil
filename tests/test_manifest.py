@@ -11,15 +11,9 @@ import pytest
 
 from tests.community import manifest
 from veil.app import ADDONS
-from veil.core.manifest import (
-    MAX_MANIFEST,
-    Capabilities,
-    ManifestError,
-    check_manifest,
-    describe,
-    parse_manifest,
-    version_number,
-)
+from veil.core.capabilities import Capabilities
+from veil.core.manifest import MAX_MANIFEST, ManifestError, check_manifest, parse_manifest, version_number
+from veil.core.permissions import describe
 
 
 def test_a_short_description_is_enough() -> None:

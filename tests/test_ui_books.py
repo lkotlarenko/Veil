@@ -14,7 +14,7 @@ from tests.books import epub, fb2, novel, zipped
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad, playwright  # type: ignore[attr-defined]
 from tests.files import picture
 from tests.helpers import finish, wait_for
-from tests.test_ui_screens import LOOKS
+from tests.looks import LOOKS
 from veil.addons.books.addon import BooksAddon
 from veil.addons.books.library import Choice
 from veil.app import Application

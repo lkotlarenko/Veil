@@ -66,7 +66,7 @@ export function barSection(list, use) {
         choiceField({ label: t('Order'), options: [['fixed', t('My own order')], ['smart', t('Most used first')]], value: bar.mode, onChange: next => { void change('', { mode: next }); } }),
         h('p', { class: 'soft small' }, bar.mode === 'fixed' ? t('Move the tools with the arrows, or drag them with a mouse.')
           : t('Veil counts on this computer how often you open a tool. Older use counts less and less. The order changes when you go to the homepage. Tools with a pin always stay in front.')),
-        bar.mode === 'fixed' ? order.element : h('ul', { class: 'list' }, all().map(addon => h('li', {}, shown(addon), pin(addon)))),
+        bar.mode === 'fixed' ? order.element : h('ul', { class: 'list order' }, all().map(addon => h('li', {}, shown(addon), pin(addon)))),
         bar.mode === 'smart' && h('div', {}, button({ label: t('Forget what was used'), icon: 'rotate-ccw', onClick: async () => {
           if (!await ask({ title: t('Forget what was used?'), text: t('The order starts again from the beginning. Pins stay.'), confirm: t('Forget') })) return;
           await change('/forget', {});

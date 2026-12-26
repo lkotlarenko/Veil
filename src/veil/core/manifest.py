@@ -11,12 +11,21 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, NoReturn
 from urllib.parse import urlsplit
 
 from veil.core.calendar_feeds import Feed, FeedError, check_feeds
+from veil.core.capabilities import (
+    EVERYWHERE,
+    GUEST_PROGRAMS,
+    Accepts,
+    AcceptsLinks,
+    Capabilities,
+    Manifest,
+    PadAction,
+)
 from veil.core.errors import Problem
 from veil.core.finding import Shortcut
 from veil.core.glances import Widget
@@ -39,7 +48,6 @@ MAX_TIPS = 6
 MAX_MIGRATIONS = 200
 MAX_LONG = 300
 MAX_TOPICS, MAX_FEEDS, MAX_MEASURES = 8, 8, 12
-EVERYWHERE = "*"
 # What the library of an addon by other people can hold. Backups and programs could do more than a file.
 GUEST_KINDS = ("image", "video", "audio", "text", "deck", "book", "subtitle")
 
@@ -76,8 +84,6 @@ _OWN_FIELDS = {"provides", "accepts_links"}
 _OWN_PERMISSIONS = {"folders", "shared_folders", "calendar_feeds", "other_measures", "own_servers"}
 # What only addons by other people need, because the others have tables and folders of their own.
 _GUEST_PERMISSIONS = {"database", "library", "offer_files", "keep_files", "services", "badge"}
-# The programs that addons by other people may use, and only through checks of Veil. The names are for people.
-GUEST_PROGRAMS = {"ffmpeg": "FFmpeg"}
 # Buttons of a gamepad that do nothing on a page until it says what. People can put them elsewhere.
 PAD_BUTTONS = ("west", "north", "l2", "r2")
 _SETTING = {"name", "kind", "label", "default", "choices", "minimum", "maximum", "help", "presets", "unit"}
@@ -86,125 +92,6 @@ _OWN_SETTING = {"shared", "needs"}
 
 class ManifestError(Problem):
     """The description of an addon is wrong. The text says where, for the person who wrote it."""
-
-
-@dataclass(frozen=True)
-class Capabilities:
-    """Everything an addon may touch. Whatever is missing here is refused.
-
-    ``folders`` names settings of kind "folders". ``network`` lists the names of servers that it may ask, and
-    ``*`` stands for every public one. ``shared_folders`` allows new files in
-    folders that other addons share, and ``input_files`` the files that the user
-    hands over. ``study_cards`` allows to give cards to an addon that keeps them,
-    ``calendar_feeds`` to read the dates of all others, ``other_measures`` their numbers of each day, and ``own_servers`` to ask servers that
-    the owner typed in, which may be at home. ``storage`` allows files of
-    its own, which are kept until the addon deletes them. ``required_binaries`` are other programs that it
-    starts. Veil offers to fetch those that are in ``core/binary_catalog.py``.
-
-    The rest is for addons by other people. ``database`` allows a database of its own, ``library`` a folder for
-    files, ``offer_files`` names the kinds of these that other addons may use, ``keep_files`` lets
-    others put files in, ``services`` allows a folder at a service that the owner chooses in the
-    settings, and ``badge`` a small sign next to its name. ``notifications`` lets it say something outside of its page,
-    ``dates`` show something in a calendar, ``search`` be found by the search of Veil, ``measures`` have numbers in the statistics,
-    ``sharing`` offer something to other people who use this Veil, and ``stay_awake`` ask not to be put to rest for a while.
-    """
-
-    folders: tuple[str, ...] = ()
-    network: tuple[str, ...] = ()
-    shared_folders: bool = False
-    input_files: bool = False
-    study_cards: bool = False
-    calendar_feeds: bool = False
-    other_measures: bool = False
-    own_servers: bool = False
-    storage: bool = False
-    required_binaries: tuple[str, ...] = ()
-    database: bool = False
-    library: bool = False
-    offer_files: tuple[str, ...] = ()
-    keep_files: bool = False
-    services: bool = False
-    badge: bool = False
-    notifications: bool = False
-    dates: bool = False
-    search: bool = False
-    measures: bool = False
-    sharing: bool = False
-    stay_awake: bool = False
-
-    def reaches(self, host: str) -> bool:
-        """Tell whether the addon may ask this server."""
-        host = host.lower().rstrip(".")
-        return any(
-            name in {EVERYWHERE, host} or (name.startswith("*.") and host.endswith(name[1:]))
-            for name in self.network
-        )
-
-
-@dataclass(frozen=True)
-class Accepts:
-    """What other addons can hand over. ``action`` is a verb for a button, such as "Compress"."""
-
-    action: str
-    kinds: tuple[str, ...]
-    endings: tuple[str, ...] = ()  # Of a kind that is named here, only files with these endings.
-    actions: Mapping[str, str] = field(
-        default_factory=dict
-    )  # Another text of the button for some of the kinds.
-
-
-@dataclass(frozen=True)
-class AcceptsLinks:
-    """An address of a web page that other addons can hand over. ``needs`` names a switch that has to be on."""
-
-    action: str
-    needs: str = ""
-
-
-@dataclass(frozen=True)
-class PadAction:
-    """What a button of a gamepad does on the page of an addon by other people."""
-
-    name: str
-    label: str
-    button: str
-
-    def public(self) -> dict[str, str]:
-        return {"name": self.name, "label": self.label, "button": self.button}
-
-
-@dataclass(frozen=True)
-class Manifest:
-    id: str
-    name: str
-    version: str
-    author: str
-    license: str
-    description: str
-    icon: str
-    homepage: str = ""
-    category: str = "browse"
-    short_name: str = ""  # Where there is little room, such as in the navigation of a phone.
-    entry_frontend: str = "ui/index.js"
-    entry_backend: str = ""
-    capabilities: Capabilities = Capabilities()
-    accepts: Accepts | None = None
-    accepts_links: AcceptsLinks | None = None
-    settings: tuple[Setting, ...] = ()
-    widgets: tuple[Widget, ...] = ()
-    shortcuts: tuple[Shortcut, ...] = ()
-    tips: tuple[str, ...] = ()  # What people may not find by themselves, for a page that explains the tools.
-    words: str = ""  # Other names for it, which only the search knows.
-    migrations: tuple[str, ...] = ()  # Files with SQL, one for each step of its own database.
-    pad_actions: tuple[PadAction, ...] = ()
-    notifications: tuple[Topic, ...] = ()
-    dates: tuple[Feed, ...] = ()
-    measures: tuple[Measure, ...] = ()
-    offered_kinds: tuple[str, ...] = ()
-    keeps_files: bool = False
-    kept_kinds: tuple[str, ...] = ()  # Without any, all kinds are welcome.
-    keeps_cards: bool = False
-    data: Mapping[str, Any] = field(default_factory=dict)  # What the file says, word for word.
 
 
 def version_number(version: str) -> tuple[int, ...]:
@@ -565,57 +452,3 @@ def own_manifest(module: Path) -> Manifest | None:
 
 
 # How far a right reaches, for the signs next to it. The first word is for programs, the second for people.
-RISKS = {"low": N("Low risk"), "some": N("Some risk"), "high": N("High risk")}
-
-
-def describe(manifest: Manifest, known: Capabilities | None = None) -> list[dict[str, Any]]:
-    """Say in plain words what an addon wants. With ``known``, mark what an older version did not have."""
-    wants, before = manifest.capabilities, known or manifest.capabilities
-    found: list[dict[str, Any]] = []
-
-    def add(risk: str, icon: str, title: str, text: str, *, new: bool) -> None:
-        found.append(
-            {"icon": icon, "title": title, "text": text, "new": known is not None and new, "strong": risk == "high",
-             "risk": risk, "risk_name": RISKS[risk]}
-        )  # fmt: skip
-
-    if wants.network:
-        fresh = not all(before.reaches(host) for host in wants.network)
-        if EVERYWHERE in wants.network:
-            add("high", "globe", t("Use the whole internet"), t("It can ask every public website, and send there what you type into it or hand to it."), new=fresh)  # fmt: skip
-        else:
-            add("some", "globe", t("Use the internet"), t("It can talk with {join}, and send there what you type into it or hand to it.", join=', '.join(wants.network)), new=fresh)  # fmt: skip
-    if wants.services:
-        add("some", "cloud", t("Keep files at a service of yours"), t("Only if you choose one in its settings. It gets one folder there, “veil-addon-{id}”, and never sees your password or other files.", id=manifest.id), new=not before.services)  # fmt: skip
-    if wants.input_files:
-        add("some", "folder-open", t("Read files that you hand to it"), t("Only those that you choose for it. It cannot look for others."), new=not before.input_files)  # fmt: skip
-    if wants.keep_files:
-        add("some", "inbox", t("Take files from other tools"), t("You can send files from other tools to it, and it can read those."), new=not before.keep_files)  # fmt: skip
-    if wants.offer_files:
-        add("some", "share-2", t("Offer files to other tools"), t("Files that it made can be chosen in other tools, such as the Gallery. Nothing goes there by itself."), new=bool(set(wants.offer_files) - set(before.offer_files)))  # fmt: skip
-    for program in wants.required_binaries:
-        if program in GUEST_PROGRAMS:
-            add("some", "clapperboard", t("Work with {guest_programs}", guest_programs=GUEST_PROGRAMS[program]), t("It can convert videos, music and pictures that it may read. Veil checks every step, and nothing else can be started."), new=program not in before.required_binaries)  # fmt: skip
-    if wants.study_cards:
-        add("low", "layers", t("Make cards for learning"), t("It can add cards to an addon such as Cards, and change those that it made."), new=not before.study_cards)  # fmt: skip
-    if wants.library:
-        add("low", "folder", t("Keep files of its own"), t("It can keep up to 10 GB in a folder of its own on this computer. It cannot see other files."), new=not before.library)  # fmt: skip
-    if wants.database:
-        add("low", "database", t("Keep a list of its own"), t("It can keep up to 500 MB of its own entries on this computer, apart from everything else."), new=not before.database)  # fmt: skip
-    if wants.storage:
-        add("low", "hard-drive", t("Remember things"), t("It can keep up to 5 MB of its own data on this computer."), new=not before.storage)  # fmt: skip
-    if wants.sharing:
-        add("some", "users", t("Share with other people here"), t("You choose what it shares, and with whom. The others have to accept it first."), new=not before.sharing)  # fmt: skip
-    if wants.notifications:
-        add("low", "bell", t("Send you notifications"), t("Also as a reminder at a certain time. You can switch off each kind in the settings."), new=not before.notifications)  # fmt: skip
-    if wants.dates:
-        add("low", "calendar", t("Show dates in your calendar"), t("Only its own. It cannot read what else is in there."), new=not before.dates)  # fmt: skip
-    if wants.search:
-        add("low", "search", t("Be found by the search"), t("What it writes down for the search appears among the results. It does not learn what you look for."), new=not before.search)  # fmt: skip
-    if wants.measures:
-        add("low", "chart-column", t("Have numbers in the statistics"), t("Only you see them. It cannot read the numbers of other tools."), new=not before.measures)  # fmt: skip
-    if wants.stay_awake:
-        add("low", "clock", t("Stay ready for a while"), t("It may ask Veil not to put it to rest for up to an hour, which needs some memory."), new=not before.stay_awake)  # fmt: skip
-    if wants.badge or manifest.widgets:
-        add("low", "bell", t("Show you something outside of its page"), t("A small number next to its name, and short texts on the homepage if you switch them on."), new=wants.badge and not before.badge)  # fmt: skip
-    return found

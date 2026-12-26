@@ -13,8 +13,8 @@ import pytest
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad, playwright  # type: ignore[attr-defined]
 from tests.files import picture
 from tests.helpers import wait_for
+from tests.looks import LOOKS
 from tests.test_docs_formats import BLOCKS
-from tests.test_ui_screens import LOOKS
 from veil.addons.docs.addon import DocsAddon
 from veil.app import Application
 
@@ -413,3 +413,20 @@ def test_no_change_loses_text(open_page: OpenPage) -> None:
     page = open_page("#/docs")
     for seed in (1, 2026):
         assert page.evaluate(SHAKE, [seed, 3000]) == []
+
+
+def test_the_buttons_of_a_table_leave_room_for_the_text_on_a_phone(
+    open_page: OpenPage, docs: DocsAddon
+) -> None:
+    cell = {"b": [{"t": "p", "r": ["one"]}]}
+    made = docs.documents.save({"title": "Table", "blocks": [{"t": "table", "rows": [[cell, cell]]}]})
+    page = open_page(f"#/docs/document/{made['id']}", **PHONE)
+    area(page).get_by_text("one").first.click()
+    above = page.get_by_role("button", name="Row above")
+    expect(above).to_be_visible()
+    assert page.locator(".docs-special").bounding_box()["height"] <= 80
+    last = page.get_by_role("button", name="Delete table")
+    last.focus()
+    box = last.bounding_box()
+    assert box["x"] >= 0 and box["x"] + box["width"] <= 361
+    assert page.evaluate(CHECK_DESIGN) == []

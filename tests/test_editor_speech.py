@@ -19,7 +19,7 @@ from veil.addons.editor import speech_desk
 from veil.addons.editor.addon import EditorAddon
 from veil.addons.editor.speech_desk import Piece, fit
 from veil.core.errors import Problem
-from veil.core.jobs import FAILED, SUCCEEDED, Job
+from veil.core.job import FAILED, SUCCEEDED, Job
 from veil.core.subtitles import Cue, neighbours, parse
 from veil.core.transcription import MAX_SEGMENT, Transcript
 

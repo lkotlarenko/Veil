@@ -23,7 +23,7 @@ from veil.addons.scan.recipe import read_recipe
 from veil.app import Application
 from veil.core.contract import Addon
 from veil.core.errors import Problem
-from veil.core.jobs import DISK_RESERVE
+from veil.core.job import DISK_RESERVE
 from veil.core.media import arriving
 
 RECIPE = {"corners": [[0, 0], [1, 0], [1, 1], [0.1, 0.9]], "look": "black", "turn": 1}

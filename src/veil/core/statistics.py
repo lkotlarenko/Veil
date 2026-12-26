@@ -23,7 +23,7 @@ from veil.core.errors import Problem
 from veil.core.figures import Details, Figures
 from veil.core.folders import Folders
 from veil.core.i18n import t
-from veil.core.jobs import SUCCEEDED, Job
+from veil.core.job import SUCCEEDED, Job
 from veil.core.measures import EVER, MONTH, YEAR, Measure, grouped, step_for
 from veil.core.stands import Stand
 
@@ -271,7 +271,7 @@ class Statistics:
         items = []
         for stand in stands.values():
             size = meter.measure(folders.files / stand.id)
-            about = ", ".join(files.label for files in stand.about.own_files)
+            about = ", ".join(t(files.label) for files in stand.about.own_files)
             items.append(
                 {"id": stand.id, "name": stand.name, "icon": stand.icon, "text": about, "size": size}
             )

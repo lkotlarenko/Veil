@@ -14,6 +14,7 @@ import re
 from collections.abc import Sequence
 from pathlib import PurePosixPath
 
+from veil.core.amounts import is_number
 from veil.core.errors import Problem
 from veil.core.i18n import t
 
@@ -127,7 +128,7 @@ def check_time(value: object, usual: float = 0.0) -> float:
     """A place in a film or a length, in seconds."""
     if value is None:
         return usual
-    if isinstance(value, bool) or not isinstance(value, int | float) or not 0 <= value <= 10**6:
+    if not is_number(value) or not 0 <= value <= 10**6:
         raise Problem("Times are seconds, counted from 0.")
     return float(value)
 

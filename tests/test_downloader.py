@@ -20,7 +20,7 @@ from veil.addons.downloader import runner
 from veil.addons.downloader.fetch import REASONS
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
-from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job
+from veil.core.job import CANCELLED, FAILED, SUCCEEDED, Job
 
 SITE = "http://videos.example"
 MP4 = ("-c:v", "libx264", "-c:a", "aac")

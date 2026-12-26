@@ -7,7 +7,7 @@ import { h, icon } from '../kit/dom.js';
 import { t } from '../kit/i18n.js';
 
 /** What to press, for people. */
-export const SHORTCUT = isMac ? '⌘ K' : t('Ctrl K');
+const SHORTCUT = isMac ? '⌘ K' : t('Ctrl K');
 
 /** What looks like a field on the homepage opens the search. @param {() => void} open */
 export function searchBar(open) {

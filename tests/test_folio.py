@@ -23,7 +23,7 @@ from veil.addons.folio.addon import FolioAddon
 from veil.addons.folio.names import parse, reading_order
 from veil.app import Application
 from veil.core.errors import Problem
-from veil.core.jobs import DISK_RESERVE
+from veil.core.job import DISK_RESERVE
 
 
 @pytest.fixture

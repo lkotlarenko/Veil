@@ -17,7 +17,7 @@ import { t } from '../kit/i18n.js';
 const KEY = 'veil.studio';
 
 /** @returns {Plan} */
-export const emptyPlan = () => ({ name: t('My addon'), id: '', author: '', license: 'AGPL-3.0-or-later', description: t('Says what the addon does, in one sentence.'), homepage: '', category: 'more', icon: 'blocks',
+const emptyPlan = () => ({ name: t('My addon'), id: '', author: '', license: 'AGPL-3.0-or-later', description: t('Says what the addon does, in one sentence.'), homepage: '', category: 'more', icon: 'blocks',
   program: false, rights: [], hosts: [], offers: ['text'], takes: '', kinds: ['text'], fields: [], widgets: [], buttons: {} });
 
 /** The plan of this tab. It is gone when the tab is closed. @returns {Plan} */

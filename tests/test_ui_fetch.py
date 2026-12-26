@@ -12,8 +12,8 @@ import pytest
 
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad, playwright  # type: ignore[attr-defined]
 from tests.helpers import Answer, Browser, FakeWeb
+from tests.looks import CHECK_STRUCTURE
 from tests.test_fetch import DATA, Desk, Site, packed
-from tests.test_ui_screens import CHECK_STRUCTURE
 from veil.addons.fetch import loader, runner
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application

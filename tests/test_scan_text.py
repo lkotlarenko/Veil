@@ -18,7 +18,7 @@ from tests.tools import needs_tesseract, use_tools
 from veil.addons.scan import texts
 from veil.addons.scan.schema import MIGRATIONS
 from veil.core.database import Database
-from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job
+from veil.core.job import CANCELLED, FAILED, SUCCEEDED, Job
 
 ENGLISH_ONLY = ["tesseract-eng"]
 # Says what it was asked for, so that every page has another text.

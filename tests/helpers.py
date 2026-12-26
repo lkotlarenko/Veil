@@ -25,7 +25,8 @@ import pytest
 
 from veil.addons.booru.client import SourceClient
 from veil.addons.booru.definition import SourceDefinition
-from veil.core.jobs import UNFINISHED, Job, JobEngine
+from veil.core.job import UNFINISHED, Job
+from veil.core.jobs import JobEngine
 from veil.security.outbound import OutboundClient
 
 PASSWORD = "correct-horse-ümlaut"

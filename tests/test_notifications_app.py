@@ -26,7 +26,7 @@ from veil.core.contract import Addon
 from veil.core.described import ContractError
 from veil.core.errors import Problem
 from veil.core.folders import Folders
-from veil.core.jobs import Job, JobHandler
+from veil.core.job import Job, JobHandler
 from veil.core.notifications import tasks
 from veil.core.notifications.notes import Note, Reminder, Topic
 from veil.core.times import next_time

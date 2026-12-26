@@ -16,7 +16,7 @@ from tests.test_updates import NEW, GitHub
 from veil import __version__
 from veil.app import Application
 from veil.core import updates as module
-from veil.core.jobs import JobHandler
+from veil.core.job import JobHandler
 from veil.core.versions import State, Versions
 
 expect = playwright.expect

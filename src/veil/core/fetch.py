@@ -11,7 +11,7 @@ from pathlib import Path
 
 from veil.core.errors import Problem
 from veil.core.i18n import t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.security.outbound import OutboundClient, OutboundError
 
 CHUNK = 1024 * 1024

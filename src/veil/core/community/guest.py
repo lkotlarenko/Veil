@@ -22,7 +22,7 @@ from veil.core.community.packages import Package
 from veil.core.community.runner import Crash, Runner
 from veil.core.community.services import Services
 from veil.core.community.told import SHARED_KIND, Told
-from veil.core.contract import Addon, AddonContext, Call, FileReply, Receiver, Reply, Route
+from veil.core.contract import Addon, AddonContext
 from veil.core.described import Frame, in_every_language
 from veil.core.errors import Problem
 from veil.core.figures import Figures
@@ -30,8 +30,9 @@ from veil.core.finding import Found, Query
 from veil.core.glances import Glance
 from veil.core.i18n import by_others, language, languages, t
 from veil.core.inputs import FilePage, OfferedFile
-from veil.core.jobs import Job, JobHandler
+from veil.core.job import Job, JobHandler
 from veil.core.media_types import FILE_KINDS, local_type
+from veil.core.routes import Call, FileReply, Receiver, Reply, Route
 from veil.core.sharing import Parcel, Shareable, SharedItem
 
 PREFIX = "x-"  # No addon of Veil begins like this, so none can ever have the same id.
@@ -62,7 +63,9 @@ class Guest(Addon):
 
     @property
     def routes(self) -> Sequence[Route]:
-        found = [Route("POST", "ask", self.ask, MAX_CALL), Route("POST", "give", self.give)]
+        found = [Route("POST", "ask", self.ask, MAX_CALL)]
+        if self.capabilities.input_files:
+            found.append(Route("POST", "give", self.give))
         if self.package.manifest.entry_backend:
             found += [Route("POST", "run", self.run, MAX_CALL), Route("POST", "task", self.start_task, MAX_CALL), Route("POST", "keep", self.keep)]  # fmt: skip
         if self.capabilities.library:

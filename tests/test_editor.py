@@ -17,7 +17,7 @@ from tests.helpers import Browser, finish, wait_for
 from tests.test_editor_engine import TEXT, corners, names, save, scene, with_details
 from tests.test_media_tools import Desk, desk, digest  # noqa: F401 - a fixture
 from veil.addons.editor.presets import BUILT_IN, MAX_PRESETS
-from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job
+from veil.core.job import CANCELLED, FAILED, SUCCEEDED, Job
 from veil.core.media import pictures
 
 BASE = "/api/addons/editor"

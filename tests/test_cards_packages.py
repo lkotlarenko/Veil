@@ -23,7 +23,7 @@ from veil.addons.cards.importing import PROBLEMS
 from veil.addons.cards.schedule import REVIEW, day_of, start_of
 from veil.app import Application
 from veil.core.inputs import OfferedFile
-from veil.core.jobs import FAILED, SUCCEEDED, Job
+from veil.core.job import FAILED, SUCCEEDED, Job
 
 NOTES: list[dict[str, Any]] = [
     {"fields": ["<b>casa</b> [sound:hello.wav]", 'house<br><img src="sun%20picture.png">'], "tags": " nouns easy::first "},

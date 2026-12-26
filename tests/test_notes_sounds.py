@@ -22,7 +22,7 @@ from veil.addons.notes.addon import NotesAddon
 from veil.app import Application
 from veil.core import transcription
 from veil.core.contract import Addon
-from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job
+from veil.core.job import CANCELLED, FAILED, SUCCEEDED, Job
 from veil.core.media.listening import Listening
 from veil.core.subtitles import Cue
 from veil.core.transcription import Transcriber, Transcript

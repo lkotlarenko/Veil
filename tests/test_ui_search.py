@@ -17,7 +17,7 @@ from tests.browser import (  # type: ignore[attr-defined]
     playwright,
 )
 from tests.helpers import Browser, wait_for
-from tests.test_ui_screens import CHECK_STRUCTURE
+from tests.looks import CHECK_STRUCTURE
 from veil.app import ADDONS, Application
 
 expect = playwright.expect

@@ -431,6 +431,25 @@ def test_order_filter_and_folder(open_page: OpenPage, tmp_path: Path) -> None:
     expect(page.get_by_text("63 files")).to_be_visible()
 
 
+def test_the_homepage_loads_nothing_twice(open_page: OpenPage, filled: Application) -> None:
+    page = open_page("")
+    address = page.url
+    page.goto("about:blank")  # So that no question of the first visit is still on its way.
+    asked: list[str] = []
+    page.on("request", lambda request: asked.append(request.url.partition("/api/")[2].partition("?")[0]))
+    with page.expect_response("**/api/jobs"):  # The last one, after the live news.
+        page.goto(address)
+    expect(page.locator(".addon-card").first).to_be_visible()
+    page.wait_for_load_state("load")
+    page.wait_for_timeout(300)
+    asked = [path for path in asked if path]
+    twice = {path for path in asked if asked.count(path) > 1}
+    assert not twice, asked
+    # News still arrive.
+    with page.expect_response("**/api/addons"):
+        filled.events.publish("addons", {})
+
+
 def test_a_long_list_loads_only_what_is_visible(
     open_page: OpenPage, filled: Application, tmp_path: Path
 ) -> None:
@@ -960,6 +979,30 @@ def test_the_on_screen_keyboard_can_be_used_by_touch(open_page: OpenPage) -> Non
     expect(page.locator(".tile")).to_have_count(1)
     page.locator('.key[data-key="Close keyboard"]').tap()
     expect(page.locator(".keys")).to_have_count(0)
+
+
+def test_numbers_are_typed_with_the_keys_of_the_on_screen_keyboard(open_page: OpenPage) -> None:
+    """A browser empties a field for numbers that holds a half finished one, such as "1." or "-"."""
+    page = open_page("#/settings/gamepad", **PHONE)
+    page.get_by_role("group", name="On-screen keyboard").get_by_role("button", name="Always").tap()
+    page.evaluate("place => { location.hash = place; }", "#/meds/edit/new")
+    dose = page.get_by_label("Dose of one piece")
+    dose.tap()
+    keys, preview = page.locator(".keys"), page.locator(".keys-preview")
+    for name, shown, value in (
+        ("1", "1", "1"),
+        (".", "1.", "1"),
+        ("5", "1.5", "1.5"),
+        ("Delete", "1.", "1"),
+        ("2", "1.2", "1.2"),
+    ):
+        keys.locator(f'.key[data-key="{name}"]').tap()
+        expect(preview).to_have_text(shown)
+        expect(dose).to_have_value(value)
+    assert page.evaluate(CHECK_DESIGN) == []
+    expect(keys.locator('.key[data-key="g"], .key[data-key="-"], .key[data-key="Space"]')).to_have_count(0)
+    keys.locator('.key[data-key="Clear"]').tap()
+    expect(dose).to_have_value("")
 
 
 def test_unknown_gamepads_get_a_picture_of_the_button(open_page: OpenPage) -> None:

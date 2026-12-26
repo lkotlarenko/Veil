@@ -13,11 +13,12 @@ import pytest
 from veil.app import Application
 from veil.core import calendar_feeds
 from veil.core.calendar_feeds import CalendarFeeds, DatedItem, Feed, FeedError, FeedSource, check_feeds
+from veil.core.capabilities import Capabilities
 from veil.core.contract import Addon
 from veil.core.described import ContractError
 from veil.core.errors import Problem
 from veil.core.folders import Folders
-from veil.core.manifest import Capabilities, ManifestError, check_manifest
+from veil.core.manifest import ManifestError, check_manifest
 
 FIRST, LAST = date(2026, 3, 1), date(2026, 3, 31)
 

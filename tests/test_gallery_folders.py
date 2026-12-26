@@ -17,11 +17,12 @@ from tests.files import picture
 from tests.helpers import Browser, finish, wait_for
 from veil.addons.gallery import changes, explorer, places
 from veil.addons.gallery.addon import GalleryAddon
-from veil.addons.gallery.index import FROM_WEB, SHOWN, MediaIndex
+from veil.addons.gallery.choice import SHOWN
+from veil.addons.gallery.index import FROM_WEB, MediaIndex
 from veil.addons.gallery.tables import INDEX, LIBRARY, PLACES, SAVED
 from veil.core.database import Database
 from veil.core.errors import Problem
-from veil.core.jobs import FAILED, SUCCEEDED, Job
+from veil.core.job import FAILED, SUCCEEDED, Job
 from veil.core.subtitles import neighbours as neighbours_of
 from veil.security.paths import exact_folder, make_folder, portable_name
 

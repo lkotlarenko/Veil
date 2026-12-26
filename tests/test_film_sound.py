@@ -17,7 +17,7 @@ from tests.test_sounds import make as make_sound
 from tests.test_sounds import part as piece
 from tests.tools import film, needs_tools, program
 from veil.addons.editor.hearing import HEARD, window
-from veil.core.jobs import SUCCEEDED
+from veil.core.job import SUCCEEDED
 
 HUMMING = "aevalsrc='0.1*sin(2*PI*50*t)+0.1*sin(2*PI*1000*t)+0.1*sin(2*PI*9000*t)':d=%d:s=48000"
 

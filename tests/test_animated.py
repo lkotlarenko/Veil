@@ -41,7 +41,8 @@ from tests.animations import (
 from tests.files import picture
 from tests.helpers import wait_for
 from veil.core.errors import Problem
-from veil.core.jobs import Job, JobEngine, JobHandler
+from veil.core.job import Job, JobHandler
+from veil.core.jobs import JobEngine
 from veil.core.media import animated, animated_files, frame_plan
 from veil.core.media.animated import MEMORY, SCRIPT, AnimatedPictures, Options
 from veil.core.media.animated_files import Unusable, scan
@@ -260,56 +261,22 @@ def test_details_of_the_maker_do_not_stay(engine: AnimatedPictures, tmp_path: Pa
 # --- Plans ---
 
 
-def test_plans_can_be_changed_like_a_list() -> None:
-    plan = FramePlan(tuple(Step(0, number, 100) for number in range(5)))
-
-    def order(changed: FramePlan) -> list[int]:
-        return [step.frame for step in changed.steps]
-
-    assert order(frame_plan.trim(plan, 1, 3)) == [1, 2, 3]
-    assert order(frame_plan.delete(plan, [0, 4])) == [1, 2, 3]
-    assert order(frame_plan.duplicate(plan, [1])) == [0, 1, 1, 2, 3, 4]
-    assert order(frame_plan.move(plan, [0, 1], 5)) == [2, 3, 4, 0, 1]
-    assert order(frame_plan.move(plan, [4, 2], 1)) == [0, 2, 4, 1, 3]
-    assert order(frame_plan.move(plan, [1, 2], 2)) == [0, 1, 2, 3, 4]
-    assert order(frame_plan.reverse(plan)) == [4, 3, 2, 1, 0]
-    assert order(frame_plan.boomerang(plan)) == [0, 1, 2, 3, 4, 3, 2, 1]
-    assert order(frame_plan.keep_every(plan, 2)) == [0, 2, 4]
-    assert order(plan) == [0, 1, 2, 3, 4]  # Nothing changes the plan itself.
-    assert order(frame_plan.join(plan, frame_plan.trim(plan, 0, 0))) == [0, 1, 2, 3, 4, 0]
-
-
-def test_pictures_become_a_plan() -> None:
-    plan = frame_plan.of_pictures(3, 250)
-    assert [(step.source, step.frame, step.delay) for step in plan.steps] == [
-        (0, 0, 250),
-        (1, 0, 250),
-        (2, 0, 250),
-    ]
-
-
 def test_times_can_be_changed() -> None:
     plan = FramePlan(tuple(Step(0, number, 100) for number in range(4)))
 
     def times(changed: FramePlan) -> list[int]:
         return [step.delay for step in changed.steps]
 
-    assert times(frame_plan.set_delay(plan, 40, [1])) == [100, 40, 100, 100]
-    assert times(frame_plan.set_delay(plan, 1)) == [11] * 4  # Browsers would show less than that as 100.
-    assert times(frame_plan.change_speed(plan, 2, [0, 3])) == [50, 100, 100, 50]
-    assert times(frame_plan.set_rate(plan, 30)) == [33, 34, 33, 33]
     assert times(frame_plan.keep_every(plan, 3)) == [300, 100]
     assert times(frame_plan.limit_rate(plan, 150)) == [200, 200]
-    assert times(frame_plan.limit_rate(frame_plan.trim(plan, 0, 2), 150)) == [300]
-    uneven = frame_plan.set_delay(plan, 33)
+    assert times(frame_plan.limit_rate(replace(plan, steps=plan.steps[:3]), 150)) == [300]
+    uneven = replace(plan, steps=tuple(Step(0, number, 33) for number in range(4)))
     assert sum(times(frame_plan.in_hundredths(uneven))) == 130
     assert frame_plan.with_plays(plan, 3).plays == 3
 
 
 @pytest.mark.parametrize("wrong", [
-    lambda plan: frame_plan.trim(plan, 3, 2), lambda plan: frame_plan.trim(plan, 0, 5), lambda plan: frame_plan.delete(plan, range(5)),
-    lambda plan: frame_plan.delete(plan, [5]), lambda plan: frame_plan.delete(plan, []), lambda plan: frame_plan.move(plan, [0], 6),
-    lambda plan: frame_plan.set_rate(plan, 0), lambda plan: frame_plan.change_speed(plan, 0), lambda plan: frame_plan.with_plays(plan, -1),
+    lambda plan: frame_plan.with_plays(plan, -1),
     lambda plan: frame_plan.keep_every(plan, 0), lambda plan: frame_plan.check(plan, [4]), lambda plan: frame_plan.check(plan, []),
     lambda plan: frame_plan.check(replace(plan, shape=Shape(crop=(0.5, 0, 0.6, 1))), [5]), lambda plan: frame_plan.check(replace(plan, shape=Shape(turn=45)), [5]),
     lambda plan: frame_plan.check(replace(plan, shape=Shape(width=50)), [5]), lambda plan: frame_plan.check(replace(plan, shape=Shape(edge=-1)), [5]),
@@ -319,12 +286,9 @@ def test_impossible_plans_are_refused(wrong: Any) -> None:
         wrong(FramePlan(tuple(Step(0, number, 100) for number in range(5))))
 
 
-def test_a_plan_cannot_grow_without_end() -> None:
-    plan = FramePlan(tuple(Step(0, 0, 100) for _ in range(3000)))
+def test_a_plan_has_a_limit() -> None:
     with pytest.raises(PlanError, match="5,000"):
-        frame_plan.duplicate(plan, range(3000))
-    with pytest.raises(PlanError, match="5,000"):
-        frame_plan.boomerang(plan)
+        frame_plan.check(FramePlan(tuple(Step(0, 0, 100) for _ in range(5001))), [1])
 
 
 def test_wrong_options_never_reach_a_program(engine: AnimatedPictures, tmp_path: Path, work: Path) -> None:

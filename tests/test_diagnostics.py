@@ -280,6 +280,35 @@ def test_a_bug_report_holds_nothing_private(veil: Application, browser: Browser,
     assert link.startswith("https://github.com/lkotlarenko/Veil/issues/new?template=bug.yml") and len(link) < 500  # fmt: skip
 
 
+@pytest.mark.parametrize(
+    "private",
+    [
+        f"/{'home'}/ada/My files/tax return.pdf", "C:\\Users\\Ada Example\\My Documents\\tax 25.txt", "D:/photos of us/tax", "file:///srv/tax",
+        "/run/media/ada/USB STICK/tax", "\\\\nas\\tax\\a b\\c", "~/tax files/x", "ada.b+tax@mail.example.co.uk", "tax@example.org", f"https://{'a:tax'}@dav.example.org/x?y=tax",
+        "192.168.0.17", "[fe80::1c2:3ff:fe4d:5e6f%eth0]", "2001:db8::42", "::1", "aa:bb:cc:dd:ee:ff", "Authorization: Bearer abc.tax", "Bearer tax-0123456",
+        "veil_session=tax", "session_token: 'tax'", "AKIA" + "1BCDEFGHIJKLMNOP", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIi.tax-xyz", "Tax's", "TAX",
+    ],
+)  # fmt: skip
+def test_the_second_lock_finds_what_somebody_writes(private: str) -> None:
+    """The owner writes a note in their own words, and copies a path or an address into it."""
+    said = report.clean(f"It stopped with {private} at 12:30:05, core/job.py:12", ["tax"])
+    assert said.startswith("It stopped with "), said
+    left = said.removeprefix("It stopped with ").removesuffix(" at 12:30:05, core/job.py:12")
+    for part in re.findall(r"\w{3,}", private):
+        assert (
+            part in {"file", "https", "Authorization", "Bearer", "veil_session", "session_token"}
+            or part not in left
+        ), said
+
+
+def test_the_second_lock_leaves_the_rest() -> None:
+    text = (
+        "Veil 2.0.0 on Linux, Debian (x86_64), Python 3.14.1, 2026-12-26 10:15 UTC, ran for 12:30:05, 46.4 MB of 1.5 GB.\n"
+        "core/community/runner.py:412 in _start_program_again\nPermissionError 13\nBrowser: Firefox 140, code 134, x::y and/or"
+    )
+    assert report.clean(text, ["ada"]) == text
+
+
 def test_a_report_only_counts_the_addons_by_others(veil: Application, browser: Browser, web: FakeWeb) -> None:
     allow(veil)
     Repository(web).offer(manifest())

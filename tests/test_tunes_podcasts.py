@@ -27,8 +27,8 @@ from veil.addons.tunes.rss import (
     web_address,
 )
 from veil.app import Application
-from veil.core import jobs
 from veil.core.errors import Problem
+from veil.core.job import Job
 
 API = "/api/addons/tunes"
 FEED = "https://pod.example/feed"
@@ -301,7 +301,7 @@ def test_the_picture_is_made_small(browser: Browser, web: FakeWeb, show: int) ->
 # --- Loading ---
 
 
-def load(browser: Browser, tunes: TunesAddon, episode: int) -> jobs.Job:
+def load(browser: Browser, tunes: TunesAddon, episode: int) -> Job:
     return finish(tunes.context._jobs, browser.post(f"{API}/episode/load", {"id": episode}).json["job"]["id"])
 
 

@@ -48,7 +48,7 @@ def test_only_regular_files_are_opened(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     "text",
     ["GET /index.php?user_id=SECRET&api_key=SECRET&tags=cat", '{"password": "SECRET"}', "api_key%3DSECRET%26tags%3Dcat",
-     "token: SECRET", "{'api_key': 'SECRET'}"],
+     "token: SECRET", "{'api_key': 'SECRET'}", "Cookie: veil_session=SECRET", "Authorization: Basic SECRET", "bearer SECRET"],
 )  # fmt: skip
 def test_credentials_are_removed_from_text(text: str) -> None:
     assert "SECRET" not in redact(text)

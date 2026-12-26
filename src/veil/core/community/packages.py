@@ -11,10 +11,11 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from veil.core.capabilities import Manifest
 from veil.core.community.tables import MAX_PACKAGE, MAX_UNPACKED
 from veil.core.errors import Problem
 from veil.core.i18n import N, Words, clean_catalog, t, words_script
-from veil.core.manifest import FILE, MAX_MANIFEST, Manifest, parse_manifest
+from veil.core.manifest import FILE, MAX_MANIFEST, parse_manifest
 from veil.security.unpack import BadArchive, unpack_zip
 
 MAX_FILES = 500

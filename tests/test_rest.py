@@ -27,7 +27,7 @@ from veil.core.contract import Addon
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.folders import Folders
-from veil.core.jobs import SUCCEEDED, JobHandler
+from veil.core.job import SUCCEEDED, JobHandler
 from veil.core.lifecycle import COLD, RESTING, WARM, Lifecycle
 from veil.core.sleeper import make_sleeper
 from veil.core.stands import Stand

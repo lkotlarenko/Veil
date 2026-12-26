@@ -26,7 +26,7 @@ from veil.addons.calendar.schema import MAX_SOURCES
 from veil.app import Application
 from veil.core.errors import Problem
 from veil.core.folders import Folders
-from veil.core.jobs import Job
+from veil.core.job import Job
 
 HOME, WORK = "/cal/me/home/", "/cal/me/work/"
 FEED = "https://dav.example.org/feed.ics?key=not-so-secret-1"

@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import i18n_check
+import i18n_tokens
 import pytest
 
 from tests.community import Repository, allow, install, manifest
@@ -35,6 +36,7 @@ from veil.core.i18n import (
     speaking,
     spoken,
     t,
+    together,
 )
 from veil.core.system_language import system_language
 from veil.desktop.companion import Companion
@@ -111,9 +113,10 @@ def test_a_sentence_that_nobody_marked_is_found() -> None:
     script = """
     toast(t('This is marked.')); toast(t`So is ${this}.`); toast('This one is not.'); many(n, 'One file is here.', '{n} files are here.');
     h('p', {}, sum(x), `. Saved in “${folder} / ${inside}”.`); h('div', { class: 'row small' }); `M1 ${x} 5 6.5 Z`; t(x ? 'a' : 'b');
+    amounts(count, '{n} drop');
     """
     found = [text for text, _line in i18n_check.forgotten_texts(script)]
-    assert found == ["This one is not.", ". Saved in “{} / {}”."]
+    assert found == ["This one is not.", ". Saved in “{} / {}”.", "{n} drop"]
     program = """
 def remove(name):
     'This only explains the program.'
@@ -211,6 +214,25 @@ def test_an_addon_by_others_brings_its_own_words(words: None, veil: Application,
     assert browser.get("/api/no-such-thing").json["error"] == "No se encontró."
 
 
+def test_names_are_listed_as_people_say_them() -> None:
+    assert [together(names) for names in ([], ["Tea"], ["Tea", "Milk"], ["Tea", "Milk", "Bread"])] == [
+        "", "Tea", "Tea and Milk", "Tea, Milk and Bread",
+    ]  # fmt: skip
+    with speaking("es"):
+        assert together(["Tea", "Milk"]) == "Tea y Milk"
+
+
+def test_units_and_lists_of_files_are_translated_too(veil: Application, browser: Browser) -> None:
+    folder = veil.own.folders.files / "notes" / "images"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "one").write_bytes(b"x")
+    browser.cookie += "; veil_language=es"
+    fetch = next(one for one in browser.get("/api/addons").json["addons"] if one["id"] == "fetch")
+    assert "KB por segundo" in {setting["unit"] for setting in fetch["settings"]}
+    texts = {item["id"]: item["text"] for item in browser.get("/api/statistics/room").json["items"]}
+    assert "Imágenes en Notas" in texts["notes"]
+
+
 @pytest.mark.parametrize("content", ["[1]", "{", '{"a":' * 5000, "x" * (1024**2 + 1)])
 def test_damaged_words_of_an_addon_are_refused(veil: Application, web: FakeWeb, content: str) -> None:
     allow(veil)
@@ -227,7 +249,7 @@ def test_the_check_finds_every_kind_of_text() -> None:
       t('One'); t`Two ${name(t('Three'))} and ${x}`; many(list.length, '{n} file', '{n} files'); const at = a / b; t("It's /four/");
       const pattern = /t\\('No'\\)/; // t('No')
       object.t('No'); function t() {} t(`Five`); t(variable);"""
-    assert [text for text, _, _ in i18n_check.script_texts(script)] == ["One", "Two {0} and {1}", "Three", "{n} files", "It's /four/", "Five"]  # fmt: skip
+    assert [text for text, _, _ in i18n_tokens.script_texts(script)] == ["One", "Two {0} and {1}", "Three", "{n} files", "It's /four/", "Five"]  # fmt: skip
 
 
 @pytest.mark.parametrize(

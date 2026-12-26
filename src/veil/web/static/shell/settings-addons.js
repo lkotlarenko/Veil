@@ -16,7 +16,7 @@ import { attempt } from './settings-parts.js';
 /** @typedef {{ id: string, name: string, description: string, icon: string, category: string, enabled: boolean, by_others: boolean, tips: string[] }} AddonOverview */
 /** @typedef {{ id: string, name: string, colour: string, owner: boolean, picture?: string }} Person */
 /**
- * @typedef {{ version: string, language: string, languages: Record<string, string>, categories: Record<string, string>, addons: AddonInfo[], all: AddonOverview[], demo?: { href: string }, bar: import('./bar.js').BarChoices, home: import('./home-choices.js').HomeChoices, person: Person, household: boolean, counts?: boolean, preload?: boolean, ready?: string[], update?: string }} AddonList
+ * @typedef {{ version: string, last_event?: string, language: string, languages: Record<string, string>, categories: Record<string, string>, addons: AddonInfo[], all: AddonOverview[], demo?: { href: string }, bar: import('./bar.js').BarChoices, home: import('./home-choices.js').HomeChoices, person: Person, household: boolean, counts?: boolean, preload?: boolean, ready?: string[], update?: string }} AddonList
  * ``update`` is a newer version of Veil that the owner could have. ``person`` is who is logged in, and ``household`` whether several people use this Veil.
  * ``demo`` is only there on the website. Then ``all`` also has the addons that need the program, switched off, and ``href`` leads to the downloads.
  */

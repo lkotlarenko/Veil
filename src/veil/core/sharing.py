@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from veil.core.contract import Addon
     from veil.core.household.people import People, Profile
     from veil.core.inputs import OfferedFile
-    from veil.core.jobs import Job
+    from veil.core.job import Job
     from veil.core.stands import Stand
 
 MIGRATIONS: tuple[Migration, ...] = (

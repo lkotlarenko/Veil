@@ -15,7 +15,7 @@ from tests.helpers import Browser
 from tests.household import invite
 from veil.app import Application
 from veil.core.governor import Load
-from veil.core.jobs import JobHandler
+from veil.core.job import JobHandler
 from veil.core.lifecycle import RESTING, WARM
 
 expect = playwright.expect

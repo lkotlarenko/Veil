@@ -26,7 +26,7 @@ from veil.core.household.copies import Copies
 from veil.core.household.keys import forget_key
 from veil.core.household.people import OWNER, People, Profile
 from veil.core.i18n import N, speaking, t
-from veil.core.jobs import JobHandler
+from veil.core.job import JobHandler
 from veil.core.lifecycle import COLD, RESTING, RETRY, WARM, Rhythm
 from veil.core.notifications.host import NoNotes
 from veil.core.notifications.notes import Note
@@ -425,10 +425,10 @@ class Household:
             raise Problem("Veil could not read this request.")
         grants = []
         for item in given:
-            key = (item.get("addon"), item.get("folder")) if isinstance(item, dict) else ("", "")
+            key = (str(item.get("addon")), str(item.get("folder"))) if isinstance(item, dict) else ("", "")
             if key not in there or not isinstance(item.get("change"), bool):
                 raise Problem("This folder is not available any more. Open this page again.", status=409)
-            grants.append(Grant(str(key[0]), there[key], item["change"]))
+            grants.append(Grant(key[0], there[key], item["change"]))
         self._people.set_grants(profile_id, grants)
         self.folders_changed(profile_id)
 

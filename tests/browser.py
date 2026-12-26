@@ -206,16 +206,33 @@ class Pad:
         )
         return str(name)
 
+    def _along(self, name: str, way: str, *, inside: bool = False) -> bool:
+        """Walk in one direction until the element or the end is there, or the end of the region like the bar."""
+        leaves = """() => { const [a, b] = [window.before, document.activeElement].map(e => e.closest('[data-region]'));
+          if (a !== b) window.before.focus({ preventScroll: true }); return a !== b; }"""
+        for _ in range(50):
+            if name in self.focused():
+                return True
+            if not self._step(way) or (inside and self.page.evaluate(leaves)):
+                break
+        return name in self.focused()
+
+    def _step(self, way: str) -> bool:
+        self.page.evaluate("() => { window.before = document.activeElement; }")
+        self.press(way)
+        return bool(self.page.evaluate("() => window.before !== document.activeElement"))
+
     def go_to(self, name: str, ways: tuple[str, ...] = ("DOWN", "RIGHT", "LEFT", "UP")) -> None:
         """Walk with the direction buttons until the element has the focus, like a person who looks for it."""
-        for way in ways:
-            for _ in range(50):
-                if name in self.focused():
-                    return
-                self.page.evaluate("() => { window.before = document.activeElement; }")
-                self.press(way)
-                if self.page.evaluate("() => window.before === document.activeElement"):
-                    break
+        if any(self._along(name, way) for way in ways):
+            return
+        self._along(name, "RIGHT")  # Out of the bar, and to the top.
+        self._along(name, "UP", inside=True)
+        for _ in range(50):  # Then row by row.
+            if self._along(name, "RIGHT", inside=True) or self._along(name, "LEFT", inside=True):
+                return
+            if not self._step("DOWN"):
+                break
         raise AssertionError(f"{name!r} cannot be reached. The focus is on {self.focused()!r}.")
 
     def walk_to(self, name: str) -> None:

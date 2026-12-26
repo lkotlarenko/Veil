@@ -28,7 +28,7 @@ from veil.addons.editor.sound_desk import KEPT_WAVES, step_of
 from veil.addons.editor.sound_recipe import BANDS, MAX_CUTS, Look, clean_song
 from veil.addons.editor.sounds import MOST_POINTS, QUIET
 from veil.core.errors import Problem
-from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job
+from veil.core.job import CANCELLED, FAILED, SUCCEEDED, Job
 from veil.core.media import listening
 from veil.core.media.listening import Listening
 from veil.core.media.metadata import MAX_LINE

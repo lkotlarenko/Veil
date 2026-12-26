@@ -59,7 +59,7 @@ def _plan(archive: zipfile.ZipFile, most: int, room: int) -> list[tuple[zipfile.
         path = _checked(entry.orig_filename)
         kind = stat.S_IFMT(entry.external_attr >> 16)
         # No links, devices or passwords. "Veil" and "veil" are the same file on Windows and macOS.
-        if kind not in {0, stat.S_IFREG, stat.S_IFDIR} or entry.flag_bits & 0x1:
+        if kind not in {0, stat.S_IFREG, stat.S_IFDIR} or entry.flag_bits & 0x1 or entry.header_offset < 0:
             raise BadArchive
         if entry.compress_type not in {
             zipfile.ZIP_STORED,
@@ -82,6 +82,7 @@ def unpack_zip(file: Path, folder: Path, check: Callable[[], None] = lambda: Non
     There may be ``most`` files with ``room`` bytes, or as many as an update has. Raises BadArchive, whose text is about updates.
     """
     import zipfile
+    import zlib
 
     folder.mkdir(mode=0o700)
     try:
@@ -101,5 +102,5 @@ def unpack_zip(file: Path, folder: Path, check: Callable[[], None] = lambda: Non
                         if written > entry.file_size:
                             raise BadArchive
                         out.write(chunk)
-    except (zipfile.BadZipFile, NotImplementedError, EOFError, UnicodeError, RuntimeError) as exc:
+    except (zipfile.BadZipFile, zlib.error, NotImplementedError, EOFError, UnicodeError, RuntimeError) as exc:
         raise BadArchive from exc

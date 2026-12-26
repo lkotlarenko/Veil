@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
 
+from veil.core.amounts import is_number
+from veil.core.capabilities import Manifest
 from veil.core.community.shelf import MAX_FILE, Databases, Library, Writing
 from veil.core.community.told import TellTables
 from veil.core.contract import AddonContext
@@ -21,8 +23,8 @@ from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.glances import MAX_TEXT, MAX_VALUE, Glance, shorten
 from veil.core.i18n import N, t
-from veil.core.jobs import Job
-from veil.core.manifest import GUEST_KINDS, Manifest
+from veil.core.job import Job
+from veil.core.manifest import GUEST_KINDS
 from veil.core.media.checked import check_inputs, check_options, check_time
 from veil.core.media.ffmpeg import Cut, FFmpeg
 from veil.core.zipping import safe_name
@@ -377,7 +379,7 @@ class Extras:
         path, part = state.get("path") or "", state.get("part")
         if not isinstance(path, str) or not _PATH.fullmatch(path) or ".." in path:
             raise Problem("The path of a widget is the last part of an address in this addon.")
-        if part is not None and (isinstance(part, bool) or not isinstance(part, int | float) or not 0 <= part <= 1):  # fmt: skip
+        if part is not None and (not is_number(part) or not 0 <= part <= 1):  # fmt: skip
             raise Problem("The part of a widget is a number from 0 to 1.")
         value = shorten(str(state.get("value") or ""), MAX_VALUE)
         glance = Glance(value, shorten(str(state.get("text") or ""), MAX_TEXT), path, part)

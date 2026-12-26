@@ -12,7 +12,7 @@ from typing import Any
 
 from veil.core.errors import Problem
 from veil.core.i18n import N
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.workers import WorkerCrash, WorkerPool
 
 MAX_ANSWER = (

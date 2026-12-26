@@ -22,12 +22,12 @@ from tests.helpers import Browser, finish, wait_for
 from veil.addons.gallery import addon as gallery_addon
 from veil.addons.gallery import index as gallery_index
 from veil.addons.gallery.addon import GalleryAddon
-from veil.addons.gallery.index import Choice
+from veil.addons.gallery.choice import Choice
 from veil.app import Application
 from veil.core import workers
-from veil.core.contract import Call
 from veil.core.errors import Problem
-from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED
+from veil.core.job import CANCELLED, FAILED, SUCCEEDED
+from veil.core.routes import Call
 from veil.core.workers import WorkerCrash
 
 BASE = "/api/addons/gallery/"

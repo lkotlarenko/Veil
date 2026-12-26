@@ -20,11 +20,12 @@ from pathlib import Path
 from typing import Any
 
 from veil import __version__
-from veil.core.binaries import this_computer
 from veil.core.errors import Problem
 from veil.core.i18n import language, t
-from veil.core.jobs import DISK_RESERVE, UNFINISHED, Job, JobEngine, JobHandler
+from veil.core.job import DISK_RESERVE, UNFINISHED, Job, JobHandler
+from veil.core.jobs import JobEngine
 from veil.core.process import ProcessError, run
+from veil.core.this_computer import this_computer
 from veil.core.versions import PROGRAM, PROTOCOL, WARM_UP, Versions
 from veil.security.files import private_folder
 from veil.security.outbound import OutboundClient

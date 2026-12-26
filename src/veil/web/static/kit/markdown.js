@@ -39,7 +39,7 @@ export function webAddress(text) {
 }
 
 /** A link that opens outside of Veil. The other side does not learn where it came from. @param {string} address @param {...Child} content */
-export const webLink = (address, ...content) => h('a', { href: address, target: '_blank', rel: 'noopener noreferrer' }, ...content);
+const webLink = (address, ...content) => h('a', { href: address, target: '_blank', rel: 'noopener noreferrer' }, ...content);
 
 /** Where an address at the start of a text ends. Signs of the sentence around it do not belong to it. @param {string} text */
 function addressAt(text) {

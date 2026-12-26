@@ -17,7 +17,8 @@ from tests.household import Person, invite
 from veil.app import Application
 from veil.core.community import told
 from veil.core.finding import Query
-from veil.core.manifest import ManifestError, check_manifest, describe
+from veil.core.manifest import ManifestError, check_manifest
+from veil.core.permissions import describe
 
 LISTS = {name: [{"id": "one", "label": "One"}] for name in ("notifications", "dates", "measures")}
 ALL = {**dict.fromkeys(("notifications", "dates", "search", "measures", "sharing", "stay_awake"), True)}

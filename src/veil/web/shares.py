@@ -7,10 +7,10 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
-from veil.core.contract import FileReply
 from veil.core.errors import Problem
 from veil.core.i18n import t
 from veil.core.media_types import local_type
+from veil.core.routes import FileReply
 from veil.core.sharing import COPY, KEEP, OWNER, READ
 from veil.web.exchange import Endpoint, Exchange
 

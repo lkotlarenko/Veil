@@ -25,7 +25,8 @@ from veil.core.notifications.host import HostNotes
 from veil.core.notifications.notes import Note, NoteError, Reminder, Source, check_key, clean
 from veil.core.notifications.quiet import disturb_until, in_hours, is_undisturbed, next_morning
 from veil.core.notifications.store import BATCH, CLOCK_CHANGED, MORE, Kept, Store, described
-from veil.core.settings import Setting, Settings
+from veil.core.notifications.wishes import ALL, CHANGES, HOUR, PLANNED, SCHEMA, Budget
+from veil.core.settings import Settings
 from veil.core.sleeper import Sleeper, make_sleeper
 from veil.core.times import read_time
 from veil.security.secrets import SecretStore
@@ -33,28 +34,6 @@ from veil.security.secrets import SecretStore
 log = logging.getLogger("veil")
 OWNER = "notifications"
 VEIL = "veil"  # What Veil itself says, such as about its backups.
-# What pops up on this computer while a game or a recording needs all of it.
-PLANNED, NOTHING, ALL = "planned", "nothing", "all"
-SCHEMA = (
-    Setting("on", "switch", N("Notifications"), default=False),
-    Setting("host", "switch", N("Show them on this computer"), default=True),
-    Setting("inside", "switch", N("Show them inside Veil"), default=True),
-    Setting(
-        "gaming",
-        "choice",
-        N("While somebody plays or records"),
-        default=PLANNED,
-        choices=(PLANNED, NOTHING, ALL),
-    ),
-    Setting("details", "switch", N("Show what it is about"), default=True),
-    Setting("quiet", "switch", N("Quiet hours"), default=False),
-    Setting("from", "text", N("From"), default="22:00"),
-    Setting("to", "text", N("Until"), default="07:00"),
-    Setting("disturb", "number", N("Do not disturb"), default=0, maximum=2**40),
-)
-CHANGES = frozenset({"on", "host", "inside", "gaming", "details", "quiet", "from", "to"})
-# What one part of Veil may say in an hour. Everything above becomes one single note that only counts.
-HOUR = 3600.0
 MOST_NOTES, MOST_REMINDERS, MOST_TESTS = 12, 30, 20
 SNOOZES = ("minutes", "hour", "morning")
 MAX_POPUPS = 20
@@ -66,21 +45,6 @@ _GONE = N("This notification is not there any more.")
 def _stamp() -> str:
     """Reminders are planned again after an update, and if the computer is in another time zone."""
     return f"{__version__} {time.timezone} {'/'.join(time.tzname)}"
-
-
-class _Budget:
-    """Counts by a clock that nobody can change."""
-
-    def __init__(self, most: int, clock: Callable[[], float]) -> None:
-        self._times: deque[float] = deque(maxlen=most)
-        self._clock = clock
-
-    def spend(self) -> bool:
-        now = self._clock()
-        if len(self._times) == self._times.maxlen and now - self._times[0] < HOUR:
-            return False
-        self._times.append(now)
-        return True
 
 
 class Sender:
@@ -127,9 +91,9 @@ class Notifications:
         # Addons may plan something inside of a transaction, so there must not be a second lock.
         self._lock = database.lock
         self._sources: dict[str, Source] = {}
-        self._budgets: dict[tuple[str, bool], _Budget] = {}
+        self._budgets: dict[tuple[str, bool], Budget] = {}
         self._over: dict[str, int] = {}
-        self._tests = _Budget(MOST_TESTS, steady)
+        self._tests = Budget(MOST_TESTS, steady)
         self._popups: deque[tuple[tuple[str, str], bool]] = deque(maxlen=MAX_POPUPS)
         self._to_plan: set[str] = set()
         self._asked = ""  # Whose reminder is due right now.
@@ -225,9 +189,7 @@ class Notifications:
             kind = (source.id, isinstance(note, Reminder) or due > 0)
             budget = self._budgets.get(kind)
             if budget is None:
-                budget = self._budgets[kind] = _Budget(
-                    MOST_REMINDERS if kind[1] else MOST_NOTES, self._steady
-                )
+                budget = self._budgets[kind] = Budget(MOST_REMINDERS if kind[1] else MOST_NOTES, self._steady)
             if budget.spend():
                 self._over.pop(source.id, None)
                 kept = self._store.put(source.id, note, now, due=due or now)

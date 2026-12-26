@@ -17,7 +17,7 @@ from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.filing import has_room
 from veil.core.household.copies import Copies
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.security.paths import new_file_flags
 from veil.security.secrets import SecretStore
 

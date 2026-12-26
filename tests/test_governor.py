@@ -19,7 +19,8 @@ from veil.core.condition import own_memory, processor_times
 from veil.core.database import Database
 from veil.core.events import EventBus
 from veil.core.governor import LIMITS, Governor, SystemSenses, plain_name
-from veil.core.jobs import MIGRATIONS, QUEUED, RUNNING, SUCCEEDED, JobEngine, JobHandler, Lanes
+from veil.core.job import QUEUED, RUNNING, SUCCEEDED, JobHandler
+from veil.core.jobs import MIGRATIONS, JobEngine, Lanes
 from veil.core.memory import free_memory
 from veil.core.process import RunningProcess, passed_environment, run
 

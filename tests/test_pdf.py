@@ -19,7 +19,7 @@ from PIL import Image, ImageChops
 from tests.helpers import Browser, finish, wait_for
 from tests.pdfs import jpeg, pages, pdf, secrets, stream, talkative
 from veil.app import Application
-from veil.core.jobs import FAILED, SUCCEEDED, Job
+from veil.core.job import FAILED, SUCCEEDED, Job
 from veil.core.media.picture_worker import Refused
 from veil.core.pdf.cleaning import clean, clean_jpeg, clean_jpeg2000
 from veil.core.pdf.objects import Name, Objects, Ref, Unreadable, parse, show

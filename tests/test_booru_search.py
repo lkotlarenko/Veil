@@ -11,7 +11,7 @@ import pytest
 from tests.helpers import GALLERY_THUMB, open_api_page, page_offset, thumb_html
 from veil.addons.booru.addon import BooruAddon
 from veil.addons.booru.search import WINDOW_PAGES, BooruSearch
-from veil.core.contract import Call
+from veil.core.routes import Call
 
 Getter = Callable[[str, float, str], bytes]
 

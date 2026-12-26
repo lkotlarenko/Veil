@@ -14,7 +14,7 @@ import pytest
 
 from tests.conftest import Serve
 from tests.helpers import PASSWORD, Browser, wait_for
-from veil import app as app_module
+from veil import network as network_module
 from veil.app import Application
 from veil.core.errors import Problem
 from veil.core.start_options import DEFAULT_PORT, FILE, StartOptions, check_port
@@ -65,7 +65,7 @@ def test_veil_moves_and_nobody_has_to_log_in_again(veil: Application, owner: Bro
 def test_the_old_port_is_given_up_after_a_while(
     veil: Application, owner: Browser, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(app_module, "KEEP_OLD_PORT", 0.2)
+    monkeypatch.setattr(network_module, "KEEP_OLD_PORT", 0.2)
     old, new = owner.port, free_port()
     assert owner.post("/api/port", {"port": new}).status == 200
     wait_for(lambda: not veil.server.old_port)
@@ -134,8 +134,8 @@ def test_the_network_switch_ends_the_old_port(veil: Application, owner: Browser)
 
 
 def test_links_for_phones_follow(veil: Application, owner: Browser, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(app_module, "EVERYWHERE", "127.0.0.1")
-    monkeypatch.setattr(app_module, "network_addresses", lambda: ["192.0.2.7"])
+    monkeypatch.setattr(network_module, "EVERYWHERE", "127.0.0.1")
+    monkeypatch.setattr(network_module, "network_addresses", lambda: ["192.0.2.7"])
     veil.network.switch(True)
     new = free_port()
     owner.post("/api/port", {"port": new})

@@ -21,7 +21,7 @@ import { askSpeech } from '../components/speech-dialog.js';
 import { createSubtitles } from '../components/subtitles.js';
 import { askDay, askTime, colourField, dayField, timeField } from '../components/when-fields.js';
 import { definePrompts } from '../input/prompts.js';
-import { api, apiBytes, apiPicture, upload } from '../kit/api.js';
+import { api, apiBytes, apiPicture, placeOf, upload } from '../kit/api.js';
 import * as days from '../kit/days.js';
 import { openDialog, toast } from '../kit/dialog.js';
 import { explain, loadStyle } from '../kit/dom.js';
@@ -119,7 +119,7 @@ export function createHost(addon, root, shell) {
       root.replaceChildren();
     },
     /** The address of an own route, for pictures and downloads. @param {string} path @param {Record<string, string>} [query] */
-    url: (path, query = {}) => `${base}${path}${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ''}`,
+    url: (path, query = {}) => placeOf(`${base}${path}${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ''}`),
     /** Change the part of the address behind the name of the addon. @param {string} path */
     go: path => { location.hash = `#/${addon.id}${path ? `/${path}` : ''}`; },
     /** Change the settings of this addon. @returns {Promise<boolean>} whether they were saved */

@@ -22,7 +22,7 @@ NAMES = ("add", "album", "cards", "code", "data", "deck", "fields", "file", "fil
          "list", "name", "order", "page", "place", "inside", "view", "ref", "remove", "search", "sha256", "since", "sort", "stars", "start", "tag", "tags",
          "text", "theme", "url", "urls", "value", "values")  # fmt: skip
 VALUES: tuple[Any, ...] = (
-    0, 1, 2, -1, 2**31, 2**63, -(2**63) - 1, 2**80, 1e308, 0.5, True, False, None, "", "a", "1", "-1", "x" * 5000, "\x00", "\ud800",
+    0, 1, 2, -1, 10**400, -(10**400), 2**31, 2**63, -(2**63) - 1, 2**80, 1e308, 0.5, True, False, None, "", "a", "1", "-1", "x" * 5000, "\x00", "\ud800",
     "../x", "/etc/passwd", "C:\\x", "\\\\server\\x", "%s", "' OR 1=1 --", "<b>", "NaN", "9" * 30, "file:///etc/passwd", "2026-01-01",
 )  # fmt: skip
 PARTS = ("1", "0", "-1", "x", "9" * 20, str(2**63), "..", "%00", "%2e%2e%2fx", "%ED%A0%80", "a" * 300)

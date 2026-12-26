@@ -26,7 +26,7 @@ from veil.core import recognition
 from veil.core.binary_catalog import PACKAGES, Source
 from veil.core.described import ContractError
 from veil.core.errors import Problem
-from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job, JobHandler
+from veil.core.job import CANCELLED, FAILED, SUCCEEDED, Job, JobHandler
 from veil.core.media.pictures import picture_workers
 from veil.core.recognition import PageText, TextReader, Unreadable
 from veil.core.workers import WorkerPool

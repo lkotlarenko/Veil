@@ -14,14 +14,14 @@ from starlette.responses import Response
 from starlette.types import Receive, Scope, Send
 
 from veil import __version__
-from veil.core.contract import Call, FileReply, Receiver, Reply
-from veil.core.contract import Route as AddonRoute
 from veil.core.errors import Problem
 from veil.core.finding import MAX_QUERY, find_everywhere
 from veil.core.i18n import languages, spoken
-from veil.core.jobs import SUCCEEDED, Job
+from veil.core.job import SUCCEEDED, Job
 from veil.core.manifest import CATEGORIES
 from veil.core.media_types import KINDS, local_type
+from veil.core.routes import Call, FileReply, Receiver, Reply
+from veil.core.routes import Route as AddonRoute
 from veil.core.shared import MAX_AT_ONCE
 from veil.security.tls import MAX_PEM
 from veil.web.exchange import Endpoint, Exchange
@@ -40,6 +40,9 @@ HANDOVER = "page/handover"  # No addon can have this name.
 
 def get_addons(exchange: Exchange) -> dict[str, Any]:
     addons = exchange.app.addons
+    last_event = (
+        exchange.app.events.last_id
+    )  # Before everything else: what happens from now on reaches the page as an event.
     exchange.app.backups.look()  # Every page starts with this question.
     exchange.app.notifications.look()
     return {
@@ -47,7 +50,7 @@ def get_addons(exchange: Exchange) -> dict[str, Any]:
         "bar": exchange.app.navigation.public(), "home": exchange.app.home.public(), "person": exchange.app.profile.public(),
         "counts": exchange.app.statistics.counts, "preload": bool(exchange.app.person.get("preload")), "ready": exchange.app.get_ready() if exchange.text("start", 1) else [],
         "household": sum(profile.active for profile in exchange.door.household.people.all()) > 1,
-        "update": exchange.host.updates.waiting() if exchange.app.is_owner else "",
+        "update": exchange.host.updates.waiting() if exchange.app.is_owner else "", "last_event": last_event,
     }  # fmt: skip
 
 

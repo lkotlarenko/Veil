@@ -14,7 +14,7 @@ from tests.files import picture
 from tests.helpers import Answer, Browser, FakeWeb, finish
 from tests.test_gallery_marks import BASE, shown
 from veil.addons.gallery.addon import GalleryAddon
-from veil.core.jobs import FAILED, SUCCEEDED, Job
+from veil.core.job import FAILED, SUCCEEDED, Job
 
 PNG = {"Content-Type": "image/png"}
 PAGE = b"<html><script>alert(1)</script></html>"

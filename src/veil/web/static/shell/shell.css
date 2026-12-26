@@ -83,13 +83,14 @@
   .group { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--space-4); }
   .addon-card {
-    display: grid; grid-template-columns: auto 1fr; align-items: center; gap: var(--space-4); padding: var(--space-5); min-height: calc(var(--space-7) * 3);
+    display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: min(var(--space-4), 5vw); padding: min(var(--space-5), 6vw); min-height: calc(var(--space-7) * 3);
     border: var(--hairline) solid var(--line); border-radius: var(--radius-3); background: var(--surface-raised); color: var(--text); text-decoration: none; box-shadow: var(--shadow);
     transition: transform var(--quick), border-color var(--quick);
   }
   .addon-card:hover { border-color: var(--accent); transform: translateY(calc(var(--hairline) * -2)); }
   .addon-card .mark { display: grid; place-items: center; width: calc(var(--space-7) + var(--space-4)); aspect-ratio: 1; border-radius: var(--radius-2); background: var(--accent-soft); color: var(--accent); }
   .addon-card .icon { width: var(--space-6); height: var(--space-6); stroke-width: 1.75; }
+  .addon-text { min-width: 0; overflow-wrap: anywhere; }
   .addon-card .name { display: block; font-size: var(--text-title); font-weight: var(--weight-strong); letter-spacing: -0.01em; line-height: 1.2; overflow-wrap: anywhere; }
 
   .login {
@@ -144,7 +145,7 @@
   .settings, .settings-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); width: 100%; }
   .settings { max-width: 66rem; margin-inline: auto; }
   .settings-place { width: 100%; max-width: 46rem; }
-  .settings-head { flex-wrap: nowrap; }
+  .settings-head > h1 { flex: 1 1 min-content; } /* Below the arrow only if its longest word does not fit beside it. */
   .settings-body { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--space-5); }
   .settings[data-wide] .settings-body { grid-template-columns: 19rem minmax(0, 1fr); gap: var(--space-6); }
   .settings-rail { display: grid; gap: var(--space-3); }

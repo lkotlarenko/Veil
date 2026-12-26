@@ -17,15 +17,15 @@ from collections.abc import Callable, Collection, Mapping
 from typing import Any
 from urllib.parse import urlsplit
 
+from veil.core.capabilities import Manifest
 from veil.core.community.extras import Extras, Places
 from veil.core.community.told import Told
 from veil.core.contract import AddonContext
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.i18n import t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.learning import MAX_CARDS, StudyCard
-from veil.core.manifest import Manifest
 from veil.security.outbound import METHODS, OutboundError, page_address
 
 MAX_KEYS = 1000

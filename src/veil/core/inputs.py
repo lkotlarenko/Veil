@@ -21,7 +21,7 @@ from typing import Any, BinaryIO, Protocol
 
 from veil.core.errors import Problem
 from veil.core.i18n import t
-from veil.core.jobs import DISK_RESERVE
+from veil.core.job import DISK_RESERVE
 from veil.core.media_types import FILE_KINDS, KINDS, SUBTITLES, kind_of
 from veil.core.zipping import safe_name
 from veil.security.files import private_folder

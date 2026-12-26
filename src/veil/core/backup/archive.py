@@ -17,6 +17,7 @@ import re
 import struct
 import time
 import zipfile
+import zlib
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -202,7 +203,7 @@ class Archive:
             kind = entry.external_attr >> 16 & 0o170000
             if (
                 name.casefold() in seen or not _is_known(name)
-                or entry.flag_bits & 0x1 or kind not in {0, 0o100000}
+                or entry.header_offset < 0 or entry.flag_bits & 0x1 or kind not in {0, 0o100000}
                 or entry.compress_type not in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}
             ):  # fmt: skip
                 raise Damaged
@@ -222,6 +223,7 @@ class Archive:
             ValueError,
             RecursionError,
             zipfile.BadZipFile,
+            zlib.error,
             OSError,
             EOFError,
             NotImplementedError,
@@ -301,7 +303,14 @@ class Archive:
                     check(len(data))
                     digest.update(data)
                     out.write(data)
-        except (zipfile.BadZipFile, EOFError, RuntimeError, NotImplementedError, struct.error) as exc:
+        except (
+            zipfile.BadZipFile,
+            zlib.error,
+            EOFError,
+            RuntimeError,
+            NotImplementedError,
+            struct.error,
+        ) as exc:
             raise Damaged from exc
         if written != size or digest.hexdigest() != wanted:
             raise Damaged

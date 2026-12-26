@@ -18,7 +18,7 @@ from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.filing import has_room
 from veil.core.household.copies import Copies, drop_hosts
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.security.files import private_folder
 from veil.security.secrets import SecretStore
 

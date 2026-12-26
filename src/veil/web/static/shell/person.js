@@ -24,7 +24,7 @@ export function avatar({ id, name, colour, picture }) {
 }
 
 /** End this session. The next page asks who is there. */
-export async function leaveSession() {
+async function leaveSession() {
   await api('/api/logout', {});
   location.reload();
 }

@@ -15,7 +15,7 @@ from tests.helpers import Browser, finish
 from tests.household import Person, invite
 from veil.app import Application
 from veil.core.errors import Problem
-from veil.core.jobs import JobHandler
+from veil.core.job import JobHandler
 from veil.core.lifecycle import WARM
 from veil.core.statistics import KEPT_DAYS, PAUSE, Meter
 

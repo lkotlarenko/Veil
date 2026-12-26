@@ -27,12 +27,12 @@ const MOST_SHEETS = 3;
 /** @returns {any} what modern browsers use to take pictures apart. Only safe addresses have it. */
 const decoderOf = () => /** @type {any} */ (globalThis).ImageDecoder;
 /** Whether things on the page should keep still until somebody wants them to move. */
-export const keepsStill = () => document.documentElement.dataset.motion === 'less';
+const keepsStill = () => document.documentElement.dataset.motion === 'less';
 /** @param {string} url */
 const isOwn = url => new URL(url, location.href).origin === location.origin;
 
 /** Which kind of moving picture begins like this, or nothing. @param {Uint8Array} data */
-export function movingType(data) {
+function movingType(data) {
   const text = (/** @type {number} */ from, /** @type {number} */ to) => String.fromCharCode(...data.subarray(from, to));
   if (/^GIF8[79]a$/.test(text(0, 6))) return 'image/gif';
   if (text(0, 4) === 'RIFF' && text(8, 16) === 'WEBPVP8X') return data[20] & 2 ? 'image/webp' : '';

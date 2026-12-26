@@ -13,7 +13,7 @@ import pytest
 
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad, playwright  # type: ignore[attr-defined]
 from tests.helpers import Answer, FakeWeb
-from tests.test_ui_screens import CHECK_STRUCTURE
+from tests.looks import CHECK_STRUCTURE
 from veil.app import Application
 from veil.core.binary_catalog import LANGUAGES, Package, Source
 

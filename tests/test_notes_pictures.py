@@ -21,7 +21,7 @@ from veil.addons.notes.addon import NotesAddon
 from veil.app import Application
 from veil.core.contract import Addon
 from veil.core.database import Database
-from veil.core.jobs import DISK_RESERVE
+from veil.core.job import DISK_RESERVE
 from veil.core.media import arriving
 from veil.security.files import write_private
 

@@ -69,6 +69,7 @@ def test_only_known_pieces_get_through() -> None:
         {"t": "list", "k": "ul", "items": [{"b": [{"t": "p", "r": ["d"]}], "on": 1}]},
     ]
     assert Checker(lambda _key: True, 9, 9).check({"t": "p"}) == []
+    assert Checker(lambda _key: True, 9, 9).check([{"t": []}, {"t": {"t": "p"}}, {}]) == []
 
 
 def test_a_text_has_a_limit() -> None:

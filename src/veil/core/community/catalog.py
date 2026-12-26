@@ -17,11 +17,12 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from veil.core.capabilities import Manifest
 from veil.core.community.packages import Package, open_package
 from veil.core.community.sources import INDEX_VERSION, MAX_ADDRESS, check_stranger, read_offer
 from veil.core.errors import Problem
 from veil.core.i18n import t
-from veil.core.manifest import Manifest, version_number
+from veil.core.manifest import version_number
 from veil.security.outbound import OutboundError, page_address
 
 NAME = "Community addons for Veil"

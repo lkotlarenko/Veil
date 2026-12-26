@@ -104,3 +104,25 @@ def test_a_start_loads_only_what_every_start_needs() -> None:
     assert not {"cryptography", "PIL", "pillow_heif", "pypdfium2", "jeepney", "mutagen"} & set(
         result.stdout.split()
     )
+
+
+# A file with more than 500 lines needs a reason. Those of the engine of extensions belong to other projects.
+LONG = {
+    "core/notifications/center.py": "one lock and one thread for everything that is said, planned and chosen",
+    "core/community/library.py": "one place decides what happens to an addon of other people, from the package to its end",
+    "core/contract.py": "everything that an addon can call or answer is found in one place",
+    "core/binaries.py": "finding, loading, trying out and going back work on the same folders",
+    "household.py": "one lock for all spaces that open, rest and close",
+    "addons/calendar/book.py": "events and their repetitions are read and written with the same rules",
+    "addons/calendar/sync.py": "one run of comparing with a server, step after step",
+    "addons/docs/ui/model.js": "pure functions that change a document and use each other",
+}
+
+
+def test_long_files_have_a_reason() -> None:
+    long = {
+        path.relative_to(SOURCE).as_posix()
+        for path in SOURCE.rglob("*")
+        if path.suffix in {".py", ".js", ".css"} and path.name != "parse5.js" and len(path.read_text("utf-8").splitlines()) > 500
+    }  # fmt: skip
+    assert long == set(LONG)

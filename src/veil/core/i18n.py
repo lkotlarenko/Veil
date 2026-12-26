@@ -19,7 +19,7 @@ import json
 import logging
 import re
 import threading
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import date
@@ -34,7 +34,6 @@ VEIL = Path(__file__).resolve().parent.parent
 LOCALES = VEIL / "locales"
 MAX_CATALOG = 4 * 1024**2
 MAX_WISHES = 20
-CODE = re.compile(r"[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2}|-\d{3})?")
 
 Words = str | dict[str, str]
 Catalogs = Mapping[str, Mapping[str, Words]]  # The words of an addon by other people, for each language.
@@ -94,6 +93,12 @@ def many(count: int | float, one: str, other: str, /, **values: Any) -> str:
             found if isinstance(found, str) else found.get(form(language, count)) or found.get("other", other)
         )
     return _put(text, {"n": number_text(count), **values})
+
+
+def together(names: Sequence[str]) -> str:
+    """Return names as people list them, such as "Tea, milk and bread"."""
+    *first, last = names or [""]
+    return t("{names} and {last}", names=", ".join(first), last=last) if first else last
 
 
 def _put(text: str, values: Mapping[str, Any]) -> str:

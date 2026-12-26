@@ -17,7 +17,7 @@ from tests.test_gallery_folders import number, place, scan
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 from veil.core.errors import Problem
-from veil.core.jobs import FAILED, SUCCEEDED
+from veil.core.job import FAILED, SUCCEEDED
 from veil.security.paths import FolderRights, Grant
 
 BASE = "/api/addons/gallery/"

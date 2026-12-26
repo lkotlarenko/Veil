@@ -22,7 +22,8 @@ from veil.core.folders import Folders
 from veil.core.household import people
 from veil.core.household.host import NAME, STEPS
 from veil.core.household.keys import forget_all_keys
-from veil.core.jobs import Job, JobEngine, JobHandler, Lanes
+from veil.core.job import Job, JobHandler
+from veil.core.jobs import JobEngine, Lanes
 from veil.security.secrets import FileKeeper
 from veil.space import steps
 
@@ -226,6 +227,7 @@ def test_only_the_folders_of_the_owner_can_be_opened(
         [{"addon": "gallery", "folder": str(tmp_path / "media"), "change": False}],
         [{"addon": "gallery", "folder": media, "change": "yes"}],
         [{"addon": "gallery", "folder": media}],
+        [{"addon": [], "folder": {}, "change": True}],
         ["x"], "x", None,
     ):  # fmt: skip
         assert browser.post("/api/users/folders", {"id": anna.id, "folders": given}).status in {400, 409}

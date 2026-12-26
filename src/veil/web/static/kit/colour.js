@@ -8,7 +8,7 @@ import { textField } from './form.js';
 import { t } from './i18n.js';
 
 /** @param {string} hex @returns {[number, number, number]} hue to 359, strength and lightness to 100 */
-export function toHsl(hex) {
+function toHsl(hex) {
   const [r, g, b] = [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255);
   const [low, high] = [Math.min(r, g, b), Math.max(r, g, b)];
   const lightness = (low + high) / 2;
@@ -19,7 +19,7 @@ export function toHsl(hex) {
 }
 
 /** @param {number} hue @param {number} strength @param {number} lightness */
-export function fromHsl(hue, strength, lightness) {
+function fromHsl(hue, strength, lightness) {
   const [s, l] = [strength / 100, lightness / 100];
   const part = (/** @type {number} */ at) => { const k = (at + hue / 30) % 12; return l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
   return `#${[0, 8, 4].map(at => Math.round(part(at) * 255).toString(16).padStart(2, '0')).join('')}`;

@@ -24,7 +24,6 @@ log = logging.getLogger("veil")
 EVER = date(1900, 1, 1)  # From here on, for "all time".
 MAX_DAYS = 366 * 301
 DAY, WEEK, MONTH, YEAR = "day", "week", "month", "year"
-STEPS = (DAY, WEEK, MONTH, YEAR)
 _ID = re.compile(r"[a-z][a-z0-9-]{0,30}")
 _PLACE = re.compile(r"([\w-][\w.~-]*(/[\w-][\w.~-]*)*)?", re.ASCII)
 

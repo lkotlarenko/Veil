@@ -17,12 +17,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Any
 
-from veil.core.contract import AddonContext, Call
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import clean_up, has_room, save_free
 from veil.core.i18n import many, t
 from veil.core.inputs import MAX_FILES, InputFile
-from veil.core.jobs import Job, JobHandler
+from veil.core.job import Job, JobHandler
+from veil.core.routes import Call
 from veil.core.shared import SharedFolder
 from veil.core.zipping import safe_name, unique
 from veil.security.files import private_folder

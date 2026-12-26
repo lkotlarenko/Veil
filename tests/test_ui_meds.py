@@ -342,3 +342,23 @@ def test_the_search_finds_a_medicine(open_page: OpenPage, meds: MedsAddon) -> No
     page.keyboard.type("ibupro")
     page.get_by_role("dialog").get_by_text("Ibuprofen 400 mg").click()
     expect(page).to_have_url(re.compile(f"#/meds/medicine/{number}$"))
+
+
+def test_amounts_and_units_speak_the_language_of_the_page(open_page: OpenPage, meds: MedsAddon) -> None:
+    add(meds, "Uno")
+    add(
+        meds,
+        "Dos",
+        form="capsule",
+        unit="IU",
+        plan={"kind": "hours", "every": 6, "amount": 0.5, "at": "00:00", "from": "2026-03-01", "until": ""},
+    )
+    page = open_page("#/meds", locale="es-ES")
+    expect(dose(page, "Uno", 1)).to_contain_text("2 pastillas")
+    expect(page.locator("main")).to_contain_text("0,5 cápsulas")
+    dose(page, "Uno").get_by_role("button", name="Tomada").click()
+    page.evaluate("location.hash = '#/meds/history'")
+    expect(page.locator("main")).to_contain_text("1 tomada")
+    expect(page.locator("main")).not_to_contain_text("1 tomadas")
+    page.evaluate("location.hash = '#/meds/edit/2'")
+    expect(page.get_by_role("group", name="Unidad").get_by_role("button", name="UI")).to_have_attribute("aria-pressed", "true")  # fmt: skip

@@ -19,8 +19,8 @@ from PIL import Image, ImageDraw
 
 from tests.browser import CHECK_DESIGN, FAKE_PAD, OpenPage, Pad, playwright  # type: ignore[attr-defined]
 from tests.helpers import Browser
+from tests.looks import CHECK_STRUCTURE
 from tests.test_recognition import ENGLISH, PORTUGUESE, font
-from tests.test_ui_screens import CHECK_STRUCTURE
 from tests.tools import needs_tesseract, use_tools
 from veil.app import Application
 

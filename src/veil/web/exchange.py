@@ -16,8 +16,8 @@ import anyio.to_thread
 from starlette.responses import Response
 from starlette.types import Receive, Scope, Send
 
-from veil.core.contract import MAX_BODY, FileReply, Receiver, RemoteReply, Reply, StreamReply
 from veil.core.errors import Problem
+from veil.core.routes import MAX_BODY, FileReply, Receiver, RemoteReply, Reply, StreamReply
 from veil.security.auth import Session
 from veil.security.paths import open_regular
 

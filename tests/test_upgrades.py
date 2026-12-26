@@ -64,6 +64,12 @@ VERSIONS: dict[str, dict[str, int]] = {
                "tool/booru": 2, "tool/calendar": 1, "tool/cards": 2, "tool/docs": 1, "tool/downloader": 1, "tool/drop": 3,
                "tool/editor": 1, "tool/fetch": 1, "tool/finances": 1, "tool/folio": 1, "tool/gallery": 5, "tool/health": 1,
                "tool/kana": 3, "tool/math": 1, "tool/meds": 2, "tool/notes": 4, "tool/scan": 2, "tool/text": 1, "tool/tunes": 1},
+    "1.11.0": {"activity": 1, "backup": 1, "community": 3, "home": 1, "household": 3, "jobs": 3, "navigation": 1, "notifications": 3,
+               "secrets": 1, "services": 1, "settings": 1, "sharing": 1, "stands": 1, "statistics": 1, "themes": 1,
+               "tool/books": 2, "tool/booru": 2, "tool/calendar": 1, "tool/cards": 2, "tool/docs": 1,
+               "tool/downloader": 1, "tool/drop": 3, "tool/editor": 1, "tool/fetch": 1, "tool/finances": 1,
+               "tool/folio": 1, "tool/gallery": 5, "tool/health": 2, "tool/kana": 3, "tool/math": 1, "tool/meds": 2,
+               "tool/notes": 4, "tool/scan": 2, "tool/text": 1, "tool/tunes": 1},
 }  # fmt: skip
 # A step that was published once is never edited. A new step gets a new line here.
 PUBLISHED: dict[str, tuple[str, ...]] = {

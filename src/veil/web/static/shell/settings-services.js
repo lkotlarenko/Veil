@@ -7,7 +7,7 @@ import { ask, openDialog, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { onNews } from '../kit/events.js';
 import { switchField, textField } from '../kit/form.js';
-import { t } from '../kit/i18n.js';
+import { t, together } from '../kit/i18n.js';
 import { attempt, section } from './settings-parts.js';
 
 /** @typedef {{ name: string, kind: 'text' | 'address' | 'secret' | 'switch', label: string, help: string, required: boolean, default: any, placeholder: string }} Field */
@@ -88,7 +88,7 @@ export function servicesPart() {
     const focused = list.contains(document.activeElement);
     fill(list, services.map(service => h('li', { class: 'card stack fill' },
       h('div', { class: 'row' }, icon(service.values.home ? 'hard-drive' : 'cloud'), h('div', { class: 'grow' }, h('h3', { class: 'any-name' }, service.name), h('p', { class: 'soft small any-name' }, `${service.type_name} · ${service.values.url}`))),
-      h('p', { class: 'soft small' }, service.used_by.length ? t`Used by ${service.used_by.join(' and ')}.` : t('Nothing uses it yet.')),
+      h('p', { class: 'soft small' }, service.used_by.length ? t`Used by ${together(service.used_by)}.` : t('Nothing uses it yet.')),
       !service.ready && h('p', { class: 'problem small' }, t('Its password or key is missing. Choose “Change” and enter it again.')),
       service.values.plain && h('p', { class: 'problem small' }, t('The connection is not encrypted.')),
       h('div', { class: 'row' },

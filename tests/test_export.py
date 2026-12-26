@@ -17,8 +17,8 @@ from veil.addons.booru.addon import BooruAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 from veil.core import batch
-from veil.core.contract import Call
-from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job
+from veil.core.job import CANCELLED, FAILED, SUCCEEDED, Job
+from veil.core.routes import Call
 
 IMAGE = "https://img.gallery.example/gallery//images/105/"
 JPEG = {"Content-Type": "image/jpeg"}

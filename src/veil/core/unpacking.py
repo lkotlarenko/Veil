@@ -22,7 +22,7 @@ import zlib
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import IO, Any, Protocol
+from typing import IO, Any
 
 from veil.core.errors import Problem
 from veil.core.filing import has_room
@@ -208,12 +208,6 @@ def _check_table(file: IO[bytes]) -> None:
 
 
 # --- TAR ---
-
-
-class _Decoder(Protocol):
-    @property
-    def eof(self) -> bool: ...
-    def decompress(self, data: bytes, max_length: int, /) -> bytes: ...
 
 
 class _Gzip:

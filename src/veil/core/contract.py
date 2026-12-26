@@ -7,10 +7,9 @@ from __future__ import annotations
 import inspect
 from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, Protocol
+from typing import TYPE_CHECKING, Any
 
 from veil.core.binaries import Binaries
 from veil.core.calendar_feeds import CalendarFeeds, DatedItem
@@ -23,13 +22,15 @@ from veil.core.finding import Found, Query
 from veil.core.glances import Glance
 from veil.core.household.common import Common, Seat
 from veil.core.inputs import FilePage, InputFiles, OfferedFile
-from veil.core.jobs import SUCCEEDED, Job, JobEngine, JobHandler
+from veil.core.job import SUCCEEDED, Job, JobHandler
+from veil.core.jobs import JobEngine
 from veil.core.learning import KeptCards, Learning, StudyCard
 from veil.core.measures import Measures, OtherMeasures
 from veil.core.notifications.center import Notifications, Sender
 from veil.core.notifications.notes import Note, Reminder
 from veil.core.picker import FolderPicker
 from veil.core.process import ProcessError, ProcessResult, RunningProcess, conversation, run
+from veil.core.routes import Route
 from veil.core.services.folder import ScopedFolder
 from veil.core.services.registry import Services
 from veil.core.settings import Settings
@@ -47,113 +48,8 @@ from veil.security.service_client import ServiceClient
 if TYPE_CHECKING:
     from veil.core.recognition import TextReader
 
-MAX_BODY = 64 * 1024
 # Where programs look for the files of a person. They get an empty folder instead.
 _HOMES = ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP", "TMPDIR", "DENO_DIR")
-MAX_LIST_BODY = 4 * 1024 * 1024  # 1000 saved items with their tags.
-
-
-@dataclass(frozen=True)
-class FileReply:
-    """A file of this computer. The path must already be checked."""
-
-    path: Path
-    media_type: str
-    download_name: str = ""
-    immutable: bool = False  # The address changes with the content, so browsers may keep it.
-
-
-@dataclass(frozen=True)
-class StreamReply:
-    """Data that is passed on while it arrives."""
-
-    status: int
-    media_type: str
-    read: Callable[[int], bytes]
-    close: Callable[[], None]
-    abort: Callable[[], None]  # Called by another thread when the browser has gone.
-    length: int | None = None
-    content_range: str = ""
-    ranges: bool = False
-    download_name: str = ""
-    immutable: bool = False
-
-
-class Source(Protocol):
-    """A file that is read from another computer."""
-
-    def read(self, count: int, /) -> bytes: ...
-
-    def abort(self) -> None: ...
-
-    def close(self) -> None: ...
-
-
-@dataclass(frozen=True)
-class RemoteReply:
-    """A file at a service. ``open`` gets the first byte, and the one behind the last."""
-
-    size: int
-    media_type: str
-    open: Callable[[int, int], Source]
-    download_name: str = ""
-
-
-Reply = dict[str, Any] | FileReply | StreamReply | RemoteReply
-
-
-class Receiver(Protocol):
-    """Takes a file while it arrives."""
-
-    def write(self, data: bytes) -> None: ...
-
-    def finish(self) -> Reply: ...
-
-    def close(self) -> None:
-        """Called in the end, whatever happened."""
-
-
-@dataclass(frozen=True)
-class Call:
-    """A checked request from a logged-in browser.
-
-    ``data`` is the JSON body of a POST, or the query of a GET or an upload. ``state`` is what
-    the addon remembers for this browser until it logs out.
-    """
-
-    data: dict[str, Any]
-    params: dict[str, str] = field(default_factory=dict)
-    byte_range: str = ""
-    state: Any = None
-
-    def text(self, name: str, limit: int = 500) -> str:
-        value = self.data.get(name, "")
-        return value[:limit] if isinstance(value, str) else ""
-
-    def number(self, name: str, default: int) -> int:
-        try:
-            return max(-1, min(int(self.data.get(name, default)), 10**9))
-        except (TypeError, ValueError, OverflowError):
-            return default
-
-
-def _only_uploads(call: Call) -> Reply:
-    raise Problem("Not found.", status=404)
-
-
-@dataclass(frozen=True)
-class Route:
-    """An address below ``/api/addons/<addon id>/``. The last part may be ``{name}``.
-
-    Handlers run in a thread, so they may wait for files and networks. With ``upload``, the
-    body is a file instead of JSON. It learns the announced length and must check that itself.
-    """
-
-    method: Literal["GET", "POST"]
-    path: str
-    handler: Callable[[Call], Reply] = _only_uploads
-    max_body: int = MAX_BODY
-    upload: Callable[[Call, int], Receiver] | None = None
 
 
 class AddonContext:

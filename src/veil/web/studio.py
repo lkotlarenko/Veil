@@ -11,6 +11,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
+from veil.core.capabilities import Manifest
 from veil.core.errors import Problem
 from veil.core.manifest import (
     CATEGORIES,
@@ -18,12 +19,11 @@ from veil.core.manifest import (
     PAD_BUTTONS,
     SDK,
     SDK_VERSION,
-    Manifest,
     check_manifest,
-    describe,
     needed_version,
 )
 from veil.core.media_types import ADDON
+from veil.core.permissions import describe
 from veil.security.files import private_folder
 from veil.web.exchange import Endpoint, Exchange
 

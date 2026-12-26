@@ -40,6 +40,7 @@
   .keys-rows { display: grid; gap: var(--space-1); width: 100%; max-width: 48rem; }
   .keys-row { display: flex; justify-content: center; gap: var(--space-1); }
   .key { display: grid; place-items: center; flex: 1 1 0; min-width: 0; max-width: calc(var(--tap) * 1.6); min-height: var(--tap); padding: 0; border: 0; border-radius: var(--radius-1); background: var(--surface-sunken); color: var(--text); font-size: var(--text-large); touch-action: manipulation; }
+  .key.none { visibility: hidden; }
   .key:hover { background: var(--surface-hover); }
   .key.wide, .key.space { min-width: max-content; }
   .key.wide { flex-grow: 1.4; font-size: var(--text-small); }

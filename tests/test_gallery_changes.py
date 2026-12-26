@@ -20,7 +20,7 @@ from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 from veil.core import inputs as inputs_module
 from veil.core.errors import Problem
-from veil.core.jobs import FAILED, SUCCEEDED, Job
+from veil.core.job import FAILED, SUCCEEDED, Job
 from veil.security import paths
 
 

@@ -11,7 +11,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import platform
 import re
 import secrets
 import shutil
@@ -27,11 +26,13 @@ from urllib.parse import urlsplit
 
 from veil.core.binary_catalog import ANY, PACKAGES, Package, Source
 from veil.core.errors import Problem
-from veil.core.i18n import t
-from veil.core.jobs import DISK_RESERVE, UNFINISHED, Job, JobEngine, JobHandler
+from veil.core.i18n import t, together
+from veil.core.job import DISK_RESERVE, UNFINISHED, Job, JobHandler
+from veil.core.jobs import JobEngine
 from veil.core.packaged import part_command
 from veil.core.process import ProcessError, find_binary, run
 from veil.core.signed_programs import SignedProgram
+from veil.core.this_computer import numbers_in, system_version, this_computer, this_process
 from veil.security.files import private_folder, write_private
 from veil.security.outbound import OutboundClient
 from veil.security.paths import new_file_flags
@@ -44,48 +45,12 @@ MAX_UNPACKED = 512 * 1024**2  # For one file.
 UNPACKED_FACTOR = 5  # How much larger the programs are than their download, generously.
 CHECK_TIMEOUT = 60.0  # Virus scanners look at a new program first.
 _MANIFEST = "veil.json"
-_SYSTEMS = {"linux": "linux", "darwin": "macos", "win32": "windows"}
-_MACHINES = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64", "arm64": "arm64"}
 _CORE = Path(__file__).resolve().parent
 _LIBRARY_ENDINGS = {"windows": ".dll", "macos": ".dylib"}
 
 
-def this_computer() -> str:
-    """Return the kind of this computer as used in the catalogue."""
-    system = _SYSTEMS.get(sys.platform, sys.platform)
-    return f"{system}-{_MACHINES.get(platform.machine().lower(), 'other')}"
-
-
-def this_process() -> str:
-    """Return the kind of computer that this Python was made for. Only its libraries can be loaded.
-
-    A computer with ARM can run programs for x64, and Windows then still says that it has ARM.
-    """
-    import sysconfig
-
-    if sys.platform == "win32":
-        return {"win-amd64": "windows-x64", "win-arm64": "windows-arm64"}.get(
-            sysconfig.get_platform(), "windows-other"
-        )
-    return this_computer()
-
-
-def system_version() -> tuple[int, ...]:
-    """Return the version of macOS, or of glibc on Linux. Empty if it is unknown or does not matter."""
-    if sys.platform == "darwin":
-        return _numbers(platform.mac_ver()[0])
-    if sys.platform == "linux":
-        name, version = platform.libc_ver()
-        return _numbers(version) if name == "glibc" else ()
-    return ()
-
-
 def _anywhere(url: str) -> bool:
     return True
-
-
-def _numbers(version: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in re.findall(r"\d+", version)[:4])
 
 
 def _digest(path: Path) -> str:
@@ -260,7 +225,7 @@ class Binaries:
             return None
         match = re.search(package.version_pattern, answer)
         version = match.group(1) if match else "unknown"
-        if match and _numbers(version) < package.minimum:
+        if match and numbers_in(version) < package.minimum:
             return None
         if package.needs and set(package.needs) - set(self._ask(path, package.probe).split()):
             return None
@@ -286,7 +251,7 @@ class Binaries:
                 "newest": newest.version, "size": size, "offered": not unavailable,
                 "unavailable": unavailable, "from": self._places(newest), "from_system": package.from_system, "part_of": package.part_of,
                 "parts_name": package.parts_name, "one_part": package.one_part, "suits": list(package.suits),
-                "outdated": bool(own) and _numbers(own) < _numbers(newest.version), "job": busy.get(package.id, ""),
+                "outdated": bool(own) and numbers_in(own) < numbers_in(newest.version), "job": busy.get(package.id, ""),
                 "can_look": package.id in self._signed, "previous": self._previous(package.id),
                 "needed_by": sorted({name for program in whole.programs for name in needed_by.get(program, ())}),
             })  # fmt: skip
@@ -328,12 +293,11 @@ class Binaries:
             if not missing:  # A second click changes nothing.
                 return next(job for job, asked in running if set(asked) & set(package_ids))
             names = [self._packages[item].name for item in missing]
-            title = " and ".join(filter(None, [", ".join(names[:-1]), names[-1]]))
             job = self._jobs.submit(
                 OWNER,
                 KIND,
                 {"programs": missing},
-                title=t("Setting up {title}", title=title),
+                title=t("Setting up {title}", title=together(names)),
                 total=len(missing),
             )
             self._asked[job.id] = missing

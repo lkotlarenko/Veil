@@ -65,7 +65,7 @@ export function creditsPart({ version, person, demo }) {
   return { element: h('div', { class: 'settings-part' },
     section(t('About Veil'), 'info', h('p', {}, t`Veil ${version}`), h('p', {}, t('Your own toolbox, made with care, free for everybody, and without advertising or anybody watching.')),
       h('p', { class: 'soft' }, t('Free software by Elly and contributors, under the AGPL-3.0.')), links,
-      h('div', { class: 'row' }, person.owner && !demo && button({ label: t('What is new'), icon: 'sparkles', onClick: () => { void attempt(openNews); } }), h('a', { class: 'button', href: '#/welcome' }, icon('compass'), t('Show the first steps again')))),
+      h('div', { class: 'row' }, person.owner && !demo && button({ label: t('What is new'), icon: 'sparkles', onClick: () => { void attempt(openNews); } }), !demo && h('a', { class: 'button', href: '#/welcome' }, icon('compass'), t('Show the first steps again')))),
     section(t('People'), 'heart', h('p', {}, t('These people made Veil what it is.')), people,
       h('p', { class: 'soft' }, t('Would you like to help? Code, translations, addons and good ideas are welcome. The page of the source code says how to begin.'))),
     libraries()) };

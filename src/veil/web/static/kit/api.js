@@ -22,8 +22,14 @@ export class VeilError extends Error {
 /** The page of an addon by others cannot reach Veil itself, and the demo has none. There, something else answers. @type {((path: string, data?: Record<string, unknown>) => Promise<any>) | null} */
 let instead = null;
 
-/** @param {NonNullable<typeof instead>} ask */
-export function askThrough(ask) { instead = ask; }
+/** @type {(address: string) => string} */
+let placed = address => address;
+
+/** Let something else answer. ``place`` says where the files are that a page shows or saves. @param {NonNullable<typeof instead>} ask @param {typeof placed} [place] */
+export function askThrough(ask, place = placed) { instead = ask; placed = place; }
+
+/** Where a file for a picture or a download is. @param {string} address */
+export const placeOf = address => placed(address);
 
 /** Whether something else answers for Veil, so that there is no connection to it. */
 export const isAlone = () => !!instead;

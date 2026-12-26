@@ -12,7 +12,7 @@ let offer = null;
 let changed = () => {};
 
 /** Whether this page runs in a window of its own. */
-export const isApp = () => matchMedia('(display-mode: standalone)').matches || /** @type {any} */ (navigator).standalone === true;
+const isApp = () => matchMedia('(display-mode: standalone)').matches || /** @type {any} */ (navigator).standalone === true;
 
 /** Browsers offer it once, soon after the page has loaded. */
 export function watchOffer() {
@@ -28,7 +28,7 @@ export function onOffer(listener) { changed = listener || (() => {}); }
  * A small helper of the browser shows a calm page while Veil cannot be reached. It keeps nothing but that page.
  * It is only there for people who use Veil as an app. @returns {Promise<boolean>} whether the browser took it
  */
-export async function keepReady() {
+async function keepReady() {
   if (!isSecureContext || !('serviceWorker' in navigator)) return false;
   try { await navigator.serviceWorker.register(`${WORKER}?v=${document.documentElement.dataset.version}`, { scope: '/' }); return true; } catch { return false; }
 }

@@ -421,6 +421,25 @@ def test_no_name_leads_out_of_the_folder(
     assert after - before <= {tmp_path / "bad"}
 
 
+def test_a_damaged_backup_is_called_damaged_wherever_the_damage_is(plain: Path, tmp_path: Path) -> None:
+    small = rewrite(plain, tmp_path / "small", lambda files: files.update({"veil.db": b"tea and milk" * 40}))
+    data, refused = small.read_bytes(), 0
+    for at in range(0, len(data), 3):
+        broken = bytearray(data)
+        broken[at] ^= 0xFF
+        small.write_bytes(broken)
+        try:
+            opened = Archive(small)
+            try:
+                for number, name in enumerate(opened.about.files):
+                    opened.unpack(name, tmp_path / f"{at}-{number}", lambda _size: None)
+            finally:
+                opened.close()
+        except Damaged:
+            refused += 1
+    assert refused > len(data) // 6
+
+
 def _db(change: str) -> Callable[[dict[str, bytes]], None]:
     """Change the database of a backup with SQL."""
 

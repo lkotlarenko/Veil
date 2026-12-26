@@ -14,7 +14,7 @@ from veil.core.condition import own_memory, processor_times
 from veil.core.errors import Problem
 from veil.core.governor import LIMITS, MAX_NAMES
 from veil.core.i18n import N
-from veil.core.jobs import DISK_RESERVE, RUNNING, UNFINISHED
+from veil.core.job import DISK_RESERVE, RUNNING, UNFINISHED
 from veil.core.lifecycle import PATIENCE, WARM
 from veil.core.memory import free_memory
 from veil.web.exchange import Endpoint, Exchange

@@ -21,7 +21,7 @@ from tests.tools import film, needs_tools, program, use_tools
 from veil.addons.converter.addon import ConverterAddon
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
-from veil.core.jobs import FAILED, SUCCEEDED, Job, JobHandler
+from veil.core.job import FAILED, SUCCEEDED, Job, JobHandler
 from veil.core.media.animated import AnimatedPictures, Options
 from veil.core.media.ffmpeg import TooLarge
 from veil.core.media.frame_plan import FramePlan, Step

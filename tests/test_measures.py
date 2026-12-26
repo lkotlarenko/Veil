@@ -10,10 +10,10 @@ from datetime import date, timedelta
 import pytest
 
 from veil.app import Application
+from veil.core.capabilities import Capabilities
 from veil.core.contract import Addon
 from veil.core.described import ContractError
 from veil.core.folders import Folders
-from veil.core.manifest import Capabilities
 from veil.core.measures import (  # fmt: skip
     DAY,
     EVER,

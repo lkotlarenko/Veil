@@ -100,12 +100,12 @@ def test_the_setup_page_opens_with_a_one_time_code(folders: Folders, serve: Serv
 class Events:
     """A page that listens to live events."""
 
-    def __init__(self, browser: Browser, last_id: str = "") -> None:
+    def __init__(self, browser: Browser, last_id: str = "", *, path: str = "/api/events") -> None:
         self.connection = http.client.HTTPConnection("127.0.0.1", browser.port, timeout=10)
         headers = {"Cookie": browser.cookie}
         if last_id:
             headers["Last-Event-ID"] = last_id
-        self.connection.request("GET", "/api/events", headers=headers)
+        self.connection.request("GET", path, headers=headers)
         self.response = self.connection.getresponse()
 
     def until(self, text: str) -> str:
@@ -134,6 +134,14 @@ def test_live_events_continue_after_a_reconnect(veil: Application, browser: Brow
     page = Events(browser, seen)
     text = page.until('"two"')
     assert '"one"' not in text
+    page.close()
+
+
+def test_a_page_goes_on_from_its_first_answer(veil: Application, browser: Browser) -> None:
+    known = browser.get("/api/addons").json["last_event"]
+    veil.events.publish("job", {"n": "between"})
+    page = Events(browser, path=f"/api/events?after={known}")
+    assert '"complete":true' in page.until('"between"')
     page.close()
 
 

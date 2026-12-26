@@ -13,7 +13,7 @@ from typing import IO, Any
 
 from veil.core.errors import Problem
 from veil.core.i18n import in_this_language, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 
 MAX_FILE_BYTES = 2 * 1024**3
 MAX_LISTED_FAILURES = 50

@@ -17,7 +17,8 @@ from veil.core.binaries import Binaries
 from veil.core.binary_catalog import PACKAGES
 from veil.core.database import Database
 from veil.core.events import EventBus
-from veil.core.jobs import MIGRATIONS, SUCCEEDED, UNFINISHED, JobEngine
+from veil.core.job import SUCCEEDED, UNFINISHED
+from veil.core.jobs import MIGRATIONS, JobEngine
 from veil.security.outbound import OutboundClient
 
 # Of all languages and other parts, the tests only need these.

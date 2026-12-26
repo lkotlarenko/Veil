@@ -25,6 +25,7 @@ from veil.addons.meds.plans import check_plan, next_slot, slots
 from veil.app import Application
 from veil.core.errors import Problem
 from veil.core.folders import Folders
+from veil.core.i18n import speaking
 from veil.core.notifications.notes import Reminder
 
 START = datetime(2026, 3, 9, 12, 0)  # A Monday.
@@ -369,7 +370,7 @@ def test_nearly_everything_is_not_everything() -> None:
 
 
 def _call(**data: Any) -> Any:
-    from veil.core.contract import Call
+    from veil.core.routes import Call
 
     return Call(data)
 
@@ -660,3 +661,11 @@ def test_other_devices_hear_about_a_change(app: Application, serve: Serve, meds:
     assert (
         browser.post(f"{API}/archive", {"id": saved["id"], "archived": True}).status == 200 and len(told) == 2
     )
+
+
+def test_the_unit_is_said_in_the_language_of_the_person(meds: MedsAddon) -> None:
+    kept, own = (meds.cabinet.save(form(name=name, strength=1000, unit=name)) for name in ("IU", "puffs"))
+    assert (kept.dose, own.dose) == ("1000 IU", "1000 puffs")
+    with speaking("es"):
+        assert (kept.dose, own.dose) == ("1000 UI", "1000 puffs"), "what somebody wrote stays"
+    assert kept.unit == "IU"

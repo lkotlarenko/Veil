@@ -8,8 +8,8 @@ from tests.helpers import Answer, FakeWeb, finish
 from veil.addons.booru.addon import BooruAddon
 from veil.addons.booru.discovery import BOORU_PROBE_MAX_IMAGE, discover_booru_source, normalize_booru_input
 from veil.app import Application
-from veil.core.contract import Call
-from veil.core.jobs import SUCCEEDED
+from veil.core.job import SUCCEEDED
+from veil.core.routes import Call
 
 THUMB = "https://thumbs.site.example/thumbnails/105/thumbnail_abcdef.jpg"
 LISTING = (

@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from veil.core.i18n import N, t
-from veil.core.jobs import FAILED, Job
+from veil.core.job import FAILED, Job
 from veil.core.notifications.center import Sender
 from veil.core.notifications.notes import Note, Topic
 

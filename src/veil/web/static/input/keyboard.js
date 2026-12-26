@@ -15,12 +15,18 @@ const LAYERS = {
   letters: ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'],
   accents: ['áàâãäçñ', 'éèêëíìî', 'óòôõöúü', 'ùïæøåßÿ'],
   symbols: ['!?@#$%&*()', '-_=+[]{}<>', '/\\|:;"\'`~^', '.,€£ªº°'],
+  numbers: ['123', '456', '789', '-0.'],
 };
 /** @typedef {keyof typeof LAYERS} Layer */
 
 /** @type {{ field: Field, element: HTMLElement } | null} */
 let open = null;
 let closing = false;
+/** What was typed into a field for numbers. The browser empties such a field if it holds a half finished number, such as "1." or "-". */
+let half = { text: '', value: '' };
+
+/** @param {Field} field */
+const textOf = field => (field.type === 'number' && half.value === field.value ? half.text : field.value);
 
 /**
  * @param {Field} field
@@ -39,7 +45,7 @@ function insert(field, text) {
  */
 function selection(field) {
   const start = field.selectionStart;
-  return start === null ? [field.value.length, field.value.length] : [start, field.selectionEnd ?? start];
+  return start === null ? [textOf(field).length, textOf(field).length] : [start, field.selectionEnd ?? start];
 }
 
 /**
@@ -50,7 +56,12 @@ function selection(field) {
  */
 function replace(field, start, end, text) {
   if (field.maxLength >= 0 && field.value.length - (end - start) + text.length > field.maxLength) return;
-  if (field.selectionStart === null) field.value = field.value.slice(0, start) + text + field.value.slice(end);
+  if (field.type === 'number') {
+    const typed = textOf(field).slice(0, start) + text;
+    if (!/^-?\d*\.?\d*$/.test(typed)) return;
+    field.value = typed.replace(/\.$/, '').replace(/^-$/, '');
+    half = { text: typed, value: field.value };
+  } else if (field.selectionStart === null) field.value = field.value.slice(0, start) + text + field.value.slice(end);
   else field.setRangeText(text, start, end, 'end');
   field.dispatchEvent(new InputEvent('input', { bubbles: true, data: text }));
 }
@@ -58,7 +69,7 @@ function replace(field, start, end, text) {
 /** @param {Field} field */
 function deleteBefore(field) {
   const [start, end] = selection(field);
-  const before = [...field.value.slice(0, start)].at(-1) || '';
+  const before = [...textOf(field).slice(0, start)].at(-1) || '';
   replace(field, start === end ? start - before.length : start, end, '');
 }
 
@@ -77,7 +88,10 @@ export function openKeyboard(field) {
   if (prefs.keyboard === 'never' || field.disabled) return;
   closeKeyboard(false);
   /** @type {Layer} */
-  let layer = 'letters';
+  let layer = field.type === 'number' ? 'numbers' : 'letters';
+  const numbers = layer === 'numbers';
+  const { min = '', step = '' } = /** @type {HTMLInputElement} */ (field);
+  half = { text: field.value, value: field.value };
   let upper = false;
   const preview = h('div', { class: 'keys-preview' });
   const rows = h('div', { class: 'keys-rows' });
@@ -87,7 +101,7 @@ export function openKeyboard(field) {
 
   const showText = () => {
     const [cursor] = selection(field);
-    const text = field.type === 'password' ? '•'.repeat(field.value.length) : field.value;
+    const text = field.type === 'password' ? '•'.repeat(field.value.length) : textOf(field);
     fill(preview, text.slice(0, cursor), h('span', { class: 'cursor' }), text.slice(cursor));
     preview.querySelector('.cursor')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
@@ -113,18 +127,20 @@ export function openKeyboard(field) {
   /** @param {string} [focus] */
   const draw = focus => {
     const letters = LAYERS[layer].map(row => h('div', { class: 'keys-row' }, [...row].map(char => {
+      // A field that takes no fraction or nothing below zero does not offer them.
+      if (numbers && (char === '.' ? /^\d*$/.test(step) : char === '-' && Number(min || -1) >= 0)) return h('span', { class: 'key none' });
       const shown = upper && char !== 'ß' ? char.toUpperCase() : char;
       return key(shown, shown, () => { insert(field, shown); if (upper) { upper = false; draw(shown.toLowerCase()); } });
     })));
     /** @param {Layer} next @param {string} name @param {string} text */
     const toLayer = (next, name, text) => key(name, text, () => { layer = layer === next ? 'letters' : next; draw(name); }, `wide ${layer === next ? 'on' : ''}`);
     fill(rows, letters, h('div', { class: 'keys-row' },
-      key(t('Capital letters'), icon('arrow-big-up'), () => { upper = !upper; draw(t('Capital letters')); }, `wide ${upper ? 'on' : ''}`),
-      toLayer('accents', t('Accents'), 'áçõ'), toLayer('symbols', t('Signs'), '?#+'),
-      key(t('Space'), t('Space'), () => insert(field, ' '), 'space'),
+      !numbers && key(t('Capital letters'), icon('arrow-big-up'), () => { upper = !upper; draw(t('Capital letters')); }, `wide ${upper ? 'on' : ''}`),
+      !numbers && toLayer('accents', t('Accents'), 'áçõ'), !numbers && toLayer('symbols', t('Signs'), '?#+'),
+      !numbers && key(t('Space'), t('Space'), () => insert(field, ' '), 'space'),
       field instanceof HTMLTextAreaElement && key(t('New line'), icon('corner-down-left'), () => insert(field, '\n'), 'wide'),
       key(t('Delete'), icon('delete'), () => deleteBefore(field), 'wide'),
-      key(t('Clear'), t('Clear'), () => replace(field, 0, field.value.length, ''), 'wide'),
+      key(t('Clear'), t('Clear'), () => replace(field, 0, textOf(field).length, ''), 'wide'),
       key(t('Done'), t('Done'), submit, 'wide done'),
       key(t('Close keyboard'), icon('chevron-down'), () => closeKeyboard(true), 'wide')));
     const target = focus && [...rows.querySelectorAll('button')].find(item => item.dataset.key === focus);
@@ -148,7 +164,7 @@ export function openKeyboard(field) {
   currentScope().append(element);
   document.documentElement.dataset.keys = 'open';
   if (document.documentElement.dataset.input === 'gamepad') {
-    [...rows.querySelectorAll('button')].find(item => item.dataset.key === 'g')?.focus();
+    [...rows.querySelectorAll('button')].find(item => item.dataset.key === (numbers ? '5' : 'g'))?.focus();
   } else field.scrollIntoView({ block: 'center' });
 }
 
@@ -178,7 +194,7 @@ function moveInside(element, direction) {
 }
 
 /** @param {boolean} returnFocus */
-export function closeKeyboard(returnFocus) {
+function closeKeyboard(returnFocus) {
   if (!open) return;
   const { field, element } = open;
   open = null;

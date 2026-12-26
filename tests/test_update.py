@@ -19,7 +19,7 @@ from veil.addons.drop.addon import DropAddon
 from veil.addons.editor.addon import EditorAddon
 from veil.addons.folio.addon import FolioAddon
 from veil.addons.gallery.addon import GalleryAddon
-from veil.addons.gallery.index import Choice
+from veil.addons.gallery.choice import Choice
 from veil.app import Application
 from veil.core.folders import Folders
 from veil.security.files import private_folder

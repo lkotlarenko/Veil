@@ -7,7 +7,7 @@ import ipaddress
 import pytest
 
 from tests.helpers import Browser
-from veil import app as veil_app
+from veil import network as network_module
 from veil.app import Application
 from veil.core.addresses import MAX_ADDRESSES, Connection, best_first, network_addresses
 
@@ -40,7 +40,7 @@ def test_the_real_system_can_be_asked() -> None:
 def test_another_address_can_be_tried(
     veil: Application, browser: Browser, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(veil_app, "network_addresses", lambda: ["192.168.1.20", "10.0.0.5"])
+    monkeypatch.setattr(network_module, "network_addresses", lambda: ["192.168.1.20", "10.0.0.5"])
     monkeypatch.setattr(type(veil.network), "host", "0.0.0.0")
     monkeypatch.setattr(type(veil.network), "allowed", True)
     shown = [browser.post("/api/pairing", {"turn": turn}).json for turn in range(3)]

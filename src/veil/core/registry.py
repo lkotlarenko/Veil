@@ -22,7 +22,8 @@ from veil.core.errors import Problem
 from veil.core.events import EventBus
 from veil.core.household.common import ALONE, Seat
 from veil.core.inputs import InputFiles, OfferedFile
-from veil.core.jobs import SUCCEEDED, JobEngine
+from veil.core.job import SUCCEEDED
+from veil.core.jobs import JobEngine
 from veil.core.learning import Learning
 from veil.core.lifecycle import Lifecycle
 from veil.core.measures import Measures, MeasureSource

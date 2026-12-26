@@ -12,10 +12,10 @@ from tests.helpers import GALLERY_THUMB, definition
 from veil.addons.booru import library
 from veil.addons.booru.addon import BooruAddon
 from veil.addons.gallery.addon import GalleryAddon
-from veil.addons.gallery.index import Choice
+from veil.addons.gallery.choice import Choice
 from veil.app import Application
-from veil.core.contract import Call
 from veil.core.errors import Problem
+from veil.core.routes import Call
 
 IMAGE = "https://img.gallery.example/gallery//images/105/"
 

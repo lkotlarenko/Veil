@@ -678,6 +678,11 @@ def test_files_must_be_handed_over(able: str, browser: Browser, veil: Applicatio
     assert not service(other, able, "files.read", ref=ref)["ok"]
 
 
+def test_an_addon_that_did_not_ask_for_files_gets_none(shop: Repository, veil: Application, browser: Browser) -> None:  # fmt: skip
+    ref = send_text(browser)
+    assert browser.post(f"/api/addons/{install(veil)}/give", {"refs": [ref]}).status == 404
+
+
 def test_cards_go_to_their_addon(able: str, browser: Browser, veil: Application) -> None:
     assert service(browser, able, "cards.keepers")["answer"] == [{"id": "cards", "name": "Cards"}]
     cards = [{"key": "1", "front": "Hund", "back": "dog", "tags": ["a"]}]

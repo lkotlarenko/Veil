@@ -507,18 +507,21 @@ def test_only_pictures_become_pages(folio: FolioAddon, veil: Application, browse
         archive.writestr("1.png", picture)
         archive.writestr("2.png", b"<script>alert(1)</script>")
         archive.writestr("3.png", picture + bytes(5_000_000))
-    web.pages["zip.example"] = Answer(body=zipped.getvalue())
+        archive.writestr("5.png", b"tea and milk" * 40)
+    packed = bytearray(zipped.getvalue())
+    packed[packed.index(b"5.png") + 5] ^= 0xFF  # Nothing can be unpacked after this.
+    web.pages["zip.example"] = Answer(body=bytes(packed))
     monkeypatch.setattr(sites, "MAX_PICTURE", 1_000_000)
     pages = [
         Page(f"zip{name}", {"zip": "https://zip.example/a.zip", "path": name})
-        for name in ("1.png", "2.png", "3.png", "../4.png")
+        for name in ("1.png", "2.png", "3.png", "../4.png", "5.png")
     ]
     monkeypatch.setattr(sites.ExtensionSource, "pages", lambda self, chapter, job: pages)
     folio.desk.online._lists.pop(chapter, None)
     assert browser.get(f"{API}page/{chapter}?at=0&edge=0").status == 200
     source = folio.desk.sites.source("en.shelf")
     assert source is not None
-    for at in (1, 2, 3):
+    for at in (1, 2, 3, 4):
         assert browser.get(f"{API}page/{chapter}?at={at}&edge=0").status in {400, 502}, at
         with pytest.raises(Problem):
             source.picture(row, pages[at], folio.context.cache / "page", None)

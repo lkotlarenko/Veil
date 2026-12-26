@@ -16,7 +16,8 @@ import zipfile
 from collections.abc import Mapping
 from pathlib import Path
 
-from veil.core.manifest import EVERYWHERE, FILE, GUEST_KINDS, Manifest
+from veil.core.capabilities import EVERYWHERE, Manifest
+from veil.core.manifest import FILE, GUEST_KINDS
 
 GUIDE = "https://github.com/lkotlarenko/Veil/blob/main/docs/ADDON_SDK.md"
 QUESTIONS = ".tests/questions.json"

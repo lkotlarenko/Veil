@@ -26,7 +26,7 @@ from veil.core import updates as module
 from veil.core.binary_catalog import YT_DLP as CATALOGUED
 from veil.core.errors import Problem
 from veil.core.folders import Folders
-from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, UNFINISHED
+from veil.core.job import CANCELLED, FAILED, SUCCEEDED, UNFINISHED
 from veil.core.signed_programs import LIST
 from veil.core.updates import NEWEST
 from veil.core.versions import PROGRAM, State, Versions

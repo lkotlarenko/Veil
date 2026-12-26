@@ -14,7 +14,7 @@ from typing import Any
 
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
-from veil.core.i18n import t
+from veil.core.i18n import t, together
 from veil.core.services.base import Field, StorageService
 from veil.core.services.folder import ScopedFolder
 from veil.security.secrets import SecretStore
@@ -194,7 +194,7 @@ class Services:
         """Forget a service. What Veil stored there stays."""
         self._row(service_id)
         if used := self.used_by(service_id):
-            raise Problem(t("{join} still uses this service. Choose another place there first.", join=' and '.join(used)), status=409)  # fmt: skip
+            raise Problem(t("{join} still uses this service. Choose another place there first.", join=together(used)), status=409)  # fmt: skip
         self._database.write("DELETE FROM services WHERE id = ?", service_id)
         self._secrets.forget(_secret(service_id, ""))
         self._open.pop(service_id, None)

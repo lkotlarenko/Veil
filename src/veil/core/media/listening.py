@@ -13,7 +13,7 @@ from pathlib import Path
 
 from veil.core.errors import Problem
 from veil.core.i18n import t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media.ffmpeg import UNREADABLE, Cut, FFmpeg, TooLarge, _open, _Progress
 from veil.core.process import ProcessError, ProcessResult
 from veil.core.transcription import LONGEST, RATE, SAMPLE, Transcript, check_length

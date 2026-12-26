@@ -19,7 +19,7 @@ from tests.helpers import Answer, Browser, FakeWeb, finish, wait_for
 from veil.addons.folio import opds
 from veil.addons.folio.addon import FolioAddon
 from veil.app import Application
-from veil.core.jobs import DISK_RESERVE
+from veil.core.job import DISK_RESERVE
 
 
 @pytest.fixture

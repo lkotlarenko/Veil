@@ -16,6 +16,8 @@ export const jobs = new Map();
 const changes = new EventTarget();
 /** @type {EventSource | null} */
 let source = null;
+/** The last event that the first answers of Veil already contain, so that the page does not load everything twice. */
+let known = '';
 
 /**
  * Run a function whenever something changes: "jobs", "paired", "addons", "badge", "themes", "moved", "notifications", "note", "job:<id>" or "addon:<id>".
@@ -61,10 +63,13 @@ async function loadJobs() {
 
 function connect() {
   if (source || (document.hidden && !background) || isAlone()) return;
-  source = new EventSource('/api/events');
-  source.addEventListener('hello', event => { 
+  const first = !!known; // Later, only the browser knows what came last.
+  source = new EventSource(`/api/events${first ? `?after=${encodeURIComponent(known)}` : ''}`);
+  known = '';
+  source.addEventListener('hello', event => {
     const { complete, port } = JSON.parse(event.data);
-    if (!complete) { loadJobs().catch(() => {}); tell('missed'); }
+    if (!complete || first) loadJobs().catch(() => {});
+    if (!complete) tell('missed');
     tell('moved', port);
   });
   source.addEventListener('moved', event => tell('moved', JSON.parse(event.data).port));
@@ -124,7 +129,9 @@ function settle() {
   if (wanted) navigator.locks.request(TURN, { signal }, () => { background = true; connect(); return until(); }).catch(() => {});
 }
 
-export function startEvents() {
+/** @param {string} [after] the last event that the page knows about */
+export function startEvents(after = '') {
+  known = after;
   document.addEventListener('visibilitychange', settle);
   addEventListener('pagehide', disconnect);
   addEventListener('pageshow', settle);

@@ -16,7 +16,7 @@ from veil.core.backup.archive import Damaged
 from veil.core.backup.contents import EVERY_ROW
 from veil.core.database import Database, DatabaseError, Migration
 from veil.core.errors import Problem
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.packaged import part_command
 from veil.core.process import ProcessError, run
 from veil.core.themes import check_theme

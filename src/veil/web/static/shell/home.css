@@ -25,6 +25,8 @@
 
   .home[data-layout="minimal"] .cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr)); gap: var(--space-3); }
   .home[data-layout="minimal"] .addon-card { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: var(--space-2); min-height: 0; padding: var(--space-3) var(--space-1); border-color: transparent; background: transparent; box-shadow: none; text-align: center; }
+  .home[data-layout="minimal"] .addon-card .badge { max-width: 100%; border-radius: var(--radius-1); white-space: normal; }
+  .home[data-layout="minimal"] .addon-card .badge .icon { display: none; }
   .home[data-layout="minimal"] .addon-card:hover { background: var(--surface-hover); }
   .home[data-layout="minimal"] .addon-text { max-width: 100%; }
   .home[data-layout="minimal"] .addon-card .name { font-size: var(--text-body); font-weight: var(--weight-medium); }

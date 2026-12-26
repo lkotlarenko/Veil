@@ -9,7 +9,7 @@ from typing import Any
 
 from veil.core.errors import Problem
 from veil.core.i18n import N
-from veil.core.jobs import UNFINISHED
+from veil.core.job import UNFINISHED
 from veil.security.requests import is_loopback
 from veil.web.exchange import Endpoint, Exchange
 

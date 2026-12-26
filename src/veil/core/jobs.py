@@ -13,7 +13,6 @@ import sqlite3
 import threading
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +21,19 @@ from veil.core.errors import Problem
 from veil.core.events import EventBus
 from veil.core.governor import Governor
 from veil.core.i18n import ENGLISH, N, speaking, t
+from veil.core.job import (
+    CANCELLED,
+    CANCELLED_BY_HAND,
+    DISK_RESERVE,
+    FAILED,
+    QUEUED,
+    RUNNING,
+    SUCCEEDED,
+    UNFINISHED,
+    Job,
+    JobHandler,
+    Stopped,
+)
 from veil.security.files import private_folder
 
 log = logging.getLogger("veil")
@@ -37,186 +49,16 @@ MIGRATIONS: tuple[Migration, ...] = (
     ("ALTER TABLE jobs ADD COLUMN background INTEGER NOT NULL DEFAULT 0",),
 )  # fmt: skip
 
-QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED = "queued", "running", "succeeded", "failed", "cancelled"
-UNFINISHED = (QUEUED, RUNNING)
 MAX_WAITING_JOBS = 32
 MAX_RUNNING_JOBS = 6
 MAX_FINISHED_JOBS = 64
 MAX_PARAMS = 4 * 1024 * 1024
 MAX_ATTEMPTS = 2  # A job that crashes Veil must not do so again on every start.
 MAX_STORED_BYTES = 16 * 1024**3
-DISK_RESERVE = 1024**3
-SPACE_CHECK_INTERVAL = 32 * 1024**2
-EVENT_INTERVAL = 0.25
 STOP_TIMEOUT = 8.0
 PATIENCE = 12 * 3600.0  # For so long, work in the background waits for a computer with time.
-_CANCELLED, _TIMEOUT = N("Cancelled."), N("This took too long and was stopped.")
+_TIMEOUT = N("This took too long and was stopped.")
 _CLOSING = N("Veil was closed before this was finished. Please start it again.")
-
-
-class Stopped(Exception):
-    """The whole job has to end now."""
-
-
-@dataclass(frozen=True)
-class JobHandler:
-    """How an addon runs one kind of job.
-
-    ``run`` gets the job and its parameters and returns details for the page. It
-    must call ``job.check`` regularly. A job with ``resume`` starts again after
-    Veil was closed. Other jobs are reported as interrupted.
-    """
-
-    run: Callable[[Job, dict[str, Any]], dict[str, Any]]
-    parallel: int = 1
-    timeout: float = 3600.0
-    keep: float = 6 * 3600.0
-    needs_space: int = 0
-    max_bytes: int = 8 * 1024**3
-    resume: bool = False
-
-
-@dataclass
-class Job:
-    """One piece of work. The handler uses the methods, everyone else the snapshot."""
-
-    id: str
-    addon: str
-    kind: str
-    title: str
-    folder: Path
-    handler: JobHandler = field(repr=False)
-    engine: JobEngine = field(repr=False)
-    state: str = QUEUED
-    done: int = 0
-    total: int = 0
-    part: float = 0.0  # How much of the current item is done, from 0 to 1.
-    current: str = ""
-    result: dict[str, Any] = field(default_factory=dict)
-    file: str = ""
-    size: int = 0
-    error: str = ""
-    background: bool = False  # Nobody waits for it, so it only starts while the computer has time.
-    told: bool = False  # Whoever runs the job tells people about its end himself.
-    created: float = 0.0
-    finished: float | None = None
-    expires: float | None = None
-    _stop: str = ""
-    _stopping: threading.Event = field(default_factory=threading.Event, repr=False)
-    _stoppers: dict[int, Callable[[], None]] = field(default_factory=dict, repr=False)
-    _lock: threading.RLock = field(default_factory=threading.RLock, repr=False)
-    _next_event: float = 0.0
-
-    @classmethod
-    def from_row(cls, row: sqlite3.Row, engine: JobEngine, handler: JobHandler) -> Job:
-        return cls(
-            id=row["id"], addon=row["addon"], kind=row["kind"], title=row["title"], state=row["state"],
-            folder=engine.folder / row["id"], handler=handler, engine=engine, done=row["done"],
-            total=row["total"], result=json.loads(row["result"]), file=row["file"], size=row["size"],
-            error=row["error"], created=row["created"], finished=row["finished"], expires=row["expires"],
-            background=bool(row["background"]),
-        )  # fmt: skip
-
-    def snapshot(self) -> dict[str, Any]:
-        with self._lock:
-            return {
-                "id": self.id, "addon": self.addon, "kind": self.kind, "title": t(self.title),
-                "state": self.state, "done": self.done, "total": self.total, "part": round(self.part, 3), "current": t(self.current),
-                "result": self.result, "file": self.file, "size": self.size, "error": t(self.error),
-                "created": int(self.created), "expires": int(self.expires) if self.expires else None,
-                "patient": self.state == QUEUED and self.engine.is_patient(self),
-                "slower": self.state == RUNNING and self.engine.governor.busy,
-            }  # fmt: skip
-
-    # --- For handlers ---
-
-    @property
-    def stopping(self) -> bool:
-        return self._stopping.is_set()
-
-    def threads(self) -> str:
-        """How many threads one helper may use, as an option for programs. Fewer while somebody needs the computer."""
-        return str(self.engine.governor.threads())
-
-    @property
-    def cancelled(self) -> bool:
-        """Whether somebody stopped it on purpose."""
-        return self._stop == _CANCELLED
-
-    def pause(self, seconds: float) -> None:
-        """Wait, but end at once if the job has to stop."""
-        self._stopping.wait(seconds)
-        self.check()
-
-    def check(self, written: int = 0) -> None:
-        """Count written bytes, and raise Stopped if the job must end."""
-        if self._stopping.is_set():
-            raise Stopped(self._stop)
-        if not written:
-            return
-        with self._lock:
-            before, self.size = self.size, self.size + written
-            after = self.size
-        if after > self.handler.max_bytes:
-            raise Stopped(
-                t(
-                    "The result is larger than {most} GB. Choose fewer items.",
-                    most=self.handler.max_bytes // 1024**3,
-                )
-            )
-        if before // SPACE_CHECK_INTERVAL != after // SPACE_CHECK_INTERVAL and not self.engine.has_space(0):
-            raise Stopped(t("There is not enough free disk space."))
-
-    def forget_bytes(self, count: int) -> None:
-        """Take back bytes of a failed attempt that were deleted."""
-        with self._lock:
-            self.size -= count
-
-    def progress(self, done: int | None = None, total: int | None = None, current: str | None = None,
-                 part: float = 0.0) -> None:  # fmt: skip
-        """Tell the page how far the job is. May be called very often."""
-        with self._lock:
-            self.done = self.done if done is None else done
-            self.total = self.total if total is None else total
-            self.current = self.current if current is None else current[:200]
-            self.part = min(max(part, 0.0), 1.0)
-            now = time.monotonic()
-            if now < self._next_event:
-                return
-            self._next_event = now + EVENT_INTERVAL
-        self.engine.announce(self)
-
-    def on_stop(self, action: Callable[[], None]) -> Callable[[], None]:
-        """Run ``action`` when the job must stop, such as closing a connection.
-
-        Return a function that withdraws it.
-        """
-        key = id(action)
-        with self._lock:
-            self._stoppers[key] = action
-            stopping = self._stopping.is_set()
-        if stopping:
-            action()
-
-        def withdraw() -> None:
-            with self._lock:
-                self._stoppers.pop(key, None)
-
-        return withdraw
-
-    def stop(self, reason: str) -> None:
-        """Ask the handler to end and interrupt what it waits for."""
-        with self._lock:
-            if self._stopping.is_set():
-                return
-            self._stop = reason
-            self._stopping.set()
-            actions = list(self._stoppers.values())
-        for action in actions:
-            try:
-                action()
-            except Exception:
-                log.exception("A job could not be interrupted")
 
 
 class Lanes:
@@ -321,11 +163,11 @@ class JobEngine:
             for key in [key for key in self._handlers if key[0] == addon]:
                 del self._handlers[key]
             for job in self._jobs("addon = ? AND state = ?", addon, QUEUED):
-                self._finish(job, CANCELLED, _CANCELLED)
+                self._finish(job, CANCELLED, CANCELLED_BY_HAND)
             running = [job for job in self._running.values() if job.addon == addon]
             threads = [thread for thread in self._threads if thread.name in {job.id for job in running}]
         for job in running:
-            job.stop(_CANCELLED)
+            job.stop(CANCELLED_BY_HAND)
         deadline = time.monotonic() + STOP_TIMEOUT
         for thread in threads:
             thread.join(max(0.0, deadline - time.monotonic()))
@@ -398,11 +240,11 @@ class JobEngine:
                 if not found:
                     return False
                 if found[0].state == QUEUED:
-                    self._finish(found[0], CANCELLED, _CANCELLED)
+                    self._finish(found[0], CANCELLED, CANCELLED_BY_HAND)
                 else:
                     self._remove(found[0])
                 return True
-        running.stop(_CANCELLED)
+        running.stop(CANCELLED_BY_HAND)
         return True
 
     def hurry(self, job_id: str) -> bool:
@@ -547,12 +389,12 @@ class JobEngine:
             if job.file and not (job.folder / job.file).is_file():
                 raise FileNotFoundError("The job announced a file that does not exist.")
         except Stopped as exc:
-            state, error = CANCELLED if str(exc) == _CANCELLED else FAILED, str(exc)
+            state, error = CANCELLED if str(exc) == CANCELLED_BY_HAND else FAILED, str(exc)
         except Problem as exc:
             state, error = FAILED, str(exc)
         except Exception as exc:
             if job.stopping:  # Stopping often causes other errors, such as a closed connection.
-                state, error = CANCELLED if job._stop == _CANCELLED else FAILED, job._stop
+                state, error = CANCELLED if job._stop == CANCELLED_BY_HAND else FAILED, job._stop
             elif isinstance(exc, OSError) and exc.errno == errno.ENOSPC:
                 state, error = FAILED, t("There is not enough free disk space.")
             else:

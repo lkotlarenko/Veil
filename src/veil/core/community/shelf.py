@@ -22,7 +22,7 @@ from typing import Any
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
-from veil.core.jobs import DISK_RESERVE, Job
+from veil.core.job import DISK_RESERVE, Job
 from veil.core.manifest import GUEST_KINDS
 from veil.core.media_types import kind_of
 from veil.core.workers import WorkerCrash, WorkerPool

@@ -20,8 +20,8 @@ from tests.browser import (  # type: ignore[attr-defined]
     playwright,
 )
 from tests.helpers import Browser
+from tests.looks import LOOKS
 from tests.test_drop import put
-from tests.test_ui_screens import LOOKS
 from veil.addons.health.addon import HealthAddon
 from veil.app import Application
 

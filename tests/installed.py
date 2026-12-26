@@ -28,12 +28,13 @@ from tests.helpers import PASSWORD, Browser, FakeWeb, finish, wait_for
 from tests.signing import Signer
 from tests.test_cards_packages import modern
 from tests.test_updates import GitHub
-from veil.core.binaries import this_computer
 from veil.core.database import Database
 from veil.core.events import EventBus
 from veil.core.folders import Folders
-from veil.core.jobs import MIGRATIONS, SUCCEEDED, JobEngine
+from veil.core.job import SUCCEEDED
+from veil.core.jobs import MIGRATIONS, JobEngine
 from veil.core.process import end_process
+from veil.core.this_computer import this_computer
 from veil.core.updates import Updates
 from veil.core.versions import PROGRAM, WARM_UP, Versions, numbers
 from veil.desktop.instance import Instance

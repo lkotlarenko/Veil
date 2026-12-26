@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import zipfile
+import zlib
 from typing import BinaryIO
 from xml.etree.ElementTree import Element
 
@@ -46,7 +47,7 @@ class Packed:
         try:
             with self._archive.open(entry) as part:
                 data = part.read(most + 1)
-        except (zipfile.BadZipFile, EOFError, OSError, ValueError) as exc:
+        except (zipfile.BadZipFile, zlib.error, EOFError, OSError, ValueError) as exc:
             raise Refused("broken") from exc
         if len(data) > most:
             raise Refused("large")

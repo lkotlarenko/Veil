@@ -16,7 +16,7 @@ import pytest
 
 from veil.app import Application
 from veil.core.binaries import Binaries
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.subtitles import Cue
 from veil.core.transcription import Transcriber, Transcript
 from veil.security.trusted_keys import TrustedKey

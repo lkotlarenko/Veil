@@ -26,7 +26,7 @@ from veil.addons.downloader.saved import Saved
 from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 from veil.core.errors import Problem
-from veil.core.jobs import FAILED, SUCCEEDED
+from veil.core.job import FAILED, SUCCEEDED
 
 WORDS = "WEBVTT\n\n00:00.000 --> 00:01.000\nHello <b>there</b>\n\n00:01.000 --> 00:01.900\nGoodbye\n"
 

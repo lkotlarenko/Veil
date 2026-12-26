@@ -13,7 +13,7 @@ from typing import Any
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
 from veil.core.inputs import InputFile
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media.cache import PictureCache
 from veil.core.media.pictures import ask_for_picture
 from veil.core.workers import WorkerPool

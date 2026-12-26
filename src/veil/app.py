@@ -5,8 +5,6 @@
 from __future__ import annotations
 
 import logging
-import re
-import socket
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -51,19 +49,20 @@ from veil.core.governor import USUAL as USUAL_ROOM
 from veil.core.household.activity import Activity
 from veil.core.household.copies import Copies
 from veil.core.household.host import open_host
-from veil.core.i18n import N, said, t
+from veil.core.i18n import N
 from veil.core.jobs import Lanes
 from veil.core.lifecycle import PATIENCE, USUAL, Lifecycle
 from veil.core.notifications import host as host_notes
 from veil.core.services import registry as services
 from veil.core.settings import Setting, Settings
 from veil.core.shortcut import DesktopIcon
-from veil.core.start_options import DEFAULT_PORT, StartOptions, check_port
+from veil.core.start_options import StartOptions
 from veil.core.startup import BackgroundService
 from veil.core.updates import Updates
 from veil.core.versions import Versions
 from veil.household import Household
 from veil.legacy import OldInstallation
+from veil.network import EVERYWHERE, LOOPBACK, Network, computer_names
 from veil.security import secrets, tls
 from veil.security.auth import LoginLimiter, OwnerPassword, SessionStore, SetupCode
 from veil.security.outbound import OutboundClient
@@ -76,7 +75,7 @@ from veil.security.tls import CertificateManager
 from veil.security.trusted_keys import TRUSTED_KEYS, TrustedKey
 from veil.space import Space
 from veil.web.guard import Guard
-from veil.web.server import PortTakenError, WebServer, open_socket
+from veil.web.server import WebServer
 
 if TYPE_CHECKING:
     from veil.core.media.playback import Playback
@@ -124,115 +123,8 @@ SETTINGS = (
     ),
     Setting("room_for", "text", N("Programs that need the whole computer"), default=""),
 )
-LOOPBACK, EVERYWHERE = "127.0.0.1", "0.0.0.0"  # noqa: S104 - used only after an opt-in
 SETUP_LINK_PAUSE = 5.0
-KEEP_OLD_PORT = 600.0  # Seconds in which the old address still leads to the new one.
-OTHER_PORTS = 20
 RESTORE_PATIENCE = 90.0  # Seconds in which Veil has to answer with the data of a backup.
-_NAME = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
-
-
-def computer_names() -> list[str]:
-    """Return the names under which other devices may know this computer."""
-    name = socket.gethostname().split(".", 1)[0].lower()
-    return [name, f"{name}.local"] if _NAME.fullmatch(name) and name != "localhost" else []
-
-
-class Network:
-    """The switch that lets other devices in. It is off until the owner turns it on."""
-
-    def __init__(self, app: Application) -> None:
-        self._app = app
-        self._lock = threading.Lock()
-        # An address from the command line wins over the switch.
-        self.fixed_host = ""
-        self.fixed_port = False
-
-    @property
-    def allowed(self) -> bool:
-        if self.fixed_host:
-            return not is_loopback(self.fixed_host)
-        return self._app.owner.is_set and bool(self._app.settings.get("network"))
-
-    @property
-    def host(self) -> str:
-        return self.fixed_host or (EVERYWHERE if self.allowed else LOOPBACK)
-
-    def switch(self, enabled: bool) -> None:
-        with self._lock:
-            if self.fixed_host:
-                raise Problem("This was chosen when Veil was started and cannot be changed here.")
-            if enabled and not self._app.owner.is_set:
-                raise Problem("Choose an owner password first.")
-            before = self.allowed
-            self._app.settings.set("network", enabled)
-            self._app.pairing.cancel()
-            try:
-                self._app.server.listen_on(self.host)
-            except Exception:
-                self._app.settings.set("network", before)
-                raise
-        self._app.wake_all()
-        self._app.changed()
-
-    # --- The port ---
-
-    @property
-    def usual_port(self) -> int:
-        """The port that Veil wants. If another program has it, Veil uses a different one."""
-        return self._app.server.port if self.fixed_port else self._app.options.usual_port
-
-    def use_port(self, port: object) -> None:
-        """Move Veil to another port, now and for later starts."""
-        with self._lock:
-            if self.fixed_port or self.fixed_host:
-                raise Problem("This was chosen when Veil was started and cannot be changed here.")
-            wanted, before = check_port(port), self._app.options
-            self._app.options = before.write(
-                self._app.folders.data, port=0 if wanted == DEFAULT_PORT else wanted
-            )
-            try:
-                self._app.server.listen_on(self.host, wanted, KEEP_OLD_PORT)
-            except PortTakenError as exc:
-                self._app.options = before.write(self._app.folders.data)
-                free = self._free_port(wanted)
-                also = [t("{port} is free.", port=free)] if free else []
-                raise Problem(" ".join([said(exc), *also]), status=409) from None
-            except Exception:
-                self._app.options = before.write(self._app.folders.data)
-                raise
-            self._app.pairing.cancel()
-        self._app.tell_everybody("moved", {"port": self._app.server.port})
-        self._app.changed()
-
-    def _free_port(self, taken: int) -> int:
-        for port in range(taken + 1, taken + 1 + OTHER_PORTS):
-            try:
-                check_port(port)
-                open_socket(self.host, port).close()
-            except (Problem, OSError):
-                continue
-            return port
-        return 0
-
-    def links(self) -> list[str]:
-        """Return where other devices can open Veil, the most likely address first."""
-        if not self.allowed:
-            return []
-        hosts = network_addresses() if self.host in {EVERYWHERE, "::"} else [self.host]
-        shown = (f"[{host}]" if ":" in host else host for host in hosts)
-        return [f"https://{host}:{self._app.server.port}/" for host in shown]
-
-    def public(self) -> dict[str, Any]:
-        links = self.links()
-        return {
-            "enabled": self.allowed,
-            "can_change": not self.fixed_host,
-            "address": links[0] if links else "",
-            "port": self._app.server.port,
-            "usual_port": self.usual_port,
-            "can_change_port": not (self.fixed_port or self.fixed_host),
-        }
 
 
 class Application:

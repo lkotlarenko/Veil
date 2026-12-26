@@ -24,7 +24,8 @@ from veil.core.events import EventBus
 from veil.core.filing import has_room
 from veil.core.household.copies import Copies
 from veil.core.i18n import N, speaking, t
-from veil.core.jobs import UNFINISHED, Job, JobEngine, JobHandler
+from veil.core.job import UNFINISHED, Job, JobHandler
+from veil.core.jobs import JobEngine
 from veil.core.notifications.center import Sender
 from veil.core.notifications.notes import Note, Topic
 from veil.core.services.folder import ScopedFolder

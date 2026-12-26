@@ -19,14 +19,17 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from veil.core.capabilities import Manifest
 from veil.core.community.guests import MAX_CRASHES, Guests, Installed
 from veil.core.community.tables import MAX_PACKAGE, MAX_UNPACKED, OWNER
 from veil.core.database import Database
 from veil.core.described import Described
 from veil.core.errors import Problem
 from veil.core.i18n import N, languages, program_words, t
-from veil.core.jobs import UNFINISHED, Job, JobEngine, JobHandler
-from veil.core.manifest import Manifest, check_manifest, describe, version_number
+from veil.core.job import UNFINISHED, Job, JobHandler
+from veil.core.jobs import JobEngine
+from veil.core.manifest import check_manifest, version_number
+from veil.core.permissions import describe
 from veil.core.settings import Setting, Settings
 from veil.security.files import private_folder
 from veil.security.outbound import OutboundClient

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -17,9 +18,11 @@ from tests.community import Repository, allow, install, manifest
 from tests.files import picture
 from tests.helpers import Answer, Browser, FakeWeb, finish
 from tests.household import invite
+from tests.looks import CHECK_STRUCTURE, LOOKS, SCREENS, SMALL
 from tests.music import mp3
 from tests.test_household_drop import put, switch
 from tests.test_tunes_podcasts import FEED, XML, feed, item
+from tests.test_ui_books import books  # noqa: F401 - a fixture
 from tests.test_ui_cards import Cards
 from tests.test_ui_folio import folio  # noqa: F401 - a fixture
 from veil.addons.scan.addon import ScanAddon
@@ -30,76 +33,6 @@ from veil.core.notifications.notes import Note
 from veil.core.recognition import PageText
 
 expect = playwright.expect
-
-# What a page needs for people who listen to it instead of looking at it.
-CHECK_STRUCTURE = """() => {
-  const problems = [];
-  const visible = e => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.getBoundingClientRect().width > 1;
-  const all = kind => [...document.querySelectorAll(kind)].filter(visible);
-  const name = e => (e.getAttribute('aria-label') || (e.getAttribute('aria-labelledby') || '').split(' ').map(id => document.getElementById(id)?.textContent || '').join('')
-    || e.labels?.[0]?.textContent || e.textContent || e.title || e.alt || '').trim();
-  // A heading may be only for people who listen.
-  const headings = [...document.querySelectorAll('h1, h2, h3, h4')].filter(e => visible(e) || (e.checkVisibility() && e.classList.contains('hidden-label')));
-  const main = headings.filter(e => e.tagName === 'H1');
-  if (main.length !== 1) problems.push(`${main.length} main headings`);
-  let before = 0;
-  for (const heading of headings) { const level = Number(heading.tagName[1]); if (level > before + 1) problems.push(`heading ${level} after ${before}: ${heading.textContent}`); before = level; }
-  for (const item of all('button, a[href], input, textarea, select, summary, [role=button], [role=slider], [role=switch], [tabindex="0"], iframe, progress, [role=progressbar], [role=group], [role=region], nav')) if (!name(item)) problems.push(`no name: ${item.outerHTML.slice(0, 120)}`);
-  for (const image of all('img')) if (!image.hasAttribute('alt')) problems.push(`picture without a text: ${image.outerHTML.slice(0, 120)}`);
-  for (const drawing of all('svg')) if (!drawing.closest('[aria-hidden=true]') && !drawing.getAttribute('aria-label') && drawing.getAttribute('role') !== 'img') problems.push(`drawing without a text: ${drawing.outerHTML.slice(0, 120)}`);
-  for (const field of all('main textarea')) { const wide = field.getBoundingClientRect().width; if (wide < 200) problems.push(`narrow field: ${Math.round(wide)}`); }
-  const ids = [...document.querySelectorAll('[id]')].map(e => e.id);
-  for (const id of new Set(ids.filter((id, at) => ids.indexOf(id) !== at))) problems.push(`the id ${id} exists twice`);
-  if (all('main').length !== 1) problems.push(`${all('main').length} main areas`);
-  if (!document.querySelector('[aria-live], [role=status], [role=log]')) problems.push('nothing tells news to a screen reader');
-  // Nothing is pushed out of the screen, except in a place that can be scrolled sideways.
-  const scrolls = e => { for (let p = e.parentElement; p; p = p.parentElement) if (['auto', 'scroll', 'hidden', 'clip'].includes(getComputedStyle(p).overflowX) && p !== document.body && p !== document.documentElement) return true; return false; };
-  for (const e of all('main *')) { const box = e.getBoundingClientRect(); if ((box.right > Math.min(innerWidth, screen.width) + 1 || box.left < -1) && !scrolls(e)) { problems.push(`outside of the screen: ${e.className || e.tagName} ${e.textContent.slice(0, 40)}`); break; } }
-  // Words are not broken in the middle, and nothing covers its neighbour.
-  for (const e of all('button, .nav-item, .choice > *, .pill, .chip, .badge')) {
-    const range = document.createRange();
-    for (const node of e.childNodes) if (node.nodeType === 3 || node.nodeName === 'SPAN') {
-      const text = node.nodeType === 3 ? node : node.firstChild; if (!text || text.nodeType !== 3) continue;
-      for (const word of text.textContent.matchAll(/[^\\s\\u00ad-]{2,}/gu)) {
-        range.setStart(text, word.index); range.setEnd(text, word.index + word[0].length);
-        const lines = new Set([...range.getClientRects()].map(box => Math.round(box.top))); if (lines.size > 1 && word[0].length < 16) { problems.push(`word broken: ${word[0]}`); break; }
-      }
-    }
-  }
-  return problems;
-}"""
-
-SCREENS = [
-    "", "settings", "settings/general", "settings/navigation", "settings/addons", "settings/notifications", "settings/users", "settings/services", "settings/backup", "settings/gamepad", "settings/security", "settings/advanced",
-    "settings/studio", "settings/studio/build", "settings/studio/look",
-    "gallery", "gallery/albums", "gallery/saved", "gallery/folders", "gallery/folder/2", "gallery/all/2", "booru", "drop", "drop/everybody", "text",
-    "folio", "folio/discover", "folio/history", "folio/marks", "cards", "cards/browse", "cards/stats", "cards/add", "cards/study/1",
-    "settings/statistics", "settings/statistics/tool/cards", "settings/statistics/tool/meds", "kana", "kana/chart", "kana/words", "kana/learn/h-a", "kana/practise/read", "kana/practise/marks", "kana/practise/joined", "kana/practise/length", "kana/practise/loan", "kana/reading", "kana/speed", "math", "math/calculator", "math/three", "math/percent", "math/statistics", "math/units",
-    "meds", "meds/medicines", "meds/medicine/1", "meds/edit/new", "meds/edit/1", "meds/history", "calendar", "calendar/week", "calendar/day", "calendar/agenda", "calendar/calendars",
-    "calendar/new", "calendar/event/1", "guide", "guide/start", "guide/phone", "guide/together", "guide/gamepad", "guide/keyboard", "guide/privacy",
-    "tunes", "tunes/songs", "tunes/albums", "tunes/artists", "tunes/genres", "tunes/places", "tunes/album/1", "tunes/artist/1", "tunes/song/1", "tunes/mix/new", "tunes/playlists", "tunes/playlists/1",
-    "tunes/podcasts", "tunes/podcasts/1", "tunes/podcasts/1/1", "tunes/statistics", "tunes/now",
-    "health", "health/body", "health/habits", "health/habit/1", "health/habit/2", "health/trends/weight", "health/trends/water", "health/trends/mood", "health/import",
-    "finances", "finances/entries", "finances/entry/1", "finances/plans", "finances/insights", "finances/account/1", "finances/categories", "finances/import", "finances/new/out",
-    "notes", "docs", "scan", "scan/document/1", "pdf", "fetch", "compressor", "converter", "editor", "downloader", "x-hello", "nowhere",
-]  # fmt: skip
-DESKTOP, FULL, WINDOW = [{"viewport": {"width": w, "height": h}} for w, h in ((1366, 768), (1920, 1080), (1024, 768))]  # fmt: skip
-PHONE, SMALL = [{"viewport": {"width": w, "height": 740}, "has_touch": True, "is_mobile": True} for w in (390, 320)]  # fmt: skip
-# Zooming to 200 percent halves the room that a page has.
-ZOOMED: dict[str, Any] = {"viewport": {"width": 683, "height": 384}, "device_scale_factor": 2}
-DARK: dict[str, Any] = {"color_scheme": "dark"}
-OWN = {"name": "Own", "accent": "#c026d3", "surface": "#fff7ed", "raised": "#fffbeb", "text": "#1c1917", "roundness": 200, "density": "compact", "contrast": "normal"}  # fmt: skip
-WIDE = '"DejaVu Sans", Verdana, sans-serif'
-LOOKS: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {
-    "desktop-light": (DESKTOP, {}), "desktop-dark": ({**DESKTOP, **DARK}, {}), "full-light": (FULL, {}), "full-dark": ({**FULL, **DARK}, {}),
-    "window-own": (WINDOW, {"theme": "own:1", "look": OWN}), "phone-light": (PHONE, {}), "phone-dark": ({**PHONE, **DARK}, {}),
-    "phone-large": (PHONE, {"textSize": 130}), "small-light": (SMALL, {}), "small-contrast": ({**SMALL, **DARK}, {"contrast": "high"}),
-    "small-largest": (SMALL, {"textSize": 150}), "window-largest": (WINDOW, {"textSize": 150, "contrast": "high"}),
-    "desktop-contrast": (DESKTOP, {"contrast": "high"}), "desktop-largest": (DESKTOP, {"textSize": 150, "strongFocus": True}),
-    # Some systems have much wider letters.
-    "desktop-wide-letters": (DESKTOP, {"font": WIDE}), "phone-wide-letters": (SMALL, {"font": WIDE, "textSize": 150}),
-    "zoomed": (ZOOMED, {}), "wide-menu": ({**DESKTOP, **DARK}, {"wideRail": True}),
-}  # fmt: skip
 
 
 def scan(veil: Application, browser: Browser) -> None:
@@ -184,6 +117,18 @@ def feel_well(browser: Browser) -> None:
     assert browser.post(f"{api}/habit/tick", {"id": second, "day": today.isoformat(), "done": True}).status == 200  # fmt: skip
 
 
+def write(browser: Browser) -> None:
+    """A document with everything that it can hold, and an empty PDF."""
+    word = "Donaudampfschifffahrtsgesellschaft" * 2
+    cell = {"b": [{"t": "p", "r": [word]}]}
+    blocks = [
+        {"t": "h", "n": 1, "r": [word]}, {"t": "p", "r": ["Some words, ", {"x": "bold", "b": 1}, " and ", {"x": word, "href": "https://example.org/"}]},
+        {"t": "list", "k": "check", "items": [{**cell, "on": 1}, cell]}, {"t": "table", "rows": [[cell, cell, cell], [cell, cell, cell]]}, {"t": "pre", "x": word},
+    ]  # fmt: skip
+    assert browser.post("/api/addons/docs/save", {"title": word, "blocks": blocks}).status == 200
+    assert browser.post("/api/addons/docs/paper/new", {}).json["id"] == 1
+
+
 def listen(veil: Application, web: FakeWeb, folder: Path) -> None:
     """Songs with long names, a playlist, some hours of listening and a podcast."""
     addon = veil.addons.addons["tunes"]
@@ -203,7 +148,14 @@ def listen(veil: Application, web: FakeWeb, folder: Path) -> None:
 
 
 @pytest.fixture
-def lived_in(filled: Application, browser: Browser, web: FakeWeb, folio: Any, tmp_path: Path) -> Application:  # noqa: F811
+def lived_in(
+    filled: Application,
+    browser: Browser,
+    web: FakeWeb,
+    folio: Any,  # noqa: F811
+    books: Any,  # noqa: F811
+    tmp_path: Path,
+) -> Application:
     """Veil after some weeks of use."""
     cards = Cards(browser)
     deck = cards.deck("Words")
@@ -216,6 +168,7 @@ def lived_in(filled: Application, browser: Browser, web: FakeWeb, folio: Any, tm
     plan(browser)
     spend(browser)
     feel_well(browser)
+    write(browser)
     listen(filled, web, tmp_path / "songs")
     allow(filled)
     Repository(web).offer(manifest())
@@ -258,6 +211,36 @@ def test_every_screen_fits(open_page: OpenPage, lived_in: Application, name: str
         ]
         problems += [f"{screen or 'home'}: {' '.join(text.split())}" for text in dict.fromkeys(found)]
     assert problems == [], json.dumps(problems, indent=1, ensure_ascii=False)
+
+
+@pytest.mark.parametrize("language", ["en-US", "pt-BR", "es-ES"])
+def test_full_dialogs_and_long_names_keep_their_shape(open_page: OpenPage, lived_in: Application, language: str) -> None:  # fmt: skip
+    page = open_page("#/", **SMALL, locale=language)
+    page.evaluate("localStorage.setItem('veil.prefs', JSON.stringify({ guideSeen: true, textSize: 150 }))")
+    page.reload()
+    expect(page.locator(".addon-card").first).to_be_visible()
+    for album in lived_in.own.addons.addons["tunes"].context.database.read(
+        "SELECT DISTINCT album_id AS id FROM tunes_songs WHERE album_id != ''"
+    ):
+        page.evaluate("place => { location.hash = place; }", f"#/tunes/album/{album['id']}")
+        expect(page.locator(".tn-head h2, .tn-head h1").first).to_be_visible()
+        assert page.evaluate(CHECK_DESIGN) == [], album["id"]
+    page.evaluate("place => { location.hash = place; }", "#/booru")
+    page.locator("main button").filter(has_text=re.compile("^(Sources|Fontes|Fuentes)$")).click()  # fmt: skip
+    row = page.locator("dialog[open] li").filter(has_text="API").first
+    name = row.locator("p").first
+    expect(name).to_be_visible()
+    box = name.bounding_box()
+    assert box is not None and box["width"] > 60, "the name stays readable beside its buttons"
+    assert page.evaluate(CHECK_DESIGN) == []
+    page.keyboard.press("Escape")
+    folders = [{"id": str(at), "name": f"Folder {at}"} for at in range(9)]
+    page.route("**/api/folders", lambda route: route.fulfill(json={"ok": True, "id": "", "name": "", "parent": None, "folders": folders, "more": False}))  # fmt: skip
+    page.evaluate("place => { location.hash = place; }", "#/settings/addons")
+    page.locator('details[data-addon="books"] > summary').click()
+    page.locator('details[data-addon="books"] .field[role=group] > div > .button').first.click()
+    expect(page.locator("dialog[open] .folder")).to_have_count(9)
+    assert page.evaluate(CHECK_DESIGN) == []
 
 
 @pytest.mark.parametrize("size", [100, 115, 150])

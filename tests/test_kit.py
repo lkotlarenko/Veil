@@ -23,8 +23,9 @@ from veil.app import Application
 from veil.core.community import extras, shelf, sql_worker
 from veil.core.community.sql_worker import Refused, split
 from veil.core.errors import Problem
-from veil.core.manifest import ManifestError, check_manifest, describe
+from veil.core.manifest import ManifestError, check_manifest
 from veil.core.media.checked import check_options
+from veil.core.permissions import describe
 
 ONE = "CREATE TABLE notes (id INTEGER PRIMARY KEY, text TEXT NOT NULL, data BLOB);\nCREATE INDEX by_text ON notes (text);"
 TWO = "ALTER TABLE notes ADD COLUMN stars INTEGER NOT NULL DEFAULT 0;\nUPDATE notes SET stars = 1 WHERE text LIKE '%;%';\n-- the end;\n"

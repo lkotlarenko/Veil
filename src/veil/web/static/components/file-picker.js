@@ -33,7 +33,7 @@ export function thumbnail(file) {
  * @param {{ source: { id: string, name: string }, kinds: string[], endings?: string[], room: number }} options
  * @returns {Promise<InputFile[]>}
  */
-export async function pickFiles({ source, kinds, endings = [], room }) {
+async function pickFiles({ source, kinds, endings = [], room }) {
   /** @type {Map<string, InputFile>} */
   const chosen = new Map();
   let accepted = false;

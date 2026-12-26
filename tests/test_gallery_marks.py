@@ -17,7 +17,7 @@ from tests.files import picture
 from tests.helpers import Browser, finish
 from veil.addons.gallery import marks
 from veil.addons.gallery.addon import GalleryAddon
-from veil.addons.gallery.index import Choice
+from veil.addons.gallery.choice import Choice
 
 BASE = "/api/addons/gallery/"
 

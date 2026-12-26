@@ -21,7 +21,7 @@ from typing import Any
 from veil.core.binaries import Binaries
 from veil.core.errors import Problem
 from veil.core.i18n import t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.letters import is_dense, visible
 from veil.core.media.pictures import ask_for_picture
 from veil.core.packaged import part_command

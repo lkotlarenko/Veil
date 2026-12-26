@@ -9,7 +9,6 @@ opens or somebody searches, and no addon learns about it.
 from __future__ import annotations
 
 import json
-import math
 import re
 import time
 from collections import deque
@@ -18,6 +17,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING, Any
 
+from veil.core.amounts import is_number
 from veil.core.calendar_feeds import DatedItem
 from veil.core.database import Database
 from veil.core.errors import Problem
@@ -29,9 +29,9 @@ from veil.core.notifications.notes import Note, NoteError, Reminder
 from veil.core.sharing import COPY, READ, Parcel, SharedItem
 
 if TYPE_CHECKING:
+    from veil.core.capabilities import Manifest
     from veil.core.contract import AddonContext
-    from veil.core.jobs import Job
-    from veil.core.manifest import Manifest
+    from veil.core.job import Job
 
 MAX_NOTES = 30  # In an hour. Nobody wants to hear more from one addon.
 MAX_REMINDERS, MAX_AHEAD = 100, 2 * 366 * 86400.0
@@ -96,7 +96,7 @@ def _day(value: object) -> date:
 
 
 def _amount(value: object) -> float:
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value) or abs(value) > MAX_AMOUNT:  # fmt: skip
+    if not is_number(value) or abs(value) > MAX_AMOUNT:  # fmt: skip
         raise Problem("This is no number that Veil can use.")
     return float(value)
 
@@ -127,7 +127,7 @@ class Told:
 
     def _note(self, given: Given, key: str) -> dict[str, Any]:
         entry = _Entry(given)
-        if given.get("topic") not in {topic.id for topic in self._manifest.notifications}:
+        if given.get("topic") not in [topic.id for topic in self._manifest.notifications]:
             raise Problem("This kind of notification is not in the description of the addon.")
         return {
             "topic": str(given["topic"]), "title": entry.text("title", 120, needed=True), "text": entry.text("text", 300),

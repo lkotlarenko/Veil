@@ -73,7 +73,6 @@ _RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 _DC, _XMP, _PS = (
     "http://purl.org/dc/elements/1.1/", "http://ns.adobe.com/xap/1.0/", "http://ns.adobe.com/photoshop/1.0/",
 )  # fmt: skip
-_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
 _XMP_FIELDS = {
     "title": (f"{{{_DC}}}title",), "author": (f"{{{_DC}}}creator",), "copyright": (f"{{{_DC}}}rights",),
     "description": (f"{{{_DC}}}description",), "date": (f"{{{_PS}}}DateCreated", f"{{{_XMP}}}CreateDate"),

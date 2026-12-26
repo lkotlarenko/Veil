@@ -11,13 +11,15 @@ log = logging.getLogger("veil")
 
 # Matches "api_key=value" and the URL-encoded form "api_key%3Dvalue".
 _CREDENTIAL = re.compile(
-    r"""(?ix) \b (user_id|api_key|apikey|key|token|password|passwd|secret|login|auth|code|sid|session)
+    r"""(?ix) (?<![a-z0-9]) (user_id|api_key|apikey|key|token|password|passwd|secret|login|auth|code|sid|session)
         (["']?\s*(?:=|:|%3D)\s*["']?) (?: (?!%26) [^&\s"',}] )+""",
 )
+# The headers "Authorization: Basic value" and "Bearer value".
+_BEARER = re.compile(r"""(?i)(\bauthorization["']?\s*[:=]\s*["']?[a-z]+\s+|\bbearer\s+)[^\s"',}]+""")
 
 
 def redact(value: object) -> str:
-    return _CREDENTIAL.sub(r"\1\2***", str(value))
+    return _CREDENTIAL.sub(r"\1\2***", _BEARER.sub(r"\1***", str(value)))
 
 
 class RedactingFormatter(logging.Formatter):

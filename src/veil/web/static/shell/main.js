@@ -367,7 +367,7 @@ async function start() {
   // Only somebody who opens Veil without an address begins with a favourite. "Home" always leads to the homepage.
   if (list.home.start && !location.hash) history.replaceState(null, '', `#/${list.home.start}`);
   drawShell();
-  startEvents();
+  startEvents(list.last_event);
   followMoves();
   const { reload } = createLive({ load: () => api('/api/addons'), draw: useAddons, failed: () => {} });
   let asked = 0;
@@ -379,6 +379,7 @@ async function start() {
   const recolour = () => { refreshTheme().catch(() => {}); };
   onNews('themes', recolour);
   onNews('missed', recolour);
+  recolour();
   addEventListener('hashchange', () => { void show(); });
   await show();
   if (ready.length) getReady(ready);

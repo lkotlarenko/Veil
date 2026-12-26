@@ -17,7 +17,7 @@ from tests.browser import (  # type: ignore[attr-defined]
     playwright,
 )
 from tests.helpers import Browser, wait_for
-from tests.test_ui_screens import CHECK_STRUCTURE
+from tests.looks import CHECK_STRUCTURE
 
 expect = playwright.expect
 DESKTOP = {"viewport": {"width": 1280, "height": 800}}

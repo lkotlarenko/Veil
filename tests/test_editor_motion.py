@@ -20,7 +20,7 @@ from veil.addons.editor import motion_worker
 from veil.addons.editor.motion_desk import SCRIPT, plan_of
 from veil.addons.editor.motion_worker import Studio
 from veil.core.errors import Problem
-from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job
+from veil.core.job import CANCELLED, FAILED, SUCCEEDED, Job
 from veil.core.media.ffmpeg import FFmpeg
 from veil.core.media.picture_worker import Refused
 from veil.core.packaged import PARTS

@@ -14,12 +14,13 @@ import pytest
 from tests.conftest import Serve
 from tests.helpers import PASSWORD, Browser, finish
 from veil.app import Application
-from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
+from veil.core.capabilities import Capabilities
+from veil.core.contract import Addon, AddonContext
 from veil.core.described import ContractError
 from veil.core.errors import Problem
 from veil.core.folders import Folders
-from veil.core.jobs import FAILED, SUCCEEDED, Job, JobHandler
-from veil.core.manifest import Capabilities
+from veil.core.job import FAILED, SUCCEEDED, Job, JobHandler
+from veil.core.routes import Call, FileReply, Reply, Route
 from veil.core.settings import Setting
 
 PROGRAM = Path(sys.executable)

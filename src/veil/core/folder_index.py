@@ -22,7 +22,7 @@ from typing import Any
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.finding import plain
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.naming import natural
 from veil.security.paths import resolve_inside
 

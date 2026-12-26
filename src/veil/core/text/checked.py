@@ -8,6 +8,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
+from veil.core.amounts import is_number
 from veil.core.errors import Problem
 from veil.core.text.blocks import ALIGN, LISTS, MARKS, MAX_DEPTH, Block, Run, joined
 from veil.core.text.colours import INKS, PAINTS
@@ -53,7 +54,7 @@ class Checker:
     def _block(self, given: object, depth: int) -> Block | None:
         if not isinstance(given, dict):
             return None
-        kind = given.get("t")
+        kind = str(given.get("t"))
         block: Block = {"t": kind}
         if kind in {"p", "h"}:
             block["r"] = self._runs(given.get("r"))
@@ -136,10 +137,10 @@ class Checker:
             self._count(len(words))
             self._blocks += 1
             look: dict[str, Any] = {name: 1 for name in MARKS if run.get(name)}
-            if run.get("c") in INKS:
-                look["c"] = run["c"]
-            if run.get("m") in PAINTS:
-                look["m"] = run["m"]
+            if (ink := str(run.get("c"))) in INKS:
+                look["c"] = ink
+            if (paint := str(run.get("m"))) in PAINTS:
+                look["m"] = paint
             if isinstance(run.get("href"), str) and (address := web_link(run["href"])):
                 look["href"] = address
             found.append({"x": words, **look} if look else words)
@@ -148,6 +149,6 @@ class Checker:
 
 def _whole(value: object, least: int, most: int) -> int:
     """A whole number between two others, or 0."""
-    if isinstance(value, bool) or not isinstance(value, int | float) or not least <= value <= most:
+    if not is_number(value) or not least <= value <= most:
         return 0
     return round(value)

@@ -20,7 +20,7 @@ from veil.addons.gallery import motion
 from veil.addons.gallery.addon import GalleryAddon
 from veil.addons.gallery.motion import excerpt
 from veil.app import Application
-from veil.core.jobs import CANCELLED, SUCCEEDED
+from veil.core.job import CANCELLED, SUCCEEDED
 from veil.core.media.animated import AnimatedPictures
 from veil.core.media.frame_plan import FramePlan, Step
 

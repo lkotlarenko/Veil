@@ -15,18 +15,18 @@ from veil.core import jobs
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.events import EventBus
-from veil.core.jobs import (
+from veil.core.job import (
     CANCELLED,
     DISK_RESERVE,
     FAILED,
-    MAX_WAITING_JOBS,
     QUEUED,
     RUNNING,
+    SPACE_CHECK_INTERVAL,
     SUCCEEDED,
     Job,
-    JobEngine,
     JobHandler,
 )
+from veil.core.jobs import MAX_WAITING_JOBS, JobEngine
 
 Run = Callable[[Job, dict[str, Any]], dict[str, Any]]
 
@@ -189,7 +189,7 @@ def test_a_full_disk_is_noticed_before_and_during_a_job(setup: Setup) -> None:
     def fill(job: Job, params: dict[str, Any]) -> dict[str, Any]:
         setup.free = 0
         while True:
-            job.check(jobs.SPACE_CHECK_INTERVAL)
+            job.check(SPACE_CHECK_INTERVAL)
 
     engine = setup.start(fill, needs_space=1000)
     setup.free = DISK_RESERVE + 999

@@ -31,7 +31,8 @@ from veil.core.binaries import Binaries
 from veil.core.binary_catalog import PACKAGES, Package, Source
 from veil.core.errors import Problem
 from veil.core.folders import Folders
-from veil.core.jobs import CANCELLED, DISK_RESERVE, FAILED, SUCCEEDED, Job
+from veil.core.job import CANCELLED, DISK_RESERVE, FAILED, SUCCEEDED, Job
+from veil.core.this_computer import this_computer, this_process
 
 SITE = "programs.example"
 posix_only = pytest.mark.skipif(os.name == "nt", reason="the example program is a shell script")
@@ -404,7 +405,7 @@ def test_a_library_fits_the_python_and_not_the_computer(monkeypatch: pytest.Monk
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr(platform, "machine", lambda: "ARM64")
     monkeypatch.setattr(sysconfig, "get_platform", lambda: "win-amd64")
-    assert (binaries_module.this_computer(), binaries_module.this_process()) == ("windows-arm64", "windows-x64")  # fmt: skip
+    assert (this_computer(), this_process()) == ("windows-arm64", "windows-x64")  # fmt: skip
 
 
 @pytest.mark.parametrize("kind", ["escape", "bomb", "locked", "missing"])
@@ -509,7 +510,7 @@ def test_every_download_is_pinned_for_every_kind_of_computer() -> None:
                 assert re.fullmatch(r"[0-9a-f]{64}", source.sha256) and source.size > 10_000
                 assert not re.search("nonfree|unstable|/main/|/master/", source.url)
                 assert all(re.fullmatch(r"[A-Za-z0-9][\w.+-]*", name) for name in source.members.values())
-    assert binaries_module.this_computer().split("-")[0] in {"linux", "macos", "windows"} or sys.platform
+    assert this_computer().split("-")[0] in {"linux", "macos", "windows"} or sys.platform
 
 
 def test_every_part_belongs_to_something() -> None:

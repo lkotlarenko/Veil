@@ -28,7 +28,7 @@ from veil.addons.gallery.addon import GalleryAddon
 from veil.app import Application
 from veil.core import contract, process
 from veil.core.errors import Problem
-from veil.core.jobs import CANCELLED, FAILED, SUCCEEDED, Job
+from veil.core.job import CANCELLED, FAILED, SUCCEEDED, Job
 from veil.core.media.ffmpeg import ONLY_FILES, Info, Picture, understand
 
 BIG = ("-c:v", "mpeg4", "-q:v", "1", "-c:a", "pcm_s16le")  # Large on purpose.
