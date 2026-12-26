@@ -205,7 +205,8 @@ class PaperStore:
             raise Problem("This PDF is not there any more.", status=404, code="gone")
         row = dict(rows[0])
         row.pop("words")
-        return {**row, **json.loads(row.pop("body")), "pinned": bool(row["pinned"]), "sources": self._sources(row["id"])}  # fmt: skip
+        body = json.loads(row.pop("body"))
+        return {**row, **body, "pinned": bool(row["pinned"]), "sources": self._sources(row["id"])}  # fmt: skip
 
     def make(self, title: str, files: Sequence[tuple[str, Path, dict[str, Any]]], size: tuple[float, float] | None = None) -> int:  # fmt: skip
         """Begin a project with all pages of some PDFs, or with an empty page."""

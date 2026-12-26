@@ -197,7 +197,8 @@ class DocumentStore:
         if not rows:
             raise Problem("This version no longer exists.", status=404, code="gone")
         row = dict(rows[0])
-        return {**row, "blocks": json.loads(row.pop("body")), "look": json.loads(row["look"])}
+        blocks = json.loads(row.pop("body"))
+        return {**row, "blocks": blocks, "look": json.loads(row["look"])}
 
     def _keep_by_itself(self, old: dict[str, Any], now: float) -> None:
         rows = self._database.read(

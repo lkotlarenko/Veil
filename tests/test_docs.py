@@ -147,6 +147,16 @@ def test_older_versions_come_back_and_nothing_is_lost(desk: Desk) -> None:
     assert len(desk.post("versions/remove", id=newest["id"])["versions"]) == 1
 
 
+def test_a_text_is_sent_only_once(desk: Desk) -> None:
+    """Large texts would take twice as long otherwise."""
+    document = desk.save(title="Plan", blocks=[{"t": "p", "r": ["Only once"]}])
+    kept = desk.post("versions/keep", id=document["id"], name="First")["versions"][0]["id"]
+    version = desk.get(f"version?id={kept}")["version"]
+    paper = desk.get(f"paper?id={desk.post('paper/new')['id']}")["paper"]
+    assert version["blocks"] == document["blocks"] and len(paper["pages"]) == 1
+    assert "body" not in {*document, *version, *paper}
+
+
 def test_veil_keeps_some_versions_by_itself(desk: Desk, monkeypatch: pytest.MonkeyPatch) -> None:
     now = 1_800_000_000.0
     monkeypatch.setattr("veil.addons.docs.store.time.time", lambda: now)
