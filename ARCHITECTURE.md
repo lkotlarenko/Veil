@@ -1,13 +1,17 @@
 # Architecture
 
-This describes Veil 1.3.0. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
-limits in [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+This describes how Veil is built today. The rules are in [CLAUDE.md](CLAUDE.md), all settings and
+limits in [docs/CONFIGURATION.md](docs/CONFIGURATION.md), and what protects Veil in [SECURITY.md](SECURITY.md).
+
+**New here?** Read the overview, [Life of a request](#life-of-a-request) and [How to add an addon](#how-to-add-an-addon). They are enough for a
+first change. Everything after that is about one part each, for the day on which you work on it.
 
 ## Overview
 
 ```text
 scripts/
   start.py      sets up the packages, then starts Veil
+  i18n_check.py finds texts without a translation
   check.py      runs what CI runs
   addon.py      starts, checks and packs an addon for others
   build_*.py    build the programs and installers
@@ -16,6 +20,7 @@ packaging/      what each system wants to know about an installed program
 src/veil/
   __main__.py   command line            app.py      puts everything together
   legacy.py     imports 0.10.0 data        space.py, household.py   the parts of one person, and all people
+  network.py    who can reach Veil         locales/    translations of everything that is not in an addon
   web/          HTTP and HTTPS, request checks, the page
   addons/       one folder for each addon, with its own page in ui/
   desktop/      the launcher, the icon next to the clock, uninstalling
@@ -55,7 +60,8 @@ removed, and the rest still works.
 | `core/contract.py`, `core/manifest.py`, `core/registry.py` | What an addon is and may use, its description, and which ones are on |
 | `core/community/`, `web/community.py` | Addons by other people: finding, installing, services, their programs |
 | `core/sandbox/` | How a program in Deno talks with Veil |
-| `core/jobs.py`, `core/zipping.py` | Background jobs, ZIP files |
+| `core/capabilities.py`, `core/permissions.py`, `core/routes.py` | What an addon may use, how that is said to people, and the addresses it answers |
+| `core/job.py`, `core/jobs.py`, `core/zipping.py` | One background job, the engine that runs them, ZIP files |
 | `core/events.py`, `core/paging.py` | Live events, lists that are never sent twice |
 | `core/database.py`, `core/settings.py` | SQLite with numbered updates, typed settings |
 | `core/process.py` | The only way to start another program |
@@ -63,13 +69,14 @@ removed, and the rest still works.
 | `core/picker.py` | Choosing folders without showing real paths |
 | `core/workers.py` | Separate processes for risky work, ended after 20 idle seconds |
 | `core/startup.py` | Starting Veil with the user account |
+| `core/amounts.py` | Whether something from outside is a number that can be calculated with |
 | `core/described.py`, `core/stands.py`, `core/lifecycle.py` | What is known about an addon without loading it, its place while it comes and goes, and when that happens |
 | `core/i18n.py`, `locales/` | The languages of Veil |
 | `core/sharing.py` | What people show each other on purpose |
 | `core/diagnostics/` | Notes about crashes, safe mode and the report for whoever repairs Veil |
 | `core/shortcut.py` | The icon on the desktop |
 | `core/governor.py`, `core/condition.py` | Whether the computer is busy, and what Veil uses itself |
-| `core/statistics.py`, `core/figures.py`, `web/statistics.py` | How one person uses Veil, and graphs of addons |
+| `core/statistics.py`, `core/measures.py`, `core/figures.py`, `web/statistics.py` | How one person uses Veil, and graphs of addons |
 | `core/updates.py`, `core/versions.py`, `core/snapshot.py` | Fetching new versions, which one runs, a copy of the data |
 | `security/updates.py`, `security/trusted_keys.py` | Which updates are genuine |
 | `security/unpack.py` | The only way to open an archive |
@@ -374,7 +381,8 @@ Anything longer than about a second is a job: `queued`, `running`, then `succeed
   sees them.
 
 `/api/events` reports progress as server-sent events. A page that reconnects sends the
-last event it saw and receives what it missed, or is told to load everything again.
+last event it saw and receives what it missed, or is told to load everything again. A new page sends the event that was the
+last one before its list of tools was made (`last_event`), so it loads nothing twice.
 
 If a job works on one long item, `job.progress(part=0.4)` says how much of it is done.
 
@@ -480,6 +488,13 @@ and are cut. An addon that fails is left out, and the log only gets its id and t
 all parts. `shell/point.js` leads to one entry of a list: an address such as `#/drop/file/<id>` marks the element with this `data-item` and gives it the focus.
 
 ## Notifications
+
+| Part of `core/notifications` | Task |
+|---|---|
+| `center.py` | Decides what is said, to whom and when. Its one thread sleeps until something is due |
+| `notes.py` | What a part of Veil can say, and what it declares for that |
+| `store.py`, `wishes.py`, `quiet.py` | The list and the plans in the database, what somebody chose, quiet hours |
+| `host.py`, `tasks.py` | Messages on the screen of this computer, and jobs that took long |
 
 `core/notifications` holds the list, the plans and one thread. `core/sleeper.py` waits for one exact moment. An addon declares topics and uses its context:
 
@@ -862,7 +877,8 @@ without capitals and accents is there for the search. The PDF with invisible wor
 | `plans.py` | When something is to be taken. Knows neither storage nor the present time |
 | `cabinet.py` | Medicines and their schedules, now and before |
 | `log.py`, `numbers.py` | What was taken, and how well a schedule was kept |
-| `exporting.py`, `photos.py` | Table and JSON, photos of boxes |
+| `exporting.py` | Table and JSON |
+| `given.py` | What a relative may see, and what never |
 
 A dose that is planned is not stored. It is worked out from the schedule, and only gets an entry when somebody ticks it. A schedule is never changed: the old one ends and a new one begins, so the past stays as it was. All times are
 those of the clock on the wall.
@@ -883,7 +899,7 @@ Somebody can choose to be asked once more, which is a second entry in the same l
 | `rules.py`, `zones.py` | How something repeats, and time zones |
 | `book.py` | Calendars and events, and what a change of one repeat means |
 | `remote.py`, `dav.py`, `sync.py` | Asking servers, CalDAV, and changes in both directions |
-| `timer.py` | Waits for the next update, if somebody wants updates |
+| `given.py` | Events that people share |
 
 **Repeats.** `rules.between` jumps to the first period that matters, so a month costs the same for a rule that began in 1950. A rule with a number of repeats gets its last day once, when it is saved. A repeat that differs from the others is an
 event of its own with the time that it replaces.
@@ -1026,6 +1042,14 @@ XML of a stranger: declarations of document types are refused, and every text be
 | Covers | 512 MB, the oldest go first |
 
 ## Books
+
+| Part | Task |
+|---|---|
+| `library.py`, `kinds.py` | The list of all books, and which files are books |
+| `reading.py`, `marks.py`, `shelves.py` | Places and times, marked passages, shelves |
+| `prepared.py`, `book_worker.py` | Books that are ready to be shown, and the helper that makes them |
+| `formats/` | One reader for each kind of file |
+| `given.py` | Books and shelves that people share |
 
 `book_worker.py` opens a book in a process with little memory and time. It makes one **prepared file** of it: all parts as blocks, all pictures, and a list
 where each of them is. A page only ever reads the part that it needs. Prepared files can be made again, so they may be deleted at any time.
@@ -1481,6 +1505,23 @@ It also rests with 0 ms and 0 wake-ups while notifications are on and no reminde
 | Homepage ready in the browser | 684 ms | 302 ms |
 | Idle for 60 seconds, before and after use | 0 ms, 0 wake-ups | 0 ms, 0 wake-ups |
 
+2.0.0 was measured in the same way right after 1.7.0. It has five tools more (Tunes, Books, Docs, Finances and Health) and speaks three languages.
+
+| | 1.7.0 | 2.0.0 |
+|---|---|---|
+| Start until the first answer, median of 21 | 257 ms | 282 ms |
+| Memory (RSS) after the start | 47.3 MB | 49.9 MB |
+| Of that, only for Veil | 29.6 MB | 31.7 MB |
+| After 10 tools were open | 61.3 MB | 68.0 MB |
+| After they went to rest | 60.6 MB | 66.9 MB |
+| JavaScript of the homepage | 30 files, 196 KB | 32 files, 230 KB |
+| Styles of the homepage | 6 files, 69 KB | 6 files, 78 KB |
+| Answers for the homepage | 9 with 65 KB | 8 with 50 KB |
+| Homepage ready in the browser | 307 ms | 89 ms |
+| Idle for 60 seconds, before and after use | 0 ms, 0 wake-ups | 0 ms, 0 wake-ups |
+
+The homepage is ready earlier because each answer once waited up to 40 ms for the system, and because nothing is loaded twice any more.
+
 The starts of 1.4.0 to 1.6.0 were measured without files that Python had prepared, so they are slower than what people see. The differences are right.
 All numbers are without automatic backups. With them, a timer wakes Veil a few times a day, see the part about backups.
 
@@ -1499,9 +1540,12 @@ the code. `tests/test_ui.py` uses the page in a real browser, also with a simula
 gamepad alone. The other `test_ui_*.py` do the same for single addons, and run the rules of Text and of cutting videos. All tests use fake servers on this computer. The test setup blocks every
 other connection and never touches the real key store.
 
-`tests/test_ui_screens.py` opens 76 screens in 18 looks: five sizes from 320 to 1920 pixels, 200 % zoom, large text, and light, dark, own and
-high-contrast themes. It finds small or pale text, small buttons, broken words, words that leave their place, pages that are too wide and missing names or headings.
+`tests/test_ui_screens.py` opens every screen in 24 looks, which are listed in `tests/looks.py`: five sizes from 320 to 1920 pixels, 200 % zoom, large text,
+three languages, wide letters, and light, dark, own and high-contrast themes. It finds small or pale text, small buttons, broken words, words that leave their place, pages that are too wide and missing names or headings.
 `tests/test_ui_site.py` does this for the website, which it serves from a folder without a program.
+
+`tests/test_nonsense.py` sends requests that no page would send, and `tests/test_odd_values.py` takes files that are right and puts something absurd into each place, one after the other. The answer is always
+clear, and never an internal error.
 
 `tests/test_sharing.py` lets one person share something of every kind, and tries to get more than that as the receiver and as a third person.
 `tests/test_household_attacks.py` puts something into every part of Veil for one person, and tries every route as another person, as a member and as a stranger. The other `test_household*.py` test

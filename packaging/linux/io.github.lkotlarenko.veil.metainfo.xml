@@ -18,10 +18,10 @@
     <p xml:lang="pt_BR">O Veil é uma pequena caixa de ferramentas que funciona no seu próprio computador. Você a usa no navegador, também do celular ou tablet em casa.</p>
     <ul>
       <li>Look at the pictures and videos in your folders</li>
-      <li xml:lang="es">Mira las imágenes y los vídeos de tus carpetas</li>
+      <li xml:lang="es">Mira las imágenes y los videos de tus carpetas</li>
       <li xml:lang="pt_BR">Veja as imagens e os vídeos das suas pastas</li>
       <li>Convert, shrink and improve videos, pictures and sound</li>
-      <li xml:lang="es">Convierte, reduce y mejora vídeos, imágenes y sonido</li>
+      <li xml:lang="es">Convierte, reduce y mejora videos, imágenes y sonido</li>
       <li xml:lang="pt_BR">Converta, reduza e melhore vídeos, imagens e áudio</li>
       <li>Read comics and books, write notes and learn with cards</li>
       <li xml:lang="es">Lee cómics y libros, escribe notas y aprende con tarjetas</li>
@@ -50,9 +50,9 @@
     </screenshot>
     <screenshot>
       <caption>Your pictures and videos</caption>
-      <caption xml:lang="es">Tus imágenes y vídeos</caption>
+      <caption xml:lang="es">Tus imágenes y videos</caption>
       <caption xml:lang="pt_BR">As suas imagens e vídeos</caption>
-      <image type="source">https://raw.githubusercontent.com/lkotlarenko/Veil/v@VERSION@/docs/images/gallery-dark.png</image>
+      <image type="source">https://raw.githubusercontent.com/lkotlarenko/Veil/v@VERSION@/docs/images/gallery-light.png</image>
     </screenshot>
     <screenshot>
       <caption>The calendar</caption>
@@ -64,7 +64,7 @@
       <caption>Learning with cards</caption>
       <caption xml:lang="es">Aprender con tarjetas</caption>
       <caption xml:lang="pt_BR">Aprender com cartões</caption>
-      <image type="source">https://raw.githubusercontent.com/lkotlarenko/Veil/v@VERSION@/docs/images/cards-light.png</image>
+      <image type="source">https://raw.githubusercontent.com/lkotlarenko/Veil/v@VERSION@/docs/images/cards-dark.png</image>
     </screenshot>
   </screenshots>
   <launchable type="desktop-id">io.github.lkotlarenko.veil.desktop</launchable>

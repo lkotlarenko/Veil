@@ -59,6 +59,11 @@ from it. The owner password is only used by your own copy of Veil.
   device or that Veil calculates there, never with those that send the text to a company.
 - **Math** keeps your last 100 calculations, results that you gave a name, and how you arranged the tools. You can clear them.
   What you type into the other tools never leaves the browser.
+- **Tunes** keeps the names of your songs, playlists, which songs you like, and for each day how long you listened to which one. Your music files are never changed. Words of songs and covers come
+  from your own files, and Veil never looks for them on the internet.
+- **Books** keeps your shelves, marks, notes and reviews, and for each day how long you read which book. Reading aloud only uses voices that are on your device. Books that you add are copied into the data folder.
+- **Docs** keeps your documents, older versions of them, the PDFs that you work on, and your signatures in the database and the data folder of this computer. A signature is a drawing, and
+  whoever can use your user account or an unencrypted backup can see it.
 - **Folio** keeps your library, the place in each chapter with its time, the history, bookmarks and notes on this computer,
   also downloaded chapters. Pages from the internet stay in the cache, up to 1 GB. Logins, cookies and settings
   of extensions are encrypted. A backup contains your library, but no passwords and no cookies.
@@ -120,6 +125,9 @@ and which file you want. Veil sends no cookies, no logins and not the page on wh
 Folio contacts a catalogue, a repository or a site only when you add it, open it, read from it, download from it or choose
 **Check for new chapters**. They see your IP address and what you ask for. An extension decides which addresses it
 needs. Your browser gets every picture from Veil. Your own files are never looked up on the internet.
+
+Tunes contacts the server of a podcast when you follow it, look for new episodes, or play or download an episode. If you switch on **Look for new episodes when I open Podcasts**, it also does so then,
+at most once an hour. The servers see your IP address and which episode you want. Veil sends no cookies and nothing about what you listen to.
 
 If you allow addons by other people, Veil contacts a repository when you add it, look for addons or install one. The community list is such a repository on GitHub. It is
 off until you switch it on, and Veil only loads it while you look for addons. It sees your IP

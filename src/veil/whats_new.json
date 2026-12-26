@@ -1,26 +1,26 @@
 {
-  "version": "1.11.0",
+  "version": "2.0.0",
   "notes": {
     "en": [
-      "Discover addons by other people in a list that you can switch on.",
-      "Addons can remind you, fill your calendar and be found by the search.",
-      "Give downloads, scans and videos straight to somebody who uses your Veil.",
-      "Share a medicine or a habit, and keep everything else to yourself.",
-      "Credits & About shows who made Veil, and every library in it."
+      "Spanish and Portuguese are complete, down to units and doses.",
+      "Long names and large letters have enough room on every screen.",
+      "The on-screen keyboard has large keys for numbers.",
+      "Damaged files always say what is wrong with them.",
+      "Reports about problems remove even more private things."
     ],
     "es": [
-      "Descubre complementos de otras personas en una lista que puedes activar.",
-      "Los complementos pueden avisarte, llenar tu calendario y aparecer en la búsqueda.",
-      "Da descargas, escaneos y videos directamente a alguien que usa tu Veil.",
-      "Comparte una medicina o un hábito, y guarda para ti todo lo demás.",
-      "Créditos y acerca de muestra quién hizo Veil y cada biblioteca que contiene."
+      "El español y el portugués están completos, hasta las unidades y las dosis.",
+      "Los nombres largos y las letras grandes tienen espacio en todas las pantallas.",
+      "El teclado en pantalla tiene teclas grandes para los números.",
+      "Los archivos dañados siempre dicen qué les pasa.",
+      "Los informes de problemas quitan aún más datos privados."
     ],
     "pt-BR": [
-      "Descubra complementos de outras pessoas em uma lista que você pode ativar.",
-      "Os complementos podem lembrar você, preencher seu calendário e aparecer na busca.",
-      "Dê downloads, digitalizações e vídeos direto a alguém que usa o seu Veil.",
-      "Compartilhe um remédio ou um hábito, e guarde todo o resto para você.",
-      "Créditos e sobre mostra quem fez o Veil e cada biblioteca que há nele."
+      "O espanhol e o português estão completos, até as unidades e as doses.",
+      "Nomes longos e letras grandes têm espaço em todas as telas.",
+      "O teclado na tela tem teclas grandes para números.",
+      "Arquivos danificados sempre dizem o que há de errado.",
+      "Os relatórios de problemas removem ainda mais dados pessoais."
     ]
   }
 }

@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.0.0 — Polished
+
+No new tools this time. Everything that is there was looked at again, in English, Spanish and Portuguese, on small phones and large screens, with large letters and with a gamepad.
+
+### Better
+- **Spanish and Portuguese everywhere:** units, doses, amounts, numbers of cards and the names in the statistics are translated now, too. Many sentences sound more natural, and each word is the same in every tool.
+- **More room for long names and large letters:** headings, lists, buttons and dialogs keep their shape with the longest words and the largest text on the smallest phone.
+- **Numbers on the on-screen keyboard:** fields for numbers show large number keys. Amounts such as 1.5 could not be typed there before.
+- **The homepage opens faster.** It is ready in about a quarter of the time of 1.7.0, because answers do not wait any more and nothing is loaded twice.
+- **The website** shows Books, Docs, Finances, Health, the statistics and Credits in the demo, in three languages. The download page explains each step and answers the most common questions.
+- **Reports about problems** remove more private things before you see them: paths with spaces, all kinds of addresses and long keys, also from what you write yourself.
+
+### Fixed
+- **Damaged backups, books, comics and packages** always say what is wrong, instead of "Something went wrong".
+- **The player of Tunes** fits on small phones, and the list of folders no longer covers the button below it.
+- **An addon that did not ask for files** cannot be given any.
+
+### Good to know
+- Data of every version since 0.11.0 can be used. Veil makes a copy before it changes anything.
+- For people who write code: large files were split, so that each has one purpose, and `ARCHITECTURE.md` says where to begin.
+
 ## 1.11.0 — Together
 
 ### Added

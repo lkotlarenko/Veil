@@ -93,7 +93,8 @@ protection rules**. GitHub offers no command for that.
 
 ## Make a release
 
-1. Raise the version in `src/veil/__init__.py` and finish its notes in `CHANGELOG.md`.
+1. Raise the version in `src/veil/__init__.py`. Finish its notes in `CHANGELOG.md`, and the short ones for the homepage in
+   `src/veil/whats_new.json`, in every language.
 2. Wait until **CI** and **Installers** are green for that commit.
 3. Tag the commit with `v` and the version, and push the tag. It can never be moved.
 4. The workflow builds and tries every installer again. Then it asks you to approve

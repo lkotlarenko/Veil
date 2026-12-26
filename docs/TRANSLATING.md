@@ -19,6 +19,7 @@ The English text is the key, and the translation stands behind it:
 | `src/veil/locales/<language>.json` | Veil itself: `home` for what every page needs, `shell` for settings and other pages, `program` for messages |
 | `src/veil/addons/<tool>/locales/<language>.json` | One tool: `page` for what it shows, `program` for its messages, its description and words for the search |
 | `docs/site/demo/locales/<language>.json` | Texts that only the demo on the website has |
+| `docs/site/download/locales/<language>.json` | The download page of the website. In its `index.html`, the English texts stand in `[[` and `]]` |
 | `src/veil/whats_new.json` | What is new in this version |
 
 English has no file, because it stands in the program. A text without a translation appears in English, so Veil also works with a language that is not finished.
@@ -52,7 +53,7 @@ look at every page if you add the first one.
   ```
 
   The form for one may leave out `{n}`, for example "Found once."
-- **Names stay**: Veil, Drop, Fetch, Folio, Kana, Boards and Media Downloader. Other tools have a name in your language. Use the same one everywhere.
+- **Names stay**: Veil, Drop, Fetch, Folio, Tunes, Docs, Kana, Boards and Media Downloader. Other tools have a name in your language. Use the same one everywhere.
 - **Signs of the text stay**: `**bold**`, a line break as `\n`, and quotation marks around the names of buttons. A button in quotation marks has the same name as the real one.
 - **Short texts are often buttons.** Look for a short word. The check complains if one becomes much longer than in English.
 - **Words for the search** are lists without commas. Do not translate them one by one, but write what people would type.
@@ -78,6 +79,8 @@ Two texts that are the same in English share one translation. If your language n
 | share, download, update | compartilhar, baixar, atualizar | compartir, descargar, actualizar |
 | owner | proprietário | propietario |
 | gamepad, stick | controle, analógico | mando, joystick |
+| Finances: entry, budget, account | lançamento, orçamento, conta | movimiento, presupuesto, cuenta |
+| Health: habit, note | hábito, anotação | hábito, anotación |
 | Cards: deck, card, review | baralho, cartão, revisão | mazo, tarjeta, repaso |
 
 ## The check
@@ -96,7 +99,7 @@ and once with texts that are a third longer than the English ones.
 python -m pytest tests/test_i18n.py tests/test_ui_languages.py tests/test_ui_translations.py
 ```
 
-To see your work, start Veil and choose the language in **Settings, General and look, Language**.
+To see your work, start Veil and choose the language in **Settings**, **General & Appearance**, **Language**.
 
 ## Texts in the code
 

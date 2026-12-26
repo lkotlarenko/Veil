@@ -501,6 +501,7 @@ Connect it and press any button. A direction moves, the lower button selects, an
 - **A pointer like the one of a mouse:** press the button with two windows (Xbox), **Create** (PlayStation) or **−** (Nintendo). The right stick moves the pointer, and the left one scrolls.
   The lower button or the right trigger clicks. Hold it to drag. Press a direction, and the pointer goes away.
 - **Your own buttons:** open **Settings**, then **Gamepad & Input**, choose an action and press the button that you want. If it had another job, Veil offers to swap them.
+- **Typing:** press the lower button on a field, and a keyboard with large keys opens. Fields for numbers get keys for numbers.
 - **Sticks:** if something moves by itself, make the **Rest area** larger. Speed and fine control are there, too.
 - **Test the buttons** shows everything that your gamepad sends.
 

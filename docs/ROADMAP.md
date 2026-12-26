@@ -32,8 +32,8 @@ the [changelog](../CHANGELOG.md).
 | 1.8 In your language | 1.8.0 | Portuguese and Spanish, stronger protection of the login, recovery after a crash, users who share, simpler themes, a warm first start | Done |
 | 1.9 Listen, read and write | 1.9.0 | Tunes, Books and Docs, and more from the Media Downloader | Done |
 | 1.10 Life and learning | 1.10.0 | Finances and Health, more in Meds and Kana, deeper statistics | Done |
-| 1.11 Together | 1.11.0 | Addons by others to discover inside Veil, the second version of the SDK, credits, sharing everywhere | Planned |
-| 2.0 One whole | 2.0.0 | A pass over every screen in every language, a deep search for mistakes, tidy code and documents, a new website | Planned |
+| 1.11 Together | 1.11.0 | Addons by others to discover inside Veil, the second version of the SDK, credits, sharing everywhere | Done |
+| 2.0 One whole | 2.0.0 | A pass over every screen in every language, a deep search for mistakes, tidy code and documents, a new website | Done |
 
 ## What the principles mean for each milestone
 
@@ -345,18 +345,18 @@ Build these core upgrades first so every new addon in `v1.9.0`–`v1.11.0` inher
 ### 2.0.0 — Polish: Deep Bug Hunt, UI/UX Consistency Pass, Repo & Codebase Cleanup, Docs & GitHub Pages Sync
 
 Before tagging **`v2.0.0`**, perform an exhaustive, top-to-bottom quality pass so the entire app and repository look like a flagship open-source project anyone can pick up and understand immediately:
-- [ ] **1.** **App-Wide UI/UX Consistency & Localization Sweep:**
-  - [ ] Visually inspect screens across **all** addons in **English, `pt-BR`, and `es`** (catching longer Portuguese/Spanish strings before they wrap or clip), desktop, 320px phone, wide fonts, 200% zoom, Light/Dark/High-Contrast/Custom themes, keyboard, and gamepad + virtual cursor. Fix every alignment, spacing, button-height, contrast, or UX inconsistency.
-- [ ] **2.** **Deep Bug Hunt, Security Audit & Upgrade Chain:**
-  - [ ] Adversarial security & fuzz pass across every new surface (brute-force protection, crash-report redaction, multi-user sharing IDOR/BOLA, `.docx`/`.epub`/PDF/CSV-formula/Open-Health XML/Podcast RSS attacks, Community Explorer catalog validation), protection-removal checks on all new defenses, randomized browser monkey pass, and complete upgrade migration test (`0.11.0` → `1.0.0` → `1.7.0` → `2.0.0`).
-- [ ] **3.** **Codebase, Repo & Documentation Cleanup:**
-  - [ ] Clean up dead code, split oversized modules cleanly, verify crystal-clear folder structure and contributor onboarding (`README.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md`, `SECURITY.md`, `PRIVACY.md`, `docs/USER_GUIDE.md`, `docs/ADDON_SDK.md`, `docs/TRANSLATING.md`, `docs/TESTER_GUIDE.md`, `docs/SIGNING_AND_RELEASES.md`, `THIRD_PARTY_NOTICES.md`, `CHANGELOG.md`), with sharp up-to-date screenshots and visual diagrams.
-- [ ] **4.** **Full GitHub Pages Refresh:**
-  - [ ] Update the interactive GitHub Pages frontend to `v2.0.0` with **all** browser-capable addons running cleanly (including `Docs`, `Finances`, `Health`, `Books`, `Credits`, the `en`/`pt-BR`/`es` language switcher, redesigned Theme Studio, and upgraded Download & Info Hub).
-- [ ] **5.** **Final Benchmarks & Release Gate:**
-  - [ ] Compare cold start, idle RAM, warm RAM, hibernated RAM, **0 ms CPU / 0 wake-ups while idle**, and Homepage JS/CSS size against `1.7.0`.
-  - [ ] Run full Ruff, strict `mypy` (Linux/macOS/Windows), `pytest`, `tsc --checkJs`, Playwright, `tests/test_workflow_security.py`, `scripts/i18n_check.py`, and full secret + private-key content scan.
-  - [ ] Push, verify CI + all four installers (Linux, Windows, Intel Mac, Apple Silicon), tag **`v2.0.0`** on that exact verified commit, verify built files against the manifest, and list every release that waits for approval.
+- [x] **1.** **App-Wide UI/UX Consistency & Localization Sweep:**
+  - [x] Visually inspect screens across **all** addons in **English, `pt-BR`, and `es`** (catching longer Portuguese/Spanish strings before they wrap or clip), desktop, 320px phone, wide fonts, 200% zoom, Light/Dark/High-Contrast/Custom themes, keyboard, and gamepad + virtual cursor. Fix every alignment, spacing, button-height, contrast, or UX inconsistency.
+- [x] **2.** **Deep Bug Hunt, Security Audit & Upgrade Chain:**
+  - [x] Adversarial security & fuzz pass across every new surface (brute-force protection, crash-report redaction, multi-user sharing IDOR/BOLA, `.docx`/`.epub`/PDF/CSV-formula/Open-Health XML/Podcast RSS attacks, Community Explorer catalog validation), protection-removal checks on all new defenses, randomized browser monkey pass, and complete upgrade migration test (`0.11.0` → `1.0.0` → `1.7.0` → `2.0.0`).
+- [x] **3.** **Codebase, Repo & Documentation Cleanup:**
+  - [x] Clean up dead code, split oversized modules cleanly, verify crystal-clear folder structure and contributor onboarding (`README.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md`, `SECURITY.md`, `PRIVACY.md`, `docs/USER_GUIDE.md`, `docs/ADDON_SDK.md`, `docs/TRANSLATING.md`, `docs/TESTER_GUIDE.md`, `docs/SIGNING_AND_RELEASES.md`, `THIRD_PARTY_NOTICES.md`, `CHANGELOG.md`), with sharp up-to-date screenshots and visual diagrams.
+- [x] **4.** **Full GitHub Pages Refresh:**
+  - [x] Update the interactive GitHub Pages frontend to `v2.0.0` with **all** browser-capable addons running cleanly (including `Docs`, `Finances`, `Health`, `Books`, `Credits`, the `en`/`pt-BR`/`es` language switcher, redesigned Theme Studio, and upgraded Download & Info Hub).
+- [x] **5.** **Final Benchmarks & Release Gate:**
+  - [x] Compare cold start, idle RAM, warm RAM, hibernated RAM, **0 ms CPU / 0 wake-ups while idle**, and Homepage JS/CSS size against `1.7.0`.
+  - [x] Run full Ruff, strict `mypy` (Linux/macOS/Windows), `pytest`, `tsc --checkJs`, Playwright, `tests/test_workflow_security.py`, `scripts/i18n_check.py`, and full secret + private-key content scan.
+  - [x] Push, verify CI + all four installers (Linux, Windows, Intel Mac, Apple Silicon), tag **`v2.0.0`** on that exact verified commit, verify built files against the manifest, and list every release that waits for approval.
 
 ## Shared parts of the milestones before 1.0.0
 
@@ -371,7 +371,6 @@ These are decided together, so that no addon needs a special case in the core or
 | `security/unpack.py`: archives with limits for size, number and paths | 0.16.0 | `.apkg`, `.cbz`, `.aix` |
 | Jobs with progress, stop and a check of the disk | 0.11.0 | Import, export, downloads of chapters |
 | `security/outbound.py` as the only way to the internet | 0.10.0 | OPDS, repositories, every request of an extension |
-
 | Switching addons off and on, with the reason why one is off | 0.21.0 | Addons by others, broken addons (0.23.0) |
 | Design values as checked data (`tokens.css` stays the only place for sizes) | 0.21.0 | Frames of addons by others (0.23.0), contrast and size of text (0.24.0) |
 | Subtitles as plain cues, and one viewer for videos | 0.21.0 | Gallery, Drop, Editor |

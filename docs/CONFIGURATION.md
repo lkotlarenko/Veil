@@ -135,6 +135,15 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Text recognition in Scan | One task at a time, for up to 6 hours. Up to 5 languages at once. 4 minutes, 20,000 words and 400,000 characters for each page. 500 MB of text together with the places of the words. 1,000 cards at once |
 | Fetch | 2,000 files in the list, 500 links at once, 4 TB each. 1 to 6 files at the same time with 1 to 8 connections each. An archive can have 20,000 files and unpack to 200 GB |
 | Notes | 10,000 notes with 400,000 characters each, 100 shared texts. 5,000 pictures, 4 GB together, 60 MB each, and 30 MB if they move. 2,000 sounds, 4 GB together, 300 MB and 4 hours each, 100 in one note |
+| Meds | 200 medicines, 24 times in a day, 500,000 doses. A summary covers up to 5 years |
+| Calendar | 100 calendars with 30,000 events each, 20 connections, 5 reminders for each event. A file with events can have 20 MB |
+| Finances | 100 accounts, 500,000 entries, 200 categories, 300 bills, and 100 budgets, goals and debts each |
+| Health | 500,000 values, 200 of one kind on a day, 30 trackers of your own, 50 habits. An export of a phone can have 16 GB and 20 minutes to be read |
+| Tunes | 200,000 songs, 500 playlists with 5,000 songs each, 300 podcasts with 3,000 episodes each. An episode can have 4 GB. 512 MB for covers |
+| Books | 50,000 books, 200 shelves, 5,000 marks in one book. 1 GB for books that are ready to be read and 256 MB for covers |
+| Docs | 5,000 documents with 1,500,000 characters each, and 50 older versions with a name and 12 without one for each. 5,000 pictures, 4 GB together. 500 PDFs with 1,000 pages each, 20 GB together. 20 signatures |
+| Scan | 2,000 documents with 200 pages each |
+| PDF | 3,000 pages and 300 files as the result of one task |
 | Text | 2,000,000 characters or 8 MB, and 400,000 for HTML. Patterns are stopped after 2 seconds, everything else after 8. 50 recipes with 20 steps each |
 | Media Downloader | 2 at a time, 8 GB and 6 hours each |
 | Uploads to Veil | 4 GiB each, 200 files and 8 GiB together. They are removed after a day |

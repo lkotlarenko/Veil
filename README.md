@@ -6,7 +6,7 @@
 
 **Your private toolbox, on every device at home**
 
-Photos, videos, comics, files, notes, your calendar, learning and maths. Veil runs on your own computer, and you open it in any browser:
+Photos, music, books, documents, notes, your calendar, money and health. Veil runs on your own computer, and you open it in any browser:
 on a phone, a tablet, a TV or the computer itself.
 
 [![CI](https://github.com/lkotlarenko/Veil/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lkotlarenko/Veil/actions/workflows/ci.yml)
@@ -31,7 +31,7 @@ on a phone, a tablet, a TV or the computer itself.
 - **Safe in your network.** Only this computer can connect until you allow your Wi-Fi. Then every device needs your password or a code
   from you, and the connection is encrypted.
 - **For everybody at home.** Everybody can have their own password and their own things that nobody else sees. Share a note, an album or a deck when you want to.
-- **Light.** 0 ms of processor time and no wake-ups while idle, and about 45 MB of memory for the server after the start. Tools load when you open them and rest when you do not need them.
+- **Light.** 0 ms of processor time and no wake-ups while idle, and about 50 MB of memory for the server after the start. Tools load when you open them and rest when you do not need them.
 - **Out of the way.** While you play, record or work with something heavy, Veil uses less of the computer and nothing pops up.
 - **From the desk to the sofa.** Everything works by touch, mouse, keyboard, or with a gamepad alone, including typing.
 - **One app for many small jobs.** The tools work together: send files from the Gallery to a tool, and find the results in the Gallery.
@@ -95,13 +95,15 @@ drawings are in [Security](SECURITY.md#where-the-walls-are), [Architecture](ARCH
 
 | | |
 |---|---|
-| ![The Gallery with pictures in a grid](docs/images/gallery-light.png) | ![Math with the steps of a calculation](docs/images/math-light.png) |
-| ![Kana with the strokes of a character](docs/images/kana-dark.png) | ![Cards with a question and its answer](docs/images/cards-dark.png) |
+| ![The Gallery with pictures in a grid](docs/images/gallery-light.png) | ![Tunes with mixes and album covers](docs/images/tunes-dark.png) |
+| ![Books with the book you are reading, a goal for the year and new books](docs/images/books-light.png) | ![Finances with accounts, bills that come next and budgets](docs/images/finances-dark.png) |
+| ![Docs with a list of documents and PDFs](docs/images/docs-light.png) | ![Health with the water of today and questions about the day](docs/images/wellbeing-dark.png) |
 | ![Calendar with a month, appointments and the doses of a vitamin](docs/images/calendar-light.png) | ![Meds with what to take today](docs/images/meds-dark.png) |
+| ![Math with the steps of a calculation](docs/images/math-light.png) | ![Kana with the strokes of a character](docs/images/kana-dark.png) |
+| ![A homepage with its own greeting, small cards and summaries](docs/images/own-home-light.png) | ![Cards with a question and its answer](docs/images/cards-dark.png) |
 | ![Statistics with the tools that were opened in the last weeks](docs/images/statistics-light.png) | ![Server health with memory, processor and tools at rest](docs/images/health-dark.png) |
-| ![A homepage with its own greeting, small cards and summaries](docs/images/own-home-light.png) | ![The map of an addon in the settings](docs/images/studio-light.png) |
 
-The [demo](https://lkotlarenko.github.io/Veil/) has the real pages of Notes, Scan, Meds, Calendar, Text, Cards, Kana, Math and Guide, the themes, the homepage and a map of how addons work. Nothing you type there leaves
+The [demo](https://lkotlarenko.github.io/Veil/) has the real pages of Notes, Books, Docs, Scan, Meds, Finances, Health, Calendar, Text, Cards, Kana, Math and Guide, the statistics, the themes, the homepage and a map of how addons work. Nothing you type there leaves
 your browser. All tools that work with files need the program.
 
 ## Install
