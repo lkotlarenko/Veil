@@ -406,28 +406,18 @@ def test_slow_requests_are_cut_off(server: Browser, monkeypatch: pytest.MonkeyPa
         thread.join(5)
 
 
-def test_the_end_of_an_answer_is_sent_at_once() -> None:
+def test_the_end_of_an_answer_is_sent_at_once(server: Browser, monkeypatch: pytest.MonkeyPatch) -> None:
     """Without this option, a system keeps the last part of an answer back for up to 40 ms on a connection that is used again."""
+    chosen: list[int] = []
+    before = server_module.Connection.connection_made
 
-    async def options() -> list[int]:
-        found: list[int] = []
+    def connected(self: server_module.Connection, transport: asyncio.Transport) -> None:
+        chosen.append(transport.get_extra_info("socket").getsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY))
+        before(self, transport)
 
-        def connected(_reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-            found.append(writer.get_extra_info("socket").getsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY))
-            writer.close()
-
-        listener = server_module.open_socket("127.0.0.1", 0)
-        async with await asyncio.start_server(connected, sock=listener):
-            reader, writer = await asyncio.open_connection(*listener.getsockname())
-            await reader.read()
-            writer.close()
-            await writer.wait_closed()
-        return found
-
-    # The loop that Veil uses. The usual one of Windows accepts connections in another way.
-    with asyncio.Runner(loop_factory=asyncio.SelectorEventLoop) as runner:
-        (chosen,) = runner.run(options())
-    assert chosen
+    monkeypatch.setattr(server_module.Connection, "connection_made", connected)
+    assert server.get("/api/health").json == {"ok": True}
+    assert chosen and all(chosen)
 
 
 def test_the_number_of_connections_is_limited(server: Browser, monkeypatch: pytest.MonkeyPatch) -> None:

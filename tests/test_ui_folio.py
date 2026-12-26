@@ -283,6 +283,7 @@ def test_a_damaged_page_and_a_missing_file_are_explained(
     page.evaluate(f"location.hash = '#/folio/read/{chapters(folio, 'Torn')[0]['id']}/2'")
     expect(page.locator(".fo-note")).to_contain_text("damaged")
     page.keyboard.press("Escape")
+    expect(page.locator(".fo-note")).to_have_count(0)
     gone = chapters(folio, "Manual")[0]
     (shelf / "Manual.pdf").unlink()
     page.evaluate(f"location.hash = '#/folio/read/{gone['id']}'")

@@ -109,9 +109,7 @@ class Connection(H11Protocol):
 
 def open_socket(host: str, port: int) -> socket.socket:
     """Listen on an address. Raises OSError if that is not possible."""
-    # Only with the name of the protocol, asyncio sends the end of each answer at once instead of 40 ms later.
-    family = socket.AF_INET6 if ":" in host else socket.AF_INET
-    listener = socket.socket(family, socket.SOCK_STREAM, socket.IPPROTO_TCP)
+    listener = socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET, socket.SOCK_STREAM)
     try:
         if sys.platform == "win32":
             # On Windows, only this stops other programs from taking over the port.
@@ -323,6 +321,10 @@ class WebServer(uvicorn.Server):
                 log.debug("A connection could not be accepted: %s", exc)
                 await asyncio.sleep(0.5)
                 continue
+            with contextlib.suppress(OSError):  # The other side may already be gone.
+                # Send the end of each answer at once instead of 40 ms later. asyncio only does that where a connection
+                # knows the name of its protocol, which it does not on Windows and macOS.
+                connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             source = str(address[0])
             if self._open.total() >= MAX_CONNECTIONS or (
                 self._open[source] >= MAX_CONNECTIONS_PER_ADDRESS and not is_loopback(source)
