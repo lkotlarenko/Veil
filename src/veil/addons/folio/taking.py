@@ -21,7 +21,7 @@ from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import in_this_language, t
 from veil.core.inputs import InputFile
-from veil.core.jobs import Job
+from veil.core.job import Job
 
 PARALLEL = 3
 PART = 60

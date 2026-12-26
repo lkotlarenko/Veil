@@ -23,17 +23,18 @@ from veil.addons.compressor.plan import (
     plan_target,
     shrink,
 )
-from veil.core.contract import Addon, AddonContext, Call, Reply, Route
+from veil.core.contract import Addon, AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
 from veil.core.inputs import InputFile
-from veil.core.jobs import Job, JobHandler
+from veil.core.job import Job, JobHandler
 from veil.core.media.animated import AnimatedPictures, Moving
 from veil.core.media.animated import Options as MovingOptions
 from veil.core.media.ffmpeg import FFmpeg, Info, TooLarge
 from veil.core.media.frame_plan import Shape, limit_rate
 from veil.core.media.pictures import PictureOptions, picture_workers, write_picture
 from veil.core.media.work import FileTool, Made, NotNeeded
+from veil.core.routes import Call, Reply, Route
 
 KINDS = ("image", "video", "audio")
 WORTH_IT = 0.97  # A result must save at least three per cent.

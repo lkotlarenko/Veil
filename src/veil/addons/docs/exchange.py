@@ -13,7 +13,7 @@ from typing import Any
 from veil.addons.docs.pictures import PictureStore, shown_in
 from veil.core.errors import Problem
 from veil.core.i18n import N, language
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media.pictures import ask_for_picture
 from veil.core.pdf.paper import PROBLEMS as PDF_PROBLEMS
 from veil.core.text.blocks import Block, walk

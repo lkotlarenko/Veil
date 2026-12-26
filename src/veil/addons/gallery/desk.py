@@ -13,10 +13,11 @@ from veil.addons.gallery.changes import Changes, Moved
 from veil.addons.gallery.index import MediaIndex
 from veil.addons.gallery.links import Links, check_addresses
 from veil.addons.gallery.marks import Marks, check_ids
-from veil.core.contract import MAX_LIST_BODY, AddonContext, Call, Reply, Route
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import t
-from veil.core.jobs import Job
+from veil.core.job import Job
+from veil.core.routes import MAX_LIST_BODY, Call, Reply, Route
 from veil.core.zipping import MAX_ITEMS
 
 

@@ -16,12 +16,13 @@ from typing import Any
 from veil.addons.gallery.index import MAY_MOVE, MediaIndex
 from veil.addons.gallery.previews import Previews
 from veil.addons.gallery.tables import WEB
-from veil.core.contract import AddonContext, Call, FileReply, Reply, Route
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media.animated import AnimatedPictures, Moving, Options
 from veil.core.media.frame_plan import FramePlan, Shape, Step, limit_rate
+from veil.core.routes import Call, FileReply, Reply, Route
 
 MOST_AT_ONCE = 50  # Files that one request looks at.
 STORED_AT_ONCE = 50

@@ -26,7 +26,7 @@ export const QUICK = [
 ];
 
 /** The names of the groups in the order of their numbers, or nothing for one without a name. @param {string} source */
-export function groupNames(source) {
+function groupNames(source) {
   /** @type {string[]} */
   const names = [];
   let inside = false;

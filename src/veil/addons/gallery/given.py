@@ -9,7 +9,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from veil.addons.gallery.about import AboutGallery
-from veil.addons.gallery.index import Choice, MediaIndex
+from veil.addons.gallery.choice import Choice
+from veil.addons.gallery.index import MediaIndex
 from veil.addons.gallery.marks import Marks
 from veil.core.contract import Addon
 from veil.core.errors import Problem

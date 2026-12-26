@@ -19,16 +19,17 @@ from veil.addons.scan.about import AboutScan
 from veil.addons.scan.recipe import read_recipe
 from veil.addons.scan.store import MAX_PAGES, Pictures, ScanStore
 from veil.addons.scan.texts import PageTexts
-from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
+from veil.core.contract import Addon, AddonContext
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query
 from veil.core.i18n import many, t
 from veil.core.inputs import FilePage, OfferedFile
-from veil.core.jobs import Job, JobHandler
+from veil.core.job import Job, JobHandler
 from veil.core.media.arriving import Arrival, Arrivals
 from veil.core.media.pictures import PictureOptions, ask_for_picture, picture_workers, write_picture
 from veil.core.recognition import MAX_LANGUAGES
+from veil.core.routes import Call, FileReply, Reply, Route
 
 EDGE = 4000  # The longest side of a kept photo. Phones could not open larger ones.
 SMALL = 480

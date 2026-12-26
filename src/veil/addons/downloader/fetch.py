@@ -5,17 +5,17 @@
 from __future__ import annotations
 
 import json
-import math
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from veil.core.amounts import is_number
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
-from veil.core.jobs import Job, Stopped
+from veil.core.job import Job, Stopped
 from veil.core.process import ProcessError
 from veil.security.outbound import OutboundError, page_address
 from veil.security.proxy import PublicProxy
@@ -88,8 +88,7 @@ def text(value: object, limit: int = 200) -> str:
 
 
 def number(value: object) -> float:
-    good = isinstance(value, (int, float)) and math.isfinite(value) and 0 < value < 1e15
-    return float(value) if good else 0.0  # type: ignore[arg-type]
+    return float(value) if is_number(value) and 0 < value < 1e15 else 0.0
 
 
 @dataclass(frozen=True)

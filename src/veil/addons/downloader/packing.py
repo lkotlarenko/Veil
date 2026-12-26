@@ -14,7 +14,7 @@ from pathlib import Path
 from veil.addons.downloader.choice import Choice
 from veil.addons.downloader.fetch import Loaded
 from veil.core.errors import Problem
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media.ffmpeg import Info
 from veil.core.media.pictures import PictureOptions, write_picture
 from veil.core.subtitles import parse, write

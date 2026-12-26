@@ -64,10 +64,11 @@ export function createStudy(host, setTitle) {
     return drawn.sounds;
   };
 
+  const names = { new: t('new'), learning: t('in learning'), review: t('to review') };
   const drawBar = () => {
     if (!state) return;
     const now = state.card?.state;
-    fill(counts, /** @type {const} */ (['new', 'learning', 'review']).map(kind => h('span', { class: `cd-count ${kind} ${now === kind ? 'now' : ''}` }, h('span', { class: 'hidden-label' }, `${kind}: `), String(state?.counts[kind] ?? 0))));
+    fill(counts, /** @type {const} */ (['new', 'learning', 'review']).map(kind => h('span', { class: `cd-count ${kind} ${now === kind ? 'now' : ''}` }, h('span', { class: 'hidden-label' }, `${names[kind]}: `), String(state?.counts[kind] ?? 0))));
     undo.disabled = !state.undo;
     replay.hidden = !sounds.length;
     fill(sign, flagSign(host, state.card?.flag || 0));

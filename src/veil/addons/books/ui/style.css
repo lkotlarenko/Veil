@@ -51,9 +51,11 @@
   .bk-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-3); }
   .bk-large { font-size: var(--text-title); font-weight: var(--weight-strong); }
 
+  .bk-top > h1 { flex-basis: auto; } /* With large text, the buttons go below. */
   .bk-head { display: grid; grid-template-columns: minmax(var(--space-7), 13rem) minmax(0, 1fr); align-items: end; gap: var(--space-5); }
+  .bk-head > .stack > div { justify-self: stretch; }
   .bk-title { overflow-wrap: anywhere; font-size: var(--text-title); }
-  .bk-head .button.quiet { width: fit-content; max-width: 100%; margin-inline-start: calc(var(--space-4) * -1); overflow-wrap: anywhere; text-align: start; }
+  .bk-head .button.quiet { width: fit-content; max-width: calc(100% + var(--space-3)); margin-inline-start: calc(var(--space-3) * -1); padding-inline-start: var(--space-3); overflow-wrap: anywhere; text-align: start; }
   .bk-review, .bk-about { max-width: var(--reading); overflow-wrap: anywhere; white-space: pre-line; }
   .bk-stars { display: flex; flex-wrap: wrap; }
   .bk-star { color: var(--text-soft); }
@@ -171,6 +173,7 @@
   }
   @media (max-width: 47.99rem) {
     .bk-head { grid-template-columns: minmax(0, 1fr); }
+    .bk-head .button.quiet { max-width: 100%; margin-inline-start: 0; padding-inline: 0; }
     .bk-head > .bk-cover { width: min(9rem, 100%); }
     .bk-stage { --bk-side: max(var(--space-3), calc(var(--space-4) * var(--bk-margin))); }
     .bk-foot > :nth-child(2) { display: none; }

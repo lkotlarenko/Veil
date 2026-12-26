@@ -12,6 +12,7 @@
   .mt-boxes { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: var(--space-3) var(--space-2); }
   .mt-arrow { display: grid; place-items: center; height: var(--tap); color: var(--text-soft); }
   .mt-boxes .input { font-size: var(--text-large); font-variant-numeric: tabular-nums; }
+  .mt-boxes .label { overflow-wrap: anywhere; hyphens: auto; }
   .mt-boxes .input:placeholder-shown { border-style: dashed; border-color: var(--accent); }
 
   .mt-answer.card { gap: var(--space-3); }
@@ -33,7 +34,7 @@
   .mt-quantities { display: grid; gap: var(--space-3); }
   .mt-title { display: flex; align-items: end; gap: var(--space-2); }
   .mt-title > .field { flex: 1 1 0; }
-  .mt-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: var(--space-3); }
+  .mt-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); align-items: end; gap: var(--space-3); }
 
   .mt-value-unit { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
   .mt-value-unit > .field { flex: 1 1 12rem; width: auto; }

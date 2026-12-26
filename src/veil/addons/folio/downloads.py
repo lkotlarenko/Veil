@@ -24,7 +24,7 @@ from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import clean_up, has_room, save_new
 from veil.core.i18n import in_this_language, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media_types import EXTENSIONS, looks_like_media, picture_type
 from veil.core.zipping import safe_name, unique
 from veil.security.files import private_folder

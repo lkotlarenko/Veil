@@ -97,7 +97,7 @@
   "The site refused the file (status {status}).": "El sitio rechazó el archivo (estado {status}).",
   "The site sent the file in a form that Veil cannot show.": "El sitio envió el archivo de una forma que Veil no puede mostrar.",
   "The site refused the request (status {status}). Try again later.": "El sitio rechazó la petición (estado {status}). Inténtalo de nuevo más tarde.",
-  "The site did not send a supported picture or video.": "El sitio no envió una imagen ni un vídeo compatible.",
+  "The site did not send a supported picture or video.": "El sitio no envió una imagen ni un video compatible.",
   "This source has an invalid name.": "Esta fuente tiene un nombre no válido.",
   "This source has no name.": "Esta fuente no tiene nombre.",
   "This source is damaged.": "Esta fuente está dañada.",

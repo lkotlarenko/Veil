@@ -228,7 +228,7 @@ export function createDocument(host, text, { leave, folders }) {
   };
   const file = button({ label: t('Save as a file'), icon: 'download', onClick: () => { void withSaved(() => making.make({ id: saved.id })); } });
   const head = h('div', { class: 'docs-head' }, button({ label: t('All documents'), icon: 'arrow-left', iconOnly: true, kind: 'quiet', onClick: leave }), heading, h('div', { class: 'row docs-actions' }, file, button({ label: t('More'), icon: 'ellipsis', iconOnly: true, onClick: () => { void menu(); } })));
-  const element = h('div', { class: 'docs-document stack fill' }, head, tools.element, h('div', { class: 'docs-page card' }, sheets.element, surface.field), h('div', { class: 'row row-apart docs-foot' }, counted, saver.status));
+  const element = h('div', { class: 'docs-document stack fill' }, h('h1', { class: 'hidden-label' }, t('Document')), head, tools.element, h('div', { class: 'docs-page card' }, sheets.element, surface.field), h('div', { class: 'row row-apart docs-foot' }, counted, saver.status));
   host.onAction(surface.element, ({ action }) => {
     if (action !== 'extra' && action !== 'back') return false;
     host.focusElement(tools.element.querySelector('button:not(:disabled)') || heading);

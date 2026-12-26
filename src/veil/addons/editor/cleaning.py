@@ -12,7 +12,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from veil.addons.editor.sound_recipe import BANDS, LOUDNESS, Look
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media.listening import Listening
 
 LOSSLESS = ["-c:a", "pcm_s24le"]

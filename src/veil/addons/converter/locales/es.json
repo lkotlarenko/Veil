@@ -2,7 +2,7 @@
  "page": {
   "Pictures become": "Las imágenes pasan a",
   "Moving pictures become": "Las imágenes animadas pasan a",
-  "Videos become": "Los vídeos pasan a",
+  "Videos become": "Los videos pasan a",
   "Sound becomes": "El sonido pasa a",
   "Finely, for photos": "Con suavidad, para fotos",
   "With a pattern": "Con un patrón",
@@ -16,7 +16,7 @@
   "Choose files, and the fitting formats appear here.": "Elige archivos y aquí aparecen los formatos adecuados.",
   "Converted": "Convertido",
   "Convert": "Convertir",
-  "Videos and sound need FFmpeg, a free program. Pictures work without it.": "Los vídeos y el sonido necesitan FFmpeg, un programa gratuito. Las imágenes funcionan sin él.",
+  "Videos and sound need FFmpeg, a free program. Pictures work without it.": "Los videos y el sonido necesitan FFmpeg, un programa gratuito. Las imágenes funcionan sin él.",
   "Looking at the pictures…": "Mirando las imágenes…"
  },
  "program": {
@@ -24,13 +24,13 @@
   "Choose a size.": "Elige un tamaño.",
   "Choose one of the sizes and speeds.": "Elige uno de los tamaños y una de las velocidades.",
   "Choose how colours are mixed.": "Elige cómo se mezclan los colores.",
-  "This video is too short to become a moving picture.": "Este vídeo es demasiado corto para convertirse en una imagen animada.",
-  "Only the first {film_length} seconds were used. Cut the video first to choose another part.": "Solo se usaron los primeros {film_length} segundos. Corta antes el vídeo para elegir otra parte.",
+  "This video is too short to become a moving picture.": "Este video es demasiado corto para convertirse en una imagen animada.",
+  "Only the first {film_length} seconds were used. Cut the video first to choose another part.": "Solo se usaron los primeros {film_length} segundos. Corta antes el video para elegir otra parte.",
   "Only the wrapping was changed, so nothing was lost.": "Solo cambió el envoltorio, así que no se perdió nada.",
   "Only the first picture was kept, because this format does not move.": "Solo se conservó la primera imagen, porque este formato no se mueve.",
   "Plays almost everywhere. The best choice for phones, TVs and messages.": "Se reproduce casi en todas partes. La mejor opción para teléfonos, teles y mensajes.",
   "A free format for websites. Small files, but it takes much longer to make.": "Un formato libre para sitios web. Archivos pequeños, pero tarda mucho más en crearse.",
-  "Keeps picture and sound exactly as they are. For video players on computers.": "Conserva la imagen y el sonido exactamente como están. Para reproductores de vídeo en ordenadores.",
+  "Keeps picture and sound exactly as they are. For video players on computers.": "Conserva la imagen y el sonido exactamente como están. Para reproductores de video en equipos.",
   "Plays on every device, also on old ones.": "Suena en todos los dispositivos, también en los antiguos.",
   "Sounds a little better than MP3 at the same size. Made for phones.": "Suena un poco mejor que MP3 con el mismo tamaño. Hecho para teléfonos.",
   "The smallest files with good sound. For newer devices.": "Los archivos más pequeños con buen sonido. Para dispositivos más nuevos.",
@@ -38,11 +38,11 @@
   "Not compressed at all. For editing sound. Very large files.": "Sin comprimir. Para editar sonido. Archivos muy grandes.",
   "Only the first picture. The result does not move.": "Solo la primera imagen. El resultado no se mueve.",
   "A moving picture without sound. {help}": "Una imagen animada sin sonido. {help}",
-  "This video has no sound.": "Este vídeo no tiene sonido.",
+  "This video has no sound.": "Este video no tiene sonido.",
   "Converter": "Conversor",
-  "Change the format of videos, sound and pictures.": "Cambia el formato de vídeos, sonido e imágenes.",
+  "Change the format of videos, sound and pictures.": "Cambia el formato de videos, sonido e imágenes.",
   "Photos of a phone that nobody else can open become JPG here.": "Las fotos de un teléfono que nadie más puede abrir se convierten aquí en JPG.",
-  "A video can become a sound file or a short moving picture.": "Un vídeo puede convertirse en un archivo de sonido o en una imagen animada corta.",
+  "A video can become a sound file or a short moving picture.": "Un video puede convertirse en un archivo de sonido o en una imagen animada corta.",
   "Change the format": "Cambiar el formato"
  }
 }

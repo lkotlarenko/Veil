@@ -12,7 +12,7 @@ const blank = () => ({ b: [{ t: 'p', r: [] }] });
 export const newTable = (rows, columns) => ({ t: 'table', rows: Array.from({ length: rows }, (_, row) => Array.from({ length: columns }, () => ({ ...blank(), ...(row === 0 && { h: 1 }) }))) });
 
 /** Where each cell begins. @param {Cell[][]} rows @returns {{ cell: Cell, row: number, column: number }[]} */
-export function placesOf(rows) {
+function placesOf(rows) {
   /** @type {boolean[][]} */
   const taken = rows.map(() => []);
   return rows.flatMap((cells, row) => {

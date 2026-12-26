@@ -18,14 +18,15 @@ from veil.addons.editor.presets import Presets
 from veil.addons.editor.recipe import clean
 from veil.addons.editor.sound_desk import SoundDesk
 from veil.addons.editor.speech_desk import SpeechDesk
-from veil.core.contract import Addon, AddonContext, Call, Reply, Route, StreamReply
+from veil.core.contract import Addon, AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
 from veil.core.inputs import MAX_FILES, InputFile
-from veil.core.jobs import Job, JobHandler
+from veil.core.job import Job, JobHandler
 from veil.core.media.metadata import PICTURE_FIELDS, clean_fields
 from veil.core.media.pictures import PICTURE_FORMATS
 from veil.core.media.work import FileTool, Made
+from veil.core.routes import Call, Reply, Route, StreamReply
 
 KINDS = ("image",)
 MAX_BATCH_BODY = 512 * 1024  # The edits of 100 pictures.

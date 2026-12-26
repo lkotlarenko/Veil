@@ -19,7 +19,7 @@ from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, plain
 from veil.core.i18n import number_text, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.learning import MAX_TEXT as MAX_SIDE
 from veil.core.learning import StudyCard
 from veil.core.recognition import PageText, TextReader, Unreadable

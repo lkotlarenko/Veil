@@ -25,7 +25,8 @@ from veil.addons.cards.schema import CLOZE, Model
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import has_room
-from veil.core.jobs import Job
+from veil.core.i18n import t
+from veil.core.job import Job
 from veil.core.zipping import safe_name
 from veil.security.paths import open_regular
 
@@ -105,7 +106,7 @@ class _Package:
         self._to = str(params["to"])
         chosen = int(params["deck"])
         self._decks = decks.family(chosen) if chosen else decks.all()
-        self._name = self._decks[0].name.replace("::", " - ") if chosen else "All cards"
+        self._name = self._decks[0].name.replace("::", " - ") if chosen else t("All cards")
         self._models = {model.id: model for model in notes.models()}
         self._created = start_of(day_of(now))
         self._base = int(now * 1000)  # Anki takes times in milliseconds as ids.

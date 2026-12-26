@@ -22,7 +22,7 @@ from pathlib import Path
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.i18n import N
-from veil.core.jobs import DISK_RESERVE
+from veil.core.job import DISK_RESERVE
 from veil.security.files import replace
 from veil.security.paths import new_file_flags, resolve_inside
 

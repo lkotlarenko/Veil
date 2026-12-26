@@ -30,7 +30,7 @@ from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import has_room
 from veil.core.i18n import N, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media.cache import PictureCache
 from veil.security.files import private_folder
 

@@ -68,7 +68,8 @@
   /* A PDF. Its page is always white, as on paper. */
   .docs-work { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
   .docs-steps { justify-content: center; }
-  .docs-where { min-width: 7rem; text-align: center; }
+  .docs-pair { display: flex; align-items: center; min-width: 0; gap: var(--space-2); }
+  .docs-where { flex: 0 1 7rem; min-width: 0; text-align: center; }
   .docs-stage { display: grid; justify-items: center; justify-content: safe center; max-height: 85vh; overflow: auto; padding-block: var(--space-6); border-radius: var(--radius-2); background: var(--surface-sunken); }
   .docs-canvas { --focus: var(--paper-dark); --focus-gap: var(--paper-light); position: relative; flex: none; background: var(--paper-light); box-shadow: var(--shadow); }
   .docs-canvas.drawing { cursor: crosshair; touch-action: none; }
@@ -128,6 +129,9 @@
     .docs-head { grid-template-columns: auto minmax(0, 1fr); }
     .docs-actions { grid-column: 1 / -1; flex-wrap: wrap; }
     .docs-tools:not(.wrap) { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; padding: var(--space-1); }
+    .docs-special { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; padding: var(--space-1); }
+    .docs-special > .button { flex: none; }
+    .docs-special > .slider { min-width: 12rem; }
     .docs-stage { max-height: 70vh; }
   }
   @media (forced-colors: active) {

@@ -17,13 +17,14 @@ from pathlib import Path
 from typing import Any
 
 from veil.addons.editor.recipe import number_between, wrong_edits
-from veil.core.contract import AddonContext, Call, Reply, Route
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
 from veil.core.inputs import MAX_FILES, InputFile
-from veil.core.jobs import Job, JobHandler
+from veil.core.job import Job, JobHandler
 from veil.core.letters import visible
 from veil.core.media.listening import Listening
+from veil.core.routes import Call, Reply, Route
 from veil.core.subtitles import MAX_CUES, Cue, write
 from veil.core.transcription import MAX_SEGMENT, MAX_TEXT, TIMEOUT, Transcript
 

@@ -19,7 +19,7 @@ from veil.core.i18n import N, day_text, number_text, t
 from veil.core.sharing import COPY, MODES, READ, Parcel, SharedField, SharedItem
 
 if TYPE_CHECKING:
-    from veil.core.jobs import Job
+    from veil.core.job import Job
 
 RHYTHMS = {
     "daily": N("Every day"),

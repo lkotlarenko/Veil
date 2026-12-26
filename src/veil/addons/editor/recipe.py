@@ -11,11 +11,11 @@ only changes if something old gets another meaning.
 
 from __future__ import annotations
 
-import math
 import unicodedata
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from veil.core.amounts import is_number
 from veil.core.errors import Problem
 from veil.core.i18n import t
 
@@ -55,7 +55,7 @@ def wrong_edits() -> Problem:
 
 
 def number_between(value: object, lowest: float, highest: float) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if not is_number(value):
         raise wrong_edits()
     return min(max(value, lowest), highest)
 

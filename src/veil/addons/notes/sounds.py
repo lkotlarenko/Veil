@@ -20,7 +20,7 @@ from veil.addons.notes.attached import AttachedStore, clean_name
 from veil.core.errors import Problem
 from veil.core.filing import has_room
 from veil.core.i18n import N, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media.ffmpeg import Cut, TooLarge
 from veil.core.media.listening import Listening
 from veil.core.media_types import AUDIO, EXTENSIONS

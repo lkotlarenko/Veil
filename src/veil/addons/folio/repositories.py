@@ -20,7 +20,7 @@ from veil.addons.folio.schema import MAX_NAME, MAX_REPOSITORIES
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N, in_this_language, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 
 INDEX = "index.min.json"
 MAX_INDEX = 8 * 1024**2

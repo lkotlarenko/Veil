@@ -12,7 +12,8 @@ from collections.abc import Sequence
 
 from veil.addons.math.about import AboutMath
 from veil.addons.math.memory import Memory
-from veil.core.contract import Addon, AddonContext, Call, Reply, Route
+from veil.core.contract import Addon, AddonContext
+from veil.core.routes import Call, Reply, Route
 
 
 class MathAddon(AboutMath, Addon):

@@ -14,11 +14,11 @@ from typing import Any
 
 from veil.addons.editor.engine import PROBLEMS, Engine
 from veil.addons.editor.recipe import PLAIN, clean, number_between, wrong_edits
-from veil.core.contract import AddonContext, Call, Reply, Route, StreamReply
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import number_text, t
 from veil.core.inputs import InputFile
-from veil.core.jobs import Job, JobHandler
+from veil.core.job import Job, JobHandler
 from veil.core.media import animated
 from veil.core.media.animated import DITHERS, FILM_LENGTH, FILM_RATE, OUTPUTS, AnimatedPictures, Options
 from veil.core.media.animated_files import MAX_FRAMES
@@ -26,6 +26,7 @@ from veil.core.media.ffmpeg import Cut, FFmpeg
 from veil.core.media.frame_plan import FramePlan, PlanError, Step, keep_every, with_plays
 from veil.core.media.pictures import PICTURE_FORMATS
 from veil.core.media.work import MAX_BYTES, TIMEOUT, Delivery, attempt, check_folder, conclude, new_row
+from veil.core.routes import Call, Reply, Route, StreamReply
 
 SCRIPT = Path(__file__).resolve().with_name("motion_worker.py")
 KINDS = ("image",)

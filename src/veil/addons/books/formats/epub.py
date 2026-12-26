@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import posixpath
 import zipfile
+import zlib
 from collections.abc import Callable
 from typing import BinaryIO
 from urllib.parse import unquote
@@ -78,7 +79,7 @@ class Epub:
         try:
             with self._archive.open(entry) as part:
                 data = part.read(limit + 1)
-        except (zipfile.BadZipFile, EOFError, OSError) as exc:
+        except (zipfile.BadZipFile, zlib.error, EOFError, OSError) as exc:
             raise Refused("broken") from exc
         if len(data) > limit:
             raise Refused("large")

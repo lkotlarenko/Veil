@@ -17,10 +17,11 @@ from typing import Any
 from urllib.parse import quote
 
 from veil.addons.gallery.changes import Changes
+from veil.addons.gallery.choice import SHOWN, Choice
 from veil.addons.gallery.desk import Desk
 from veil.addons.gallery.explorer import TOP, Explorer
 from veil.addons.gallery.given import SharedMedia
-from veil.addons.gallery.index import SHOWN, Choice, MediaIndex
+from veil.addons.gallery.index import MediaIndex
 from veil.addons.gallery.library import Library
 from veil.addons.gallery.links import Links
 from veil.addons.gallery.marks import Marks, check_ids, check_tags
@@ -28,23 +29,17 @@ from veil.addons.gallery.motion import Motion
 from veil.addons.gallery.places import MOVING
 from veil.addons.gallery.previews import TILE, Previews
 from veil.addons.gallery.tables import WEB
-from veil.core.contract import (
-    MAX_LIST_BODY,
-    AddonContext,
-    Call,
-    FileReply,
-    Reply,
-    Route,
-)
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.figures import Details, Figures, Media, Number
 from veil.core.finding import Found, Query, best_first
 from veil.core.i18n import number_text, t
 from veil.core.inputs import FilePage, OfferedFile
-from veil.core.jobs import UNFINISHED, Job, JobHandler
+from veil.core.job import UNFINISHED, Job, JobHandler
 from veil.core.measures import by_day
 from veil.core.media.ffmpeg import FFmpeg
 from veil.core.media_types import KINDS
+from veil.core.routes import MAX_LIST_BODY, Call, FileReply, Reply, Route
 from veil.core.zipping import MAX_ITEMS, ZipExport, safe_name, unique, zip_name
 from veil.security.paths import is_safe_relative
 

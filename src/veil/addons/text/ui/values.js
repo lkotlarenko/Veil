@@ -21,7 +21,7 @@ export class Stamp {
 /** @typedef {Map<string, any>} Names in truth of values, but a type cannot contain itself this way */
 
 export const DEEPEST = 100;
-export const isEndless = (/** @type {Num} */ value) => !/\d/.test(value.text);
+const isEndless = (/** @type {Num} */ value) => !/\d/.test(value.text);
 export const isStamp = (/** @type {string} */ text) => /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:[Tt ](?:[01]\d|2[0-3]):[0-5]\d:(?:[0-5]\d|60)(?:\.\d{1,9})?(?:[Zz]|[+-](?:[01]\d|2[0-3]):[0-5]\d)?)?$/.test(text) && realDate(text);
 /** @param {string} text */
 const realDate = text => { const [year, month, day] = text.slice(0, 10).split('-').map(Number); return day <= new Date(Date.UTC(2000 + (year % 400), month, 0)).getUTCDate(); };

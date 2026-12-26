@@ -21,12 +21,11 @@ from veil.core.finding import plain
 from veil.core.folder_index import FolderIndex, Kept, in_place, number_in, readable
 from veil.core.glances import one_line
 from veil.core.i18n import number_text, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.naming import natural
 
 MAX_PAGE = 200
 MAX_WORDS = 8
-MAX_IDS = 5000
 OWN = ""  # The name of the folder in which Veil itself keeps books.
 STATUSES = ("want", "reading", "finished", "hold")
 SORTS = {

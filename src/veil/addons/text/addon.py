@@ -10,10 +10,11 @@ from pathlib import Path
 
 from veil.addons.text.about import AboutText
 from veil.addons.text.memory import Memory
-from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
+from veil.core.contract import Addon, AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import t
 from veil.core.media_types import kind_of
+from veil.core.routes import Call, FileReply, Reply, Route
 from veil.security.files import private_folder
 
 KINDS = ("text",)

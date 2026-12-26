@@ -5,7 +5,8 @@
 import { t } from '../../kit/i18n.js';
 import { FORMS, weekdays } from './parts.js';
 
-const UNITS = ['mg', 'mcg', 'g', 'mL', 'IU', '%', 'pill', 'drop'];
+/** @type {Record<string, string>} */
+const UNITS = { mg: 'mg', mcg: 'mcg', g: 'g', mL: 'mL', IU: t('IU'), '%': '%', pill: t('pill'), drop: t('drop') };
 const OTHER = 'other';
 const MOST_TIMES = 24;
 
@@ -26,9 +27,9 @@ export function createEdit(host, leave, saved) {
     const usual = plan && plan.kind !== 'needed' ? { from: plan.from, until: plan.until } : { from: today, until: '' };
     const name = host.textField({ label: t('Name'), value: medicine?.name || '', maxLength: 100, first: true, autocapitalize: 'words' });
     const strength = host.textField({ label: t('Dose of one piece'), type: 'number', inputMode: 'decimal', min: 0, step: 'any', value: medicine?.strength ?? '', help: t('Such as 400, as it says on the box. You can leave it empty.') });
-    let unit = medicine?.unit ? (UNITS.includes(medicine.unit) ? medicine.unit : OTHER) : 'mg';
+    let unit = medicine?.unit ? (medicine.unit in UNITS ? medicine.unit : OTHER) : 'mg';
     const ownUnit = host.textField({ label: t('Its unit'), value: unit === OTHER ? medicine?.unit : '', maxLength: 20 });
-    const units = host.choiceField({ label: t('Unit'), options: [...UNITS.map(item => /** @type {[string, string]} */ ([item, item])), [OTHER, t('Other')]], value: unit, onChange: next => { unit = next; ownUnit.element.hidden = next !== OTHER; } });
+    const units = host.choiceField({ label: t('Unit'), options: [...Object.entries(UNITS), [OTHER, t('Other')]], value: unit, onChange: next => { unit = next; ownUnit.element.hidden = next !== OTHER; } });
     ownUnit.element.hidden = unit !== OTHER;
     let form = medicine?.form || 'tablet';
     const forms = host.choiceField({ label: t('What it is'), options: Object.entries(FORMS).map(([key, [label]]) => /** @type {[string, string]} */ ([key, label])), value: form, onChange: next => { form = next; } });

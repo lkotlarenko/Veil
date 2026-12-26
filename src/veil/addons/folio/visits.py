@@ -23,7 +23,7 @@ from urllib.request import Request
 from veil.addons.folio.fetching import BROWSER_CHECK, Fetcher, is_browser_check
 from veil.core.contract import AddonContext
 from veil.core.i18n import in_this_language, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.security.outbound import OutboundError
 
 MAX_BODY = 24 * 1024**2

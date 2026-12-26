@@ -18,7 +18,7 @@ from veil.core.contract import Addon
 from veil.core.errors import Problem
 from veil.core.i18n import t
 from veil.core.inputs import OfferedFile
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.sharing import MAX_LISTED, Parcel, SharedField, SharedFile, SharedItem
 
 _OWN = re.compile(r"\]\((image|sound):([0-9a-f]{32})\)")

@@ -24,7 +24,7 @@ from veil.addons.folio.taking import Taker
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.inputs import FilePage, OfferedFile
-from veil.core.jobs import UNFINISHED, Job
+from veil.core.job import UNFINISHED, Job
 
 GIGABYTE = 1000**3
 RESCAN_AFTER = 60.0

@@ -14,7 +14,7 @@ from typing import Any
 from veil.addons.booru.sources import SourceStore
 from veil.core.errors import Problem
 from veil.core.i18n import N, in_this_language, t
-from veil.core.jobs import Job, JobHandler, Stopped
+from veil.core.job import Job, JobHandler, Stopped
 
 log = logging.getLogger("veil")
 

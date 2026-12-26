@@ -8,7 +8,7 @@ import { bookTile, coverOf, lasting, percentText, progressOf } from './parts.js'
 /** @typedef {import('./parts.js').Book} Book @typedef {{ year: number, goal: number, done: number }} Goal */
 
 /** Ask how many books somebody wants to read this year. @param {import('./parts.js').Host} host @param {Goal} goal @returns {Promise<boolean>} */
-export const askGoal = (host, goal) => host.askText({ title: t`Your goal for ${goal.year}`, label: t('Books'), value: String(goal.goal || 12), confirm: t('Save'), maxLength: 4, help: t('How many books do you want to read this year? 0 takes the goal away.') }, async text => {
+const askGoal = (host, goal) => host.askText({ title: t`Your goal for ${goal.year}`, label: t('Books'), value: String(goal.goal || 12), confirm: t('Save'), maxLength: 4, help: t('How many books do you want to read this year? 0 takes the goal away.') }, async text => {
   if (!/^\d{1,4}$/.test(text.trim())) throw new Error(t('Write a number, such as 12.'));
   await host.api('goal', { books: Number(text) });
 });

@@ -16,6 +16,7 @@ import re
 import sqlite3
 import sys
 import zipfile
+import zlib
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import IO, Any
@@ -466,7 +467,7 @@ if __name__ == "__main__":
         main()
     except Unusable as problem:
         tell(problem=str(problem))
-    except (sqlite3.Error, zipfile.BadZipFile, EOFError, NotImplementedError, RuntimeError, OverflowError,
+    except (sqlite3.Error, zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, OverflowError,
             UnicodeError, ValueError, TypeError, IndexError):  # fmt: skip
         tell(problem="damaged")
     except MemoryError:

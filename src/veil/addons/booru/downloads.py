@@ -15,7 +15,7 @@ from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import clean_up, has_room, save_new
 from veil.core.i18n import t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media_types import EXTENSIONS, ending_for, looks_like_media
 from veil.core.zipping import ZipExport, safe_name
 from veil.security.outbound import OutboundError

@@ -26,16 +26,17 @@ from veil.addons.converter.formats import (
     guess,
     guess_moving,
 )
-from veil.core.contract import Addon, AddonContext, Call, Reply, Route
+from veil.core.contract import Addon, AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
 from veil.core.inputs import InputFile
-from veil.core.jobs import Job, JobHandler
+from veil.core.job import Job, JobHandler
 from veil.core.media.animated import DITHERS, FILM_LENGTH, OUTPUTS, AnimatedPictures, Options
 from veil.core.media.ffmpeg import FFmpeg
 from veil.core.media.frame_plan import Shape, limit_rate
 from veil.core.media.pictures import PICTURE_FORMATS, PictureOptions, picture_workers, write_picture
 from veil.core.media.work import FileTool, Made
+from veil.core.routes import Call, Reply, Route
 
 KINDS = ("image", "video", "audio")
 FILM_EDGE, FILM_RATE = 480, 15  # A film as a moving picture gets very large without a limit.

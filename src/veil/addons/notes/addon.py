@@ -19,7 +19,7 @@ from veil.addons.notes.sounds import SoundStore
 from veil.addons.notes.store import MAX_BODY, NoteStore
 from veil.addons.notes.texts import decode, line, without_files
 from veil.core.calendar_feeds import MAX_ITEMS, DatedItem
-from veil.core.contract import AddonContext, Call, FileReply, Receiver, Reply, Route
+from veil.core.contract import AddonContext
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.figures import Details, Number
@@ -27,12 +27,13 @@ from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.i18n import N, number_text, t
 from veil.core.inputs import FilePage, OfferedFile
-from veil.core.jobs import JobHandler
+from veil.core.job import JobHandler
 from veil.core.measures import by_day
 from veil.core.media.animated import AnimatedPictures
 from veil.core.media.arriving import Arrivals
 from veil.core.media.pictures import picture_workers
 from veil.core.media_types import EXTENSIONS
+from veil.core.routes import Call, FileReply, Receiver, Reply, Route
 from veil.security.files import private_folder, write_private
 
 HOUR = 3600.0

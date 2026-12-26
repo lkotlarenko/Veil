@@ -16,16 +16,17 @@ from veil.addons.cards.about import DAILY
 from veil.addons.cards.given import SharedDecks
 from veil.addons.cards.schema import MAX_FIELDS, TIMEOUT
 from veil.core.calendar_feeds import DatedItem
-from veil.core.contract import AddonContext, Call, FileReply, Reply, Route
+from veil.core.contract import AddonContext
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.figures import Columns, Details, Figures, Number, Part, Point, Ranking
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.i18n import many, number_text, t
-from veil.core.jobs import JobHandler
+from veil.core.job import JobHandler
 from veil.core.learning import KeptCards, StudyCard
 from veil.core.notifications.notes import Note, Reminder
+from veil.core.routes import Call, FileReply, Reply, Route
 from veil.core.times import DAYS as WEEKDAYS
 from veil.core.times import EVERY_DAY, check_time, next_time, read_time
 

@@ -29,15 +29,17 @@ from veil.addons.editor.sounds import (
     make_song,
     sources_of,
 )  # fmt: skip
-from veil.core.contract import AddonContext, Call, FileReply, Reply, Route, StreamReply
+from veil.core.amounts import is_number
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
 from veil.core.inputs import InputFile
-from veil.core.jobs import Job, JobHandler
+from veil.core.job import Job, JobHandler
 from veil.core.media.ffmpeg import Info
 from veil.core.media.listening import Listening
 from veil.core.media.work import MAX_BYTES, TIMEOUT, Delivery, attempt, check_folder, conclude, new_row
 from veil.core.media_types import local_type
+from veil.core.routes import Call, FileReply, Reply, Route, StreamReply
 
 KINDS = ("audio",)
 KEPT_WAVES = 12
@@ -244,7 +246,7 @@ class SoundDesk:
         """Make a few seconds with all changes. ``at`` is a time of the edited sound, before its speed changes."""
         song = clean_song({**{key: call.data[key] for key in _WANTED if key in call.data}, "format": "wav"})
         at = call.data.get("at", 0)
-        if isinstance(at, bool) or not isinstance(at, (int, float)) or not 0 <= at <= LONGEST:
+        if not is_number(at) or not 0 <= at <= LONGEST:
             raise Problem("Choose a place in the sound first.")
         pieces = window([(piece.start, piece.end, 1.0) for piece in song.pieces], float(at))
         heard = tuple(replace(song.pieces[number], start=start, end=end) for number, start, end in pieces)

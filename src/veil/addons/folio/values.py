@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from veil.addons.folio import packages
+from veil.core.amounts import is_number
 from veil.core.errors import Problem
 from veil.core.i18n import t
 
@@ -68,11 +69,7 @@ def checked(item: Mapping[str, Any], value: Any) -> list[Any] | None:
             raise wrong
         return ["int", value]
     if kind == "stepper":
-        if (
-            isinstance(value, bool)
-            or not isinstance(value, int | float)
-            or not item["min"] <= value <= item["max"]
-        ):
+        if not is_number(value) or not item["min"] <= value <= item["max"]:
             raise Problem(
                 t(
                     "{title}: enter a number from {min} to {max}.",

@@ -16,15 +16,16 @@ from veil.addons.editor.film_recipe import FILMS, LONGEST, SOUNDS, Film, clean_f
 from veil.addons.editor.films import SAME, Plan, guess, make_film, make_plan, make_still, sources_of
 from veil.addons.editor.hearing import heard_file, window
 from veil.addons.editor.recipe import number_between
-from veil.core.contract import AddonContext, Call, FileReply, Reply, Route, StreamReply
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
 from veil.core.inputs import MAX_FILES, InputFile
-from veil.core.jobs import Job, JobHandler
+from veil.core.job import Job, JobHandler
 from veil.core.media.ffmpeg import Info, Picture
 from veil.core.media.listening import Listening
 from veil.core.media.work import MAX_BYTES, TIMEOUT, Delivery, attempt, check_folder, conclude, new_row
 from veil.core.media_types import type_for_name
+from veil.core.routes import Call, FileReply, Reply, Route, StreamReply
 
 KINDS = ("video",)
 INSIDE = "Edited"

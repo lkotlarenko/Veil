@@ -37,7 +37,6 @@ _KNOWN = {
     "UID", "SUMMARY", "LOCATION", "DESCRIPTION", "DTSTART", "DTEND", "DURATION", "RRULE", "EXDATE", "RDATE", "RECURRENCE-ID",
     "DTSTAMP", "LAST-MODIFIED",
 }  # fmt: skip
-Zones = Mapping[str, tzinfo]
 
 
 @dataclass(frozen=True)

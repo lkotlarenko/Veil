@@ -14,15 +14,16 @@ from veil.addons.drop.given import SharedDropFiles
 from veil.addons.drop.keeping import GIGABYTE, MAX_NAME, check_ids, check_start, reply_with
 from veil.addons.drop.store import DropStore
 from veil.addons.drop.together import MARK, SharedShelf
-from veil.core.contract import AddonContext, Call, Reply, Route
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance, size_text
 from veil.core.i18n import N, many, t
 from veil.core.inputs import FilePage, InputFile, OfferedFile
-from veil.core.jobs import Job, JobHandler
+from veil.core.job import Job, JobHandler
 from veil.core.media.work import FileTool, Made
 from veil.core.media_types import KINDS
+from veil.core.routes import Call, Reply, Route
 
 FETCH = "fetch"
 SMALL = 64 * 1000**2

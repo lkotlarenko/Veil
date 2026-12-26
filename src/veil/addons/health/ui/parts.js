@@ -59,7 +59,7 @@ export function valueText(basics, what, value, second = null) {
 }
 
 /** Read "70,5" and "70.5" alike. @param {string} text */
-export const readNumber = text => { const clean = text.trim().replace(/\s/g, '').replace(',', '.'); return /^-?\d*\.?\d+$|^-?\d+\.$/.test(clean) ? Number(clean) : null; };
+const readNumber = text => { const clean = text.trim().replace(/\s/g, '').replace(',', '.'); return /^-?\d*\.?\d+$|^-?\d+\.$/.test(clean) ? Number(clean) : null; };
 
 /**
  * A field for a number in the unit that somebody chose.

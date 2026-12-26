@@ -56,7 +56,7 @@ export function coverOf(host, book, large = false) {
 export const progressOf = ({ h }, book) => h('progress', { class: 'progress', max: 100, value: book.percent, 'aria-label': t`Read: ${percentText(book.percent)}` });
 
 /** A line that says how far somebody is. @param {Book} book */
-export const standing = book => (book.away ? t('Not connected at the moment') : book.broken ? t('Cannot be opened') : book.status === 'reading' ? percentText(book.percent) : book.status ? statusName(book.status) : book.kind);
+const standing = book => (book.away ? t('Not connected at the moment') : book.broken ? t('Cannot be opened') : book.status === 'reading' ? percentText(book.percent) : book.status ? statusName(book.status) : book.kind);
 
 /** A book with its cover. @param {Host} host @param {Book} book */
 export function bookTile(host, book) {

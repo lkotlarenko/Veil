@@ -4,12 +4,12 @@
 
 from __future__ import annotations
 
-import math
 from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
 
+from veil.core.amounts import is_number
 from veil.core.errors import Problem
 from veil.core.i18n import N, number_text, t
 from veil.core.times import read_time
@@ -86,7 +86,7 @@ def one_of(value: Any, known: Collection[str]) -> str:
 
 def number(value: object, metric: Metric) -> float:
     """A number that can be true. It is rounded to what makes sense for it."""
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+    if not is_number(value):
         raise Problem("Enter a number.")
     if not metric.low <= value <= metric.high:
         raise Problem(t("{what} has to be between {low} and {high} {unit}.", what=metric.label, low=number_text(metric.low), high=number_text(metric.high), unit=metric.unit).replace(" .", "."))  # fmt: skip

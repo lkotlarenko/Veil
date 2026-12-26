@@ -161,7 +161,7 @@ export function createToday(host) {
 }
 
 /** Something of one's own to write down each day. @param {import('./parts.js').Host} host @param {import('./parts.js').Basics} basics @param {import('./parts.js').Tracker} [tracker] */
-export async function trackerDialog(host, basics, tracker) {
+async function trackerDialog(host, basics, tracker) {
   const name = host.textField({ label: t('Name'), value: tracker?.name || '', first: true, maxLength: 60, placeholder: t('Such as steps, reading or headache') });
   let kind = tracker?.kind || 'scale';
   const unit = host.textField({ label: t('Unit (optional)'), value: tracker?.unit || '', maxLength: 12, placeholder: t('Such as pages') });

@@ -6,9 +6,10 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from veil.core.contract import AddonContext, Call, FileReply
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
-from veil.core.jobs import SUCCEEDED
+from veil.core.job import SUCCEEDED
+from veil.core.routes import Call, FileReply
 
 HEARD = 15.0  # Seconds of the result.
 SHORTEST = 0.1

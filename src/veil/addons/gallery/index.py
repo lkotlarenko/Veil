@@ -9,34 +9,23 @@ import random
 import re
 from array import array
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from dataclasses import dataclass
-from pathlib import Path, PurePath
+from pathlib import Path
 from typing import Any
 
+from veil.addons.gallery.choice import SHAPES, SORTS, Choice, type_here
 from veil.addons.gallery.places import MOVING, Places, below, is_below
 from veil.addons.gallery.tables import WEB
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.i18n import number_text, t
-from veil.core.media_types import SUBTITLES, local_type
 from veil.core.naming import natural
 from veil.security.paths import resolve_inside
 
 MAX_FILES = 200_000
 FROM_WEB = -1  # Where pages find what is only a link. Real folders have a number of their own.
 MAY_MOVE = {"image/gif": "GIF", "image/webp": "WebP", "image/png": "APNG", "image/avif": "AVIF"}
-SHOWN = ("image", "video")  # Without sound, unless somebody asks for it.
 MAX_WORDS = 10
 BATCH = 500
-SORTS = {
-    "newest": "m.modified DESC, m.id DESC",
-    "oldest": "m.modified, m.id",
-    "name": "m.sort_name, m.id",
-    "largest": "m.size DESC, m.id DESC",
-    "sharpest": "m.width * m.height DESC, m.id DESC",
-    "best": "IFNULL(r.stars, 0) DESC, m.modified DESC, m.id DESC",
-    "random": "m.id",
-}
 INSERT = (
     "INSERT OR IGNORE INTO gallery_media (folder, relative, directory, sort_name, search, mime, size, modified)"
     " VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
@@ -45,53 +34,7 @@ _FROM = (
     "FROM gallery_media m LEFT JOIN gallery_saved s ON s.folder = m.folder AND s.relative = m.relative"
     " LEFT JOIN gallery_stars r ON r.folder = m.folder AND r.relative = m.relative"
 )
-_SHAPES = {
-    "wide": "m.width > m.height * 1.05",
-    "tall": "m.height > m.width * 1.05",
-    "square": "m.width > 0 AND m.width BETWEEN m.height * 0.95 AND m.height * 1.05",
-}
-
-
-@dataclass(frozen=True)
-class Choice:
-    """Which files to show. Everything that is left out does not matter."""
-
-    search: str = ""
-    kinds: Sequence[str] = SHOWN
-    sort: str = "newest"
-    folder: int | None = None  # One of the chosen folders, or WEB.
-    inside: str = ""  # A place in this folder. Only for a chosen folder.
-    deep: bool = True  # Also what is in the folders inside of it.
-    album: int = 0
-    tags: Sequence[str] = ()
-    stars: int = 0
-    saved: bool = False
-    since: float = 0
-    until: float = 0
-    shape: str = ""
-    edge: int = 0  # The longer side has at least so many points.
-    web: bool = True  # Also what is only a link.
-
-    @property
-    def needs_sizes(self) -> bool:
-        return self.shape in _SHAPES or self.edge > 0 or self.sort == "sharpest"
-
-    @property
-    def is_search(self) -> bool:
-        """Whether somebody looks for certain files. Then the folders inside belong to it as well."""
-        return bool(
-            self.search.strip() or self.tags or self.stars or self.saved or self.album or self.since or self.until
-            or self.edge or self.shape in _SHAPES
-        )  # fmt: skip
-
-
 EVERYTHING = Choice()
-
-
-def type_here(name: str) -> str | None:
-    """Return the type of a file that the Gallery knows. Subtitles are never shown, only offered to videos."""
-    ending = PurePath(name).suffix.lower()
-    return f"subtitle/{ending[1:]}" if ending in SUBTITLES else local_type(name)
 
 
 def _row(folder: int, root: Path, relative: str, size: int, modified: float) -> tuple[Any, ...]:
@@ -287,8 +230,8 @@ class MediaIndex:
             only("m.modified >= ?", choice.since)
         if choice.until:
             only("m.modified < ?", choice.until)
-        if choice.shape in _SHAPES:
-            only(_SHAPES[choice.shape])
+        if choice.shape in SHAPES:
+            only(SHAPES[choice.shape])
         if choice.edge:
             only("MAX(m.width, m.height) >= ?", choice.edge)
         usual = "s.created DESC" if choice.saved else SORTS["newest"]

@@ -11,10 +11,11 @@ from veil.addons.drop.about import KEEP
 from veil.addons.drop.arriving import Part
 from veil.addons.drop.keeping import GIGABYTE, MAX_NAME, check_ids, check_start, reply_with
 from veil.addons.drop.store import DropStore
-from veil.core.contract import AddonContext, Call, Reply, Route
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.household.common import Common
 from veil.core.inputs import OfferedFile
+from veil.core.routes import Call, Reply, Route
 from veil.core.services.folder import ScopedFolder
 
 MARK = "household-"  # How the ids of these files begin when another addon gets one.

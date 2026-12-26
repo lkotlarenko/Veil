@@ -25,7 +25,7 @@ export function createThree(desk) {
       const values = fields.map(field => field.read());
       if (values.filter(value => value === null).length > 1) return null;
       const { value, place, steps } = threeOf(values, direct, desk.tell);
-      return { lines: [[t`x, the ${['first', 'second', 'third', 'fourth'][place]} box`, desk.tell.n(value)]], steps };
+      return { lines: [[[t('x, the first box'), t('x, the second box'), t('x, the third box'), t('x, the fourth box')][place], desk.tell.n(value)]], steps };
     }, t('Fill in three boxes. The empty one is worked out.'));
   };
   const fields = [t('If this'), t('belongs to this,'), t('then this'), t('belongs to this.')].map((label, index) => desk.numberField({ label, value: ['3', '12', '5', ''][index], placeholder: 'x', changed: work, first: index === 0 && matchMedia('(pointer: fine)').matches }));

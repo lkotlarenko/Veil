@@ -15,7 +15,7 @@ from veil.addons.docs.given import SharedDocuments
 from veil.addons.docs.papers import MAX_SOURCE, PaperStore
 from veil.addons.docs.pictures import PictureStore, shown_in
 from veil.addons.docs.store import MAX_LETTERS, DocumentStore, line
-from veil.core.contract import AddonContext, Call, FileReply, Receiver, Reply, Route, StreamReply
+from veil.core.contract import AddonContext
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.figures import Details, Number
@@ -23,10 +23,11 @@ from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.i18n import many, number_text, t
 from veil.core.inputs import InputFile
-from veil.core.jobs import Job, JobHandler
+from veil.core.job import Job, JobHandler
 from veil.core.measures import by_day
 from veil.core.media.arriving import Arrivals
 from veil.core.pdf.paper import Papers, is_pdf
+from veil.core.routes import Call, FileReply, Receiver, Reply, Route, StreamReply
 from veil.core.zipping import safe_name
 
 MAX_REQUEST = 8 * MAX_LETTERS

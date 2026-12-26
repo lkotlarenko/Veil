@@ -135,7 +135,7 @@ export function createTools(host, surface, { pictures, more }) {
   const clear = tool(t('Remove looks'), 'remove-formatting', () => surface.look('all'));
 
   /** What only counts for a table or a picture. */
-  const special = h('div', { class: 'docs-special', role: 'group' });
+  const special = h('div', { class: 'docs-special', role: 'group', hidden: true });
   /** @param {string} what @param {string} label @param {string} icon @param {string} [kind] */
   const cell = (what, label, icon, kind = 'quiet') => button({ label, icon, kind, onClick: event => press(event, () => surface.run((blocks, marked) => changeTable(blocks, marked, what))) });
   const tableTools = [cell('above', t('Row above'), 'arrow-up'), cell('below', t('Row below'), 'arrow-down'), cell('left', t('Column left'), 'arrow-left'), cell('right', t('Column right'), 'arrow-right'), cell('head', t('Heading row'), 'bold'),

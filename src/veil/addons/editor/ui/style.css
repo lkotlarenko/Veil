@@ -10,7 +10,7 @@
   .ed-finish > span { display: none; }
   .ed-work { display: grid; gap: var(--space-4); align-items: start; }
   .ed-work > * { min-width: 0; }
-  .ed-head.choosing { width: 100%; max-width: 60rem; margin-inline: auto; }
+  .ed-head.choosing { width: 100%; max-width: 60rem; margin: 0 auto calc(-1 * var(--space-2)); }
 
   /* On a phone, only the picture stays while the controls scroll. */
   .ed-view { display: contents; }

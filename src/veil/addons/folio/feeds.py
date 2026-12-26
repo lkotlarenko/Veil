@@ -23,7 +23,7 @@ from veil.addons.folio.schema import MAX_FEEDS, MAX_NAME, MAX_PAGES, MAX_PLACES,
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 
 MAX_FEED = 8 * 1024**2
 MAX_BOOK = 2 * 1024**3

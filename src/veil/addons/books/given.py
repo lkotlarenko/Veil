@@ -20,7 +20,7 @@ from veil.core.finding import plain
 from veil.core.folder_index import number_in
 from veil.core.i18n import many
 from veil.core.inputs import OfferedFile
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media_types import kind_of
 from veil.core.sharing import MAX_LISTED, Parcel, SharedFile, SharedItem
 from veil.core.zipping import safe_name

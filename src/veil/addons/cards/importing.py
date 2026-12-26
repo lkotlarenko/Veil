@@ -29,7 +29,7 @@ from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.filing import has_room
 from veil.core.i18n import N, t
-from veil.core.jobs import Job, Stopped
+from veil.core.job import Job, Stopped
 from veil.core.process import ProcessError
 
 MEMORY = 2 * 1024**3  # The same as in reader.py.

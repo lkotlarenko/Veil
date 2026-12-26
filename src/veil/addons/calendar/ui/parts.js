@@ -20,7 +20,7 @@ import { LOCALE, many, t, together } from '../../kit/i18n.js';
 export const some = (count, one, many = `${one}s`) => `${count.toLocaleString(LOCALE)} ${count === 1 ? one : many}`;
 
 /** The last day on which something is seen. What ends at midnight does not reach into the next day. @param {Host} host @param {Item} item */
-export function lastDay(host, item) {
+function lastDay(host, item) {
   const day = item.finish.slice(0, 10);
   return !item.all_day && item.finish.slice(11) === '00:00' && day > item.start.slice(0, 10) ? host.days.addDays(day, -1) : day;
 }

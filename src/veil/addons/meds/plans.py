@@ -8,12 +8,12 @@ and once in autumn, together with the clock.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
+from veil.core.amounts import is_number
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
 from veil.core.times import read_time
@@ -35,7 +35,7 @@ class Slot:
 
 def amount_of(value: object) -> float:
     """How many pieces, such as half a tablet."""
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+    if not is_number(value):
         raise Problem("Enter how much to take as a number.")
     if not 0 < value <= MAX_AMOUNT:
         raise Problem(t("Enter an amount between 0 and {most}.", most=format(MAX_AMOUNT, ",.0f")))
@@ -43,7 +43,7 @@ def amount_of(value: object) -> float:
 
 
 def day_of(value: object, *, empty: bool = False) -> str:
-    if empty and value in {"", None}:
+    if empty and value in ("", None):
         return ""
     try:
         if isinstance(value, str) and len(value) == 10:

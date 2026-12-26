@@ -46,7 +46,7 @@ export default function start(host) {
   const tabs = h('div', { class: 'choice no-print', role: 'group', 'aria-label': t('Parts of Books') }, TABS.map(([name, label]) => h('button', { type: 'button', on: { click: () => { way.length = 0; host.go(name); } } }, label)));
   const status = h('p', { class: 'soft small bk-status', role: 'status' });
   const place = h('div');
-  fill(host.root, h('div', { class: 'stack fill' }, h('div', { class: 'row' }, back, h('h1', { class: 'grow', tabIndex: -1 }, host.addon.name), add, settings), tabs, status, place));
+  fill(host.root, h('div', { class: 'stack fill' }, h('div', { class: 'row bk-top' }, back, h('h1', { class: 'grow', tabIndex: -1 }, host.addon.name), add, settings), tabs, status, place));
 
   /** @param {any} job */
   const follow = job => {

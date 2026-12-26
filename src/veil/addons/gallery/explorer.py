@@ -7,15 +7,17 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from veil.addons.gallery.index import FROM_WEB, SHOWN, MediaIndex
+from veil.addons.gallery.choice import SHOWN
+from veil.addons.gallery.index import FROM_WEB, MediaIndex
 from veil.addons.gallery.places import GONE, MAX_PLACES, MOVING
 from veil.addons.gallery.tables import WEB
-from veil.core.contract import AddonContext, Call, Reply, Route
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import has_room
 from veil.core.finding import Found, Query
 from veil.core.i18n import N, number_text, t
 from veil.core.media_types import KINDS
+from veil.core.routes import Call, Reply, Route
 from veil.security.paths import MAX_FOLDER_NAME, exact_folder, make_folder, portable_name
 
 TOP = 0  # Above all chosen folders.

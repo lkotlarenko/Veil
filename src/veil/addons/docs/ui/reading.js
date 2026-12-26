@@ -81,7 +81,7 @@ export function readBlock(element) {
 }
 
 /** @param {HTMLElement} holder @returns {Block[]} */
-export function readBlocks(holder) {
+function readBlocks(holder) {
   /** @type {Block[]} */
   const blocks = [];
   /** @type {Node[]} */

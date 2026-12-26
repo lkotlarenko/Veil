@@ -11,13 +11,14 @@ from pathlib import Path
 from typing import Any
 
 from veil.addons.notes.sounds import MAX_SOUND, Sound, SoundStore
-from veil.core.contract import AddonContext, Call, FileReply, Receiver, Reply, Route
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import t
-from veil.core.jobs import UNFINISHED, Job, JobHandler
+from veil.core.job import UNFINISHED, Job, JobHandler
 from veil.core.media.arriving import Arrivals
 from veil.core.media.listening import Listening
 from veil.core.media_types import AUDIO
+from veil.core.routes import Call, FileReply, Receiver, Reply, Route
 from veil.core.transcription import TIMEOUT
 from veil.security.files import private_folder
 

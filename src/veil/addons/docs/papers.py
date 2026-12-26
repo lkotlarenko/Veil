@@ -9,7 +9,6 @@ turned, and has things on it. What a browser sends is checked down to every numb
 from __future__ import annotations
 
 import json
-import math
 import re
 import secrets
 import shutil
@@ -22,6 +21,7 @@ from typing import Any
 from veil.addons.docs.formats.common import FACES
 from veil.addons.docs.pictures import PictureStore, dumped
 from veil.addons.docs.store import MAX_FOLDER, MAX_TITLE, line, number, searchable
+from veil.core.amounts import is_number
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.i18n import N, number_text, t
@@ -46,7 +46,7 @@ _WRONG = N("Veil could not read this request.")
 def _part(value: object, least: float, most: float, usual: float | None = None) -> float:
     if value is None and usual is not None:
         return usual
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value) or not least <= value <= most:  # fmt: skip
+    if not is_number(value) or not least <= value <= most:  # fmt: skip
         raise Problem(_WRONG)
     return round(float(value), 4)
 
@@ -103,7 +103,7 @@ class Things:
         if kind == "text":
             item |= {"text": clean_text(given.get("text"), MAX_TEXT), "size": _part(given.get("size"), 4, 400), "face": _choice(given.get("face", "sans"), FACES)}  # fmt: skip
             item |= {name: 1 for name in ("b", "i") if given.get(name)}
-            if given.get("al") in {"left", "center", "right"}:
+            if given.get("al") in ("left", "center", "right"):
                 item["al"] = given["al"]
             self._points -= len(item["text"]) // 10
         elif kind == "ink":

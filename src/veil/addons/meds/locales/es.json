@@ -1,5 +1,8 @@
 {
  "page": {
+  "IU": "UI",
+  "pill": "pastilla",
+  "drop": "gota",
   "Dose of one piece": "Dosis de una unidad",
   "Such as 400, as it says on the box. You can leave it empty.": "Como 400, tal como pone en la caja. Puedes dejarlo vacío.",
   "Its unit": "Su unidad",
@@ -140,14 +143,46 @@
    "other": "{n} días"
   },
   "Tablet": "Pastilla",
+  "{n} tablets": {
+   "one": "{n} pastilla",
+   "other": "{n} pastillas"
+  },
   "Capsule": "Cápsula",
+  "{n} capsules": {
+   "one": "{n} cápsula",
+   "other": "{n} cápsulas"
+  },
   "Liquid": "Líquido",
+  "{n} mL": {
+   "one": "{n} ml",
+   "other": "{n} ml"
+  },
   "Drops": "Gotas",
+  "{n} drops": {
+   "one": "{n} gota",
+   "other": "{n} gotas"
+  },
   "Injection": "Inyección",
+  "{n} injections": {
+   "one": "{n} inyección",
+   "other": "{n} inyecciones"
+  },
   "Inhaler": "Inhalador",
+  "{n} puffs": {
+   "one": "{n} inhalación",
+   "other": "{n} inhalaciones"
+  },
   "Cream": "Crema",
   "Patch": "Parche",
+  "{n} patches": {
+   "one": "{n} parche",
+   "other": "{n} parches"
+  },
   "Something else": "Otra cosa",
+  "{n} pieces": {
+   "one": "{n} unidad",
+   "other": "{n} unidades"
+  },
   "Not ticked yet": "Todavía sin marcar",
   "Planned": "Prevista",
   "{0} when needed": "{0} cuando haga falta",
@@ -164,7 +199,6 @@
    "one": "{0} cada hora, contando desde las {1}{2}",
    "other": "{0} cada {n} horas, contando desde las {1}{2}"
   },
-  "{0} and {1}": "{0} y {1}",
   "every day": "todos los días",
   "on {0}": "en {0}",
   "every {n} days": {
@@ -172,10 +206,22 @@
    "other": "cada {n} días"
   },
   "for {0}, then {1} without": "durante {0}, después {1} sin",
-  "{0} taken": "{0} tomadas",
-  "{0} of them late": "{0} de ellas tarde",
-  "{0} left out": "{0} omitidas",
-  "{0} missed": "{0} olvidadas",
+  "{n} taken": {
+   "one": "{n} tomada",
+   "other": "{n} tomadas"
+  },
+  "{n} of them late": {
+   "one": "{n} de ellas tarde",
+   "other": "{n} de ellas tarde"
+  },
+  "{n} left out": {
+   "one": "{n} omitida",
+   "other": "{n} omitidas"
+  },
+  "{n} missed": {
+   "one": "{n} olvidada",
+   "other": "{n} olvidadas"
+  },
   "Nothing planned": "Nada planeado",
   "today": "hoy",
   "tomorrow": "mañana",
@@ -338,6 +384,9 @@
   "The time between two doses in hours": "El tiempo entre dos dosis en horas",
   "The number of doses in a day": "El número de dosis en un día",
   "The number of hours": "El número de horas",
+  "IU": "UI",
+  "pill": "pastilla",
+  "drop": "gota",
   "Meds": "Medicinas",
   "Keep track of your medicines: what to take when, what you took, and when to refill.": "Lleva el control de tus medicinas: qué tomar y cuándo, qué tomaste y cuándo reponer.",
   "Meds can remind you at the time of each dose. Switch that on in the settings, under Notifications.": "Medicinas puede recordarte cada dosis a su hora. Actívalo en los ajustes, en Notificaciones.",

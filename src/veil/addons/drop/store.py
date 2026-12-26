@@ -30,7 +30,7 @@ from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.i18n import t
 from veil.core.inputs import OfferedFile
-from veil.core.jobs import DISK_RESERVE
+from veil.core.job import DISK_RESERVE
 from veil.core.media_types import kind_of
 from veil.core.services.folder import ScopedFolder
 from veil.core.zipping import unique

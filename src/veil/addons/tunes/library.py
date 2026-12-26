@@ -19,7 +19,7 @@ from veil.core.errors import Problem
 from veil.core.finding import plain
 from veil.core.folder_index import FolderIndex, Kept, in_place, readable
 from veil.core.i18n import number_text, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media_types import AUDIO
 from veil.core.naming import natural
 from veil.security.paths import resolve_inside

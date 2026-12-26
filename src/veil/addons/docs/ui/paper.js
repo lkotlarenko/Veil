@@ -242,10 +242,10 @@ export function createPaper(host, { leave, folders }) {
   const after = button({ label: t('Next page'), icon: 'chevron-right', iconOnly: true, kind: 'quiet', onClick: () => turn(1) });
   const number = h('span', { class: 'docs-where', role: 'status' });
   const bar = h('div', { class: 'docs-bar' }, h('div', { class: 'docs-tools', role: 'group', 'aria-label': t('What to add') }, undo, redo, add, ink, mark, button({ label: t('Shape'), icon: 'shapes', kind: 'quiet', onClick: () => { void addShape(); } })));
-  const foot = h('div', { class: 'row docs-steps' }, before, number, after, button({ label: t('Smaller'), icon: 'zoom-out', iconOnly: true, kind: 'quiet', onClick: () => stage.closer(-1) }), button({ label: t('Larger'), icon: 'zoom-in', iconOnly: true, kind: 'quiet', onClick: () => stage.closer(1) }));
+  const foot = h('div', { class: 'row docs-steps' }, h('div', { class: 'docs-pair' }, before, number, after), h('div', { class: 'docs-pair' }, button({ label: t('Smaller'), icon: 'zoom-out', iconOnly: true, kind: 'quiet', onClick: () => stage.closer(-1) }), button({ label: t('Larger'), icon: 'zoom-in', iconOnly: true, kind: 'quiet', onClick: () => stage.closer(1) })));
   const beside = h('aside', { class: 'card stack fill docs-side', 'aria-label': t('What is chosen') });
   const single = h('div', { class: 'stack fill' }, bar, h('div', { class: 'docs-work' }, h('div', { class: 'stack fill docs-view' }, foot, stage.element), beside));
-  const element = h('div', { class: 'docs-document stack fill' }, h('div', { class: 'docs-head' }, button({ label: t('All documents'), icon: 'arrow-left', iconOnly: true, kind: 'quiet', onClick: leave }), heading, h('div', { class: 'row docs-actions' }, file, menu)), tabs, single, leaves.element, h('div', { class: 'docs-foot' }, saver.status));
+  const element = h('div', { class: 'docs-document stack fill' }, h('h1', { class: 'hidden-label' }, t('PDF')), h('div', { class: 'docs-head' }, button({ label: t('All documents'), icon: 'arrow-left', iconOnly: true, kind: 'quiet', onClick: leave }), heading, h('div', { class: 'row docs-actions' }, file, menu)), tabs, single, leaves.element, h('div', { class: 'docs-foot' }, saver.status));
   element.addEventListener('keydown', event => {
     if (host.isTextField(/** @type {HTMLElement} */ (event.target)) || event.altKey) return;
     const key = event.key.toLowerCase();

@@ -11,7 +11,7 @@ from __future__ import annotations
 import io
 import re
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from typing import Any
 
 import pypdfium2 as pdfium
@@ -19,61 +19,33 @@ from PIL import Image
 
 from veil.addons.docs.formats.common import Document, Picture, grid
 from veil.addons.docs.formats.docx_writer import HEADINGS
-from veil.addons.docs.letters import COMPLEX, RIGHT, STRONG, Colour, Face, Pen, colour, ellipse
+from veil.addons.docs.letters import RIGHT, STRONG, Face, Pen, colour, ellipse
+from veil.addons.docs.rows import (
+    BLACK,
+    CELL,
+    GRAY,
+    LIGHT,
+    LINK,
+    Draw,
+    Look,
+    Strip,
+    Word,
+    cut_down,
+    joined_strips,
+    long_word,
+    row_of,
+    turned_around,
+)
 from veil.core.media.picture_worker import Refused
 from veil.core.text.blocks import Block, Run
 from veil.core.text.colours import INKS, PAINTS
 
 MAX_PAGES = 3000
-BLACK, GRAY, LIGHT, LINK = colour("1c1f1e"), colour("8a918f"), colour("f2f2f2"), colour("0a6157")
 LEADING = 1.35
 _STEP = 20.0  # Points that a list or quote moves to the right.
-_CELL = 5.0
 # Chinese, Japanese and Korean can begin a new line after nearly every sign.
 _FREE = r"\u2e80-\u2fdf\u3040-\u30ff\u3100-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef"
 _CHUNKS = re.compile(rf"\s+|[{_FREE}][、。，．」』）！？ー]*|[^\s{_FREE}\-/]*[\-/]+|[^\s{_FREE}\-/]+")
-
-Draw = Callable[[pdfium.PdfPage, float], None]  # With the upper edge, counted from below.
-
-
-@dataclass
-class Strip:
-    """``gap`` is the room above, which falls away at the top of a page."""
-
-    height: float
-    draw: list[Draw] = field(default_factory=list)
-    gap: float = 0.0
-    keep: bool = False  # Not the last thing on a page.
-    breaks: bool = False
-    through: list[Callable[[pdfium.PdfPage, float, float], None]] = field(
-        default_factory=list
-    )  # Also over the gap.
-    cells: list[list[Strip]] | None = None  # A row of a table, which can go on on the next page.
-    first: bool = True
-
-
-@dataclass(frozen=True)
-class Look:
-    size: float
-    face: Face
-    ink: Colour = BLACK
-    paint: Colour | None = None
-    rise: float = 0.0
-    under: bool = False
-    through: bool = False
-    address: str = ""
-
-
-@dataclass
-class Word:
-    """What stays together in a line. A word can change its look in the middle."""
-
-    parts: list[tuple[str, Look, float]]
-    space: bool = False
-
-    @property
-    def width(self) -> float:
-        return sum(width for _, _, width in self.parts)
 
 
 class Typesetter:
@@ -132,7 +104,7 @@ class Typesetter:
                 at -= 1
             worth = fresh or (strip.height > self._room * 0.6 and left - gap > self._room * 0.15)
             if need > left + 0.01 and strip.cells and worth and (not fresh or strip.height > left):
-                upper, lower = _cut(strip, left - gap)
+                upper, lower = cut_down(strip, left - gap)
                 if upper is not None:
                     waiting += [lower, upper]
                     continue
@@ -278,7 +250,7 @@ class Typesetter:
         for row in rows:  # Columns with more in them get more room.
             for column, cell, span in row:
                 if cell is not None:
-                    long = min(60.0, max((_long(inside) for inside in cell["b"]), default=1.0)) / span
+                    long = min(60.0, max((long_word(inside) for inside in cell["b"]), default=1.0)) / span
                     lengths[column : column + span] = [
                         max(old, long) for old in lengths[column : column + span]
                     ]
@@ -295,9 +267,9 @@ class Typesetter:
                 goes_on = at + 1 < len(rows) and any(place == column and other is None for place, other, _ in rows[at + 1])  # fmt: skip
                 lines.append((left, right, bool(cell and cell.get("h")), cell is None, goes_on))
                 cells.append(
-                    self._stack(cell["b"], left + _CELL, right - left - 2 * _CELL, True) if cell else []
+                    self._stack(cell["b"], left + CELL, right - left - 2 * CELL, True) if cell else []
                 )
-            strip = _row(cells, self._size * LEADING)
+            strip = row_of(cells, self._size * LEADING)
             strip.gap = 0
             strip.keep = any(line[2] for line in lines)
             strip.through.append(self._borders(lines))
@@ -435,9 +407,9 @@ class Typesetter:
         more = (wide - used) / spaces if align == "justify" and not last and spaces and used < wide else 0.0
         side = align or ("right" if backwards else "")
         left = x if more else x + max(0.0, wide - used) * {"center": 0.5, "right": 1.0}.get(side, 0.0)
-        parts = _merged(words, more)
+        parts = joined_strips(words, more)
         if backwards:
-            parts = _backwards(parts)
+            parts = turned_around(parts)
 
         def draw(page: pdfium.PdfPage, top: float) -> None:
             base = top - _base(size)
@@ -462,79 +434,3 @@ class Typesetter:
 def _base(size: float) -> float:
     """How far below the upper edge of a line its letters stand."""
     return size * 1.02
-
-
-def _long(block: Block) -> float:
-    """About how many letters a block needs next to each other."""
-    if "r" in block:
-        return 3.0 + sum(len(run) if isinstance(run, str) else len(run.get("x", "")) for run in block["r"])
-    return 40.0 if block["t"] in {"img", "table", "pre", "list"} else 10.0
-
-
-def _merged(words: list[Word], more: float) -> list[tuple[str, Look, float]]:
-    """Put texts with the same look together. In a line of full width, each space gets its share of the rest."""
-    parts: list[tuple[str, Look, float]] = []
-    for word in words:
-        for text, look, width in word.parts:
-            wide = width + (more if word.space else 0)
-            same = parts and parts[-1][1] == look and not more
-            # Letters of other directions stay on their own, so that they can be put into the right order.
-            if same and (bool(COMPLEX.search(parts[-1][0])) == bool(COMPLEX.search(text)) or word.space):
-                parts[-1] = parts[-1][0] + text, look, parts[-1][2] + wide
-            else:
-                parts.append((text, look, wide))
-    return parts
-
-
-def _backwards(parts: list[tuple[str, Look, float]]) -> list[tuple[str, Look, float]]:
-    """The order for a text that is read from the right. Spaces go to the other side of their words."""
-    found: list[tuple[str, Look, float]] = []
-    for text, look, width in reversed(parts):
-        words = text.rstrip()
-        if words and len(words) < len(text):
-            space = width * (len(text) - len(words)) / len(text)
-            found += [(" ", look, space), (words, look, width - space)]
-        else:
-            found.append((text, look, width))
-    return found
-
-
-def _row(cells: list[list[Strip]], least: float) -> Strip:
-    """Put the strips of cells next to each other into one."""
-
-    def draw(page: pdfium.PdfPage, top: float) -> None:
-        for cell in cells:
-            low = top - _CELL
-            for at, strip in enumerate(cell):
-                gap = strip.gap if at else 0.0
-                low -= gap
-                for line in strip.through:
-                    line(page, low + (0 if strip.first else gap), low - strip.height)
-                for item in strip.draw:
-                    item(page, low)
-                low -= strip.height
-
-    height = max([least, *(sum(strip.height + (strip.gap if at else 0) for at, strip in enumerate(cell)) for cell in cells)])  # fmt: skip
-    return Strip(height + 2 * _CELL, [draw], cells=cells)
-
-
-def _cut(strip: Strip, room: float) -> tuple[Strip | None, Strip]:
-    """Divide a row of a table that is higher than the page. The first part fits into the room."""
-    cells = strip.cells or []
-    upper: list[list[Strip]] = []
-    lower: list[list[Strip]] = []
-    for cell in cells:
-        used, count = 2 * _CELL, 0
-        for at, item in enumerate(cell):
-            used += item.height + (item.gap if at else 0)
-            if used > room:
-                break
-            count += 1
-        upper.append(cell[:count])
-        lower.append(cell[count:])
-    if not any(upper) or not any(lower):
-        return None, strip
-    parts = _row(upper, 0), _row(lower, 0)
-    for part in parts:
-        part.through, part.keep = strip.through, False
-    return parts

@@ -25,7 +25,7 @@ from veil.addons.folio.visits import Trip, Visitor, pause
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media_types import picture_type
 from veil.core.process import ProcessError, RunningProcess
 from veil.core.sandbox import MAX_HEAD, MAX_MESSAGE, MAX_PROCESS, OPTIONS, QUIET, pack, second_try, unpack

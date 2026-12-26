@@ -41,12 +41,6 @@ def colour(code: str, opacity: float = 1.0) -> Colour:
     return int(code[:2], 16), int(code[2:4], 16), int(code[4:6], 16), max(0, min(255, round(opacity * 255)))
 
 
-def turned(x: float, y: float, degrees: float) -> Matrix:
-    """Turn to the left around a point that becomes the origin."""
-    angle = math.radians(degrees)
-    return math.cos(angle), math.sin(angle), -math.sin(angle), math.cos(angle), x, y
-
-
 @dataclass(frozen=True)
 class Face:
     kind: str = "sans"

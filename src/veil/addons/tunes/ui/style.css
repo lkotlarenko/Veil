@@ -54,7 +54,7 @@
   .tn-bar-buttons { display: flex; flex: none; gap: var(--space-1); }
 
   .tn-now { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
-  .tn-glow { position: absolute; inset: calc(var(--space-7) * -1) calc(var(--space-6) * -1) auto; z-index: -1; height: 34rem; overflow: hidden; opacity: 0.42; pointer-events: none; mask-image: radial-gradient(closest-side, black, transparent); }
+  .tn-glow { position: absolute; inset: calc(var(--space-7) * -1) 0 auto; z-index: -1; height: 34rem; overflow: hidden; opacity: 0.42; pointer-events: none; mask-image: radial-gradient(closest-side, black, transparent); }
   .tn-glow > img { width: 100%; height: 100%; object-fit: cover; filter: blur(calc(var(--blur) * 2.5)) saturate(1.4); }
   .tn-now-main { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; gap: var(--space-3); min-width: 0; }
   .tn-art { width: min(100%, 20rem); }
@@ -80,7 +80,7 @@
 
   @media (min-width: 62rem) {
     .tn-now { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-    .tn-glow { inset-inline-end: 40%; }
+    .tn-glow { inset-inline: calc(var(--space-6) * -1) 40%; }
     .tn-art { width: min(100%, 24rem); }
   }
   @media (max-width: 47.99rem) {

@@ -9,7 +9,7 @@ import { openOptions } from './options.js';
 /** @typedef {{ id: string, name: string, host: string, user: string, url: string }} Feed */
 
 /** Add a catalog, or change one. @param {import('./parts.js').Host} host @param {Feed} [feed] @returns {Promise<string>} its id, or nothing */
-export async function editFeed(host, feed) {
+async function editFeed(host, feed) {
   const { h, fill, button, textField } = host;
   let saved = '';
   const address = textField({ label: t('Address'), help: t('Look for “OPDS” in the help or the settings of the site. The address begins with https://'), value: feed?.url, first: !feed, inputMode: 'url', required: true, readOnly: !!feed });

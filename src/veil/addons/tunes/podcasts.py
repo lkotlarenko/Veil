@@ -17,13 +17,14 @@ from typing import Any
 from veil.addons.tunes.rss import BadFeed, Episode, Show, read_chapters, read_show, web_address
 from veil.addons.tunes.schema import MAX_EPISODES, MAX_SHOWS
 from veil.addons.tunes.tags import Tags
-from veil.core.contract import AddonContext, Call, FileReply, Reply, StreamReply
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import has_room, save_new
 from veil.core.finding import Found, Query, best_first
 from veil.core.i18n import N, many, t
-from veil.core.jobs import DISK_RESERVE, Job
+from veil.core.job import DISK_RESERVE, Job
 from veil.core.media_types import AUDIO, picture_type
+from veil.core.routes import Call, FileReply, Reply, StreamReply
 from veil.security.files import private_folder
 from veil.security.outbound import OutboundError, OutboundResponse
 

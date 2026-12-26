@@ -14,13 +14,14 @@ from typing import Any
 
 from veil.addons.kana.about import STREAK, AboutKana
 from veil.addons.kana.progress import STRONG, Progress
-from veil.core.contract import Addon, AddonContext, Call, Reply, Route
+from veil.core.contract import Addon, AddonContext
 from veil.core.errors import Problem
 from veil.core.figures import Details, Figures, Number, Part, Ranking
 from veil.core.finding import Found, Query
 from veil.core.i18n import many, number_text, t
 from veil.core.learning import MAX_PICTURE, StudyCard
 from veil.core.notifications.notes import Note, Reminder
+from veil.core.routes import Call, Reply, Route
 from veil.core.times import DAYS, EVERY_DAY, check_time, next_time, read_time
 
 MAX_SENT = 40  # Characters in one request. The page sends more in parts, so it can show how far it is.

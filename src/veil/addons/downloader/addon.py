@@ -14,15 +14,16 @@ from veil.addons.downloader.choice import Choice, Presets
 from veil.addons.downloader.fetch import MAX_BYTES, MAX_ITEMS, Fetcher, Wish, check_address, text
 from veil.addons.downloader.packing import plan, prepare
 from veil.addons.downloader.saved import Saved
-from veil.core.contract import Addon, AddonContext, Call, Reply, Route
+from veil.core.contract import Addon, AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import many, t
 from veil.core.inputs import FilePage, OfferedFile
-from veil.core.jobs import Job, JobHandler
+from veil.core.job import Job, JobHandler
 from veil.core.media.ffmpeg import FFmpeg
 from veil.core.media.pictures import picture_workers
 from veil.core.media.work import Delivery, attempt, conclude, new_row
 from veil.core.notifications.notes import Note
+from veil.core.routes import Call, Reply, Route
 from veil.core.zipping import safe_name
 from veil.security.files import private_folder
 from veil.security.outbound import page_address

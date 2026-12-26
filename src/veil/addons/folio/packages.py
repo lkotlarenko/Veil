@@ -9,7 +9,6 @@ is checked and limited, whether it is in a file or an extension makes it while i
 from __future__ import annotations
 
 import json
-import math
 import re
 import shutil
 from collections.abc import Callable, Mapping
@@ -17,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from veil.core.amounts import is_number
 from veil.core.errors import Problem
 from veil.core.i18n import N
 from veil.security.unpack import BadArchive, unpack_zip
@@ -83,13 +83,7 @@ def _texts(value: object, limit: int = MAX_OPTIONS) -> list[str]:
 
 
 def _number(value: object) -> float | None:
-    good = (
-        isinstance(value, int | float)
-        and not isinstance(value, bool)
-        and math.isfinite(value)
-        and abs(value) < 1e12
-    )
-    return value if good else None  # type: ignore[return-value]
+    return value if is_number(value) and abs(value) < 1e12 else None
 
 
 def _dicts(value: object, limit: int) -> list[dict[str, Any]]:
@@ -148,7 +142,7 @@ def read_package(file: Path, folder: Path, check: Callable[[], None] = lambda: N
         "languages": languages(info.get("languages") or info.get("lang")),
         "rating": rating if rating in RATINGS else 0,
         "url": urls[0] if urls else "", "urls": urls if config.get("allowsBaseUrlSelect") is True else [],
-        "choose": config.get("languageSelectType") if config.get("languageSelectType") in {"single", "multi"} else "",
+        "choose": config.get("languageSelectType") if config.get("languageSelectType") in ("single", "multi") else "",
         "breaking": breaking if type(breaking) is int else 0,
         "hides_filters": config.get("hidesFiltersWhileSearching") is True,
         "listings": clean_listings(source.get("listings")),
@@ -246,7 +240,7 @@ def clean_settings(value: object, depth: int = 0) -> list[dict[str, Any]]:
     """The settings of an extension. Groups and pages have more of them in ``items``."""
     found: list[dict[str, Any]] = []
     for item in _dicts(value, MAX_SETTINGS) if depth < MAX_DEPTH else []:
-        kind = item.get("type")
+        kind = str(item.get("type"))
         base: dict[str, Any] = {
             "type": kind, "key": str(item.get("key") or "")[:MAX_TEXT], "title": text(item.get("title"), 200),
             "notification": str(item.get("notification") or "")[:MAX_TEXT],
@@ -308,7 +302,7 @@ def clean_settings(value: object, depth: int = 0) -> list[dict[str, Any]]:
             case "button":
                 found.append(base)
             case "login":
-                method = item.get("method")
+                method = str(item.get("method"))
                 found.append({**base, "method": method if method in {"basic", "oauth", "web"} else "web", "email": item.get("useEmail") is True})  # fmt: skip
             case _:
                 pass

@@ -36,7 +36,6 @@ MIGRATIONS: tuple[Migration, ...] = (
 SKILLS = ("read", "recall", "draw", "listen", "match")
 MAX_ANSWERS = 50  # In one request.
 WEIGHT = 0.35  # How much the newest answer counts.
-KNOWN = 0.5  # Two right answers in a row.
 STRONG = 0.8  # From here on, a character is not weak any more.
 MAX_WEAKEST = 20
 MAX_STREAK = 10_000

@@ -50,7 +50,7 @@ from veil.addons.health.tables import NOTE, Bundle, read_tables
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.i18n import N, day_text, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media.pictures import ask_for_picture
 from veil.core.sheets.cells import Cell
 from veil.core.sheets.reading import SheetReader

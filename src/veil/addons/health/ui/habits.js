@@ -24,7 +24,7 @@ export function habitRow(host, basics, habit, changed) {
 }
 
 /** @param {import('./parts.js').Host} host @param {import('./parts.js').Basics} basics @param {Habit} [habit] */
-export async function habitDialog(host, basics, habit) {
+async function habitDialog(host, basics, habit) {
   let kind = habit?.kind || 'quit';
   const name = host.textField({ label: t('Name'), value: habit?.name || '', first: true, maxLength: 60, placeholder: t('Such as smoking, sugar or stretching') });
   const warning = host.h('p', { class: 'soft small' }, t('Stopping alcohol or some medicines suddenly can be dangerous. Talk to a doctor first.'));

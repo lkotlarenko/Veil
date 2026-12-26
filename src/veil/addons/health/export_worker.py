@@ -14,6 +14,7 @@ import re
 import sqlite3
 import sys
 import zipfile
+import zlib
 from collections.abc import Callable, Iterator
 from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
@@ -309,7 +310,7 @@ def do(task: dict[str, Any]) -> bytes:
                 return read_connect(target)
             with archive.open(chosen) as inner:
                 return read_apple(inner)
-        except (zipfile.BadZipFile, EOFError, OSError, ValueError) as exc:
+        except (zipfile.BadZipFile, zlib.error, EOFError, OSError, ValueError) as exc:
             raise Refused("broken") from exc
 
 

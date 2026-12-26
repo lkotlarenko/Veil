@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from veil.core.database import Migration
+from veil.core.i18n import N
 
 # A schedule is never changed: the old one ends, and a new one begins. So the past stays what it was.
 # ``slot`` is the planned time, such as 2026-03-09T08:00, and empty for what was taken when needed.
@@ -34,6 +35,7 @@ MAX_REFILLS = 200  # Of one medicine. Older ones are forgotten.
 MAX_NEEDED = 100  # In a day, of one medicine.
 MAX_NAME, MAX_UNIT, MAX_NOTE, MAX_REASON = 100, 20, 2000, 300
 MAX_STOCK = 1_000_000.0
-UNITS = ("mg", "mcg", "g", "mL", "IU", "%", "pill", "drop")  # Others can be typed.
+# Units with a word or letters that differ between languages. Every other one is shown as it was written.
+UNITS = {"IU": N("IU"), "pill": N("pill"), "drop": N("drop")}
 FORMS = ("tablet", "capsule", "liquid", "drops", "injection", "inhaler", "cream", "patch", "other")
 COLOURS = ("red", "orange", "yellow", "green", "teal", "blue", "purple", "pink", "gray")

@@ -32,10 +32,11 @@ from veil.addons.finances.insights import Insights
 from veil.addons.finances.ledger import Choice, Ledger
 from veil.addons.finances.planning import Planning
 from veil.addons.finances.schema import MAX_NAME, MAX_NOTE, MAX_TAG, MAX_TAGS
+from veil.core.amounts import is_number
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.i18n import N, day_text, language, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.sheets.cells import Cell
 from veil.core.sheets.reading import Table
 from veil.core.sheets.values import ORDERS, day_order, decimal_sign, read_day, read_number
@@ -278,9 +279,9 @@ class Importer:
 
     def undo(self, created: object) -> int:
         """Take a whole import back."""
-        if not isinstance(created, float | int) or isinstance(created, bool):
+        if not is_number(created):
             raise Problem(UNREADABLE)
-        return self._database.write("DELETE FROM finances_entries WHERE created = ? AND receipt = ''", float(created))  # fmt: skip
+        return self._database.write("DELETE FROM finances_entries WHERE created = ? AND receipt = ''", created)  # fmt: skip
 
 
 def _mark(account: int, day: str, kind: str, money: int, payee: str) -> str:

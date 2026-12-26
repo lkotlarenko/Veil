@@ -20,13 +20,14 @@ from veil.addons.gallery.changes import MAX_NUMBER, numbered
 from veil.addons.gallery.index import INSERT, MediaIndex
 from veil.addons.gallery.tables import WEB
 from veil.core.batch import MAX_FILE_BYTES, Batch
-from veil.core.contract import AddonContext, StreamReply
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import has_room, save_new
 from veil.core.i18n import N, number_text, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media_types import ending_for, looks_like_media, safe_media_type
 from veil.core.naming import natural
+from veil.core.routes import StreamReply
 from veil.core.zipping import safe_name
 from veil.security.outbound import OutboundError, OutboundResponse
 

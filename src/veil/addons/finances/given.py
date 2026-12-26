@@ -21,7 +21,7 @@ from veil.core.sharing import Parcel, SharedField, SharedItem
 from veil.core.sheets.values import decimal_sign, read_day, read_number
 
 if TYPE_CHECKING:
-    from veil.core.jobs import Job
+    from veil.core.job import Job
 
 ADDING = "1"  # Two people who write something down never overwrite each other.
 

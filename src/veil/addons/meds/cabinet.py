@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import json
-import math
 import sqlite3
 import time
 from collections import defaultdict
@@ -25,7 +24,9 @@ from veil.addons.meds.schema import (
     MAX_REFILLS,
     MAX_STOCK,
     MAX_UNIT,
+    UNITS,
 )
+from veil.core.amounts import is_number
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.glances import one_line
@@ -65,7 +66,11 @@ class Medicine:
     @property
     def dose(self) -> str:
         """What one piece holds, such as 400 mg."""
-        return "" if self.strength is None else f"{number(self.strength)} {self.unit}".strip()
+        return (
+            ""
+            if self.strength is None
+            else f"{number(self.strength)} {t(UNITS.get(self.unit, self.unit))}".strip()
+        )
 
     @property
     def title(self) -> str:
@@ -288,7 +293,7 @@ class Cabinet:
 
 
 def _count(value: object, problem: str, digits: int = 2) -> float:
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+    if not is_number(value):
         raise Problem(problem)
     if not 0 <= value <= MAX_STOCK:
         raise Problem(t("Use a number between 0 and {most}.", most=format(MAX_STOCK, ",.0f")))

@@ -52,7 +52,7 @@ export function createDecks(host) {
 
   /** @param {Deck} deck */
   const row = deck => {
-    const counts = /** @type {[string, number, string][]} */ ([['new', deck.new, 'new'], ['learning', deck.learning, t('in learning')], ['review', deck.review, t('to review')]]);
+    const counts = /** @type {[string, number, string][]} */ ([['new', deck.new, t('new')], ['learning', deck.learning, t('in learning')], ['review', deck.review, t('to review')]]);
     const due = counts.filter(([, count]) => count).map(([, count, text]) => `${count} ${text}`).join(', ');
     const item = h('li', { class: 'cd-deck' },
       deck.inside ? button({ label: t`${closed.has(deck.id) ? t('Show') : t('Hide')} the decks in ${deck.short}`, icon: closed.has(deck.id) ? 'chevron-right' : 'chevron-down', iconOnly: true, kind: 'quiet', onClick: () => {

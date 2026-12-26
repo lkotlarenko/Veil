@@ -15,7 +15,7 @@ const TALL = 2.2;
 export const known = size => (size && size[0] > 0 && size[1] > 0 ? size : USUAL);
 
 /** Two pages in one picture. @param {Size} size */
-export const isWide = size => { const [width, height] = known(size); return width > height * 1.1; };
+const isWide = size => { const [width, height] = known(size); return width > height * 1.1; };
 
 /** @param {Size[]} sizes */
 export function looksLikeStrip(sizes) {

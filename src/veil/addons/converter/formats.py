@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media.animated import OUTPUTS, Moving
 from veil.core.media.encoding import FILM, FILM_SOUND, SOUND, SOUND_BITS
 from veil.core.media.ffmpeg import FFmpeg, Info

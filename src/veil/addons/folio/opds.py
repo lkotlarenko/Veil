@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import html
 import json
-import math
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -18,6 +17,7 @@ from typing import Any
 from urllib.parse import quote, urljoin, urlsplit
 from xml.etree.ElementTree import Element
 
+from veil.core.amounts import is_number
 from veil.core.i18n import t
 from veil.core.xml import BadXml, read_xml
 
@@ -346,7 +346,7 @@ class _Json:
 
 
 def position(value: object) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+    if not is_number(value):
         return None
     return float(value) if 0 <= value < 100_000 else None
 

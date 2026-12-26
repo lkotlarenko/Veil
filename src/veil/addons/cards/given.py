@@ -11,7 +11,7 @@ from veil.addons.cards.about import AboutCards
 from veil.core.contract import Addon
 from veil.core.errors import Problem
 from veil.core.i18n import many
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.sharing import Parcel, SharedItem
 
 if TYPE_CHECKING:

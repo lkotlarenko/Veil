@@ -174,6 +174,7 @@
   "Connections for each file": "Conexiones por cada archivo",
   "More can be faster for large files. Some servers only allow one, then Fetch uses one.": "Más puede ser más rápido con archivos grandes. Algunos servidores solo permiten una, y entonces Fetch usa una.",
   "Highest speed": "Velocidad máxima",
-  "0 means as fast as possible. 1,000 KB are 1 MB.": "0 significa lo más rápido posible. 1000 KB son 1 MB."
+  "0 means as fast as possible. 1,000 KB are 1 MB.": "0 significa lo más rápido posible. 1000 KB son 1 MB.",
+  "KB a second": "KB por segundo"
  }
 }

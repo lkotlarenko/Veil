@@ -16,7 +16,7 @@ const LONG = 400; // Characters after which a text is folded.
 const KEEP = /** @type {[string, string][]} */ ([['Until I delete them', t('Keep')], ['1 hour', t('1 hour')], ['24 hours', t('24 hours')]]);
 
 /** Whether a text looks like a program, a command or data. @param {string} text */
-export function looksLikeCode(text) {
+function looksLikeCode(text) {
   const lines = text.split('\n').slice(0, 200);
   const signs = lines.filter(line => /[;{}]\s*$|^\s*(?:<\/?\w|[}\])]|import |from \w+ import|def |function |const |let |var |class |return\b|if ?\(|for ?\(|#include|\$ |[\w.-]+\s*[:=]\s*["'[{\d])/.test(line)).length;
   return signs > 0 && signs >= lines.filter(line => line.trim()).length / 3;

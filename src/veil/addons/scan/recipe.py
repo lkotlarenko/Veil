@@ -8,6 +8,7 @@ import json
 import math
 from typing import Any
 
+from veil.core.amounts import is_number
 from veil.core.errors import Problem
 
 LOOKS = ("colour", "grey", "black", "photo")
@@ -28,7 +29,7 @@ def read_recipe(text: str) -> str:
 
 
 def _place(value: Any) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if not is_number(value):
         raise ValueError
     number = float(value) if abs(value) <= 1 else math.inf
     if not 0 <= number <= 1:

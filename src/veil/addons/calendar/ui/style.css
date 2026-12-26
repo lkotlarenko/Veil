@@ -30,6 +30,7 @@
   .ca-names > span { overflow: hidden; }
   .ca-month { border-block-start: var(--hairline) solid var(--line); border-inline-start: var(--hairline) solid var(--line); }
   .ca-day { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); min-width: 0; min-height: calc(var(--tap) * 1.25); padding: var(--space-1) 0; border: solid var(--line); border-width: 0 var(--hairline) var(--hairline) 0; background: var(--surface-raised); color: var(--text); text-align: start; }
+  .ca-day:focus-visible { position: relative; z-index: 1; }
   .ca-day:hover { background: var(--surface-hover); }
   .ca-day.other { background: var(--surface); color: var(--text-soft); }
   .ca-number { display: grid; place-items: center; min-width: min(2em, 100%); min-height: 2em; padding: 0 var(--space-1); border-radius: var(--radius-round); font-variant-numeric: tabular-nums; }

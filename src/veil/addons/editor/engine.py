@@ -15,7 +15,7 @@ from veil.addons.editor.shape import result_size
 from veil.core.errors import Problem
 from veil.core.i18n import N
 from veil.core.inputs import InputFiles
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media.metadata import Details
 from veil.core.media.pictures import PICTURE_FORMATS, ask_for_picture, picture_workers
 

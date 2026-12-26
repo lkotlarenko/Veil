@@ -16,7 +16,7 @@ from veil.core.i18n import many, t
 from veil.core.sharing import Parcel, SharedItem
 
 if TYPE_CHECKING:
-    from veil.core.jobs import Job
+    from veil.core.job import Job
 
 COPIED = ("name", "kind", "icon", "colour")
 

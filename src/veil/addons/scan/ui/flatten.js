@@ -30,7 +30,7 @@ function solve(rows) {
 }
 
 /** Where each place of the page is in the photo. @param {number[][]} corners in pixels @param {number} width @param {number} height */
-export function projection(corners, width, height) {
+function projection(corners, width, height) {
   const places = [[0, 0], [width, 0], [width, height], [0, height]];
   return solve(places.flatMap(([x, y], at) => {
     const [u, v] = corners[at];
@@ -44,7 +44,7 @@ export function projection(corners, width, height) {
  * @param {number[][]} corners in pixels @param {number} width @param {number} height of the photo @param {number} edge
  * @returns {[number, number]}
  */
-export function pageSize(corners, width, height, edge) {
+function pageSize(corners, width, height, edge) {
   const far = (/** @type {number} */ a, /** @type {number} */ b) => Math.hypot(corners[a][0] - corners[b][0], corners[a][1] - corners[b][1]);
   const [across, down] = [Math.max(far(0, 1), far(3, 2)), Math.max(far(0, 3), far(1, 2))];
   let ratio = down / across;

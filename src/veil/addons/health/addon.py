@@ -27,14 +27,15 @@ from veil.addons.health.exchange import Exporter, FileReader, Importer
 from veil.addons.health.given import SharedHabits
 from veil.addons.health.habits import MILESTONES, Habits, milestone_text
 from veil.core.calendar_feeds import DatedItem
-from veil.core.contract import AddonContext, Call, Reply, Route
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.figures import Columns, Details, Figures, Number, Point
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.i18n import N, day_text, many, number_text, t
-from veil.core.jobs import Job, JobHandler
+from veil.core.job import Job, JobHandler
 from veil.core.notifications.notes import Action, Note, Reminder
+from veil.core.routes import Call, Reply, Route
 from veil.core.sheets.cells import write_csv
 from veil.core.sheets.xlsx_writer import write_xlsx
 from veil.core.times import check_time, read_time

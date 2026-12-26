@@ -7,9 +7,9 @@ from __future__ import annotations
 from functools import partial
 
 from veil.addons.drop.store import DropStore
-from veil.core.contract import Call, FileReply, RemoteReply, Reply
 from veil.core.errors import Problem
 from veil.core.media_types import local_type
+from veil.core.routes import Call, FileReply, RemoteReply, Reply
 
 GIGABYTE = 1000**3
 MAX_NAME = 1000

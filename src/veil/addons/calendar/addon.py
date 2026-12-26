@@ -18,13 +18,14 @@ from veil.addons.calendar.given import SharedEvents
 from veil.addons.calendar.schema import COLOURS, MAX_DAYS, MAX_EVENTS
 from veil.addons.calendar.sync import DAV, Source, Sync
 from veil.core.calendar_feeds import MAX_DAYS as FEED_DAYS
-from veil.core.contract import AddonContext, Call, Reply, Route
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.i18n import day_text, many, number_text, t
-from veil.core.jobs import UNFINISHED, Job, JobHandler
+from veil.core.job import UNFINISHED, Job, JobHandler
 from veil.core.notifications.notes import Note, Reminder
+from veil.core.routes import Call, Reply, Route
 
 NEXT = "next"  # The key of the one reminder that is planned.
 AHEAD = 400  # Days in which the next reminder is looked for.

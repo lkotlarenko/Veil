@@ -14,13 +14,13 @@ import { t } from '../../kit/i18n.js';
 const MOST_STEPS = 50;
 
 /** Name a page in a way that stays the same. @param {Page} page */
-export const keyOf = page => `${page.file} ${page.at}`;
+const keyOf = page => `${page.file} ${page.at}`;
 
 /**
  * Move the chosen pages together, so that the first of them gets the place ``to``.
  * @param {Page[]} pages @param {Set<Page>} chosen @param {number} to
  */
-export function movePages(pages, chosen, to) {
+function movePages(pages, chosen, to) {
   const moved = pages.filter(page => chosen.has(page));
   const rest = pages.filter(page => !chosen.has(page));
   const place = Math.max(0, Math.min(to, rest.length));

@@ -51,7 +51,7 @@ export function sized(item, part, dx, dy) {
 }
 
 /** The two ends of a line. @param {Item} item @returns {[Point, Point]} */
-export function endsOf(item) {
+function endsOf(item) {
   const [x, y] = [item.x + item.w / 2, item.y + item.h / 2];
   const [dx, dy] = turned(item.w / 2, 0, item.r || 0);
   return [[x - dx, y - dy], [x + dx, y + dy]];

@@ -18,18 +18,19 @@ from veil.addons.finances.insights import SPANS, Insights
 from veil.addons.finances.ledger import ICONS, PAGE, Choice, Ledger
 from veil.addons.finances.planning import Planning, due_days
 from veil.core.calendar_feeds import DatedItem
-from veil.core.contract import AddonContext, Call, FileReply, Reply, Route
+from veil.core.contract import AddonContext
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.figures import Columns, Details, Figures, Number, Part, Point, Ranking
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.i18n import N, day_text, many, number_text, t
-from veil.core.jobs import Job, JobHandler
+from veil.core.job import Job, JobHandler
 from veil.core.measures import by_day
 from veil.core.media.kept_pictures import ENDING, KeptPictures
 from veil.core.media.pictures import picture_workers
 from veil.core.notifications.notes import Action, Note, Reminder
+from veil.core.routes import Call, FileReply, Reply, Route
 from veil.core.sheets.cells import write_csv
 from veil.core.sheets.reading import SheetReader
 from veil.core.sheets.xlsx_writer import write_xlsx
@@ -153,7 +154,7 @@ class FinancesAddon(SharedBudgets):
             return value[:most] if isinstance(value, str) else ""
 
         kind = text("kind", 5)
-        category = -1 if data.get("category") in {-1, "-1"} else key(data.get("category"))
+        category = -1 if data.get("category") in (-1, "-1") else key(data.get("category"))
         return Choice(
             account=key(data.get("account")), category=category, kind=kind if kind in {IN, OUT, MOVE} else "", first=text("first", 10),
             last=text("last", 10), tag=text("tag", 30), search=text("search", 200),

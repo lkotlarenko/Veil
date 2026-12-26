@@ -14,7 +14,7 @@ from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import has_room
 from veil.core.i18n import N, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media_types import picture_type
 from veil.security.outbound import Headers, OutboundError, OutboundResponse
 from veil.security.paths import new_file_flags

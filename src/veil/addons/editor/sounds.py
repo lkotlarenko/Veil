@@ -20,7 +20,7 @@ from veil.addons.editor.sound_recipe import Look, Piece, Song
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
 from veil.core.inputs import InputFile
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media.encoding import SOUND, SOUND_BITS
 from veil.core.media.ffmpeg import Cut, Info
 from veil.core.media.listening import Listening

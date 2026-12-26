@@ -24,7 +24,7 @@ from veil.addons.cards.content import Media
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.i18n import number_text, t
-from veil.core.jobs import DISK_RESERVE
+from veil.core.job import DISK_RESERVE
 from veil.core.media_types import picture_type
 from veil.core.zipping import safe_name, unique
 from veil.security.files import replace

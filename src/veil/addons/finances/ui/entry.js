@@ -25,7 +25,7 @@ export function createEntry(host, leave) {
     const currencyOf = (/** @type {number | null} */ id) => basics.accounts.find(one => one.id === id)?.currency || basics.used[0];
     const first = entry?.account || place || Number(host.memory.getItem('account')) || accounts[0].id;
     const account = accountField(host, basics, { value: basics.accounts.some(one => one.id === first) ? first : accounts[0].id, onChange: () => show() });
-    const target = accountField(host, basics, { label: t('To'), value: entry?.target || accounts.find(one => one.id !== account.read())?.id || 0, onChange: () => show() });
+    const target = accountField(host, basics, { label: t('To account'), value: entry?.target || accounts.find(one => one.id !== account.read())?.id || 0, onChange: () => show() });
     const amount = moneyField(host, { label: t('Amount'), currency: currencyOf(account.read()), value: entry?.amount ?? null, first: true, large: true, onChange: () => tellRest() });
     const arrived = moneyField(host, { label: t('What arrived'), currency: currencyOf(target.read()), value: entry?.arrived || null });
     const payee = host.textField({ label: t('Who or what'), value: entry?.payee || '', maxLength: 100, autocapitalize: 'sentences', on: { input: () => suggest() } });

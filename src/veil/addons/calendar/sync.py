@@ -26,7 +26,7 @@ from veil.addons.calendar.schema import COLOURS, EVERY, MAX_EVENTS, MAX_SOURCES
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N, many, number_text, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 
 ICS, DAV = "ics", "dav"
 SENDING = "sending"  # It is on its way to the server right now.
@@ -110,7 +110,7 @@ class Sync:
     def add(self, data: dict[str, Any]) -> Source:
         """Remember an address. Nothing is asked yet, see ``run``."""
         kind = data.get("kind")
-        if kind not in {ICS, DAV}:
+        if kind not in (ICS, DAV):
             raise Problem("Choose what you want to connect.")
         url = clean_address(_text(data, "url", 4000))
         user, password = (

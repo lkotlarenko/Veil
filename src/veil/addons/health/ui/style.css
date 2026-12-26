@@ -4,7 +4,9 @@
   .hl-page { max-width: 52rem; }
   .hl-sign { display: grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-round); background: var(--surface-sunken); color: var(--tint); }
   .hl-two { display: grid; min-width: 0; }
-  .hl-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-4); align-items: end; width: 100%; }
+  .hl-pair { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: end; width: 100%; }
+  .hl-pair > * { flex: 2 1 8rem; }
+  .hl-pair > :first-child { flex: 3 1 14rem; }
   .hl-days { justify-content: center; align-items: stretch; flex-wrap: nowrap; }
   .hl-days > .button { height: auto; }
   .hl-days > .quiet { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }

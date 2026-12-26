@@ -20,7 +20,7 @@ from veil.addons.meds.log import DUE, LATE, MISSED, SKIPPED, STATES, TAKEN, Dose
 from veil.addons.meds.numbers import counted, first_day, insights, rate, summary
 from veil.addons.meds.plans import Slot
 from veil.core.calendar_feeds import DatedItem
-from veil.core.contract import AddonContext, Call, FileReply, Reply, Route
+from veil.core.contract import AddonContext
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.figures import Columns, Details, Figures, Number, Part, Point, Ranking
@@ -30,6 +30,7 @@ from veil.core.i18n import N, many, number_text, t
 from veil.core.media.kept_pictures import ENDING, KeptPictures
 from veil.core.media.pictures import picture_workers
 from veil.core.notifications.notes import Action, Note, Reminder
+from veil.core.routes import Call, FileReply, Reply, Route
 
 NEXT = "next"  # The key of the one reminder that is planned. What it says has the key of its time.
 TITLE = N("Time for your medicine")

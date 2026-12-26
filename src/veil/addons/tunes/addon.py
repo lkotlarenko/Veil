@@ -17,7 +17,7 @@ from veil.addons.tunes.listening import SPANS, Listening
 from veil.addons.tunes.playlists import MAX_M3U, Playlists
 from veil.addons.tunes.podcasts import Podcasts
 from veil.addons.tunes.tags import Tags
-from veil.core.contract import MAX_LIST_BODY, AddonContext, Call, FileReply, Reply, Route, StreamReply
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.figures import Columns, Details, Figures, Media, Number, Part, Point, Ranking, shares
 from veil.core.filing import has_room
@@ -25,8 +25,9 @@ from veil.core.finding import Found, Query
 from veil.core.glances import Glance
 from veil.core.i18n import many, number_text, t
 from veil.core.inputs import FilePage, OfferedFile
-from veil.core.jobs import UNFINISHED, Job, JobHandler
+from veil.core.job import UNFINISHED, Job, JobHandler
 from veil.core.media_types import AUDIO, kind_of
+from veil.core.routes import MAX_LIST_BODY, Call, FileReply, Reply, Route, StreamReply
 from veil.core.zipping import safe_name
 
 RESCAN_AFTER = 60.0

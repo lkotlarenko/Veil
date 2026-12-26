@@ -15,7 +15,7 @@ const natural = new Intl.Collator(LOCALE, { numeric: true });
 const BLOCKS = /^\/?(?:address|article|blockquote|br|dd|div|dl|dt|footer|h[1-6]|header|hr|li|main|ol|p|pre|section|table|tr|ul)\b/i;
 
 /** Remove HTML in one pass from left to right. The result is only ever shown as text. @param {string} text */
-export function stripTags(text) {
+function stripTags(text) {
   /** @type {string[]} */
   const parts = [];
   let from = 0;

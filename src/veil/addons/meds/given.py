@@ -23,7 +23,7 @@ from veil.core.sharing import Parcel, SharedFile, SharedItem
 if TYPE_CHECKING:
     from datetime import datetime
 
-    from veil.core.jobs import Job
+    from veil.core.job import Job
 
 PHOTO = "photo"
 WEEK = (N("Monday"), N("Tuesday"), N("Wednesday"), N("Thursday"), N("Friday"), N("Saturday"), N("Sunday"))

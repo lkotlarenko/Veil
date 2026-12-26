@@ -58,7 +58,7 @@ def moment(value: object) -> float:
             return max(0.0, (value if value.tzinfo else value.replace(tzinfo=UTC)).timestamp())
         except (OverflowError, OSError, ValueError):
             return 0.0
-    return float(value) if isinstance(value, int | float) and value > 0 else 0.0
+    return float(value) if isinstance(value, int | float) and 0 < value < 1e12 else 0.0
 
 
 def show_own(data: dict[str, Any]) -> None:

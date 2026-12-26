@@ -33,13 +33,14 @@ from veil.addons.fetch.store import (
     NewItem,
     Store,
 )  # fmt: skip
-from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
+from veil.core.contract import Addon, AddonContext
 from veil.core.errors import Problem
 from veil.core.finding import Found, Query, best_first
 from veil.core.i18n import in_this_language, many, number_text, t
 from veil.core.inputs import FilePage, OfferedFile
-from veil.core.jobs import Job, JobHandler
+from veil.core.job import Job, JobHandler
 from veil.core.media_types import kind_of
+from veil.core.routes import Call, FileReply, Reply, Route
 from veil.core.subtitles import decode
 from veil.core.unpacking import archive_ending
 from veil.security.files import private_folder

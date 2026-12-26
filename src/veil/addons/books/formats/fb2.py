@@ -7,6 +7,7 @@ from __future__ import annotations
 import base64
 import binascii
 import zipfile
+import zlib
 from typing import Any, BinaryIO
 from xml.etree.ElementTree import Element
 
@@ -37,7 +38,7 @@ def unpacked(file: BinaryIO) -> bytes:
                     raise Refused("locked")
                 with archive.open(entry) as part:
                     data = part.read(MAX_XML + 1)
-        except (zipfile.BadZipFile, NotImplementedError, EOFError) as exc:
+        except (zipfile.BadZipFile, zlib.error, NotImplementedError, EOFError) as exc:
             raise Refused("broken") from exc
     if len(data) > min(MAX_XML, MAX_FILE):
         raise Refused("large")

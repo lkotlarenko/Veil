@@ -14,10 +14,10 @@ import { MathProblem, read } from './exact.js';
  * @typedef {{ type: 'number' | 'name' | 'sign', text: string, at: number, end: number }} Token
  */
 
-export const MAX_LENGTH = 1000;
+const MAX_LENGTH = 1000;
 const MAX_DEPTH = 100;
 /** Each name of a function, and how many values it takes. @type {Record<string, [number, number]>} */
-export const FUNCTIONS = {
+const FUNCTIONS = {
   sqrt: [1, 1], cbrt: [1, 1], root: [2, 2], abs: [1, 1], sin: [1, 1], cos: [1, 1], tan: [1, 1], asin: [1, 1], acos: [1, 1], atan: [1, 1],
   sinh: [1, 1], cosh: [1, 1], tanh: [1, 1], ln: [1, 1], log: [1, 2], log2: [1, 1], exp: [1, 1], floor: [1, 1], ceil: [1, 1], round: [1, 2],
   min: [1, 50], max: [1, 50], sum: [1, 50], mean: [1, 50], gcd: [2, 50], lcm: [2, 50], ncr: [2, 2], npr: [2, 2], fact: [1, 1],

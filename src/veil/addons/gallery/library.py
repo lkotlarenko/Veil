@@ -7,16 +7,18 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from veil.addons.gallery.index import Choice, MediaIndex
+from veil.addons.gallery.choice import Choice
+from veil.addons.gallery.index import MediaIndex
 from veil.addons.gallery.links import Links
 from veil.addons.gallery.marks import Marks, check_ids, check_tags
 from veil.addons.gallery.motion import Motion
 from veil.addons.gallery.previews import Previews
 from veil.addons.gallery.tables import WEB
-from veil.core.contract import MAX_LIST_BODY, AddonContext, Call, Reply, Route
+from veil.core.contract import AddonContext
 from veil.core.errors import Problem
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media.ffmpeg import FFmpeg
+from veil.core.routes import MAX_LIST_BODY, Call, Reply, Route
 
 MEASURED_AT_ONCE = 200
 

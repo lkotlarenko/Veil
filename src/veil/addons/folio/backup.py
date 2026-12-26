@@ -9,7 +9,6 @@ what was read here stays read, and notes and statuses that are here already win.
 from __future__ import annotations
 
 import json
-import math
 import re
 import time
 from collections.abc import Callable, Mapping
@@ -35,10 +34,11 @@ from veil.addons.folio.schema import (
     STATES,
     STATUSES,
 )
+from veil.core.amounts import is_number
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.i18n import N, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.process import ProcessError
 
 MEMORY = 2 * 1024**3
@@ -320,7 +320,7 @@ def _list(value: object, limit: int) -> list[Any]:
 
 
 def _float(value: object) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+    if not is_number(value):
         return None
     return float(value) if 0 <= value < 100_000 else None
 
@@ -330,7 +330,7 @@ def _number(value: object, most: int) -> int:
 
 
 def _moment(value: object) -> float:
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+    if not is_number(value):
         return 0.0
     return max(0.0, min(float(value), time.time()))
 

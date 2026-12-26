@@ -2,7 +2,7 @@
    SPDX-License-Identifier: AGPL-3.0-or-later */
 // How Meds writes amounts, schedules and what happened. Several of its pages use this.
 
-import { LOCALE, many, t } from '../../kit/i18n.js';
+import { LOCALE, many, t, together } from '../../kit/i18n.js';
 
 /**
  * @typedef {import('../../../web/static/shell/host.js').Host} Host
@@ -19,14 +19,14 @@ import { LOCALE, many, t } from '../../kit/i18n.js';
 /** @param {number} value */
 export const number = value => value.toLocaleString(LOCALE, { maximumFractionDigits: 4 });
 
-/** Half a tablet is an amount, too. @param {number} count @param {string} one @param {string} other */
-const amounts = (count, one, other) => many(count, one, other).replace(count.toLocaleString(LOCALE), number(count));
+/** Half a tablet is an amount, too. @param {number} count @param {string} text */
+const exact = (count, text) => text.replace(count.toLocaleString(LOCALE), number(count));
 
 /** Each form with its name, its icon, and how much of it. @type {Record<string, [string, string, (count: number) => string]>} */
 export const FORMS = {
-  tablet: [t('Tablet'), 'tablets', count => amounts(count, '{n} tablet', '{n} tablets')], capsule: [t('Capsule'), 'pill', count => amounts(count, '{n} capsule', '{n} capsules')], liquid: [t('Liquid'), 'droplet', count => amounts(count, '{n} mL', '{n} mL')],
-  drops: [t('Drops'), 'droplet', count => amounts(count, '{n} drop', '{n} drops')], injection: [t('Injection'), 'syringe', count => amounts(count, '{n} injection', '{n} injections')], inhaler: [t('Inhaler'), 'spray-can', count => amounts(count, '{n} puff', '{n} puffs')],
-  cream: [t('Cream'), 'heart-pulse', count => amounts(count, '{n} time', '{n} times')], patch: [t('Patch'), 'bandage', count => amounts(count, '{n} patch', '{n} patches')], other: [t('Something else'), 'pill', count => amounts(count, '{n} piece', '{n} pieces')],
+  tablet: [t('Tablet'), 'tablets', count => exact(count, many(count, '{n} tablet', '{n} tablets'))], capsule: [t('Capsule'), 'pill', count => exact(count, many(count, '{n} capsule', '{n} capsules'))], liquid: [t('Liquid'), 'droplet', count => exact(count, many(count, '{n} mL', '{n} mL'))],
+  drops: [t('Drops'), 'droplet', count => exact(count, many(count, '{n} drop', '{n} drops'))], injection: [t('Injection'), 'syringe', count => exact(count, many(count, '{n} injection', '{n} injections'))], inhaler: [t('Inhaler'), 'spray-can', count => exact(count, many(count, '{n} puff', '{n} puffs'))],
+  cream: [t('Cream'), 'heart-pulse', count => exact(count, many(count, '{n} time', '{n} times'))], patch: [t('Patch'), 'bandage', count => exact(count, many(count, '{n} patch', '{n} patches'))], other: [t('Something else'), 'pill', count => exact(count, many(count, '{n} piece', '{n} pieces'))],
 };
 
 /** What happened, with an icon and a quiet or a strong colour. @type {Record<string, [string, string, string]>} */
@@ -55,7 +55,7 @@ export function describe(host, plan, form) {
   if (plan.kind === 'hours') return many(plan.every, '{0} every hour, counted from {1}{2}', '{0} every {n} hours, counted from {1}{2}', pieces(plan.amount, form), timeText(plan.at), until);
   const same = plan.times.every(item => item.amount === plan.times[0].amount);
   const list = plan.times.map(item => (same ? timeText(item.at) : t`${pieces(item.amount, form)} at ${timeText(item.at)}`));
-  const times = list.length > 1 ? t`${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0];
+  const times = together(list);
   const { days } = plan;
   const names = weekdays(host, 'short');
   const when = days.kind === 'all' ? t('every day') : days.kind === 'week' ? t`on ${days.on.map(item => names[item - 1]).join(', ')}`
@@ -67,7 +67,9 @@ export function describe(host, plan, form) {
 export const moment = (host, at, day) => `${at.slice(0, 10) === day ? '' : `${host.days.dayText(at.slice(0, 10), { day: 'numeric', month: 'short' })}, `}${host.days.timeText(at.slice(11))}`;
 
 /** @param {Counts} counts */
-export const counted = counts => [counts.taken + counts.late && t`${number(counts.taken + counts.late)} taken`, counts.late && t`${number(counts.late)} of them late`, counts.skipped && t`${number(counts.skipped)} left out`, counts.missed && t`${number(counts.missed)} missed`].filter(Boolean).join(', ') || t('Nothing planned');
+export const counted = ({ taken, late, skipped, missed }) => [
+  taken + late && many(taken + late, '{n} taken', '{n} taken'), late && many(late, '{n} of them late', '{n} of them late'), skipped && many(skipped, '{n} left out', '{n} left out'), missed && many(missed, '{n} missed', '{n} missed'),
+].filter(Boolean).join(', ') || t('Nothing planned');
 
 /** The next moment of a schedule, such as "Tuesday, March 10, 9:00 AM". @param {Host} host @param {string} at @param {string} today */
 export const coming = (host, at, today) => `${at.slice(0, 10) === today ? t('today') : at.slice(0, 10) === host.days.addDays(today, 1) ? t('tomorrow') : host.days.dayText(at.slice(0, 10), { weekday: 'long', day: 'numeric', month: 'long' })}, ${host.days.timeText(at.slice(11))}`;

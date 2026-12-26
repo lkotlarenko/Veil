@@ -50,7 +50,7 @@ export async function chooseStatus(host, work) {
 }
 
 /** @param {Host} host @param {number} [id] @param {string} [name] */
-export const nameShelf = (host, id = 0, name = '') => host.askText({ title: id ? t('Rename shelf') : t('New shelf'), label: t('Name'), value: name, confirm: id ? t('Save') : t('Create'), maxLength: 80 }, text => host.api('shelf', { id, name: text }));
+const nameShelf = (host, id = 0, name = '') => host.askText({ title: id ? t('Rename shelf') : t('New shelf'), label: t('Name'), value: name, confirm: id ? t('Save') : t('Create'), maxLength: 80 }, text => host.api('shelf', { id, name: text }));
 
 /** Put a work on shelves. @param {Host} host @param {number} work */
 export async function chooseShelves(host, work) {

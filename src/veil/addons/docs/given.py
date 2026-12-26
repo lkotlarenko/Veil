@@ -22,7 +22,7 @@ from veil.core.contract import Addon
 from veil.core.errors import Problem
 from veil.core.i18n import t
 from veil.core.inputs import OfferedFile
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.sharing import MAX_LISTED, Parcel, SharedField, SharedFile, SharedItem
 from veil.core.text.blocks import Block, walk
 from veil.core.text.checked import web_link

@@ -28,7 +28,7 @@ from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import clean_up, has_room, move_new, save_new
 from veil.core.i18n import N, t
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.subtitles import neighbours
 from veil.core.zipping import safe_name
 from veil.security.paths import (

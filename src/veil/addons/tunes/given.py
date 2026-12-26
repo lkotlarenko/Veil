@@ -18,7 +18,7 @@ from veil.core.filing import has_room, save_free
 from veil.core.finding import plain
 from veil.core.i18n import N, many
 from veil.core.inputs import OfferedFile
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.sharing import MAX_LISTED, Parcel, SharedFile, SharedItem
 from veil.core.zipping import safe_name
 

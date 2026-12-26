@@ -27,7 +27,7 @@ from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import MAX_NUMBER, has_room, move_new
 from veil.core.i18n import N, in_this_language, many, number_text, t
-from veil.core.jobs import UNFINISHED, Job
+from veil.core.job import UNFINISHED, Job
 from veil.core.notifications.notes import Note
 from veil.core.shared import SharedFolder
 from veil.core.unpacking import archive_ending, unpack

@@ -9,6 +9,7 @@ import json
 import shutil
 import threading
 import zipfile
+import zlib
 from collections import OrderedDict
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -23,9 +24,10 @@ from veil.addons.folio.fetching import MAX_PICTURE
 from veil.addons.folio.library import Library
 from veil.addons.folio.online import Page, Stop, Update
 from veil.addons.folio.schema import MAX_PAGES, MAX_WORK_CHAPTERS, MODES
+from veil.core.amounts import is_number
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
-from veil.core.jobs import Job
+from veil.core.job import Job
 from veil.core.media.cache import PictureCache
 from veil.core.media_types import picture_type
 from veil.security.files import private_folder
@@ -300,10 +302,7 @@ def _values(filters: Sequence[Mapping[str, Any]], chosen: object) -> list[dict[s
                 found.append({**base, "included": sides[0], "excluded": sides[1]})
         elif kind == "range":
             ends = [mine.get(side) for side in ("from", "to")]
-            numbers = [
-                float(end) if isinstance(end, int | float) and not isinstance(end, bool) else None
-                for end in ends
-            ]
+            numbers = [float(end) if is_number(end) else None for end in ends]
             if any(number is not None for number in numbers):
                 found.append({**base, "from": numbers[0], "to": numbers[1]})
     return found
@@ -412,7 +411,15 @@ class ExtensionSource:
                     if good and entry.file_size <= MAX_PICTURE:
                         with archive.open(entry) as packed:
                             data = packed.read(MAX_PICTURE)
-            except (zipfile.BadZipFile, KeyError, EOFError, OSError, RuntimeError, ValueError) as exc:
+            except (
+                zipfile.BadZipFile,
+                zlib.error,
+                KeyError,
+                EOFError,
+                OSError,
+                RuntimeError,
+                ValueError,
+            ) as exc:
                 raise Problem("The site sent a damaged chapter.", status=502) from exc
         if not picture_type(data[:16]):
             raise Problem("The site did not send a picture.", status=502)

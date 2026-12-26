@@ -13,15 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from veil.addons.folio.about import AboutFolio
 from veil.addons.folio.schema import MAX_NAME, MAX_NOTE, MAX_NOTES, MAX_SHELVES, MAX_WORK_CHAPTERS
-from veil.core.contract import (
-    Addon,
-    AddonContext,
-    Call,
-    FileReply,
-    Reply,
-    Route,
-    StreamReply,
-)
+from veil.core.contract import Addon, AddonContext
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.figures import Figures, Media
@@ -29,14 +21,14 @@ from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.i18n import N, many, t
 from veil.core.inputs import FilePage, OfferedFile
-from veil.core.jobs import Job, JobHandler
+from veil.core.job import Job, JobHandler
+from veil.core.routes import Call, FileReply, Reply, Route, StreamReply
 
 if TYPE_CHECKING:
     from veil.addons.folio.desk import Desk
 
 MAX_LIST = 256 * 1024
 MAX_PAGE = 200
-GIGABYTE = 1000**3
 
 
 NOT_BROUGHT = N("The backup did not include this file. Add it to Folio again.")
