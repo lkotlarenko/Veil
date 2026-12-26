@@ -5,8 +5,8 @@
 Every address belongs to one unchanging file, and its SHA-256 is written here. A new
 version therefore comes with a new version of Veil, or for yt-dlp with a signed manifest. FFmpeg builds must be free to
 pass on: with ``--enable-gpl``, and without ``--enable-nonfree`` and ``libfdk``.
-Each entry is described in THIRD_PARTY_NOTICES.md. Languages of Tesseract and models of whisper.cpp are packages of
-their own that belong to it, so that each one can be fetched and removed alone.
+Each entry is described in THIRD_PARTY_NOTICES.md. Languages of Tesseract and models of whisper.cpp and
+llama.cpp are packages of their own that belong to it, so that each one can be fetched and removed alone.
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ class Package:
     # veil/core. With ``--try`` and the path of the library, it loads it once and says its version.
     library: bool = False
     tried_by: str = ""
-    # The oldest macOS, or the oldest glibc on Linux, that can use the files.
+    # The oldest macOS, or the oldest glibc on Linux, that can use the files. A key such as "linux-arm64" is more exact.
     systems: Mapping[str, tuple[int, ...]] = field(default_factory=dict)
     # Optional parts, such as languages or models, are packages with ``part_of``. ``parts_name`` is what people call
     # all of them together. With ``one_part``, a single one is enough and people choose one instead of several.
@@ -469,4 +469,120 @@ MODELS = (
            "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb", 1300),
 )  # fmt: skip
 
-PACKAGES = (FFMPEG, YT_DLP, DENO, TESSERACT, *LANGUAGES, WHISPER, *MODELS)
+# The last version with files for all six kinds of computers.
+_LLAMA = "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-"
+_SEES = "llama-mtmd-cli"
+
+
+def _llama_unix(kind: str, size: int, sha256: str, parts: tuple[str, ...]) -> tuple[Source, ...]:
+    """The archive has each library three times, as links. The programs only ask for the short name."""
+    libraries = {
+        "mtmd": "1.1.1",
+        "llama": "1.1.1",
+        "llama-common": "1.1.1",
+        "ggml": "1.2.0",
+        "ggml-base": "1.2.0",
+    }
+    if kind.startswith("macos"):
+        libraries |= dict.fromkeys(parts, "1.2.0")
+        members = {f"lib{name}.{full}.dylib": f"lib{name}.1.dylib" for name, full in libraries.items()}
+    else:
+        members = {f"lib{name}.so.{full}": f"lib{name}.so.1" for name, full in libraries.items()}
+        members |= {f"libggml-cpu-{name}.so": f"libggml-cpu-{name}.so" for name in parts}
+    members |= {_SEES: _SEES, "LICENSE": "LICENSE.txt"}
+    return (
+        Source(
+            f"{_LLAMA}{kind}.tar.gz",
+            size,
+            sha256,
+            {f"llama-b13171/{name}": new for name, new in members.items()},
+        ),
+    )
+
+
+def _llama_windows(kind: str, size: int, sha256: str, parts: tuple[str, ...]) -> tuple[Source, ...]:
+    files = (
+        f"{_SEES}.exe",
+        "mtmd.dll",
+        "llama.dll",
+        "llama-common.dll",
+        "ggml.dll",
+        "ggml-base.dll",
+        "libomp.dll",
+        *parts,
+    )
+    return (Source(f"{_LLAMA}{kind}.zip", size, sha256, {file: file for file in files}),)
+
+
+LLAMA = Package(
+    id="llama",
+    name="llama.cpp",
+    purpose=N("Describes pictures in words, on this computer."),
+    version="1.1.1",
+    licence="MIT",
+    homepage="https://github.com/ggml-org/llama.cpp",
+    programs=(_SEES,),
+    from_system=False,
+    version_options=("--version",),
+    version_pattern=r"version: (\d+(?:\.\d+)+)",
+    systems={"macos": (13, 3), "linux": (2, 34), "linux-arm64": (2, 38)},
+    parts_name="Models",
+    one_part=True,
+    sources={
+        "linux-x64": _llama_unix(
+            "ubuntu-x64", 23947989, "9dfd06783e12d2d03db426fa77497f380acea847b8b3ce1c24b9d6b11b401e9b",
+            ("alderlake", "cannonlake", "cascadelake", "cooperlake", "haswell", "icelake", "ivybridge", "piledriver",
+             "sandybridge", "sapphirerapids", "skylakex", "sse42", "x64", "zen4"),
+        ),
+        "linux-arm64": _llama_unix(
+            "ubuntu-arm64", 19460825, "3e4742f96a224d3e28f5eddb9e35dbe69927e63f9abde50fd42231038c4e237d",
+            ("armv8.0_1", "armv8.2_1", "armv8.2_2", "armv8.2_3", "armv8.6_1", "armv8.6_2", "armv9.2_1", "armv9.2_2"),
+        ),
+        "windows-x64": _llama_windows(
+            "win-cpu-x64", 25741203, "5d91f747a77f5418ba825ec7f6b7a51c31fdbada720a51ad6ba3c3982525fbef",
+            tuple(f"ggml-cpu-{name}.dll" for name in (
+                "alderlake", "cannonlake", "cascadelake", "cooperlake", "haswell", "icelake", "ivybridge", "piledriver",
+                "sandybridge", "sapphirerapids", "skylakex", "sse42", "x64", "zen4")),
+        ),
+        "windows-arm64": _llama_windows(
+            "win-cpu-arm64", 13681975, "ce9979d10ef19cda45ffcec16fe32ccb390ab25b3316ddf2ccf4246cbbd12c98", ("ggml-cpu.dll",),
+        ),
+        "macos-x64": _llama_unix(
+            "macos-x64", 12864698, "bae9cd399cb4d676a85c736edbc7c0ef4e186a5be615efd0b8d17bdaaff04b86",
+            ("ggml-cpu", "ggml-blas", "ggml-rpc"),
+        ),
+        "macos-arm64": _llama_unix(
+            "macos-arm64", 17281988, "2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b",
+            ("ggml-cpu", "ggml-blas", "ggml-rpc", "ggml-metal"),
+        ),
+    },
+)  # fmt: skip
+
+_HUGGING = "https://huggingface.co/"
+# Each one has two files: the first knows words, the second sees.
+EYES = (
+    Package(
+        id="llama-small", name=N("Usual"), purpose=N("Good for most pictures. Needs about 1.5 GB of memory."), version="3.5",
+        licence="Apache-2.0", homepage=f"{_HUGGING}Qwen/Qwen3.5-0.8B", programs=(), from_system=False, part_of="llama",
+        memory=1500 * 1024**2,
+        sources={ANY: (
+            Source(f"{_HUGGING}ggml-org/Qwen3.5-0.8B-GGUF/resolve/1c0b5292de5ccd62235595d1557c0d70d46c3d9d/Qwen3.5-0.8B-Q8_0.gguf",
+                   833590240, "49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30"),
+            Source(f"{_HUGGING}ggml-org/Qwen3.5-0.8B-GGUF/resolve/1c0b5292de5ccd62235595d1557c0d70d46c3d9d/mmproj-Qwen3.5-0.8B-Q8_0.gguf",
+                   115923616, "6c956be1be0cedf25f0c0452c0ec3d084608a5207ffca064f28ced88ace4d84d"),
+        )},
+    ),
+    Package(
+        id="llama-exact", name=N("Exact"), purpose=N("Sees more, and takes about three times as long. Needs about 3 GB of memory."),
+        version="3", licence="Apache-2.0", homepage=f"{_HUGGING}Qwen/Qwen3-VL-2B-Instruct", programs=(), from_system=False,
+        part_of="llama", memory=3000 * 1024**2,
+        sources={ANY: (
+            Source(f"{_HUGGING}Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/52d6c8ffea26cc873ac5ad116f8631268d7eb503/Qwen3VL-2B-Instruct-Q4_K_M.gguf",
+                   1107409952, "089d75c52f4b7ffc56ba998ffc50aae89fcafc755f9e7208aacca281dca6c2ae"),
+            Source(f"{_HUGGING}Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/52d6c8ffea26cc873ac5ad116f8631268d7eb503/mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf",
+                   445053216, "f9a68fabba69c3b81e153367b2c7521030b0fa8bb0de400c9599c8e6725f9c82"),
+        )},
+    ),
+)  # fmt: skip
+
+PACKAGES = (FFMPEG, YT_DLP, DENO, TESSERACT, *LANGUAGES, WHISPER, *MODELS, LLAMA, *EYES)

@@ -1,0 +1,42 @@
+{
+ "page": {
+  "Go on": "Continuar",
+  "Search in names and texts": "Buscar en nombres y textos",
+  "Describe all of them": "Describir todas",
+  "New pictures": "Imágenes nuevas",
+  "Everything is done on this computer, unless you connect a service for it. Your pictures are not changed.": "Todo se hace en este equipo, salvo que conectes un servicio para ello. Tus imágenes no se modifican.",
+  "Your pictures": "Tus imágenes",
+  "{n} pictures": {
+   "one": "{n} imagen",
+   "other": "{n} imágenes"
+  },
+  "No pictures yet.": "Todavía no hay imágenes.",
+  "No text yet": "Todavía sin texto",
+  "{n} files could not be opened.": {
+   "one": "No se pudo abrir {n} archivo.",
+   "other": "No se pudieron abrir {n} archivos."
+  },
+  "Remove from this page": "Quitar de esta página",
+  "Removed. What is written about it stays with the picture.": "Quitada. Lo que se escribió sobre ella se queda con la imagen.",
+  "All pictures": "Todas las imágenes",
+  "This picture is not here any more": "Esta imagen ya no está aquí"
+ },
+ "program": {
+  "Pictures in Caption": "Imágenes en Leyendas",
+  "Texts written for pictures": "Textos escritos para imágenes",
+  "Choose at least one picture.": "Elige al menos una imagen.",
+  "Getting the pictures ready": "Preparando las imágenes",
+  "Pictures with a text": "Imágenes con texto",
+  "Texts in all": "Textos en total",
+  "Written or locked by you": "Escritos o bloqueados por ti",
+  "This picture is not here any more.": "Esta imagen ya no está aquí.",
+  "Caption keeps up to {most} pictures. Remove some first.": "Leyendas guarda hasta {most} imágenes. Quita algunas primero.",
+  "Caption": "Leyendas",
+  "Describe pictures in words: short sentences, alternative texts for posts, and words to search for.": "Describe imágenes con palabras: frases cortas, textos alternativos para publicaciones y palabras para buscar.",
+  "Texts belong to the content of a picture. They are still there after you rename or move it, and the Gallery knows them, too.": "Los textos pertenecen al contenido de una imagen. Siguen ahí después de renombrarla o moverla, y la Galería también los conoce.",
+  "What you write or lock yourself is never overwritten.": "Lo que escribes o bloqueas tú nunca se sobrescribe.",
+  "A short sentence helps to find a picture again. An alternative text is made for posts and websites.": "Una frase corta ayuda a encontrar de nuevo una imagen. Un texto alternativo está hecho para publicaciones y sitios web.",
+  "captions alt text describe image recognition accessibility": "leyendas texto alternativo describir imagen reconocimiento accesibilidad",
+  "Describe in words": "Describir con palabras"
+ }
+}

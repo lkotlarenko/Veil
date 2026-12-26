@@ -20,10 +20,25 @@ export function placeFields(host, library, here) {
     tree.mark(folder.id);
   } });
   tree.element.classList.add('gallery-tree-boxed');
+  /** Folders deep inside are easier to find by their name. */
+  const found = h('div', { class: 'gallery-tree gallery-tree-boxed', hidden: true });
+  const look = host.searchField({ label: t('Search folders'), search: () => { void host.attempt(async () => {
+    const text = look.input.value.trim();
+    const { folders } = text ? await host.api(`folders/find?${new URLSearchParams({ text })}`) : { folders: [] };
+    if (text !== look.input.value.trim()) return;
+    tree.element.hidden = !!text;
+    found.hidden = !text;
+    host.fill(found, folders.map((/** @type {{ id: number, name: string, around: string }} */ folder) => h('button', { type: 'button', class: 'folder', 'aria-pressed': folder.id === chosen.at(-1), on: { click: (/** @type {Event} */ event) => {
+      chosen = [folder.id];
+      target.textContent = folder.name;
+      for (const other of found.children) other.setAttribute('aria-pressed', String(other === event.currentTarget));
+    } } }, host.icon('folder'), h('span', { class: 'stack stack-none' }, h('span', { class: 'any-name' }, folder.name), folder.around && h('span', { class: 'soft small any-name' }, folder.around)))),
+    !folders.length && h('p', { class: 'soft', role: 'status' }, t('Nothing matches.')));
+  }); }, down: () => { /** @type {HTMLElement | null} */ (found.querySelector('button'))?.focus(); } });
   const inside = host.textField({ label: t('New folder inside'), help: t('Leave this empty to use the chosen folder itself.'), maxLength: 80, autocapitalize: 'sentences' });
   void tree.reload().then(async () => { target.textContent = await tree.choose(chosen) || target.textContent; });
   return {
-    element: h('div', { class: 'stack fill' }, tree.element, h('p', { role: 'status' }, t('Chosen folder:'), ' ', target), inside.element),
+    element: h('div', { class: 'stack fill' }, look.element, tree.element, found, h('p', { role: 'status' }, t('Chosen folder:'), ' ', target), inside.element),
     read: () => ({ place: chosen.at(-1), inside: inside.input.value }),
   };
 }

@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Descriptions of the pictures in the Gallery: single ones, and everything that a page shows."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+from veil.addons.gallery.index import MediaIndex
+from veil.core.captions.desk import CaptionDesk
+from veil.core.captions.store import stamp_of
+from veil.core.contract import AddonContext
+from veil.core.errors import Problem
+from veil.core.inputs import InputFile
+from veil.core.media.ffmpeg import FFmpeg
+from veil.core.routes import Call, Reply, Route
+
+
+class Words(CaptionDesk):
+    def __init__(self, context: AddonContext, index: MediaIndex, films: FFmpeg) -> None:
+        super().__init__(context, self._pictured, films, whose=lambda item: ("gallery", item))
+        self._index = index
+        self._film_tools = films
+        self._texts = context.captions.store
+        index.described = lambda word: self._texts.items_with("gallery", word)
+
+    @property
+    def routes(self) -> Sequence[Route]:
+        return (*super().routes, Route("POST", "captions/list", self.describe_list))
+
+    def _pictured(self, item: str) -> InputFile:
+        """Find a file of the own folders that has something to see."""
+        found = self._index.locate(item)
+        if found is None:
+            raise Problem("The file no longer exists.", status=404)
+        path, _, mime = found
+        kind = mime.partition("/")[0]
+        if kind not in {"image", "video"}:
+            raise Problem("This file has no picture.")
+        return InputFile(f"gallery:{item}", path.name, kind, path.stat().st_size, path)
+
+    def describe_list(self, call: Call) -> Reply:
+        """Describe everything that a page shows, such as a folder, an album or what a search found."""
+        ids = self._index.pictured(call.state.all(call.text("list", 32)), films=self._film_tools.ready)
+        if not ids:
+            raise Problem("There are no pictures here.")
+        call.data["ids"] = [str(number) for number in ids]
+        return self.write(call)
+
+    def recognise(self) -> None:
+        """Find the words again of files that somebody renamed or moved with another program."""
+        if not self._texts.is_empty():
+            self._texts.recognise("gallery", self._index.stamps(stamp_of))

@@ -25,6 +25,7 @@ from typing import Any
 from veil.core import snapshot
 from veil.core.folders import Folders
 from veil.core.i18n import N, speaking, t
+from veil.core.packaged import without_window
 from veil.core.process import OwnProgram, ProcessError, become, end_process
 from veil.core.system_language import system_language
 from veil.core.versions import BUNDLED, HOME, LAUNCHER, PROGRAM, PROTOCOL, READY, State, Versions
@@ -260,4 +261,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    without_window(main)

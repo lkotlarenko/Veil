@@ -37,6 +37,10 @@ export default function start(host) {
   /** What is read from all files, because somebody uses a filter that needs it. @type {'' | 'measure' | 'motion/all'} */
   let measuring = '';
   let found = 0;
+  /** Nobody waits for this search, because the list is already there. */
+  let quiet = false;
+  /** End watching the search that runs. */
+  let leave = () => {};
   let refreshed = 0;
   let viewing = false;
   /** A new list has to wait until the picture is closed. */
@@ -89,9 +93,8 @@ export default function start(host) {
   /** Dialogs offer folders, tags and albums, so these must be known. A quick click may come before. */
   const latest = () => loadLibrary().catch(() => {});
   const changes = createChanges(host, { library: () => library, learned: learn, moved: () => { void loadLibrary().catch(() => {}); places.outdated(); void find(true); }, here: () => places.trail().map(({ id }) => id).filter(id => id > TOP) });
-  const places = createPlaces(host, { kind: () => filters.query().kind, made: id => { places.outdated(); void find(true, false, id).then(arrive); }, removed: () => { places.outdated(); void find(true); } });
+  const places = createPlaces(host, { kind: () => filters.query().kind, made: id => { places.outdated(); void find(true, false, id).then(arrive); }, removed: () => { places.outdated(); void find(true); }, refresh: () => { void lookAgain(); } });
   const filters = createFilters(host, { library: () => library, changed: () => { void find(); }, byFolder: () => !view && (byFolder || place !== TOP), tools: () => [
-    { label: t('Look for new files'), icon: 'refresh-cw', run: () => { void lookAgain(); } },
     ...(host.isOwner ? [{ label: t('Change folders'), icon: 'folder', run: () => { void changeFolders(); } }] : []),
     { label: t('Prepare all previews'), icon: 'images', run: () => { void prepare(); } },
     { label: t('Recently deleted'), icon: 'trash', run: () => { void changes.openDeleted(); } },
@@ -137,7 +140,7 @@ export default function start(host) {
     const limits = filters.limits();
     const open = place > TOP && !view ? places.trail().at(-1)?.name : '';
     const everything = state.deep && open ? t`in “${open}” and the folders inside it` : '';
-    note.textContent = [inside ? foldersText(inside) : '', count ? `${filesText(count)}${everything && ` ${everything}`}` : '', scanning ? sentences(t('Looking for files…'), found > 0 && t`${found.toLocaleString(LOCALE)} found`) : '', measuring ? measuring === 'measure' ? t('Reading the size of your pictures. Until then some are missing here.') : t('Looking for moving pictures. Until then some are missing here.') : ''].filter(Boolean).join(' · ');
+    note.textContent = [inside ? foldersText(inside) : '', count ? `${filesText(count)}${everything && ` ${everything}`}` : '', scanning && !quiet ? sentences(t('Looking for files…'), found > 0 && t`${found.toLocaleString(LOCALE)} found`) : '', measuring ? measuring === 'measure' ? t('Reading the size of your pictures. Until then some are missing here.') : t('Looking for moving pictures. Until then some are missing here.') : ''].filter(Boolean).join(' · ');
     fill(chips, limits.map(([label, change]) => h('button', { type: 'button', class: 'chip', 'aria-label': t`Remove: ${label}`, on: { click: () => { filters.set(change); focusSoon(); } } }, label, host.icon('x'))),
       limits.length > 1 && button({ label: t('Remove all filters'), kind: 'quiet', onClick: () => { filters.clear(); focusSoon(); } }));
     chips.hidden = !limits.length;
@@ -183,7 +186,7 @@ export default function start(host) {
       if (!view) places.show(reply, byFolder, stay);
       places.element.hidden = !!view || !(reply.chosen || reply.total);
       grid.setCount(reply.count, true, stay);
-      if (reply.scan) follow(reply.scan);
+      if (reply.scan && !scanning) follow(reply.scan, reply.known);
       if (reply.unread || reply.unlooked) void measure(reply.unread ? 'measure' : 'motion/all');
     } catch (error) {
       if (mine !== run) return;
@@ -210,24 +213,28 @@ export default function start(host) {
   /** New files may move everything, so never do this while somebody looks at them. */
   const isFree = () => !viewing && !selection.isOn() && scrollY < 50 && !content.contains(document.activeElement) && !document.querySelector('dialog[open]');
 
-  /** Show what a search for new files finds. @param {import('../../../web/static/kit/events.js').Job} job */
-  const follow = job => {
-    if (scanning) return;
+  /** Show what a search for new files finds. @param {import('../../../web/static/kit/events.js').Job} job @param {boolean} silent @param {boolean} [asked] Somebody wants to know how it ends. */
+  const follow = (job, silent, asked = false) => {
+    leave();
+    let ended = false;
+    leave = () => { ended = true; queueMicrotask(() => stop()); };
     scanning = true;
+    quiet = silent;
     found = 0;
     const stop = host.watchJob(job, now => {
-      if (now.state === 'queued') return;
+      if (ended || now.state === 'queued') return;
       if (now.state === 'running') {
         found = now.done;
         if (!files.count() && found && Date.now() - refreshed > REFRESH) { refreshed = Date.now(); void find(); } else describe();
         return;
       }
-      if (!scanning) return;
+      leave();
+      leave = () => {};
       scanning = false;
-      queueMicrotask(() => stop());
+      if (asked && now.state === 'succeeded') { places.outdated(); toast(now.result.changed || now.result.folders ? t('Your folders were read again.') : t('Nothing has changed in your folders.')); }
       if (now.result.folders) places.outdated();
       if (!now.result.changed && !now.result.folders) { state.total ||= now.done; describe(); return; }
-      if (!(files.count() || places.count()) || isFree()) { void find(); return; }
+      if (asked || !(files.count() || places.count()) || isFree()) { void find(); return; }
       describe();
       toast(t('The files in your folders have changed.'), { action: { label: t('Show'), run: () => { void find(); } } });
     });
@@ -236,7 +243,7 @@ export default function start(host) {
   // --- Folders and adding ---
 
   const lookAgain = async () => {
-    try { follow((await host.api('scan', {})).job); describe(); } catch (error) { toast(explain(error), { problem: true }); }
+    try { follow((await host.api('scan', view ? {} : { place })).job, false, true); describe(); } catch (error) { toast(explain(error), { problem: true }); }
   };
   const prepare = async () => {
     try { host.watchJob((await host.api('prepare', {})).job); toast(t('Previews are being prepared. You can go on in the meantime.')); } catch (error) { toast(explain(error), { problem: true }); }
@@ -311,6 +318,7 @@ export default function start(host) {
     viewing = true;
     let gone = false;
     let left = false;
+    let shown = new AbortController(); // For the details of one file.
     const last = await host.openViewer({
       count: files.count,
       ready: files.ready,
@@ -328,10 +336,17 @@ export default function start(host) {
         if (item?.web) toast(t('Save this file to a folder first. You find that in its details.'));
         else if (item && host.canSend([item])) void host.sendTo([item]);
       } }] : [],
+      caption: async (position, signal) => {
+        const item = files.item(position);
+        if (!host.addon.values.describe || !item || item.web || !['image', 'video'].includes(item.kind)) return '';
+        return (await host.captions()).textOf({ id: item.id, signal });
+      },
       details: (position, close, redraw) => {
         const item = files.item(position);
+        shown.abort();
+        shown = new AbortController();
         return item ? describeItem(host, item, {
-          changes, library: () => library, redraw,
+          changes, library: () => library, redraw, signal: shown.signal,
           changed: () => grid.refresh(position),
           close: () => { gone = true; close(); },
           showFolder: () => { left = true; search.value = ''; filters.enter(''); filters.forget(); host.go(pathOf(item.folder || TOP, true)); },
@@ -339,6 +354,7 @@ export default function start(host) {
       },
     }, index);
     viewing = false;
+    shown.abort();
     if (left) { if (late) void find(); late = false; return; }
     if (view === 'saved' || gone || late) { late = false; await find(true); }
     grid.focus(Math.min(last, files.count() - 1));

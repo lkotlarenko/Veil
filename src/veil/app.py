@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 from veil.addons.books.about import AboutBooks
 from veil.addons.booru.about import AboutBooru
 from veil.addons.calendar.about import AboutCalendar
+from veil.addons.caption.about import AboutCaption
 from veil.addons.cards.about import AboutCards
 from veil.addons.compressor.about import AboutCompressor
 from veil.addons.converter.about import AboutConverter
@@ -107,6 +108,7 @@ ADDONS: tuple[type[Described], ...] = (
     AboutConverter,
     AboutEditor,
     AboutPdf,
+    AboutCaption,
     AboutDownloader,
     AboutGuide,
 )

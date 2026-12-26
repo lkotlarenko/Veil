@@ -450,9 +450,11 @@ def test_new_folders_are_looked_through_at_once_even_on_a_busy_computer(
     # The next search is one that nobody waits for.
     if name == "gallery":
         addon._forget_scan()
+        assert finish(veil.jobs, look()["id"]).state == SUCCEEDED, "a quick look costs nearly nothing"
+        waiting = addon.start_scan(background=True)["id"]
     else:
         addon.desk.scanned -= 1_000_000
-    waiting = look()["id"]
+        waiting = look()["id"]
     wait_for(lambda: veil.governor.holds)
     assert veil.jobs.get(waiting).snapshot()["patient"] is True  # type: ignore[union-attr]
 

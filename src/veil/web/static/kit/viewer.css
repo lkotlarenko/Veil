@@ -13,7 +13,7 @@
   .stage-media { container-type: size; }
   .subtitles { position: absolute; inset: auto var(--space-4) max(var(--space-2), var(--subtitle-place)); display: grid; justify-items: center; pointer-events: none; text-align: center; font-size: calc(var(--subtitle-scale) * clamp(1rem, 4.5cqmin, 3rem)); line-height: 1.35; }
   .subtitles.top { inset-block: max(var(--space-2), var(--subtitle-place)) auto; }
-  .stage:not(.quiet) .subtitles:not(.top) { inset-block-end: max(calc(var(--tap) * 2 + var(--space-6) + var(--safe-bottom)), var(--subtitle-place)); }
+  .stage:not(.quiet, .away) .subtitles:not(.top) { inset-block-end: max(calc(var(--tap) * 2 + var(--space-6) + var(--safe-bottom)), var(--subtitle-place)); }
   .subtitle-lines { display: grid; justify-items: center; gap: var(--space-1); max-width: 100%; }
   .subtitle-lines p { max-width: 100%; margin: 0; padding: 0 0.4em; border-radius: var(--radius-1); background: color-mix(in srgb, var(--subtitle-shade) var(--subtitle-box), transparent); color: var(--subtitle-white); font-weight: var(--weight-medium); white-space: pre-line; overflow-wrap: anywhere; unicode-bidi: isolate; }
   .subtitles[data-colour="yellow"] p { color: var(--subtitle-yellow); }
@@ -27,13 +27,19 @@
   .stage-bar.top { inset: 0 0 auto; display: flex; align-items: center; gap: var(--space-3); padding: calc(var(--space-2) + var(--safe-top)) var(--space-3) var(--space-2); }
   .stage.quiet .stage-bar { opacity: 0; pointer-events: none; }
   .stage.quiet { cursor: none; }
+  .stage.away :is(.stage-bar, .stage-step) { display: none; }
+  .stage .stage-show { position: absolute; inset: auto 0 calc(var(--space-3) + var(--safe-bottom)); width: fit-content; max-width: calc(100% - var(--space-6)); margin: 0 auto; background: var(--stage-panel); border-color: var(--stage-soft); color: var(--stage-text); transition: opacity var(--calm); }
+  .stage .stage-show:hover { background: var(--stage-hover); }
+  .stage.quiet .stage-show { opacity: 0; pointer-events: none; }
+  .stage-caption { max-width: 60rem; max-height: 6lh; margin: 0 auto; padding-inline: var(--space-2); overflow-y: auto; text-align: center; }
   .stage-buttons { display: flex; justify-content: center; gap: var(--space-1); flex-wrap: wrap; }
   .stage-bar .soft { color: var(--stage-soft); }
   .stage .stage-bar .button { background: transparent; border-color: transparent; color: var(--stage-text); }
   .stage .stage-bar .button:hover:not(:disabled) { background: var(--stage-hover); }
   .stage .stage-bar .button[aria-pressed="true"] { background: var(--stage-hover); border-color: var(--stage-soft); }
-  .stage .stage-bar :is(.button, .range):focus { outline-color: var(--stage-text); box-shadow: 0 0 0 calc(var(--focus-width) + var(--space-1)) var(--stage); }
+  :root:not([data-input="mouse"], [data-input="touch"]) .stage :is(.button, .range):focus { outline-color: var(--stage-text); box-shadow: 0 0 0 calc(var(--focus-width) + var(--space-1)) var(--stage); }
   .stage-video { display: flex; align-items: center; gap: var(--space-2); width: 100%; max-width: 60rem; margin: 0 auto; font-size: var(--text-small); font-variant-numeric: tabular-nums; }
+  .stage-bar.top > .soft, .stage-video > span { white-space: nowrap; }
   .stage-video .range { --filled: var(--stage-text); --empty: var(--stage-soft); }
   .stage-video .volume { max-width: 7rem; }
   .stage-player > .player-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-1); }
@@ -53,7 +59,11 @@
   @media (max-width: 47.99rem) {
     .stage-video .volume, .stage-buttons .wide-only { display: none; }
     .stage-bar { padding-inline: var(--space-1); }
-    .stage-buttons { gap: 0; flex-wrap: nowrap; }
+    .stage-buttons { gap: 0; }
+    .stage-video { flex-wrap: wrap; justify-content: center; padding-inline: var(--space-2); }
+    .stage-video > .range { order: -1; flex: 1 0 100%; }
+    .stage-bar.top { flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--space-1); padding-inline: var(--space-3) var(--space-1); }
+    .stage-bar.top > .grow { flex: 1 1 4rem; }
     .stage-buttons .button { flex: 1 1 var(--tap); max-width: calc(var(--tap) * 1.6); }
     .stage:has(.see-video) .stage-media { inset-block-end: 60%; }
     .stage:has(.see-video) .subtitles:not(.top) { inset-block-end: max(var(--space-2), var(--subtitle-place)); }

@@ -17,7 +17,8 @@ from pathlib import Path, PurePosixPath
 from typing import IO, Any
 
 from veil.addons.gallery.changes import MAX_NUMBER, numbered
-from veil.addons.gallery.index import INSERT, MediaIndex
+from veil.addons.gallery.disk import INSERT
+from veil.addons.gallery.index import MediaIndex
 from veil.addons.gallery.tables import WEB
 from veil.core.batch import MAX_FILE_BYTES, Batch
 from veil.core.contract import AddonContext

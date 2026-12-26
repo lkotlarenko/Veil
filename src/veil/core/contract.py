@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What an addon is, and what Veil gives it. See "How to add an addon" in ARCHITECTURE.md."""
+"""What an addon is, and what Veil gives it. See "How to add an addon" in docs/architecture/addons.md."""
 
 from __future__ import annotations
 
@@ -46,6 +46,7 @@ from veil.security.secrets import SecretStore
 from veil.security.service_client import ServiceClient
 
 if TYPE_CHECKING:
+    from veil.core.captions.center import Captions
     from veil.core.recognition import TextReader
 
 # Where programs look for the files of a person. They get an empty folder instead.
@@ -58,13 +59,14 @@ class AddonContext:
     def __init__(self, addon: type[Described], database: Database, secrets: SecretStore, jobs: JobEngine,
                  outbound: OutboundClient, picker: FolderPicker, shared: SharedFolders,
                  inputs: InputFiles, learning: Learning, binaries: Binaries, events: EventBus, storage: Path,
-                 services: Services, notifications: Notifications, transcriber: Transcriber,
+                 services: Services, notifications: Notifications, transcriber: Transcriber, captions: Captions,
                  feeds: CalendarFeeds, measures: Measures, rights: FolderRights, seat: Seat, alarms: Alarms) -> None:  # fmt: skip
         self._addon = addon
         self._alarms = alarms
         self._feeds = feeds
         self._measures = measures
         self._transcriber = transcriber
+        self._captions = captions
         self._sender = Sender(notifications, addon.id)
         self._events = events
         self._storage = storage / addon.id
@@ -253,6 +255,13 @@ class AddonContext:
         if SPEECH not in self._addon.capabilities.required_binaries:
             raise ContractError(f"{self._addon.id} did not declare the program {SPEECH}.")
         return self._transcriber
+
+    @property
+    def captions(self) -> Captions:
+        """Descriptions of pictures. ``CaptionDesk`` in core/captions/desk.py offers them on the page of an addon."""
+        if not self._addon.capabilities.captions:
+            raise ContractError(f"{self._addon.id} did not declare captions.")
+        return self._captions
 
     def run(self, job: Job | None, binary: Path, options: Sequence[str], values: Sequence[str] = (), *,
             timeout: float, watch: Callable[[bytes], None] | None = None,

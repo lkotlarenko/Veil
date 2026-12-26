@@ -111,6 +111,7 @@ LONG = {
     "core/notifications/center.py": "one lock and one thread for everything that is said, planned and chosen",
     "core/community/library.py": "one place decides what happens to an addon of other people, from the package to its end",
     "core/contract.py": "everything that an addon can call or answer is found in one place",
+    "core/binary_catalog.py": "one list of programs and models, with the address and the checksum of each file",
     "core/binaries.py": "finding, loading, trying out and going back work on the same folders",
     "household.py": "one lock for all spaces that open, rest and close",
     "addons/calendar/book.py": "events and their repetitions are read and written with the same rules",

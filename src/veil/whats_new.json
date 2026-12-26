@@ -1,26 +1,23 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "notes": {
     "en": [
-      "Spanish and Portuguese are complete, down to units and doses.",
-      "Long names and large letters have enough room on every screen.",
-      "The on-screen keyboard has large keys for numbers.",
-      "Damaged files always say what is wrong with them.",
-      "Reports about problems remove even more private things."
+      "Caption describes pictures in words, on your own computer.",
+      "The Gallery can show a description below each picture, and finds pictures by it.",
+      "What you write or lock yourself is never overwritten.",
+      "Folio also reads lists of sources that were made for Rakuyomi."
     ],
     "es": [
-      "El español y el portugués están completos, hasta las unidades y las dosis.",
-      "Los nombres largos y las letras grandes tienen espacio en todas las pantallas.",
-      "El teclado en pantalla tiene teclas grandes para los números.",
-      "Los archivos dañados siempre dicen qué les pasa.",
-      "Los informes de problemas quitan aún más datos privados."
+      "Leyendas describe imágenes con palabras, en tu propio equipo.",
+      "La Galería puede mostrar una descripción debajo de cada imagen y encuentra imágenes por ella.",
+      "Lo que escribes o bloqueas tú nunca se sobrescribe.",
+      "Folio también lee listas de fuentes hechas para Rakuyomi."
     ],
     "pt-BR": [
-      "O espanhol e o português estão completos, até as unidades e as doses.",
-      "Nomes longos e letras grandes têm espaço em todas as telas.",
-      "O teclado na tela tem teclas grandes para números.",
-      "Arquivos danificados sempre dizem o que há de errado.",
-      "Os relatórios de problemas removem ainda mais dados pessoais."
+      "Legendas descreve imagens em palavras, no seu próprio computador.",
+      "A Galeria pode mostrar uma descrição abaixo de cada imagem e encontra imagens por ela.",
+      "O que você mesmo escreve ou bloqueia nunca é sobrescrito.",
+      "O Folio também lê listas de fontes feitas para o Rakuyomi."
     ]
   }
 }

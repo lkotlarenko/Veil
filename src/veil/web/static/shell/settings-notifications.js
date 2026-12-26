@@ -15,7 +15,7 @@ import { attempt, section } from './settings-parts.js';
 /** @typedef {import('./settings-addons.js').AddonList} AddonList */
 /** @typedef {import('./host.js').AddonInfo} AddonInfo */
 /** @typedef {{ id: string, label: string, help: string, settings: string[], on: boolean, pops: boolean }} Topic */
-/** @typedef {{ id: string, name: string, icon: string, on: boolean, topics: Topic[] }} Source */
+/** @typedef {{ id: string, name: string, icon: string, on: boolean, hides: boolean, topics: Topic[] }} Source */
 /**
  * @typedef {{ on: boolean, host: boolean, inside: boolean, gaming: 'planned' | 'nothing' | 'all', details: boolean, quiet: boolean, from: string, to: string, disturb: number,
  *   computer: { works: boolean, problem: string }, sources: Source[] }} Options ``disturb`` is 0, 1 for always, or when it ends.
@@ -118,10 +118,12 @@ export function notificationsPart(list, changed) {
       if (topic.help) field.append(h('span', { class: 'soft small' }, topic.help));
       return field;
     };
+    const hide = () => switchField({ label: t('Hide sensitive details'), help: t('Outside of Veil, such as on a locked phone or on the screen of the computer, a message then only says a few calm words, and not which tool it comes from.'),
+      checked: source.hides, onChange: hides => { void change('hide', { source: source.id, hides }); } }).element;
     return h('li', {}, h('div', { class: 'stack fill grow' },
       switchField({ label: source.name, help: source.on ? '' : several ? source.topics.map(topic => topic.label).join(' · ') : first.label, checked: source.on, onChange: enabled => { void change('topic', { source: source.id, topic: '', enabled }); } }).element,
-      source.on && several && h('div', { class: 'stack fill inset' }, source.topics.flatMap(topic => [reach(topic), forms(topic)])),
-      source.on && !several && h('div', { class: 'stack fill inset' }, reach(first), forms(first))));
+      source.on && several && h('div', { class: 'stack fill inset' }, source.topics.flatMap(topic => [reach(topic), forms(topic)]), hide()),
+      source.on && !several && h('div', { class: 'stack fill inset' }, reach(first), forms(first), hide())));
   };
 
   /** @param {Options} options */

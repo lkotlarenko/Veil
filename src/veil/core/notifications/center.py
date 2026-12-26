@@ -39,6 +39,7 @@ SNOOZES = ("minutes", "hour", "morning")
 MAX_POPUPS = 20
 STOP_TIMEOUT = 3.0
 _AGAIN = 60.0  # A reminder that is planned while another one is due comes a minute later at the earliest.
+HIDE = ":hide"  # Kept like the choice of a topic. No topic can have this name.
 _GONE = N("This notification is not there any more.")
 
 
@@ -228,9 +229,23 @@ class Notifications:
 
     def _outside(self, source: Source, kept: Kept) -> tuple[str, str]:
         """What may be read by everybody who sees the screen. Never what is private."""
+        if self.hides(source.id):
+            topic = source.topic(kept.topic)
+            calm = (
+                t(topic.outside)
+                if topic and topic.outside
+                else t("There is something new. Open Veil to see it.")
+            )
+            return "Veil", calm
         if not self.settings.get("details"):
             return source.name, t("There is something new. Open Veil to see it.")
         return source.name, f"{kept.title}: {kept.text}" if kept.text else kept.title
+
+    def hides(self, owner: str) -> bool:
+        """Whether nothing about this part of Veil may be read outside, not even its name."""
+        source = self._sources.get(owner)
+        usual = source is not None and any(topic.outside for topic in source.topics)
+        return self._store.choices().get((owner, HIDE), usual)
 
     def quiet(self) -> bool:
         """Whether nothing may pop up now."""
@@ -464,7 +479,7 @@ class Notifications:
             "disturb": until if is_undisturbed(until, self._clock()) else 0,
             "computer": {"works": self._host.works(), "problem": self._problem},
             "sources": [
-                {"id": source.id, "name": source.name, "icon": source.icon, "on": choices.get((source.id, ""), source.usual),
+                {"id": source.id, "name": source.name, "icon": source.icon, "on": choices.get((source.id, ""), source.usual), "hides": self.hides(source.id),
                  "topics": [{"id": topic.id, "label": topic.label, "help": topic.help, "settings": list(topic.settings), "pops": (source.id, topic.id) not in calm,
                              "on": choices.get((source.id, topic.id), topic.usual)} for topic in source.topics]}
                 for source in self._sources.values() if source.topics
@@ -520,6 +535,16 @@ class Notifications:
         if not isinstance(pops, bool):
             raise Problem("Choose on or off.")
         self._store.make_calm(owner, topic_id, not pops)
+        self._changed()
+
+    def hide(self, owner: str, hides: object) -> None:
+        """Choose whether messages outside of Veil keep to themselves what they are about."""
+        source = self._sources.get(owner)
+        if source is None:
+            raise Problem("This is not there any more.", status=404)
+        if not isinstance(hides, bool):
+            raise Problem("Choose on or off.")
+        self._store.choose(owner, HIDE, hides)
         self._changed()
 
     def disturb(self, choice: str) -> None:

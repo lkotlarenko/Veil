@@ -20,6 +20,7 @@ nobody who helps you needs them.
 - **Veil does not open.** Choose **Open Veil** in the menu of its icon next to the clock. If that does not help, choose **Restart Veil** there.
 - **A phone does not connect.** Both must be in the same Wi-Fi, and **Allow devices on my Wi-Fi** must be on. Guest networks often keep devices
   apart. Choose **Connect a phone** and scan a new code, because each one works once and for two minutes.
-- **The browser warns about the connection.** That is expected on a new device. **Remove the browser warning** shows the steps.
+- **The browser warns about the connection.** That is expected on a new device, because Veil makes its own certificate. Firefox on Android calls it
+  "Secure Connection Failed". **Remove the browser warning** shows the steps for your browser.
 - **You forgot the password.** Choose **Forgot your password?** on the computer where Veil runs.
 - **An update did not work.** Veil goes back to the version before by itself. Your data stays.

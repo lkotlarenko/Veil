@@ -24,7 +24,7 @@ def _tables() -> Sequence[Migration]:
 
 
 class AboutGallery(Described):
-    migrations = Later(5, _tables)
+    migrations = Later(6, _tables)
     shows_new_files = True
     # The recycle bin of this computer, as far as the numbers of the folders still mean the same.
     stays_here: ClassVar[Mapping[str, str]] = {

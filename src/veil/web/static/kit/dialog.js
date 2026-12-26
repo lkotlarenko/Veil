@@ -79,16 +79,18 @@ export function closeAll() {
 }
 
 /**
- * @param {{ title: string, content: import('./dom.js').Child[], className?: string }} options
+ * With ``top`` or ``foot``, only the content between them scrolls, for long lists. What is in ``top`` stays above it, such as a
+ * search, and the buttons in ``foot`` below it.
+ * @param {{ title: string, content: import('./dom.js').Child[], className?: string, top?: import('./dom.js').Child[], foot?: import('./dom.js').Child[] }} options
  * @returns {Dialog}
  */
-export function openDialog({ title, content, className = '' }) {
+export function openDialog({ title, content, className = '', top: above, foot }) {
   const id = `dialog-${Math.random().toString(36).slice(2)}`;
   const body = h('div', { class: 'dialog-body' }, content);
-  const element = h('dialog', { class: `dialog ${className}`, 'aria-labelledby': id },
+  const element = h('dialog', { class: `dialog ${className} ${above || foot ? 'listing' : ''}`, 'aria-labelledby': id },
     h('div', { class: 'dialog-head' }, h('h2', { id }, title),
       button({ label: t('Close'), icon: 'x', iconOnly: true, kind: 'quiet', onClick: () => element.close() })),
-    body);
+    above && h('div', { class: 'dialog-top' }, above), body, foot && h('div', { class: 'dialog-foot dialog-actions' }, foot));
   element.addEventListener('click', event => { if (event.target === element) element.close(); });
   return { element, body, close: () => element.close(), closed: showModal(element) };
 }

@@ -4,32 +4,27 @@
 
 from __future__ import annotations
 
-import os
 import random
 import re
+import time
 from array import array
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
 from veil.addons.gallery.choice import SHAPES, SORTS, Choice, type_here
-from veil.addons.gallery.places import MOVING, Places, below, is_below
+from veil.addons.gallery.disk import INSERT, MAX_FILES, Disk, row_of
+from veil.addons.gallery.places import MOVING, Places, below
 from veil.addons.gallery.tables import WEB
 from veil.core.database import Database
 from veil.core.errors import Problem
-from veil.core.i18n import number_text, t
-from veil.core.naming import natural
+from veil.core.i18n import t
 from veil.security.paths import resolve_inside
 
-MAX_FILES = 200_000
 FROM_WEB = -1  # Where pages find what is only a link. Real folders have a number of their own.
 MAY_MOVE = {"image/gif": "GIF", "image/webp": "WebP", "image/png": "APNG", "image/avif": "AVIF"}
 MAX_WORDS = 10
-BATCH = 500
-INSERT = (
-    "INSERT OR IGNORE INTO gallery_media (folder, relative, directory, sort_name, search, mime, size, modified)"
-    " VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-)
+A_DAY = 24 * 3600.0
 _FROM = (
     "FROM gallery_media m LEFT JOIN gallery_saved s ON s.folder = m.folder AND s.relative = m.relative"
     " LEFT JOIN gallery_stars r ON r.folder = m.folder AND r.relative = m.relative"
@@ -37,15 +32,14 @@ _FROM = (
 EVERYTHING = Choice()
 
 
-def _row(folder: int, root: Path, relative: str, size: int, modified: float) -> tuple[Any, ...]:
-    directory, _, name = relative.rpartition("/")
-    search = f"{root.name}/{relative}".casefold()
-    return folder, relative, directory, natural(name), search, type_here(name), size, modified
-
-
 def _text(value: str) -> str:
     """Make names readable that are not valid text. They exist on Linux."""
     return value.encode("utf-8", "replace").decode()
+
+
+def _numbers(ids: Iterable[object]) -> str:
+    """Hand many numbers to the database as one value."""
+    return f"[{','.join(str(int(str(number))) for number in ids)}]"
 
 
 class MediaIndex:
@@ -65,6 +59,8 @@ class MediaIndex:
         self._folders = folders
         self._film_pictures = film_pictures
         self.places = Places(database)
+        # The files with a word in what is written about them.
+        self.described: Callable[[str], Sequence[str]] = lambda word: ()
 
     # --- Folders ---
 
@@ -87,68 +83,40 @@ class MediaIndex:
             if row["path"] not in keep:
                 self._database.write("DELETE FROM gallery_media WHERE folder = ?", row["id"])
                 self.places.forget_folder(row["id"])
+                self._database.write("UPDATE gallery_folders SET complete = 0 WHERE id = ?", row["id"])
 
     # --- Reading the disk ---
 
-    def scan(self, check: Callable[[], None], progress: Callable[[int], None]) -> dict[str, int]:
-        """Compare all folders with the database. Files that did not change cost no writing."""
-        seen = changed = moved = 0
-        for folder_id, root in self.folders().items():
-            visited, unreadable = set(), []
-            with_files: list[str] = []
-            newest = self.places.newest()
-            for directory, entries in _walk(root):
-                check()
-                if entries is None:
-                    unreadable.append(directory)
-                    continue
-                visited.add(directory)
-                if seen + len(entries) > MAX_FILES:
-                    raise Problem(
-                        t(
-                            "The Gallery can show up to {most} files. Choose smaller folders.",
-                            most=number_text(MAX_FILES),
-                        )
-                    )
-                changed += self._update(folder_id, root, directory, entries)
-                if entries:
-                    with_files.append(directory)
-                seen += len(entries)
-                progress(seen)
-            changed += self._remove_gone(folder_id, visited, unreadable, newest)
-            moved += self.places.compare(folder_id, visited, with_files, unreadable, newest)
-        return {"files": seen, "changed": changed, "folders": moved}
+    def scan(
+        self,
+        check: Callable[[], None],
+        progress: Callable[[int], None],
+        *,
+        quick: bool = False,
+        only: tuple[int, str] | None = None,
+    ) -> dict[str, int]:
+        """Compare the folders with the database. Files that did not change cost no writing.
 
-    def _update(self, folder: int, root: Path, directory: str, entries: dict[str, tuple[int, float]]) -> int:
-        """Write the differences of one directory."""
-        known = {
-            row["relative"]: (row["id"], row["size"], row["modified"])
-            for row in self._database.read(
-                "SELECT id, relative, size, modified FROM gallery_media WHERE folder = ? AND directory = ?",
-                folder, directory,
-            )
-        }  # fmt: skip
-        work: list[tuple[str, tuple[Any, ...]]] = []
-        for relative, (size, modified) in entries.items():
-            old = known.pop(relative, None)
-            if old is None:
-                work.append((INSERT, _row(folder, root, relative, size, modified)))
-            elif old[1:] != (size, modified):
-                work.append((
-                    "UPDATE gallery_media SET size = ?, modified = ?, broken = 0, looked = 0, moving = 0, width = 0, height = 0"
-                    " WHERE id = ?",
-                    (size, modified, old[0]),
-                ))  # fmt: skip
-        work += [
-            ("DELETE FROM gallery_media WHERE id = ?", (old[0],))
-            for relative, old in known.items()
-            if not (root / relative).exists()  # It may have been added after the directory was read.
-        ]
-        for start in range(0, len(work), BATCH):  # Short transactions, so that nobody has to wait.
-            with self._database.transaction():
-                for sql, values in work[start : start + BATCH]:
-                    self._database.write(sql, *values)
-        return len(work)
+        With ``quick``, only the folders are read whose own time of change is new. ``only`` is one place to look at,
+        with everything inside of it.
+        """
+        disk, folders = Disk(self._database, self.places), self.folders()
+        if only is not None:
+            folders = {number: root for number, root in folders.items() if number == only[0]}
+        return disk.compare(folders, check, progress, quick=quick, start=only[1] if only else "")
+
+    def is_overdue(self) -> bool:
+        """Whether a folder was not looked through completely for a day. A quick look misses some rare changes."""
+        now = time.time()
+        folders = self.folders()
+        rows = self._database.read("SELECT id, complete FROM gallery_folders")
+        return any(row["id"] in folders and not now - A_DAY < row["complete"] <= now for row in rows)
+
+    def is_known(self) -> bool:
+        """Whether there is a list to show while the disk is compared with it."""
+        folders = self.folders()
+        rows = self._database.read("SELECT id FROM gallery_folders WHERE complete > 0")
+        return bool(folders) and folders.keys() <= {row["id"] for row in rows}
 
     def add(self, root: Path, files: Iterable[Path]) -> None:
         """Take in new files at once, without looking through all folders."""
@@ -158,30 +126,11 @@ class MediaIndex:
         for path in files:
             try:
                 info, relative = path.lstat(), path.relative_to(root).as_posix()
-                row = _row(folder, root, relative, info.st_size, info.st_mtime)
+                row = row_of(folder, root, relative, info.st_size, info.st_mtime)
             except (OSError, ValueError):
                 continue  # The next search for files decides.
             self._database.write(INSERT, *row)
             self.places.add(folder, row[2])
-
-    def _remove_gone(self, folder: int, visited: set[str], unreadable: Sequence[str], newest: int) -> int:
-        """Remove files of deleted directories. Unreadable ones may come back.
-
-        A folder after ``newest`` was made while the search ran, so it may have missed it.
-        """
-        removed = 0
-        rows = self._database.read(
-            "SELECT DISTINCT m.directory FROM gallery_media m LEFT JOIN gallery_places p"
-            " ON p.folder = m.folder AND p.directory = m.directory WHERE m.folder = ? AND IFNULL(p.id, 0) <= ?",
-            folder, newest,
-        )  # fmt: skip
-        for row in rows:
-            directory = row["directory"]
-            if directory not in visited and not is_below(directory, unreadable):
-                removed += self._database.write(
-                    "DELETE FROM gallery_media WHERE folder = ? AND directory = ?", folder, directory
-                )
-        return removed
 
     # --- Finding ---
 
@@ -197,7 +146,8 @@ class MediaIndex:
 
         for word in choice.search.casefold().replace("\\", "/").split()[:MAX_WORDS]:
             only("(instr(m.search, ?) > 0 OR (m.folder, m.relative) IN"
-                 " (SELECT folder, relative FROM gallery_tags WHERE instr(tag, ?) > 0))", word, word)  # fmt: skip
+                 " (SELECT folder, relative FROM gallery_tags WHERE instr(tag, ?) > 0)"
+                 " OR m.id IN (SELECT value FROM json_each(?)))", word, word, _numbers(self.described(word)))  # fmt: skip
         if MOVING in choice.kinds:
             only("m.moving = 1")
         else:
@@ -244,6 +194,31 @@ class MediaIndex:
         if choice.sort == "random":
             random.shuffle(found)
         return found
+
+    def pictured(self, ids: Sequence[int], *, films: bool) -> list[int]:
+        """Return those of these files that have something to see, in the same order. Links are not among them."""
+        rows = self._database.read(
+            "SELECT id FROM gallery_media WHERE folder <> ? AND (mime LIKE 'image/%' OR (? AND mime LIKE 'video/%')) AND id IN (SELECT value FROM json_each(?))",
+            WEB, films, _numbers(ids),
+        )  # fmt: skip
+        good = {row["id"] for row in rows}
+        return [number for number in ids if number in good]
+
+    def stamps(self, stamp: Callable[[int, float], str]) -> list[tuple[str, str]]:
+        """Return the ids of all pictures and videos, with what stays the same when a file gets another name."""
+        rows = self._database.read("SELECT id, size, modified FROM gallery_media WHERE folder <> ? AND mime NOT LIKE 'audio/%'", WEB)  # fmt: skip
+        return [(str(row["id"]), stamp(row["size"], row["modified"])) for row in rows]
+
+    def told(self, words: Sequence[str], limit: int) -> list[Any]:
+        """Return the newest files with all of these words in what is written about them."""
+        folders = self.folders()
+        fits = "".join(" AND m.id IN (SELECT value FROM json_each(?))" for _ in words)
+        return self._database.read(
+            f"SELECT m.id, m.relative, m.directory, m.folder, m.mime, p.id AS place {_FROM}"
+            " JOIN gallery_places p ON p.folder = m.folder AND p.directory = m.directory"
+            f" WHERE m.folder IN ({','.join('?' * len(folders))}){fits} ORDER BY {SORTS['newest']} LIMIT ?",
+            *folders, *(_numbers(self.described(word)) for word in words), limit,
+        )  # fmt: skip
 
     def named(self, words: Sequence[str], limit: int) -> list[Any]:
         """Return the newest files with all of these words in their name, with the folder that they are in."""
@@ -331,11 +306,11 @@ class MediaIndex:
             relative,
             media_id,
         )
-        row = _row(folder, root, relative, 0, 0.0)
+        row = row_of(folder, root, relative, 0, 0.0)
         self.places.add(folder, row[2])
         self._database.write(
-            "UPDATE gallery_media SET folder = ?, relative = ?, directory = ?, sort_name = ?, search = ?, mime = ?"
-            " WHERE id = ?", *row[:6], media_id,
+            "UPDATE gallery_media SET folder = ?, relative = ?, directory = ?, sort_name = ?, search = ?, mime = ?,"
+            " drawn = 0 WHERE id = ?", *row[:6], media_id,
         )  # fmt: skip
 
     def forget(self, media_id: int) -> None:
@@ -374,14 +349,33 @@ class MediaIndex:
     def mark_broken(self, media_id: int) -> None:
         self._database.write("UPDATE gallery_media SET broken = 1 WHERE id = ?", media_id)
 
-    def pictures(self) -> Iterator[int]:
-        """Return all pictures that may need a preview, newest first."""
-        rows = self._database.read(
-            "SELECT id FROM gallery_media WHERE substr(mime, 1, 6) = 'image/' AND broken = 0"
-            " AND folder <> ? ORDER BY modified DESC",
-            WEB,
+    # --- Previews that nobody asked for yet ---
+
+    def _to_draw(self, kinds: Sequence[str]) -> tuple[str, list[Any]]:
+        folders = list(self.folders())
+        marks, kind_marks = (",".join("?" * len(items)) for items in (folders, kinds))
+        return (
+            f"drawn = 0 AND broken = 0 AND folder IN ({marks})"
+            f" AND substr(mime, 1, instr(mime, '/') - 1) IN ({kind_marks})",
+            [*folders, *kinds],
         )
-        return iter([row["id"] for row in rows])
+
+    def without_preview(self, kinds: Sequence[str]) -> list[int]:
+        """Return the files of which no small picture was made yet, newest first."""
+        where, values = self._to_draw(kinds)
+        rows = self._database.read(
+            f"SELECT id FROM gallery_media WHERE {where} ORDER BY modified DESC",  # noqa: S608 - question marks
+            *values,
+        )
+        return [row["id"] for row in rows]
+
+    def drawn(self, media_id: int) -> None:
+        self._database.write("UPDATE gallery_media SET drawn = 1 WHERE id = ? AND drawn = 0", media_id)
+
+    def draw_no_more(self, kinds: Sequence[str]) -> None:
+        """The place for previews is full. From now on, the others are made when somebody sees them."""
+        where, values = self._to_draw(kinds)
+        self._database.write(f"UPDATE gallery_media SET drawn = 1 WHERE {where}", *values)  # noqa: S608 - the same
 
 
 def _public(row: Any, pictured: tuple[str, ...]) -> dict[str, Any]:
@@ -415,33 +409,3 @@ def _public(row: Any, pictured: tuple[str, ...]) -> dict[str, Any]:
         "url": f"{base}{way}/{media_id}?v={version}",
         "download_url": "" if web else f"{base}download/{media_id}",
     }
-
-
-def _walk(root: Path) -> Iterator[tuple[str, dict[str, tuple[int, float]] | None]]:
-    """Yield every directory with its media files. Links are skipped, so the walk cannot leave ``root``."""
-    stack = [root]
-    while stack:
-        current = stack.pop()
-        directory = current.relative_to(root).as_posix() if current != root else ""
-        files: dict[str, tuple[int, float]] = {}
-        inside = []
-        try:
-            with os.scandir(current) as entries:
-                for entry in entries:
-                    try:
-                        if entry.is_dir(follow_symlinks=False):
-                            entry.name.encode()
-                            if not entry.name.startswith("."):
-                                inside.append(Path(entry.path))
-                        elif type_here(entry.name) and entry.is_file(follow_symlinks=False):
-                            info = entry.stat(follow_symlinks=False)
-                            name = f"{directory}/{entry.name}" if directory else entry.name
-                            name.encode()  # Names that are not valid text cannot be stored.
-                            files[name] = (info.st_size, info.st_mtime)
-                    except (OSError, UnicodeError):
-                        continue
-        except OSError:
-            yield directory, None
-            continue
-        stack += sorted(inside, reverse=True)
-        yield directory, files

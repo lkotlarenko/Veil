@@ -33,7 +33,7 @@
   "From the desk to the sofa": "Del escritorio al sofá",
   "Everything works with a gamepad alone, including typing. Large text, high contrast and less motion are one click away.": "Todo funciona solo con un mando, también escribir. El texto grande, el contraste alto y menos movimiento están a un clic.",
   "Light on your computer": "Ligero para tu equipo",
-  "Veil uses no processor time while you do nothing, and about 50 MB of memory after the start. Tools load when you open them, and rest when you do not need them.": "Veil no usa el procesador mientras no haces nada, y ocupa unos 50 MB de memoria al arrancar. Las herramientas se cargan cuando las abres y descansan cuando no las necesitas.",
+  "Veil uses no processor time while you do nothing, and about 50 MB of memory after the start, measured on Linux with all tools on and one person. Tools load when you open them, and rest when you do not need them.": "Veil no usa el procesador mientras no haces nada, y ocupa unos 50 MB de memoria al arrancar, medidos en Linux con todas las herramientas activadas y una persona. Las herramientas se cargan cuando las abres y descansan cuando no las necesitas.",
   "The tools": "Las herramientas",
   "A look inside": "Un vistazo por dentro",
   "How it works": "Cómo funciona",

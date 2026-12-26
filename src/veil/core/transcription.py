@@ -12,10 +12,9 @@ from __future__ import annotations
 import json
 import os
 import sys
-import threading
 from array import array
-from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -28,6 +27,7 @@ from veil.core.letters import is_dense, visible
 from veil.core.memory import free_memory
 from veil.core.packaged import part_command, part_folder
 from veil.core.process import RunningProcess, passed_environment
+from veil.core.turns import Turns
 
 if TYPE_CHECKING:
     from veil.core.subtitles import Cue
@@ -108,8 +108,7 @@ class Transcriber:
     def __init__(self, binaries: Binaries, free: Callable[[], int | None] = free_memory) -> None:
         self._binaries = binaries
         self._free = free
-        self._change = threading.Condition()
-        self._busy = False
+        self._turns = Turns()
 
     def options(self) -> dict[str, Any]:
         """Return the models that can be used now, and all languages with the usual ones first."""
@@ -144,30 +143,9 @@ class Transcriber:
             )
         return model, language
 
-    @contextmanager
-    def turn(self, job: Job) -> Iterator[None]:
-        """Wait until nobody else needs the processors for this. It costs nothing while it waits."""
-
-        def wake() -> None:
-            with self._change:
-                self._change.notify_all()
-
-        withdraw = job.on_stop(wake)
-        try:
-            with self._change:
-                if self._busy:
-                    job.progress(current="Waiting for another recording")
-                self._change.wait_for(lambda: not self._busy or job.stopping)
-                job.check()
-                self._busy = True
-        finally:
-            withdraw()
-        try:
-            yield
-        finally:
-            with self._change:
-                self._busy = False
-                self._change.notify_all()
+    def turn(self, job: Job) -> AbstractContextManager[None]:
+        """Wait until nobody else needs the processors for this."""
+        return self._turns.take(job, "Waiting for another recording")
 
     def write_down(self, job: Job, sound: Path, model: str, language: str, tell: Callable[[float], None]) -> Transcript:  # fmt: skip
         """Return what is said in a file of plain samples. ``tell`` hears how much is done, from 0 to 1."""

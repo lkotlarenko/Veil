@@ -33,6 +33,7 @@ from veil.core.packaged import part_command
 from veil.core.process import ProcessError, find_binary, run
 from veil.core.signed_programs import SignedProgram
 from veil.core.this_computer import numbers_in, system_version, this_computer, this_process
+from veil.core.turns import Turns
 from veil.security.files import private_folder, write_private
 from veil.security.outbound import OutboundClient
 from veil.security.paths import new_file_flags
@@ -85,6 +86,7 @@ class Binaries:
         self._known_system = system
         self._lock = threading.RLock()
         self._versions: dict[tuple[str, int, int], str | None] = {}
+        self.looking = Turns()  # Only one picture is described at a time, whoever asked for it.
         self._asked: dict[str, list[str]] = {}  # What each unfinished job fetches.
         jobs.register(OWNER, {KIND: JobHandler(run=self._install_all, keep=3600.0, max_bytes=4 * 1024**3)})
 
@@ -156,7 +158,7 @@ class Binaries:
                 name=package.name,
             )
         kind = self._computer.split("-")[0]
-        oldest = package.systems.get(kind, ())
+        oldest = package.systems.get(self._computer) or package.systems.get(kind, ())
         if self._system >= oldest:
             return ""
         if kind == "macos":
@@ -217,7 +219,8 @@ class Binaries:
             result = run(path, options, timeout=CHECK_TIMEOUT)
         except (ProcessError, ValueError):
             return ""
-        return result.output.decode("utf-8", "replace") if result.code == 0 else ""
+        # Some programs say their version where others put their errors.
+        return (result.output or result.errors).decode("utf-8", "replace") if result.code == 0 else ""
 
     def _examine(self, package: Package, path: Path) -> str | None:
         answer = self._ask(path, package.version_options)

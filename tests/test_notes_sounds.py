@@ -454,7 +454,7 @@ def test_a_second_click_follows_the_first_one(desk: Desk, listens: list[Any]) ->
     sound = desk.add()
     question = {"sound": sound["id"], "model": "whisper-tiny", "language": "auto"}
     turn = desk.veil.addons.transcriber
-    turn._busy = True  # Somebody else is writing something down.
+    turn._turns._busy = True  # Somebody else is writing something down.
     first, second = (desk.browser.post(f"{API}transcribe", question).json["job"]["id"] for _ in range(2))
     assert first == second
     (item,) = desk.note(shown(sound))["sounds"]
@@ -462,7 +462,7 @@ def test_a_second_click_follows_the_first_one(desk: Desk, listens: list[Any]) ->
     wait_for(lambda: (job := desk.veil.jobs.get(first)) and job.current == "Waiting for another recording")
     desk.browser.post("/api/jobs/cancel", {"id": first})
     assert finish(desk.veil.jobs, first).state == CANCELLED
-    turn._busy = False
+    turn._turns._busy = False
     assert desk.browser.post(f"{API}transcribe", question).json["job"]["id"] != first
 
 
@@ -475,14 +475,14 @@ def test_only_what_is_there_can_be_written_down(desk: Desk) -> None:
 def test_a_sound_that_was_deleted_meanwhile_does_no_harm(desk: Desk, listens: list[Any]) -> None:
     sound = desk.add(query="name=a.webm&share=1")
     turn = desk.veil.addons.transcriber
-    turn._busy = True
+    turn._turns._busy = True
     question = {"sound": sound["id"], "model": "whisper-tiny", "language": "auto"}
     job_id = desk.browser.post(f"{API}transcribe", question).json["job"]["id"]
     wait_for(lambda: (job := desk.veil.jobs.get(job_id)) and job.current)
     desk.browser.post(f"{API}unshare", {"all": True})
-    with turn._change:
-        turn._busy = False
-        turn._change.notify_all()
+    with turn._turns._change:
+        turn._turns._busy = False
+        turn._turns._change.notify_all()
     job = finish(desk.veil.jobs, job_id)
     assert job.state in {FAILED, SUCCEEDED} and desk.there() == set()
 

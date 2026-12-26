@@ -325,6 +325,7 @@
   "Spent": "Gastado",
   "Income": "Ingreso",
   "Entries": "Movimientos",
+  "Finance reminder": "Recordatorio de finanzas",
   "There is nothing to show for this currency.": "No hay nada que mostrar en esta moneda.",
   "{n} bills are due soon.": {
    "one": "{n} factura vence pronto.",

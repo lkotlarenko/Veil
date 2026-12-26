@@ -36,10 +36,10 @@ function describeFacts(facts) {
 /**
  * @param {import('./parts.js').Host} host
  * @param {GalleryItem} item
- * @param {{ changes: import('./changes.js').Changes, library: () => import('./parts.js').Library, changed: () => void, redraw: () => void, close: () => void, showFolder: () => void }} options
- *   ``changed`` draws the tile again, ``close`` leaves the picture because it is no longer in its place
+ * @param {{ changes: import('./changes.js').Changes, library: () => import('./parts.js').Library, changed: () => void, redraw: () => void, close: () => void, showFolder: () => void, signal: AbortSignal }} options
+ *   ``changed`` draws the tile again, ``close`` leaves the picture because it is no longer in its place, and ``signal`` ends when something else is shown
  */
-export function describeItem(host, item, { changes, library, changed, redraw, close, showFolder }) {
+export function describeItem(host, item, { changes, library, changed, redraw, close, showFolder, signal }) {
   const { h, button, fill } = host;
   const part = (/** @type {string} */ title, /** @type {any[]} */ ...content) => h('div', { class: 'stack stack-tight fill' }, h('h3', {}, title), ...content);
 
@@ -109,12 +109,22 @@ export function describeItem(host, item, { changes, library, changed, redraw, cl
     note.textContent = reply.address ? t`Address: ${reply.address}` : t('The place where it was taken is written in this file. Whoever gets the file can read it.');
   }, error => { note.hidden = false; note.textContent = host.explain(error); });
 
+  // --- What it shows, in words ---
+
+  const words = h('div', { class: 'fill' }, h('p', { class: 'soft small' }, t('Loading …')));
+  if (!item.web) void host.captions().then(captions => {
+    if (signal.aborted) return;
+    const always = host.switchField({ label: t('Describe every picture that I open'), checked: !!host.addon.values.describe, onChange: checked => { void host.attempt(() => host.saveSettings({ describe: checked })); } });
+    fill(words, captions.panel({ id: item.id, signal }), always.element);
+  }, error => { words.textContent = host.explain(error); });
+
   /** @param {Promise<boolean>} work */
   const leave = async work => { if (await work) close(); };
   return [
     part(t('Stars'), stars),
     part(t('Tags'), tagForm),
     part(t('Albums'), albums, addAlbum),
+    !item.web && ['image', 'video'].includes(item.kind) && part(t('Description'), words),
     part(t('File'), facts, note),
     part(t('Folder'), h('p', { class: 'any-name' }, item.place), !item.web && button({ label: t('Show this folder'), icon: 'folder', onClick: () => { close(); showFolder(); } })),
     part(t('Change'), h('div', { class: 'row' },

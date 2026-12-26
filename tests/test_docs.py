@@ -7,8 +7,17 @@ from pathlib import Path
 
 import pytest
 
+from veil import __version__
+
 ROOT = Path(__file__).resolve().parents[1]
-DOCUMENTS = sorted([*ROOT.glob("*.md"), *(ROOT / "docs").glob("*.md"), *(ROOT / ".github").rglob("*.md")])
+DOCUMENTS = sorted(
+    [
+        *ROOT.glob("*.md"),
+        *(ROOT / "docs").glob("*.md"),
+        *(ROOT / "docs" / "architecture").glob("*.md"),
+        *(ROOT / ".github").rglob("*.md"),
+    ]
+)
 
 
 @pytest.mark.parametrize("document", DOCUMENTS, ids=lambda path: path.name)
@@ -21,6 +30,43 @@ def test_relative_links_point_to_real_files(document: Path) -> None:
     for target in targets:
         if "://" not in target and not target.startswith("mailto:"):
             assert (document.parent / target).exists(), f"{document.name} links to missing {target}"
+
+
+def anchors(document: Path) -> set[str]:
+    """Return what GitHub makes of the headings."""
+    text = re.sub(r"(?s)```.*?```", "", document.read_text(encoding="utf-8"))
+    headings = [re.sub(r"[`*]|\]\([^)]*\)", "", name) for name in re.findall(r"(?m)^#+ (.+)$", text)]
+    return {re.sub(r"[^\w\- ]", "", name.lower()).replace(" ", "-") for name in headings}
+
+
+@pytest.mark.parametrize("document", DOCUMENTS, ids=lambda path: path.name)
+def test_links_lead_to_a_heading_that_exists(document: Path) -> None:
+    for target, anchor in re.findall(r"\]\(([^)#\s:]*)#([^)\s]+)\)", document.read_text(encoding="utf-8")):
+        file = document.parent / target if target else document
+        if file.suffix == ".md":
+            assert anchor in anchors(file), f"{document.name} links to {target}#{anchor}"
+
+
+# Each of these says for which version it was read last. Read it again before you raise the number.
+WITH_VERSION = [
+    "ARCHITECTURE.md", "SECURITY.md", "docs/ADDON_SDK.md", "docs/BENCHMARKS.md", "docs/CONFIGURATION.md", "docs/MAINTAINERS.md", "docs/USER_GUIDE.md",
+    *(f"docs/architecture/{name}.md" for name in ("addons", "core", "security", "subsystems")),
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("name", WITH_VERSION)
+def test_the_main_documents_belong_to_this_version(name: str) -> None:
+    start = "\n".join((ROOT / name).read_text(encoding="utf-8").splitlines()[:5])
+    assert re.findall(r"\*This describes Veil ([\d.]+)\.\*", start) == [__version__]
+
+
+def test_maintainers_find_every_part_of_the_architecture() -> None:
+    hub = (ROOT / "docs" / "MAINTAINERS.md").read_text(encoding="utf-8")
+    parts = {file.name for file in (ROOT / "docs" / "architecture").glob("*.md")}
+    assert parts == set(re.findall(r"\]\(architecture/([\w.]+)\)", hub))
+    assert len((ROOT / "ARCHITECTURE.md").read_text(encoding="utf-8").splitlines()) <= 300, (
+        "It is an overview. Details belong into docs/architecture."
+    )
 
 
 # Files from other projects keep their licence. THIRD_PARTY_NOTICES.md contains its text.

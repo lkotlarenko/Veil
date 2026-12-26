@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from contextlib import suppress
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -45,6 +46,18 @@ def scan(veil: Application, browser: Browser) -> None:
         if number < 2:
             text = "Donaudampfschifffahrtsgesellschaft" * 3 + "\n\nsecond paragraph"
             addon.texts.keep(sent.json["page"]["id"], number, ["tesseract-deu"], PageText(9, 9, [], text))
+
+
+def describe(veil: Application, browser: Browser) -> None:
+    """A picture with a long name and every kind of text, one of them locked."""
+    name = "Donaudampfschifffahrtsgesellschaft-" * 3 + "holiday.png"
+    sent = browser.send("POST", "/api/files/upload", picture(7), {"Content-Type": "application/octet-stream", "X-Veil-Name": name})  # fmt: skip
+    job = browser.post("/api/addons/caption/add", {"files": [sent.json["file"]["ref"]]}).json["job"]["id"]
+    assert finish(veil.jobs, job).state == "succeeded"
+    words = {"short": "A ship on a river.", "full": "Donaudampfschifffahrtsgesellschaft " * 9, "tags": "Donaudampfschifffahrt, ship, river, holiday"}  # fmt: skip
+    for style, text in words.items():
+        saved = browser.post("/api/addons/caption/captions/save", {"id": "1", "style": style, "language": "en", "text": text})  # fmt: skip
+        assert saved.status == 200, saved.json
 
 
 def share(veil: Application, browser: Browser) -> None:
@@ -165,6 +178,7 @@ def lived_in(
     browser.send("POST", "/api/addons/drop/upload?name=notes.txt", b"text", {"Content-Type": "application/octet-stream"})  # fmt: skip
     share(filled, browser)
     scan(filled, browser)
+    describe(filled, browser)
     plan(browser)
     spend(browser)
     feel_well(browser)
@@ -201,6 +215,13 @@ def test_every_screen_fits(open_page: OpenPage, lived_in: Application, name: str
         page.evaluate("place => { location.hash = `#/${place}`; }", screen)
         page.wait_for_timeout(120)
         page.wait_for_function("() => !document.querySelector('main .spinner')", timeout=30_000)
+        with suppress(
+            playwright.TimeoutError
+        ):  # A busy computer draws later. A page that never gets a heading is reported below.
+            page.wait_for_function(
+                "() => [...document.querySelectorAll('main h1')].some(item => item.checkVisibility())",
+                timeout=10_000,
+            )
         page.evaluate("() => { document.querySelectorAll('main details').forEach(item => { item.open = true; }); scrollTo(0, 0); }")  # fmt: skip
         page.wait_for_timeout(80)
         if folder := os.environ.get("SHOTS"):

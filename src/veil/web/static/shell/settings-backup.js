@@ -231,7 +231,7 @@ const place = ({ id, name, ready }) => [id, name, ready];
 export function backupPart(list) {
   const { owner } = list.person;
   /** Only the owner has services. @returns {Promise<Service[]>} */
-  const loadServices = async () => (owner ? (await api('/api/services')).services : []);
+  const loadServices = async () => (owner ? (await api('/api/services')).services.filter((/** @type {{ purpose: string }} */ { purpose }) => purpose === 'storage') : []);
   const element = h('div', { class: 'settings-part' });
   const [notice, make, plan, restore] = [0, 1, 2, 3].map(() => h('div', {}));
   let shown = '';

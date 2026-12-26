@@ -5,6 +5,8 @@
 from __future__ import annotations
 
 import logging
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -54,3 +56,44 @@ def test_the_real_reason_is_in_the_log_and_not_on_the_screen(
     assert "folder in which it should start does not exist" in caplog.text
     assert str(tmp_path) not in caplog.text
     assert process.log.name == "veil"
+
+
+def test_an_error_never_opens_a_window_that_waits_for_a_click(tmp_path: Path) -> None:
+    """A program without a console shows a box for an error that nobody caught, on Windows, and hangs until then."""
+    code = f"from veil.core import packaged; packaged.run_part([packaged.RUN, {'veil.core.backup.copy_worker'!r}])"
+    ended = subprocess.run(  # It gets no task, so it cannot do anything.
+        [sys.executable, "-c", code], input=b"", capture_output=True, cwd=tmp_path, timeout=60, check=False,
+        env={**os.environ, "PYTHONPATH": str(SOURCE.parent)},
+    )  # fmt: skip
+    assert ended.returncode == 1
+    assert b"JSONDecodeError" in ended.stderr
+
+
+def test_a_program_ends_by_itself_in_the_way_it_wants(capsys: pytest.CaptureFixture[str]) -> None:
+    def broken() -> None:
+        raise ValueError("no")
+
+    def wanted() -> None:
+        raise SystemExit(7)
+
+    with pytest.raises(SystemExit) as ended:
+        packaged.without_window(broken)
+    assert ended.value.code == 1 and "ValueError: no" in capsys.readouterr().err
+    with pytest.raises(SystemExit) as ended:
+        packaged.without_window(wanted)
+    assert ended.value.code == 7
+
+
+def test_an_error_is_no_problem_without_a_place_to_print(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "stderr", None)
+    with pytest.raises(SystemExit) as ended:
+        packaged.without_window(lambda: int("nothing"))
+    assert ended.value.code == 1
+
+
+def test_a_package_runs_nothing_but_its_own_parts(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "argv", ["veil"])
+    for name in ("http.server", "this", "veil", "veil.app", "../veil", ""):
+        with pytest.raises(SystemExit) as ended:
+            packaged.run_part([packaged.RUN, name])
+        assert ended.value.code == 2, name

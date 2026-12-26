@@ -15,10 +15,12 @@ from pathlib import Path
 from typing import Any
 
 from veil.core.errors import Problem
+from veil.core.finding import plain
+from veil.core.naming import natural
 from veil.security.paths import typed_folder
 
 MAX_KNOWN = 5000
-MAX_SHOWN = 500
+MAX_SHOWN = 200  # At once. The page asks for more while somebody scrolls.
 
 
 class FolderPicker:
@@ -48,16 +50,15 @@ class FolderPicker:
             raise Problem("This list is out of date. Please choose the folder again.")
         return path
 
-    def open(self, folder_id: str) -> dict[str, Any]:
-        """Return the folders inside one folder, or good places to start."""
+    def open(self, folder_id: str, search: str = "", start: int = 0, near: str = "") -> dict[str, Any]:
+        """Return a part of the folders inside one folder, or good places to start.
+
+        ``search`` is a part of their name. The first part always reaches as far as the folder ``near``.
+        """
         if not folder_id:
-            return {
-                "name": "",
-                "parent": None,
-                "folders": [self.describe(path) for path in places()],
-                "more": False,
-            }
-        return self._list(self.find(folder_id))
+            starts = [self.describe(path) for path in places()]
+            return {"name": "", "parent": None, "folders": starts, "total": len(starts)}
+        return self._list(self.find(folder_id), search, start, near)
 
     def open_address(self, address: object) -> dict[str, Any]:
         """Return the same for a folder whose address the owner typed. They still have to choose it."""
@@ -69,19 +70,26 @@ class FolderPicker:
             )
         return self._list(path)
 
-    def _list(self, path: Path) -> dict[str, Any]:
+    def _list(self, path: Path, search: str = "", start: int = 0, near: str = "") -> dict[str, Any]:
         try:
             with os.scandir(path) as entries:
                 found = [Path(entry.path) for entry in entries if _is_shown(entry)]
         except OSError:
             raise Problem("This folder cannot be opened.") from None
-        found.sort(key=lambda item: item.name.casefold())
+        words = plain(search).split()
+        found = [item for item in found if all(word in plain(item.name) for word in words)]
+        found.sort(key=lambda item: natural(plain(item.name)))
+        start, end = max(0, start), max(0, start) + MAX_SHOWN
+        with self._lock:
+            back = self._known.get(near)
+        if start == 0 and back in found:
+            end = max(end, found.index(back) + 1)
         starts = path in places() or path.parent == path
         return {
             **self.describe(path),
             "parent": "" if starts else self.describe(path.parent)["id"],
-            "folders": [self.describe(item) for item in found[:MAX_SHOWN]],
-            "more": len(found) > MAX_SHOWN,
+            "folders": [self.describe(item) for item in found[start:end]],
+            "total": len(found),
         }
 
 

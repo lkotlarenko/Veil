@@ -19,8 +19,8 @@ from PIL import Image
 
 from tests.files import picture
 from tests.helpers import Browser, finish, wait_for
-from veil.addons.gallery import addon as gallery_addon
-from veil.addons.gallery import index as gallery_index
+from veil.addons.gallery import disk as gallery_disk
+from veil.addons.gallery import lists as gallery_lists
 from veil.addons.gallery.addon import GalleryAddon
 from veil.addons.gallery.choice import Choice
 from veil.app import Application
@@ -171,7 +171,7 @@ def test_a_folder_that_cannot_be_read_keeps_its_files(gallery: GalleryAddon, med
 def test_the_number_of_files_is_limited(
     gallery: GalleryAddon, media: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(gallery_index, "MAX_FILES", 2)
+    monkeypatch.setattr(gallery_disk, "MAX_FILES", 2)
     for number in range(3):
         add(media, f"{number}.jpg")
     with pytest.raises(Problem, match="up to 2 files"):
@@ -201,7 +201,7 @@ def test_a_page_reads_only_the_parts_it_shows(veil: Application, browser: Browse
     stranger = Browser(browser.port)
     stranger.login()
     assert stranger.get(f"{BASE}items?list={reply['list']}").status == 409, "lists belong to one browser"
-    for _ in range(gallery_addon.MAX_LISTS):
+    for _ in range(gallery_lists.MAX_LISTS):
         browser.post(BASE + "browse", {})
     assert browser.get(f"{BASE}items?list={reply['list']}").json["code"] == "list_gone"
 
@@ -233,7 +233,7 @@ def test_a_search_for_files_can_be_cancelled(
 ) -> None:
     add(media, "a.jpg")
 
-    def endless(check: Callable[[], None], progress: Callable[[int], None]) -> dict[str, int]:
+    def endless(check: Callable[[], None], progress: Callable[[int], None], **more: Any) -> dict[str, int]:
         while True:
             check()
             time.sleep(0.01)
@@ -254,9 +254,9 @@ def test_a_search_that_had_to_wait_does_not_block_later_ones(
     add(media, "a.jpg")
     real = gallery.index.scan
 
-    def slow(*args: Any) -> dict[str, int]:
+    def slow(*args: Any, **more: Any) -> dict[str, int]:
         time.sleep(0.2)
-        return real(*args)
+        return real(*args, **more)
 
     monkeypatch.setattr(gallery.index, "scan", slow)
     for _ in range(4):
@@ -390,8 +390,9 @@ def test_the_cache_has_a_limit(gallery: GalleryAddon, media: Path) -> None:
 
 
 def test_all_previews_can_be_prepared(
-    veil: Application, browser: Browser, gallery: GalleryAddon, media: Path
+    veil: Application, browser: Browser, gallery: GalleryAddon, media: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(type(gallery.films), "ready", False)
     for number in range(5):
         add(media, f"{number}.png", picture(number))
     add(media, "bad.jpg")
@@ -406,7 +407,7 @@ def test_all_previews_can_be_prepared(
 def test_a_folder_with_too_many_files_is_explained(
     veil: Application, gallery: GalleryAddon, media: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(gallery_index, "MAX_FILES", 0)
+    monkeypatch.setattr(gallery_disk, "MAX_FILES", 0)
     add(media, "a.jpg")
     job = finish(veil.jobs, gallery.start_scan()["id"])
     assert job.state == FAILED and "Choose smaller folders" in job.error

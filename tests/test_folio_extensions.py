@@ -119,9 +119,9 @@ def test_only_sound_offers_are_used() -> None:
     )
     newer = {"sources": [{**good, "minAppVersion": "0.10"}, {**good, "maxAppVersion": "0.7.3"}]}
     assert [offer["problem"] for offer in read_index(json.dumps(newer).encode(), "https://r.example/")[1]] == [
-        packages.NEWER, packages.OLDER,
+        packages.NEWER, "",
     ]  # fmt: skip
-    for data in (b"", b"{", b"{}", b"[]", b"[" * 100_000, b'{"sources": 5}'):
+    for data in (b"", b"{", b"{}", b"5", b"null", b"[" * 100_000, b'{"sources": 5}'):
         with pytest.raises(Problem):
             read_index(data, "https://r.example/")
 

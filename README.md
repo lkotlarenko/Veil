@@ -31,7 +31,8 @@ on a phone, a tablet, a TV or the computer itself.
 - **Safe in your network.** Only this computer can connect until you allow your Wi-Fi. Then every device needs your password or a code
   from you, and the connection is encrypted.
 - **For everybody at home.** Everybody can have their own password and their own things that nobody else sees. Share a note, an album or a deck when you want to.
-- **Light.** 0 ms of processor time and no wake-ups while idle, and about 50 MB of memory for the server after the start. Tools load when you open them and rest when you do not need them.
+- **Light.** 0 ms of processor time and no wake-ups while idle, and about 50 MB of memory for the server after the start ([measured](docs/BENCHMARKS.md) from the source code on Linux with a Ryzen 5 4600G, all tools on, one
+  person, without the icon next to the clock). Tools load when you open them and rest when you do not need them.
 - **Out of the way.** While you play, record or work with something heavy, Veil uses less of the computer and nothing pops up.
 - **From the desk to the sofa.** Everything works by touch, mouse, keyboard, or with a gamepad alone, including typing.
 - **One app for many small jobs.** The tools work together: send files from the Gallery to a tool, and find the results in the Gallery.
@@ -72,6 +73,7 @@ on a phone, a tablet, a TV or the computer itself.
 | **Docs** | Writes documents with tables, pictures and older versions, opens and makes Word and OpenDocument files. Puts texts, pictures and signatures on PDFs, and fills in forms |
 | **Scan** | Photograph letters and receipts with the phone, and get clean, straight pages and PDFs on every device |
 | **PDF** | Join, split, sort and turn pages, make files smaller, take out hidden details, pictures to PDF and back |
+| **Caption** | Describes pictures in words, on your own computer: a short sentence, an alternative text for posts, or words to search for. The Gallery shows them below a picture and finds pictures by them |
 | **Editor** | Pictures: crop, light and colours, hide private places, up to 100 at once. GIFs: frame by frame, also from photos and videos. Videos: cut, join, crop, change speed, subtitles from speech. Sound: cut, join, remove noise and silence. Shows and removes hidden details of all files |
 | **Media Downloader** | Saves videos or their sound from web pages, also whole playlists, with covers, chapters and subtitles. Off until you switch it on, and never gets around copy protection |
 | **Guide** | Explains all of this inside Veil: every tool with tips, first steps, ways through several tools, and your keys and buttons |
@@ -173,6 +175,7 @@ What was planned and what is still wanted is in the [roadmap](docs/ROADMAP.md).
 | [Security](SECURITY.md), and how to report a problem | [Signing and releases](docs/SIGNING_AND_RELEASES.md) |
 | [Privacy](PRIVACY.md) | [Roadmap](docs/ROADMAP.md) |
 | [Help with testing](docs/TESTER_GUIDE.md) | [Translate Veil](docs/TRANSLATING.md) |
+| [Measurements](docs/BENCHMARKS.md) | [For maintainers](docs/MAINTAINERS.md) |
 | [Changelog](CHANGELOG.md) | [Code of conduct](CODE_OF_CONDUCT.md) |
 
 ## Take part

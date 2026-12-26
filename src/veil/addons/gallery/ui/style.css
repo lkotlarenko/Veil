@@ -9,7 +9,8 @@
   @media (max-width: 60rem) { .gallery-wide { display: none; } }
 
   /* Where you are, a new folder, and which view. */
-  .gallery-place { display: flex; align-items: center; min-width: 0; gap: var(--space-2); }
+  .gallery-place { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; gap: var(--space-2); }
+  .gallery-place > nav.grow { min-width: min(100%, 8rem); }
   .gallery-place > .button, .gallery-place > .choice { flex: none; }
   .gallery-trail { display: flex; align-items: center; min-width: 0; overflow: hidden; padding: var(--space-1); margin: calc(var(--space-1) * -1); }
   .gallery-trail > li { display: flex; align-items: center; flex: 0 0 auto; max-width: 16rem; }
@@ -45,7 +46,6 @@
 
   @media (max-width: 64rem) { .gallery-side, .gallery-side-button { display: none; } }
   @media (max-width: 48rem) {
-    .gallery-place { flex-wrap: wrap; }
     .gallery-place > nav.grow { flex: 1 0 100%; }
     .gallery-place > .choice { margin-inline-end: auto; }
     .gallery-new { order: 1; }

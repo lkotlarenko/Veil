@@ -5,6 +5,7 @@
 import { openDialog, toast } from './dialog.js';
 import { button, explain, fill, h, icon } from './dom.js';
 import { textField } from './form.js';
+import { longList } from './long-list.js';
 
 /**
  * Choose one of several things. Unlike a menu of the browser, a gamepad can use it.
@@ -18,13 +19,19 @@ export async function choose(title, options, current) {
   /** @type {T | undefined} */
   let chosen;
   const start = Math.max(0, options.findIndex(option => option.value === current));
-  const dialog = openDialog({ title, content: [h('div', { class: 'folder-list short' }, options.map((option, index) => h('button', {
-    type: 'button', class: `folder ${option.danger ? 'problem' : ''}`, data: index === start ? { first: '' } : {}, 'aria-current': current !== undefined && option.value === current ? 'true' : null,
-    on: { click: () => { chosen = option.value; dialog.close(); } },
-  }, option.sign || (option.icon && icon(option.icon)), h('span', { class: 'grow stack stack-none' }, h('span', { class: 'any-name' }, option.label), option.note && h('span', { class: 'soft small' }, option.note)),
-  current !== undefined && option.value === current && icon('check'))))] });
+  const rows = longList({
+    items: options, first: start, text: option => `${option.label} ${option.note || ''}`,
+    row: (option, index) => h('button', {
+      type: 'button', class: `folder ${option.danger ? 'problem' : ''}`, data: index === start ? { first: '' } : {}, 'aria-current': current !== undefined && option.value === current ? 'true' : null,
+      on: { click: () => { chosen = option.value; dialog.close(); } },
+    }, option.sign || (option.icon && icon(option.icon)), h('span', { class: 'grow stack stack-none' }, h('span', { class: 'any-name' }, option.label), option.note && h('span', { class: 'soft small' }, option.note)),
+    current !== undefined && option.value === current && icon('check')),
+  });
+  await rows.start();
+  const dialog = openDialog({ title, content: [rows.element], ...(rows.search ? { top: [rows.search] } : {}) });
   dialog.body.classList.add('fill');
   await dialog.closed;
+  rows.end();
   return chosen;
 }
 

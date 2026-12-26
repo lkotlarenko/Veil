@@ -143,7 +143,7 @@ class FolioAddon(AboutFolio, Addon):
             ),
             Route("GET", "icon", self._icon),
             Route(
-                "POST", "repository", lambda call: {"id": self.desk.repositories.add(call.text("url", 2000))}
+                "POST", "repository", lambda call: self.desk.repositories.add_all(call.text("url", 20_000))
             ),
             Route("POST", "repository-remove", self._remove_repository),
             Route("POST", "install", self._install, MAX_LIST),

@@ -31,7 +31,7 @@ export const SECTIONS = [
   { id: 'notifications', name: t('Notifications'), icon: 'bell', text: t('What Veil may tell you, where and when'), cards: [
     { title: t('Notifications'), words: t('alerts messages bell') },
     { title: t('Where'), options: [t('Messages in this browser'), t('Messages on the computer that runs Veil'), t('Show details'), t('Send a test notification')], hidden: [t('Messages on the computer that runs Veil')], words: t('push desktop popup') },
-    { title: t('What'), words: t('reminder tasks backups') },
+    { title: t('What'), words: t('reminder tasks backups hide sensitive private details locked phone') },
     { title: t('Quiet times'), options: [t('Do not disturb'), t('Quiet hours')], words: t('night silence mute sleep') }] },
   { id: 'statistics', name: t('Statistics'), icon: 'chart-column', text: t('How you use Veil, and how learning goes'), cards: [
     { title: t('How you use Veil'), words: t('usage most used numbers chart') },

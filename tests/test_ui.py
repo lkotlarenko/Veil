@@ -74,7 +74,13 @@ def test_every_screen_is_readable_and_easy_to_touch(
     check("details")
     page.get_by_role("button", name="Close details").click()
     page.get_by_role("button", name="Close", exact=True).click()
-    page.get_by_role("navigation", name="Main").get_by_role("link", name="Boards").click()
+    boards = page.get_by_role("navigation", name="Main").get_by_role("link", name="Boards")
+    if (
+        not boards.is_visible()
+    ):  # The bar of a phone only holds as many tools as there is room for their names.
+        page.get_by_role("button", name="More").click()
+        boards = page.get_by_role("dialog").get_by_role("link", name="Boards")
+    boards.click()
     expect(page.get_by_role("button", name="Open API")).to_be_visible()
     check("sources")
     page.get_by_role("button", name="Open API").click()
@@ -132,7 +138,7 @@ def test_a_short_task_ends_even_if_answers_overtake_each_other(
     page.evaluate("location.hash = '#/gallery'")
     while "browse" not in held and time.monotonic() < until:
         page.wait_for_timeout(20)
-    (job,) = filled.jobs.all()
+    (job,) = [job for job in filled.jobs.all() if job.kind == "scan"]  # Previews are made as well.
     finish(filled.jobs, job.id)
     page.wait_for_timeout(300)  # The news about the end arrives.
     for name in ("jobs", "browse"):
@@ -426,8 +432,7 @@ def test_order_filter_and_folder(open_page: OpenPage, tmp_path: Path) -> None:
     # New files appear, but never while somebody is looking at others.
     (tmp_path / "media" / "new.png").write_bytes(picture(99))
     page.locator(".tile").nth(3).focus()
-    page.get_by_role("button", name="Sort and filter").click()
-    page.get_by_role("button", name="Look for new files").click()
+    page.get_by_role("button", name="Refresh folder").click()
     expect(page.get_by_text("63 files")).to_be_visible()
 
 

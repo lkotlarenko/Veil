@@ -29,10 +29,11 @@ export const readPath = path => {
 
 /**
  * @param {import('./parts.js').Host} host
- * @param {{ kind: () => string, made: (id: number) => void, removed: () => void }} options
- *   ``kind`` is the kind of files that are shown, ``made`` and ``removed`` run after a folder was made or taken away again
+ * @param {{ kind: () => string, made: (id: number) => void, removed: () => void, refresh: () => void }} options
+ *   ``kind`` is the kind of files that are shown, ``made`` and ``removed`` run after a folder was made or taken away again,
+ *   and ``refresh`` reads the open folder again
  */
-export function createPlaces(host, { kind, made, removed }) {
+export function createPlaces(host, { kind, made, removed, refresh }) {
   const { h, icon, button, fill, toast, explain } = host;
   /** @type {Crumb[]} */
   let trail = [];
@@ -132,11 +133,13 @@ export function createPlaces(host, { kind, made, removed }) {
   };
   const newButton = h('button', { type: 'button', class: 'button gallery-new gallery-slim', title: t('New folder'), 'aria-label': t('New folder'), on: { click: () => { void makeFolder(); } } }, icon('folder-plus'), h('span', {}, t('New folder')));
 
+  const refreshButton = h('button', { type: 'button', class: 'button gallery-new gallery-slim', title: t('Refresh folder'), 'aria-label': t('Refresh folder'), on: { click: refresh } }, icon('refresh-cw'), h('span', {}, t('Refresh folder')));
+
   // --- One view or the other ---
 
   const byFolderLink = h('a', {}, t('Folders'));
   const allLink = h('a', {}, t('All items'));
-  const element = h('div', { class: 'gallery-place' }, treeButton, way, newButton, h('nav', { class: 'choice', 'aria-label': t('View') }, byFolderLink, allLink));
+  const element = h('div', { class: 'gallery-place' }, treeButton, way, refreshButton, newButton, h('nav', { class: 'choice', 'aria-label': t('View') }, byFolderLink, allLink));
   /** Both views of the place that is asked for, also before the server answers. @param {number} to @param {boolean} view */
   const goTo = (to, view) => {
     for (const [link, folderView] of /** @type {[HTMLAnchorElement, boolean][]} */ ([[byFolderLink, true], [allLink, false]])) {

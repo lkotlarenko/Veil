@@ -1,5 +1,7 @@
 # Write an addon for Veil
 
+*This describes Veil 2.1.0.*
+
 This is version 1 of the Veil Addon SDK. It explains how to write an addon, try it, and offer it to others
 from a GitHub repository.
 
@@ -807,7 +809,7 @@ with Veil, so they run inside of it, are written in Python and can do more. Thei
 | `accepts_links` | It takes the address of a web page from others: `action` is what the button says, and `needs` a switch in its settings that must be on |
 
 An addon by somebody else cannot use these fields. How such an addon is built is described in
-[ARCHITECTURE.md](../ARCHITECTURE.md#how-to-add-an-addon). If you miss something in the SDK, open an issue. New services are better than exceptions.
+[How to add an addon](architecture/addons.md#how-to-add-an-addon). If you miss something in the SDK, open an issue. New services are better than exceptions.
 
 ## Versions of the SDK
 

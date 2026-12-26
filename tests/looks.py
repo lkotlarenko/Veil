@@ -57,7 +57,7 @@ SCREENS = [
     "health", "health/body", "health/habits", "health/habit/1", "health/habit/2", "health/trends/weight", "health/trends/water", "health/trends/mood", "health/import",
     "finances", "finances/entries", "finances/entry/1", "finances/plans", "finances/insights", "finances/account/1", "finances/categories", "finances/import", "finances/new/out",
     "books", "books/library", "books/book/1", "books/marks", "books/statistics", "books/read/1", "docs", "docs/document/1", "docs/paper/1", "settings/credits",
-    "notes", "scan", "scan/document/1", "scan/page/1", "pdf", "fetch", "compressor", "converter", "editor", "downloader", "x-hello", "nowhere",
+    "notes", "scan", "scan/document/1", "scan/page/1", "pdf", "caption", "caption/picture/1", "fetch", "compressor", "converter", "editor", "downloader", "x-hello", "nowhere",
 ]  # fmt: skip
 DESKTOP, FULL, WINDOW = [{"viewport": {"width": w, "height": h}} for w, h in ((1366, 768), (1920, 1080), (1024, 768))]  # fmt: skip
 PHONE, SMALL = [{"viewport": {"width": w, "height": 740}, "has_touch": True, "is_mobile": True} for w in (390, 320)]  # fmt: skip

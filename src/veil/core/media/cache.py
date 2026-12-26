@@ -56,6 +56,16 @@ class PictureCache:
         if clean:
             self.clean()
 
+    def is_nearly_full(self) -> bool:
+        """Whether more pictures would soon push out others. This looks at all files, so do not ask often."""
+        used = 0
+        for file in self._folder.glob("*/*"):
+            try:
+                used += file.stat().st_size
+            except OSError:
+                continue
+        return used > self._limit * 0.8
+
     def clean(self, limit: int = 0) -> None:
         """Delete the oldest pictures until a tenth of the space is free again."""
         limit = limit or self._limit

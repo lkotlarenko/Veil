@@ -10,15 +10,18 @@ import secrets
 import time
 from collections.abc import Callable, Collection
 from functools import cached_property
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from veil.core.database import Database, Migration
 from veil.core.errors import Problem
 from veil.core.i18n import t, together
-from veil.core.services.base import Field, StorageService
+from veil.core.services.base import STORAGE, VISION, Field, Service, StorageService
 from veil.core.services.folder import ScopedFolder
 from veil.security.secrets import SecretStore
 from veil.security.service_client import ServiceClient
+
+if TYPE_CHECKING:
+    from veil.core.services.vision import VisionService
 
 MIGRATIONS: tuple[Migration, ...] = (
     (
@@ -48,15 +51,16 @@ class Services:
         self.client = client
         # Who uses services: a name for people, and a question for the ids of those in use.
         self._users: dict[str, tuple[str, Callable[[], Collection[str]]]] = {}
-        self._open: dict[str, StorageService] = {}
+        self._open: dict[str, Service] = {}
 
     @cached_property
-    def _types(self) -> dict[str, type[StorageService]]:
+    def _types(self) -> dict[str, type[Service]]:
         """To add a kind of service, write its class and name it here. Nothing else changes."""
         from veil.core.services.s3 import S3Storage
+        from veil.core.services.vision import VisionService
         from veil.core.services.webdav import WebDavStorage
 
-        return {service.type: service for service in (S3Storage, WebDavStorage)}
+        return {service.type: service for service in (S3Storage, WebDavStorage, VisionService)}
 
     # --- What there is ---
 
@@ -64,7 +68,7 @@ class Services:
         """Describe the forms for a new service."""
         return [
             {
-                "type": kind.type, "name": kind.name, "fields": [item.public() for item in kind.config_schema],
+                "type": kind.type, "name": kind.name, "purpose": kind.purpose, "fields": [item.public() for item in kind.config_schema],
                 "presets": [preset.public() for preset in kind.presets],
             }
             for kind in self._types.values()
@@ -89,8 +93,8 @@ class Services:
             values = json.loads(row["config"])
             found.append(
                 {
-                    "id": row["id"], "type": kind.type, "type_name": kind.name, "name": row["name"], "values": values,
-                    "ready": all(self._secrets.has(_secret(row["id"], item.name)) for item in kind.config_schema if item.kind == "secret"),
+                    "id": row["id"], "type": kind.type, "type_name": kind.name, "purpose": kind.purpose, "name": row["name"], "values": values,
+                    "ready": all(self._secrets.has(_secret(row["id"], item.name)) for item in kind.config_schema if item.kind == "secret" and item.required),
                     "used_by": self.used_by(row["id"]),
                 }
             )  # fmt: skip
@@ -101,9 +105,9 @@ class Services:
         return str(rows[0]["name"]) if rows else ""
 
     def check(self, service_id: str) -> None:
-        """Raise a Problem if somebody chose a service that does not exist."""
-        if service_id:
-            self._row(service_id)
+        """Raise a Problem if somebody chose a place for files that does not exist."""
+        if service_id and self._types[self._row(service_id)["type"]].purpose != STORAGE:
+            raise Problem("This service cannot keep files.")
 
     def used_by(self, service_id: str) -> list[str]:
         return [name for name, asked in self._users.values() if service_id in asked()]
@@ -132,7 +136,7 @@ class Services:
             return clean_folder(value)
         return value.rstrip("/") if item.kind == "address" else value
 
-    def _complete(self, kind: type[StorageService], given: Any, service_id: str) -> dict[str, Any]:
+    def _complete(self, kind: type[Service], given: Any, service_id: str) -> dict[str, Any]:
         """Check the values of a form, and add the secrets that are saved already."""
         if not isinstance(given, dict) or set(given) - {item.name for item in kind.config_schema}:
             raise Problem("Veil could not read this request.")
@@ -144,6 +148,12 @@ class Services:
         for item in kind.config_schema:
             if item.kind == "secret" and not values[item.name]:
                 saved = self._secrets.get(_secret(service_id, item.name)) if service_id and not moved else ""
+                if not saved and not item.required:
+                    if service_id and moved and self._secrets.has(_secret(service_id, item.name)):
+                        raise Problem(
+                            t("Enter “{label}” again, because the address has changed.", label=item.label)
+                        )
+                    continue
                 if not saved:
                     raise Problem(
                         t("Enter “{label}” again, because the address has changed.", label=item.label)
@@ -153,7 +163,7 @@ class Services:
                 values[item.name] = saved
         return values
 
-    def _kind(self, name: str) -> type[StorageService]:
+    def _kind(self, name: str) -> type[Service]:
         if name not in self._types:
             raise Problem("Choose what kind of service it is.")
         return self._types[name]
@@ -194,14 +204,14 @@ class Services:
         """Forget a service. What Veil stored there stays."""
         self._row(service_id)
         if used := self.used_by(service_id):
-            raise Problem(t("{join} still uses this service. Choose another place there first.", join=together(used)), status=409)  # fmt: skip
+            raise Problem(t("{join} still uses this service. Choose something else there first.", join=together(used)), status=409)  # fmt: skip
         self._database.write("DELETE FROM services WHERE id = ?", service_id)
         self._secrets.forget(_secret(service_id, ""))
         self._open.pop(service_id, None)
 
     # --- Using ---
 
-    def _service(self, service_id: str) -> StorageService:
+    def _service(self, service_id: str) -> Service:
         known = self._open.get(service_id)
         if known is None:
             row = self._row(service_id)
@@ -210,7 +220,7 @@ class Services:
             for item in kind.config_schema:
                 if item.kind == "secret":
                     values[item.name] = self._secrets.get(_secret(service_id, item.name)) or ""
-                    if not values[item.name]:
+                    if not values[item.name] and item.required:
                         raise Problem(
                             t("Enter the password or key of “{name}” again. You find it in the settings, under “Services”.", name=row['name']),
                             status=409, code="no_secret",
@@ -221,9 +231,27 @@ class Services:
     def folder(self, service_id: str, path: str, *, shared: bool = False) -> ScopedFolder:
         """Open the folder of one part of Veil. Unless it is ``shared``, only this installation may use it."""
         service = self._service(service_id)
+        if not isinstance(service, StorageService):
+            raise Problem("This service cannot keep files.")
         return ScopedFolder(
             service, str(service.values.get("folder") or ""), path, "" if shared else self.installation
         )
+
+    def eyes(self) -> list[tuple[str, str]]:
+        """The services that can describe pictures: their ids and names."""
+        found = ((row, self._types.get(row["type"])) for row in self._rows())
+        return [
+            (row["id"], row["name"]) for row, kind in found if kind is not None and kind.purpose == VISION
+        ]
+
+    def eye(self, service_id: str) -> VisionService:
+        """Open a service that can describe pictures."""
+        from veil.core.services.vision import VisionService
+
+        service = self._service(service_id)
+        if not isinstance(service, VisionService):
+            raise Problem("This service cannot describe pictures.")
+        return service
 
     @property
     def installation(self) -> str:

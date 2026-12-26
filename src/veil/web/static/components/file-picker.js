@@ -5,8 +5,10 @@
 import { api, upload } from '../kit/api.js';
 import { openDialog, toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
+import { growingList } from '../kit/growing.js';
 import { many, t } from '../kit/i18n.js';
 import { accepted, fits } from '../kit/kinds.js';
+import { searchField } from '../kit/long-list.js';
 import { createOrder } from '../kit/order.js';
 import { sizeText } from './job-card.js';
 
@@ -37,12 +39,9 @@ async function pickFiles({ source, kinds, endings = [], room }) {
   /** @type {Map<string, InputFile>} */
   const chosen = new Map();
   let accepted = false;
-  let search = '';
-  let shown = 0;
-  let request = 0;
+  const life = new AbortController();
   const tiles = h('div', { class: 'pick-grid' });
   const status = h('p', { class: 'soft small', role: 'status' });
-  const more = button({ label: t('Show more'), onClick: () => { void load(); } });
   const use = button({ label: t('Choose files'), kind: 'primary', disabled: true, onClick: () => { accepted = true; dialog.close(); } });
   /** @param {InputFile} file */
   const tile = file => {
@@ -55,31 +54,21 @@ async function pickFiles({ source, kinds, endings = [], room }) {
     } } }, thumbnail(file), h('span', { class: 'cut small' }, file.name), icon('circle-check', 'tick'));
     return element;
   };
-  const load = async (fresh = false) => {
-    if (fresh) shown = 0;
-    const mine = ++request;
-    more.disabled = true;
-    try {
-      const reply = await api(`/api/files?${new URLSearchParams({ source: source.id, search, kinds: kinds.join(','), from: String(shown), limit: String(PAGE) })}`);
-      if (mine !== request) return;
-      const next = reply.items.map(tile);
-      const focused = tiles.contains(document.activeElement) ? /** @type {HTMLElement} */ (document.activeElement).dataset.ref : '';
-      if (fresh) fill(tiles, next); else tiles.append(...next);
-      shown += next.length;
-      more.hidden = !next.length || shown >= reply.total;
-      fill(status, reply.total ? many(reply.total, '{n} file', '{n} files') : search ? t('Nothing matches.') : t`There are no fitting files in the ${source.name} yet.`);
-      if (next.length && document.activeElement === document.body) (next.find((/** @type {HTMLElement} */ item) => item.dataset.ref === focused) || next[0]).focus();
-    } catch (error) { fill(status, explain(error)); } finally { more.disabled = false; }
-  };
-  let pause = 0;
-  const field = h('input', { class: 'input', type: 'search', placeholder: t('Search by name'), 'aria-label': t('Search by name'), autocomplete: 'off', on: { input: () => {
-    clearTimeout(pause);
-    pause = window.setTimeout(() => { search = field.value; void load(true); }, 250);
-  } } });
-  const dialog = openDialog({ title: t`Choose from the ${source.name}`, className: 'large', content: [h('div', { class: 'stack fill' }, h('div', { class: 'search' }, icon('search'), field), status, tiles, h('div', {}, more)), h('div', { class: 'dialog-actions sticky' }, use)] });
-  await load(true);
-  /** @type {HTMLElement | null} */ (tiles.querySelector('button'))?.focus();
+  const failed = (/** @type {unknown} */ error) => { rows.clear(); fill(status, explain(error)); };
+  const search = searchField({ label: t('Search by name'), search: () => { void rows.start().catch(failed); }, down: () => /** @type {HTMLElement | null} */ (tiles.querySelector('button'))?.focus() });
+  const rows = growingList({
+    signal: life.signal, list: tiles, draw: tile, empty: () => h('div'),
+    load: async from => {
+      const reply = await api(`/api/files?${new URLSearchParams({ source: source.id, search: search.input.value, kinds: kinds.join(','), from: String(from), limit: String(PAGE) })}`);
+      fill(status, reply.total ? many(reply.total, '{n} file', '{n} files') : search.input.value ? t('Nothing matches.') : t`There are no fitting files in the ${source.name} yet.`);
+      return reply;
+    },
+  });
+  const dialog = openDialog({ title: t`Choose from the ${source.name}`, className: 'large', top: [search.element, status], content: [rows.element], foot: [use] });
+  await rows.start().catch(failed);
+  (/** @type {HTMLElement | null} */ (tiles.querySelector('button')) || search.input).focus();
   await dialog.closed;
+  life.abort();
   return accepted ? [...chosen.values()] : [];
 }
 

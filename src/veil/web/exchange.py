@@ -85,6 +85,10 @@ class Exchange:
         value = self.data.get(name, "")
         return value[:limit] if isinstance(value, str) else ""
 
+    def number(self, name: str, default: int = 0) -> int:
+        value = self.data.get(name, default)
+        return min(value, 10**9) if type(value) is int else default
+
 
 def owner_only() -> Problem:
     return Problem("Only the owner of this Veil can do this.", status=403, code="owner_only")

@@ -1,0 +1,12 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+@layer addon {
+  .caption-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr)); gap: var(--space-4); width: 100%; margin: 0; padding: 0; list-style: none; }
+  .caption-tile { display: grid; gap: var(--space-1); min-width: 0; padding: var(--space-2); border-radius: var(--radius-1); color: var(--text); text-decoration: none; }
+  .caption-tile:hover { background: var(--surface-sunken); }
+  .caption-tile > img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-1); background: var(--surface-sunken); }
+  .caption-tile > .caption-words { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+  .caption-one { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); align-items: start; gap: var(--space-5); width: 100%; }
+  .caption-one > * { min-width: 0; }
+  .caption-one > img { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; border-radius: var(--radius-1); }
+}

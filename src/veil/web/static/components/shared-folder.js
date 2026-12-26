@@ -6,6 +6,7 @@ import { api } from '../kit/api.js';
 import { openDialog, toast } from '../kit/dialog.js';
 import { h, icon } from '../kit/dom.js';
 import { t } from '../kit/i18n.js';
+import { longList } from '../kit/long-list.js';
 import { memory } from '../kit/memory.js';
 
 /** @typedef {import('../kit/folders.js').Folder} Folder */
@@ -43,11 +44,12 @@ function askForFolders(owners) {
 export async function askFolder(folders, inside) {
   /** @type {Folder | null} */
   let chosen = null;
-  const dialog = openDialog({ title: t('Save to which folder?'), content: [
-    h('div', { class: 'folder-list' }, folders.map((folder, index) => h('button', { type: 'button', class: 'folder', data: index ? {} : { first: '' }, on: { click: () => { chosen = folder; dialog.close(); } } }, icon('folder'), h('span', { class: 'cut' }, folder.name)))),
-    h('p', { class: 'soft small' }, t`Veil makes a folder “${inside}” inside and never replaces your files.`),
-  ] });
+  const rows = longList({ items: folders, text: folder => folder.name, row: (folder, index) => h('button', { type: 'button', class: 'folder', data: index ? {} : { first: '' }, on: { click: () => { chosen = folder; dialog.close(); } } }, icon('folder'), h('span', { class: 'any-name' }, folder.name)) });
+  await rows.start();
+  const note = h('p', { class: 'soft small' }, t`Veil makes a folder “${inside}” inside and never replaces your files.`);
+  const dialog = openDialog({ title: t('Save to which folder?'), content: rows.search ? [rows.element] : [rows.element, note], ...(rows.search ? { top: [note, rows.search] } : {}) });
   await dialog.closed;
+  rows.end();
   return chosen;
 }
 

@@ -32,8 +32,8 @@ class AboutMeds(Described):
     migrations = Later(2, _tables)
     own_files = (OwnFiles("photos", N("Photos of medicines"), folder="photos"),)
     notifies = (
-        Topic(DOSE, N("Time to take something"), N("At the planned time, with a button to say that you took it. The names of medicines are only shown inside of Veil.")),
-        Topic(SUPPLY, N("Running low"), N("When the supply of a medicine falls to the number that you chose for it.")),
+        Topic(DOSE, N("Time to take something"), N("At the planned time, with a button to say that you took it. The names of medicines are only shown inside of Veil."), outside=N("Medicine reminder")),
+        Topic(SUPPLY, N("Running low"), N("When the supply of a medicine falls to the number that you chose for it."), outside=N("Medicine reminder")),
     )  # fmt: skip
     shares = (Shareable("medicine", whole=True),)
     calendar_feeds = (

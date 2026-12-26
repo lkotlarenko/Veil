@@ -5,6 +5,8 @@
 from __future__ import annotations
 
 import sys
+import traceback
+from collections.abc import Callable
 from pathlib import Path
 
 _PACKAGE = Path(__file__).resolve().parents[1]
@@ -70,5 +72,18 @@ def run_part(arguments: list[str]) -> bool:
     if name not in PARTS:
         raise SystemExit(2)
     sys.argv[1:] = arguments[2:]
-    runpy.run_module(name, run_name="__main__")
+    without_window(lambda: runpy.run_module(name, run_name="__main__"))
     return True
+
+
+def without_window(main: Callable[[], object]) -> None:
+    """Run a program, and end it with a fault if an error is left over.
+
+    An installed Veil has no console. For an error that nobody caught, Windows would show a box with technical words and
+    wait until somebody closes it. Veil would neither end nor know that anything went wrong.
+    """
+    try:
+        main()
+    except Exception as exc:
+        traceback.print_exc()  # Without a place to print, nothing happens.
+        raise SystemExit(1) from exc

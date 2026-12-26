@@ -118,6 +118,10 @@ class Job:
         """How many threads one helper may use, as an option for programs. Fewer while somebody needs the computer."""
         return str(self.engine.governor.threads())
 
+    def has_to_step_back(self) -> bool:
+        """Whether somebody needs the computer now. Work that nobody waits for then ends, and goes on later."""
+        return self.background and self.engine.governor.look().busy
+
     @property
     def cancelled(self) -> bool:
         """Whether somebody stopped it on purpose."""

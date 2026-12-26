@@ -65,18 +65,32 @@ def test_strangers_see_no_folders(server: Browser) -> None:
     assert Browser(server.port).post("/api/folders", {}).status == 401
 
 
-def test_long_lists_are_cut_and_memory_is_limited(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_long_lists_come_in_parts_and_memory_is_limited(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(picker, "MAX_SHOWN", 3)
-    monkeypatch.setattr(picker, "MAX_KNOWN", 10)
+    monkeypatch.setattr(picker, "MAX_KNOWN", 30)
     for number in range(20):
-        (home / "Documents" / f"{number:02}").mkdir()
+        (home / "Documents" / f"Year {number}").mkdir()
     choice = picker.FolderPicker()
     documents = choice.describe(home / "Documents")["id"]
     reply = choice.open(documents)
-    assert [item["name"] for item in reply["folders"]] == ["00", "01", "02"] and reply["more"] is True
-    for number in range(20):
+    assert [item["name"] for item in reply["folders"]] == ["Year 0", "Year 1", "Year 2"]
+    assert reply["total"] == 20
+    assert [item["name"] for item in choice.open(documents, start=18)["folders"]] == ["Year 18", "Year 19"]
+    # Whoever comes back from a folder far down finds it in the first part.
+    back = choice.open(documents, start=9)["folders"][0]
+    assert choice.open(documents, near=back["id"])["folders"][-1] == back
+    for number in range(40):
         choice.describe(home / str(number))
-    assert len(choice._known) == 10
+    assert len(choice._known) == 30
+
+
+def test_a_long_list_can_be_searched(browser: Browser, home: Path) -> None:
+    for name in ("Café 2024", "Cafeteria", "Garden"):
+        (home / "Documents" / name).mkdir()
+    documents = folders(browser, folders(browser)["home"])["Documents"]
+    reply = browser.post("/api/folders", {"id": documents, "search": "cafe"}).json
+    assert [item["name"] for item in reply["folders"]] == ["Café 2024", "Cafeteria"] and reply["total"] == 2
+    assert browser.post("/api/folders", {"id": documents, "search": "../"}).json["total"] == 0
 
 
 # --- A typed address ---

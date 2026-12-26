@@ -7,7 +7,7 @@ Pages only know the number of a folder. Its place on the disk stays here.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -77,12 +77,29 @@ class Places:
     def newest(self) -> int:
         return int(self._database.read("SELECT IFNULL(MAX(id), 0) AS id FROM gallery_places")[0]["id"])
 
+    def stamps(self, folder: int) -> dict[str, str]:
+        """Return all folders inside of a chosen one, with what they looked like when they were last read."""
+        rows = self._database.read("SELECT directory, stamp FROM gallery_places WHERE folder = ?", folder)
+        return {row["directory"]: row["stamp"] for row in rows}
+
+    def remember(self, folder: int, stamps: Mapping[str, str]) -> None:
+        """Write down what folders look like, after their files were compared."""
+        known = self.stamps(folder)
+        new = [(stamp, folder, place) for place, stamp in stamps.items() if known.get(place, stamp) != stamp]
+        for start in range(0, len(new), BATCH):
+            with self._database.transaction():
+                for values in new[start : start + BATCH]:
+                    self._database.write(
+                        "UPDATE gallery_places SET stamp = ? WHERE folder = ? AND directory = ?", *values
+                    )
+
     def compare(
-        self, folder: int, seen: Collection[str], with_files: Iterable[str], unreadable: Sequence[str], newest: int
+        self, folder: int, seen: Collection[str], with_files: Iterable[str], unreadable: Sequence[str], newest: int,
+        within: str = "",
     ) -> int:  # fmt: skip
         """Write what a search of the disk found. Return how many folders are new or gone.
 
-        Places after ``newest`` were made while the search ran, so it may have missed them.
+        Places after ``newest`` were made while the search ran, so it may have missed them. It only looked ``within`` a place.
         """
         there = set(seen) if len(seen) <= MAX_PLACES else with_parents(with_files)
         known = {
@@ -94,7 +111,7 @@ class Places:
         new = sorted(there - known.keys())
         gone = [
             number for directory, number in known.items()
-            if directory and directory not in there and number <= newest and not is_below(directory, unreadable)
+            if directory and directory not in there and number <= newest and is_below(directory, [within]) and not is_below(directory, unreadable)
         ]  # fmt: skip
         for start in range(0, len(new), BATCH):  # Short transactions, so that nobody has to wait.
             with self._database.transaction():
@@ -112,6 +129,7 @@ class Places:
     def forget_folder(self, folder: int) -> None:
         """Forget what is inside of a chosen folder. The folder itself keeps its number."""
         self._database.write("DELETE FROM gallery_places WHERE folder = ? AND directory <> ''", folder)
+        self._database.write("UPDATE gallery_places SET stamp = '' WHERE folder = ?", folder)
 
     def full(self) -> bool:
         return int(self._database.read("SELECT COUNT(*) AS n FROM gallery_places")[0]["n"]) >= MAX_PLACES

@@ -81,7 +81,14 @@ _PERMISSIONS = {"network", "storage", "input_files", "study_cards"} | {
 }  # fmt: skip
 # Only addons that are a part of Veil can have these. They run inside of it.
 _OWN_FIELDS = {"provides", "accepts_links"}
-_OWN_PERMISSIONS = {"folders", "shared_folders", "calendar_feeds", "other_measures", "own_servers"}
+_OWN_PERMISSIONS = {
+    "folders",
+    "shared_folders",
+    "calendar_feeds",
+    "other_measures",
+    "own_servers",
+    "captions",
+}
 # What only addons by other people need, because the others have tables and folders of their own.
 _GUEST_PERMISSIONS = {"database", "library", "offer_files", "keep_files", "services", "badge"}
 # Buttons of a gamepad that do nothing on a page until it says what. People can put them elsewhere.
@@ -339,7 +346,7 @@ def _capabilities(data: object, own: bool, sdk: int) -> Capabilities:
         folders=tuple(folders), network=tuple(dict.fromkeys(hosts)), shared_folders=_switch(item, "shared_folders"),
         input_files=_switch(item, "input_files"), study_cards=_switch(item, "study_cards"), calendar_feeds=_switch(item, "calendar_feeds"),
         other_measures=_switch(item, "other_measures"), own_servers=_switch(item, "own_servers"),
-        storage=_switch(item, "storage"), required_binaries=tuple(programs), database=_switch(item, "database"),
+        captions=_switch(item, "captions"), storage=_switch(item, "storage"), required_binaries=tuple(programs), database=_switch(item, "database"),
         library=library, offer_files=offered, keep_files=keeps, services=_switch(item, "services"),
         badge=_switch(item, "badge"), **{name: _switch(item, name) for name in sorted(_SECOND_PERMISSIONS)},
     )  # fmt: skip

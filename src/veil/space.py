@@ -23,6 +23,7 @@ from veil.core.backup.contents import Contents
 from veil.core.backup.swap import TRYING, Swap
 from veil.core.binaries import Binaries
 from veil.core.calendar_feeds import FeedSource
+from veil.core.captions import store as captions
 from veil.core.community import tables as community
 from veil.core.community.guests import Guests
 from veil.core.database import Database, Migration, fit
@@ -85,6 +86,7 @@ def steps(addons: Sequence[type[Described]]) -> dict[str, Sequence[Migration]]:
         "notifications": notes.MIGRATIONS,
         "stands": stands.MIGRATIONS,
         "statistics": statistics.MIGRATIONS,
+        "captions": captions.MIGRATIONS,
         # Only the number: an older version must notice that the database of the computer is newer than it knows.
         "household": tuple(() for _ in people.MIGRATIONS),
         **AddonRegistry.migrations(addons),
@@ -212,7 +214,7 @@ class Space:
                 kind="veil",
             )
         )
-        self.jobs.on_end.append(tasks.TaskNews(sender, self._place_of))
+        self.jobs.on_end.append(tasks.TaskNews(sender, self._place_of, self.notifications.hides))
         contents = self.contents(folders.data)
         self.backups = backup.Backups(
             self.database, self.secrets, self.jobs, services, self.events, contents, self.steps, self.swap, sender,

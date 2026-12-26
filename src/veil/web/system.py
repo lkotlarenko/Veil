@@ -208,7 +208,12 @@ def post_folders(exchange: Exchange) -> dict[str, Any]:
     """List folders to choose from. The owner's page knows them only by name and id."""
     if exchange.data.get("address"):
         return exchange.app.picker.open_address(exchange.data["address"])
-    return exchange.app.picker.open(exchange.text("id", 64))
+    return exchange.app.picker.open(
+        exchange.text("id", 64),
+        exchange.text("search", 200),
+        exchange.number("from", 0),
+        exchange.text("near", 64),
+    )
 
 
 def addon_endpoints(addon: Addon) -> list[Endpoint]:

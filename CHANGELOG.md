@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.1.0 — In your words
+
+### Added
+- **Caption**, a new tool that describes pictures in words. It writes a short description, an alternative text for posts and websites, or words to search for, in English, Portuguese and Spanish. Everything is done on your own computer, with a free
+  program and a model that you set up with one click. The installers did not grow for it.
+- **Descriptions in the Gallery.** Every picture and video has them in its details. If you want, Veil describes each picture that you open and shows the text below it. That is off at first.
+- **Many pictures at once:** describe what you selected, or a whole folder, album or search. This waits while you play or record, and you can stop it at any time.
+- **Find pictures by what they show.** The search of the Gallery and of the homepage also looks into descriptions, search words and your own notes.
+- **Your words stay.** What you write or lock yourself is never overwritten. Texts belong to the content of a picture, so they are still there after you rename or move the file.
+- **Your own model:** a program such as Ollama or LM Studio on another computer, or a cloud with an API key, can describe pictures, too. Connect it under **Settings**, **Services & Cloud**.
+- **Lists of sources for Rakuyomi in Folio.** Paste the address of such a list, or several at once. Veil recognises by itself whether a list and its extensions are of the older or the newer kind. As always, Veil brings no list along.
+
+### Good to know
+- A model can be wrong, so read a text before you publish it. It takes about ten seconds for a picture on a usual computer, and longer on an old one.
+- Extensions of the older kind run in the same closed box as all others, without access to your files or the network. Lists for other programs, with extensions written in Kotlin, Dart or JavaScript, cannot be used.
+
 ## 2.0.0 — Polished
 
 No new tools this time. Everything that is there was looked at again, in English, Spanish and Portuguese, on small phones and large screens, with large letters and with a gamepad.
@@ -7,28 +23,41 @@ No new tools this time. Everything that is there was looked at again, in English
 ### Fixed in the installed app
 - **Previews, and pictures in Notes and Scan, work again.** The installed Veil said "veil-app could not be started", because some of its helpers looked for a folder that an installed copy does not have. PDF, spreadsheets, animated pictures, text
   recognition, speech and backups had the same problem.
+- **On Windows, a helper that fails** cannot open a box with technical words any more, for which Veil then waited. Veil says itself what happened.
 - **Websites are trusted on every kind of Linux and on macOS.** On Arch and Fedora, for example, Veil did not find the list of trusted authorities and called every certificate wrong, so nothing could be added to Boards, no helper program could be
   set up, and Veil could not find its own updates. **If you use such a system, please download 2.0.0 once from the website.**
 - **Connecting a phone** explains the warning of each browser next to the code. Firefox on Android calls it "Secure Connection Failed", which looks like a fault and is none. Firefox gets its own steps to remove the warning for good.
+- **The Gallery opens at once.** It shows the files that it knows, and reads only the folders that changed, not all files again on every visit. **Refresh folder** reads the open folder completely when you want it.
+- **Small pictures in the Gallery** no longer all wait for one that failed. The ones on the screen come first. The others are made while the computer has nothing else to do, never during a game or a recording. Films whose picture
+  could not be made because of the problem above get another chance.
+- **Choosing folders and files** works with long lists: a search stays at the top and the buttons at the bottom, and only the list between them moves. More than 500 folders in one place can be reached now.
+- **Videos without anything in front of them:** the controls disappear after three seconds while a video plays, also when you have just pressed one of them. **Hide controls** puts them away until you want them again: click or tap the video,
+  press H, or press the menu button of a gamepad.
+- **Clicks and taps leave no frame** around buttons and links any more. With a keyboard or a gamepad, the frame is as clear as before.
 - Every installer is now tried on Linux, Windows and macOS with pictures, certificates and a second device before it is published.
 
 ### Better
+- **Private notifications:** messages of Meds, Health and Finances outside of Veil only say something calm, such as "Medicine reminder", and not even which tool they come from. That is on from the start. You can change it for each tool with **Hide sensitive
+  details** in **Settings, Notifications**. Inside of Veil, you still see everything.
 - **Spanish and Portuguese everywhere:** units, doses, amounts, numbers of cards and the names in the statistics are translated now, too. Many sentences sound more natural, and each word is the same in every tool.
 - **More room for long names and large letters:** headings, lists, buttons and dialogs keep their shape with the longest words and the largest text on the smallest phone. A switch moves below its text if a long word needs the room.
 - **Numbers on the on-screen keyboard:** fields for numbers show large number keys. Amounts such as 1.5 could not be typed there before.
-- **The homepage opens faster.** It is ready in about a quarter of the time of 1.7.0, because answers do not wait any more and nothing is loaded twice.
+- **The homepage opens faster.** It is ready in about a third of the time of 1.7.0, because answers do not wait any more and nothing is loaded twice.
 - **The website** shows Books, Docs, Finances, Health, the statistics and Credits in the demo, in three languages. The download page explains each step and answers the most common questions.
 - **Reports about problems** remove more private things before you see them: paths with spaces, all kinds of addresses and long keys, also from what you write yourself.
 
 ### Fixed
 - **Damaged backups, books, comics and packages** always say what is wrong, instead of "Something went wrong".
+- **A habit that you delete** in Health no longer leaves a message about a fault behind.
+- **The controls of videos** are never cut off on a small phone with large letters.
 - **The player of Tunes** fits on small phones, and the list of folders no longer covers the button below it.
 - **New books and songs that arrive together** are listed by name on every computer, not in the order of the disk.
 - **An addon that did not ask for files** cannot be given any.
 
 ### Good to know
 - Data of every version since 0.11.0 can be used. Veil makes a copy before it changes anything.
-- For people who write code: large files were split, so that each has one purpose, and `ARCHITECTURE.md` says where to begin.
+- For people who write code: large files were split, so that each has one purpose. `ARCHITECTURE.md` is a short overview now, with the details in `docs/architecture`. `docs/MAINTAINERS.md` says how to check, change and release Veil, and `docs/BENCHMARKS.md` how its
+  numbers were measured and how to repeat that.
 
 ## 1.11.0 — Together
 

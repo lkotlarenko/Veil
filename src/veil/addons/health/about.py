@@ -30,9 +30,9 @@ def _tables() -> Sequence[Migration]:
 class AboutHealth(Described):
     migrations = Later(2, _tables)
     notifies = (
-        Topic(DRINK, N("Time for some water"), N("Only between the two times that you choose, and only until you reached your goal of the day."), settings=("water_from", "water_until", "water_every")),
-        Topic(CHECK_IN, N("How was your day?"), N("Once a day, if you did not write anything down yet."), settings=("check_in_at",)),
-        Topic(MILESTONE, N("A milestone"), N("When you stayed away from something for a week, a month and so on. What it is about is only shown inside of Veil.")),
+        Topic(DRINK, N("Time for some water"), N("Only between the two times that you choose, and only until you reached your goal of the day."), settings=("water_from", "water_until", "water_every"), outside=N("Health reminder")),
+        Topic(CHECK_IN, N("How was your day?"), N("Once a day, if you did not write anything down yet."), settings=("check_in_at",), outside=N("Health reminder")),
+        Topic(MILESTONE, N("A milestone"), N("When you stayed away from something for a week, a month and so on. What it is about is only shown inside of Veil."), outside=N("Health reminder")),
     )  # fmt: skip
     shares = (Shareable("habit", whole=True),)
     calendar_feeds = (

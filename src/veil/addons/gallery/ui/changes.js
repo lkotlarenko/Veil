@@ -35,7 +35,7 @@ export function createChanges(host, { library, learned, moved, here }) {
       event.preventDefault();
       submit.disabled = true;
       try { await work(); done = true; dialog.close(); } catch (error) { fill(problem, explain(error)); submit.disabled = false; }
-    } } }, content, problem, h('div', { class: 'dialog-actions' }, submit))] });
+    } } }, content, problem, h('div', { class: 'dialog-actions sticky' }, submit))] });
     dialog.body.classList.add('fill');
     /** @type {HTMLElement | null} */ (dialog.body.querySelector('[tabindex="0"], button, input, textarea'))?.focus();
     await dialog.closed;

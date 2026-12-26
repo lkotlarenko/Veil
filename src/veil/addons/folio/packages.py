@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from veil.addons.folio import older
 from veil.core.amounts import is_number
 from veil.core.errors import Problem
 from veil.core.i18n import N
@@ -40,7 +41,6 @@ _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
 _LANGUAGE = re.compile(r"[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,3}")
 DAMAGED = N("This file is damaged or not an extension.")
 NEWER = N("This extension needs a newer version of its interface than Folio has.")
-OLDER = N("This extension was made for an old version of Aidoku. Look for a newer one.")
 
 
 @dataclass(frozen=True)
@@ -92,11 +92,7 @@ def _dicts(value: object, limit: int) -> list[dict[str, Any]]:
 
 def fitting(info: Mapping[str, Any]) -> str:
     """Return why an extension cannot be used here, or nothing."""
-    if _version(info.get("minAppVersion"), (0, 0)) > APP:
-        return NEWER
-    if _version(info.get("maxAppVersion"), APP) < (0, 8):
-        return OLDER
-    return ""
+    return NEWER if _version(info.get("minAppVersion"), (0, 0)) > APP else ""
 
 
 def _version(value: object, otherwise: tuple[int, int]) -> tuple[int, int]:
@@ -132,8 +128,11 @@ def read_package(file: Path, folder: Path, check: Callable[[], None] = lambda: N
     if reason := fitting(info):
         shutil.rmtree(folder, ignore_errors=True)
         raise Problem(reason)
+    if older.is_older(source, filters):
+        source, filters, settings = older.renewed(source, filters, settings)
+        info = source["info"]
     config = source.get("config") if isinstance(source.get("config"), dict) else {}
-    assert isinstance(config, dict)  # noqa: S101
+    assert isinstance(config, dict) and isinstance(info, dict)  # noqa: S101
     first = web_address(info.get("url"))
     urls = list(dict.fromkeys(filter(None, (first, *map(web_address, _texts(info.get("urls"), 50))))))
     breaking = config.get("breakingChangeVersion")

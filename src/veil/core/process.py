@@ -280,6 +280,17 @@ class RunningProcess:
             except (OSError, ValueError):
                 pass  # It has ended already. The first question notices that.
 
+    def limit_memory(self, most: int) -> None:
+        """Let the system refuse more memory than this. Linux does it from outside, Windows with ``memory`` from the start."""
+        if sys.platform == "linux":
+            import resource
+
+            try:
+                # Files that are only read, such as a model, do not count.
+                resource.prlimit(self._process.pid, resource.RLIMIT_DATA, (most, most))
+            except (OSError, ValueError):
+                pass  # It has ended already.
+
     def send(self, data: bytes) -> None:
         assert self._process.stdin is not None  # noqa: S101
         try:

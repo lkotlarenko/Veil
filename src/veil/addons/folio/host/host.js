@@ -6,6 +6,7 @@
 
 import { receive, send } from '../../../core/sandbox/channel.js';
 import { fileOf, functionsFor, keepPicture } from './functions.js';
+import { isOlder, olderFunctions, olderTasks } from './older.js';
 import { decode, list, maybe, table, text, whole } from './postcard.js';
 import * as shapes from './shapes.js';
 import { Store } from './store.js';
@@ -30,6 +31,8 @@ const partial = [];
 const run = { store, saved: new Map(Object.entries(task.saved || {})), changes: {}, limit: null, partial: data => { if (partial.length < 1000) partial.push(data); } };
 /** @type {Record<string, any>} */
 let exports = {};
+/** What only extensions of the older interface need. @type {ReturnType<typeof olderTasks> | null} */
+let older = null;
 
 /** @param {string} name @returns {boolean} */
 const can = name => typeof exports[name] === 'function';
@@ -58,6 +61,7 @@ const give = (shape, value) => store.keepValue(shape, value);
 
 /** How to ask for a picture. @param {string} url @param {Record<string, string> | null} [context] */
 function requestFor(url, context = null) {
+  if (older) return older.requestFor(url);
   if (!can('get_image_request')) return { url, headers: {} };
   try {
     const number = call('get_image_request', [give(text, url), context ? give(table, context) : -1], as(whole));
@@ -69,7 +73,7 @@ function requestFor(url, context = null) {
 
 /** The covers of works, each with its request. @param {any[]} works */
 function covers(works) {
-  if (!can('get_image_request')) return {};
+  if (!can(older ? 'modify_image_request' : 'get_image_request')) return {};
   const urls = [...new Set(works.map(work => work.cover).filter(url => /^https?:/i.test(url || '')))].slice(0, MAX_REQUESTS);
   return Object.fromEntries(urls.map(url => [url, requestFor(url)]));
 }
@@ -151,14 +155,18 @@ let result = null;
 /** @type {{ kind: string, message: string } | null} */
 let trouble = null;
 try {
-  const functions = functionsFor(run);
   const module = new WebAssembly.Module(parts[0]);
+  const isOld = isOlder(module);
+  const functions = isOld ? olderFunctions(run) : functionsFor(run);
   if (WebAssembly.Module.imports(module).some(({ module: group, name, kind }) => kind !== 'function' || !functions[group]?.[name])) throw new Trouble('version');
   ({ exports } = new WebAssembly.Instance(module, /** @type {any} */ (functions)));
   store.memory = exports.memory;
-  if (!can('start') || !can('get_page_list') || !(store.memory instanceof WebAssembly.Memory)) throw new Trouble('version');
-  exports.start();
-  result = TASKS[task.do]();
+  if (isOld) older = olderTasks({ run, exports, task, files, covers, refuse: kind => new Trouble(kind) });
+  if (!can(isOld ? 'get_manga_list' : 'start') || !can('get_page_list') || !(store.memory instanceof WebAssembly.Memory)) throw new Trouble('version');
+  if (older) older.start(); else exports.start();
+  const work = (older ? older.tasks : TASKS)[task.do];
+  if (!work) throw new Trouble('unsupported');
+  result = work();
 } catch (error) {
   trouble = error instanceof Trouble ? { kind: error.kind, message: error.message } : { kind: 'crash', message: '' };
 }

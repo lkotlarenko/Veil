@@ -17,12 +17,13 @@ pip install --require-hashes -r requirements-dev.txt
 On Windows, activate with `.venv\Scripts\activate`.
 
 To start your working copy, use `python scripts/start.py`. To add an addon, read
-[How to add an addon](ARCHITECTURE.md#how-to-add-an-addon). You can also help without writing code: see
+[How to add an addon](docs/architecture/addons.md#how-to-add-an-addon). You can also help without writing code: see
 [Help with testing](docs/TESTER_GUIDE.md) and [Translating Veil](docs/TRANSLATING.md).
 
 ## Check your change
 
-`python scripts/check.py` runs what CI runs. The single steps are:
+`python scripts/check.py` runs what CI runs, but leaves out what is not installed. [For maintainers](docs/MAINTAINERS.md#check-everything) says how to run
+all of it. The single steps are:
 
 ```bash
 ruff check . && ruff format --check .
@@ -39,7 +40,7 @@ pip install --require-hashes -r requirements-ui.txt
 playwright install --only-shell chromium
 ```
 
-To see the [website](ARCHITECTURE.md#the-website) with your change, build it and open it through any web server:
+To see the [website](docs/architecture/subsystems.md#the-website) with your change, build it and open it through any web server:
 
 ```bash
 python scripts/build_site.py dist/site

@@ -31,6 +31,8 @@ class Topic:
 
     ``usual`` tells whether it is on as soon as the owner wants to hear from this addon at all. ``settings`` names settings
     of the addon that belong to it, such as a time of the day. The page for notifications shows them next to the switch.
+    ``outside`` is for what is nobody else's business at all: calm words without the name of the addon, such as "Medicine
+    reminder". Screens outside of Veil then only show these, until somebody chooses otherwise.
     """
 
     id: str
@@ -38,6 +40,7 @@ class Topic:
     help: str = ""
     usual: bool = True
     settings: tuple[str, ...] = ()
+    outside: str = ""
 
 
 @dataclass(frozen=True)

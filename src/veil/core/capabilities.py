@@ -29,7 +29,7 @@ class Capabilities:
     folders that other addons share, and ``input_files`` the files that the user
     hands over. ``study_cards`` allows to give cards to an addon that keeps them,
     ``calendar_feeds`` to read the dates of all others, ``other_measures`` their numbers of each day, and ``own_servers`` to ask servers that
-    the owner typed in, which may be at home. ``storage`` allows files of
+    the owner typed in, which may be at home. ``captions`` allows to describe pictures in words, and to read these words. ``storage`` allows files of
     its own, which are kept until the addon deletes them. ``required_binaries`` are other programs that it
     starts. Veil offers to fetch those that are in ``core/binary_catalog.py``.
 
@@ -49,6 +49,7 @@ class Capabilities:
     calendar_feeds: bool = False
     other_measures: bool = False
     own_servers: bool = False
+    captions: bool = False
     storage: bool = False
     required_binaries: tuple[str, ...] = ()
     database: bool = False

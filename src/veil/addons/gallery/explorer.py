@@ -14,7 +14,7 @@ from veil.addons.gallery.tables import WEB
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.filing import has_room
-from veil.core.finding import Found, Query
+from veil.core.finding import Found, Query, plain
 from veil.core.i18n import N, number_text, t
 from veil.core.media_types import KINDS
 from veil.core.routes import Call, Reply, Route
@@ -42,6 +42,7 @@ class Explorer:
     def routes(self) -> Sequence[Route]:
         return (
             Route("GET", "folders", self.folders),
+            Route("GET", "folders/find", self.search),
             Route("POST", "folders/new", self.make),
             Route("POST", "folders/remove", self.remove),
         )
@@ -69,11 +70,15 @@ class Explorer:
 
     def files_named(self, query: Query) -> list[Found]:
         """Return files with a fitting name. Their address opens them in their folder."""
-        roots = self._index.folders()
+        roots, rows = self._index.folders(), self._index.named(query.words, query.limit)
+        if len(rows) < query.limit:
+            # Then those whose name says nothing, but where the words are in what is written about them.
+            named = {row["id"] for row in rows}
+            rows += [row for row in self._index.told(query.words, query.limit) if row["id"] not in named][: query.limit - len(rows)]  # fmt: skip
         return [
             Found(row["relative"].rpartition("/")[2], f"file/{row['place']}/{row['id']}",
                   row["directory"] or roots[row["folder"]].name, _ICONS.get(row["mime"].partition("/")[0], "image"))
-            for row in self._index.named(query.words, query.limit)
+            for row in rows
         ]  # fmt: skip
 
     def _top(self) -> list[int]:
@@ -156,6 +161,27 @@ class Explorer:
             "folders": [
                 self.describe(place, kinds, covers=call.text("covers", 1) == "1")
                 for place in inside[start : start + count]
+            ],
+        }
+
+    def search(self, call: Call) -> Reply:
+        """Return folders with a fitting name into which this person may put files, and where they are."""
+        words = plain(call.text("text", 200)).split()
+        roots = {
+            number: root
+            for number, root in self._index.folders().items()
+            if self._context.rights.may_change(root)
+        }
+        found = (
+            self._places.named(roots, lambda name: all(word in plain(name) for word in words))
+            if words
+            else []
+        )
+        return {
+            "count": len(found),
+            "folders": [
+                {"id": place, "name": directory.rpartition("/")[2], "around": directory.rpartition("/")[0]}
+                for place, directory in found[:MAX_PAGE]
             ],
         }
 

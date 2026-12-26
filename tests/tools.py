@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The real FFmpeg, yt-dlp, Deno, Tesseract and whisper.cpp for tests, see fetch_tools.py."""
+"""The real FFmpeg, yt-dlp, Deno, Tesseract, whisper.cpp and llama.cpp for tests, see fetch_tools.py."""
 
 from __future__ import annotations
 

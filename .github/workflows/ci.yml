@@ -50,7 +50,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install --require-hashes -r requirements-dev.txt
-      - name: Fetch FFmpeg, yt-dlp and Deno like Veil does
+      - name: Fetch FFmpeg, yt-dlp, Deno and the models like Veil does
         run: python -m tests.fetch_tools "$RUNNER_TEMP/tools"
         shell: bash
         env:
@@ -84,7 +84,7 @@ jobs:
       - run: python -m pip install --require-hashes -r requirements-ui.txt
       - run: python -m playwright install --with-deps --only-shell chromium
       - name: Fetch FFmpeg like Veil does
-        run: python -m tests.fetch_tools "$RUNNER_TEMP/tools"
+        run: python -m tests.fetch_tools "$RUNNER_TEMP/tools" ffmpeg yt-dlp deno tesseract tesseract-eng tesseract-por tesseract-jpn whisper whisper-tiny
         env:
           PYTHONPATH: src
       - name: Every third file of the tests

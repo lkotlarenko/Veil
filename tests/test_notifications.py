@@ -602,6 +602,45 @@ def test_private_texts_never_leave_the_list(desk: Desk) -> None:
     assert "Title" not in str(desk.news("note")[-1]["outside"])
 
 
+def test_what_is_nobody_elses_business_stays_inside(desk: Desk) -> None:
+    topics = (Topic("dose", "Doses", outside="Medicine reminder"), Topic("other", "Others"))
+    pills = desk.center.take(Source("pills", "Pills", "pill", topics))
+    desk.center.choose("pills", "", True)
+    for topic, words in (
+        ("dose", "Medicine reminder"),
+        ("other", "There is something new. Open Veil to see it."),
+    ):
+        pills.notify(Note(topic, "Time for Aspirin", "Two of them", private="Secret"))
+        desk.settle()
+        assert desk.screen.shown[-1] == ("Veil", words)
+        assert desk.news("note")[-1]["outside"] == {"title": "Veil", "text": words}
+    assert desk.news("note")[-1]["note"]["title"] == "Time for Aspirin", (
+        "Inside of Veil, everything is there."
+    )
+    desk.center.change({"details": False})
+    pills.notify(Note("dose", "Time for Aspirin"))
+    desk.settle()
+    assert desk.screen.shown[-1] == ("Veil", "Medicine reminder")
+    desk.center.change({"details": True})
+    desk.center.hide("pills", False)
+    pills.notify(Note("dose", "Time for Aspirin", private="Secret"))
+    desk.settle()
+    assert desk.screen.shown[-1] == ("Pills", "Time for Aspirin")
+
+
+def test_every_part_of_veil_can_hide_what_it_is_about(desk: Desk) -> None:
+    sender = desk.addon("other")
+    assert [source["hides"] for source in desk.center.options()["sources"]] == [False, False]
+    desk.center.hide("other", True)
+    sender.notify(Note("dose", "Title", "Text"))
+    desk.settle()
+    assert desk.screen.shown[-1] == ("Veil", "There is something new. Open Veil to see it.")
+    assert "Title" not in str(desk.news("note")[-1]["outside"])
+    for owner, wrong in (("nobody", True), ("other", "yes")):
+        with pytest.raises(Problem):
+            desk.center.hide(owner, wrong)
+
+
 def test_only_browsers_if_the_owner_wants_that(desk: Desk) -> None:
     pills = desk.addon()
     desk.center.change({"host": False})

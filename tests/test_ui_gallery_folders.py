@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import re
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ from tests.browser import (  # type: ignore[attr-defined]
 )
 from tests.files import picture
 from tests.helpers import wait_for
+from veil.addons.gallery import disk
 from veil.app import Application
 
 expect = playwright.expect
@@ -224,3 +226,31 @@ def test_names_of_folders_are_only_text(open_page: OpenPage, media: Path, filled
     expect(page.locator(".gallery-tree-row", has_text=bad)).to_be_visible()
     page.locator(".tile", has_text=bad).click()
     expect(where(page).locator("[aria-current]")).to_have_text(bad)
+
+
+@SIZES
+def test_the_list_is_there_before_the_disk_was_read(
+    open_page: OpenPage,
+    filled: Application,
+    media: Path,
+    size: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    go, real = threading.Event(), disk._walk
+
+    def slow(*args: Any) -> Any:
+        go.wait(20)
+        yield from real(*args)
+
+    monkeypatch.setattr(disk, "_walk", slow)
+    page = open_page("#/gallery/all/0", **size)
+    try:
+        expect(page.locator(".tile").first).to_be_visible()
+        expect(page.get_by_text("Looking for files")).to_have_count(0)  # Nobody has to wait for anything.
+        assert page.evaluate(CHECK_DESIGN) == []
+        page.get_by_role("button", name="Refresh folder").click()
+        expect(page.get_by_text("Looking for files")).to_be_visible()
+    finally:
+        go.set()
+    expect(page.get_by_text("Nothing has changed in your folders.")).to_be_visible()
+    expect(page.get_by_text("Looking for files")).to_have_count(0)

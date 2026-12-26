@@ -211,6 +211,14 @@ def grey(path: str, edge: int) -> bytes:
     return plain.width.to_bytes(4, "big") + plain.height.to_bytes(4, "big") + plain.tobytes()
 
 
+def still(path: str, edge: int) -> bytes:
+    """Return one picture as a plain JPG, also of a moving one, for a program that must not open files of strangers."""
+    with open_plain(path) as file, Image.open(io.BytesIO(shrink(file, edge, square=False))) as image:
+        result = io.BytesIO()
+        on_paper(image.convert("RGBA")).save(result, "JPEG", quality=90)
+        return result.getvalue()
+
+
 def _plain(value: object, limit: int = 60) -> str:
     text = value.decode("utf-8", "replace") if isinstance(value, bytes) else str(value or "")
     return " ".join("".join(letter if letter.isprintable() else " " for letter in text[:500]).split())[:limit]
@@ -251,6 +259,8 @@ def do(task: dict[str, Any]) -> bytes:
         return measure(task["path"])
     if task.get("do") == "grey":
         return grey(task["path"], int(task["edge"]))
+    if task.get("do") == "still":
+        return still(task["path"], int(task["edge"]))
     if task.get("do") == "write":
         return write(task["path"], task["format"], int(task["quality"]), int(task["edge"]),
                      int(task["limit"]), bool(task["details"]), bool(task.get("square")))  # fmt: skip

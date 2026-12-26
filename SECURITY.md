@@ -1,5 +1,7 @@
 # Security policy
 
+*This describes Veil 2.1.0.*
+
 ## Report a vulnerability
 
 Please report privately with
@@ -214,6 +216,9 @@ flowchart TB
 | Video pages that try to take over yt-dlp | It is used as a library, so there are no options to smuggle in. It ignores all settings files, extensions and cookies, can only write into the folder of its task, only read Python's own files, and only start Deno, which gets no rights. Names of videos are cleaned and never reach another program |
 | Hostile pictures that attack the program for reading text | It never gets a file, only grey pixels from the process for pictures. Before the first page it gives up the right to open files and connections (Linux and macOS) and to start anything (Linux). On Windows, it is a process of its own with a limit for memory, but it could open your files. Time, words and answers have limits, and invisible signs are taken out of the text |
 | Sound that attacks the program for speech | It never gets a file, only plain samples that FFmpeg made. Before the first one it gives up the right to open files and connections (Linux and macOS) and to start anything (Linux). On Windows, it is a process of its own with a limit for memory, but it could open your files. The program is checked when it is set up, and the models before each use. Time, length and answers have limits |
+| Pictures that attack the program for describing them | It never gets your file. A helper of Veil with fewer rights reads it and writes a new, small picture, and only that is handed over. The program runs for one picture, without its settings, with a limit for memory (Linux and Windows) and time. It is told to stay offline. Unlike the two above, it does not give up its rights, so a fault in it could open your files |
+| Words in a picture that give orders to the model | The model can only write. Its answer is shown as plain text, is short, loses invisible signs, and starts nothing |
+| A service for descriptions that wants more | It gets the small copy and the question, nothing else. The address is checked like for every service, redirects are never followed, and your computer itself and the addresses for the inside of clouds cannot be reached. Another address never gets the old key |
 | Spoken text that tries to be more than text | It is shown as plain text only. In subtitles, every sign with a meaning is written so that it only shows itself, and invisible signs are taken out |
 | Sounds in Notes that are something else | FFmpeg reads each one and writes a new file under a random name. They are only delivered after login, with a fixed type that a browser never runs |
 | A page that listens secretly | Only Veil's own page may ask for the microphone, and the browser asks you first. Pages of addons by others can never ask |
@@ -224,7 +229,8 @@ flowchart TB
 | A calendar server that wants your password for somebody else | The password goes only to the server that you typed in, and to names next to it, such as `p12-caldav.example.org` for `caldav.example.org`. Everything is encrypted, without an exception. Changes never follow a redirect |
 | Titles and texts of events that are code | Pages show them as text only, and addresses in them are not opened by themselves |
 | An update that overwrites your change | Each event is only changed if the server still has the version that Veil knows. Otherwise both stay |
-| Somebody who reads your medicines or dates on a locked screen | Notifications outside of Veil say that it is time for something, but not what. Titles of events can be switched on |
+| Somebody who reads your medicines, health, money or dates on a locked screen | Messages of Meds, Health and Finances outside of Veil only show calm words such as "Medicine reminder" and not the name of the tool, until you choose otherwise for one of them. The calendar only says that something is coming up. Titles of events can be switched on |
+| A website or an update server that somebody pretends to be | Name, date and signature of every certificate are checked, also in an installed Veil that brings its own list of authorities because it does not find the one of the system. Nothing can switch this off |
 | A photo of a medicine that is something else | A separate process opens it and writes a new, small picture without details |
 | Files that only look like videos | FFmpeg may only read listed video and sound formats from the disk. Playlists and lists that would make it open other files or addresses are refused. Names never become options. It runs as a separate program with a time limit |
 | Secrets in logs | Passwords, keys and tokens are removed from log lines and error messages |

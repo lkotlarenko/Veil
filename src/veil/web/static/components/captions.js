@@ -1,0 +1,235 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+// Descriptions of pictures, for every addon with a ``CaptionDesk``: a panel for one picture, and a question for many.
+
+import { copyText } from '../kit/clipboard.js';
+import { openDialog, toast } from '../kit/dialog.js';
+import { button, explain, fill, h, icon } from '../kit/dom.js';
+import { isFinished } from '../kit/events.js';
+import { choiceField } from '../kit/form.js';
+import { many, t } from '../kit/i18n.js';
+import { stopJob } from './job-card.js';
+import { manyField } from './many-field.js';
+import { setupCard } from './programs.js';
+
+/** @typedef {{ id: string, name: string, help: string, here?: boolean }} Choice */
+/** @typedef {{ models: Choice[], styles: Choice[], languages: { id: string, name: string }[], chosen: { style: string, language: string, model: string } }} CaptionOptions what ``Captions.options`` in core/captions/center.py returns */
+/** @typedef {{ style: string, language: string, text: string, model: string, locked: boolean, changed: number }} Caption */
+/** @typedef {Pick<import('../shell/host.js').Host, 'api' | 'watchJob'>} Host */
+
+const REASON = t('Describing pictures needs a free program and a model. Everything is done on this computer, and nothing is sent anywhere.');
+const NOTE = 'note';
+
+/** The part that sets everything up, with the way to a service instead. @param {() => void} ready @param {() => void} left */
+async function setup(ready, left) {
+  const card = await setupCard({ programs: ['llama'], reason: REASON, ready });
+  return card && [card, h('p', { class: 'soft small' }, t('You can also use a program on another computer or a cloud that describes pictures.'), ' ', h('a', { href: '#/settings/services', on: { click: left } }, t('Connect a service')))];
+}
+
+/** Choose the language and the model. @param {Host} host @param {CaptionOptions} options @returns {Promise<CaptionOptions>} what is chosen afterwards */
+async function openOptions(host, options) {
+  let now = options;
+  const problem = h('p', { class: 'problem', role: 'alert' });
+  const help = h('p', { class: 'soft small', role: 'status' });
+  /** @param {Record<string, string>} change */
+  const save = async change => { fill(problem); try { now = await host.api('captions/options', change); say(); } catch (error) { fill(problem, explain(error)); } };
+  const say = () => fill(help, now.models.find(({ id }) => id === now.chosen.model)?.help || '');
+  say();
+  const dialog = openDialog({ title: t('Language and model'), content: [
+    manyField({ label: t('Language of the text'), one: true, first: true, chosen: [now.chosen.language], onChange: ([language]) => { void save({ language }); }, options: now.languages.map(({ id, name }) => ({ value: id, label: name })) }),
+    now.models.length > 0 && manyField({ label: t('Model'), one: true, chosen: [now.chosen.model], onChange: ([model]) => { void save({ model }); }, options: now.models.map(({ id, name }) => ({ value: id, label: name })) }),
+    help, h('p', { class: 'small' }, h('a', { href: '#/settings/advanced', on: { click: () => dialog.close() } }, t('Set up more models'))), problem,
+    h('div', { class: 'dialog-actions' }, button({ label: t('Done'), kind: 'primary', onClick: () => dialog.close() }))] });
+  dialog.body.classList.add('fill');
+  await dialog.closed;
+  return now;
+}
+
+/** Set everything up in a dialog. @param {Host} host @returns {Promise<CaptionOptions | null>} the options, or nothing if somebody changed their mind */
+async function getReady(host) {
+  const options = /** @type {CaptionOptions} */ (await host.api('captions/options'));
+  if (options.models.length) return options;
+  let good = false;
+  const dialog = openDialog({ title: t('Describe pictures'), content: [h('p', { class: 'soft' }, t('Loading …'))] });
+  dialog.body.classList.add('fill');
+  const parts = await setup(() => { good = true; dialog.close(); }, () => dialog.close());
+  if (parts) fill(dialog.body, parts); else { good = true; dialog.close(); }
+  await dialog.closed;
+  return good ? host.api('captions/options') : null;
+}
+
+/** What a finished job did. @param {{ written: number, skipped: number, failed: number }} result */
+const summary = ({ written, skipped, failed }) => [
+  many(written, '{n} text written.', '{n} texts written.'),
+  skipped > 0 && many(skipped, '{n} picture had one already.', '{n} pictures had one already.'),
+  failed > 0 && many(failed, '{n} picture could not be described.', '{n} pictures could not be described.')].filter(Boolean).join(' ');
+
+/**
+ * Ask how to describe many pictures, and begin. ``send`` starts the job of the addon. A ``count`` of 0 means everything that is shown.
+ * @param {Host} host
+ * @param {{ count: number, send: (choice: { style: string, language: string, model: string, again: boolean }) => Promise<{ job: import('../kit/events.js').Job }> }} work
+ * @returns {Promise<boolean>} whether it began
+ */
+export async function describeMany(host, { count, send }) {
+  let options = await getReady(host);
+  if (!options) return false;
+  let { style } = options.chosen;
+  let again = false;
+  let begun = false;
+  const problem = h('p', { class: 'problem', role: 'alert' });
+  const facts = h('p', { class: 'soft small' });
+  const say = () => {
+    const { chosen, models, languages } = /** @type {CaptionOptions} */ (options);
+    const model = models.find(({ id }) => id === chosen.model);
+    fill(facts, t`Language: ${languages.find(({ id }) => id === chosen.language)?.name || ''}. Model: ${model?.name || ''}.`, ' ', !model?.here && t('Every picture is sent to this service.'));
+  };
+  say();
+  const go = button({ label: t('Describe'), icon: 'captions', kind: 'primary', onClick: async () => {
+    go.disabled = true;
+    fill(problem);
+    try {
+      const { language, model } = /** @type {CaptionOptions} */ (options).chosen;
+      const { job } = await send({ style, language, model, again });
+      begun = true;
+      const stop = host.watchJob(job, now => { if (isFinished(now)) { stop(); if (now.state === 'succeeded') toast(summary(/** @type {any} */ (now.result))); } });
+      dialog.close();
+      toast(t('Veil describes the pictures while the computer has time. You can go on in the meantime.'));
+    } catch (error) { fill(problem, explain(error)); go.disabled = false; go.focus(); }
+  } });
+  const change = button({ label: t('Language and model'), icon: 'languages', onClick: async () => { options = await openOptions(host, /** @type {CaptionOptions} */ (options)); say(); change.focus(); } });
+  const dialog = openDialog({ title: count ? many(count, 'Describe {n} picture', 'Describe {n} pictures') : t('Describe all pictures that are shown'), content: [
+    manyField({ label: t('Kind of text'), one: true, first: true, chosen: [style], onChange: ([next]) => { style = next; }, options: options.styles.map(({ id, name, help }) => ({ value: id, label: name, note: help })) }),
+    choiceField({ label: t('Pictures that have such a text already'), value: '', options: [['', t('Skip them')], ['again', t('Write it again')]], onChange: value => { again = !!value; } }),
+    h('p', { class: 'soft small' }, t('What you wrote or locked yourself always stays.')), facts, h('div', {}, change), problem, h('div', { class: 'dialog-actions' }, go)] });
+  dialog.body.classList.add('fill');
+  await dialog.closed;
+  return begun;
+}
+
+/** Tells open panels that there are new words for a picture. */
+const written = new EventTarget();
+
+/**
+ * The text of a picture that somebody looks at. If there is none yet, a model writes it while the computer has time, but only
+ * if everything is set up. When ``signal`` ends before the work began, nobody needs it any more.
+ * @param {Host} host @param {{ id: string | number, signal: AbortSignal }} picture @returns {Promise<string>}
+ */
+export async function captionOf(host, { id, signal }) {
+  const item = String(id);
+  const [{ chosen: { style, language, model } }, known] = await Promise.all([host.api('captions/options'), host.api('captions/about', { id: item })]);
+  /** @param {{ captions: Caption[] }} about */
+  const find = about => about.captions.find(one => one.style === style && one.language === language)?.text || '';
+  if (find(known) || !model || signal.aborted) return find(known);
+  const { job } = await host.api('captions/write', { ids: [item], style, language, model, quiet: true });
+  const good = await new Promise(resolve => {
+    let now = job;
+    const stop = host.watchJob(job, news => { now = news; if (isFinished(news)) { stop(); resolve(news.state === 'succeeded'); } });
+    signal.addEventListener('abort', () => { stop(); if (now.state === 'queued') void stopJob(now); resolve(false); });
+  });
+  if (!good) return '';
+  written.dispatchEvent(new Event(item));
+  return find(await host.api('captions/about', { id: item }));
+}
+
+/** Everything that is written about one picture. @param {Host} host @param {{ id: string | number, signal?: AbortSignal }} picture */
+export function captionPanel(host, { id, signal }) {
+  const item = String(id);
+  /** @type {CaptionOptions | null} */
+  let options = null;
+  /** @type {Caption[]} */
+  let captions = [];
+  let style = '';
+  /** @type {import('../kit/events.js').Job | null} */
+  let job = null;
+  let unfollow = () => {};
+  const body = h('div', { class: 'stack stack-tight fill' });
+  const kinds = h('div', { class: 'fill' });
+  const element = h('div', { class: 'stack stack-tight fill captions' }, kinds, body);
+  const language = () => (style === NOTE ? '' : options?.chosen.language || '');
+  const present = () => captions.find(one => one.style === style && one.language === language());
+  const said = h('p', { class: 'small soft', role: 'status' });
+
+  /** A button that can be found again after everything was drawn anew. @param {string} name @param {Parameters<typeof button>[0]} options */
+  const act = (name, options) => { const element = button(options); element.dataset.do = name; return element; };
+  /** @param {() => Promise<unknown>} work */
+  const attempt = async work => { try { await work(); } catch (error) { toast(explain(error), { problem: true }); } };
+  /** @param {string} text @param {boolean} locked */
+  const save = async (text, locked) => { ({ captions } = await host.api('captions/save', { id: item, style, language: language(), text, locked })); };
+  /** The buttons are drawn again, so the focus goes to the first one. @param {string} [name] */
+  const drawAgain = name => {
+    const inside = body.contains(document.activeElement);
+    draw();
+    if (inside || name) /** @type {HTMLElement | null} */ (body.querySelector(name ? `[data-do="${name}"]` : 'button, textarea'))?.focus();
+  };
+
+  const edit = () => {
+    const field = /** @type {HTMLTextAreaElement} */ (h('textarea', { class: 'input', rows: 4, maxLength: 2000, 'aria-label': style === NOTE ? t('My note') : t('Description') }));
+    field.value = present()?.text || '';
+    fill(body, field, style === 'tags' && h('p', { class: 'soft small' }, t('Up to 12 words, with commas between them.')), h('div', { class: 'row' },
+      button({ label: t('Save'), kind: 'primary', onClick: () => attempt(async () => { await save(field.value, true); drawAgain('edit'); }) }),
+      button({ label: t('Cancel'), onClick: () => drawAgain('edit') })));
+    field.focus();
+  };
+
+  const describe = async () => {
+    if (!options) return;
+    if (!options.models.length) {
+      const parts = await setup(() => { void attempt(async () => { options = await host.api('captions/options'); draw(); await describe(); }); }, () => {});
+      if (parts) { fill(body, parts); body.querySelector('button')?.focus(); return; }
+      options = /** @type {CaptionOptions} */ (await host.api('captions/options'));
+    }
+    const reply = await host.api('captions/write', { ids: [item], style, language: language(), model: options.chosen.model, again: !!present() });
+    job = reply.job;
+    drawAgain();
+    unfollow = host.watchJob(reply.job, now => {
+      job = now;
+      if (!isFinished(now)) { sayHow(); return; }
+      unfollow();
+      job = null;
+      if (now.state === 'failed') toast(now.error, { problem: true });
+      void load().then(() => drawAgain(), () => drawAgain());
+    });
+  };
+  const sayHow = () => fill(said, icon('loader-circle', 'spinner'), ' ', job?.patient ? t('Veil describes it when the computer has time.') : t('Veil looks at the picture …'));
+
+  const draw = () => {
+    if (!options) return;
+    const one = present();
+    if (job) {
+      sayHow();
+      fill(body, one && h('p', { class: 'any-name' }, one.text), said, h('div', {}, button({ label: t('Stop'), icon: 'x', onClick: () => { if (job) void stopJob(job); } })));
+      return;
+    }
+    const byModel = style !== NOTE;
+    fill(body,
+      one ? h('p', { class: 'any-name captions-text' }, one.text) : h('p', { class: 'soft' }, byModel ? t('There is no text yet.') : t('You have written nothing yet.')),
+      one && byModel && h('p', { class: 'soft small' }, one.locked ? t('Locked. Only you can change it.') : t`Written by the model “${one.model}”. It can be wrong.`),
+      h('div', { class: 'row' },
+        byModel && !one?.locked && act('describe', { label: one ? t('Write it again') : t('Describe'), icon: 'captions', kind: one ? undefined : 'primary', onClick: () => attempt(() => describe()) }),
+        one && act('copy', { label: t('Copy'), icon: 'copy', onClick: () => { void copyText(one.text); } }),
+        act('edit', { label: one ? t('Edit') : t('Write it myself'), icon: 'pencil', onClick: edit }),
+        one && byModel && act('lock', { label: one.locked ? t('Unlock') : t('Lock'), icon: 'lock', onClick: () => attempt(async () => { await save(one.text, !one.locked); drawAgain('lock'); }) }),
+        byModel && options.models.length > 0 && act('options', { label: t('Language and model'), icon: 'languages', onClick: async () => { options = await openOptions(host, /** @type {CaptionOptions} */ (options)); drawAgain('options'); } })));
+  };
+
+  const load = async () => { ({ captions } = await host.api('captions/about', { id: item })); };
+  const start = async () => {
+    try {
+      [options] = await Promise.all([host.api('captions/options'), load()]);
+      if (!options || signal?.aborted) return;
+      ({ style } = options.chosen);
+      fill(kinds, choiceField({ label: t('Kind of text'), value: style, options: [...options.styles.map(({ id: key, name }) => /** @type {[string, string]} */ ([key, name])), [NOTE, t('My note')]], onChange: next => {
+        style = next;
+        if (next !== NOTE) void host.api('captions/options', { style: next }).catch(() => {});
+        draw();
+      } }));
+      draw();
+    } catch (error) { fill(body, h('p', { class: 'soft small' }, explain(error))); }
+  };
+  signal?.addEventListener('abort', () => unfollow());
+  written.addEventListener(item, () => { if (!job && !body.querySelector('textarea')) void load().then(() => drawAgain(), () => {}); }, { signal });
+  fill(body, h('p', { class: 'soft small' }, t('Loading …')));
+  void start();
+  return element;
+}
+

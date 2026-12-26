@@ -134,6 +134,11 @@ export function createHabit(host) {
       state.runs.length > 0 && h('section', { class: 'card stack stack-tight fill' }, h('div', { class: 'row row-apart' }, h('h2', {}, t('Times before')), button({ label: t('Take back the last new start'), icon: 'undo-2', kind: 'quiet', onClick: async () => { if (await host.ask({ title: t('Take back the last new start?'), text: t('The present time then goes on from the one before.'), confirm: t('Take back') }) && await host.attempt(() => host.api('habit/again/undo', { id: habit.id }))) await live.reload(); } })),
         h('ul', { class: 'list' }, state.runs.map(run => h('li', {}, h('span', { class: 'grow hl-two' }, h('strong', {}, daysText(run.days)), h('span', { class: 'soft small' }, `${long(run.began)} – ${long(run.ended)}`), run.note && h('span', { class: 'small any-name' }, run.note)), button({ label: t`Delete the time from ${long(run.began)}`, icon: 'trash', iconOnly: true, kind: 'quiet', onClick: async () => { if (await host.ask({ title: t('Delete this time?'), text: t('Its days no longer count in the sum.'), confirm: t('Delete') }) && await host.attempt(() => host.api('habit/run/remove', { id: run.id }))) await live.reload(); } }))))));
   };
-  const live = host.live(async () => (await Promise.all([host.api(`habit/${id}`), host.charts()]))[0], state => keepingFocus(element, () => draw(/** @type {State} */ (state))));
+  const live = host.live(async () => {
+    /** @type {Habit[]} */
+    const habits = (await host.api('habits')).habits;
+    if (!habits.some(one => String(one.id) === id)) return null; // It was deleted, here or on another device.
+    return (await Promise.all([host.api(`habit/${id}`), host.charts()]))[0];
+  }, state => { if (state) keepingFocus(element, () => draw(/** @type {State} */ (state))); else host.go('habits'); });
   return { element, show: async rest => { if (rest !== id) { id = rest; host.showLoading(element); } try { await live.reload(); } catch (error) { host.toast(host.explain(error), { problem: true }); host.go('habits'); } } };
 }

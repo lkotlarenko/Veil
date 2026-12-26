@@ -38,6 +38,8 @@ from it. The owner password is only used by your own copy of Veil.
 - Scan keeps your photos and pages in its own folder. The place, the time and the camera are removed from them. Text is recognised on this computer, and no picture or text leaves it. The
   text stays in the database until you delete its page, and is part of a backup that contains the pages.
 - Presets of the Editor are kept in the database, with the text of their watermark, but never with hidden places.
+- **Descriptions of pictures** are made on your computer, and no picture leaves it. The texts, your notes and a checksum of each described file stay in your own database, and are part of a backup. Caption keeps small copies of the pictures on its page until you remove them.
+  Other people in your Veil do not see any of this.
 - The Editor removes the details inside of pictures and videos unless you switch that off. It cannot remove what is part of the picture or sound itself: the name of the program that made it inside of MP3 and
   AAC sound, and technical notes inside of HEVC videos whose picture is copied.
 - ZIP files you request are kept in a private folder for up to 6 hours.
@@ -146,6 +148,9 @@ whoever runs the service could read them. It does not learn their names: a file 
 database on your computer. The service also sees your IP address, when files come and go, and how large they are. A copy stays on
 your computer for an hour after a file was sent, and for a day after another tool needed it. When you delete a file in Drop, Veil deletes it at the service, too.
 Without a connection, this happens as soon as there is one. When you remove a service from Veil, what is stored there stays.
+
+If you connect a service that describes pictures and choose it, a small copy of each picture that you let it describe is sent there, without the name of the file, the place and the camera. If you also switched on **Describe every picture that I open**, that
+is every picture you open in the Gallery. Whoever runs the service can see them.
 
 Calendar contacts a server only if you connect an account or follow an address, and then when you choose **Update now**, after a change of yours, or as often as you chose. The server sees your IP address, the name “Veil”, the name of your
 account, and the events that you add or change in its calendars. It never learns about your other calendars or the dates of your other tools. Your password only goes to the server that you typed in,

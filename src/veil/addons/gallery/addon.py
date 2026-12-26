@@ -4,11 +4,9 @@
 
 from __future__ import annotations
 
-import secrets
 import threading
 import time
 from array import array
-from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import date
@@ -21,21 +19,23 @@ from veil.addons.gallery.choice import SHOWN, Choice
 from veil.addons.gallery.desk import Desk
 from veil.addons.gallery.explorer import TOP, Explorer
 from veil.addons.gallery.given import SharedMedia
-from veil.addons.gallery.index import MediaIndex
+from veil.addons.gallery.index import FROM_WEB, MediaIndex
 from veil.addons.gallery.library import Library
 from veil.addons.gallery.links import Links
+from veil.addons.gallery.lists import GalleryLists
 from veil.addons.gallery.marks import Marks, check_ids, check_tags
 from veil.addons.gallery.motion import Motion
 from veil.addons.gallery.places import MOVING
 from veil.addons.gallery.previews import TILE, Previews
 from veil.addons.gallery.tables import WEB
+from veil.addons.gallery.words import Words
 from veil.core.contract import AddonContext
 from veil.core.errors import Problem
 from veil.core.figures import Details, Figures, Media, Number
 from veil.core.finding import Found, Query, best_first
 from veil.core.i18n import number_text, t
 from veil.core.inputs import FilePage, OfferedFile
-from veil.core.job import UNFINISHED, Job, JobHandler
+from veil.core.job import QUEUED, UNFINISHED, Job, JobHandler
 from veil.core.measures import by_day
 from veil.core.media.ffmpeg import FFmpeg
 from veil.core.media_types import KINDS
@@ -43,35 +43,15 @@ from veil.core.routes import MAX_LIST_BODY, Call, FileReply, Reply, Route
 from veil.core.zipping import MAX_ITEMS, ZipExport, safe_name, unique, zip_name
 from veil.security.paths import is_safe_relative
 
-MAX_LISTS = 3
-MAX_PAGE = 200
 RESCAN_AFTER = 60.0
 FRAME_AT = 3.0  # Seconds. The very first picture of a film is often black.
+LATER = 3600.0  # Seconds that previews are made in advance until other work gets a turn.
+MOST_FAILURES = 5  # After so many in a row, something is wrong that has nothing to do with the files.
 SHORT_WAIT = 1.5  # Seconds that a list for other addons waits for new files.
 
 
-class GalleryLists:
-    """The newest results of one browser: only numbers, so that long lists stay small."""
-
-    def __init__(self) -> None:
-        self._lists: OrderedDict[str, array[int]] = OrderedDict()
-        self._lock = threading.Lock()
-
-    def add(self, ids: array[int]) -> str:
-        name = secrets.token_hex(8)
-        with self._lock:
-            self._lists[name] = ids
-            while len(self._lists) > MAX_LISTS:
-                self._lists.popitem(last=False)
-        return name
-
-    def part(self, name: str, start: int, count: int) -> list[int]:
-        with self._lock:
-            ids = self._lists.get(name)
-        if ids is None:
-            raise Problem("This list is out of date.", status=409, code="list_gone")
-        start = max(0, start)
-        return ids[start : start + max(1, min(count, MAX_PAGE))].tolist()
+class _NoFrame(Problem):
+    """There is no picture of a film."""
 
 
 def _moment(value: object) -> int:
@@ -104,10 +84,11 @@ class GalleryAddon(SharedMedia):
             context, self.index, lambda: self.films.ready, self._list_changed, self._forget_scan
         )
         self.desk = Desk(context, self.index, self.marks, self.changes, self.links, self._list_changed)
+        self.captions = Words(context, self.index, self.films)
         self._scan_lock = threading.Lock()
-        self._scan = ""  # The id of the last search for files.
+        self._quick = self._complete = ""  # The ids of the last searches for files, of both kinds.
         self._scanned = -RESCAN_AFTER
-        self._awaited = False  # Somebody has just chosen folders, and wants to see what is in them.
+        self._later = ""  # The id of the last job that made previews in advance.
         context.settings.on_change.append(self._folders_changed)
 
     def measured(self, measure: str, first: date, last: date) -> Mapping[date, float]:
@@ -138,7 +119,7 @@ class GalleryAddon(SharedMedia):
             Route("POST", "browse", self.browse),
             Route("GET", "version", lambda call: {"version": self._version}),
             Route("GET", "items", self.items),
-            Route("POST", "scan", lambda call: {"job": self.start_scan()}),
+            Route("POST", "scan", self.refresh),
             Route("POST", "prepare", self.prepare),
             Route("POST", "saved/change", self.change_saved, MAX_LIST_BODY),
             Route("POST", "saved/import", self.import_saved, MAX_LIST_BODY),
@@ -151,6 +132,7 @@ class GalleryAddon(SharedMedia):
             *self.motion.routes,
             *self.explorer.routes,
             *self.desk.routes,
+            *self.captions.routes,
         )
 
     @property
@@ -159,9 +141,11 @@ class GalleryAddon(SharedMedia):
             "export": JobHandler(run=self._run_export, parallel=2, timeout=2 * 3600.0, resume=True),
             "scan": JobHandler(run=self._run_scan, timeout=3600.0, keep=1.0),
             "prepare": JobHandler(run=self._run_prepare, timeout=12 * 3600.0, keep=600.0),
+            "later": JobHandler(run=self._run_later, timeout=2 * LATER, keep=1.0),
             "measure": JobHandler(run=self.library.run_measure, timeout=6 * 3600.0, keep=1.0),
             "motion": JobHandler(run=self.motion.run, timeout=6 * 3600.0, keep=1.0),
             "move": JobHandler(run=self.desk.run_move, timeout=12 * 3600.0, keep=3600.0),
+            **self.captions.handlers,
             "links": JobHandler(run=self.desk.run_links, timeout=12 * 3600.0, keep=3600.0),
         }
 
@@ -209,6 +193,8 @@ class GalleryAddon(SharedMedia):
             raise Problem("The file no longer exists.", status=404)
         return self.changes.add_beside(int(item_id), ending, data)
 
+    # --- Descriptions ---
+
     def _list_changed(self) -> None:
         """Pages that stay open compare this number to see whether their list is old."""
         with self._version_lock:
@@ -220,28 +206,45 @@ class GalleryAddon(SharedMedia):
 
     def _folders_changed(self, name: str) -> None:
         self._forget_scan()
-        self._awaited = True
         self.index.forget_except(self.context.settings.get("folders"))
         self._list_changed()
 
-    def start_scan(self, *, background: bool = False) -> dict[str, Any]:
+    def refresh(self, call: Call) -> Reply:
+        """Read all folders again, or one with everything inside of it, because somebody asks for it."""
+        place = call.number("place", TOP)
+        only = None if place in {TOP, FROM_WEB} else self.explorer.where(place)
+        return {"job": self.start_scan(only=only)}
+
+    def _unfinished(self, job_id: str) -> Job | None:
+        job = self.context.job(job_id)
+        return job if job is not None and job.state in UNFINISHED else None
+
+    def start_scan(
+        self, *, quick: bool = False, background: bool = False, only: tuple[int, str] | None = None
+    ) -> dict[str, Any]:
         """Look for new files. There is only one search at a time."""
         with self._scan_lock:
-            running = self.context.job(self._scan)
-            if running is not None and running.state in UNFINISHED:
+            complete, waiting = self._unfinished(self._complete), self._unfinished(self._quick)
+            if quick and complete is not None and complete.background and complete.state == QUEUED:
+                complete = None  # It may wait for hours, until the computer has time.
+            if (running := complete or (waiting if quick else None)) is not None:
                 return running.snapshot() if background else self.context.hurry(running).snapshot()
             if not self.index.folders():
                 raise Problem("Choose the folders with your pictures and videos first.")
-            job = self.context.submit("scan", {}, title="Looking for new files", background=background)
-            self._scan = job.id
+            params = {"quick": quick, "only": only}
+            job = self.context.submit("scan", params, title="Looking for new files", background=background)
+            if quick:
+                self._quick = job.id
+            elif only is None:
+                self._complete = job.id
             return job.snapshot()
 
     def _scan_if_old(self) -> dict[str, Any] | None:
-        """Look for new files if the last search was a while ago."""
+        """Look for changes if the last search was a while ago. Folders without changes are not read again."""
         if not self.context.settings.get("folders") or time.monotonic() - self._scanned <= RESCAN_AFTER:
             return None
         try:
-            return self.start_scan(background=not self._awaited)
+            return self.start_scan(quick=True)
         except Problem:
             return None  # The files that are already known can still be shown.
 
@@ -253,14 +256,21 @@ class GalleryAddon(SharedMedia):
     def _run_scan(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
         before = self.context.settings.get("folders")
         self.changes.purge_old()
-        result = self.index.scan(job.check, lambda seen: job.progress(done=seen, current=f"{seen:,} files"))
-        if self.context.settings.get("folders") == before:
-            self._scanned = time.monotonic()
-            self._awaited = False
-        else:  # The user chose other folders in the meantime.
+        quick, only = params.get("quick") is True, params.get("only")
+        result = self.index.scan(
+            job.check, lambda seen: job.progress(done=seen, current=f"{seen:,} files"),
+            quick=quick, only=(only[0], only[1]) if only else None,
+        )  # fmt: skip
+        if self.context.settings.get("folders") != before:  # The user chose other folders in the meantime.
             self.index.forget_except(self.context.settings.get("folders"))
+        elif not only:
+            self._scanned = time.monotonic()
         if result["changed"] or result["folders"]:
+            self.captions.recognise()
             self._list_changed()
+        if quick and self.index.is_overdue():
+            self.start_scan(background=True)
+        self._draw_later()
         return result
 
     # --- Browsing ---
@@ -278,6 +288,7 @@ class GalleryAddon(SharedMedia):
         """Make a list. The page then asks for the parts that are visible."""
         version = self._version  # Before the list is made, so that no change is missed.
         chosen = bool(self.context.settings.get("folders"))
+        known = self.index.is_known()
         scan = self._scan_if_old()
         kind, saved = call.text("kind", 10), call.data.get("saved") is True
         folder, by_folder = call.data.get("folder"), call.text("view", 10) == "folders"
@@ -302,7 +313,7 @@ class GalleryAddon(SharedMedia):
         came_from, wanted = call.number("from", TOP), call.number("file", 0)
         return {
             "place": {"id": place, "trail": self.explorer.trail(place), "change": self.explorer.may_change(place)}, "deep": not shallow, "folders": len(folders),
-            "at": folders.index(came_from) if came_from in folders else -1, "file": ids.index(wanted) if wanted in ids else -1, "list": call.state.add(ids), "count": len(ids), "scan": scan, "chosen": chosen,
+            "at": folders.index(came_from) if came_from in folders else -1, "file": ids.index(wanted) if wanted in ids else -1, "list": call.state.add(ids), "count": len(ids), "scan": scan, "known": known, "chosen": chosen,
             "available": bool(self.index.folders()), "total": self.index.count(),
             "version": version, "unread": len(self.library.unread()) if choice.needs_sizes else 0,
             "unlooked": len(self.motion.unknown()) if kind == MOVING else 0,
@@ -343,32 +354,79 @@ class GalleryAddon(SharedMedia):
             raise Problem("The file no longer exists.", status=404)
         path, key, mime = found
         if mime.startswith("image/"):
-            return self.previews.get(path, key, tile=tile)
+            picture = self.previews.get(path, key, tile=tile)
+            if tile and picture is not None:
+                self.index.drawn(media_id)
+            return picture
         if not tile or not mime.startswith("video/") or not self.films.ready:
             raise Problem("This file has no picture.", status=404)
 
         def frame(new: Path) -> None:
-            length = self.films.look_at(path).duration
-            new.write_bytes(self.films.frame(path, min(FRAME_AT, length / 4), 2 * TILE))
+            try:
+                length = self.films.look_at(path).duration
+                new.write_bytes(self.films.frame(path, min(FRAME_AT, length / 4), 2 * TILE))
+            except Problem as problem:
+                raise _NoFrame(str(problem)) from None
 
         try:
-            return self.previews.get_made(key, frame)
-        except Problem:
-            return None  # A film that FFmpeg cannot read.
+            picture = self.previews.get_made(key, frame)
+        except _NoFrame:
+            return (
+                None  # A film that FFmpeg cannot read. Every other problem has nothing to do with the film.
+            )
+        if picture is not None:
+            self.index.drawn(media_id)
+        return picture
+
+    def _drawable(self) -> tuple[str, ...]:
+        return ("image", "video") if self.films.ready else ("image",)
 
     def prepare(self, call: Call) -> Reply:
         """Make all previews now instead of when they are first seen."""
-        total = len(list(self.index.pictures()))
+        total = len(self.index.without_preview(self._drawable()))
         return {"job": self.context.submit("prepare", {}, title="Preparing previews", total=total).snapshot()}
 
     def _run_prepare(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
-        for number, media_id in enumerate(self.index.pictures(), start=1):
-            job.check()
-            found = self.index.locate(media_id)
-            if found is not None and self.previews.get(found[0], found[1], tile=True) is None:
-                self.index.mark_broken(media_id)
-            job.progress(done=number)
+        self._draw(job)
         return {}
+
+    def _draw_later(self) -> None:
+        """Make the previews that are missing while the computer has nothing else to do."""
+        if not self.context.settings.get("previews") or self._unfinished(self._later) is not None:
+            return
+        if total := len(self.index.without_preview(self._drawable())):
+            job = self.context.submit("later", {}, title="Preparing previews", total=total, background=True)
+            self._later = job.id
+
+    def _run_later(self, job: Job, params: dict[str, Any]) -> dict[str, Any]:
+        job.told = True  # Nobody asked for it.
+        if self.previews.cache.is_nearly_full():
+            self.index.draw_no_more(self._drawable())
+        elif self.context.settings.get("previews") and not self._draw(job, LATER):
+            self._later = ""  # Whatever is left waits for a calmer moment.
+            self._draw_later()
+        return {}
+
+    def _draw(self, job: Job, seconds: float = 0.0) -> bool:
+        """Make the previews that are missing, newest first. Return whether there is nothing left to go on with."""
+        ends, failed = time.monotonic() + seconds, 0
+        for number, media_id in enumerate(self.index.without_preview(self._drawable())):
+            job.check()
+            if job.has_to_step_back() or (seconds and time.monotonic() > ends):
+                return False
+            job.progress(done=number)
+            try:
+                if self._preview(media_id, tile=True) is None:
+                    self.index.mark_broken(media_id)
+                failed = 0
+            except Problem as problem:  # One file that has gone does not hold up the others.
+                failed += problem.status != 404
+                if problem.status == 507 or failed >= MOST_FAILURES:
+                    if job.background:
+                        return True  # The next visit tries again.
+                    raise
+            job.progress(done=number + 1)
+        return True
 
     # --- Saved files ---
 

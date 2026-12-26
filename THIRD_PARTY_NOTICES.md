@@ -124,7 +124,8 @@ Used for: The names and numbers that extensions of Folio use
 Folio runs extensions that were written for the app [Aidoku](https://github.com/Aidoku/Aidoku).
 Veil contains no code and no extensions of that project. The names and numbers of the
 interface come from its public library for extension authors,
-[aidoku-rs](https://github.com/Aidoku/aidoku-rs) (MIT).
+[aidoku-rs](https://github.com/Aidoku/aidoku-rs) (MIT). Its branch `legacy` describes the older
+interface, which extensions in lists for Rakuyomi use.
 
 ### The strokes of KanjiVG, release of 2026-07-14
 
@@ -224,6 +225,9 @@ keeps it in its private data folder. Programs that are already on the computer a
 | 23 languages for Tesseract | Apache-2.0 | [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast), commit 87416418657359cb625c412a48b6e1d6d41c29bd | the same page | One file for each language, two for Japanese |
 | whisper.cpp 1.9.6 | MIT | [GitHub](https://github.com/ggml-org/whisper.cpp), build b5907 | the same page | Writing down what is said |
 | 3 models for whisper.cpp | MIT | [Hugging Face](https://huggingface.co/ggerganov/whisper.cpp), commit 5359861c739e955e79d9a303bcbc70fb988958b1. They are the models of [OpenAI Whisper](https://github.com/openai/whisper) in a smaller form | the same page | One file for each: 32, 60 or 190 MB |
+| llama.cpp 1.1.1 | MIT | [GitHub](https://github.com/ggml-org/llama.cpp), build b13171 | the same page | Describing pictures in words |
+| Qwen3.5-0.8B | Apache-2.0 | [Hugging Face](https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF), commit 1c0b5292de5ccd62235595d1557c0d70d46c3d9d | [Qwen](https://huggingface.co/Qwen/Qwen3.5-0.8B) | Model for descriptions, 950 MB |
+| Qwen3-VL-2B-Instruct | Apache-2.0 | [Hugging Face](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF), commit 52d6c8ffea26cc873ac5ad116f8631268d7eb503 | [Qwen](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct) | The more exact model for descriptions, 1.6 GB |
 
 The FFmpeg builds contain x264 and x265 (GPL-2.0-or-later), LAME (LGPL), libvpx, Opus, dav1d,
 SVT-AV1 and other libraries under licences that fit the GPL. They are built with `--enable-gpl`
@@ -237,7 +241,8 @@ bzip2, curl, giflib, ICU, libdeflate, GNU libiconv (LGPL-2.1-or-later), libpsl, 
 terms of its own for passing it on. Veil passes none of these files on: your Veil fetches the unchanged package from PyPI.
 
 whisper.cpp contains ggml (MIT). It uses the runtime library for OpenMP: on Linux the one of the system (libgomp), and the package for Windows on ARM
-brings the one of LLVM (Apache-2.0 WITH LLVM-exception).
+brings the one of LLVM (Apache-2.0 WITH LLVM-exception). llama.cpp contains ggml, too, and small libraries: cpp-httplib and nlohmann/json (MIT), stb_image and miniaudio (public domain or MIT).
+Its packages for Windows bring the runtime library of LLVM.
 
 ### Runtime packages
 

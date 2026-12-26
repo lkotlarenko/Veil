@@ -74,5 +74,15 @@ MOTION: Migration = (
     "ALTER TABLE gallery_media ADD COLUMN moving INTEGER NOT NULL DEFAULT 0",
     "CREATE INDEX gallery_moving ON gallery_media (folder, directory) WHERE moving = 1",
 )
+# ``stamp`` is what a folder looked like when it was last read, so that folders without changes need no reading.
+# ``complete`` is when all folders in a chosen one were last read. ``drawn`` says that a small picture was made once.
+QUICK: Migration = (
+    "ALTER TABLE gallery_places ADD COLUMN stamp TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE gallery_folders ADD COLUMN complete REAL NOT NULL DEFAULT 0",
+    "ALTER TABLE gallery_media ADD COLUMN drawn INTEGER NOT NULL DEFAULT 0",
+    "CREATE INDEX gallery_to_draw ON gallery_media (modified) WHERE drawn = 0 AND broken = 0",
+    # Older versions gave up on films when a helper of Veil did not start. They get another chance.
+    "UPDATE gallery_media SET broken = 0 WHERE substr(mime, 1, 6) = 'video/'",
+)
 
-MIGRATIONS: tuple[Migration, ...] = (SAVED, INDEX, LIBRARY, PLACES, MOTION)
+MIGRATIONS: tuple[Migration, ...] = (SAVED, INDEX, LIBRARY, PLACES, MOTION, QUICK)

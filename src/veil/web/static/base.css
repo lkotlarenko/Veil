@@ -17,13 +17,16 @@
   button:disabled { cursor: default; opacity: 0.55; }
   img, video, svg { display: block; }
   summary { min-height: var(--tap); padding-block: var(--space-2); cursor: pointer; font-weight: var(--weight-medium); }
+  button, summary, [role="button"], [role="tab"], [role="switch"] { user-select: none; touch-action: manipulation; }
   :focus { outline: none; }
-  :focus-visible, :root[data-input="gamepad"] :focus, :root[data-input="keyboard"] :focus {
+  /* A ring shows where keys and buttons act. After a click or a tap it says nothing, except where somebody can write. */
+  :root:not([data-input="mouse"], [data-input="touch"]) :focus-visible, :root[data-input="gamepad"] :focus, :root[data-input="keyboard"] :focus,
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="button"], [type="submit"]), textarea, [contenteditable]):focus-visible {
     outline: var(--focus-width) solid var(--focus);
     outline-offset: var(--hairline);
     box-shadow: 0 0 0 calc(var(--focus-width) + var(--space-1)) var(--focus-gap);
   }
-  h1:focus, main:focus { outline: none; box-shadow: none; }
+  h1:focus, main:focus, dialog:focus { outline: none; box-shadow: none; }
 }
 
 @layer components {
@@ -91,6 +94,7 @@
   .folder-list.short { min-height: 0; }
   .stack-none { gap: 0; }
   .folder:hover { background: var(--surface-hover); }
+  .folder[aria-pressed="true"] { background: var(--accent-soft); }
   .choice { display: flex; flex-wrap: wrap; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-1); background: var(--surface-sunken); width: fit-content; max-width: 100%; }
   .choice > button, .choice > a { flex: 1 1 auto; justify-content: center; min-height: var(--tap); min-width: var(--tap); padding: var(--space-1) var(--space-4); border: var(--hairline) solid transparent; border-radius: var(--radius-1); background: transparent; color: var(--text-soft); font-weight: var(--weight-medium); text-align: center; }
   .choice > a { display: inline-flex; align-items: center; text-decoration: none; }
@@ -121,6 +125,8 @@
   .addon-head { display: grid; gap: var(--space-3); }
   .addon-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
   .addon-selection { position: sticky; top: var(--space-2); z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-2); background: var(--surface-raised); box-shadow: var(--shadow); }
+  /* On a phone that lies on its side, it would cover what somebody wants to select. */
+  @media (max-height: 32rem) { .addon-selection { position: static; } }
   .addon-tools > .search { flex: 1 1 14rem; }
   .addon-selection > .grow { min-width: 7rem; }
   .tool { display: grid; gap: var(--space-5); width: 100%; max-width: 60rem; margin-inline: auto; }
@@ -181,6 +187,8 @@
     border: var(--hairline) solid var(--line-strong); border-radius: var(--radius-round); background: var(--surface-raised); color: var(--text);
     overflow-wrap: anywhere; text-align: start;
   }
+  .chip:has(> .small) { flex-wrap: wrap; row-gap: 0; }  /* A note goes below its name before either of them breaks a word. */
+  .chip > .small { flex: 1 1 10rem; min-width: 0; }
   .chip:hover { background: var(--surface-hover); }
   .chip.chosen { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
   .chip.avoid { border-color: var(--danger); color: var(--danger); }
@@ -202,6 +210,16 @@
   /* Without rows of their full height, a full dialog would press everything together that has a minimum height. */
   .dialog-body { display: grid; grid-auto-rows: max-content; gap: var(--space-4); padding: var(--space-3) var(--space-5) var(--space-5); overflow: auto; overscroll-behavior: contain; justify-items: start; }
   .dialog-body > * { max-width: 100%; min-width: 0; }
+  /* Long lists: the search above and the buttons below stay where they are. If there is no room for a list between them, the search
+     moves up with it, and only the buttons stay. */
+  .dialog.listing { height: min(44rem, 100dvh - var(--space-6)); overflow: auto; scroll-padding-bottom: 6rem; }
+  .listing > .dialog-body { flex: 1 0 min(12rem, 40dvh); height: 0; justify-items: stretch; scroll-padding-block: var(--space-2); }
+  .listing > :is(.dialog-head, .dialog-top, .dialog-foot) { flex: none; }
+  .dialog-top { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-5) var(--space-3); border-bottom: var(--hairline) solid var(--line); }
+  .dialog-top > * { min-width: 0; }
+  .listing > .dialog-body > :empty { display: none; }
+  .dialog-foot { position: sticky; bottom: 0; z-index: 1; background: var(--surface-raised); padding: var(--space-3) var(--space-5); border-top: var(--hairline) solid var(--line); }
+  .dialog-foot > .button { min-width: 0; max-width: 100%; }
   .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); justify-self: stretch; }
   @keyframes appear { from { opacity: 0; transform: translateY(var(--space-2)); } }
 

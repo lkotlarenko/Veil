@@ -80,11 +80,18 @@ export function createExtensions(host) {
   } });
   const level = host.choiceField({ label: t('Show extensions'), options: LEVELS, value: choice.level, onChange: value => { choice.level = value; shown = PART; remember(); drawOffers(); } });
   const tools = h('div', { class: 'stack fill', hidden: true }, h('div', { class: 'fo-tools' }, h('div', { class: 'search' }, icon('search'), field), languageButton), level);
-  const element = h('div', { class: 'stack fill' }, h('h1', { tabIndex: -1 }, t('Extensions')), h('p', { class: 'soft' }, t('An extension teaches Folio to read from one site. Extensions for the app Aidoku work. Veil has none of its own and recommends none.')), top, status, tools, list);
+  const element = h('div', { class: 'stack fill' }, h('h1', { tabIndex: -1 }, t('Extensions')), h('p', { class: 'soft' }, t('An extension teaches Folio to read from one site. Extensions for the apps Aidoku and Rakuyomi work. Veil has none of its own and recommends none.')), top, status, tools, list);
 
   const addRepository = async () => {
-    const added = await host.askText({ title: t('Add a repository'), label: t('Address'), help: t('The people who make extensions publish this address. It often ends with index.min.json.'), confirm: t('Add'), maxLength: 2000 }, url => host.api('repository', { url }));
-    if (added) await load(false, true);
+    /** @type {{ name: string, text: string }[]} */
+    let problems = [];
+    const added = await host.askText({ title: t('Add a repository'), label: t('Address'), multiline: true, help: t('The people who make extensions publish this address. Lists for Aidoku and for Rakuyomi both work. You can paste several addresses at once, one in each line, or the settings of Rakuyomi.'), confirm: t('Add'), maxLength: 20_000 }, async url => { ({ problems } = await host.api('repository', { url })); });
+    if (!added) return;
+    await load(false, true);
+    if (problems.length) {
+      const dialog = host.openDialog({ title: t('Not every repository could be added'), content: [h('ul', { class: 'list' }, problems.map(({ name, text }) => h('li', {}, h('span', { class: 'fo-text grow' }, h('strong', { class: 'any-name' }, name), h('span', { class: 'soft small' }, text)))))] });
+      await dialog.closed;
+    }
   };
   /** @param {{ id: string, name: string }} repository */
   const removeRepository = async ({ id, name }) => {

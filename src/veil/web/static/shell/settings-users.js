@@ -10,6 +10,7 @@ import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { onNews } from '../kit/events.js';
 import { choiceField, settingsForm, switchField, textField } from '../kit/form.js';
 import { many, t, woven } from '../kit/i18n.js';
+import { longList } from '../kit/long-list.js';
 import { forgetOthers } from '../kit/memory.js';
 import { qrPicture } from './connect.js';
 import { avatar } from './person.js';
@@ -73,12 +74,17 @@ function openFolders(profile, change) {
       dialog.close();
     } catch (error) { fill(problem, explain(error)); }
   };
-  const dialog = openDialog({ title: t`Folders for ${profile.name}`, content: profile.folders.length ? [
-    h('p', { class: 'soft' }, t`${profile.name} only sees what you open here. “Look and change” also allows adding, editing, moving and deleting files.`),
-    ...profile.folders.map(folder => h('section', { class: 'stack stack-tight fill' }, h('p', { class: 'row' }, icon('folder'), h('span', { class: 'grow cut' }, folder.name), h('span', { class: 'badge' }, folder.addon_name)),
-      choiceField({ label: t`${profile.name} may`, options: RIGHTS, value: rightOf(folder), onChange: right => { rights.set(folder.id, right); } }))),
-    problem, h('div', { class: 'dialog-actions' }, button({ label: t('Cancel'), onClick: () => dialog.close() }), button({ label: t('Save'), kind: 'primary', onClick: () => { void save(); } }))]
-    : [h('p', {}, t('You have not chosen any folders yet. Add them in the settings of the Gallery first. Then you can open them for other people here.'))] });
+  if (!profile.folders.length) {
+    openDialog({ title: t`Folders for ${profile.name}`, content: [h('p', {}, t('You have not chosen any folders yet. Add them in the settings of the Gallery first. Then you can open them for other people here.'))] });
+    return;
+  }
+  const rows = longList({ items: profile.folders, text: folder => `${folder.name} ${folder.addon_name}`, row: folder => h('section', { class: 'stack stack-tight fill' }, h('p', { class: 'row' }, icon('folder'), h('span', { class: 'grow cut' }, folder.name), h('span', { class: 'badge' }, folder.addon_name)),
+      choiceField({ label: t`${profile.name} may`, options: RIGHTS, value: /** @type {string} */ (rights.get(folder.id)), onChange: right => { rights.set(folder.id, right); } })) });
+  const dialog = openDialog({ title: t`Folders for ${profile.name}`, top: rows.search ? [rows.search] : undefined,
+    content: [h('p', { class: 'soft' }, t`${profile.name} only sees what you open here. “Look and change” also allows adding, editing, moving and deleting files.`), rows.element],
+    foot: [problem, button({ label: t('Cancel'), onClick: () => dialog.close() }), button({ label: t('Save'), kind: 'primary', onClick: () => { void save(); } })] });
+  void rows.start();
+  void dialog.closed.then(rows.end);
 }
 
 /** Who somebody is, and for the owner also everybody else. @param {import('./home-choices.js').Shell} shell @returns {import('./settings.js').Part} */

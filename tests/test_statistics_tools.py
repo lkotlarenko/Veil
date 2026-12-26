@@ -240,7 +240,7 @@ def test_every_tool_can_be_looked_at_without_anything_in_it(veil: Application, b
         for span in RANGES:
             assert look(browser, tool, span)["measures"] == [], tool
     offered = browser.get("/api/statistics").json["tools"]
-    assert {"tunes", "books", "finances", "health", "meds", "cards", "kana", "gallery", "drop", "fetch", "docs", "notes"} == {one["id"] for one in offered}  # fmt: skip
+    assert {"tunes", "books", "finances", "health", "meds", "cards", "kana", "gallery", "drop", "fetch", "docs", "notes", "caption"} == {one["id"] for one in offered}  # fmt: skip
 
 
 def test_the_parts_of_details() -> None:

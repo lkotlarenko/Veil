@@ -7,6 +7,23 @@ import { t } from './i18n.js';
 
 const MOST = 3000; // More rows would make old phones slow. The search leads to everything else.
 
+const USABLE = 'button, a[href], input';
+
+/** Remember which entry has the focus. What this returns gives it back to the same entry, or to the one at its place. @param {HTMLElement} list */
+function placeOfFocus(list) {
+  const active = /** @type {HTMLElement | null} */ (document.activeElement);
+  const index = [...list.children].findIndex(entry => entry.contains(active));
+  if (index < 0 || !active) return () => {};
+  const { ref = '', row = '' } = active.dataset;
+  const inside = [...list.children[index].querySelectorAll(USABLE)].indexOf(active);
+  return () => {
+    if (document.activeElement !== document.body) return; // Somebody has moved on.
+    const same = ref ? list.querySelector(`[data-ref="${CSS.escape(ref)}"]`) : row ? list.querySelector(`[data-row="${CSS.escape(row)}"]`) : null;
+    const entry = list.children[Math.min(index, list.children.length - 1)];
+    /** @type {HTMLElement | null | undefined} */ (same || (inside < 0 ? entry : entry?.querySelectorAll(USABLE)[inside] || entry?.querySelector(USABLE)))?.focus({ preventScroll: true });
+  };
+}
+
 /**
  * A long list that gets longer while somebody reads it.
  * @template T
@@ -54,11 +71,13 @@ export function growingList({ signal, load, draw, list, empty, drawn }) {
         // As many as before, so that nothing jumps when a heart was given on another page.
         const wanted = Math.min(items.length, MOST);
         while (found.items.length < Math.min(wanted, found.total)) { const part = await load(found.items.length); if (mine !== run) return; if (!part.items.length) break; found.items.push(...part.items); }
+        const back = placeOfFocus(list);
         items = [];
         list.replaceChildren();
         append(found);
         list.hidden = !total;
         fill(none, total ? null : empty());
+        back();
       } finally { if (mine === run) busy = false; }
     },
     clear: () => { run += 1; items = []; total = 0; list.replaceChildren(); fill(none); rest.hidden = true; busy = false; },

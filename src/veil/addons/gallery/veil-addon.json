@@ -18,8 +18,10 @@
     ],
     "programs": [
       "ffmpeg",
-      "ffprobe"
-    ]
+      "ffprobe",
+      "llama-mtmd-cli"
+    ],
+    "captions": true
   },
   "provides": {
     "files": [
@@ -37,6 +39,20 @@
       "maximum": 32,
       "help": "Veil only changes your files when you ask it to. Other addons can add new ones here.",
       "shared": true
+    },
+    {
+      "name": "previews",
+      "kind": "switch",
+      "label": "Prepare small pictures in advance",
+      "default": true,
+      "help": "Only while the computer has nothing else to do. Otherwise they are made when you first see a file."
+    },
+    {
+      "name": "describe",
+      "kind": "switch",
+      "label": "Describe pictures when I open them",
+      "default": false,
+      "help": "The text appears below the picture, and the search finds it later. Set up descriptions first: open a picture, then its details."
     }
   ],
   "shortcuts": [

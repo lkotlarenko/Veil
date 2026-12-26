@@ -18,10 +18,11 @@ import { createZoom } from './zoom.js';
  * With ``ref``, Veil looks for subtitles of a video, and helps to play a picture that moves. Without ``save``, there is no star.
  * @typedef {{ name: string, sources: { url: string, kind: string }[], saved?: boolean, ref?: string, download?: string, link?: string }} ViewerItem
  * @typedef {{ count: () => number, item: (index: number) => ViewerItem, need?: (index: number) => void, ready?: (index: number) => Promise<void> | undefined,
- *   save?: (index: number) => Promise<void>, actions?: { label: string, icon: string, run: (index: number) => unknown }[], details?: (index: number, close: () => void, redraw: () => void) => import('./dom.js').Child[] }} ViewerList
+ *   save?: (index: number) => Promise<void>, actions?: { label: string, icon: string, run: (index: number) => unknown }[], caption?: (index: number, signal: AbortSignal) => Promise<string>, details?: (index: number, close: () => void, redraw: () => void) => import('./dom.js').Child[] }} ViewerList
  */
 
 const HIDE_AFTER = 3000;
+const REST = 700; // Somebody who goes on more quickly than this does not read.
 const SKIP_SECONDS = 5;
 
 /** @param {number} seconds */
@@ -45,6 +46,9 @@ export async function openViewer(list, start) {
   let hideTimer = 0;
   let slideTimer = 0;
   let sliding = false;
+  /** Somebody has put the controls away. They stay away until they are wanted again. */
+  let away = false;
+  let explained = false;
 
   const area = h('div', { class: 'stage-media', tabIndex: 0, role: 'group', 'aria-label': t('Picture or video'), data: { first: '' } });
   const title = h('p', { class: 'grow cut' });
@@ -68,6 +72,8 @@ export async function openViewer(list, start) {
   const seek = h('input', { type: 'range', class: 'range', min: 0, max: 1000, value: 0, 'aria-label': t('Position'), on: { input: () => { if (media instanceof HTMLVideoElement && media.duration) media.currentTime = (Number(seek.value) / 1000) * media.duration; } } });
   const volume = h('input', { type: 'range', class: 'range volume', min: 0, max: 100, step: 5, value: prefs.volume * 100, 'aria-label': t('Volume'), on: { input: () => { setPrefs({ volume: Number(volume.value) / 100, muted: false }); applyVideo(); } } });
   const videoRow = h('div', { class: 'stage-video', hidden: true }, playButton, subtitleButton, time, seek, loopButton, muteButton, volume);
+  /** What the picture shows, in words. */
+  const captionLine = h('p', { class: 'stage-caption any-name', role: 'status', hidden: true });
   const playerRow = h('div', { class: 'stage-player' });
   /** A picture that moves. @type {ReturnType<typeof createAnimatedPlayer> | null} */
   let player = null;
@@ -76,29 +82,55 @@ export async function openViewer(list, start) {
   const zoomButtons = [tool(t('Zoom out'), 'zoom-out', () => zoom(1 / 1.4)), tool(t('Zoom in'), 'zoom-in', () => zoom(1.4))];
   for (const item of [...zoomButtons, fullButton]) item.classList.add('wide-only');
 
+  const showButton = h('button', { type: 'button', class: 'button stage-show', hidden: true, on: { click: () => putAway(false) } }, icon('chevron-up'), t('Show controls'));
+  const bars = [
+    h('div', { class: 'stage-bar top' }, title, position, tool(t('Hide controls'), 'chevron-down', () => putAway(true)), blurButton, button({ label: t('Close'), icon: 'x', iconOnly: true, onClick: () => dialog.close() })),
+    h('div', { class: 'stage-bar' }, captionLine, videoRow, playerRow, h('div', { class: 'stage-buttons' },
+      tool(t('Previous'), 'chevron-left', () => go(-1)), list.save && saveButton, (list.actions || []).map(action => tool(action.label, action.icon, () => action.run(index))), list.details && detailsButton, slideButton,
+      zoomButtons, downloadLink, postLink, document.fullscreenEnabled && fullButton, tool(t('Next'), 'chevron-right', () => go(1))))];
   const stage = h('div', { class: 'stage' }, area,
     h('button', { type: 'button', class: 'button icon-only stage-step previous', tabIndex: -1, 'aria-label': t('Previous'), on: { click: () => go(-1) } }, icon('chevron-left')),
     h('button', { type: 'button', class: 'button icon-only stage-step next', tabIndex: -1, 'aria-label': t('Next'), on: { click: () => go(1) } }, icon('chevron-right')),
-    h('div', { class: 'stage-bar top' }, title, position, blurButton, button({ label: t('Close'), icon: 'x', iconOnly: true, onClick: () => dialog.close() })),
-    h('div', { class: 'stage-bar' }, videoRow, playerRow, h('div', { class: 'stage-buttons' },
-      tool(t('Previous'), 'chevron-left', () => go(-1)), list.save && saveButton, (list.actions || []).map(action => tool(action.label, action.icon, () => action.run(index))), list.details && detailsButton, slideButton,
-      zoomButtons, downloadLink, postLink, document.fullscreenEnabled && fullButton, tool(t('Next'), 'chevron-right', () => go(1)))));
+    bars, showButton);
   const dialog = h('dialog', { class: 'viewer', 'aria-label': t('Viewer'), data: { prompts: 'viewer' } }, stage);
 
   // --- Showing ---
 
+  /** What somebody uses must not disappear. A click leaves the focus on a button, but that alone is no use of it. */
+  const inUse = () => {
+    const { input } = document.documentElement.dataset;
+    if (stage.querySelector('.stage-panel')) return true;
+    if (input === 'touch') return false; // There, the browser believes that the last button is still pointed at.
+    return !!stage.querySelector('.stage-bar:hover, .stage-show:hover') || (input !== 'mouse' && !!stage.querySelector('.stage-bar :focus, .stage-show:focus'));
+  };
   const wake = () => {
     stage.classList.remove('quiet');
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => {
-      const busy = stage.querySelector('.stage-bar :focus, .stage-panel') || stage.querySelector('.stage-bar:hover');
-      if (!busy && media && !(media instanceof HTMLVideoElement && media.paused) && (!player || player.isPlaying())) stage.classList.add('quiet');
+      if (!inUse() && media && !(media instanceof HTMLVideoElement && media.paused) && (!player || player.isPlaying())) stage.classList.add('quiet');
     }, HIDE_AFTER);
+  };
+  /** Hide the controls until somebody wants them, or show them again. @param {boolean} next */
+  const putAway = next => {
+    if (away === next) return;
+    const inside = next ? bars.some(bar => bar.contains(document.activeElement)) : document.activeElement === showButton;
+    away = next;
+    stage.classList.toggle('away', away);
+    showButton.hidden = !away;
+    if (inside) area.focus();
+    if (away && !explained) { explained = true; toast(t('The controls are hidden. Click or tap the picture, or press H, to see them again.')); }
+    wake();
   };
 
   /** Ends the search for motion in a picture that is not shown any more. */
   let looking = new AbortController();
+  /** The same for the words. */
+  let reading = new AbortController();
+  let restTimer = 0;
   const drop = () => {
+    clearTimeout(restTimer);
+    reading.abort();
+    captionLine.hidden = true;
     if (media instanceof HTMLVideoElement) { media.pause(); media.removeAttribute('src'); media.load(); }
     player?.close();
     player = null;
@@ -133,7 +165,19 @@ export async function openViewer(list, start) {
     if (panel.isConnected && shownPanel === 'subtitles' && videoRow.hidden) togglePanel();
     drawPanel();
     list.need?.(index + 5);
+    read();
     wake();
+  };
+
+  /** Show what is written about a picture, as soon as somebody stays with it. */
+  const read = () => {
+    if (!list.caption) return;
+    reading = new AbortController();
+    const { signal } = reading;
+    const mine = index;
+    restTimer = setTimeout(() => {
+      list.caption?.(mine, signal).then(text => { if (!signal.aborted && text) { captionLine.textContent = text; captionLine.hidden = false; wake(); } }, () => {}); // The picture is what counts.
+    }, REST);
   };
 
   /** @param {boolean} saved */
@@ -305,6 +349,7 @@ export async function openViewer(list, start) {
   /** Open one of the panels, or close it if it is open. @param {'details' | 'subtitles'} [which] */
   const togglePanel = which => {
     if (which === 'details' && !list.details) return;
+    if (which) putAway(false);
     const next = !which || shownPanel === which ? '' : which;
     shownPanel = next;
     detailsButton.setAttribute('aria-pressed', String(next === 'details'));
@@ -329,11 +374,13 @@ export async function openViewer(list, start) {
       return;
     }
     lastTap = event.timeStamp;
-    if (event.pointerType === 'mouse' && (player || media instanceof HTMLVideoElement)) togglePlay();
+    if (away) putAway(false);
+    else if (event.pointerType === 'mouse' && (player || media instanceof HTMLVideoElement)) togglePlay();
     else if (stage.classList.contains('quiet')) wake();
     else { clearTimeout(hideTimer); stage.classList.add('quiet'); }
   } });
   stage.addEventListener('pointermove', event => { if (event.pointerType === 'mouse') wake(); });
+  stage.addEventListener('pointerleave', wake);
 
   // --- Keys and gamepad ---
 
@@ -343,6 +390,7 @@ export async function openViewer(list, start) {
     const isVideo = media instanceof HTMLVideoElement;
     if (action === 'back') { if (panel.isConnected) { togglePanel(); return true; } return false; }
     if (action === 'extra') { void save(); return true; }
+    if (action === 'menu') { if (!repeated) putAway(!away); return true; }
     if (action === 'search') { togglePanel('details'); return true; }
     if (action === 'zoomIn' || action === 'zoomOut') { if (isVideo) skip(action === 'zoomIn' ? SKIP_SECONDS : -SKIP_SECONDS); else zoom(action === 'zoomIn' ? 1.25 : 0.8); return true; }
     if (action === 'pan') { pan(x * -18, y * -18); return true; }
@@ -357,6 +405,7 @@ export async function openViewer(list, start) {
     if (action === 'confirm') { if (isVideo || player) togglePlay(); else if (scale() > 1) zoom(0); else zoom(2.5); return true; }
     if (action === 'left' || action === 'right') { go(action === 'right' ? 1 : -1); return true; }
     if (action === 'down' || action === 'up') {
+      if (action === 'down') putAway(false);
       const target = panel.isConnected ? focusables(panel)[0] : action === 'down' ? (player ? playerRow.querySelectorAll('button')[1] : isVideo ? playButton : list.save ? saveButton : downloadLink) : null;
       if (target) focusElement(target);
       return true;
@@ -367,7 +416,7 @@ export async function openViewer(list, start) {
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     const target = /** @type {HTMLElement} */ (event.target);
     const key = event.key.toLowerCase();
-    const actions = /** @type {Record<string, () => void>} */ ({ s: () => { void save(); }, i: () => togglePanel('details'), c: () => { if (!videoRow.hidden) subtitles.toggle(); }, b: blur, f: () => { void toggleFullScreen(); }, m: mute });
+    const actions = /** @type {Record<string, () => void>} */ ({ s: () => { void save(); }, i: () => togglePanel('details'), c: () => { if (!videoRow.hidden) subtitles.toggle(); }, b: blur, f: () => { void toggleFullScreen(); }, m: mute, h: () => putAway(!away) });
     if (actions[key] && !event.repeat) actions[key]();
     else if (player && (key === ',' || key === '.')) player.step(key === ',' ? -1 : 1);
     else if (target !== area) return;

@@ -34,6 +34,7 @@ the [changelog](../CHANGELOG.md).
 | 1.10 Life and learning | 1.10.0 | Finances and Health, more in Meds and Kana, deeper statistics | Done |
 | 1.11 Together | 1.11.0 | Addons by others to discover inside Veil, the second version of the SDK, credits, sharing everywhere | Done |
 | 2.0 One whole | 2.0.0 | A pass over every screen in every language, a deep search for mistakes, tidy code and documents, a new website | Done |
+| 2.1 In your words | 2.1.0 | Caption: descriptions of pictures on the own computer, together with the Gallery and the search. Lists of sources for Rakuyomi in Folio | Done |
 
 ## What the principles mean for each milestone
 
@@ -206,7 +207,7 @@ Nothing assumes that there is only one person, so that 1.6.0 can put profiles un
 
 **1.6.0. Household profiles.** Starts when the owner says so. The separation comes from how the data lies on the disk, not from care in every query.
 
-In the end, the data of the owner stayed where it always was, and only the other people got new folders, see [ARCHITECTURE.md](../ARCHITECTURE.md#household). So an older
+In the end, the data of the owner stayed where it always was, and only the other people got new folders, see [Users](architecture/core.md#users). So an older
 installer still finds, saves and deletes everything. Sessions still only live in the memory.
 
 1. *Own database, own folder.* A small `server.db` holds what belongs to the computer: profiles, roles, hashes of passwords, sessions that are tied to a
@@ -237,7 +238,7 @@ installer still finds, saves and deletes everything. Sessions still only live in
 5. *Attacks, speed and documents*, as for 1.0.0.
 
 In the end, most of the gain came from not loading things at all: Veil starts with fewer parts, and a page fetches a tool when somebody opens it. Going to rest closes databases, helpers and
-kept lists. It gives back little memory by itself, because Python keeps the parts of a program that it has loaded once. [ARCHITECTURE.md](../ARCHITECTURE.md#cost) has the numbers.
+kept lists. It gives back little memory by itself, because Python keeps the parts of a program that it has loaded once. [Measurements](BENCHMARKS.md) has the numbers.
 
 ## From 1.8.0 to 2.0.0
 

@@ -1,0 +1,35 @@
+{
+  "sdk_version": 1,
+  "id": "caption",
+  "name": "Caption",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Describe pictures in words: short sentences, alternative texts for posts, and words to search for.",
+  "category": "media-tools",
+  "icon": "captions",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "input_files": true,
+    "storage": true,
+    "captions": true,
+    "programs": [
+      "ffmpeg",
+      "ffprobe",
+      "llama-mtmd-cli"
+    ]
+  },
+  "accepts": {
+    "action": "Describe in words",
+    "kinds": [
+      "image",
+      "video"
+    ]
+  },
+  "tips": [
+    "Texts belong to the content of a picture. They are still there after you rename or move it, and the Gallery knows them, too.",
+    "What you write or lock yourself is never overwritten.",
+    "A short sentence helps to find a picture again. An alternative text is made for posts and websites."
+  ],
+  "words": "captions alt text describe image recognition accessibility"
+}

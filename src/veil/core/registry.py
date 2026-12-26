@@ -53,6 +53,7 @@ class AddonRegistry:
                  outbound: OutboundClient, picker: FolderPicker, binaries: Binaries, events: EventBus,
                  storage: Path, services: Services, notifications: Notifications, rights: FolderRights | None = None,
                  seat: Seat = ALONE, lifecycle: Lifecycle | None = None, clock: Callable[[], float] = time.time) -> None:  # fmt: skip
+        from veil.core.captions.center import Captions
         from veil.core.transcription import Transcriber
 
         self.rights = rights or FolderRights()
@@ -66,6 +67,7 @@ class AddonRegistry:
         self.calendar_feeds = CalendarFeeds()
         self.measures = Measures()
         self.transcriber = Transcriber(binaries)
+        self.captions = Captions(database, secrets, binaries, services)
         # Called after an addon appeared or disappeared, and before the old one ends.
         self.on_change: Callable[[], None] = lambda: None
         self._database = database
@@ -83,7 +85,7 @@ class AddonRegistry:
             database, secrets, SWITCHES, [Setting(addon.id, "switch", addon.name, default=True) for addon in addons]
         )  # fmt: skip
         self._make: Callable[[type[Described]], AddonContext] = lambda addon: AddonContext(
-            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications, self.transcriber, self.calendar_feeds, self.measures, self.rights, seat, self.alarms
+            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications, self.transcriber, self.captions, self.calendar_feeds, self.measures, self.rights, seat, self.alarms
         )  # fmt: skip
         jobs.wake = self._wake_for_jobs
         for addon in addons:

@@ -1,6 +1,6 @@
 /* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
    SPDX-License-Identifier: AGPL-3.0-or-later */
-// Clouds and devices at home where Veil may keep files. The server describes the forms.
+// Clouds and devices at home where Veil may keep files, or that describe pictures. The server describes the forms.
 
 import { api } from '../kit/api.js';
 import { ask, openDialog, toast } from '../kit/dialog.js';
@@ -31,7 +31,7 @@ function openForm(type, preset, service, saved) {
     return { field, element: made.element, read: () => made.input.value };
   });
   const find = (/** @type {string} */ key) => fields.find(item => item.field.name === key);
-  const warning = h('p', { class: 'problem small' }, t('Without encryption, others in your network can read your files and your password.'));
+  const warning = h('p', { class: 'problem small' }, t('Without encryption, others in your network can read what Veil sends, also your password or key.'));
   /** A connection without encryption only makes sense at home. */
   const draw = () => {
     const [home, plain] = [find('home'), find('plain')];
@@ -105,6 +105,6 @@ export function servicesPart() {
   const load = () => attempt(async () => { const reply = await api('/api/services'); types = reply.types; show(reply.services); });
   void load();
   const element = h('div', { class: 'settings-part' }, section(t('Services'), 'cloud',
-    h('p', { class: 'soft' }, t('Connect a cloud or a device at home that stores files. Drop can keep its files there, and Veil can put backups there. Veil only touches its own folders.')), empty, h('div', {}, add)), list);
+    h('p', { class: 'soft' }, t('Connect a cloud or a device at home that stores files. Drop can keep its files there, and Veil can put backups there. Veil only touches its own folders. You can also connect a program or a cloud that describes pictures.')), empty, h('div', {}, add)), list);
   return { element, stop: onNews('services', () => { void load(); }) };
 }

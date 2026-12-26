@@ -1,5 +1,7 @@
 # Configuration
 
+*This describes Veil 2.1.0.*
+
 Everything you need is in the app, mostly under **Settings**. This page is for people who
 want the details. The settings have these parts:
 
@@ -133,6 +135,9 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Frames for playing on a page | 24 frames and 4 megapixels in one answer, 256 MB in the cache |
 | Speech to text | One sound at a time, 4 hours each and 12 hours of work. Half of the processors, at most 8. Needs 500 to 1,300 MB of free memory, depending on the model, and never takes more than 3 GB. 400,000 characters. The Editor keeps the text of 20 files until Veil ends |
 | Text recognition in Scan | One task at a time, for up to 6 hours. Up to 5 languages at once. 4 minutes, 20,000 words and 400,000 characters for each page. 500 MB of text together with the places of the words. 1,000 cards at once |
+| Descriptions of pictures | One picture at a time in the whole Veil, up to 15 minutes each and 20,000 in one task. The model sees a copy with up to 768 pixels. Half of the processors, at most 8. Needs about 1.5 or 3 GB of free memory, depending on the model. 500,000 texts with 2,000 characters each, 12 words to search for. 5 failures in a row end a task |
+| Services that describe pictures | 5 minutes for a picture, an answer up to 1 MB |
+| Caption | 2,000 pictures on its page, each kept as a copy with up to 768 pixels |
 | Fetch | 2,000 files in the list, 500 links at once, 4 TB each. 1 to 6 files at the same time with 1 to 8 connections each. An archive can have 20,000 files and unpack to 200 GB |
 | Notes | 10,000 notes with 400,000 characters each, 100 shared texts. 5,000 pictures, 4 GB together, 60 MB each, and 30 MB if they move. 2,000 sounds, 4 GB together, 300 MB and 4 hours each, 100 in one note |
 | Meds | 200 medicines, 24 times in a day, 500,000 doses. A summary covers up to 5 years |

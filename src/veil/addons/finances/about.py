@@ -31,8 +31,8 @@ class AboutFinances(Described):
     migrations = Later(1, _tables)
     own_files = (OwnFiles("receipts", N("Photos of receipts"), folder="receipts"),)
     notifies = (
-        Topic(BILL, N("A bill is coming up"), N("As many days before as you chose for it. Names and amounts are only shown inside of Veil."), settings=("remind_at",)),
-        Topic(OVER, N("A budget is used up"), N("Once in each month or year, when you spent more than you planned.")),
+        Topic(BILL, N("A bill is coming up"), N("As many days before as you chose for it. Names and amounts are only shown inside of Veil."), settings=("remind_at",), outside=N("Finance reminder")),
+        Topic(OVER, N("A budget is used up"), N("Once in each month or year, when you spent more than you planned."), outside=N("Finance reminder")),
     )  # fmt: skip
     calendar_feeds = (
         Feed("bills", N("Bills"), N("When bills and subscriptions are due, without their amounts.")),

@@ -29,6 +29,7 @@ import { isFinished, jobs, noteJob, onNews } from '../kit/events.js';
 import { pickFolder } from '../kit/folders.js';
 import { settingsForm } from '../kit/form.js';
 import { growingList } from '../kit/growing.js';
+import { searchField } from '../kit/long-list.js';
 import { t } from '../kit/i18n.js';
 import { kindOf } from '../kit/kinds.js';
 import { createLive } from '../kit/live.js';
@@ -198,6 +199,15 @@ export function createHost(addon, root, shell) {
      * @param {string} reason @param {() => void} ready @param {string[]} [programs]
      */
     setupCard: (reason, ready, programs = addon.programs) => setupCard({ programs, reason, ready }),
+    /** Descriptions of pictures, for an addon with a ``CaptionDesk``: see components/captions.js. It is only loaded when a page needs it. */
+    captions: async () => {
+      const { captionOf, captionPanel, describeMany } = await import('../components/captions.js');
+      return {
+        /** @param {Parameters<typeof captionPanel>[1]} picture */ panel: picture => captionPanel(host, picture),
+        /** @param {Parameters<typeof captionOf>[1]} picture */ textOf: picture => captionOf(host, picture),
+        /** @param {Parameters<typeof describeMany>[1]} work */ many: work => describeMany(host, work),
+      };
+    },
     /** Put the finished file of an own job into another addon. The addon needs the route ``keep``. @param {{ id: string }} job */
     keepJob: job => keepJob(base, job),
     /** The finished file of an own job, as if somebody had chosen it. @param {import('../kit/events.js').Job} job */
@@ -217,7 +227,7 @@ export function createHost(addon, root, shell) {
     ...hostKit,
     /** @param {Parameters<typeof hostKit.createGrid>[0]} options */
     createGrid: options => hostKit.createGrid({ ...options, signal: life.signal }),
-    settingsForm, downloadJob, stopJob, folderField, fileField, manyField, createSubtitles, movingPreview, askSpeech,
+    settingsForm, downloadJob, stopJob, folderField, fileField, manyField, createSubtitles, movingPreview, askSpeech, searchField,
     /** Days and times as texts, see kit/days.js, and how to choose them. */
     days, askDay, askTime, dayField, timeField, colourField,
     /** Follow a task that makes files. A finished file can be opened in another addon. @type {typeof resultCard} */

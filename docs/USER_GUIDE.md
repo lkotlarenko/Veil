@@ -1,5 +1,7 @@
 # How to use Veil
 
+*This describes Veil 2.1.0.*
+
 Every tool works by touch, mouse, keyboard and gamepad. Large tools have a short help of their own. Settings, folders and limits are
 in [CONFIGURATION.md](CONFIGURATION.md), and the installation is explained in the [README](../README.md#install).
 
@@ -53,6 +55,10 @@ Open the Gallery and choose the folders with your pictures and videos. All optio
 - **Find:** the search knows names, folders and tags. **Sort and filter** also knows stars, date, shape and size.
 - **Folders:** choose **Folders** at the top to go through your files folder by folder, and **All items** to see everything in the open folder at
   once. A search in a folder also looks into the folders inside it. On a wide window, the button on the left opens a tree of all folders.
+- **Up to date:** the Gallery opens at once with what it knows, and reads only the folders that changed. If something is missing, choose **Refresh folder**. It
+  reads the open folder again, with everything inside of it.
+- **Small pictures:** the ones on the screen come first. Veil makes the others while the computer has nothing else to do, and waits while you play or record. You can turn
+  that off in the settings of the Gallery.
 - **Tidy up:** **New folder** makes a folder in the open one. To move files, choose **Select**, then the files, then **More** and **Move to a folder**. **Undo** in
   the message puts them back. Tags, stars and albums stay with a file.
 - **Collect:** choose **Select**, then some files, and give them tags or stars or put them into an album. Your
@@ -78,6 +84,12 @@ The Gallery marks moving pictures. Under **Sort and filter**, choose **Moving pi
   without sound. JPG, PNG and AVIF keep only the first picture. Videos can become moving pictures, too, up to 60 seconds.
 - **Compressor** makes them smaller, and they still move.
 - **Editor** changes them frame by frame, see [below](#editor-moving-pictures).
+
+## Watching without distractions
+
+While a video plays, its controls disappear after three seconds. Move the mouse or tap the video to see them. They stay while the video is paused, while the mouse is on them, and while
+you use them with a keyboard or a gamepad. **Hide controls** at the top puts them away until you ask for them: click or tap the video, choose **Show controls**, press H, or press the
+menu button of a gamepad.
 
 ## Subtitles
 
@@ -347,8 +359,9 @@ Open **Folio** and choose the folders with your CBZ and PDF files or pictures, o
 a chapter. Under **Display** you choose the direction, the size and the background, and Veil remembers it for each work.
 
 Under **Discover** you can add a catalogue by its address. If you want to read from sites, choose **Allow
-extensions** there. They are small programs by other people, made for the app Aidoku. Veil contains none and recommends none, so
-you need the address of a repository or a file. Extensions need the free program Deno, which Veil sets up with
+extensions** there. They are small programs by other people, made for the apps Aidoku and Rakuyomi. Veil contains none and recommends none, so
+you need the address of a repository or a file. You can paste several addresses at once, or the settings of Rakuyomi with its lists.
+Extensions in Kotlin, Dart or JavaScript do not work, and Folio says so. Extensions need the free program Deno, which Veil sets up with
 one click. You are responsible for following the rules of the sites and the law where you live.
 
 | | Turn the page | Chapters | Bookmark | Display | Zoom |
@@ -434,6 +447,25 @@ a model for it with one click:
 Veil finds the language out by itself. Choosing it helps with short recordings. One recording is written down at a time, up to 4 hours long, and you see how far it is. Read the text
 once: names, numbers and quiet voices are often misheard.
 
+## Caption: describe pictures in words
+
+Veil can look at a picture and write down what it shows. This helps people who cannot see it, and it helps you to find the picture again.
+
+1. Open **Caption** and choose pictures, or open one in the Gallery and press **Details**.
+2. Press **Describe**. The first time, Veil offers to set up a free program and a model with one click. It says how large they are before it loads them.
+3. Choose the kind of text: a **short description**, an **alternative text** for a post or a website, or **search words**. **Language and model** also offers Spanish and Portuguese.
+
+**The texts are guesses.** A small model on your own computer often gets the main thing right and small things wrong. Read a text before you publish it. **Edit** corrects it. What you write yourself is locked, and Veil never
+writes over it. **Lock** does the same with a text that you like as it is. **My note** is only for you.
+
+**In the Gallery**, switch on **Describe every picture that I open** in the details, and a short text appears below each picture. For many pictures, press **Select**, then **More**: describe the chosen ones, or everything that is shown,
+such as a folder, an album or what a search found. This waits while you play or record, and you can stop it at any time under **Tasks**. The search of the Gallery and of the homepage then also finds pictures by these words.
+
+A text belongs to the content of a picture. It is still there after you rename, move or copy the file. If you change the picture itself, it is a new one for Veil.
+
+**A program on another computer:** if you use Ollama or LM Studio, or a cloud with an API key, connect it under **Settings**, **Services & Cloud**. Then choose it under **Language and model**. Every picture that you describe with it is sent there as
+a small copy. Use the address of that computer in your network, such as `http://192.168.1.20:11434/v1`. The name `localhost` does not work, also if the program runs on the same computer as Veil.
+
 ## PDF
 
 1. Choose PDFs and pictures. The arrows, or dragging with a mouse, put the files in order.
@@ -487,6 +519,8 @@ Open **Settings**, **Notifications** and switch them on. A bell called **Alerts*
 - **Where:** messages of the computer that runs Veil also appear while no browser is open. **Messages in this browser** are for the device in your hand: the
   browser asks for permission, and a page of Veil has to stay open in the background. Phones often stop such pages, so do not rely on them there. **Show details** decides
   whether messages outside of Veil say what happened. **Send a test notification** tries each way.
+- **Hide sensitive details** next to a tool keeps its messages private: on a locked phone or the screen of the computer, they only say a few calm words, such as "Medicine reminder", and not which tool they come from.
+  It is on for Meds, Health and Finances until you change it. Inside of Veil, you still see everything.
 - **What:** each tool has its own switch and is off at first. **Cards** and **Kana** remind you on the days and at the time that you choose, only if cards are waiting or if you have not practised yet. **Fetch** tells you when everything is
   loaded. Veil itself tells you when an automatic backup did not work and, if you like, when a long task is done. For each kind of news you can choose **Pop up** or **Only in the list**.
 - **Snooze** brings a notification back after 10 minutes, after an hour or tomorrow at 8:00.

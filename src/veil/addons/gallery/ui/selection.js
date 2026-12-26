@@ -86,6 +86,18 @@ export function createSelection(host, { files, grid, list, album, library, chang
       if (files.count() > MAX_CHANGED) toast(t`These are the first ${MAX_CHANGED.toLocaleString(LOCALE)} files.`);
     } catch (error) { toast(explain(error), { problem: true }); }
   };
+  /** What has something to see. @param {GalleryItem[]} items */
+  const pictures = items => items.filter(item => !item.web && ['image', 'video'].includes(item.kind));
+  /** @param {GalleryItem[]} items */
+  const putIntoWords = async items => {
+    const ids = pictures(items).map(({ id }) => String(id));
+    return (await host.captions()).many({ count: ids.length, send: choice => host.api('captions/write', { ...choice, ids }) });
+  };
+  /** Everything that is shown now: a folder, an album or what a search found. */
+  const describeShown = async () => {
+    const shown = list();
+    return (await host.captions()).many({ count: 0, send: choice => host.api('captions/list', { ...choice, list: shown }) });
+  };
   const openMore = async () => {
     const items = [...selected?.values() || []];
     const own = items.some(item => !item.web);
@@ -93,10 +105,12 @@ export function createSelection(host, { files, grid, list, album, library, chang
     const free = items.every(item => item.change);
     const chosen = await host.choose(items.length ? filesText(items.length) : t('Select'), [
       { value: 'all', label: t('Select everything'), icon: 'list-checks' },
+      ...(!items.length && files.count() ? [{ value: 'shown', label: t('Describe all pictures that are shown'), icon: 'captions' }] : []),
       ...(items.length ? [
         { value: 'tags', label: t('Tags'), icon: 'tag' },
         { value: 'album', label: t('Add to an album'), icon: 'images' },
         { value: 'stars', label: t('Give stars'), icon: 'star' },
+        ...(pictures(items).length ? [{ value: 'describe', label: t('Describe in words'), icon: 'captions' }] : []),
         items.every(item => item.saved) ? { value: 'unsave', label: t('Remove from saved'), icon: 'bookmark' } : { value: 'save', label: t('Add to saved'), icon: 'bookmark' },
         ...(album() ? [{ value: 'out', label: t('Remove from this album'), icon: 'x' }] : []),
         ...(own && hasPlace() && free ? [{ value: 'move', label: t('Move to a folder'), icon: 'folder' }] : []),
@@ -107,8 +121,10 @@ export function createSelection(host, { files, grid, list, album, library, chang
       ] : []),
     ]);
     if (chosen === 'all') await selectAll();
+    else if (chosen === 'shown') { if (await host.attempt(describeShown)) set(false); }
     else if (chosen === 'tags') await change(tag);
     else if (chosen === 'album') await change(putIntoAlbum);
+    else if (chosen === 'describe') await change(putIntoWords);
     else if (chosen === 'stars') await change(rate);
     else if (chosen === 'save' || chosen === 'unsave') await change(items => save(items, chosen === 'save'));
     else if (chosen === 'out') await change(items => host.attempt(() => mark(items, { album: album(), inside: false })));

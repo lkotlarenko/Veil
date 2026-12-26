@@ -238,5 +238,5 @@ class ComicSite:
 
 
 if __name__ == "__main__":
-    for each in ("shelf", "probe"):
+    for each in ("shelf", "probe", "older"):
         build(each)

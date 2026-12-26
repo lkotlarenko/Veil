@@ -16,10 +16,14 @@ TOPIC = Topic("tasks", N("Long tasks"), N("When something that took longer than 
 
 
 class TaskNews:
-    """Listens to the job engine. ``place_of`` returns the name of whoever ran a job, and where its page is."""
+    """Listens to the job engine. ``place_of`` returns the name of whoever ran a job, and where its page is. ``hides`` tells
+    whether this name is nobody else's business."""
 
-    def __init__(self, sender: Sender, place_of: Callable[[str], tuple[str, str]]) -> None:
+    def __init__(
+        self, sender: Sender, place_of: Callable[[str], tuple[str, str]], hides: Callable[[str], bool]
+    ) -> None:
         self._sender = sender
+        self._hides = hides
         self._place_of = place_of
 
     def __call__(self, job: Job, seconds: float) -> None:
@@ -27,7 +31,10 @@ class TaskNews:
             return
         failed = job.state == FAILED
         name, path = self._place_of(job.addon)
+        what = f"{job.title}. {job.error}" if failed else job.title
+        if self._hides(job.addon):
+            name, what = "", f"{name}: {what}"
         self._sender.notify(
-            Note(TOPIC.id, t("A task did not work") if failed else t("A task is finished"), name, f"{job.title}. {job.error}" if failed else job.title,
+            Note(TOPIC.id, t("A task did not work") if failed else t("A task is finished"), name, what,
                  path, f"job:{job.id}", told=failed or bool(job.file))
         )  # fmt: skip

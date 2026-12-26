@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import sys
 
-from veil.core.packaged import is_packaged, run_part
+from veil.core.packaged import is_packaged, run_part, without_window
 
 if __name__ == "__main__" and run_part(sys.argv[1:]):
     raise SystemExit(0)
@@ -385,4 +385,4 @@ def remove(everything: bool, folders: Folders, versions: Versions | None) -> Non
 
 
 if __name__ == "__main__":
-    main()
+    without_window(main)

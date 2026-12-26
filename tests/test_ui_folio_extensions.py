@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 from typing import Any
@@ -19,7 +20,7 @@ from tests.browser import (  # type: ignore[attr-defined]
 )
 from tests.comics import API, folio_of
 from tests.extensions import ComicSite, package, source
-from tests.helpers import Browser, FakeWeb
+from tests.helpers import Answer, Browser, FakeWeb
 from tests.test_folio_extensions import added, opened
 from tests.test_ui_folio import DARK, PHONE
 from tests.tools import needs_tools, use_tools
@@ -290,3 +291,32 @@ def test_everything_with_a_gamepad(open_page: OpenPage, folio: FolioAddon, site:
     expect(page.locator(".fo-position")).to_have_text("1 / 4")
     pad.press("B", "B")
     expect(page.locator(".tile")).to_have_count(1)
+
+
+@pytest.mark.parametrize("letters", [100, 150])
+def test_lists_for_rakuyomi_are_pasted(
+    open_page: OpenPage, folio: FolioAddon, site: ComicSite, web: FakeWeb, letters: int
+) -> None:
+    """Several addresses at once, on a phone. What does not work is named, and the rest is there."""
+    folio.context.settings.set("extensions", True)
+    offered = {"id": "en.older", "name": "Old Shelf", "version": 3, "lang": "en", "nsfw": 0, "file": "en.older-v3.aix"}  # fmt: skip
+    web.pages["old.example"] = Answer(body=json.dumps([offered]).encode())
+    site.files["/sources/en.older-v3.aix"] = b""
+    kotlin = {"name": "A", "pkg": "org.example.a", "apk": "a.apk", "lang": "en", "version": "1.4.2"}
+    web.pages["other.example"] = Answer(body=json.dumps([kotlin]).encode())
+    page = open_page("#/folio/extensions", **PHONE)
+    page.evaluate("size => { document.documentElement.style.fontSize = size + '%'; }", letters)
+    page.get_by_role("button", name="Add a repository").click()
+    dialog = page.get_by_role("dialog")
+    dialog.get_by_label("Address").fill(
+        "https://old.example/index.min.json\nhttps://other.example/index.min.json"
+    )
+    look(page, f"folio-lists-{letters}")
+    dialog.get_by_role("button", name="Add").click()
+    failed = page.get_by_role("dialog", name="Not every repository could be added")
+    expect(failed).to_contain_text("another kind of extension")
+    expect(failed).to_contain_text("https://other.example/index.min.json")
+    look(page, f"folio-lists-failed-{letters}")
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("button", name="Install Old Shelf")).to_be_visible()
+    expect(page.get_by_role("button", name="Add a repository")).to_be_visible()

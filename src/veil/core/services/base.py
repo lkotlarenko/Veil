@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What every storage service can do, whatever is behind it."""
+"""What every service can do, whatever is behind it, and what one that stores files can do."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ MAX_ANSWER = 8 * 1024**2  # Of a list or a message, never of a file.
 MAX_ENTRIES = 5000
 SHORT, LONG = 60.0, 12 * 3600.0
 BUSY = {429, 500, 502, 503, 504}
+STORAGE, VISION = "storage", "vision"  # What services are for: to keep files, and to describe pictures.
 WAITS = (1.0, 4.0)  # Seconds before the second and the third try.
 Tell = Callable[[int], None]  # Learns how many more bytes went through. It may raise to stop.
 
@@ -77,7 +78,7 @@ HOME = Field(
 )  # fmt: skip
 PLAIN = Field(
     "plain", "switch", N("Allow a connection without encryption"), required=False, default=False,
-    help=N("Everybody in your network could read your files and this password. Only use it if the device cannot do https."),
+    help=N("Everybody in your network could read what Veil sends, also the password or key. Only use it if the device cannot do https."),
 )  # fmt: skip
 FOLDER = Field(
     "folder", "text", N("Folder"), required=False, placeholder=N("Optional"),
@@ -122,13 +123,11 @@ class Download:
         self.close()
 
 
-class StorageService(ABC):
-    """One service with the values that the owner entered. Names are whole paths such as ``veil-drop/abc``.
-
-    Only ``ScopedFolder`` uses this. It makes sure that a name stays inside of a folder that belongs to Veil.
-    """
+class Service(ABC):
+    """One service with the values that the owner entered. ``purpose`` says what it is good for."""
 
     type: ClassVar[str]
+    purpose: ClassVar[str]
     name: ClassVar[str]
     note: ClassVar[str]
     config_schema: ClassVar[tuple[Field, ...]]
@@ -150,6 +149,15 @@ class StorageService(ABC):
     @abstractmethod
     def test_connection(self) -> None:
         """Raise a ServiceProblem that says what is wrong with the values, if anything is."""
+
+
+class StorageService(Service):
+    """A place for files. Names are whole paths such as ``veil-drop/abc``.
+
+    Only ``ScopedFolder`` uses this. It makes sure that a name stays inside of a folder that belongs to Veil.
+    """
+
+    purpose = STORAGE
 
     @abstractmethod
     def stat(self, name: str) -> Entry | None:

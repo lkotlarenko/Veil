@@ -105,7 +105,7 @@ function serviceField({ label, help }, value, changed) {
   select.value = value;
   void api('/api/services').then(({ services }) => {
     const chosen = select.value;
-    fill(select, h('option', { value: '' }, t('On this computer')), services.map((/** @type {{ id: string, name: string }} */ service) => h('option', { value: service.id }, service.name)));
+    fill(select, h('option', { value: '' }, t('On this computer')), services.filter((/** @type {{ purpose: string }} */ { purpose }) => purpose === 'storage').map((/** @type {{ id: string, name: string }} */ service) => h('option', { value: service.id }, service.name)));
     select.value = chosen;
   }).catch(() => {}); // What is chosen stays.
   return { element: h('div', { class: 'field' }, h('label', { class: 'label', htmlFor: id }, label), select, note, h('div', {}, h('a', { class: 'button', href: '#/settings/services' }, icon('cloud'), t('Connect a cloud or a device at home')))), read: () => select.value };

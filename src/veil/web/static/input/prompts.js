@@ -16,7 +16,7 @@ const SETS = {
   page: [[['south'], t('Select')], [['east'], t('Back')], [['l1', 'r1'], t('Switch page')], [['north'], t('Search')], [['start'], t('Settings')]],
   grid: [[['south'], t('Open')], [['west'], t('Save')], [['east'], t('Back')], [['l2', 'r2'], t('Scroll')], [['north'], t('Search')]],
   dialog: [[['south'], t('Select')], [['east'], t('Close')]],
-  viewer: [[['west'], t('Save')], [['north'], t('Details')], [['l2', 'r2'], t('Zoom or skip')], [['r3stick'], t('Move')], [['east'], t('Close')]],
+  viewer: [[['west'], t('Save')], [['north'], t('Details')], [['l2', 'r2'], t('Zoom or skip')], [['r3stick'], t('Move')], [['start'], t('Controls')], [['east'], t('Close')]],
   pointer: [[['r3stick'], t('Move')], [['south'], t('Click, or hold and drag')], [['west'], t('More')], [['l3stick'], t('Scroll')], [['select'], t('Hide the pointer')], [['east'], t('Back')]],
   keyboard: [[['south'], t('Type')], [['west'], t('Delete')], [['north'], t('Space')], [['l1', 'r1'], t('Move cursor')], [['start'], t('Done')], [['east'], t('Close')]],
 };
