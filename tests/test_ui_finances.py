@@ -49,7 +49,7 @@ def fill(finances: FinancesAddon) -> int:
     named = {one["name"]: one["id"] for one in ledger.categories()}
     for month in range(1, 4):
         ledger.save({"kind": "in", "day": f"2026-0{month}-01", "account": bank, "amount": 350000, "category": named["Salary"], "payee": "Work"})  # fmt: skip
-        ledger.save({"kind": "out", "day": f"2026-0{month}-05", "account": bank, "amount": 120000 + month * 100, "category": named["Home"], "payee": "Rent"})  # fmt: skip
+        ledger.save({"kind": "out", "day": f"2026-0{month}-05", "account": bank, "amount": 120000 + month * 100, "category": named["Housing"], "payee": "Rent"})  # fmt: skip
         ledger.save({"kind": "out", "day": f"2026-0{month}-07", "account": cash, "amount": 2399, "category": named["Groceries"], "payee": "Corner shop", "tags": ["food"]})  # fmt: skip
     ledger.save({"kind": "move", "day": "2026-03-08", "account": bank, "amount": 10000, "target": trip, "arrived": 15000})  # fmt: skip
     parts = [{"category": named["Groceries"], "amount": 5000, "note": "Food"}, {"category": named["Gifts"], "amount": 2500}]  # fmt: skip

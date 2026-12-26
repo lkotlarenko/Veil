@@ -49,7 +49,7 @@ ICONS = (
 )  # fmt: skip
 # The first ones, which everybody can change. The name is a text of Veil until somebody writes an own one.
 FIRST = (
-    (N("Groceries"), OUT, "shopping-cart", "green"), (N("Eating out"), OUT, "utensils", "orange"), (N("Home"), OUT, "house", "blue"),
+    (N("Groceries"), OUT, "shopping-cart", "green"), (N("Eating out"), OUT, "utensils", "orange"), (N("Housing"), OUT, "house", "blue"),
     (N("Bills and services"), OUT, "lightbulb", "yellow"), (N("Transport"), OUT, "car", "teal"), (N("Health"), OUT, "heart-pulse", "red"),
     (N("Free time"), OUT, "ticket", "purple"), (N("Clothes"), OUT, "shirt", "pink"), (N("Education"), OUT, "graduation-cap", "blue"),
     (N("Gifts"), OUT, "gift", "pink"), (N("Other expenses"), OUT, "tag", "gray"), (N("Salary"), IN, "briefcase", "green"),

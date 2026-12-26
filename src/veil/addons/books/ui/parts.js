@@ -46,7 +46,7 @@ export const coverUrl = (host, { id, version }, large = false) => host.url(`cove
 /** The cover of a book. Books without one get a simple one with their name. @param {Host} host @param {Book} book @param {boolean} [large] */
 export function coverOf(host, book, large = false) {
   const { h, icon } = host;
-  const plain = () => h('span', { class: 'bk-plain', 'aria-hidden': 'true' }, h('span', { class: 'bk-plain-title' }, book.title), book.author && h('span', { class: 'bk-plain-author' }, book.author));
+  const plain = () => h('span', { class: 'bk-plain', 'aria-hidden': 'true' }, icon('book-open-text'), h('span', { class: 'bk-plain-title' }, book.title), book.author && h('span', { class: 'bk-plain-author' }, book.author));
   const box = h('span', { class: 'bk-cover' }, book.cover && !book.away ? h('img', { src: coverUrl(host, book, large), alt: '', loading: 'lazy', decoding: 'async', draggable: false, on: { error: (/** @type {Event} */ event) => /** @type {Element} */ (event.target).replaceWith(plain()) } }) : plain());
   if (book.status === 'finished' || book.done) box.append(h('span', { class: 'bk-badge' }, icon('check')));
   return box;

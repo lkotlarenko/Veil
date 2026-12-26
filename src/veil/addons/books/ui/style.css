@@ -15,6 +15,7 @@
   .bk-cover { position: relative; display: grid; flex: none; overflow: hidden; width: 100%; aspect-ratio: 2 / 3; border-radius: var(--radius-1); background: var(--surface-sunken); box-shadow: var(--shadow); color: var(--text); }
   .bk-cover > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .bk-plain { display: grid; align-content: space-between; gap: var(--space-2); min-width: 0; padding: var(--space-3) var(--space-2) var(--space-2) var(--space-3); border-inline-start: var(--space-1) solid var(--accent); background: var(--accent-soft); overflow: hidden; }
+  .bk-plain > .icon { display: none; }
   .bk-plain-title { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 5; font-family: var(--font-serif); font-weight: var(--weight-strong); line-height: 1.25; }
   .bk-plain-author { overflow: hidden; font-size: var(--text-small); text-overflow: ellipsis; white-space: nowrap; }
   .bk-badge { position: absolute; inset: var(--space-1) var(--space-1) auto auto; display: grid; place-items: center; width: var(--space-5); height: var(--space-5); border-radius: var(--radius-round); background: var(--accent); color: var(--on-accent); }
@@ -36,8 +37,10 @@
   .bk-row-open { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-width: 0; padding: var(--space-2); border: 0; border-bottom: var(--hairline) solid var(--line); border-radius: var(--radius-1); background: transparent; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
   .bk-row-open:hover { background: var(--surface-hover); }
   .bk-row-open > .bk-cover { width: var(--space-7); box-shadow: none; }
-  .bk-row-open .bk-plain { padding: var(--space-1); }
-  .bk-row-open .bk-plain > * { visibility: hidden; }
+  /* A small cover has no room for words, and the title stands next to it. */
+  :is(.bk-row-open, .bk-going-open) .bk-plain { place-content: center; padding: var(--space-1); }
+  :is(.bk-row-open, .bk-going-open) .bk-plain > span { display: none; }
+  :is(.bk-row-open, .bk-going-open) .bk-plain > .icon { display: block; }
   .bk-row-title { overflow-wrap: anywhere; font-weight: var(--weight-medium); }
 
   .bk-goings { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--space-3); }

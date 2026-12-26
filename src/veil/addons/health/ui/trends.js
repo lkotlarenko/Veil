@@ -33,7 +33,7 @@ export function createTrends(host) {
   const drawChoice = state => {
     const names = [...DAILY, ...state.trackers.filter(one => !one.archived || state.used.includes(one.what)).map(one => one.what), ...Object.keys(METRICS).filter(name => name === 'weight' || state.used.includes(name))];
     fill(choice, h('div', { class: 'chips', role: 'group', 'aria-label': t('What to look at') }, names.map(name => h('button', { type: 'button', class: name === state.what ? 'chip chosen any-name' : 'chip any-name', 'aria-pressed': String(name === state.what), data: { row: name, ...(name === state.what ? { first: '' } : {}) }, on: { click: () => host.go(`trends/${name}`) } }, nameOf(state, name).label))),
-      host.choiceField({ label: t('Time'), options: SPANS, value: String(days), onChange: next => { days = Number(next); void live.reload(); } }));
+      host.choiceField({ label: t('Period'), options: SPANS, value: String(days), onChange: next => { days = Number(next); void live.reload(); } }));
   };
 
   /** @param {State} state @param {Awaited<ReturnType<import('./parts.js').Host['charts']>>} charts */

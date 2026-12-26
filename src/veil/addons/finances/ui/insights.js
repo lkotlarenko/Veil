@@ -50,7 +50,7 @@ export function createInsights(host) {
   }));
   const drawChoice = () => {
     const used = live.value()?.state.used || [];
-    fill(chosen, host.choiceField({ label: t('Time'), options: LENGTHS, value: length, onChange: next => { length = next; void live.reload(); } }), used.length > 1 && host.choiceField({ label: t('Currency'), options: used.map(code => /** @type {[string, string]} */ ([code, code])), value: currency || used[0], onChange: next => { currency = next; void live.reload(); } }));
+    fill(chosen, host.choiceField({ label: t('Period'), options: LENGTHS, value: length, onChange: next => { length = next; void live.reload(); } }), used.length > 1 && host.choiceField({ label: t('Currency'), options: used.map(code => /** @type {[string, string]} */ ([code, code])), value: currency || used[0], onChange: next => { currency = next; void live.reload(); } }));
   };
   return { element, show: async () => { if (!live.value()) host.showLoading(place); await live.reload(); drawChoice(); } };
 }

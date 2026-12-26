@@ -321,7 +321,7 @@ def test_goals_and_debts(purse: Purse) -> None:
 def test_what_months_say(purse: Purse) -> None:
     bank, cash = purse.account(start=1000), purse.account("Cash")
     purse.spend(bank, 5000, kind="in", day="2026-01-15")
-    purse.spend(bank, 1500, day="2026-02-10", category=purse.category("Home"))
+    purse.spend(bank, 1500, day="2026-02-10", category=purse.category("Housing"))
     purse.spend(bank, 700, kind="move", target=cash, day="2026-02-11")
     shown = purse.get("insights?length=quarter")["shown"]
     assert shown["months"][-3:] == [{"month": "2026-01", "in": 5000, "out": 0}, {"month": "2026-02", "in": 0, "out": 1500}, {"month": "2026-03", "in": 0, "out": 0}]  # fmt: skip
