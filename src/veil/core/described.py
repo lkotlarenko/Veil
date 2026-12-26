@@ -29,6 +29,7 @@ from veil.core.manifest import (
     Manifest,
     own_manifest,
 )
+from veil.core.measures import Measure, MeasureError, check_measures
 from veil.core.media_types import FILE_KINDS, KINDS
 from veil.core.notifications.notes import NoteError, Topic, check_topics
 from veil.core.settings import Setting
@@ -175,6 +176,9 @@ class Described:
     together: ClassVar[Together | None] = None
     notifies: ClassVar[tuple[Topic, ...]] = ()
     calendar_feeds: ClassVar[tuple[Feed, ...]] = ()
+    measures: ClassVar[
+        tuple[Measure, ...]
+    ] = ()  # Numbers of each day, see core/measures.py. Then it has ``measured``.
     own_times: ClassVar[bool] = False
     tells_figures: ClassVar[bool] = False
     can_search: ClassVar[bool] = False
@@ -265,7 +269,8 @@ class Described:
         try:
             check_topics(cls.notifies, set(settings))
             check_feeds(cls.calendar_feeds)
-        except (NoteError, FeedError) as exc:
+            check_measures(cls.measures)
+        except (NoteError, FeedError, MeasureError) as exc:
             raise ContractError(f"{cls.id}: {exc}") from exc
         if any(settings.get(name) != "folders" for name in cls.capabilities.folders):
             raise ContractError(f"{cls.id} declares a folder without a folder setting.")

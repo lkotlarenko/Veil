@@ -314,6 +314,10 @@ class Stand:
         with self.using() as addon:
             return addon.dated_items(feed, first, last)
 
+    def measured(self, measure: str, first: date, last: date) -> Mapping[date, float]:
+        with self.using() as addon:
+            return addon.measured(measure, first, last)
+
     def plan_reminders(self, now: float) -> None:
         with self.using() as addon:
             addon.plan_reminders(now)

@@ -228,6 +228,7 @@
   "{count} more today": "{count} más hoy",
   "Taken in the last 30 days": "Tomado en los últimos 30 días",
   "Days in a row without a missed dose": "Días seguidos sin olvidar una dosis",
+  "{title}: {left} left": "{title}: quedan {left}",
   "Not taken any more": "Ya no se toman",
   "Nothing was planned": "No había nada previsto",
   "{n} planned for today are still open.": {
@@ -265,7 +266,6 @@
   "This entry is not there any more.": "Esta entrada ya no está.",
   "This dose is still to come.": "Esta dosis todavía está por llegar.",
   "There are too many entries on this day.": "Hay demasiadas entradas en este día.",
-  "This photo is not there any more.": "Esta foto ya no está.",
   "Veil could not read this schedule.": "Veil no pudo leer este horario.",
   "Choose a day.": "Elige un día.",
   "Enter how much to take as a number.": "Escribe como un número cuánto tomar.",

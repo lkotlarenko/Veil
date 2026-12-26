@@ -1023,6 +1023,36 @@ Marks lie at the number of a letter in a part, not at an element of the page. So
 | Prepared books, covers | 1 GB, 256 MB, the oldest go first |
 | The helper | 1 minute, or 15 for very large books, and 1.5 GB of memory |
 
+## Tables
+
+`core/sheets/` reads and writes CSV and `.xlsx` for every addon. `xlsx_reader.py` runs in a process of its own with 1 GB of memory and one minute, and only takes
+over the values of cells: formulas, macros, links and pictures are left out. `values.py` finds out how a file writes days and amounts.
+
+A text that begins with `=`, `+`, `-`, `@`, a tab or a line break can become a formula in the program that opens a table. `cells.py` puts an
+apostrophe before such a text in CSV, and `.xlsx` files name every text as a text. Numbers stay numbers. Every addon that exports tables has to use these functions.
+
+| Limit | Value |
+|---|---|
+| A file | 16 MB, 20 tables, 50,000 rows, 100 columns, 2,000 characters in a cell |
+
+## Finances
+
+| Module | Task |
+|---|---|
+| `ledger.py`, `schema.py`, `checked.py` | Accounts, categories and entries, and what may be written |
+| `planning.py` | Bills with their dates, budgets, goals and debts |
+| `insights.py` | Sums for the charts, made by the database |
+| `exchange.py` | Reads tables of other programs in three steps (look, try, write), and makes exports |
+| `given.py` | Budgets that somebody shares. Others see the budget and nothing else |
+
+Amounts are whole numbers in the smallest unit of their currency, so nothing is lost by rounding. Veil never adds up two currencies. The dates of a bill are
+worked out when somebody looks, so nothing runs in the background. A reminder is one entry in the list of the notifications.
+
+| Limit | Value |
+|---|---|
+| Entries | 500,000 |
+| One amount | 100 million million of the smallest unit |
+
 ## Docs
 
 | Module | Task |

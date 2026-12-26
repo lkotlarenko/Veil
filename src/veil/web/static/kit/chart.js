@@ -17,9 +17,22 @@ const ROUND = 4;
 const letter = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
 
 /** The numbers of a chart for people who would rather read them. @param {string} first @param {string} second @param {Mark[]} marks */
-export const tableOf = (first, second, marks) => h('details', { class: 'chart-table' }, h('summary', {}, t('Show as a table')),
-  h('div', { class: 'chart-scroll' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, first), h('th', { scope: 'col' }, second))),
-    h('tbody', {}, marks.map(mark => h('tr', {}, h('th', { scope: 'row' }, mark.name), h('td', {}, mark.value === null ? '–' : mark.text)))))));
+export const tableOf = (first, second, marks) => numbersOf([first, second], marks.map(mark => [mark.name, mark.value === null ? '–' : mark.text]));
+
+/** @param {string[]} heads @param {string[][]} rows */
+const numbersOf = (heads, rows) => h('details', { class: 'chart-table' }, h('summary', {}, t('Show as a table')),
+  h('div', { class: 'chart-scroll' }, h('table', {}, h('thead', {}, h('tr', {}, heads.map(head => h('th', { scope: 'col' }, head)))),
+    h('tbody', {}, rows.map(([name, ...cells]) => h('tr', {}, h('th', { scope: 'row' }, name), cells.map(cell => h('td', {}, cell))))))));
+
+/** What a colour or a line means. @param {[string, string][]} parts class and name */
+const legend = parts => h('div', { class: 'chart-legend' }, parts.map(([kind, name]) => h('span', {}, h('span', { class: `chart-key ${kind}`, 'aria-hidden': 'true' }), name)));
+
+/** @param {number} left @param {number} wide @param {number} tall @param {number} height @param {string} kind */
+function column(left, wide, tall, height, kind) {
+  const round = Math.min(ROUND, wide / 2, tall);
+  const over = height - tall;
+  return svg('path', { class: kind, d: `M${left} ${height}V${over + round}Q${left} ${over} ${left + round} ${over}H${left + wide - round}Q${left + wide} ${over} ${left + wide} ${over + round}V${height}Z` });
+}
 
 /**
  * The part that columns and lines share: a drawing that follows its width, and a label for what somebody points at.
@@ -84,9 +97,7 @@ export function columnChart({ label, marks, names, most, scale }) {
         ...marks.flatMap((mark, index) => {
           if (!mark.value) return [];
           const tall = Math.max(2, (Math.min(mark.value, top) / top) * (height - 1));
-          const round = Math.min(ROUND, wide / 2, tall);
-          const [left, over] = [(index + 0.5) * each - wide / 2, height - tall];
-          return [svg('path', { class: 'chart-mark', d: `M${left} ${height}V${over + round}Q${left} ${over} ${left + round} ${over}H${left + wide - round}Q${left + wide} ${over} ${left + wide} ${over + round}V${height}Z` })];
+          return [column((index + 0.5) * each - wide / 2, wide, tall, height, 'chart-mark')];
         }),
         svg('line', { class: 'chart-base', x1: '0', x2: String(width), y1: String(height - 0.5), y2: String(height - 0.5) })];
     },
@@ -96,14 +107,75 @@ export function columnChart({ label, marks, names, most, scale }) {
 }
 
 /**
+ * Two columns for each moment, such as what came in and what went out.
+ * @param {{ label: string, series: [string, string], marks: { name: string, values: [number, number], texts: [string, string] }[], head: string, scale: (value: number) => string }} options
+ */
+export function pairChart({ label, series, marks, head, scale }) {
+  const top = Math.max(1, ...marks.flatMap(mark => mark.values));
+  const said = marks.map(({ name, texts }) => ({ name, value: 1, text: texts.map((text, index) => `${series[index]}: ${text}`).join(' · ') }));
+  const { element } = plot({
+    label, tall: TALL, marks: () => said, middle: index => (index + 0.5) / marks.length,
+    at: part => Math.max(0, Math.min(marks.length - 1, Math.floor(part * marks.length))),
+    draw: ({ width, height }) => {
+      const each = width / marks.length;
+      const wide = Math.max(1, Math.min(each / 2 - 2 * GAP, 1.25 * letter()));
+      return [svg('line', { class: 'chart-grid', x1: '0', x2: String(width), y1: '0.5', y2: '0.5' }),
+        ...marks.flatMap(({ values }, index) => values.flatMap((value, one) => (value ? [column((index + 0.5) * each + (one ? GAP / 2 : -GAP / 2 - wide), wide, Math.max(2, (value / top) * (height - 1)), height, one ? 'chart-second' : 'chart-first')] : []))),
+        svg('line', { class: 'chart-base', x1: '0', x2: String(width), y1: String(height - 0.5), y2: String(height - 0.5) })];
+    },
+  });
+  return h('figure', { class: 'chart' }, h('figcaption', { class: 'row row-apart' }, h('span', {}, label), h('span', { class: 'soft small' }, scale(top))), legend([['first', series[0]], ['second', series[1]]]), element,
+    h('div', { class: 'row row-apart soft small', 'aria-hidden': 'true' }, h('span', {}, marks[0]?.name), h('span', {}, marks.at(-1)?.name)), numbersOf([head, ...series], marks.map(({ name, texts }) => [name, ...texts])));
+}
+
+/**
+ * How something changed. The line need not begin at nothing, so the chart says what its top and its bottom are.
+ * With ``smooth``, such as an average of seven days, the marks are only dots. ``band`` is a range to stay in.
+ * @param {{ label: string, marks: Mark[], names: [string, string], scale: (value: number) => string, smooth?: { name: string, values: (number | null)[], text: (value: number) => string }, band?: { name: string, from: number, to: number } }} options
+ */
+export function lineChart({ label, marks, names, scale, smooth, band }) {
+  const values = [...marks.map(mark => mark.value), ...(smooth?.values || [])].filter(value => value !== null);
+  let [low, top] = [Math.min(...values), Math.max(...values)];
+  if (band) [low, top] = [Math.min(low, band.from), Math.max(top, band.to)];
+  const air = (top - low) * 0.08 || Math.abs(top) * 0.05 || 1;
+  // An amount that never fell below nothing is not drawn as if it did.
+  [low, top] = [low >= 0 ? Math.max(0, low - air) : low - air, top + air];
+  const said = marks.map((mark, index) => {
+    const average = smooth?.values[index];
+    return { ...mark, text: smooth && typeof average === 'number' ? `${mark.value === null ? '–' : mark.text} · ${smooth.name}: ${smooth.text(average)}` : mark.text, value: mark.value ?? average ?? null };
+  });
+  const { element } = plot({
+    label, tall: TALL, marks: () => said, middle: index => (index + 0.5) / marks.length,
+    at: part => Math.max(0, Math.min(marks.length - 1, Math.floor(part * marks.length))),
+    draw: ({ width, height }) => {
+      const at = (/** @type {number} */ index) => ((index + 0.5) / marks.length) * width;
+      const up = (/** @type {number} */ value) => height - ((value - low) / (top - low)) * height;
+      const line = (/** @type {(number | null)[]} */ list) => list.flatMap((value, index) => (value === null ? [] : [`${at(index)} ${up(value)}`]));
+      const spots = line(smooth ? smooth.values : marks.map(mark => mark.value));
+      const across = (/** @type {number} */ y, /** @type {string} */ kind) => svg('line', { class: kind, x1: '0', x2: String(width), y1: String(y), y2: String(y) });
+      const dots = smooth || spots.length === 1 ? marks : [];
+      return [...(band ? [svg('rect', { class: 'chart-band', x: '0', width: String(width), y: String(up(band.to)), height: String(Math.max(1, up(band.from) - up(band.to))) })] : []),
+        across(0.5, 'chart-grid'), across(height - 0.5, 'chart-grid'), ...(low < 0 && top > 0 ? [across(up(0), 'chart-base')] : []),
+        ...dots.flatMap((mark, index) => (mark.value === null ? [] : [svg('circle', { class: 'chart-dot', cx: String(at(index)), cy: String(up(mark.value)), r: '4' })])),
+        ...(spots.length > 1 ? [svg('path', { class: 'chart-stroke', d: `M${spots.join('L')}` })] : [])];
+    },
+  });
+  /** @type {[string, string][]} */
+  const parts = [...(smooth ? /** @type {[string, string][]} */ ([['dot', names[1]], ['line', smooth.name]]) : []), ...(band ? /** @type {[string, string][]} */ ([['band', band.name]]) : [])];
+  return h('figure', { class: 'chart' }, h('figcaption', { class: 'row row-apart' }, h('span', {}, label), h('span', { class: 'soft small' }, scale(top))), parts.length > 0 && legend(parts), element,
+    h('div', { class: 'row row-apart soft small', 'aria-hidden': 'true' }, h('span', {}, marks[0]?.name), h('span', {}, t`Below: ${scale(low)}`), h('span', {}, marks.at(-1)?.name)),
+    numbersOf(smooth ? [...names, smooth.name] : names, marks.map((mark, index) => { const average = smooth?.values[index]; return [mark.name, mark.value === null ? '–' : mark.text, ...(smooth ? [typeof average === 'number' ? smooth.text(average) : '–'] : [])]; })));
+}
+
+/**
  * Bars next to their names. The names and values are texts, so this is its own table.
- * @param {{ label: string, rows: { name: string, text: string, part: number, note?: string, sign?: Element, href?: string }[] }} options ``part`` is from 0 to 1
+ * @param {{ label: string, rows: { name: string, text: string, part: number, note?: string, sign?: Element, href?: string, over?: boolean }[] }} options ``part`` is from 0 to 1, and ``over`` more than it should be
  */
 export function barList({ label, rows }) {
-  return h('ul', { class: 'bars', 'aria-label': label }, rows.map(({ name, text, part, note, sign, href }) => {
+  return h('ul', { class: 'bars', 'aria-label': label }, rows.map(({ name, text, part, note, sign, href, over }) => {
     const bar = h('span', {});
     bar.style.setProperty('--part', String(Math.max(0, Math.min(1, part))));
-    const inside = [h('span', { class: 'bars-head' }, sign, h('span', { class: 'grow' }, name), h('strong', {}, text)), h('span', { class: 'bars-track', 'aria-hidden': 'true' }, bar), note && h('span', { class: 'soft small' }, note)];
+    const inside = [h('span', { class: 'bars-head' }, sign, h('span', { class: 'grow' }, name), h('strong', {}, text)), h('span', { class: over ? 'bars-track over' : 'bars-track', 'aria-hidden': 'true' }, bar), note && h('span', { class: 'soft small' }, note)];
     return h('li', {}, href ? h('a', { href }, inside) : inside);
   }));
 }

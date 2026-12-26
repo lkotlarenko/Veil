@@ -532,7 +532,7 @@ def test_a_photo_is_written_again_and_goes_with_the_medicine(app: Application, s
     for wrong in ("../other", str(meds.context.storage / "other"), ""):
         with pytest.raises(Problem):
             meds.photos.path(wrong)
-    monkeypatch.setattr("veil.addons.meds.photos.has_room", lambda folder, size: False)
+    monkeypatch.setattr("veil.core.media.kept_pictures.has_room", lambda folder, size: False)
     ref = upload(browser, "box.jpg", picture.read_bytes()).json["file"]["ref"]
     assert browser.post(f"{API}/photo", {"id": saved["id"], "file": ref}).status == 507
     assert [file.stem for file in folder.iterdir()] == [names[1]]

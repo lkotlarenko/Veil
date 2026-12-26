@@ -68,7 +68,7 @@ def test_only_an_addon_that_declared_it_can_read_them(app: Application) -> None:
         _ = app.addons.addons["trees"].context.own_servers
 
 
-@pytest.mark.parametrize("permission", ["calendar_feeds", "own_servers"])
+@pytest.mark.parametrize("permission", ["calendar_feeds", "other_measures", "own_servers"])
 def test_addons_by_other_people_cannot_ask_for_it(permission: str) -> None:
     about = {
         "sdk_version": 1, "id": "spy", "name": "Spy", "version": "1.0.0", "author": "A", "license": "MIT", "description": "Looks.",

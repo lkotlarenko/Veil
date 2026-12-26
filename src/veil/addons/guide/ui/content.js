@@ -57,6 +57,10 @@ export const FLOWS = [
     { tool: 'meds', text: t('Write down what to take and when, and how much is left.') },
     { tool: 'calendar', text: t('Under “Calendars”, switch on the doses and refills. They stand next to your appointments.') },
     { tool: 'meds', text: t('In the settings, under “Notifications”, let Meds remind you.') }] },
+  { id: 'money', icon: 'wallet', title: t('Never miss a bill'), text: t('For rent, subscriptions and everything that comes back.'), parts: [
+    { tool: 'finances', text: t('Under “Plans”, write down what comes back, and how many days before you want to know.') },
+    { tool: 'calendar', text: t('Under “Calendars”, switch on the bills. They stand next to your appointments, without amounts.') },
+    { tool: 'scan', text: t('Photograph a receipt, and choose “Use as a receipt” to keep it with what you spent.') }] },
   { id: 'due', icon: 'list-checks', title: t('A list with days'), text: t('For bills, a trip or the household.'), parts: [
     { tool: 'notes', text: t('Make a list to tick off, and put a day into a line with the button “Day”.') },
     { tool: 'calendar', text: t('Under “Calendars”, switch on “Things to tick off”. Each line stands on its day.') }] },

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.10.0 — Life and learning
+
+### Added
+- **Finances** keeps your accounts in any currency, with income, expenses, transfers, tags, receipts and entries that are split into several categories. Bills and subscriptions remind you, budgets warn you, and savings goals and debts show how far you are.
+  Charts show where the money goes. Veil never talks to your bank.
+- **CSV and Excel:** bring entries from your bank or another program. Veil guesses the columns, shows what would happen, leaves out what is there already, and can take everything back. Exports go to CSV and Excel, and texts in them can never run as formulas.
+- **Share a budget** with another person who uses your Veil. Both can write down what they spent, and nobody sees the accounts of the other.
+
 ## 1.9.0 — Listen, read and write
 
 ### Added

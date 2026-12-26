@@ -11,6 +11,7 @@ from veil.core.calendar_feeds import Feed
 from veil.core.database import Migration
 from veil.core.described import Described, Later, OwnFiles
 from veil.core.i18n import N
+from veil.core.measures import Measure
 from veil.core.notifications.notes import Topic
 
 if TYPE_CHECKING:
@@ -39,6 +40,7 @@ class AboutMeds(Described):
             REFILLS, N("Refills"), N("The day on which a supply will run low, if you keep to your schedule.")
         ),
     )
+    measures = (Measure("taken", N("Taken doses"), "%", 100, mean=True, path="history"),)
     tells_figures = True
     can_search = True
 

@@ -1,0 +1,95 @@
+{
+  "sdk_version": 1,
+  "id": "finances",
+  "name": "Finances",
+  "version": "1.0.0",
+  "author": "Elly (lkotlarenko)",
+  "license": "AGPL-3.0-or-later",
+  "description": "Your accounts, bills and budgets, only on this computer.",
+  "category": "life",
+  "icon": "wallet",
+  "entry_frontend": "ui/index.js",
+  "permissions": {
+    "input_files": true,
+    "storage": true
+  },
+  "accepts": {
+    "action": "Add to Finances",
+    "actions": {
+      "image": "Use as a receipt",
+      "table": "Bring entries"
+    },
+    "kinds": [
+      "image",
+      "table"
+    ]
+  },
+  "settings_schema": [
+    {
+      "name": "remind_at",
+      "kind": "text",
+      "label": "Time of reminders about bills",
+      "default": "09:00",
+      "help": "Hours and minutes, for example 09:00. Switch the reminder on under Notifications."
+    },
+    {
+      "name": "amounts",
+      "kind": "switch",
+      "label": "Show amounts in the statistics",
+      "default": false,
+      "help": "Otherwise the statistics only say how much of each budget is used."
+    }
+  ],
+  "widgets": [
+    {
+      "id": "budget",
+      "name": "Budget of this month"
+    },
+    {
+      "id": "bills",
+      "name": "Bills of this week"
+    }
+  ],
+  "shortcuts": [
+    {
+      "title": "Add an expense",
+      "path": "new/out",
+      "text": "What you spent, and what for.",
+      "words": "money spend pay cost purchase receipt",
+      "icon": "plus"
+    },
+    {
+      "title": "Add income",
+      "path": "new/in",
+      "text": "Money that came in.",
+      "words": "salary money earn receive",
+      "icon": "plus"
+    },
+    {
+      "title": "Bills and budgets",
+      "path": "plans",
+      "text": "What is due, what is left, and what you are saving for.",
+      "words": "subscription rent goal savings debt loan installment instalment",
+      "icon": "target"
+    },
+    {
+      "title": "Where the money goes",
+      "path": "insights",
+      "text": "Months, categories and how much you own.",
+      "words": "chart statistics cashflow net worth expenses income",
+      "icon": "chart-column"
+    },
+    {
+      "title": "Bring entries from another program",
+      "path": "import",
+      "text": "From your bank or a table, as CSV or Excel.",
+      "words": "import csv xlsx excel spreadsheet bank statement",
+      "icon": "download"
+    }
+  ],
+  "tips": [
+    "Finances can remind you of bills. Switch that on in the settings, under Notifications.",
+    "One receipt with several things on it? Split the entry, and each part gets its own category.",
+    "Share a budget with somebody in your household, and both of you can write down what you spent."
+  ]
+}

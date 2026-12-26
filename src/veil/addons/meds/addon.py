@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import time
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -16,8 +16,7 @@ from veil.addons.meds.about import DOSE, REFILLS, SUPPLY, AboutMeds
 from veil.addons.meds.cabinet import Cabinet, Medicine, number, wall
 from veil.addons.meds.exporting import as_json, as_table
 from veil.addons.meds.log import DUE, LATE, SKIPPED, STATES, TAKEN, Dose, Log
-from veil.addons.meds.numbers import counted, first_day, summary
-from veil.addons.meds.photos import ENDING, Photos
+from veil.addons.meds.numbers import counted, first_day, rate, summary
 from veil.addons.meds.plans import Slot
 from veil.core.calendar_feeds import DatedItem
 from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
@@ -27,6 +26,7 @@ from veil.core.figures import Columns, Figures, Number, Point
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.i18n import N, many, t
+from veil.core.media.kept_pictures import ENDING, KeptPictures
 from veil.core.media.pictures import picture_workers
 from veil.core.notifications.notes import Action, Note, Reminder
 
@@ -35,6 +35,7 @@ TITLE = N("Time for your medicine")
 GRACE = 3600.0  # Whoever answers a reminder later than this took the dose late.
 STALE = 4 * 3600.0  # Veil was off at the time of a reminder. After this, it says what is still open today.
 PAGE_DAYS = 14
+PHOTO_EDGE = 1000
 AHEAD = 366  # Days in which a supply is looked at.
 MAX_EXPORT_DAYS = 366 * 5
 FORM_ICONS = {
@@ -50,7 +51,7 @@ class MedsAddon(AboutMeds, Addon):
         self.cabinet = Cabinet(context.database, clock)
         self.log = Log(context.database, self.cabinet, self._running_low)
         self._workers = picture_workers(1)
-        self.photos = Photos(context.storage / "photos", self.cabinet, self._workers)
+        self.photos = KeptPictures(context.storage / "photos", self._workers, PHOTO_EDGE, self.cabinet.photos)
 
     @classmethod
     def restored(cls, database: Database, storage: Path) -> None:
@@ -196,12 +197,12 @@ class MedsAddon(AboutMeds, Addon):
         return {"medicine": medicine.public()}
 
     def _set_photo(self, call: Call) -> Reply:
-        medicine = _id(call.data)
+        medicine = self.cabinet.get(_id(call.data)).id
         if call.data.get("file"):
             (file, *_) = self.context.inputs.open_all([call.data["file"]], ("image",))
-            self.photos.put(medicine, file.path)
+            self.photos.put(file.path, lambda name: self.cabinet.set_photo(medicine, name))
         else:
-            self.photos.remove(medicine)
+            self.photos.drop(self.cabinet.set_photo(medicine, ""))
         return {"medicine": self.cabinet.get(medicine).public()}
 
     def _write(self, call: Call) -> Reply:
@@ -262,7 +263,7 @@ class MedsAddon(AboutMeds, Addon):
 
     def _running_low(self, medicine: Medicine) -> None:
         left = number(medicine.stock or 0)
-        self.context.notify(Note(SUPPLY, t("A medicine is running low"), t("Think of getting more."), private=f"{medicine.title}: {left} left", path=f"medicine/{medicine.id}", key=f"{SUPPLY}:{medicine.id}"))  # fmt: skip
+        self.context.notify(Note(SUPPLY, t("A medicine is running low"), t("Think of getting more."), private=t("{title}: {left} left", title=medicine.title, left=left), path=f"medicine/{medicine.id}", key=f"{SUPPLY}:{medicine.id}"))  # fmt: skip
 
     def _forget_supply(self, medicine: Medicine) -> None:
         if medicine.stock is None or medicine.stock > medicine.low:
@@ -302,6 +303,14 @@ class MedsAddon(AboutMeds, Addon):
             for dose in self.log.between(first, last, self.cabinet.all())
             if (at := dose.slot or wall(datetime.fromtimestamp(dose.at)))
         ]  # fmt: skip
+
+    def measured(self, measure: str, first: date, last: date) -> Mapping[date, float]:
+        """How much of what was planned was taken, on each day that is over or has an entry."""
+        days: dict[date, Counter[str]] = {}
+        for dose in self.log.between(first, min(last, self.cabinet.now().date()), self.cabinet.all()):
+            if dose.slot:
+                days.setdefault(date.fromisoformat(dose.slot[:10]), Counter())[dose.state] += 1
+        return {day: found for day, counts in days.items() if (found := rate(counts)) is not None}
 
     def find_items(self, query: Query) -> Sequence[Found]:
         found = [

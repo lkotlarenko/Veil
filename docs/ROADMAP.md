@@ -30,8 +30,8 @@ the [changelog](../CHANGELOG.md).
 | 1.6 A Veil for the household | 1.6.0 | Own profiles with own passwords and completely separate data, an owner and members | Done |
 | 1.7 Quiet and quick | 1.7.0 | Graphs for addons and the computer, tools that rest while nobody needs them, room for games, new pages on the website | Done |
 | 1.8 In your language | 1.8.0 | Portuguese and Spanish, stronger protection of the login, recovery after a crash, users who share, simpler themes, a warm first start | Done |
-| 1.9 Listen, read and write | 1.9.0 | Tunes, Books and Docs, and more from the Media Downloader | In progress |
-| 1.10 Life and learning | 1.10.0 | Finances and Health, more in Meds and Kana, deeper statistics | Planned |
+| 1.9 Listen, read and write | 1.9.0 | Tunes, Books and Docs, and more from the Media Downloader | Done |
+| 1.10 Life and learning | 1.10.0 | Finances and Health, more in Meds and Kana, deeper statistics | In progress |
 | 1.11 Together | 1.11.0 | Addons by others to discover inside Veil, the second version of the SDK, credits, sharing everywhere | Planned |
 | 2.0 One whole | 2.0.0 | A pass over every screen in every language, a deep search for mistakes, tidy code and documents, a new website | Planned |
 
@@ -309,10 +309,10 @@ Build these core upgrades first so every new addon in `v1.9.0`–`v1.11.0` inher
 
 ### 1.10.0 — Life, Learning & Wellness: `Finances`, `Health`, Upgraded `Meds`, Upgraded `Kana` & Deeper `Statistics`
 
-- [ ] **1.** **New Addon — `Finances` (Personal Finance & Budget):**
-  - [ ] **Complete Tracking:** Accounts (checking, savings, cash, credit cards, wallets), multi-currency support (formatted cleanly via i18n, e.g., `R$`, `$`, `€`), income/expense/transfer entries, recurring bills & subscriptions (with optional Calendar overlay & due-date Notifications), split transactions, custom categories/tags, and receipt photo attachment (from Gallery/Scan).
-  - [ ] **Budgets, Goals & Insights:** Monthly/category budgets with visual progress & overspend warnings, savings goals, installment/debt tracker, optional **shared household/multi-user budgets** via `core/sharing.py`, and sharp **native SVG charts** (monthly cashflow, category donut/bars, net worth trend, budget vs. actual).
-  - [ ] **Spreadsheet Power (`.csv` & `.xlsx`):** Full import (interactive column mapper + duplicate detection) and export to `.csv` and `.xlsx`—with **strict CSV/Excel formula-injection neutralization** (`=`, `+`, `-`, `@`, `\t`, `\r` safely escaped on export, verified by attack tests).
+- [x] **1.** **New Addon — `Finances` (Personal Finance & Budget):**
+  - [x] **Complete Tracking:** Accounts (checking, savings, cash, credit cards, wallets), multi-currency support (formatted cleanly via i18n, e.g., `R$`, `$`, `€`), income/expense/transfer entries, recurring bills & subscriptions (with optional Calendar overlay & due-date Notifications), split transactions, custom categories/tags, and receipt photo attachment (from Gallery/Scan).
+  - [x] **Budgets, Goals & Insights:** Monthly/category budgets with visual progress & overspend warnings, savings goals, installment/debt tracker, optional **shared household/multi-user budgets** via `core/sharing.py`, and sharp **native SVG charts** (monthly cashflow, category donut/bars, net worth trend, budget vs. actual).
+  - [x] **Spreadsheet Power (`.csv` & `.xlsx`):** Full import (interactive column mapper + duplicate detection) and export to `.csv` and `.xlsx`—with **strict CSV/Excel formula-injection neutralization** (`=`, `+`, `-`, `@`, `\t`, `\r` safely escaped on export, verified by attack tests).
 - [ ] **2.** **New Addon — `Health` (Holistic Wellness Hub + Open-Health Interoperability):**
   - [ ] **Water Intake Tracker:** Crisp visual daily hydration progress ring, 1-tap customizable cup/mL presets, streak tracking, and gentle opt-in hydration reminders via Notifications.
   - [ ] **Weight & Body Metrics Tracker:** Fast logging (`kg`/`lb`), trend chart with 7-day moving average, optional gentle target range, and notes.

@@ -25,6 +25,7 @@ from veil.core.household.common import Common, Seat
 from veil.core.inputs import FilePage, InputFiles, OfferedFile
 from veil.core.jobs import SUCCEEDED, Job, JobEngine, JobHandler
 from veil.core.learning import KeptCards, Learning, StudyCard
+from veil.core.measures import Measures, OtherMeasures
 from veil.core.notifications.center import Notifications, Sender
 from veil.core.notifications.notes import Note, Reminder
 from veil.core.picker import FolderPicker
@@ -162,10 +163,11 @@ class AddonContext:
                  outbound: OutboundClient, picker: FolderPicker, shared: SharedFolders,
                  inputs: InputFiles, learning: Learning, binaries: Binaries, events: EventBus, storage: Path,
                  services: Services, notifications: Notifications, transcriber: Transcriber,
-                 feeds: CalendarFeeds, rights: FolderRights, seat: Seat, alarms: Alarms) -> None:  # fmt: skip
+                 feeds: CalendarFeeds, measures: Measures, rights: FolderRights, seat: Seat, alarms: Alarms) -> None:  # fmt: skip
         self._addon = addon
         self._alarms = alarms
         self._feeds = feeds
+        self._measures = measures
         self._transcriber = transcriber
         self._sender = Sender(notifications, addon.id)
         self._events = events
@@ -313,6 +315,13 @@ class AddonContext:
         if not self._addon.capabilities.calendar_feeds:
             raise ContractError(f"{self._addon.id} did not declare calendar feeds.")
         return self._feeds
+
+    @property
+    def other_measures(self) -> OtherMeasures:
+        """Numbers of each day that other parts of Veil can tell, to show them beside the own ones."""
+        if not self._addon.capabilities.other_measures:
+            raise ContractError(f"{self._addon.id} did not declare the numbers of others.")
+        return OtherMeasures(self._measures, self._addon.id)
 
     def find_binary(self, name: str) -> Path | None:
         if name not in self._addon.capabilities.required_binaries:
@@ -552,6 +561,13 @@ class Addon(Described):
     def dated_items(self, feed: str, first: date, last: date) -> Sequence[DatedItem]:
         """Return what one of the ``calendar_feeds`` has between two days, both included. It has to be quick."""
         return ()
+
+    def measured(self, measure: str, first: date, last: date) -> Mapping[date, float]:
+        """Return the values of one of the ``measures`` between two days, both included. Days without anything are left out.
+
+        ``first`` can be very long ago, for "all time". It has to be quick.
+        """
+        return {}
 
     def services_in_use(self) -> Collection[str]:
         """The ids of services that still have something of this addon, besides those chosen in its settings."""

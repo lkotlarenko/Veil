@@ -105,6 +105,7 @@ def test_what_an_addon_says_about_itself_is_true(about: Any) -> None:
     assert (kind.keep_file is not Addon.keep_file) == about.keeps_files
     assert (kind.keep_cards is not Addon.keep_cards) == about.keeps_cards
     assert (kind.dated_items is not Addon.dated_items) == bool(about.calendar_feeds)
+    assert (kind.measured is not Addon.measured) == bool(about.measures)
     assert (kind.carry_over is Addon.carry_over) == (kind.carry_on is Addon.carry_on)
     assert len(list(about.migrations)) == len(about.migrations)
 

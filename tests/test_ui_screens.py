@@ -78,6 +78,7 @@ SCREENS = [
     "calendar/new", "calendar/event/1", "guide", "guide/start", "guide/phone", "guide/together", "guide/gamepad", "guide/keyboard", "guide/privacy",
     "tunes", "tunes/songs", "tunes/albums", "tunes/artists", "tunes/genres", "tunes/places", "tunes/album/1", "tunes/artist/1", "tunes/song/1", "tunes/mix/new", "tunes/playlists", "tunes/playlists/1",
     "tunes/podcasts", "tunes/podcasts/1", "tunes/podcasts/1/1", "tunes/statistics", "tunes/now",
+    "finances", "finances/entries", "finances/entry/1", "finances/plans", "finances/insights", "finances/account/1", "finances/categories", "finances/import", "finances/new/out",
     "notes", "docs", "scan", "scan/document/1", "pdf", "fetch", "compressor", "converter", "editor", "downloader", "x-hello", "nowhere",
 ]  # fmt: skip
 DESKTOP, FULL, WINDOW = [{"viewport": {"width": w, "height": h}} for w, h in ((1366, 768), (1920, 1080), (1024, 768))]  # fmt: skip
@@ -136,6 +137,25 @@ def plan(browser: Browser) -> None:
     assert browser.post(f"{base}/save", event).status == 200
 
 
+def spend(browser: Browser) -> None:
+    """Accounts, entries and plans with long names and large amounts."""
+    api, word = "/api/addons/finances", "Donaudampfschifffahrtsgesellschaftskonto"
+    account = {"name": word, "kind": "checking", "currency": "BRL", "start": -123_456_789, "colour": "blue"}
+    first = browser.post(f"{api}/account/save", account).json["id"]
+    browser.post(
+        f"{api}/account/save", {**account, "name": "Cash", "currency": "KWD", "start": 9_876_543_210}
+    )
+    basics = browser.get(f"{api}/basics").json
+    today, groceries = basics["today"], basics["categories"][0]["id"]
+    entry = {"kind": "out", "account": first, "amount": 1_234_567_890, "day": today, "category": groceries, "payee": word, "tags": [word[:30]], "note": word}  # fmt: skip
+    bill = {"name": word, "kind": "out", "account": first, "amount": 99_999_999, "every": 3, "unit": "month", "first": today, "before": 2}  # fmt: skip
+    goal = {"name": word, "currency": "BRL", "target": 99_999_999, "saved": 5, "colour": "teal", "day": ""}
+    debt = {"name": word, "side": "owe", "currency": "BRL", "total": 99_999_999, "parts": 36, "first": today}
+    budget = {"name": word, "category": None, "currency": "BRL", "amount": 1000, "period": "month"}
+    for path, data in (("save", entry), ("bill/save", bill), ("goal/save", goal), ("debt/save", debt), ("budget/save", budget)):  # fmt: skip
+        assert browser.post(f"{api}/{path}", data).status == 200, path
+
+
 def listen(veil: Application, web: FakeWeb, folder: Path) -> None:
     """Songs with long names, a playlist, some hours of listening and a podcast."""
     addon = veil.addons.addons["tunes"]
@@ -166,6 +186,7 @@ def lived_in(filled: Application, browser: Browser, web: FakeWeb, folio: Any, tm
     share(filled, browser)
     scan(filled, browser)
     plan(browser)
+    spend(browser)
     listen(filled, web, tmp_path / "songs")
     allow(filled)
     Repository(web).offer(manifest())

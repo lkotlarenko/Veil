@@ -1,0 +1,48 @@
+/* SPDX-FileCopyrightText: 2026 Elly (lkotlarenko) and Veil contributors
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+@layer addon {
+  .fn-page { max-width: 52rem; }
+  .fn-sign { display: grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: var(--radius-round); background: var(--surface-sunken); color: var(--tint); }
+  .fn-pick-sign { display: contents; }
+  .fn-pick-sign > .fn-sign { width: 1.5rem; height: 1.5rem; }
+  .fn-pick-sign > .fn-sign > .icon { width: 1rem; height: 1rem; }
+  .list > li:has(> .fn-link) { padding: 0; }
+  .list > li.fn-first { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .fn-list { padding-block: 0; }
+  .fn-day { padding-top: var(--space-3); font-weight: var(--weight-medium); }
+  .fn-link { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); width: 100%; min-width: 0; min-height: var(--tap); padding: var(--space-2) 0; border: 0; border-radius: var(--radius-1); background: none; color: var(--text); font: inherit; text-align: start; text-decoration: none; cursor: pointer; }
+  .fn-link:hover strong { text-decoration: underline; }
+  .fn-link > .grow { flex-basis: 8rem; }
+  .fn-two { display: grid; min-width: 0; }
+  .fn-amount { margin-inline-start: auto; font-variant-numeric: tabular-nums; font-weight: var(--weight-medium); white-space: nowrap; }
+  .fn-in { color: var(--good); }
+  .fn-less { color: var(--danger); }
+  .fn-due { flex-wrap: wrap; }
+  .fn-due > .grow { flex-basis: 8rem; }
+  .fn-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-3); }
+  .fn-tile { display: grid; align-content: start; gap: var(--space-1); }
+  .fn-sum { font-size: var(--text-title); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .fn-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+  .fn-head > .grow { flex-basis: 10rem; min-width: 0; }
+  .fn-month { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); color: var(--text-soft); }
+  .fn-sums { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); }
+  .fn-tools { align-items: stretch; }
+  .fn-tools > .grow { flex-basis: 12rem; }
+  .fn-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-4); align-items: end; }
+  .fn-large { font-size: var(--text-title); font-weight: var(--weight-strong); }
+  .fn-part { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: var(--space-2) var(--space-3); align-items: end; padding-bottom: var(--space-3); border-bottom: var(--hairline) solid var(--line); }
+  .fn-part > .button { justify-self: end; }
+  .fn-receipt { display: block; width: fit-content; max-width: 100%; border-radius: var(--radius-1); }
+  .fn-receipt:is(img), .fn-receipt > img { max-width: min(100%, 14rem); max-height: 14rem; border-radius: var(--radius-1); object-fit: contain; }
+  .fn-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); width: 100%; min-height: var(--tap); padding: var(--space-2) 0; border: 0; border-radius: var(--radius-1); background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+  .fn-row:hover { background: var(--surface-hover); }
+  .fn-goals { display: grid; gap: var(--space-2); width: 100%; margin: 0; padding: 0; list-style: none; }
+  .fn-progress { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+  .fn-progress > .fn-row { flex: 1 1 14rem; width: auto; }
+  .fn-icons > button { min-width: var(--tap); padding-inline: var(--space-2); }
+  .fn-columns { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: var(--space-4); width: 100%; margin: 0; padding: 0; list-style: none; }
+  .fn-columns > li { display: grid; align-content: start; gap: var(--space-1); min-width: 0; }
+  .fn-columns > li:not(.used) { color: var(--text-soft); }
+  .fn-sample td.fn-amount { margin: 0; text-align: end; }
+  .fn-sample td { text-align: start; }
+}

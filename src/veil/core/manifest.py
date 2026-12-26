@@ -24,7 +24,7 @@ from veil.core.media_types import FILE_KINDS, kind_of
 from veil.core.settings import Setting
 
 SDK_VERSION = 1
-SDK = "1.7"  # What addons read as ``host.sdk``. The second number grows with each addition.
+SDK = "1.8"  # What addons read as ``host.sdk``. The second number grows with each addition.
 FILE = "veil-addon.json"
 MAX_MANIFEST = 64 * 1024
 MAX_SETTINGS = 30
@@ -65,7 +65,7 @@ _PERMISSIONS = {"network", "storage", "input_files", "study_cards"} | {
 }  # fmt: skip
 # Only addons that are a part of Veil can have these. They run inside of it.
 _OWN_FIELDS = {"provides", "accepts_links"}
-_OWN_PERMISSIONS = {"folders", "shared_folders", "calendar_feeds", "own_servers"}
+_OWN_PERMISSIONS = {"folders", "shared_folders", "calendar_feeds", "other_measures", "own_servers"}
 # What only addons by other people need, because the others have tables and folders of their own.
 _GUEST_PERMISSIONS = {"database", "library", "offer_files", "keep_files", "services", "badge"}
 # The programs that addons by other people may use, and only through checks of Veil. The names are for people.
@@ -88,7 +88,7 @@ class Capabilities:
     ``*`` stands for every public one. ``shared_folders`` allows new files in
     folders that other addons share, and ``input_files`` the files that the user
     hands over. ``study_cards`` allows to give cards to an addon that keeps them,
-    ``calendar_feeds`` to read the dates of all others, and ``own_servers`` to ask servers that
+    ``calendar_feeds`` to read the dates of all others, ``other_measures`` their numbers of each day, and ``own_servers`` to ask servers that
     the owner typed in, which may be at home. ``storage`` allows files of
     its own, which are kept until the addon deletes them. ``required_binaries`` are other programs that it
     starts. Veil offers to fetch those that are in ``core/binary_catalog.py``.
@@ -105,6 +105,7 @@ class Capabilities:
     input_files: bool = False
     study_cards: bool = False
     calendar_feeds: bool = False
+    other_measures: bool = False
     own_servers: bool = False
     storage: bool = False
     required_binaries: tuple[str, ...] = ()
@@ -393,7 +394,7 @@ def _capabilities(data: object, own: bool) -> Capabilities:
     return Capabilities(
         folders=tuple(folders), network=tuple(dict.fromkeys(hosts)), shared_folders=_switch(item, "shared_folders"),
         input_files=_switch(item, "input_files"), study_cards=_switch(item, "study_cards"), calendar_feeds=_switch(item, "calendar_feeds"),
-        own_servers=_switch(item, "own_servers"),
+        other_measures=_switch(item, "other_measures"), own_servers=_switch(item, "own_servers"),
         storage=_switch(item, "storage"), required_binaries=tuple(programs), database=_switch(item, "database"),
         library=library, offer_files=offered, keep_files=keeps, services=_switch(item, "services"),
         badge=_switch(item, "badge"),

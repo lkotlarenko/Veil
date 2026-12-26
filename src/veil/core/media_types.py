@@ -45,6 +45,7 @@ TEXT = {
     ".txt": "text/plain",
     ".md": "text/markdown",
     ".csv": "text/csv",
+    ".tsv": "text/tab-separated-values",
     ".json": "application/json",
     ".log": "text/plain",
 }
@@ -56,14 +57,18 @@ PAGES = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".bmp", ".heic", ".h
 BOOKS = (".cbz", ".pdf")
 # Books that are mostly text, in formats of other reading programs.
 EBOOKS = (".epub", ".fb2", ".mobi", ".azw", ".azw3", ".prc")
-# Texts of other writing programs. Only an addon with a locked-in helper opens them.
 # Web pages can contain scripts, so addons by other people never make them.
 WEB_PAGES = (".html", ".htm")
+# Texts of other writing programs. Only an addon with a locked-in helper opens them.
 DOCUMENTS = (".docx", ".odt", *WEB_PAGES)
+# Tables of other programs, see core/sheets. Tables with separated values are text.
+TABLES = (".xlsx",)
 BACKUPS = (".aib",)
 # What is said in a video. A page only gets plain text from these, see core/subtitles.py.
 SUBTITLES = (".srt", ".vtt", ".ass", ".ssa")
 CALENDARS = (".ics", ".ical")
+# What a phone or another program saves about itself, as a whole. Only an addon with a locked-in helper opens them.
+EXPORTS = (".xml", ".zip")
 # Programs for an addon that only runs them locked in.
 EXTENSION_FILES = (".aix",)
 # Addons by other people, see core/community.
@@ -76,10 +81,12 @@ FILE_KINDS = (
     "book",
     "ebook",
     "document",
+    "table",
     "backup",
     "extension",
     "subtitle",
     "calendar",
+    "export",
 )
 _OTHER_NAMES = {
     "image/jpg": "image/jpeg",
@@ -159,6 +166,8 @@ def kind_of(name: str) -> str | None:
         return "ebook"
     if ending in DOCUMENTS:
         return "document"
+    if ending in TABLES:
+        return "table"
     if ending in BACKUPS:
         return "backup"
     if ending in EXTENSION_FILES:
@@ -169,6 +178,8 @@ def kind_of(name: str) -> str | None:
         return "subtitle"
     if ending in CALENDARS:
         return "calendar"
+    if ending in EXPORTS:
+        return "export"
     mime = local_type(name)
     return mime.partition("/")[0] if mime else None
 

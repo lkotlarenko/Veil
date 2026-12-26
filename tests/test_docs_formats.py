@@ -12,13 +12,14 @@ from typing import Any
 import pytest
 from PIL import Image
 
-from veil.addons.docs.formats.common import Document, Look, Packed, Picture, grid
+from veil.addons.docs.formats.common import Document, Look, Picture, grid
 from veil.addons.docs.formats.docx_reader import DocxReader
 from veil.addons.docs.formats.docx_writer import DocxWriter
 from veil.addons.docs.formats.odt_reader import OdtReader
 from veil.addons.docs.formats.odt_writer import OdtWriter
 from veil.addons.docs.formats.texts import read_html, read_text
 from veil.core.media.picture_worker import Refused
+from veil.core.packed import Packed
 from veil.core.text.blocks import Block, plain_text
 from veil.core.text.html_writer import HtmlWriter
 from veil.core.xml import read_xml
@@ -207,7 +208,7 @@ def test_a_packed_file_has_an_end(monkeypatch: pytest.MonkeyPatch) -> None:
     assert Packed(io.BytesIO(data)).read("one", 2000) == text.encode()
     with pytest.raises(Refused, match="large"):
         Packed(io.BytesIO(data)).read("one", 999)
-    monkeypatch.setattr("veil.addons.docs.formats.common.MAX_TEXT", 2500)
+    monkeypatch.setattr("veil.core.packed.MAX_TEXT", 2500)
     parts = Packed(io.BytesIO(data))
     assert parts.tree("one") is not None and parts.tree("two") is not None
     with pytest.raises(Refused, match="large"):

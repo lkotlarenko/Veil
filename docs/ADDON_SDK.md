@@ -611,7 +611,7 @@ const bytes = await host.readFile(files[0], 0, 1024 * 1024);
 ```
 
 A file has `ref`, `name`, `kind` and `size`. `ref` only works in your addon and for the device on which it was handed over. The kinds
-are `image`, `video`, `audio`, `text`, `book`, `deck`, `subtitle`, `backup` and `extension`, and since Veil 1.9.0 `ebook` and `document`. `fileField` is the usual part of a page with a button, a list and
+are `image`, `video`, `audio`, `text`, `book`, `deck`, `subtitle`, `backup` and `extension`, since Veil 1.9.0 `ebook` and `document`, and since Veil 1.10.0 `table`. `fileField` is the usual part of a page with a button, a list and
 the size of all files. Read large files in parts.
 
 ## Limits
@@ -763,3 +763,4 @@ if (host.has('shareFile')) actions.append(button({ label: 'Share', onClick: shar
 | 1.5 | Veil 1.5.0 | The field `tips`, the category `life`, and the kind of files `calendar`, which `accepts` can name |
 | 1.6 | Veil 1.8.0 | Languages: the folder `locales`, `t`, `many`, `number` and `language`, also `veil.language`. The field `words` |
 | 1.7 | Veil 1.9.0 | The kinds of files `ebook` and `document` |
+| 1.8 | Veil 1.10.0 | The kind of files `table` for `.xlsx` |

@@ -38,6 +38,7 @@ Choose what you would really use. Some ideas:
 - **Folio:** open a comic, a PDF or a folder with pictures.
 - **Tunes:** choose the folder with your music. Are the names and covers right? Does the music go on when the phone is locked?
 - **Books:** open an e-book that you own, best a MOBI or AZW3 file. Does it look right? Mark a passage and turn it into a card.
+- **Finances:** save a list of entries from the website of your bank as CSV or Excel, and bring it into Veil. Were the columns right? Delete the account again if you only wanted to try.
 - **Docs:** open a letter made with Word or LibreOffice, change it, and save it again. What got lost? Then sign a PDF.
 - **Scan:** photograph a letter or a receipt with the phone, and look at the page on the computer. Did Veil find the paper?
 - **Notes:** copy an address on one device and use it on the other. Record a voice memo with the phone. Does the browser allow the microphone? Try **Transcribe**.

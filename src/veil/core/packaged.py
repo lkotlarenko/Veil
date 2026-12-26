@@ -23,6 +23,7 @@ PARTS = (
     "veil.addons.folio.book_worker",
     "veil.addons.folio.backup_reader",
     "veil.core.pdf.pdf_worker",
+    "veil.core.sheets.sheet_worker",
     "veil.addons.tunes.tag_worker",
     "veil.addons.books.book_worker",
     "veil.addons.docs.docs_worker",

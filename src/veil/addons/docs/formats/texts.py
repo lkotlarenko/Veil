@@ -10,8 +10,9 @@ import re
 from html import unescape
 from typing import BinaryIO
 
-from veil.addons.docs.formats.common import MAX_PART, MAX_PICTURE, Document, Pictures, tidy
+from veil.addons.docs.formats.common import MAX_PICTURE, Document, Pictures, tidy
 from veil.core.media.picture_worker import Refused
+from veil.core.packed import MAX_PART
 from veil.core.text.blocks import own_text
 from veil.core.text.checked import web_link
 from veil.core.text.colours import ink_name, paint_name

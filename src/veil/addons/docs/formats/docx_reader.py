@@ -17,7 +17,6 @@ from veil.addons.docs.formats.common import (
     Document,
     Item,
     Look,
-    Packed,
     Pictures,
     blank,
     child,
@@ -28,6 +27,7 @@ from veil.addons.docs.formats.common import (
     value,
 )
 from veil.core.media.picture_worker import Refused
+from veil.core.packed import Packed
 from veil.core.text.blocks import MAX_BLOCKS, Block, Run, joined
 from veil.core.text.checked import web_link
 from veil.core.text.colours import ink_name, paint_name

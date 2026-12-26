@@ -8,6 +8,7 @@ which can grow without end or name other files.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
 from typing import Any
 from xml.etree import ElementTree
 from xml.parsers import expat
@@ -65,4 +66,38 @@ def read_xml(
         parser.Parse(data, True)
         return builder.close()
     except (expat.ExpatError, AssertionError, ValueError, LookupError) as exc:
+        raise BadXml("broken") from exc
+
+
+def stream_xml(
+    data: bytes, start: Callable[[str, Mapping[str, str]], None], end: Callable[[str], None], text: Callable[[str], None]
+) -> None:  # fmt: skip
+    """Read a large file piece by piece, without keeping it. Names come without their namespace."""
+    parser = expat.ParserCreate(None, "}")
+    parser.buffer_text = True
+    depth = 0
+
+    def begin(name: str, attributes: dict[str, str]) -> None:
+        nonlocal depth
+        depth += 1
+        if depth > MAX_DEPTH:
+            raise BadXml("too large")
+        start(name.rpartition("}")[2], attributes)
+
+    def finish(name: str) -> None:
+        nonlocal depth
+        depth -= 1
+        end(name.rpartition("}")[2])
+
+    def refuse(*_details: Any) -> None:
+        raise BadXml("document type")
+
+    parser.StartElementHandler = begin
+    parser.EndElementHandler = finish
+    parser.CharacterDataHandler = text
+    parser.StartDoctypeDeclHandler = refuse
+    parser.EntityDeclHandler = refuse
+    try:
+        parser.Parse(data, True)
+    except expat.ExpatError as exc:
         raise BadXml("broken") from exc

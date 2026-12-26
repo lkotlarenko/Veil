@@ -264,6 +264,22 @@ Markdown. Files with copy protection cannot be opened, and Veil does not get aro
 - Your place, marks and time are the same on every device. Set a **reading goal** for the year, give stars, and put books on **shelves**.
 - **Read aloud** uses the voices of your device. Only voices that work without the internet are offered.
 
+## Finances: know where your money goes
+
+1. Choose **Add an account**, such as your bank account or your cash, and write down what is on it today. Each account has its own currency.
+2. **Expense**, **Income** and **Transfer** write down what happened. **Split into categories** shares one receipt between several categories, and you can
+   add a photo of the receipt.
+3. Under **Plans** are bills and subscriptions that come back, budgets, savings goals and debts. **Paid** writes the entry for you.
+4. **Insights** shows what came in, what you spent it on, and how much there is on your accounts.
+
+**Bring entries from your bank:** choose **More** and **Bring entries from another program**, and a CSV or Excel file. Veil guesses what each column means, and
+you can correct it. Then it shows what would happen. Entries that are there already are left out, and you can take everything back afterwards.
+
+**Share a budget:** open it and choose **Share**. The other person sees how much is left and can write down what they spent. They never see your accounts or entries.
+
+Reminders of bills are off until you switch them on under **Settings, Notifications**. The calendar can show the bills without their amounts. Veil never talks to
+your bank, and does not turn one currency into another.
+
 ## Docs: write documents
 
 1. Choose **New document** and write. Everything is saved by itself.

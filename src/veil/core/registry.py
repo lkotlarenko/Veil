@@ -25,6 +25,7 @@ from veil.core.inputs import InputFiles, OfferedFile
 from veil.core.jobs import SUCCEEDED, JobEngine
 from veil.core.learning import Learning
 from veil.core.lifecycle import Lifecycle
+from veil.core.measures import Measures, MeasureSource
 from veil.core.notifications.center import Notifications
 from veil.core.notifications.notes import Source
 from veil.core.picker import FolderPicker
@@ -62,6 +63,7 @@ class AddonRegistry:
         self.inputs.find_result = self._find_result
         self.learning = Learning()
         self.calendar_feeds = CalendarFeeds()
+        self.measures = Measures()
         self.transcriber = Transcriber(binaries)
         # Called after an addon appeared or disappeared, and before the old one ends.
         self.on_change: Callable[[], None] = lambda: None
@@ -80,7 +82,7 @@ class AddonRegistry:
             database, secrets, SWITCHES, [Setting(addon.id, "switch", addon.name, default=True) for addon in addons]
         )  # fmt: skip
         self._make: Callable[[type[Described]], AddonContext] = lambda addon: AddonContext(
-            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications, self.transcriber, self.calendar_feeds, self.rights, seat, self.alarms
+            addon, database, secrets, jobs, outbound, picker, self.shared, self.inputs, self.learning, binaries, events, storage, services, notifications, self.transcriber, self.calendar_feeds, self.measures, self.rights, seat, self.alarms
         )  # fmt: skip
         jobs.wake = self._wake_for_jobs
         for addon in addons:
@@ -181,6 +183,10 @@ class AddonRegistry:
             self.calendar_feeds.take(
                 FeedSource(addon.id, addon.name, addon.icon, addon.calendar_feeds, stand.dated_items)
             )
+        if addon.measures:
+            self.measures.take(
+                MeasureSource(addon.id, addon.name, addon.icon, addon.measures, stand.measured)
+            )
         if addon.notifies:
             self._notifications.take(
                 Source(addon.id, addon.name, addon.icon, addon.notifies, due=stand.reminder_due, act=stand.note_action,
@@ -208,6 +214,7 @@ class AddonRegistry:
         self.learning.arrange(list(self.stands))
         self.shared.arrange(list(self.stands))
         self.calendar_feeds.arrange(list(self.stands))
+        self.measures.arrange(list(self.stands))
         self._notifications.arrange(list(self.stands))
 
     def switch(self, addon_id: str, enabled: bool) -> None:
