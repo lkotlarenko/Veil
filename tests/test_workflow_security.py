@@ -22,6 +22,22 @@ def workflow(request: pytest.FixtureRequest) -> str:
     return path.read_text(encoding="utf-8")
 
 
+def test_github_can_read_every_line(workflow: str) -> None:
+    """In a value without quotes, a colon before a space starts a new entry. GitHub refuses the whole file then."""
+    text_below = -1  # How far the key of a text over several lines is indented.
+    for line in workflow.splitlines():
+        indent = len(line) - len(line.lstrip())
+        if not line.strip() or (0 <= text_below < indent):
+            continue
+        text_below = -1
+        found = re.fullmatch(r"(\s*(?:-\s+)?)[\w-]+:(?:\s+(.*))?", line)
+        value = re.sub(r"\s+#.*", "", (found and found[2]) or "")
+        if found and re.fullmatch(r"[|>][+-]?", value):
+            text_below = len(found[1])
+        elif value[:1] not in {"'", '"', "[", "{", "#"}:
+            assert not re.search(r":(\s|$)", value), line.strip()
+
+
 def test_actions_are_pinned_to_full_commits(workflow: str) -> None:
     uses = re.findall(r"^\s*(?:-\s+)?uses:\s*(.+)$", workflow, re.MULTILINE)
     assert uses
