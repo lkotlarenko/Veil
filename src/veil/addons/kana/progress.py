@@ -105,6 +105,20 @@ class Progress:
             self._today(), answers, right,
         )  # fmt: skip
 
+    def daily(self, measure: str, first: date, last: date) -> dict[date, float]:
+        """Days from before Veil counted right answers have no share of them."""
+        source = {
+            "answers": "SELECT day, answers AS n FROM kana_days", "speed": "SELECT day, best AS n FROM kana_speed",
+            "right": "SELECT day, 100.0 * correct / answers AS n FROM kana_days",
+        }[measure]  # fmt: skip
+        rows = self._database.read(f"{source} WHERE day BETWEEN ? AND ?", first.toordinal(), last.toordinal())
+        return {date.fromordinal(row["day"]): row["n"] for row in rows if row["n"] is not None}
+
+    def right(self, first: date, last: date) -> float | None:
+        """Right answers of all these days together, in percent."""
+        row = self._database.read("SELECT SUM(correct) AS n, SUM(answers) AS all_ FROM kana_days WHERE correct IS NOT NULL AND day BETWEEN ? AND ?", first.toordinal(), last.toordinal())[0]  # fmt: skip
+        return 100 * row["n"] / row["all_"] if row["all_"] else None
+
     def _plan(self, kana: str, right: bool) -> None:
         """Choose when a character comes back. Being right again before that proves nothing, and being wrong always counts."""
         now = self._clock()

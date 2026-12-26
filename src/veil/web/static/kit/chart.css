@@ -50,6 +50,10 @@
   .chart-facts dd { margin: 0; overflow-wrap: anywhere; font-size: var(--text-large); font-weight: var(--weight-strong); }
   .chart-facts dt { color: var(--text-soft); font-size: var(--text-small); }
 
+  .tool-measures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--space-4); width: 100%; }
+  .tool-measure { align-content: start; }
+  .tool-total strong { font-size: var(--text-large); font-variant-numeric: tabular-nums; }
+
   .live-lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-5); width: 100%; }
   .chart.live figcaption { display: grid; }
   .chart-now { font-size: var(--text-large); font-variant-numeric: tabular-nums; }

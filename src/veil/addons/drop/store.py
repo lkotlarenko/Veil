@@ -67,9 +67,11 @@ class DropStore:
         keep: Callable[[], float | None],
         changed: Callable[[], None],
         wake_at: Callable[[float | None], None],
+        arrived: Callable[[int], None] = lambda _size: None,
     ) -> None:
         """``wake_at`` is told when ``time_has_come`` should be called."""
         self._database = database
+        self._arrived = arrived  # Told the size of each file that is complete.
         self._folder = folder
         self._capacity = capacity
         self._place = place
@@ -327,6 +329,7 @@ class DropStore:
             )  # fmt: skip
             del self._arrivals[file_id]
             self._schedule()
+        self._arrived(arrival.size)
         self._changed()
         self.cloud.wake()
         return {"id": file_id, "name": rows[0]["name"], "size": arrival.size}

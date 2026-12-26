@@ -22,10 +22,10 @@ from veil.core.calendar_feeds import DatedItem
 from veil.core.contract import Addon, AddonContext, Call, FileReply, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
-from veil.core.figures import Columns, Figures, Number, Point
+from veil.core.figures import Columns, Details, Figures, Number, Part, Point, Ranking
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
-from veil.core.i18n import N, many, t
+from veil.core.i18n import N, many, number_text, t
 from veil.core.media.kept_pictures import ENDING, KeptPictures
 from veil.core.media.pictures import picture_workers
 from veil.core.notifications.notes import Action, Note, Reminder
@@ -157,6 +157,25 @@ class MedsAddon(AboutMeds, Addon):
         today = self.cabinet.now().date()
         doses = self.log.between(first_day(today), today, self._chosen(call))
         return {**summary(doses, today), **insights(doses, today), "today": today.isoformat()}
+
+    def insight(self, first: date, last: date) -> Details:
+        """The names of medicines stay out of the statistics."""
+        today = self.cabinet.now().date()
+        counts = Counter(
+            dose.state for dose in self.log.between(first, min(last, today), self.cabinet.all()) if dose.slot
+        )
+        rows = [
+            (t("Taken on time"), counts[TAKEN]),
+            (t("Taken late"), counts[LATE]),
+            (t("Left out on purpose"), counts[SKIPPED]),
+            (t("Missed"), counts[MISSED]),
+        ]
+        whole = sum(count for _name, count in rows)
+        streak = summary(self.log.between(first_day(today), today, self.cabinet.all()), today)["streak"]
+        return Details(
+            (Number(t("Days in a row without a missed dose"), number_text(streak)),),
+            (Ranking(t("Planned doses"), [Part(name, count / whole, number_text(count)) for name, count in rows if count]),), {"taken": rate(counts)},
+        )  # fmt: skip
 
     def figures(self) -> Figures | None:
         """The names of medicines stay out of the statistics."""

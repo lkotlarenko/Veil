@@ -12,8 +12,11 @@ from veil.web.exchange import Endpoint, Exchange
 
 
 def get_use(exchange: Exchange) -> dict[str, Any]:
-    days = exchange.text("days", 4) or "30"
-    return exchange.app.statistics.use(int(days) if days.isascii() and days.isdigit() else 0)
+    return exchange.app.statistics.use(exchange.text("range", 4) or "30")
+
+
+def get_tool(exchange: Exchange) -> dict[str, Any]:
+    return exchange.app.statistics.tool(exchange.text("id", 80), exchange.text("range", 4) or "30")
 
 
 def get_room(exchange: Exchange) -> dict[str, Any]:
@@ -40,6 +43,7 @@ def post_forget(exchange: Exchange) -> dict[str, Any]:
 
 ENDPOINTS: Iterable[Endpoint] = (
     Endpoint("GET", "/api/statistics", get_use),
+    Endpoint("GET", "/api/statistics/tool", get_tool),
     Endpoint("GET", "/api/statistics/room", get_room),
     Endpoint("GET", "/api/statistics/habits", get_habits),
     Endpoint("POST", "/api/statistics/choice", post_choice),

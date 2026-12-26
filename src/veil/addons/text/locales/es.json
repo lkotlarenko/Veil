@@ -138,7 +138,6 @@
   "This runs once whenever the computer starts.": "Esto se ejecuta una vez cada vez que se inicia el equipo.",
   "A schedule has five parts: minute, hour, day of the month, month, and day of the week. This has {0}.": "Una programación tiene cinco partes: minuto, hora, día del mes, mes y día de la semana. Esta tiene {0}.",
   "every {0} from {1} to {2}": "cada {0}, de {1} a {2}",
-  "{0} to {1}": "{0} a {1}",
   "At {0}": "En {0}",
   "Every minute": "Cada minuto",
   "Every {0} minutes, beginning again every hour": "Cada {0} minutos, empezando de nuevo cada hora",

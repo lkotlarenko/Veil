@@ -20,7 +20,7 @@ from it. The owner password is only used by your own copy of Veil.
 - Your own themes, the choices for the homepage and the order of the navigation bar are kept in the database. Only if you let the most used tools come first, Veil
   also keeps one number and one time for each tool there. They are deleted when you choose your own order again.
 - For **Settings, Statistics**, Veil counts for each day how often you opened a tool and how many of its tasks ended well. No names, words, files or times of the day are kept, and days older than
-  400 days are deleted. The numbers are in your own database, and nobody else sees them in Veil, not even the owner. You can switch counting off and delete the numbers there. All other graphs are worked out while you look at them.
+  ten years are deleted. The numbers are in your own database, and nobody else sees them in Veil, not even the owner. You can switch counting off and delete the numbers there. All other graphs are worked out while you look at them.
 - **Server health** shows the owner what the computer does right now, which tools are awake and who is connected. It is measured while the page is open and never written down. To step back in time, Veil
   looks at how busy the computer is, and compares the names of running programs with those that the owner entered. These names are not stored, shown or logged.
 - Notifications are off at first. The list stays in the database for up to 30 days, and no service of another company takes part. Your system may keep messages in a history of its own. If you do

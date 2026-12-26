@@ -11,7 +11,8 @@ import { keep } from './store.js';
 /** @typedef {{ id: string, name: string, icon: string }} Tool */
 
 const DAY = 864e5;
-const RANGES = [7, 30, 365];
+/** @type {Record<string, number>} */
+const RANGES = { 7: 7, 30: 30, 365: 365, all: 0 };
 const PAUSE = 60_000;
 const EXAMPLES = ['cards', 'notes', 'kana', 'math', 'calendar'];
 /** Whole days since 1970 where this browser is. */
@@ -44,21 +45,50 @@ export function forget() { last.clear(); usage.write({ ...usage.read(), days: {}
 /** @param {boolean} on */
 export function count(on) { usage.write({ counts: on, days: on ? usage.read().days : {} }); return { counts: on }; }
 
-/** @param {Tool[]} tools @param {number} days */
-export function use(tools, days) {
-  const range = RANGES.includes(days) ? days : 30;
-  const width = range > 60 ? 7 : 1;
-  const steps = Math.ceil(range / width);
-  const first = today() - steps * width + 1;
+/** The first day of anything. @param {number[]} days */
+const firstOf = days => Math.min(today(), ...days);
+
+/** Columns of a day, a week or a month, like core/measures.py. @param {Record<string, number>} values @param {number} first */
+function columns(values, first) {
+  const length = today() - first + 1;
+  const step = length <= 31 ? 'day' : length <= 100 ? 'week' : 'month';
+  const nameOf = (/** @type {number} */ day) => (step === 'day' ? iso(day) : step === 'month' ? iso(day).slice(0, 7) : iso(day - ((day + 3) % 7)));
   /** @type {Record<string, number>} */
   const sums = {};
-  const points = Array.from({ length: steps }, (_, index) => ({ name: iso(first + index * width), value: 0 }));
-  for (const [day, used] of Object.entries(usage.read().days)) {
-    const point = points[Math.floor((Number(day) - first) / width)];
-    if (point) for (const [id, times] of Object.entries(used)) { point.value += times; sums[id] = (sums[id] || 0) + times; }
-  }
-  return { counts: counts(), note: t('The first weeks of this demo are examples.'), days: range, ranges: RANGES, step: width === 7 ? 'week' : 'day', points, done: [],
-    opened: tools.filter(tool => sums[tool.id]).map(({ id, name, icon }) => ({ id, name, icon, times: sums[id] })).sort((a, b) => b.times - a.times) };
+  for (let day = first; day <= today(); day += 1) sums[nameOf(day)] = (sums[nameOf(day)] || 0) + (values[day] || 0);
+  return { step, points: Object.entries(sums).map(([name, value]) => ({ name, value })) };
+}
+
+/** @param {Tool[]} tools @param {string} wanted */
+export function use(tools, wanted) {
+  const range = wanted in RANGES ? wanted : '30';
+  const days = usage.read().days;
+  const first = RANGES[range] ? today() - RANGES[range] + 1 : firstOf(Object.keys(days).map(Number));
+  /** @type {Record<string, number>} */
+  const sums = {};
+  /** @type {Record<string, number>} */
+  const totals = {};
+  for (const [day, used] of Object.entries(days)) if (Number(day) >= first) for (const [id, times] of Object.entries(used)) { totals[day] = (totals[day] || 0) + times; sums[id] = (sums[id] || 0) + times; }
+  const opened = tools.filter(tool => sums[tool.id]).map(({ id, name, icon }) => ({ id, name, icon, times: sums[id] })).sort((a, b) => b.times - a.times);
+  return { counts: counts(), note: t('The first weeks of this demo are examples.'), range, ...columns(totals, first), done: [], opened, tools: tools.filter(tool => sums[tool.id]).map(({ id, name, icon }) => ({ id, name, icon })) };
+}
+
+/** One tool. @param {Tool[]} tools @param {string} id @param {string} wanted */
+export async function tool(tools, id, wanted) {
+  const { name, icon } = /** @type {Tool} */ (tools.find(one => one.id === id));
+  const range = wanted in RANGES ? wanted : '30';
+  const days = usage.read().days;
+  const opened = Object.fromEntries(Object.entries(days).flatMap(([day, used]) => (used[id] ? [[day, used[id]]] : [])));
+  const habit = (await habits(tools)).habits.find(one => one && one.id === id);
+  /** @type {[string, string, Record<string, number>][]} */
+  const measures = [['opened', t('Opened'), opened]];
+  if (id === 'cards' && habit && habit.columns) measures.unshift(['answers', t('Answers'), Object.fromEntries(habit.columns.points.filter((/** @type {any} */ one) => one.value).map((/** @type {any} */ one) => [Date.parse(one.name) / DAY, one.value]))]);
+  const length = RANGES[range];
+  const first = length ? today() - length + 1 : firstOf(measures.flatMap(([, , values]) => Object.keys(values).map(Number)));
+  const sum = (/** @type {Record<string, number>} */ values, /** @type {number} */ from, /** @type {number} */ to) => Object.entries(values).reduce((all, [day, value]) => all + (Number(day) >= from && Number(day) <= to ? value : 0), 0);
+  return { id, name, icon, range, first: iso(first), last: iso(today()), step: columns({}, first).step, counts: counts(), note: '', numbers: habit ? habit.numbers : [],
+    rankings: habit && habit.parts.length ? [{ title: t('Characters you know well'), parts: habit.parts }] : [],
+    measures: measures.map(([key, label, values]) => ({ id: key, label, unit: '', most: null, mean: false, digits: 0, path: '', days: 0, total: sum(values, first, today()), before: length ? sum(values, first - length, first - 1) : null, points: columns(values, first).points })).filter(one => one.total) };
 }
 
 /** What the demo keeps in this browser. @param {Tool[]} tools */

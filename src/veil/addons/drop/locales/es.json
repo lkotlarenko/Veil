@@ -75,6 +75,8 @@
   "A second Drop that everybody who uses this Veil can use. Everyone sees all files in it. The own Drop of each person stays private.": "Un segundo Drop que pueden usar todos los que usan este Veil. Todos ven todos sus archivos. El Drop de cada persona sigue siendo privado.",
   "Room for the files": "Espacio para los archivos",
   "Delete files": "Eliminar archivos",
+  "Files dropped": "Archivos soltados",
+  "Size of these files": "Tamaño de estos archivos",
   "GB": "GB",
   "Veil always leaves at least 1 GB of the disk free, even if less fits then.": "Veil siempre deja libre al menos 1 GB del disco, aunque entonces quepa menos.",
   "Getting “{name}” from {service_name}": "Descargando “{name}” de {service_name}",

@@ -18,7 +18,7 @@ from veil.core.database import Database
 from veil.core.described import ContractError, Described
 from veil.core.errors import Problem
 from veil.core.events import EventBus
-from veil.core.figures import Figures
+from veil.core.figures import Details, Figures
 from veil.core.finding import Found, Query
 from veil.core.glances import Glance
 from veil.core.household.common import Common, Seat
@@ -227,6 +227,13 @@ class AddonContext:
         """Let the open pages of this addon, on every device, load their state again. ``data`` is a short message."""
         about = {"addon": self._addon.id}
         self._events.publish("addon", about if data is None else {**about, "data": data})
+
+    def count(self, measure: str, times: int = 1) -> None:
+        """Add to one of the ``measures`` that Veil counts for this addon. Nothing happens if the person does not want that."""
+        if not any(one.id == measure and one.counted for one in self._addon.measures):
+            raise ContractError(f"{self._addon.id} did not declare that {measure} is counted.")
+        if times > 0:
+            self._measures.count(self._addon.id, measure, times)
 
     def tell_badge(self, text: str) -> None:
         """Say that the sign next to the name of this addon has changed."""
@@ -568,6 +575,13 @@ class Addon(Described):
         ``first`` can be very long ago, for "all time". It has to be quick.
         """
         return {}
+
+    def insight(self, first: date, last: date) -> Details | None:
+        """Return more about the days between two dates, both included, for somebody who looks closer at the statistics.
+
+        Only addons with ``measures`` are asked. As there, ``first`` can be very long ago.
+        """
+        return None
 
     def services_in_use(self) -> Collection[str]:
         """The ids of services that still have something of this addon, besides those chosen in its settings."""

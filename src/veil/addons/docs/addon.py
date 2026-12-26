@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import io
 from collections.abc import Mapping, Sequence
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -17,11 +18,13 @@ from veil.addons.docs.store import MAX_LETTERS, DocumentStore, line
 from veil.core.contract import AddonContext, Call, FileReply, Receiver, Reply, Route, StreamReply
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.figures import Details, Number
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
-from veil.core.i18n import many, t
+from veil.core.i18n import many, number_text, t
 from veil.core.inputs import InputFile
 from veil.core.jobs import Job, JobHandler
+from veil.core.measures import by_day
 from veil.core.media.arriving import Arrivals
 from veil.core.pdf.paper import Papers, is_pdf
 from veil.core.zipping import safe_name
@@ -301,6 +304,22 @@ class DocsAddon(SharedDocuments):
             for row in rows
         ]  # fmt: skip
         return best_first(found, query)
+
+    def measured(self, measure: str, first: date, last: date) -> Mapping[date, float]:
+        table = "docs_documents" if measure == "documents" else "docs_papers"
+        return by_day(self.context.database.read(
+            f"SELECT day, COUNT(*) AS n FROM (SELECT date(created, 'unixepoch', 'localtime') AS day FROM {table}) WHERE day BETWEEN ? AND ? GROUP BY day",  # noqa: S608
+            first.isoformat(), last.isoformat(),
+        ))  # fmt: skip
+
+    def insight(self, first: date, last: date) -> Details:
+        found = self.context.database.read("SELECT (SELECT COUNT(*) FROM docs_documents) AS documents, (SELECT COUNT(*) FROM docs_papers) AS papers")[0]  # fmt: skip
+        return Details(
+            (
+                Number(t("Documents in all"), number_text(found["documents"])),
+                Number(t("PDFs in all"), number_text(found["papers"])),
+            )
+        )
 
     def glance(self, name: str) -> Glance | None:
         """What somebody worked on last."""

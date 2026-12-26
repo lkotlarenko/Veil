@@ -161,7 +161,7 @@ All options are optional. Add them to `veil`, `Veil.exe` or `python scripts/star
 | Themes | 50 of your own |
 | Homepage | A greeting of 60 characters and a line of 140 below it. Summaries have up to 160 characters |
 | Search over everything | 100 characters and 8 words. 6 results from each tool. After 2 seconds, the tools that were not asked yet are left out |
-| Statistics | One number for each day, tool and kind, for 400 days. Up to 100,000 files or 2 seconds for the size of pictures and videos |
+| Statistics | One number for each day, tool and kind, for ten years. Up to 6 numbers and 6 lists with 12 lines for each tool. Up to 100,000 files or 2 seconds for the size of pictures and videos |
 | Tools at rest | After 3, 10 or 30 minutes, or never. Up to 4 hours for a tool that you often come back to |
 | Programs that need the whole computer | 10 names |
 | Subtitles next to a video | 8 MB for each file |

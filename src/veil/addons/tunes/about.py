@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING
 
 from veil.core.database import Database, Migration
 from veil.core.described import Described, Later
+from veil.core.i18n import N
+from veil.core.measures import Measure
 from veil.core.sharing import Shareable
 
 if TYPE_CHECKING:
@@ -26,6 +28,11 @@ class AboutTunes(Described):
     migrations = Later(1, _tables)
     shows_new_files = True
     tells_figures = True
+    measures = (
+        Measure("listened", N("Listening time"), "min", path="statistics"),
+        Measure("songs", N("Songs played"), path="statistics"),
+        Measure("shows", N("Podcasts"), "min", path="statistics"),
+    )
     can_search = True
     shares = (Shareable("song"), Shareable("album"), Shareable("playlist", whole=True))
 

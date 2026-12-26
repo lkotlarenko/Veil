@@ -22,6 +22,8 @@ import { servicesPart } from './settings-services.js';
 
 /** Pages of their own below a part. They are too much for the list, and most people never need them. */
 const STUDIO = 'studio';
+const STATISTICS = 'statistics';
+const TOOL = 'tool'; // Before the id of one tool in the statistics.
 const HEALTH = 'health';
 const INNER = [STUDIO, HEALTH];
 /** Places outside that ask for something to be opened, and the part that does it. @type {Record<string, string>} */
@@ -40,9 +42,10 @@ function chartPart(version, load) {
   /** @type {Part | null} */
   let part = null;
   let over = false;
-  Promise.all([load(), loadStyle(`kit/chart.css?v=${version}`)]).then(([make]) => { if (!over) { part = make(); fill(element, part.element); } })
+  let wanted = '';
+  Promise.all([load(), loadStyle(`kit/chart.css?v=${version}`)]).then(([make]) => { if (!over) { part = make(); fill(element, part.element); part.open?.(wanted); } })
     .catch(error => fill(element, h('p', { class: 'problem' }, explain(error))));
-  return { element, stop: () => { over = true; part?.stop?.(); } };
+  return { element, open: path => { wanted = path; part?.open?.(path); }, stop: () => { over = true; part?.stop?.(); } };
 }
 
 /** The studio for people who write addons. Its files are only loaded now. @param {AddonList} list @returns {Part} */
@@ -133,7 +136,7 @@ export function settingsPage(list, shell) {
     general: generalPart, users: () => usersPart(homeShell), navigation: () => navigationPart(homeShell), addons: () => addonsPart(list(), shell),
     notifications: () => notificationsPart(list, shell.changed), services: servicesPart,
     backup: () => backupPart(list()), gamepad: gamepadPart, security: () => securityPart(list()), advanced: advancedPart,
-    statistics: () => chartPart(list().version, async () => (await import('./statistics.js')).statisticsPart),
+    [STATISTICS]: () => chartPart(list().version, async () => (await import('./statistics.js')).statisticsPart),
     [HEALTH]: () => chartPart(list().version, async () => (await import('./health.js')).healthPage), [STUDIO]: () => studioPart(list()),
   };
   const make = Object.fromEntries(Object.entries(all).filter(([name]) => (INNER.includes(name) ? list().person.owner : sectionsFor(list()).some(({ id }) => id === name))));
@@ -168,8 +171,9 @@ export function settingsPage(list, shell) {
       part = !name ? null : list().demo && !['general', 'navigation', 'gamepad', 'statistics', STUDIO].includes(name) ? { element: awayPart(list()) } : make[name]();
       fill(place, part?.element);
     }
-    if (name === STUDIO) part?.open?.(path);
-    else if (rest.length && first in make) stopLooking = reveal(place, rest);
+    const inside = name === STUDIO || name === STATISTICS;
+    if (inside) part?.open?.(path);
+    if (name !== STUDIO && rest.length && rest[0] !== TOOL && first in make) stopLooking = reveal(place, rest);
   };
   /**
    * Show the place of an address. The answer says whether that place takes the focus itself.
@@ -187,5 +191,5 @@ export function settingsPage(list, shell) {
   };
   return { element, show, stop: () => { size.disconnect(); stopLooking(); part?.stop?.(); }, refresh: () => part?.show?.(list()),
     /** Where the way back leads from here. */
-    up: () => (INNER.includes(current) ? '#/settings/advanced' : !wide && current ? '#/settings' : '#/') };
+    up: () => (INNER.includes(current) ? '#/settings/advanced' : path.startsWith(`${STATISTICS}/${TOOL}/`) ? '#/settings/statistics' : !wide && current ? '#/settings' : '#/') };
 }

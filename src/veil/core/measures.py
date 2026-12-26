@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 import math
 import re
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
@@ -39,6 +39,10 @@ class Measure:
 
     Several days are added up, or with ``mean`` their average counts, such as for percent. ``most`` is the largest possible value.
     A ``private`` one only appears in the statistics, and no other addon gets it. ``path`` opens the place where it comes from.
+    A ``counted`` one is for what leaves no trace in the addon: it says ``context.count(id)`` when something happens, and Veil adds
+    that up for each day, as long as the person wants to be counted.
+
+    Pages show the units "min" and "B" as a length of time and a size, and the code of a currency as an amount.
     """
 
     id: str
@@ -49,6 +53,7 @@ class Measure:
     digits: int = 0
     private: bool = False
     path: str = ""
+    counted: bool = False
 
 
 @dataclass(frozen=True)
@@ -68,6 +73,17 @@ def check_measures(measures: Sequence[Measure]) -> None:
     for measure in measures:
         if not _ID.fullmatch(measure.id) or not measure.label or not _PLACE.fullmatch(measure.path):
             raise MeasureError(f"The measure {measure.id!r} is not declared correctly.")
+        if measure.counted and (measure.mean or not measure.private):
+            raise MeasureError(f"The measure {measure.id!r} is counted, so it has to be private and a sum.")
+
+
+def by_day(rows: Iterable[Any], name: str = "n") -> dict[date, float]:
+    """The rows of a database with a ``day`` such as 2026-03-09, and a number. Days that nobody could have meant are left out."""
+    return {
+        date.fromisoformat(row["day"]): row[name]
+        for row in rows
+        if row["day"] and row[name] is not None and len(row["day"]) == 10
+    }
 
 
 def begin_of(day: date, step: str) -> date:
@@ -113,6 +129,9 @@ class Measures:
 
     def __init__(self) -> None:
         self._sources: dict[str, MeasureSource] = {}
+        self.count: Callable[[str, str, int], None] = lambda _source, _measure, _times: (
+            None
+        )  # The statistics set this.
 
     def take(self, source: MeasureSource) -> None:
         check_measures(source.measures)

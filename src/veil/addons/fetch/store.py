@@ -80,9 +80,15 @@ def _item(row: Any) -> Item:
 class Store:
     """All methods may be called by any thread. ``version`` grows with every change that people see."""
 
-    def __init__(self, database: Database, changed: Callable[[], None]) -> None:
+    def __init__(
+        self,
+        database: Database,
+        changed: Callable[[], None],
+        arrived: Callable[[int], None] = lambda _size: None,
+    ) -> None:
         self._database = database
         self._changed = changed
+        self._arrived = arrived  # Told the size of each finished file.
         self.version = secrets.randbelow(2**40)  # Never the same after a restart.
 
     def _tell(self) -> None:
@@ -223,6 +229,8 @@ class Store:
             "UPDATE fetch_items SET state = ?, file = ?, note = ?, parts = '[]', finished = ? WHERE id = ?",
             DONE, file, note, time.time(), item_id,
         )  # fmt: skip
+        for row in self._database.read("SELECT loaded FROM fetch_items WHERE id = ?", item_id):
+            self._arrived(row["loaded"])
         self._tell()
 
     def failed(self, item_id: int, note: str) -> None:

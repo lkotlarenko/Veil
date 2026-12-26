@@ -222,11 +222,16 @@
   "Show more folders": "Mostrar mais pastas"
  },
  "program": {
+  "Pictures and videos from these days": "Imagens e vídeos destes dias",
   "Saved files of the Gallery": "Arquivos salvos da Galeria",
   "This list is out of date.": "Esta lista está desatualizada.",
   "Looking for new files": "Procurando novos arquivos",
   "This picture cannot be shown.": "Não é possível mostrar esta imagem.",
   "There are no saved files.": "Não há arquivos salvos.",
+  "Pictures and videos in all": "Total de imagens e vídeos",
+  "Saved": "Salvos",
+  "Albums": "Álbuns",
+  "With stars": "Com estrelas",
   "Choose the folders with your pictures and videos first.": "Primeiro escolha as pastas com as suas imagens e vídeos.",
   "Album": "Álbum",
   "Tag": "Tag",
@@ -301,7 +306,6 @@
   "Saved files": "Arquivos salvos",
   "What you marked with a star.": "O que você marcou com uma estrela.",
   "favorites favourites stars likes": "favoritos estrelas curtidas",
-  "Albums": "Álbuns",
   "Your own collections.": "As suas próprias coleções.",
   "collections": "coleções"
  }

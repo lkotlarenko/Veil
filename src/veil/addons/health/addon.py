@@ -28,7 +28,7 @@ from veil.addons.health.habits import MILESTONES, Habits, milestone_text
 from veil.core.calendar_feeds import DatedItem
 from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
-from veil.core.figures import Columns, Figures, Number, Point
+from veil.core.figures import Columns, Details, Figures, Number, Point
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.i18n import N, day_text, many, number_text, t
@@ -347,6 +347,19 @@ class HealthAddon(AboutHealth, Addon):
             return None
         best = max(habits, key=lambda habit: habit["days"])
         return Glance(many(best["days"], "One day", "{n} days"), t("Next milestone: {time}", time=milestone_text(best["next"])), "habits", best["days"] / best["next"])  # fmt: skip
+
+    def insight(self, first: date, last: date) -> Details:
+        """How often the goal for water was reached. The names of habits and the weight stay out of the statistics."""
+        drunk, streak = self.diary.daily(WATER, first, last), self.diary.water_streak()
+        numbers = [
+            Number(t("Days with enough water"), number_text(sum(value >= self.diary.water_goal(day) for day, value in drunk.items()))),
+            Number(t("Days in a row with enough water"), number_text(streak["now"])),
+            Number(t("Longest time in a row"), many(streak["longest"], "One day", "{n} days")),
+        ]  # fmt: skip
+        habits = [habit for habit in self.habits.all() if not habit["archived"]]
+        if habits:
+            numbers.append(Number(t("Longest present streak"), many(max(habit["days"] for habit in habits), "One day", "{n} days")))  # fmt: skip
+        return Details(numbers)
 
     def figures(self) -> Figures | None:
         """The names of habits and the weight stay out of the statistics."""

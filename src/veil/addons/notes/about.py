@@ -11,6 +11,7 @@ from veil.core.calendar_feeds import Feed
 from veil.core.database import Migration
 from veil.core.described import Described, Later, OwnFiles
 from veil.core.i18n import N
+from veil.core.measures import Measure
 from veil.core.sharing import MODES, Shareable
 
 if TYPE_CHECKING:
@@ -34,6 +35,10 @@ class AboutNotes(Described):
         Feed("tasks", N("Things to tick off"), N("Lines of a list to tick off that have a day.")),
     )
     own_times = True
+    measures = (
+        Measure("new", N("New notes"), private=True),
+        Measure("changed", N("Notes last changed"), private=True),
+    )
     can_search = True
     shares = (Shareable("note", MODES, whole=True),)
 

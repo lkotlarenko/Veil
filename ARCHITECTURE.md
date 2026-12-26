@@ -224,6 +224,8 @@ The trail, the notes about crashes and the report only take what cannot be priva
 ## Statistics and server health
 
 `core/statistics.py` writes one number for each day, tool and kind into the database of the person. Everything else is worked out when somebody looks: `figures()` of the addons that have some, and the size of files, for at most 2 seconds.
+Looking closer at one tool reads its `measures` for the chosen time and the time before, adds them up for each day, week, month or year in `core/measures.py`, and asks `insight()` for lists such as the genres heard most.
+What leaves no trace, such as a file that went through Drop, is a `counted` measure: the addon calls `context.count()`, and the person can switch that off with the rest. Whatever fails is left out, and nothing private gets into the log.
 Server health belongs to the owner. The page asks every few seconds while it is visible, and the server keeps nothing of it. `kit/chart.js` draws all graphs, with a table for each of them.
 
 ## How to add an addon

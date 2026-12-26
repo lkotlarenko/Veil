@@ -506,6 +506,8 @@ Open **Settings**, then **Statistics**. Choose 7 days, 30 days or a year.
 
 - **How you use Veil** shows how often you opened your tools and what you finished with them.
 - **Space used by your things** shows how much your tools keep, and how large your pictures and videos are.
+- **Each tool** lets you look closer: what you did in the last 7 or 30 days, in a year or in all time, and how it was in the same time before. You see for example the genres you hear most, the pages you read and your goal for the year,
+  how much of your cards you remembered, or how many files went through Drop. Finances only shows amounts here if you allow that in its settings.
 - **Learning and habits** shows how it goes with Cards, Kana, Meds and the rest.
 
 Move over a column, or press the arrow keys on it, to read its number. **Show as a table** has all of them. Only you see your numbers. Counting can be switched off, and

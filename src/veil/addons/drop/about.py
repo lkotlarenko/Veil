@@ -11,6 +11,7 @@ from veil.core.database import Migration
 from veil.core.described import Described, Later
 from veil.core.household.common import Common, Part, Together
 from veil.core.i18n import N
+from veil.core.measures import Measure
 from veil.core.settings import Setting
 from veil.core.sharing import Shareable
 
@@ -51,6 +52,10 @@ class AboutDrop(Described):
     stays_here: ClassVar[Mapping[str, str]] = {"drop_files": "1"}  # They are only passing through.
     together = TOGETHER
     own_times = True
+    measures = (
+        Measure("files", N("Files dropped"), private=True, counted=True),
+        Measure("size", N("Size of these files"), "B", private=True, counted=True),
+    )
     can_search = True
     shares = (Shareable("file"),)
 

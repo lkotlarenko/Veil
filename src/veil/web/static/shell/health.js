@@ -9,7 +9,7 @@ import { toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { LOCALE, many, t } from '../kit/i18n.js';
 import { attempt, section } from './settings-parts.js';
-import { facts } from './statistics.js';
+import { facts } from './statistics-tool.js';
 
 /** @typedef {{ at: number, processor: [number, number] | null, veil: number, cores: number, memory: { veil: number | null, free: number | null }, disk: { free: number, total: number, floor: number },
  *   jobs: { running: number, waiting: number }, room: { busy: boolean, why: string, holds: boolean }, uptime: number }} Now */

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from veil.core.database import Migration
 from veil.core.described import Described, Later
 from veil.core.i18n import N
+from veil.core.measures import Measure
 from veil.core.notifications.notes import Topic
 
 if TYPE_CHECKING:
@@ -34,6 +35,11 @@ class AboutKana(Described):
         ),
     )  # fmt: skip
     tells_figures = True
+    measures = (
+        Measure("answers", N("Answers")),
+        Measure("right", N("Right answers"), "%", 100, mean=True),
+        Measure("speed", N("Fastest typing, characters in a minute"), mean=True),
+    )
     can_search = True
 
     @classmethod

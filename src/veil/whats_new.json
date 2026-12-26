@@ -1,29 +1,29 @@
 {
-  "version": "1.9.0",
+  "version": "1.10.0",
   "notes": {
     "en": [
-      "Tunes plays the music in your folders, with playlists, lyrics, an equalizer and podcasts.",
-      "Books reads e-books, comics and PDFs, with notes, highlights and a goal for the year.",
-      "Docs writes documents, and opens and makes Word, OpenDocument and PDF files.",
-      "Edit PDFs: add text, pictures and signatures, fill in forms and sort pages.",
-      "Media Downloader adds covers, titles, subtitles and chapters, and takes whole playlists.",
-      "Share playlists, books and documents with the other people who use your Veil."
+      "Finances keeps accounts, budgets, bills and savings goals, only on your computer.",
+      "Health counts water, sleep, mood and habits, and reads data from your phone.",
+      "Meds plans medicines every few days and keeps a list of refills.",
+      "Kana has a voice on every device, reviews, new drills and sentences.",
+      "Cards and Kana remind you to learn on the days you choose.",
+      "Statistics look closely at each tool, from a week to all time."
     ],
     "es": [
-      "Tunes reproduce la música de tus carpetas, con listas, letras, un ecualizador y pódcasts.",
-      "Libros lee libros electrónicos, cómics y PDF, con notas, resaltados y una meta para el año.",
-      "Docs escribe documentos, y abre y crea archivos de Word, OpenDocument y PDF.",
-      "Edita PDF: añade texto, imágenes y firmas, rellena formularios y ordena páginas.",
-      "Media Downloader añade portadas, títulos, subtítulos y capítulos, y descarga listas enteras.",
-      "Comparte listas, libros y documentos con las demás personas que usan tu Veil."
+      "Finanzas guarda cuentas, presupuestos, facturas y metas de ahorro, solo en tu equipo.",
+      "Salud cuenta agua, sueño, ánimo y hábitos, y lee datos de tu teléfono.",
+      "Medicinas planifica tomas cada varios días y guarda una lista de reposiciones.",
+      "Kana tiene voz en cada dispositivo, repasos, ejercicios nuevos y frases.",
+      "Tarjetas y Kana te recuerdan estudiar los días que elijas.",
+      "Las estadísticas miran de cerca cada herramienta, desde una semana hasta siempre."
     ],
     "pt-BR": [
-      "O Tunes toca as músicas das suas pastas, com playlists, letras, equalizador e podcasts.",
-      "O Livros lê e-books, quadrinhos e PDFs, com notas, destaques e uma meta para o ano.",
-      "O Docs escreve documentos, e abre e cria arquivos do Word, OpenDocument e PDF.",
-      "Edite PDFs: adicione texto, imagens e assinaturas, preencha formulários e organize páginas.",
-      "O Media Downloader adiciona capas, títulos, legendas e capítulos, e baixa playlists inteiras.",
-      "Compartilhe playlists, livros e documentos com as outras pessoas que usam o seu Veil."
+      "O Finanças guarda contas, orçamentos, boletos e metas de economia, só no seu computador.",
+      "O Saúde conta água, sono, humor e hábitos, e lê dados do seu celular.",
+      "O Remédios planeja doses a cada vários dias e guarda uma lista de reposições.",
+      "O Kana tem voz em todo dispositivo, revisões, exercícios novos e frases.",
+      "O Cartões e o Kana lembram você de estudar nos dias que escolher.",
+      "As estatísticas olham de perto cada ferramenta, de uma semana a todo o tempo."
     ]
   }
 }

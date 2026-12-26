@@ -427,10 +427,17 @@ def test_the_statistics_work_in_the_demo(visit: Open) -> None:
     page = visit("#/math")
     expect(page.get_by_role("heading", name="Math", exact=True)).to_be_visible()
     page.evaluate("location.hash = '#/settings/statistics'")
-    expect(page.locator(".bars a", has_text="Kana")).to_be_visible()
+    expect(page.get_by_role("link", name="Kana 40 times")).to_be_visible()
     expect(page.get_by_text("The first weeks of this demo are examples.")).to_be_visible()
     expect(page.get_by_role("group", name="Taken doses of each month")).to_be_visible()
     assert page.evaluate(CHECK_DESIGN) == []
+    page.locator("[data-card=each-tool]").get_by_role("link", name="Cards").click()
+    expect(page.get_by_role("region", name="Opened")).to_be_visible()
+    for name in ("7 days", "A year", "All time"):
+        page.get_by_role("button", name=name).click()
+        expect(page.get_by_role("button", name=name)).to_have_attribute("aria-pressed", "true")
+    assert page.evaluate(CHECK_DESIGN) == []
+    page.get_by_role("link", name="All statistics").click()
     page.get_by_role("button", name="Reset my usage statistics").click()
     page.get_by_role("dialog").get_by_role("button", name="Reset").click()
     expect(page.get_by_text("There is nothing to show yet.")).to_be_visible()

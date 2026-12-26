@@ -12,7 +12,7 @@ import { math } from './math.js';
 import { findMedicines, meds } from './meds.js';
 import { keepNotes, notes } from './notes.js';
 import { scan } from './scan.js';
-import { count, counts, forget, habits, opened, room, use } from './statistics.js';
+import { count, counts, forget, habits, opened, room, tool, use } from './statistics.js';
 import { keep, notHere } from './store.js';
 import LANGUAGES from './languages.js';
 import { text } from './text.js';
@@ -125,7 +125,8 @@ const SHELL = {
   'navigation/opened': ({ addon }) => { opened(addon); const now = bar.read(); bar.write({ ...now, used: { ...now.used, [addon]: (now.used[addon] || 0) + 1 } }); return barNow(); },
   'navigation/forget': () => { bar.write({ ...bar.read(), used: {} }); return barNow(); },
   search: (_, query) => search(query.get('text') || ''),
-  statistics: async (_, query) => use((await described()).addons, Number(query.get('days'))),
+  statistics: async (_, query) => use((await described()).addons, query.get('range') || ''),
+  'statistics/tool': async (_, query) => tool((await described()).addons, query.get('id') || '', query.get('range') || ''),
   'statistics/room': async () => room((await described()).addons),
   'statistics/habits': async () => habits((await described()).addons),
   'statistics/forget': forget,

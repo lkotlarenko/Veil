@@ -243,6 +243,8 @@
  "program": {
   "Pictures in documents": "Imagens nos documentos",
   "PDFs that you work on": "PDFs em que você trabalha",
+  "New documents": "Documentos novos",
+  "New PDFs": "PDFs novos",
   "Choose at least one document.": "Escolha pelo menos um documento.",
   "This is too much to paste at once.": "Isto é demais para colar de uma vez.",
   "This picture no longer exists.": "Esta imagem não existe mais.",
@@ -250,6 +252,8 @@
   "Choose PDFs to add their pages.": "Escolha PDFs para adicionar as páginas deles.",
   "Choose up to {most} pictures at once.": "Escolha até {most} imagens de uma vez.",
   "Document": "Documento",
+  "Documents in all": "Total de documentos",
+  "PDFs in all": "Total de PDFs",
   "“{name}” is too large for Docs.": "“{name}” é grande demais para o Docs.",
   "Docs cannot open “{name}”.": "O Docs não consegue abrir “{name}”.",
   "Opening {what}": "Abrindo {what}",

@@ -22,11 +22,13 @@ from veil.core.calendar_feeds import MAX_ITEMS, DatedItem
 from veil.core.contract import AddonContext, Call, FileReply, Receiver, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
+from veil.core.figures import Details, Number
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.i18n import N, number_text, t
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import JobHandler
+from veil.core.measures import by_day
 from veil.core.media.animated import AnimatedPictures
 from veil.core.media.arriving import Arrivals
 from veil.core.media.pictures import picture_workers
@@ -118,6 +120,26 @@ class NotesAddon(SharedNotes):
         self.clips.close()
         self.workers.close()
         self.animated.close()
+
+    def measured(self, measure: str, first: date, last: date) -> Mapping[date, float]:
+        column = "created" if measure == "new" else "changed"
+        return by_day(self.context.database.read(
+            f"SELECT day, COUNT(*) AS n FROM (SELECT date({column}, 'unixepoch', 'localtime') AS day FROM notes_notes) WHERE day BETWEEN ? AND ? GROUP BY day",  # noqa: S608
+            first.isoformat(), last.isoformat(),
+        ))  # fmt: skip
+
+    def insight(self, first: date, last: date) -> Details:
+        found = self.context.database.read(
+            "SELECT (SELECT COUNT(*) FROM notes_notes) AS notes, (SELECT COUNT(*) FROM notes_clips) AS clips,"
+            " (SELECT COUNT(*) FROM notes_images) AS images, (SELECT COUNT(*) FROM notes_sounds) AS sounds"
+        )[0]
+        names = (
+            (t("Notes in all"), "notes"),
+            (t("Shared texts"), "clips"),
+            (t("Pictures"), "images"),
+            (t("Sounds"), "sounds"),
+        )
+        return Details([Number(label, number_text(found[name])) for label, name in names])
 
     def glance(self, name: str) -> Glance | None:
         """The newest pinned text or note."""

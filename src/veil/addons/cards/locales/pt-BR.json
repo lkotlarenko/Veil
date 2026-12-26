@@ -275,6 +275,9 @@
   "How many cards wait and how long they take, on the days that you choose. If nothing waits, nobody is disturbed.": "Quantos cartões esperam e quanto tempo levam, nos dias que você escolher. Se nada espera, ninguém é incomodado.",
   "Cards that are due": "Cartões do dia",
   "How many cards come back on each day.": "Quantos cartões voltam em cada dia.",
+  "Answers": "Respostas",
+  "Remembered": "Lembrado",
+  "Learning time": "Tempo de estudo",
   "Veil could not read this card.": "O Veil não conseguiu ler este cartão.",
   "{n} cards": {
    "one": "{n} cartão",
@@ -286,6 +289,10 @@
    "other": "{n} cartões estão esperando."
   },
   "all cards": "todos os cartões",
+  "Known well": "Bem sabidos",
+  "Known for a short time": "Sabidos há pouco tempo",
+  "Being learned": "Em aprendizado",
+  "New": "Novo",
   "Answers on each day": "Respostas em cada dia",
   "All done": "Tudo pronto",
   "Nothing to learn right now": "Nada para aprender agora",
@@ -302,6 +309,8 @@
    "other": "Isso leva cerca de {n} minutos."
   },
   "Days in a row": "Dias seguidos",
+  "Cards in all": "Total de cartões",
+  "Your cards now": "Seus cartões agora",
   "Longest time in a row": "Maior sequência",
   "Remembered in the last 30 days": "Lembrado nos últimos 30 dias",
   "Answers in all": "Respostas no total",
@@ -311,7 +320,6 @@
   "In {time}": "Em {time}",
   "Paused": "Em pausa",
   "Tomorrow": "Amanhã",
-  "New": "Novo",
   "Due now": "Para agora",
   "These cards no longer exist.": "Estes cartões não existem mais.",
   "Veil does not know this action.": "O Veil não conhece esta ação.",

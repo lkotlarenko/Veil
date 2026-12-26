@@ -7,13 +7,13 @@ Nothing here is collected. The addon works it out from what it keeps anyway, at 
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import Any
 
 from veil.core.glances import shorten
 
-MAX_NUMBERS, MAX_POINTS, MAX_PARTS = 6, 60, 12
+MAX_NUMBERS, MAX_POINTS, MAX_PARTS, MAX_RANKINGS = 6, 60, 12, 6
 MAX_LABEL, MAX_SAID = 60, 80
 
 
@@ -75,16 +75,60 @@ class Figures:
     def public(self) -> dict[str, Any]:
         columns = self.columns
         return {
-            "numbers": [
-                {"label": shorten(number.label, MAX_LABEL), "value": shorten(number.value, MAX_SAID)}
-                for number in self.numbers[:MAX_NUMBERS]
-            ],
+            "numbers": _numbers(self.numbers),
             "columns": columns and {
                 "title": shorten(columns.title, MAX_LABEL), "unit": columns.unit, "most": columns.most,
                 "points": [{"name": point.name, "value": point.value} for point in columns.points[-MAX_POINTS:]],
             },
-            "parts": [
-                {"label": shorten(part.label, MAX_LABEL), "part": max(0.0, min(1.0, part.part)), "value": shorten(part.value, MAX_SAID)}
-                for part in self.parts[:MAX_PARTS]
-            ],
+            "parts": _parts(self.parts),
         }  # fmt: skip
+
+
+@dataclass(frozen=True)
+class Ranking:
+    """A list of bars with a heading, such as the genres somebody heard most."""
+
+    title: str
+    parts: Sequence[Part]
+
+
+@dataclass(frozen=True)
+class Details:
+    """What an addon tells about some days, besides its measures.
+
+    ``totals`` replaces what the days of a measure make together, where an average of days would not be right. ``units`` replaces the
+    unit of a measure, such as for the currency somebody uses. ``note`` explains what is missing.
+    """
+
+    numbers: Sequence[Number] = ()
+    rankings: Sequence[Ranking] = ()
+    totals: Mapping[str, float | None] = field(default_factory=dict)
+    units: Mapping[str, str] = field(default_factory=dict)
+    note: str = ""
+
+    def public(self) -> dict[str, Any]:
+        rankings = [ranking for ranking in self.rankings if ranking.parts][:MAX_RANKINGS]
+        return {
+            "numbers": _numbers(self.numbers), "note": self.note,
+            "rankings": [{"title": shorten(ranking.title, MAX_LABEL), "parts": _parts(ranking.parts)} for ranking in rankings],
+        }  # fmt: skip
+
+
+def shares(rows: Sequence[tuple[str, float, str]]) -> list[Part]:
+    """Bars that are measured by the longest of them. Each row has a name, a value and what it says."""
+    most = max((value for _name, value, _text in rows), default=0)
+    return [Part(name, value / most, text) for name, value, text in rows if value > 0]
+
+
+def _numbers(numbers: Sequence[Number]) -> list[dict[str, str]]:
+    return [
+        {"label": shorten(number.label, MAX_LABEL), "value": shorten(number.value, MAX_SAID)}
+        for number in numbers[:MAX_NUMBERS]
+    ]
+
+
+def _parts(parts: Sequence[Part]) -> list[dict[str, Any]]:
+    return [
+        {"label": shorten(part.label, MAX_LABEL), "part": max(0.0, min(1.0, part.part)), "value": shorten(part.value, MAX_SAID)}
+        for part in parts[:MAX_PARTS]
+    ]  # fmt: skip

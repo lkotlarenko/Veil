@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING, ClassVar
 
 from veil.core.database import Migration
 from veil.core.described import Described, Later
+from veil.core.i18n import N
+from veil.core.measures import Measure
 from veil.core.sharing import Shareable
 
 if TYPE_CHECKING:
@@ -30,6 +32,7 @@ class AboutGallery(Described):
         " ON new.id = old.id AND new.path = old.path)"
     }
     tells_figures = True
+    measures = (Measure("taken", N("Pictures and videos from these days"), private=True),)
     can_search = True
     shares = (Shareable("file"), Shareable("album"))
 

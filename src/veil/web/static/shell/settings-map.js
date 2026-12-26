@@ -36,6 +36,7 @@ export const SECTIONS = [
     { title: t('Quiet times'), options: [t('Do not disturb'), t('Quiet hours')], words: t('night silence mute sleep') }] },
   { id: 'statistics', name: t('Statistics'), icon: 'chart-column', text: t('How you use Veil, and how learning goes'), cards: [
     { title: t('How you use Veil'), words: t('usage most used numbers chart') },
+    { title: t('Each tool'), words: t('genres pages budget adherence all time') },
     { title: t('Space used by your things'), words: t('storage space disk size backups') },
     { title: t('Learning and habits'), words: t('streak retention mastery adherence') },
     { title: t('Your numbers'), options: [t('Count how often I open my tools'), t('Reset my usage statistics')], words: t('privacy delete') }] },

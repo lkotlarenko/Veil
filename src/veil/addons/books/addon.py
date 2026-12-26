@@ -10,6 +10,7 @@ import threading
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +24,7 @@ from veil.addons.books.shelves import Shelves, book_ids
 from veil.core.batch import Batch
 from veil.core.contract import MAX_LIST_BODY, AddonContext, Call, FileReply, Reply, Route, StreamReply
 from veil.core.errors import Problem
-from veil.core.figures import Columns, Figures, Media, Number, Part, Point
+from veil.core.figures import Columns, Details, Figures, Media, Number, Part, Point, Ranking, shares
 from veil.core.finding import Found, Query
 from veil.core.folder_index import number_in
 from veil.core.glances import Glance
@@ -447,6 +448,23 @@ class BooksAddon(SharedBooks):
         if not going:
             return None
         return Glance(going[0]["title"], going[0]["author"], f"read/{going[0]['id']}", going[0]["percent"] / 100)  # fmt: skip
+
+    def measured(self, measure: str, first: date, last: date) -> Mapping[date, float]:
+        return self.reading.daily(measure, first.isoformat(), last.isoformat())
+
+    def insight(self, first: date, last: date) -> Details:
+        reading, goal = self.reading, self.reading.goal()
+        books, authors = (shares([(row["name"], row["seconds"], length_text(row["seconds"])) for row in rows]) for rows in reading.most_read(first.isoformat(), last.isoformat()))  # fmt: skip
+        numbers = [Number(t("Days in a row"), number_text(reading.streak()))]
+        rankings = [Ranking(t("Books read most"), books), Ranking(t("Authors read most"), authors)]
+        if goal["goal"]:
+            done = Part(
+                t("Books finished"),
+                goal["done"] / goal["goal"],
+                f"{number_text(goal['done'])} / {number_text(goal['goal'])}",
+            )
+            rankings.insert(0, Ranking(t("Goal for {year}", year=goal["year"]), [done]))
+        return Details(numbers, rankings)
 
     def figures(self) -> Figures | None:
         found = self.reading.statistics("month")

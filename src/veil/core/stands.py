@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from veil.core.calendar_feeds import DatedItem
     from veil.core.contract import Addon, AddonContext
     from veil.core.described import Described
-    from veil.core.figures import Figures
+    from veil.core.figures import Details, Figures
     from veil.core.finding import Found, Query
     from veil.core.glances import Glance
     from veil.core.inputs import FilePage, OfferedFile
@@ -317,6 +317,10 @@ class Stand:
     def measured(self, measure: str, first: date, last: date) -> Mapping[date, float]:
         with self.using() as addon:
             return addon.measured(measure, first, last)
+
+    def insight(self, first: date, last: date) -> Details | None:
+        with self.using() as addon:
+            return addon.insight(first, last)
 
     def plan_reminders(self, now: float) -> None:
         with self.using() as addon:

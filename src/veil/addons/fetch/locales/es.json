@@ -105,6 +105,7 @@
  "program": {
   "Finished downloads": "Descargas terminadas",
   "When everything in the list is loaded, or something could not be.": "Cuando todo lo de la lista se ha cargado, o algo no se pudo.",
+  "Downloaded": "Descargado",
   "Looking at {n} links": {
    "one": "Examinando {n} enlace",
    "other": "Examinando {n} enlaces"

@@ -14,6 +14,7 @@ from veil.addons.tunes.library import Library
 from veil.addons.tunes.schema import MAX_DAYS
 from veil.core.database import Database
 from veil.core.i18n import N, t
+from veil.core.measures import by_day
 
 LONG = 240.0  # So many seconds, or half of a song, count as heard.
 MAX_AT_ONCE = 6 * 3600.0
@@ -109,6 +110,32 @@ class Listening:
                               "s.plays DESC, s.id", of, of, limit=MIX * 4)  # fmt: skip
             return self._shuffled([*own[: MIX // 2], *self._shuffled(near, name)[: MIX - min(len(own), MIX // 2)]], name)  # fmt: skip
         return []
+
+    def daily(self, measure: str, first: str, last: str) -> dict[date, float]:
+        """Minutes of everything or of podcasts alone, or how many songs."""
+        songs = "SELECT day, seconds / 60 AS n FROM tunes_days"
+        shows = "SELECT day, seconds / 60 AS n FROM tunes_show_days"
+        source = {
+            "listened": f"{songs} UNION ALL {shows}",
+            "shows": shows,
+            "songs": "SELECT day, plays AS n FROM tunes_days",
+        }[measure]
+        rows = self._database.read(
+            f"SELECT day, SUM(n) AS n FROM ({source}) WHERE day BETWEEN ? AND ? GROUP BY day",  # noqa: S608 - fixed texts
+            first, last,
+        )  # fmt: skip
+        return by_day(rows)
+
+    def different(self, first: str, last: str) -> int:
+        return int(self._database.read("SELECT COUNT(DISTINCT song) AS n FROM tunes_days WHERE day BETWEEN ? AND ?", first, last)[0]["n"])  # fmt: skip
+
+    def top(self, key: str, label: str, first: str, last: str, limit: int) -> list[dict[str, Any]]:
+        """What was heard longest between two days. ``key`` and ``label`` are columns, and never come from a page."""
+        rows = self._database.read(
+            f"SELECT MAX({label}) AS name, SUM(d.seconds) AS seconds FROM tunes_days d JOIN tunes_songs s ON s.id = d.song"  # noqa: S608
+            f" WHERE d.day BETWEEN ? AND ? AND {key} <> '' GROUP BY {key} ORDER BY seconds DESC, name LIMIT ?", first, last, limit,
+        )  # fmt: skip
+        return [dict(row) for row in rows]
 
     def _top(self, key: str, label: str, since: str, limit: int) -> list[dict[str, Any]]:
         rows = self._database.read(

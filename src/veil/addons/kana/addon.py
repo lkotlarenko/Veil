@@ -7,17 +7,18 @@ from __future__ import annotations
 import base64
 import binascii
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, replace
+from datetime import date
 from typing import Any
 
 from veil.addons.kana.about import STREAK, AboutKana
 from veil.addons.kana.progress import STRONG, Progress
 from veil.core.contract import Addon, AddonContext, Call, Reply, Route
 from veil.core.errors import Problem
-from veil.core.figures import Figures, Number, Part
+from veil.core.figures import Details, Figures, Number, Part, Ranking
 from veil.core.finding import Found, Query
-from veil.core.i18n import many, t
+from veil.core.i18n import many, number_text, t
 from veil.core.learning import MAX_PICTURE, StudyCard
 from veil.core.notifications.notes import Note, Reminder
 from veil.core.times import DAYS, EVERY_DAY, check_time, next_time, read_time
@@ -77,12 +78,24 @@ class KanaAddon(AboutKana, Addon):
         ]
         return [*signs, *sorted(words, key=lambda word: query.words[0] not in word.text.casefold().split())]
 
-    def figures(self) -> Figures | None:
+    def measured(self, measure: str, first: date, last: date) -> Mapping[date, float]:
+        return self.progress.daily(measure, first, last)
+
+    def insight(self, first: date, last: date) -> Details:
+        numbers = [Number(t("Days in a row"), number_text(self.progress.streak()[0]))]
+        if best := self.progress.speed()["best"]:
+            numbers.append(Number(t("Fastest typing, characters in a minute"), number_text(round(best))))
+        return Details(
+            numbers,
+            (Ranking(t("Characters you know well"), self._mastered()),),
+            {"right": self.progress.right(first, last)},
+        )
+
+    def _mastered(self) -> list[Part]:
+        """How much of each script somebody knows well."""
         from veil.addons.kana.content import HIRAGANA, KANA, KATAKANA
 
         known = self.progress.all()
-        if not known:
-            return None
         parts = []
         for script, name in ((HIRAGANA, t("Hiragana")), (KATAKANA, t("Katakana"))):
             all_ = [kana for kana, info in KANA.items() if info.script == script]
@@ -90,9 +103,15 @@ class KanaAddon(AboutKana, Addon):
             parts.append(
                 Part(name, strong / len(all_), t("{done} of {all} mastered", done=strong, all=len(all_)))
             )
+        return parts
+
+    def figures(self) -> Figures | None:
+        known = self.progress.all()
+        if not known:
+            return None
         seen, right = (sum(entry[name] for entry in known.values()) for name in ("seen", "correct"))
         return Figures(
-            (Number(t("Answers in all"), f"{seen:,}"), Number(t("Right answers"), f"{100 * right // max(1, seen)} %")), parts=parts
+            (Number(t("Answers in all"), f"{seen:,}"), Number(t("Right answers"), f"{100 * right // max(1, seen)} %")), parts=self._mastered()
         )  # fmt: skip
 
     @property

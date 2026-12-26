@@ -44,11 +44,16 @@ class DropAddon(SharedDropFiles):
             keep=lambda: KEEP[settings.get("keep")],
             changed=context.tell_pages,
             wake_at=context.wake_at,
+            arrived=self._count,
         )
         self.household = SharedShelf(context)
         settings.checks["capacity"] = self._check_capacity
         settings.on_change.append(self._setting_changed)
         self.tool = FileTool(context, "save", N("Saving {what}"), "Dropped", KINDS, self._make)
+
+    def _count(self, size: int) -> None:
+        self.context.count("files")
+        self.context.count("size", size)
 
     @property
     def routes(self) -> Sequence[Route]:

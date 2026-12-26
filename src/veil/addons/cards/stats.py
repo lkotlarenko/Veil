@@ -56,6 +56,22 @@ class Stats:
             "cards": {name: cards[name] or 0 for name in cards.keys()},  # noqa: SIM118 - a row is no dict
         }  # fmt: skip
 
+    def daily(self, measure: str, first: date, last: date) -> dict[date, float]:
+        """Reviews in learning say nothing about what was remembered, so they do not count there."""
+        what, more = {
+            "answers": ("COUNT(*)", ""), "time": ("SUM(took) / 60000.0", ""), "remembered": ("100.0 * SUM(rating > 1) / COUNT(*)", " AND state = 2"),
+        }[measure]  # fmt: skip
+        rows = self._database.read(
+            f"SELECT day, {what} AS n FROM cards_reviews WHERE day BETWEEN ? AND ?{more} GROUP BY day",  # noqa: S608 - fixed texts
+            first.toordinal(), last.toordinal(),
+        )  # fmt: skip
+        return {date.fromordinal(row["day"]): row["n"] for row in rows}
+
+    def kept(self, first: date, last: date) -> float | None:
+        """How much was remembered in all these days together, in percent."""
+        row = self._database.read("SELECT COUNT(*) AS n, SUM(rating > 1) AS known FROM cards_reviews WHERE state = 2 AND day BETWEEN ? AND ?", first.toordinal(), last.toordinal())[0]  # fmt: skip
+        return 100 * row["known"] / row["n"] if row["n"] else None
+
     @staticmethod
     def _streak(days: set[int], today: int) -> int:
         """Count days in a row. Today only counts once something was learned, but breaks nothing."""

@@ -74,7 +74,7 @@ SCREENS = [
     "settings/studio", "settings/studio/build", "settings/studio/look",
     "gallery", "gallery/albums", "gallery/saved", "gallery/folders", "gallery/folder/2", "gallery/all/2", "booru", "drop", "drop/everybody", "text",
     "folio", "folio/discover", "folio/history", "folio/marks", "cards", "cards/browse", "cards/stats", "cards/add", "cards/study/1",
-    "kana", "kana/chart", "kana/words", "kana/learn/h-a", "kana/practise/read", "kana/practise/marks", "kana/practise/joined", "kana/practise/length", "kana/practise/loan", "kana/reading", "kana/speed", "math", "math/calculator", "math/three", "math/percent", "math/statistics", "math/units",
+    "settings/statistics", "settings/statistics/tool/cards", "settings/statistics/tool/meds", "kana", "kana/chart", "kana/words", "kana/learn/h-a", "kana/practise/read", "kana/practise/marks", "kana/practise/joined", "kana/practise/length", "kana/practise/loan", "kana/reading", "kana/speed", "math", "math/calculator", "math/three", "math/percent", "math/statistics", "math/units",
     "meds", "meds/medicines", "meds/medicine/1", "meds/edit/new", "meds/edit/1", "meds/history", "calendar", "calendar/week", "calendar/day", "calendar/agenda", "calendar/calendars",
     "calendar/new", "calendar/event/1", "guide", "guide/start", "guide/phone", "guide/together", "guide/gamepad", "guide/keyboard", "guide/privacy",
     "tunes", "tunes/songs", "tunes/albums", "tunes/artists", "tunes/genres", "tunes/places", "tunes/album/1", "tunes/artist/1", "tunes/song/1", "tunes/mix/new", "tunes/playlists", "tunes/playlists/1",

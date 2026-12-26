@@ -72,7 +72,7 @@ PUBLISHED: dict[str, tuple[str, ...]] = {
     "tool/calendar": ("d498ea77b11cc6b0",), "tool/meds": ("9a6a5172553264ae", "2d1dfe2f50778fb8"),
     "stands": ("f8d1a876dec2b535",), "statistics": ("4c36032ee105fdb2",),
     "activity": ("f2eb48447c9a4bd3",), "sharing": ("78e00103685f3513",),
-    "tool/tunes": ("69af24c45fa6c45f",), "tool/books": ("9c1af151b139982e",),
+    "tool/tunes": ("69af24c45fa6c45f",), "tool/books": ("9c1af151b139982e", "93b5badc8e89c728"),
     "tool/downloader": ("0f4d7503229777b7",), "tool/docs": ("b3a10a24aeec3294",),
     # New in 1.10.0. This may change until it is published.
     "tool/finances": ("c8cbdbd4d901ed79",), "tool/health": ("57ab813da0cbcc75",),

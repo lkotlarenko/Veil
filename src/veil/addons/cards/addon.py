@@ -19,10 +19,10 @@ from veil.core.calendar_feeds import DatedItem
 from veil.core.contract import AddonContext, Call, FileReply, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
-from veil.core.figures import Columns, Figures, Number, Point
+from veil.core.figures import Columns, Details, Figures, Number, Part, Point, Ranking
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
-from veil.core.i18n import many, t
+from veil.core.i18n import many, number_text, t
 from veil.core.jobs import JobHandler
 from veil.core.learning import KeptCards, StudyCard
 from veil.core.notifications.notes import Note, Reminder
@@ -105,6 +105,19 @@ class CardsAddon(SharedDecks):
     def _waiting(self) -> int:
         due = self.study.due()
         return due.new + due.learning + due.review
+
+    def measured(self, measure: str, first: date, last: date) -> Mapping[date, float]:
+        return self.stats.daily(measure, first, last)
+
+    def insight(self, first: date, last: date) -> Details:
+        found, kept = self.stats.read(), self.stats.kept(first, last)
+        cards = found["cards"]
+        stages = [(t("Known well"), cards["mature"]), (t("Known for a short time"), cards["young"]), (t("Being learned"), cards["learning"]), (t("New"), cards["new"])]  # fmt: skip
+        return Details(
+            (Number(t("Days in a row"), number_text(found["streak"])), Number(t("Cards in all"), number_text(cards["total"]))),
+            (Ranking(t("Your cards now"), [Part(name, count / max(1, cards["total"]), number_text(count)) for name, count in stages if count]),),
+            {"remembered": kept},
+        )  # fmt: skip
 
     def figures(self) -> Figures | None:
         from veil.addons.cards.schedule import days_text

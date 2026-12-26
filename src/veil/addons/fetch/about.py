@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, ClassVar
 from veil.core.database import Migration
 from veil.core.described import Described, Later
 from veil.core.i18n import N
+from veil.core.measures import Measure
 from veil.core.notifications.notes import Topic
 
 if TYPE_CHECKING:
@@ -34,6 +35,10 @@ class AboutFetch(Described):
     # They are about files on this computer, and links may hold something private.
     stays_here: ClassVar[Mapping[str, str]] = {"fetch_packages": "1", "fetch_items": "1"}
     notifies = (TOPIC,)
+    measures = (
+        Measure("files", N("Finished downloads"), private=True, counted=True),
+        Measure("size", N("Downloaded"), "B", private=True, counted=True),
+    )
     can_search = True
 
     @classmethod

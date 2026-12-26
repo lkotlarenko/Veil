@@ -14,10 +14,14 @@ from veil.addons.books.schema import MAX_DAYS, MAX_GOAL
 from veil.core.database import Database
 from veil.core.errors import Problem
 from veil.core.i18n import number_text, t
+from veil.core.measures import by_day
 
 MOST_AT_ONCE = 900.0  # Seconds. A page tells it at least every minute, or later if the connection was away.
 SPANS = {"week": 7, "month": 30, "year": 365, "all": 0}
 TOP = 10
+TOP_SHOWN = 5  # In each list of the statistics.
+PAGE = 1800  # Letters of a page, for books that have none.
+QUICKEST = 10.0  # Seconds for a page. Whoever is faster looks for something and does not read.
 
 
 class Reading:
@@ -42,7 +46,12 @@ class Reading:
                 section, letter, round(percent, 2), seconds, now, "reading" if starts else row["status"], row["started"] or (today if starts else ""), row["id"],
             )  # fmt: skip
             if seconds:
-                self._database.write("INSERT INTO books_days VALUES (?, ?, ?) ON CONFLICT (day, book) DO UPDATE SET seconds = seconds + excluded.seconds", today, row["id"], seconds)  # fmt: skip
+                length = row["pages"] or row["letters"] / PAGE
+                pages = min(max(0.0, percent - row["percent"]) / 100 * length, seconds / QUICKEST)
+                self._database.write(
+                    "INSERT INTO books_days (day, book, seconds, pages) VALUES (?, ?, ?, ?) ON CONFLICT (day, book)"
+                    " DO UPDATE SET seconds = seconds + excluded.seconds, pages = pages + excluded.pages", today, row["id"], seconds, pages,
+                )  # fmt: skip
                 if self._database.read("SELECT COUNT(*) AS n FROM books_days")[0]["n"] > MAX_DAYS:
                     self._database.write("DELETE FROM books_days WHERE day = (SELECT MIN(day) FROM books_days)")  # fmt: skip
         return {"percent": round(percent, 2), "status": "reading" if starts else row["status"]}
@@ -71,6 +80,26 @@ class Reading:
             self._database.write("DELETE FROM books_goals WHERE year = ?", year)
 
     # --- Statistics ---
+
+    def daily(self, measure: str, first: str, last: str) -> dict[date, float]:
+        source = {
+            "read": "SELECT day, SUM(seconds) / 60 AS n FROM books_days",
+            "pages": "SELECT day, NULLIF(ROUND(SUM(pages)), 0) AS n FROM books_days",
+            "finished": "SELECT day, COUNT(*) AS n FROM books_done",
+        }[measure]
+        return by_day(self._database.read(f"{source} WHERE day BETWEEN ? AND ? GROUP BY day", first, last))
+
+    def most_read(self, first: str, last: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """The books and the authors somebody spent most time with."""
+        found = []
+        for name, more in (("s.title", ""), ("s.author", " AND s.author <> ''")):
+            key = "s.id" if name == "s.title" else name
+            rows = self._database.read(
+                f"SELECT MAX({name}) AS name, SUM(d.seconds) AS seconds FROM books_days d JOIN books_items s ON s.id = d.book"  # noqa: S608 - fixed texts
+                f" WHERE d.day BETWEEN ? AND ?{more} GROUP BY {key} ORDER BY seconds DESC, name LIMIT ?", first, last, TOP_SHOWN,
+            )  # fmt: skip
+            found.append([dict(row) for row in rows])
+        return found[0], found[1]
 
     def streak(self) -> int:
         """On how many days in a row somebody read. Today only counts once there is something."""

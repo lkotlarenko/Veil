@@ -49,4 +49,5 @@ MIGRATIONS: tuple[Migration, ...] = (
         " seconds REAL NOT NULL, PRIMARY KEY (day, book)) WITHOUT ROWID",
         "CREATE TABLE books_goals (year INTEGER PRIMARY KEY, books INTEGER NOT NULL)",
     ),
+    ("ALTER TABLE books_days ADD COLUMN pages REAL NOT NULL DEFAULT 0",),
 )

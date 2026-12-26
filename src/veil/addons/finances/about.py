@@ -11,6 +11,7 @@ from veil.core.calendar_feeds import Feed
 from veil.core.database import Migration
 from veil.core.described import Described, Later, OwnFiles
 from veil.core.i18n import N
+from veil.core.measures import Measure
 from veil.core.notifications.notes import Topic
 from veil.core.sharing import MODES, Shareable
 
@@ -38,6 +39,11 @@ class AboutFinances(Described):
     )
     shares = (Shareable("budget", MODES, whole=True),)
     tells_figures = True
+    measures = (
+        Measure("out", N("Spent"), private=True, path="insights"),
+        Measure("in", N("Income"), private=True, path="insights"),
+        Measure("entries", N("Entries"), private=True, path="entries"),
+    )
     can_search = True
 
     @classmethod

@@ -44,7 +44,7 @@ def test_the_statistics_show_charts_and_can_start_again(
     page = open_page("#/settings/statistics", **size)
     chart = page.get_by_role("group", name="Tools opened on each day")
     expect(chart).to_be_visible()
-    expect(page.locator(".bars a", has_text="Cards")).to_be_visible()
+    expect(page.get_by_role("link", name="Cards 18 times")).to_be_visible()
     expect(page.get_by_role("heading", name="Kana")).to_be_visible()
     expect(page.get_by_text("Texts, lists and settings")).to_be_visible()
     assert page.evaluate(CHECK_DESIGN) == []
@@ -66,6 +66,35 @@ def test_the_statistics_show_charts_and_can_start_again(
     page.get_by_role("button", name="Reset my usage statistics").click()
     page.get_by_role("dialog").get_by_role("button", name="Reset").click()
     expect(page.get_by_text("There is nothing to show yet.")).to_be_visible()
+
+
+@SIZES
+def test_a_tool_can_be_looked_at_closely(
+    open_page: OpenPage, filled: Application, browser: Browser, size: dict[str, Any]
+) -> None:
+    use_veil(filled, browser)
+    page = open_page("#/settings/statistics", **size)
+    page.get_by_role("link", name="Look closer: Kana").click()
+    expect(page.get_by_role("heading", name="Kana", exact=True)).to_be_focused()
+    answers = page.get_by_role("region", name="Answers", exact=True)
+    expect(answers.locator(".tool-total")).to_contain_text("3")
+    expect(answers.get_by_text("Same time before: 0")).to_be_visible()
+    expect(page.get_by_role("region", name="Characters you know well")).to_contain_text("Hiragana")
+    assert page.evaluate(CHECK_DESIGN) == []
+    page.get_by_role("button", name="All time").click()
+    expect(page.get_by_text("Same time before")).to_have_count(0)
+    # The time stays chosen while somebody goes from one tool to the next.
+    page.get_by_role("link", name="All statistics").click()
+    page.locator("[data-card=each-tool]").get_by_role("link", name="Cards").click()
+    expect(page.get_by_role("heading", name="Cards", exact=True)).to_be_focused()
+    expect(page.get_by_role("button", name="All time")).to_have_attribute("aria-pressed", "true")
+    expect(page.get_by_role("region", name="Opened")).to_be_visible()
+    page.evaluate(LARGEST)
+    page.reload()
+    expect(page.get_by_role("region", name="Opened")).to_be_visible()
+    assert page.evaluate(CHECK_DESIGN) == []
+    page.get_by_role("link", name="All statistics").click()
+    expect(page.get_by_text("Count how often I open my tools")).to_be_visible()
 
 
 @SIZES

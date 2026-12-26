@@ -32,7 +32,7 @@ def open_addon(browser: Browser, addon: str) -> int:
 
 
 def used(browser: Browser, days: int = 30) -> dict[str, int]:
-    reply = browser.get(f"/api/statistics?days={days}")
+    reply = browser.get(f"/api/statistics?range={days}")
     assert reply.status == 200, reply.body
     return {item["id"]: item["times"] for item in reply.json["opened"]}
 
@@ -47,7 +47,7 @@ def test_opened_addons_are_counted_once_a_minute(
     assert used(browser) == {"math": 1, "notes": 1}
     now[0] += PAUSE + 1
     open_addon(browser, "math")
-    found = browser.get("/api/statistics?days=7").json
+    found = browser.get("/api/statistics?range=7").json
     assert [(item["id"], item["times"]) for item in found["opened"]] == [("math", 2), ("notes", 1)]
     assert len(found["points"]) in {7, 8} and sum(point["value"] for point in found["points"]) == 3
     assert open_addon(browser, "nothing") == 404
@@ -61,7 +61,7 @@ def test_a_year_is_shown_in_weeks_and_old_days_are_forgotten(
         monkeypatch.setattr(statistics, "_clock", lambda days=days: today - days * 86400)
         statistics.opened("math")
         statistics._last.clear()
-    found = browser.get("/api/statistics?days=365").json
+    found = browser.get("/api/statistics?range=365").json
     assert found["step"] == "week" and len(found["points"]) == 53
     assert sum(point["value"] for point in found["points"]) == 3
     assert date.fromisoformat(found["points"][-1]["name"]) + timedelta(days=6) == date.fromtimestamp(today)
@@ -69,7 +69,7 @@ def test_a_year_is_shown_in_weeks_and_old_days_are_forgotten(
     rows = veil.own.database.read("SELECT MIN(day) AS day FROM statistics")
     assert rows[0]["day"] > date.fromtimestamp(today).toordinal() - KEPT_DAYS
     for wrong in ("8", "0", "-7", "x", "99999"):
-        assert browser.get(f"/api/statistics?days={wrong}").status == 400
+        assert browser.get(f"/api/statistics?range={wrong}").status == 400
 
 
 def test_nothing_is_kept_after_a_reset_or_while_it_is_off(veil: Application, browser: Browser) -> None:

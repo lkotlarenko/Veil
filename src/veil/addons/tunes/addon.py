@@ -7,6 +7,7 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Mapping, Sequence
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +19,7 @@ from veil.addons.tunes.podcasts import Podcasts
 from veil.addons.tunes.tags import Tags
 from veil.core.contract import MAX_LIST_BODY, AddonContext, Call, FileReply, Reply, Route, StreamReply
 from veil.core.errors import Problem
-from veil.core.figures import Columns, Figures, Media, Number, Point
+from veil.core.figures import Columns, Details, Figures, Media, Number, Part, Point, Ranking, shares
 from veil.core.filing import has_room
 from veil.core.finding import Found, Query
 from veil.core.glances import Glance
@@ -31,6 +32,9 @@ from veil.core.zipping import safe_name
 RESCAN_AFTER = 60.0
 SHORT_WAIT = 1.5  # Seconds that a list for other addons waits for new files.
 MAX_M3U_BODY = MAX_M3U * 2
+
+
+TOP_SHOWN = 5  # In each list of the statistics.
 
 
 def length_text(seconds: float) -> str:
@@ -445,6 +449,21 @@ class TunesAddon(SharedTunes):
             return None
         streak = many(found["streak"], "One day in a row", "{n} days in a row") if found["streak"] else ""
         return Glance(length_text(found["seconds"]), streak or t("in the last 7 days"), "statistics")
+
+    def measured(self, measure: str, first: date, last: date) -> Mapping[date, float]:
+        return self.listening.daily(measure, first.isoformat(), last.isoformat())
+
+    def insight(self, first: date, last: date) -> Details:
+        listening, days = self.listening, (first.isoformat(), last.isoformat())
+
+        def top(key: str, label: str) -> list[Part]:
+            rows = listening.top(key, label, *days, TOP_SHOWN)
+            return shares([(row["name"], row["seconds"], length_text(row["seconds"])) for row in rows])
+
+        return Details(
+            (Number(t("Different songs"), number_text(listening.different(*days))), Number(t("Days in a row"), number_text(listening.streak()))),
+            (Ranking(t("Genres heard most"), top("s.genre", "s.genre")), Ranking(t("Artists heard most"), top("s.artist_id", "s.lead"))),
+        )  # fmt: skip
 
     def figures(self) -> Figures | None:
         found = self.listening.statistics("month")

@@ -228,6 +228,7 @@ class Space:
         self.navigation = Navigation(self.database, self.addons.known)
         self.statistics = statistics.Statistics(self.database, folders, lambda: self.addons.stands)
         self.jobs.on_end.append(self.statistics.job_ended)
+        self.addons.measures.count = self.statistics.happened
         self.home = Home(self.database, self.addons, folders.data, self.jobs.active, computer=owner)
         self.guests = Guests(self.database, self.secrets, self.jobs, self.addons, folders.files)
         contents.copiers["community/databases"] = lambda *file: self.guests.places.databases.copy_file(*file)

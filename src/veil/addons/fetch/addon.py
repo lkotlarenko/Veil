@@ -55,10 +55,14 @@ class FetchAddon(AboutFetch, Addon):
     def __init__(self, context: AddonContext) -> None:
         super().__init__(context)
         self._files = private_folder(context.storage / "files")
-        self.store = Store(context.database, context.tell_pages)
+        self.store = Store(context.database, context.tell_pages, self._count)
         self.runner = Runner(context, self.store, self._files)
         context.settings.on_change.append(self._setting_changed)
         self._tidy()
+
+    def _count(self, size: int) -> None:
+        self.context.count("files")
+        self.context.count("size", size)
 
     @property
     def routes(self) -> Sequence[Route]:

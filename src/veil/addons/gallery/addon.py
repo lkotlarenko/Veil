@@ -11,6 +11,7 @@ from array import array
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from datetime import date
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -36,11 +37,12 @@ from veil.core.contract import (
     Route,
 )
 from veil.core.errors import Problem
-from veil.core.figures import Figures, Media
+from veil.core.figures import Details, Figures, Media, Number
 from veil.core.finding import Found, Query, best_first
-from veil.core.i18n import t
+from veil.core.i18n import number_text, t
 from veil.core.inputs import FilePage, OfferedFile
 from veil.core.jobs import UNFINISHED, Job, JobHandler
+from veil.core.measures import by_day
 from veil.core.media.ffmpeg import FFmpeg
 from veil.core.media_types import KINDS
 from veil.core.zipping import MAX_ITEMS, ZipExport, safe_name, unique, zip_name
@@ -112,6 +114,21 @@ class GalleryAddon(SharedMedia):
         self._scanned = -RESCAN_AFTER
         self._awaited = False  # Somebody has just chosen folders, and wants to see what is in them.
         context.settings.on_change.append(self._folders_changed)
+
+    def measured(self, measure: str, first: date, last: date) -> Mapping[date, float]:
+        return by_day(self.context.database.read(
+            "SELECT day, COUNT(*) AS n FROM (SELECT date(modified, 'unixepoch', 'localtime') AS day FROM gallery_media) WHERE day BETWEEN ? AND ? GROUP BY day",
+            first.isoformat(), last.isoformat(),
+        ))  # fmt: skip
+
+    def insight(self, first: date, last: date) -> Details:
+        """How much there is in all. The names of files and albums stay out of the statistics."""
+        found = self.context.database.read(
+            "SELECT (SELECT COUNT(*) FROM gallery_media) AS files, (SELECT COUNT(*) FROM gallery_saved) AS saved,"
+            " (SELECT COUNT(*) FROM gallery_albums) AS albums, (SELECT COUNT(*) FROM gallery_stars) AS stars"
+        )[0]
+        names = ((t("Pictures and videos in all"), "files"), (t("Saved"), "saved"), (t("Albums"), "albums"), (t("With stars"), "stars"))  # fmt: skip
+        return Details([Number(label, number_text(found[name])) for label, name in names])
 
     def figures(self) -> Figures | None:
         """Only how much there is in the folders of the user."""

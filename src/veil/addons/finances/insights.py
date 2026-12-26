@@ -46,6 +46,13 @@ class Insights:
             found[row["month"]][row["kind"]] = row["n"]
         return [{"month": month, "in": found[month][IN], "out": found[month][OUT]} for month in months]
 
+    def by_day(self, currency: str, kind: str, first: str, last: str) -> list[Any]:
+        """Money that only moved does not count."""
+        return self._database.read(
+            "SELECT e.day, SUM(e.amount) AS n FROM finances_entries e JOIN finances_accounts a ON a.id = e.account"
+            " WHERE e.kind = ? AND a.currency = ? AND e.day BETWEEN ? AND ? GROUP BY e.day", kind, currency, first, last,
+        )  # fmt: skip
+
     def by_category(self, currency: str, kind: str, first: str, last: str) -> list[dict[str, Any]]:
         rows = self._database.read(
             f"SELECT category, SUM(amount) AS n, COUNT(DISTINCT id) AS entries FROM {LINES} WHERE kind = ? AND currency = ? AND day BETWEEN ? AND ? GROUP BY category ORDER BY n DESC",  # noqa: S608

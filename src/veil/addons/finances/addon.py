@@ -21,11 +21,12 @@ from veil.core.calendar_feeds import DatedItem
 from veil.core.contract import AddonContext, Call, FileReply, Reply, Route
 from veil.core.database import Database
 from veil.core.errors import Problem
-from veil.core.figures import Columns, Figures, Number, Part, Point
+from veil.core.figures import Columns, Details, Figures, Number, Part, Point, Ranking
 from veil.core.finding import Found, Query, best_first
 from veil.core.glances import Glance
 from veil.core.i18n import N, day_text, many, number_text, t
 from veil.core.jobs import Job, JobHandler
+from veil.core.measures import by_day
 from veil.core.media.kept_pictures import ENDING, KeptPictures
 from veil.core.media.pictures import picture_workers
 from veil.core.notifications.notes import Action, Note, Reminder
@@ -364,6 +365,45 @@ class FinancesAddon(SharedBudgets):
         chosen = max(budgets, key=lambda one: (one["category"] is None, one["spent"] / one["amount"]))
         part = chosen["spent"] / chosen["amount"]
         return Glance(f"{number_text(round(part * 100))} %", t("used: {name}", name=self._name(chosen)), "plans", min(1.0, part))  # fmt: skip
+
+    def measured(self, measure: str, first: date, last: date) -> Mapping[date, float]:
+        """Amounts are in the currency that is used most, and only there if somebody switched that on."""
+        if measure == "entries":
+            return by_day(self.context.database.read("SELECT day, COUNT(*) AS n FROM finances_entries WHERE day BETWEEN ? AND ? GROUP BY day", first.isoformat(), last.isoformat()))  # fmt: skip
+        used = self.insights.currencies()
+        if not used or not self.context.settings.get("amounts"):
+            return {}
+        found = by_day(self.insights.by_day(used[0], measure, first.isoformat(), last.isoformat()))
+        return {day: cents / 10 ** digits(used[0]) for day, cents in found.items()}
+
+    def insight(self, first: date, last: date) -> Details:
+        """Budgets and savings are parts of a whole, so they can be shown without any amount."""
+        used, shown = self.insights.currencies(), bool(self.context.settings.get("amounts"))
+
+        def percent(done: int, whole: int) -> str:
+            return f"{number_text(round(100 * done / max(1, whole)))} %"
+
+        def amounts(done: int, whole: int, currency: str) -> str:
+            return f"{money_text(done, currency)} / {money_text(whole, currency)}" if shown else percent(done, whole)  # fmt: skip
+
+        rankings = [
+            Ranking(t("Budgets now"), [Part(self._name(one), one["spent"] / one["amount"], amounts(one["spent"], one["amount"], one["currency"])) for one in self.planning.budgets()]),
+            Ranking(t("Savings goals now"), [Part(one["name"], one["saved"] / one["target"], amounts(one["saved"], one["target"], one["currency"])) for one in self.planning.goals()]),
+        ]  # fmt: skip
+        if not used or not shown:
+            return Details((), rankings, note=t("Amounts are hidden here. You can show them in the settings of Finances.") if used else "")  # fmt: skip
+        currency, days = used[0], (first.isoformat(), last.isoformat())
+        came, went = (
+            sum(row["n"] for row in self.insights.by_day(currency, kind, *days)) for kind in (IN, OUT)
+        )
+        spent = self.insights.by_category(currency, OUT, *days)
+        names = {one["id"]: one["name"] for one in self.ledger.categories()}
+        rankings.insert(0, Ranking(t("Spent most on"), [Part(names.get(one["category"]) or t("Without a category"), one["amount"] / max(1, went), money_text(one["amount"], currency)) for one in spent]))  # fmt: skip
+        numbers = [Number(t("Left over"), money_text(came - went, currency))]
+        if came > 0:
+            numbers.append(Number(t("Part of the income that was saved"), percent(max(0, came - went), came)))
+        note = t("Only amounts in {currency} are counted here.", currency=currency) if len(used) > 1 else ""
+        return Details(numbers, rankings, units={"in": currency, "out": currency}, note=note)
 
     def figures(self) -> Figures | None:
         """Amounts only appear in the statistics if somebody switched that on."""

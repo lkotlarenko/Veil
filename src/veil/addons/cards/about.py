@@ -11,6 +11,7 @@ from veil.core.calendar_feeds import Feed
 from veil.core.database import Migration
 from veil.core.described import Described, Later, OwnFiles
 from veil.core.i18n import N
+from veil.core.measures import Measure
 from veil.core.notifications.notes import Topic
 from veil.core.sharing import Shareable
 
@@ -41,6 +42,11 @@ class AboutCards(Described):
     )
     calendar_feeds = (Feed("due", N("Cards that are due"), N("How many cards come back on each day.")),)
     tells_figures = True
+    measures = (
+        Measure("answers", N("Answers"), path="stats"),
+        Measure("remembered", N("Remembered"), "%", 100, mean=True, path="stats"),
+        Measure("time", N("Learning time"), "min", path="stats"),
+    )
     can_search = True
     shares = (Shareable("deck", whole=True),)
 
