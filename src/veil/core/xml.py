@@ -21,14 +21,14 @@ class BadXml(ValueError):
 
 
 def read_xml(
-    data: bytes, encoding: str | None = None, *, may_name_type: bool = False, parts: int = MAX_PARTS
+    data: bytes, encoding: str | None = None, *, may_name_type: bool = False, parts: int | None = None
 ) -> ElementTree.Element:
     """Return the root. Names with a namespace look like ``{address}name``.
 
     ``encoding`` counts more than what the file says about itself. With ``may_name_type``, a file may name a
     document type, as old books do. It is never loaded, and a file that defines anything itself is still refused.
     """
-    most = parts
+    most = MAX_PARTS if parts is None else parts
     builder = ElementTree.TreeBuilder()
     parser = expat.ParserCreate(encoding, "}")
     parser.buffer_text = True
