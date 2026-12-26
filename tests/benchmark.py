@@ -139,7 +139,7 @@ def rest(pid: int, seconds: float) -> str:
 
 
 def use_pages(process: subprocess.Popen[bytes], browser: Browser) -> None:
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import sync_playwright  # type: ignore[import-not-found,unused-ignore]
 
     name, value = browser.cookie.split("=", 1)
     address = f"http://127.0.0.1:{PORT}/"

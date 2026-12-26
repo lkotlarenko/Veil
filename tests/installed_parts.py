@@ -79,7 +79,9 @@ def previews(browser: Browser, base: Path) -> None:
         return next(dict(one) for one in browser.get("/api/jobs").json["jobs"] if one["id"] == job)
 
     wait_for(lambda: state()["state"] not in {"queued", "running", "waiting"}, PATIENCE)
-    assert (state()["state"], state()["done"]) == ("succeeded", PICTURES), state()
+    ended = state()  # Veil may have made some of them already, while nobody asked.
+    assert ended["state"] == "succeeded" and ended["done"] == ended["total"], ended
+    assert browser.post(f"{gallery}/prepare").json["job"]["total"] == 0, "nothing is left to do"
     for item in items:
         is_picture(browser.get(item["thumb"]), most=640)
 
