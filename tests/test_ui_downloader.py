@@ -133,8 +133,7 @@ def test_a_video_goes_straight_into_another_addon(
     saved(page)
     page.get_by_role("button", name="Put into Drop").click()
     expect(page.get_by_text("is in Drop.")).to_be_visible()
-    page.get_by_role("button", name="Use in another tool").click()
-    page.get_by_role("dialog").get_by_role("button", name="Edit").click()
+    page.get_by_role("button", name="Edit", exact=True).click()
     expect(page.get_by_role("heading", name="Editor")).to_be_visible()
 
 

@@ -86,11 +86,11 @@ log = logging.getLogger("veil")
 ADDONS: tuple[type[Described], ...] = (
     AboutGallery,
     AboutBooru,
-    AboutTunes,
-    AboutBooks,
-    AboutDrop,
+    AboutDrop,  # The bar of a phone only has room for the first few.
     AboutFetch,
     AboutNotes,
+    AboutTunes,
+    AboutBooks,
     AboutDocs,
     AboutScan,
     AboutMeds,
