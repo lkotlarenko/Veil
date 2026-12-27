@@ -1,6 +1,6 @@
 # Write an addon for Veil
 
-*This describes Veil 2.1.0.*
+*This describes Veil 2.1.1.*
 
 This is version 1 of the Veil Addon SDK. It explains how to write an addon, try it, and offer it to others
 from a GitHub repository.
@@ -263,6 +263,7 @@ The bar above your page belongs to Veil. It names you and says that the addon is
 | `webAddress(text)` | The address if the text is one that begins with `http://` or `https://`, otherwise an empty text |
 | `copyText(text, message)` | Copies a text and says so. This only works while somebody presses a button |
 | `picturesIn(data)` | The pictures as a list of files, when somebody pastes or drops something. Give it `event.clipboardData` or `event.dataTransfer` |
+| `openFiles(input)` | Opens the window for choosing files for a field of the type `file`, which then hears of `change` as usual. The window begins with the downloads, and later where somebody chose something before |
 | `saveFile(name, content)` | Saves a text or a `Blob` as a file of this device, after Veil asked the user |
 | `shareFile({ name, kind, content })` | Lets the user save a file that your page made, put it into another addon, or open it there. `kind` has to fit the ending of `name`. Resolves to `true` if something was done with it |
 
@@ -835,3 +836,4 @@ if (host.has('shareFile')) actions.append(button({ label: 'Share', onClick: shar
 | 1.7 | Veil 1.9.0 | The kinds of files `ebook` and `document` |
 | 1.8 | Veil 1.10.0 | The kinds of files `table` for `.xlsx` and `export` for `.xml` and `.zip` |
 | 2.0 | Veil 1.11.0 | `"sdk_version": 2` with `notify`, `remind`, `reminders`, `dates`, `search`, `measures`, `sharing` and `stayAwake`, their permissions, and the fields `notifications`, `dates` and `measures`. Addons with `"sdk_version": 1` work as before |
+| 2.1 | Veil 2.1.1 | `openFiles` |

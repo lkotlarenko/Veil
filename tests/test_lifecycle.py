@@ -165,6 +165,24 @@ def test_what_cannot_rest_is_not_asked_all_the_time(life: Lifecycle, bed: Bed) -
     assert fine.rested == 1 and bed.wanted == [1000.0 + PAUSE]
 
 
+def test_a_moment_that_comes_while_it_looks_around_is_not_missed(life: Lifecycle, bed: Bed) -> None:
+    """The clock of Windows only moves in steps, so this happens there more often. It once cost a whole minute."""
+
+    class Late(Thing):
+        def work(self, usual: float, *, everything: bool = False) -> int:
+            done = super().work(usual, everything=everything)
+            World.now = max(World.now, 1300.0)  # It was not due yet, and is now.
+            return done
+
+    late = Late(1300.0)
+    life.join(late)
+    life.start()
+    wait_for(lambda: bed.sleeps)
+    assert bed.wanted == [1300.0]
+    bed.wake()
+    wait_for(lambda: late.rested == 1)
+
+
 def test_everything_can_rest_at_once(life: Lifecycle) -> None:
     late, never = Thing(9000.0), Thing()
     life.join(late)

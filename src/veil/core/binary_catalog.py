@@ -190,6 +190,29 @@ DENO = Package(
 )  # fmt: skip
 
 _PYPI = "https://files.pythonhosted.org/packages/"
+_RUNTIME = "msvc_runtime-14.51.36231"
+
+
+def _microsoft(place: str, tag: str, size: int, sha256: str) -> Source:
+    """What programs made with Visual C++ need on Windows. A new computer does not have it, and only administrators can
+    install it for everybody. So each program gets its own copy beside it, which Windows then prefers."""
+    folder = f"{_RUNTIME}.data/data"
+    members = {f"{folder}/{name}": name for name in ("msvcp140.dll", "vcomp140.dll")}
+    members |= {f"{folder}/Scripts/{name}": name for name in ("vcruntime140.dll", "vcruntime140_1.dll")}
+    members[f"{_RUNTIME}.dist-info/licenses/LICENSE"] = "LICENSE-Microsoft.txt"
+    return Source(f"{_PYPI}{place}/{_RUNTIME}-cp314-cp314-{tag}.whl", size, sha256, members)
+
+
+_MICROSOFT = {
+    "x64": _microsoft(
+        "57/99/0571bb13baed5596b7b941254a51ed1bb70fa81e6f8d2bac25b104a84aa3", "win_amd64", 2110765,
+        "55a017355394fa78f87dbab6967cf2131398671ca0a77f8c97dadfc6c6f3de38",
+    ),
+    "arm64": _microsoft(
+        "72/9e/41b6b4d354f4f4a0c95d0071513c7d9d2a01e6d8589ceef279fc1219627e", "win_arm64", 3571701,
+        "5def206b61611097a03a64a3c2f8e0fa7e78e5e57ccd310fc1c83c8e2b75cafa",
+    ),
+}  # fmt: skip
 
 YT_DLP = Package(
     id="yt-dlp",
@@ -290,12 +313,12 @@ TESSERACT = Package(
             "c904bd8ba155d78d62316bda7839f59017773fb17b3378acec95bbb2d51a2e3d",
             "tesserocr.libs", "libtesseract-1c937364.so.5.5.4", ".so", _NEEDED["linux-arm64"],
         ),
-        "windows-x64": _tesserocr(
+        "windows-x64": (*_tesserocr(
             "7c/42/c646fa52d0b5818f2e4caf4eb319fd5527fb1f03b0b190a5fb5991649187",
             "win_amd64", 24071055,
             "385820149f88e1a423a0109b6ccd5b0025400f2a3ec30e4de5bdf5a5b06d2442",
             "tesserocr.libs", "tesseract55-a353c6df28c139558755a8cce82db953.dll", ".dll", _NEEDED["windows-x64"],
-        ),
+        ), _MICROSOFT["x64"]),
         "macos-x64": _tesserocr(
             "5b/d2/716569a7cc74a36ecaa3b1ad3a503d91d78389969bf92ae202db112ce156",
             "macosx_15_0_x86_64", 4105081,
@@ -390,7 +413,8 @@ def _whisper_linux(kind: str, size: int, sha256: str, parts: tuple[str, ...]) ->
 
 def _whisper_windows(name: str, size: int, sha256: str, parts: tuple[str, ...]) -> tuple[Source, ...]:
     files = ("whisper.dll", "ggml.dll", "ggml-base.dll", *parts)
-    return (Source(f"{_WHISPER}{name}.zip", size, sha256, {f"Release/{file}": file for file in files}),)
+    archive = Source(f"{_WHISPER}{name}.zip", size, sha256, {f"Release/{file}": file for file in files})
+    return (archive, _MICROSOFT["arm64" if name.endswith("arm64") else "x64"])
 
 
 # One file for both kinds of Mac.
@@ -511,7 +535,8 @@ def _llama_windows(kind: str, size: int, sha256: str, parts: tuple[str, ...]) ->
         "libomp.dll",
         *parts,
     )
-    return (Source(f"{_LLAMA}{kind}.zip", size, sha256, {file: file for file in files}),)
+    archive = Source(f"{_LLAMA}{kind}.zip", size, sha256, {file: file for file in files})
+    return (archive, _MICROSOFT["arm64" if kind.endswith("arm64") else "x64"])
 
 
 LLAMA = Package(

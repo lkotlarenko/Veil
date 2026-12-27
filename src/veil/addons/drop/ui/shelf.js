@@ -48,7 +48,7 @@ export function createShelf(host, { together, learned }) {
   // --- Sending ---
 
   const input = h('input', { type: 'file', multiple: true, hidden: true, 'aria-label': t('Files to send'), on: { change: () => { add([...input.files || []]); input.value = ''; } } });
-  const choose = button({ label: t('Drop files'), icon: 'upload', kind: 'primary', first: true, onClick: () => input.click() });
+  const choose = button({ label: t('Drop files'), icon: 'upload', kind: 'primary', first: true, onClick: () => { void host.openFiles(input); } });
   const goal = h('span', {}, together ? t('Everybody who uses this Veil can see and get them.') : HERE);
   const zone = h('div', { class: 'drop-zone' }, choose, h('p', { class: 'soft' }, t('Choose files'), h('span', { class: 'drag-hint' }, t(', or drag them onto this page')), '. ', goal), input);
   const sendingHead = h('h2', { 'aria-live': 'polite' });

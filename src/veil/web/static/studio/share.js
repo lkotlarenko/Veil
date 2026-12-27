@@ -9,6 +9,7 @@ import { toast } from '../kit/dialog.js';
 import { button, explain, fill, h, icon } from '../kit/dom.js';
 import { textField } from '../kit/form.js';
 import { t } from '../kit/i18n.js';
+import { openFiles } from '../kit/open-files.js';
 
 const RULES = 'https://github.com/lkotlarenko/Veil/blob/main/docs/community/README.md';
 const PLACE = 'https://github.com/lkotlarenko/Veil/upload/main/docs/community/addons';
@@ -41,7 +42,7 @@ function entryForm() {
         toast(t`The file for ${made.title} is ready.`);
       } finally { void api('/api/files/remove', { ref }).catch(() => {}); }
     } catch (error) { fill(problem, explain(error)); } finally { ready(); }
-  }); } } }, h('div', { class: 'row' }, button({ label: t('Choose your package'), icon: 'folder-open', onClick: () => input.click() }), name), input, address.element, problem, h('div', { class: 'row' }, make));
+  }); } } }, h('div', { class: 'row' }, button({ label: t('Choose your package'), icon: 'folder-open', onClick: () => { void openFiles(input); } }), name), input, address.element, problem, h('div', { class: 'row' }, make));
 }
 
 /** @param {boolean} demo @returns {{ element: HTMLElement }} */

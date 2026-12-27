@@ -7,6 +7,7 @@ import { ask, toast } from '../kit/dialog.js';
 import { button, fill, h } from '../kit/dom.js';
 import { onNews } from '../kit/events.js';
 import { t } from '../kit/i18n.js';
+import { openFiles } from '../kit/open-files.js';
 import { OWN, prefs, setPrefs, tryTheme } from '../kit/prefs.js';
 import { PRESETS } from '../kit/theme.js';
 import { attempt, section } from './settings-parts.js';
@@ -97,7 +98,7 @@ export function themeStudio() {
           choose('system');
         }); } })),
       h('div', { class: 'row' }, button({ label: t('Make your own theme'), icon: 'plus', kind: 'primary', onClick: () => edit({ ...base, name: '' }) }),
-        button({ label: t('Open a theme file'), icon: 'folder', onClick: () => file.click() }), file),
+        button({ label: t('Open a theme file'), icon: 'folder', onClick: () => { void openFiles(file); } }), file),
       h('p', { class: 'soft small' }, t('The choice applies only to this device. The themes you make are there on all your devices.'))));
   };
   const load = () => attempt(async () => { take(await api('/api/themes')); draw(); });

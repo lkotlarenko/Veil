@@ -1,6 +1,6 @@
 # For maintainers
 
-*This describes Veil 2.1.0.* Everything that you need to look after Veil, in one place.
+*This describes Veil 2.1.1.* Everything that you need to look after Veil, in one place.
 
 ## How Veil is built
 

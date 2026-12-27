@@ -11,6 +11,7 @@ import { choiceField, switchField, textField } from '../kit/form.js';
 import { LOCALE, many, sentences, t } from '../kit/i18n.js';
 import { attempt, section } from './settings-parts.js';
 import { restart } from './upkeep.js';
+import { openFiles } from '../kit/open-files.js';
 
 /** @typedef {{ often: string, at: string, service: string, files: string[], encrypted: boolean, keep: number, has_passphrase: boolean }} Plan */
 /** @typedef {{ version: string, created: number, encrypted: boolean, size: number, media: number, brought: string[], secrets: boolean, people: number }} About ``people`` is how many others are in it. */
@@ -195,7 +196,7 @@ function restoreSection(services, ready) {
     list.querySelector('h3')?.focus();
   };
   return section(t('Restore'), 'refresh-cw', h('p', { class: 'soft' }, t('Bring back everything as it was at the time of a backup. What Veil knows now is kept for 14 days, so you can go back.')),
-    h('div', { class: 'row' }, button({ label: t('Choose a file…'), icon: 'folder-open', onClick: () => input.click() }), services.map(service => button({ label: t`Look at ${service.name}`, icon: 'cloud', disabled: !service.ready, onClick: () => { void look(service); } }))), input, list);
+    h('div', { class: 'row' }, button({ label: t('Choose a file…'), icon: 'folder-open', onClick: () => { void openFiles(input); } }), services.map(service => button({ label: t`Look at ${service.name}`, icon: 'cloud', disabled: !service.ready, onClick: () => { void look(service); } }))), input, list);
 }
 
 /** What happened with the last restore, and what to do now. @param {State} state @param {() => void} reload @param {boolean} owner */

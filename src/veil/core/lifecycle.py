@@ -190,12 +190,14 @@ class Lifecycle:
             sleeper.close()
 
     def _work(self) -> float | None:
+        began = self._clock()
         self.rest()
         if self._closed:
             return None
         at = self._next()
-        # Whatever is still due could not be done just now, so there is no hurry.
-        return at if at is None or at > self._clock() else self._clock() + PAUSE
+        # Whatever was due before and still is could not be done just now, so there is no hurry. What became due meanwhile
+        # was not tried yet.
+        return at if at is None or at > began else self._clock() + PAUSE
 
     def rest(self, *, everything: bool = False) -> int:
         """Do what is due. With ``everything``, all that nobody uses right now goes to rest at once. Return how much did."""

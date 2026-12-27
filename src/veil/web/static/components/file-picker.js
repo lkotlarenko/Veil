@@ -9,6 +9,7 @@ import { growingList } from '../kit/growing.js';
 import { many, t } from '../kit/i18n.js';
 import { accepted, fits } from '../kit/kinds.js';
 import { searchField } from '../kit/long-list.js';
+import { openFiles } from '../kit/open-files.js';
 import { createOrder } from '../kit/order.js';
 import { sizeText } from './job-card.js';
 
@@ -94,7 +95,7 @@ export async function pickOne(kinds, note = t('It is only read here and not sent
   const row = (/** @type {string} */ name, /** @type {string} */ text, /** @type {string} */ sign, /** @type {() => void} */ choose, first = false) => h('button', { type: 'button', class: 'folder', data: first ? { first: '' } : {}, on: { click: choose } },
     icon(sign), h('span', { class: 'stack stack-none' }, h('strong', {}, name), h('span', { class: 'soft small' }, text)));
   const dialog = openDialog({ title: t('Open a file'), content: [h('div', { class: 'folder-list short' },
-    row(t('From this device'), note, 'folder-open', () => input.click(), true),
+    row(t('From this device'), note, 'folder-open', () => { void openFiles(input); }, true),
     sources.map(source => row(t`From ${source.name}`, t('Choose one of the files there.'), 'inbox', () => { from = source; dialog.close(); }))), input] });
   await dialog.closed;
   if (from) return (await pickFiles({ source: from, kinds, room: 1 }))[0] || null;
@@ -182,7 +183,7 @@ export function fileField({ kinds, endings = [], sorted = false, changed, most =
   const load = async () => {
     const offered = await sourcesOf(kinds);
     fill(sources, offered.map((source, index) => button({ label: t`From the ${source.name}`, icon: 'images', kind: index || most === 1 ? '' : 'primary', first: !index && most > 1, onClick: () => { void pick(source); } })),
-      button({ label: t('From this device'), icon: 'upload', onClick: () => input.click() }));
+      button({ label: t('From this device'), icon: 'upload', onClick: () => { void openFiles(input); } }));
   };
   set([]);
   return { element, load, set, files: () => files, busy: () => waiting > 0 };

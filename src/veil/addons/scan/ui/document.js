@@ -49,7 +49,7 @@ export function createDocument(host) {
     const [camera, photos] = [input(true), input(false)];
     const touch = matchMedia('(pointer: coarse)').matches;
     const take = touch && button({ label: t('Take a photo'), icon: 'camera', kind: 'primary', first: true, onClick: () => camera.click() });
-    return h('div', { class: 'row' }, take, button({ label: t('Choose photos'), icon: 'images', kind: touch ? '' : 'primary', first: !touch, onClick: () => photos.click() }), camera, photos);
+    return h('div', { class: 'row' }, take, button({ label: t('Choose photos'), icon: 'images', kind: touch ? '' : 'primary', first: !touch, onClick: () => { void host.openFiles(photos); } }), camera, photos);
   };
 
   const title = h('h1', { tabIndex: -1 });

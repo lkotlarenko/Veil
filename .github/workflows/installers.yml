@@ -13,7 +13,7 @@ on:
       - "src/veil/core/**"
       - "src/veil/desktop/**"
       - "src/veil/security/**"
-      - "tests/installed.py"
+      - "tests/installed*.py"
       - "requirements*.txt"
       - ".github/workflows/installers.yml"
   workflow_dispatch:
@@ -42,7 +42,7 @@ jobs:
     name: Linux
     # The oldest system that GitHub offers, so the programs also run on older computers.
     runs-on: ubuntu-22.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,7 +65,7 @@ jobs:
       - name: Check what software managers show
         run: |
           python scripts/check_build.py dist/*.deb
-          sudo apt-get install --yes --no-install-recommends desktop-file-utils appstream
+          sudo apt-get install --yes --no-install-recommends desktop-file-utils appstream alsa-utils
           mkdir shown && dpkg-deb --extract dist/*.deb shown
           desktop-file-validate shown/usr/share/applications/*.desktop
           appstreamcli validate --no-net shown/usr/share/metainfo/*.xml
@@ -77,10 +77,10 @@ jobs:
           PYTHONPATH=src "$RUNNER_TEMP/test/bin/python" -m tests.installed /usr/lib/veil/veil later/*-update.zip --network
           sudo apt-get purge --yes veil
           test ! -e /usr/lib/veil && test ! -e /usr/bin/veil
-      - name: Try the AppImage
+      - name: Try the AppImage, also with the helper programs from the internet
         run: |
           mkdir apps && cp dist/*.AppImage apps/Veil.AppImage
-          PYTHONPATH=src "$RUNNER_TEMP/test/bin/python" -m tests.installed apps/Veil.AppImage later/*-update.zip --network --uninstall
+          PYTHONPATH=src "$RUNNER_TEMP/test/bin/python" -m tests.installed apps/Veil.AppImage later/*-update.zip --network --uninstall --voice=/usr/share/sounds/alsa/Front_Left.wav
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-linux
@@ -90,7 +90,7 @@ jobs:
   windows:
     name: Windows
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     permissions:
       contents: read
       actions: read # SignPath compares the files with this run.
@@ -163,12 +163,30 @@ jobs:
             if ($facts.ProductName.Trim() -ne 'Veil' -or $facts.CompanyName.Trim() -ne 'Elly (lkotlarenko)' -or $facts.OriginalFilename.Trim() -ne $file.Name) { throw "$file does not say what it is" }
           }
       - run: python scripts/check_build.py dist/*-setup.exe dist/Veil/Veil.exe dist/Veil/versions/*/veil-app.exe
+      # A new computer does not have the runtime of Visual C++, but the ones of GitHub do. Whisper once only worked with it.
+      - name: Make this computer like a new one, and record a voice
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Speech
+          $voice = New-Object System.Speech.Synthesis.SpeechSynthesizer
+          $voice.SetOutputToWaveFile("$env:RUNNER_TEMP\voice.wav")
+          $voice.Speak("Please turn left at the next street. Then the station is on the left side.")
+          $voice.Dispose()
+          foreach ($name in 'msvcp140', 'vcomp140', 'vcruntime140', 'vcruntime140_1') {
+            $file = "$env:SystemRoot\System32\$name.dll"
+            if (Test-Path $file) {
+              takeown /f $file /a | Out-Null
+              icacls $file /grant 'Administrators:F' | Out-Null
+              Rename-Item $file "$name.hidden"
+            }
+            if (Test-Path $file) { throw "$name is still there" }
+          }
       - name: Try the installer
         run: |
           installed="$LOCALAPPDATA/Programs/Veil"
           MSYS2_ARG_CONV_EXCL='*' ./dist/*-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=setup.log || { cat setup.log; exit 1; }
           test -f "$installed/Veil.exe" && test -f "$APPDATA/Microsoft/Windows/Start Menu/Programs/Veil.lnk"
-          PYTHONPATH=src "$RUNNER_TEMP/test/Scripts/python" -m tests.installed "$installed/Veil.exe" later/*-update.zip --network --uninstall
+          PYTHONPATH=src "$RUNNER_TEMP/test/Scripts/python" -m tests.installed "$installed/Veil.exe" later/*-update.zip --network --uninstall --voice="$RUNNER_TEMP/voice.wav"
           for _ in $(seq 30); do test -e "$installed" || break; sleep 1; done
           test ! -e "$installed" || { find "$installed" | head -50; exit 1; }
           test ! -e "$APPDATA/Microsoft/Windows/Start Menu/Programs/Veil.lnk"
@@ -197,7 +215,7 @@ jobs:
   macos:
     name: macOS (${{ matrix.computer }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -282,7 +300,8 @@ jobs:
           plutil -p /Applications/Veil.app/Contents/Info.plist
           python scripts/check_build.py /Applications/Veil.app
           codesign --verify --strict --verbose=2 /Applications/Veil.app
-          PYTHONPATH=src "$RUNNER_TEMP/test/bin/python" -m tests.installed /Applications/Veil.app/Contents/MacOS/Veil later/*-update.zip --network --uninstall
+          say --output-file="$RUNNER_TEMP/voice.aiff" "Please turn left at the next street. Then the station is on the left side."
+          PYTHONPATH=src "$RUNNER_TEMP/test/bin/python" -m tests.installed /Applications/Veil.app/Contents/MacOS/Veil later/*-update.zip --network --uninstall --voice="$RUNNER_TEMP/voice.aiff"
           test ! -e /Applications/Veil.app
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

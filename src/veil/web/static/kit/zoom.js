@@ -9,20 +9,28 @@ const TAP = 10;
 /**
  * ``placed`` is called whenever the picture was moved or zoomed, ``changed`` only after zooming.
  * ``lifted`` is called when the last finger leaves, with the way it went.
+ * With ``exact``, the picture can be larger than the area even without zoom, and then it can be moved, too.
  * @typedef {{ dx: number, dy: number, time: number, moved: boolean }} Gesture
- * @param {{ area: HTMLElement, target: () => HTMLElement | null, changed?: () => void, placed?: () => void, lifted?: (event: PointerEvent, gesture: Gesture) => void }} options
+ * @param {{ area: HTMLElement, exact?: boolean, target: () => HTMLElement | null, changed?: () => void, placed?: () => void, lifted?: (event: PointerEvent, gesture: Gesture) => void }} options
  */
-export function createZoom({ area, target, changed = () => {}, placed = () => {}, lifted = () => {} }) {
+export function createZoom({ area, target, exact = false, changed = () => {}, placed = () => {}, lifted = () => {} }) {
   const view = { scale: 1, x: 0, y: 0 };
   let enabled = true;
 
+  /** How far the picture can go to each side. */
+  const limits = () => {
+    const element = exact ? target() : null;
+    const beyond = (/** @type {number} */ size, /** @type {number} */ room) => Math.max(0, (view.scale * size - room) / 2);
+    return [beyond(element?.offsetWidth || area.clientWidth, area.clientWidth), beyond(element?.offsetHeight || area.clientHeight, area.clientHeight)];
+  };
+  /** Whether there is more of the picture than the area shows. */
+  const movable = () => limits().some(limit => limit > 1);
   const place = () => {
-    const limitX = ((view.scale - 1) * area.clientWidth) / 2;
-    const limitY = ((view.scale - 1) * area.clientHeight) / 2;
+    const [limitX, limitY] = limits();
     view.x = Math.max(-limitX, Math.min(limitX, view.x));
     view.y = Math.max(-limitY, Math.min(limitY, view.y));
     const element = target();
-    if (element) element.style.transform = view.scale === 1 ? '' : `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
+    if (element) element.style.transform = view.scale === 1 && !view.x && !view.y ? '' : `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
     placed();
   };
   /** Zoom around a point. 0 goes back to the whole picture. @param {number} factor @param {number} [clientX] @param {number} [clientY] */
@@ -71,7 +79,7 @@ export function createZoom({ area, target, changed = () => {}, placed = () => {}
       view.x += now.x - before.x;
       view.y += now.y - before.y;
       zoom(now.distance / Math.max(1, before.distance), now.x, now.y);
-    } else if (view.scale > 1) pan(dx, dy);
+    } else if (movable()) pan(dx, dy);
   });
   /** @param {PointerEvent} event */
   const lift = event => {
@@ -85,5 +93,5 @@ export function createZoom({ area, target, changed = () => {}, placed = () => {}
   /** @param {boolean} on */
   const enable = on => { enabled = on; if (!on) { fingers.clear(); reset(); } };
 
-  return { zoom, pan, reset, place, enable, scale: () => view.scale };
+  return { zoom, pan, reset, place, enable, movable, scale: () => view.scale };
 }

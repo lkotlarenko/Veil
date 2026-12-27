@@ -26,6 +26,7 @@ export const LIBRARIES = [
   { group: 'fetched', name: '23 languages for Tesseract', licence: 'Apache-2.0', link: 'https://github.com/tesseract-ocr/tessdata_fast', text: t('One file for each language, two for Japanese') },
   { group: 'fetched', name: 'whisper.cpp 1.9.6', licence: 'MIT', link: 'https://github.com/ggml-org/whisper.cpp', text: t('Writing down what is said') },
   { group: 'fetched', name: '3 models for whisper.cpp', licence: 'MIT', link: 'https://huggingface.co/ggerganov/whisper.cpp', text: t('One file for each: 32, 60 or 190 MB') },
+  { group: 'fetched', name: 'Microsoft Visual C++ runtime 14.51', licence: 'Microsoft Software License Terms', link: 'https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files', text: t('Only on Windows: lets whisper.cpp, llama.cpp and Tesseract start') },
   { group: 'fetched', name: 'llama.cpp 1.1.1', licence: 'MIT', link: 'https://github.com/ggml-org/llama.cpp', text: t('Describing pictures in words') },
   { group: 'fetched', name: 'Qwen3.5-0.8B', licence: 'Apache-2.0', link: 'https://huggingface.co/Qwen/Qwen3.5-0.8B', text: t('Model for descriptions, 950 MB') },
   { group: 'fetched', name: 'Qwen3-VL-2B-Instruct', licence: 'Apache-2.0', link: 'https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct', text: t('The more exact model for descriptions, 1.6 GB') },

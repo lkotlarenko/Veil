@@ -234,13 +234,14 @@ if sys.platform == "win32":
         wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.ULONG,
     )  # fmt: skip
 
-    def desktop_folder() -> Path | None:
-        """Ask Windows, because the desktop is often in a folder of OneDrive."""
+    DESKTOP = "b4bfcc3a-db2c-424c-b029-7fe99a87c641"
+    DOWNLOADS = "374de290-123f-4565-9164-39c4925e467b"
+
+    def known_folder(name: str) -> Path | None:
+        """Ask Windows, because such folders are often on another disk or in a folder of OneDrive."""
         found = ctypes.c_void_p()
         try:
-            _shell32.SHGetKnownFolderPath(
-                ctypes.byref(_guid("b4bfcc3a-db2c-424c-b029-7fe99a87c641")), 0, None, ctypes.byref(found)
-            )
+            _shell32.SHGetKnownFolderPath(ctypes.byref(_guid(name)), 0, None, ctypes.byref(found))
             return Path(ctypes.wstring_at(found.value)) if found.value else None
         except OSError:
             return None

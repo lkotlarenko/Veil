@@ -143,7 +143,16 @@ def test_a_text_that_is_locked_while_the_model_looks_stays(room: Room, eyes: Eye
 def test_words_stay_with_the_content_of_a_file(room: Room, eyes: Eyes) -> None:
     room.describe("sea.png")
     old = room.id("sea.png")
-    (room.media / "sea.png").rename(room.media / "deep" / "renamed.png")
+
+    def renamed() -> bool:
+        """Windows refuses this for the moment in which Veil makes the small picture of the file."""
+        try:
+            (room.media / "sea.png").rename(room.media / "deep" / "renamed.png")
+        except PermissionError:
+            return False
+        return True
+
+    wait_for(renamed)
     info = (room.media / "deep" / "renamed.png").stat()
     twin = room.media / "twin.png"  # Another picture of the same size, from the same moment.
     twin.write_bytes(bytes(info.st_size))

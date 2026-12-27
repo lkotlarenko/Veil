@@ -122,7 +122,7 @@ export function createSounds(host, { put } = {}) {
     const start = async () => {
       if (!(await ready(REASON, () => { void start(); }))) return;
       const way = await host.choose(t('Add a sound'), [{ value: 'record', label: t('Record now'), note: t('With the microphone of this device'), icon: 'mic' }, { value: 'file', label: t('Choose a file'), note: t('Such as MP3, M4A, WAV or OGG'), icon: 'file-music' }]);
-      if (way === 'file') input.click();
+      if (way === 'file') void host.openFiles(input);
       if (way === 'record') { const file = await record(host); if (file) chosen([file]); }
     };
     return h('span', {}, button({ label: t('Sound'), icon: 'mic', onClick: () => { void start(); } }), input);

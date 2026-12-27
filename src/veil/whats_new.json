@@ -1,23 +1,23 @@
 {
-  "version": "2.1.0",
+  "version": "2.1.1",
   "notes": {
     "en": [
-      "Caption describes pictures in words, on your own computer.",
-      "The Gallery can show a description below each picture, and finds pictures by it.",
-      "What you write or lock yourself is never overwritten.",
-      "Folio also reads lists of sources that were made for Rakuyomi."
+      "Pictures and videos fit the screen again.",
+      "New in the viewer: the size on the screen, and the playback speed.",
+      "Whisper and llama.cpp can be set up on every Windows computer.",
+      "Choosing files begins with your downloads."
     ],
     "es": [
-      "Leyendas describe imágenes con palabras, en tu propio equipo.",
-      "La Galería puede mostrar una descripción debajo de cada imagen y encuentra imágenes por ella.",
-      "Lo que escribes o bloqueas tú nunca se sobrescribe.",
-      "Folio también lee listas de fuentes hechas para Rakuyomi."
+      "Las imágenes y los vídeos vuelven a caber en la pantalla.",
+      "Nuevo en el visor: el tamaño en la pantalla y la velocidad de reproducción.",
+      "Whisper y llama.cpp se pueden configurar en cualquier equipo con Windows.",
+      "Al elegir archivos, se empieza por tus descargas."
     ],
     "pt-BR": [
-      "Legendas descreve imagens em palavras, no seu próprio computador.",
-      "A Galeria pode mostrar uma descrição abaixo de cada imagem e encontra imagens por ela.",
-      "O que você mesmo escreve ou bloqueia nunca é sobrescrito.",
-      "O Folio também lê listas de fontes feitas para o Rakuyomi."
+      "As imagens e os vídeos voltam a caber na tela.",
+      "Novo no visualizador: o tamanho na tela e a velocidade de reprodução.",
+      "O Whisper e o llama.cpp podem ser configurados em qualquer computador com Windows.",
+      "Ao escolher arquivos, você começa pelos seus downloads."
     ]
   }
 }

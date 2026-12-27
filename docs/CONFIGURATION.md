@@ -1,6 +1,6 @@
 # Configuration
 
-*This describes Veil 2.1.0.*
+*This describes Veil 2.1.1.*
 
 Everything you need is in the app, mostly under **Settings**. This page is for people who
 want the details. The settings have these parts:

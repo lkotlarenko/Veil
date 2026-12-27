@@ -63,7 +63,7 @@ export function createGuestHost(addon, root, ask) {
     ...kit,
     addon, root,
     /** The version of the SDK. It grows with what Veil offers. The same as ``SDK`` in core/manifest.py. */
-    sdk: '2.0',
+    sdk: '2.1',
     /** The language of Veil for this person, such as ``es``, and texts in it. The words lie in ``locales/es.json`` of the addon. */
     language: LANGUAGE, t, many, number,
     /** Whether this Veil offers something, such as ``shareFile`` or ``store.all``. @param {string} name @returns {boolean} */

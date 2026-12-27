@@ -11,7 +11,9 @@ import os
 import socket
 import sys
 import threading
+import time
 from collections.abc import Callable, Iterator
+from datetime import date, datetime
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -125,6 +127,18 @@ def _no_limit_for_the_tests() -> Iterator[None]:
     before = [resource.getrlimit(kind) for kind in kinds]
     yield
     assert [resource.getrlimit(kind) for kind in kinds] == before, "run a helper in a process of its own"
+
+
+@pytest.fixture(autouse=True)
+def _today_is_today(request: pytest.FixtureRequest) -> None:
+    """All tests together take longer than an hour, so a day can end between the start and a test, or during one."""
+    if not hasattr(request.module, "TODAY"):
+        return
+    now = datetime.now()
+    left = 86400 - (now - now.replace(hour=0, minute=0, second=0, microsecond=0)).total_seconds()
+    if left < 30:
+        time.sleep(left + 0.1)
+    request.module.TODAY = date.today()
 
 
 @pytest.fixture(autouse=True)

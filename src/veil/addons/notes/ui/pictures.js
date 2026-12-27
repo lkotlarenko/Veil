@@ -44,7 +44,7 @@ export function createPictures(host) {
   /** A button that opens the pictures or the camera of the device. @param {string} label @param {(files: File[]) => void} chosen */
   const picker = (label, chosen) => {
     const input = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, on: { change: () => { chosen([...(input.files || [])]); input.value = ''; } } });
-    return h('span', {}, button({ label, icon: 'image-plus', onClick: () => input.click() }), input);
+    return h('span', {}, button({ label, icon: 'image-plus', onClick: () => { void host.openFiles(input); } }), input);
   };
 
   /** Take pictures and sounds that are pasted or dropped there. @param {HTMLElement} element @param {(files: File[]) => void} chosen @param {(files: File[]) => void} heard */

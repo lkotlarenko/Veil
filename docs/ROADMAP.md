@@ -35,6 +35,7 @@ the [changelog](../CHANGELOG.md).
 | 1.11 Together | 1.11.0 | Addons by others to discover inside Veil, the second version of the SDK, credits, sharing everywhere | Done |
 | 2.0 One whole | 2.0.0 | A pass over every screen in every language, a deep search for mistakes, tidy code and documents, a new website | Done |
 | 2.1 In your words | 2.1.0 | Caption: descriptions of pictures on the own computer, together with the Gallery and the search. Lists of sources for Rakuyomi in Folio | Done |
+| 2.1.1 The whole picture | 2.1.1 | Pictures and videos fit the screen, playback speed, Whisper on Windows, files begin with the downloads | Done |
 
 ## What the principles mean for each milestone
 

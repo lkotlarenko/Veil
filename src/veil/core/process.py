@@ -414,13 +414,20 @@ def conversation(
 class OwnProgram:
     """Another part of Veil itself, such as a new version. It may outlive the one that started it."""
 
-    def __init__(self, command: Sequence[str], environment: Mapping[str, str]) -> None:
+    def __init__(
+        self, command: Sequence[str], environment: Mapping[str, str], folder: Path | None = None
+    ) -> None:
         options: dict[str, Any] = {} if sys.platform == "win32" else {"start_new_session": True}
         if not Path(command[0]).is_absolute():
             raise ValueError("Programs need an absolute path.")
         try:
             self._process = subprocess.Popen(  # noqa: S603 - only Veil's own files
-                list(command), env=dict(environment), stdin=subprocess.DEVNULL, close_fds=True, **options
+                list(command),
+                env=dict(environment),
+                cwd=folder,
+                stdin=subprocess.DEVNULL,
+                close_fds=True,
+                **options,
             )
         except OSError as exc:
             raise ProcessError("Veil could not be started.") from exc

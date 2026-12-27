@@ -22,7 +22,7 @@ export function createPlaylists(kit) {
     host.go(`playlists/${found.id}`);
   });
   const make = () => host.askText({ title: t('New playlist'), label: t('Name'), confirm: t('Save'), maxLength: 120 }, async name => { host.go(`playlists/${(await host.api('playlist/save', { name })).id}`); });
-  const element = h('div', { class: 'stack fill tn-page' }, h('div', { class: 'row' }, button({ label: t('New playlist'), icon: 'plus', kind: 'primary', onClick: () => { void make(); } }), button({ label: t('Bring in a playlist file'), icon: 'file-up', onClick: () => file.click() }), file), place);
+  const element = h('div', { class: 'stack fill tn-page' }, h('div', { class: 'row' }, button({ label: t('New playlist'), icon: 'plus', kind: 'primary', onClick: () => { void make(); } }), button({ label: t('Bring in a playlist file'), icon: 'file-up', onClick: () => { void host.openFiles(file); } }), file), place);
   const live = host.live(() => host.api('playlists'), ({ playlists }) => {
     fill(place, playlists.length ? h('div', { class: 'tn-tiles' }, playlists.map((/** @type {any} */ list) => tile(kit, { name: list.name, note: `${songCount(list.songs)} · ${lasting(list.seconds)}`, picture: covers(kit, list.covers, 'list-music'), open: () => host.go(`playlists/${list.id}`) })))
       : host.emptyState({ icon: 'list-music', title: t('No playlists yet'), text: t('Make one here, or choose “Add to a playlist” next to a song. Playlist files of other players (.m3u) work, too.') }));

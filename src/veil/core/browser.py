@@ -8,6 +8,7 @@ import os
 import sys
 import threading
 
+from veil.core.known_folders import downloads_folder
 from veil.core.process import OwnProgram, ProcessError, find_binary, passed_environment, run
 
 # What a browser needs to appear on the screen of the user.
@@ -40,15 +41,26 @@ def screen_environment() -> dict[str, str]:
 
 
 def open_page(url: str) -> None:
-    """Show an address that Veil made itself. It never comes from a website."""
-    import webbrowser
+    """Show an address that Veil made itself. It never comes from a website.
 
+    A browser that starts now inherits the folder of the program that opened it, and on Windows its window for choosing
+    files begins there. So it gets the folder for downloads, and never the one in which Veil is installed.
+    """
+    folder = downloads_folder()
     if sys.platform == "linux" and (tool := find_binary("xdg-open")):
         # The browser must not get the libraries of an installed Veil, and it stays open after Veil.
         try:
-            opener = OwnProgram([str(tool), url], passed_environment() | screen_environment())
+            opener = OwnProgram([str(tool), url], passed_environment() | screen_environment(), folder)
         except ProcessError:
             return
         threading.Thread(target=opener.wait, daemon=True).start()
-    else:
-        webbrowser.open(url)
+        return
+    if sys.platform == "win32":
+        try:
+            os.startfile(url, cwd=folder)  # noqa: S606 - the page of this Veil
+            return
+        except OSError:
+            pass  # No browser is chosen. Python knows other ways to find one.
+    import webbrowser
+
+    webbrowser.open(url)

@@ -13,6 +13,7 @@ import { t } from '../kit/i18n.js';
 import { attempt, section } from './settings-parts.js';
 import { offerList, originBadge } from './settings-discover.js';
 import { confirmInstall, factsOf } from './stranger.js';
+import { openFiles } from '../kit/open-files.js';
 
 /**
  * @typedef {import('./stranger.js').Offer} Offer
@@ -163,7 +164,7 @@ export function communitySection(shell) {
     await look(false);
   }); } } }, address.element, h('div', { class: 'row' }, add));
   const actions = h('div', { class: 'row' }, button({ label: t('Look for addons and updates'), icon: 'search', onClick: () => { void look(true); } }),
-    button({ label: t('Install from a file'), icon: 'folder-open', kind: 'quiet', onClick: () => input.click() }));
+    button({ label: t('Install from a file'), icon: 'folder-open', kind: 'quiet', onClick: () => { void openFiles(input); } }));
   const input = h('input', { type: 'file', accept: '.veiladdon', hidden: true, 'aria-label': t('Addon file'), on: { change: () => { const file = input.files?.[0]; input.value = ''; if (file) void attempt(() => fromFile(file)); } } });
 
   /** @param {File} file */

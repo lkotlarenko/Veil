@@ -11,6 +11,7 @@ import platform
 import re
 import shutil
 import stat
+import struct
 import sys
 import sysconfig
 import tarfile
@@ -25,6 +26,8 @@ from typing import Any, Literal
 import pytest
 
 from tests.helpers import Answer, Browser, FakeWeb, Seen, finish, wait_for
+from tests.tools import FOLDER
+from tests.windows_parts import missing, needed
 from veil.app import Application
 from veil.core import binaries as binaries_module
 from veil.core.binaries import Binaries
@@ -511,6 +514,47 @@ def test_every_download_is_pinned_for_every_kind_of_computer() -> None:
                 assert not re.search("nonfree|unstable|/main/|/master/", source.url)
                 assert all(re.fullmatch(r"[A-Za-z0-9][\w.+-]*", name) for name in source.members.values())
     assert this_computer().split("-")[0] in {"linux", "macos", "windows"} or sys.platform
+
+
+@pytest.mark.skipif(sys.platform != "win32" or not FOLDER, reason="only with the programs for Windows")
+def test_windows_needs_nothing_that_is_not_there() -> None:
+    """Whisper once worked on every computer of GitHub, and on no computer without the runtime of Visual C++."""
+    checked = 0
+    for item in PACKAGES:
+        folder = Path(FOLDER) / item.id
+        if item.programs and folder.is_dir():
+            files = {file.name: file.read_bytes() for file in folder.iterdir() if file.is_file()}
+            assert not missing(files), item.name
+            checked += 1
+    assert checked >= 5
+
+
+def test_a_missing_library_is_noticed() -> None:
+    """A program that needs one library that Windows has, one beside it, and one that is nowhere."""
+    names = (b"KERNEL32.dll", b"beside.dll", b"MSVCP140.dll")
+    data = bytearray(1024)
+    data[:2], data[0x3C:0x40] = b"MZ", struct.pack("<I", 64)
+    struct.pack_into("<HH", data, 64 + 4, 0x8664, 1)
+    struct.pack_into("<H", data, 64 + 20, 240)
+    struct.pack_into("<H", data, 64 + 24, 0x20B)
+    struct.pack_into("<I", data, 64 + 24 + 112 + 8, 0x1000)  # Where the list of libraries is.
+    struct.pack_into("<8sIIII", data, 64 + 24 + 240, b".rdata", 512, 0x1000, 512, 512)
+    for number, name in enumerate(names):
+        struct.pack_into("<I", data, 512 + 20 * number + 12, 0x1000 + 100 + 20 * number)
+        data[512 + 100 + 20 * number : 512 + 100 + 20 * number + len(name)] = name
+    program = bytes(data)
+    assert needed(program) == {"kernel32.dll", "beside.dll", "msvcp140.dll"}
+    assert missing({"demo.exe": program, "Beside.dll": b""}) == {"demo.exe": {"msvcp140.dll"}}
+    assert not missing({"demo.exe": program, "beside.dll": b"", "msvcp140.dll": b""})
+
+
+def test_what_needs_the_runtime_of_microsoft_brings_it() -> None:
+    for name in ("whisper", "llama", "tesseract"):
+        for kind, sources in next(item for item in PACKAGES if item.id == name).sources.items():
+            brought = {file for source in sources for file in source.members.values()}
+            assert ({"msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll"} <= brought) == kind.startswith(
+                "windows"
+            )
 
 
 def test_every_part_belongs_to_something() -> None:

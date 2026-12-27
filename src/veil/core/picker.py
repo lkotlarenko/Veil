@@ -16,6 +16,7 @@ from typing import Any
 
 from veil.core.errors import Problem
 from veil.core.finding import plain
+from veil.core.known_folders import downloads_folder
 from veil.core.naming import natural
 from veil.security.paths import typed_folder
 
@@ -108,7 +109,7 @@ def _is_shown(entry: os.DirEntry[str]) -> bool:
 def places() -> list[Path]:
     """Return the user's own folder and every drive."""
     home = Path.home()
-    found = [home, *(home / name for name in ("Pictures", "Videos", "Movies", "Downloads"))]
+    found = [home, downloads_folder(), *(home / name for name in ("Pictures", "Videos", "Movies"))]
     if sys.platform == "win32":
         found += [Path(f"{letter}:\\") for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"]
     else:

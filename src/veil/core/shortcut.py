@@ -18,11 +18,11 @@ from typing import Protocol
 
 from veil.core import windows
 from veil.core.errors import Problem
+from veil.core.known_folders import desktop_folder
 from veil.core.process import ProcessError, find_binary, run
 from veil.core.versions import launcher_command
 
 PICTURE = "veil-icon.svg"  # In the data folder. The files of a version go away with its successor.
-_DESKTOP = re.compile(r'^XDG_DESKTOP_DIR="(\$HOME)?(/[^"\n]*)"\s*$', re.MULTILINE)
 _RESERVED = re.compile(r'(["`$\\])')
 
 
@@ -140,26 +140,12 @@ class WindowsShortcut:
         return Path(command[0]).name.encode("utf-16-le") in self.file.read_bytes()
 
 
-def _linux_desktop(home: Path) -> Path:
-    """Ask the file in which Linux keeps the names of such folders, because they are in the language of the person."""
-    config = Path(os.environ.get("XDG_CONFIG_HOME", ""))
-    try:
-        text = ((config if config.is_absolute() else home / ".config") / "user-dirs.dirs").read_text("utf-8")
-    except (OSError, ValueError):
-        text = ""
-    if found := _DESKTOP.search(text):
-        return Path(f"{home}{found[2]}" if found[1] else found[2])
-    return home / "Desktop"
-
-
 def for_this_desktop(picture: Path, data: Path, address: str) -> Shortcut | None:
     """``picture`` is the logo, ``data`` the folder of Veil, and ``address`` that of its page on this computer."""
-    home = Path.home()
+    desktop = desktop_folder()
     if sys.platform == "win32":
-        desktop = windows.desktop_folder() or home / "Desktop"
         return WindowsShortcut(desktop) if desktop.is_dir() else None
-    desktop = home / "Desktop" if sys.platform == "darwin" else _linux_desktop(home)
-    if not desktop.is_dir() or desktop == home:
+    if not desktop.is_dir() or desktop == Path.home():
         return None
     return (
         MacShortcut(desktop, address) if sys.platform == "darwin" else LinuxShortcut(desktop, picture, data)

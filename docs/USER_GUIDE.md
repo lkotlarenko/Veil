@@ -1,6 +1,6 @@
 # How to use Veil
 
-*This describes Veil 2.1.0.*
+*This describes Veil 2.1.1.*
 
 Every tool works by touch, mouse, keyboard and gamepad. Large tools have a short help of their own. Settings, folders and limits are
 in [CONFIGURATION.md](CONFIGURATION.md), and the installation is explained in the [README](../README.md#install).
@@ -86,6 +86,9 @@ The Gallery marks moving pictures. Under **Sort and filter**, choose **Moving pi
 - **Editor** changes them frame by frame, see [below](#editor-moving-pictures).
 
 ## Watching without distractions
+
+Every picture and video begins whole. **Size on the screen** at the top fills the screen, stretches, or shows the original size, and puts zoom and place back.
+With a keyboard, press Z. **Speed** next to the controls of a video goes from 0.25 to 2 times. With a keyboard, press < or >.
 
 While a video plays, its controls disappear after three seconds. Move the mouse or tap the video to see them. They stay while the video is paused, while the mouse is on them, and while
 you use them with a keyboard or a gamepad. **Hide controls** at the top puts them away until you ask for them: click or tap the video, choose **Show controls**, press H, or press the

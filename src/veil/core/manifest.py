@@ -37,7 +37,7 @@ from veil.core.settings import Setting
 
 SDK_VERSION = 2
 SDK_VERSIONS = (1, 2)  # Those of the first version still work, but cannot use what came with the second.
-SDK = "2.0"  # What addons read as ``host.sdk``. The second number grows with each addition.
+SDK = "2.1"  # What addons read as ``host.sdk``. The second number grows with each addition.
 FILE = "veil-addon.json"
 MAX_MANIFEST = 64 * 1024
 MAX_SETTINGS = 30

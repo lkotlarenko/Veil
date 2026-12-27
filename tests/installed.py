@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tries an installed Veil from its first start to its removal. The workflow for releases runs this.
 
-``python -m tests.installed LAUNCHER UPDATE [--uninstall] [--network]``. UPDATE is the update file of a later version.
+``python -m tests.installed LAUNCHER UPDATE [--uninstall] [--network] [--voice=FILE]``. UPDATE is the update file of a later
+version. The voice says something with the word “left”, and Veil fetches its helper programs to write it down.
 ``--network`` opens Veil to other devices for a moment.
 scripts/build_later.py makes one.
 The installed copy stays exactly as it will be published: this program plays GitHub, signs the
@@ -26,7 +27,7 @@ from typing import Any
 
 from tests.comics import cbz, pdf
 from tests.helpers import PASSWORD, Browser, FakeWeb, finish, wait_for
-from tests.installed_parts import helpers, nowhere, pasted, phone, previews, websites
+from tests.installed_parts import helpers, nowhere, pasted, phone, previews, subtitles, websites
 from tests.signing import Signer
 from tests.test_cards_packages import modern
 from tests.test_updates import GitHub
@@ -64,6 +65,11 @@ class Installed:
         environment = {**os.environ, "VEIL_KEY_STORE": "file", **nowhere(self._base)}
         for name in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV"):
             environment.pop(name, None)
+        if (
+            sys.platform == "win32"
+        ):  # Not the many programs of the computers of GitHub, which bring libraries of their own.
+            system = os.environ["SYSTEMROOT"]
+            environment["PATH"] = os.pathsep.join((rf"{system}\System32", system))
         # Some servers say in their settings that they have no desktop. This one has the usual folder.
         environment["XDG_CONFIG_HOME"] = str(self._base / "config")
         if sys.platform == "linux":
@@ -215,7 +221,7 @@ def read(installed: Installed, base: Path) -> None:
         assert page.status == 200 and page.headers["Content-Type"].startswith("image/"), page.body[:300]
 
 
-def main(launcher: Path, update: Path, uninstall: bool, network: bool) -> None:
+def main(launcher: Path, update: Path, uninstall: bool, network: bool, voice: Path | None) -> None:
     match = re.fullmatch(r"Veil-([\d.]+)-(.+)-update\.zip", update.name)
     assert match and match[2] == this_computer(), "The update is for another computer."
     good = match[1]
@@ -255,6 +261,10 @@ def main(launcher: Path, update: Path, uninstall: bool, network: bool) -> None:
 
             step("Pictures in Notes and Scan")
             pasted(installed.browser)
+
+            if voice is not None:
+                step("Helper programs from the internet, and subtitles for a video")
+                subtitles(installed.browser, base, installed.folders.data, voice, "left")
 
             if network:
                 step("A phone")
@@ -324,4 +334,12 @@ if __name__ == "__main__":
         Path(sys.argv[2]).resolve(),
         "--uninstall" in sys.argv[3:],
         "--network" in sys.argv[3:],
+        next(
+            (
+                Path(given.removeprefix("--voice=")).resolve()
+                for given in sys.argv[3:]
+                if given.startswith("--voice=")
+            ),
+            None,
+        ),
     )

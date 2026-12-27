@@ -103,7 +103,13 @@ def open_page(chromium: Any, filled: Application, browser: Browser) -> Iterator[
     problems: list[str] = []
 
     def start(
-        place: str = "", *, login: bool = True, expect: str = "", attacks: bool = False, **options: Any
+        place: str = "",
+        *,
+        login: bool = True,
+        expect: str = "",
+        attacks: bool = False,
+        own_picker: bool = False,
+        **options: Any,
     ) -> Any:
         context = chromium.new_context(
             **{"viewport": {"width": 1280, "height": 800}, "reduced_motion": "reduce", **options}
@@ -113,6 +119,8 @@ def open_page(chromium: Any, filled: Application, browser: Browser) -> Iterator[
         if login:
             name, _, value = browser.cookie.partition("=")
             context.add_cookies([{"name": name, "value": value, "url": f"http://127.0.0.1:{browser.port}"}])
+        if not own_picker:  # The tests hand files to the older window, which every browser has.
+            context.add_init_script("window.showOpenFilePicker = undefined")
         page = context.new_page()
 
         def note(text: str) -> None:
