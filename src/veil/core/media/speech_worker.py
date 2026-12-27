@@ -108,6 +108,8 @@ def load(path: str) -> Any:
     folder = Path(path).parent
     if sys.platform == "win32":
         os.add_dll_directory(str(folder))
+        # The program of an installed Veil takes the present folder out of the search, and the library looks nowhere else.
+        ctypes.WinDLL("kernel32").SetDllDirectoryW(str(folder))
     os.chdir(folder)
     library = ctypes.CDLL(path)
     base = ctypes.CDLL(str(folder / "ggml.dll")) if sys.platform == "win32" else library

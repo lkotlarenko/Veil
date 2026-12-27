@@ -6,7 +6,7 @@ A small version that repairs what did not work.
 
 ### Fixed
 - **Pictures and videos fit the screen again.** The viewer showed many of them too large and cut off, above all on phones and in narrow windows. Now you always see the whole picture first.
-- **Whisper and llama.cpp work on every Windows computer.** They need a library of Microsoft that a new computer does not have, so setting them up failed. Veil now fetches it together with them. If it did not work for you, open **Settings**, **Advanced** and set it up again.
+- **Whisper and llama.cpp work on every Windows computer.** In the installed Veil, Whisper did not find its own parts. Both also need a library of Microsoft that a new computer does not have, which Veil now fetches together with them. If it did not work for you, open **Settings**, **Advanced** and set it up again.
 - **Choosing files begins with your downloads,** and no longer in the folder in which Veil is installed. Later, browsers such as Chrome and Edge begin where you chose something the last time.
 - **Tasks at a certain time,** such as deleting an old file in Drop, could happen a minute late now and then.
 
