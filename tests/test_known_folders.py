@@ -50,6 +50,7 @@ def test_a_browser_begins_with_the_downloads(home: Path, monkeypatch: pytest.Mon
 
     monkeypatch.setattr(browser, "find_binary", lambda name: Path("/usr/bin") / name)
     monkeypatch.setattr(browser, "OwnProgram", Opener)
+    monkeypatch.setattr(browser, "screen_environment", dict)  # It asks a program of Linux.
     browser.open_page("http://127.0.0.1:1/")
     assert started == [("http://127.0.0.1:1/", home / "Downloads")]
 
