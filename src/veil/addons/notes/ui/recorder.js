@@ -143,7 +143,6 @@ export async function record(host) {
   const done = button({ label: t('Done'), icon: 'square', kind: 'primary', first: true, onClick: finish });
   fill(body, h('div', { class: 'notes-recorder' }, state, time, bars), h('div', { class: 'dialog-actions' }, pause, done));
   element.addEventListener('cancel', event => { event.preventDefault(); void leave(); });
-  element.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); void leave(); } }); // Browsers close a dialog at the second press, whatever it says.
   const warn = (/** @type {BeforeUnloadEvent} */ event) => event.preventDefault();
   addEventListener('beforeunload', warn);
   recorder.start(1000);

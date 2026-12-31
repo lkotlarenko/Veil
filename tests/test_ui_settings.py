@@ -33,7 +33,9 @@ def test_an_addon_disappears_and_comes_back(
     expect(page.locator(".tile img.ready").first).to_be_visible()
     other = open_page("", **size)
     expect(other.locator(".addon-card", has_text="Gallery")).to_be_visible()
-    page.evaluate("location.hash = '#/settings/addons'")
+    wait_for(lambda: not filled.jobs.is_busy("gallery"))  # Veil would ask first.
+    page.goto(f"{page.url.split('#')[0]}#/settings/addons")
+    page.reload()
     switch = page.get_by_role("switch", name="Gallery")
     switch.click()
     expect(page.get_by_text("Gallery is off. Its settings and data stay.")).to_be_visible()

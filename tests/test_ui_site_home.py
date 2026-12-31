@@ -38,6 +38,7 @@ def test_every_summary_says_something_and_leads_somewhere(visit: Open, size: dic
     page = visit(**size)
     offered = [one["id"] for one in shell(page, "home/glances")["all"]]
     page.evaluate("([widgets, language]) => { localStorage.setItem('veil.demo.home', JSON.stringify({ widgets })); document.cookie = `veil_language=${language};path=/`; }", [offered, language])  # fmt: skip
+    page.wait_for_load_state("networkidle")
     page.reload()
     wait_for(lambda: page.locator(".glance").count() >= 11)
     assert set(offered) == {one["id"] for one in shell(page, "home/glances")["glances"]}

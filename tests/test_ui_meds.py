@@ -419,6 +419,7 @@ def test_the_photo_is_a_part_of_the_form(open_page: OpenPage, meds: MedsAddon, t
     page.get_by_role("button", name="Save", exact=True).click()
     wait_for(lambda: meds.cabinet.get(medicine.id).photo not in ("", medicine.photo))
     assert [file.stem for file in folder.iterdir()] == [meds.cabinet.get(medicine.id).photo]
+    page.wait_for_url(lambda address: "/edit/" not in address)  # The form closes by itself.
 
     page.evaluate("location.hash = '#/meds/medicines'")
     expect(page.locator(".md-list")).to_be_visible()

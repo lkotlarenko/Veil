@@ -974,6 +974,27 @@ def test_veil_can_be_used_with_a_gamepad_alone(chromium: Any, filled: Applicatio
         context.close()
 
 
+@pytest.mark.parametrize("dismissible", [True, False])
+def test_escape_never_closes_a_window_that_wants_to_stay(open_page: OpenPage, dismissible: bool) -> None:
+    """Browsers close a window at the second press, whatever it says. In a book, that once closed more than a panel."""
+    page = open_page("#/")
+    expect(page.locator(".addon-card").first).to_be_visible()
+    page.evaluate(
+        """dismissible => import('/kit/dialog.js').then(({ showModal }) => {
+          const dialog = Object.assign(document.createElement('dialog'), { id: 'stays', innerHTML: '<button data-first>One</button>' });
+          let left = 3;
+          dialog.addEventListener('cancel', event => { if (dismissible && left) { left -= 1; event.preventDefault(); } });
+          void showModal(dialog, { dismissible });
+        })""",
+        dismissible,
+    )
+    for _ in range(3):
+        page.keyboard.press("Escape")
+        expect(page.locator("#stays")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator("#stays")).to_have_count(0 if dismissible else 1)
+
+
 def test_the_on_screen_keyboard_can_be_used_by_touch(open_page: OpenPage) -> None:
     page = open_page("#/settings/gamepad", **PHONE)
     page.get_by_role("group", name="On-screen keyboard").get_by_role("button", name="Always").tap()

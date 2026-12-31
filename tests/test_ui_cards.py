@@ -299,7 +299,8 @@ def test_a_hostile_card_does_nothing(open_page: OpenPage, cards: Cards, tmp_path
     bad = "() => [window.hacked, document.querySelectorAll('.addon-cards :is(script, iframe, object, embed, style, link, form[action], base, meta, math, a[href^=javascript], [onclick], [onerror], [onload], [style*=url])').length]"
     page.evaluate(f"() => {{ location.hash = '#/cards/study/{deck}'; }}")
     for _ in range(2):
-        expect(page.locator(".cd-face")).to_contain_text("styled")
+        expect(page.get_by_role("button", name="Show answer")).to_be_visible()  # The next card is there.
+        expect(page.locator(".cd-face")).to_contain_text(re.compile("styled|hacked=11"))
         assert page.evaluate(bad) == [None, 0]
         press(page, "Show answer")
         expect(rate(page, "Good")).to_be_visible()

@@ -199,8 +199,10 @@ export function startKeyboardAndPointer() {
     const target = event.target;
     const typing = isTextField(target);
     if (event.key === 'Escape') {
-      // An open dialog closes by itself.
-      if (currentScope() === document.body) { event.preventDefault(); perform('back'); }
+      if (target instanceof HTMLSelectElement && currentScope() !== document.body) return; // It may only close its list.
+      event.preventDefault();
+      // Left to itself, a browser closes a dialog at the second press, even if the dialog wants to stay.
+      if (!dismissTop()) perform('back');
       return;
     }
     const action = KEYS[event.key];

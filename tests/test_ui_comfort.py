@@ -69,6 +69,7 @@ def test_the_wishes_of_the_device_count_until_somebody_chooses(open_page: OpenPa
     choose(page, "Contrast", "Normal")
     choose(page, "Animations", "Normal")
     expect(html).to_have_attribute("data-focus", "normal")
+    expect(html).to_have_attribute("data-motion", "full")  # Veil has saved it.
     assert page.evaluate(STYLE, "--quick") == "140ms"
     choose(page, "Animations", "Match this device")
     page.emulate_media(reduced_motion="no-preference")
@@ -143,7 +144,7 @@ def test_addons_by_others_follow_the_choices(open_page: OpenPage, veil: Applicat
     Repository(web).offer(manifest())
     install(veil)
     page = open_page("#/")
-    page.evaluate("localStorage.setItem('veil.prefs', JSON.stringify({ textSize: 130, contrast: 'high', motion: 'less' }))")  # fmt: skip
+    page.evaluate("import('/kit/prefs.js').then(({ setPrefs }) => setPrefs({ textSize: 130, contrast: 'high', motion: 'less' }))")  # fmt: skip
     page.reload()
     page.evaluate("location.hash = '#/x-hello'")
     html = page.frame_locator(".guest-frame").locator("html")
