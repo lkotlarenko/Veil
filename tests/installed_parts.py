@@ -144,7 +144,7 @@ def subtitles(browser: Browser, base: Path, data: Path, voice: Path, word: str) 
         return list(browser.get(f"{gallery}/items?list={listing}").json["items"])
 
     wait_for(lambda: [item["name"] for item in shown()] == ["São João.mp4"], PATIENCE)
-    video = shown()[0]["id"]
+    video = str(shown()[0]["id"])
     started = browser.post(f"{gallery}/subtitles/write", {"ids": [video], "language": "en"})
     assert started.status == 200, started.body
     ended = _ended(browser, started.json["job"]["id"])

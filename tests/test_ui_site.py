@@ -485,6 +485,7 @@ def test_the_own_veil_is_only_remembered_here_and_never_leads_away(visit: Open, 
         field.fill(right)
         with page.expect_request(address):
             go.click()
+        page.wait_for_url("chrome-error://**")  # The page of the browser would come in between otherwise.
         page.goto(f"{site}download/")
         expect(field).to_have_value(address)
     page.get_by_role("button", name="Forget it").click()

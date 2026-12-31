@@ -136,7 +136,11 @@ class Binaries:
 
     def _is_whole(self, package: Package) -> bool:
         """An older Veil may have unpacked fewer programs of the same version."""
-        return all(self._own(package, program) for program in package.programs)
+        # A file that runs on every system, such as yt-dlp, has no ending on Windows either.
+        return all(
+            self._own(package, program) or (self._folder / package.id / program).is_file()
+            for program in package.programs
+        )
 
     def _present(self, package_id: str) -> Package:
         """Describe the version that is set up, which can be newer than the one in the catalogue."""

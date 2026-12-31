@@ -336,6 +336,19 @@ def test_a_part_brings_its_library_and_goes_alone(shelf: Shelf) -> None:
     assert list(shelf.folder.iterdir()) == []
 
 
+@pytest.mark.parametrize("computer", ["linux-x64", "macos-arm64", "windows-x64"])
+def test_one_file_for_every_system_is_complete_without_an_ending(
+    veil: Application, web: FakeWeb, tmp_path: Path, computer: str
+) -> None:
+    """On Windows, Veil once offered the same version again and again, because it missed an ``.exe``."""
+    web.pages["demo.example"] = Answer(body=b"zip")
+    single = package(b"", version_options=(), from_system=False, sources={"any": (Source("https://demo.example/demo", 3, hashlib.sha256(b"zip").hexdigest()),)})  # fmt: skip
+    binaries = Binaries(tmp_path / "programs", web.client(), veil.jobs, [single], computer, system=(99,))
+    assert finish(veil.jobs, binaries.install(["demo"]).id).state == SUCCEEDED
+    (shown,) = binaries.public({})
+    assert (shown["state"], shown["outdated"]) == ("own", False)
+
+
 def test_a_changed_part_is_never_used(shelf: Shelf) -> None:
     binaries = shelf.open()
     shelf.install(binaries, "demo-one")

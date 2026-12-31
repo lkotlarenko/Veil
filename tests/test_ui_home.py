@@ -285,18 +285,24 @@ def test_favourite_tools_are_ready_before_somebody_opens_them(
 def test_the_clock_and_the_week_hold_on_every_device(open_page: OpenPage, filled: Application) -> None:
     said = """Promise.all([import('/kit/i18n.js'), import('/kit/days.js')]).then(([{ LOCALE }]) =>
       [new Date(2026, 0, 1, 15, 5).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' }), document.querySelector('[data-weekday]')?.textContent || ''])"""
+
+    def clock(page: Any) -> str:
+        """How the page writes times, or nothing while it loads once more."""
+        try:
+            return str(page.evaluate(said)[0])
+        except playwright.Error:
+            return ""
+
     page = open_page("#/settings/general")
     assert "PM" in page.evaluate(said)[0]
     page.get_by_role("group", name="Time format").get_by_role("button", name="24-hour").click()
     wait_for(lambda: filled.home.public()["clock"] == "h23")
-    page.wait_for_load_state()
+    wait_for(lambda: clock(page) == "15:05")  # The page loads once more with the new choice.
     expect(page.get_by_role("button", name="24-hour")).to_have_attribute("aria-pressed", "true")
-    page.wait_for_timeout(500)  # The page loads once more with the new choice.
-    wait_for(lambda: page.evaluate(said)[0] == "15:05")
     page.get_by_role("group", name="First day of the week").get_by_role("button", name="Monday").click()
     wait_for(lambda: filled.home.public()["week"] == "monday")
     other = open_page("#/calendar")  # A new device loads once more, and then writes times the same way.
-    wait_for(lambda: other.evaluate(said)[0] == "15:05")
+    wait_for(lambda: clock(other) == "15:05")
     expect(other.locator(".ca-names span").first).to_have_text("Mon")
     filled.home.change({"week": "sunday"})
     other.reload()
