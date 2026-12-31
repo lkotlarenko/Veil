@@ -31,6 +31,7 @@
 - **Descriptions of pictures were short and vague.** Veil itself asked for one short sentence. The new questions ask for people, clothes, places, light and words in the picture.
 - **Fetch** keeps a pause that you choose in the very first moment of a download.
 - **Pressing Escape twice** in a hurry closed a whole book or video instead of only the panel in it.
+- **On Windows,** opening a small book or picture for a moment took as much memory as the largest one that Veil allows.
 
 ### Good to know
 - **Folio does not get around browser checks.** It never solves one, never disguises its connections, and never uses services that do. After your check, it sends the cookie together with the name of the browser in which you passed it, because sites expect both. Some sites refuse programs such as Veil even after a check that you passed. Then read there in your browser.

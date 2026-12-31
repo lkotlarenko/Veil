@@ -56,6 +56,15 @@ def open_plain(path: str) -> BinaryIO:
     return os.fdopen(descriptor, "rb")
 
 
+def read_whole(file: BinaryIO, most: int) -> bytes:
+    """Read a file that has to fit into the memory. ``read(most)`` would set aside room for the largest one each time."""
+    size = file.seek(0, os.SEEK_END)
+    file.seek(0)
+    if size > most:
+        raise Refused("large")
+    return file.read(size)
+
+
 def skip_empty_frames(image: Image.Image) -> None:
     """Many moving pictures begin with nothing. Go to the first frame that shows something, if there is one soon."""
     if image.format not in {"GIF", "PNG", "WEBP", "AVIF"} or not getattr(image, "is_animated", False):

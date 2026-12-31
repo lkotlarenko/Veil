@@ -11,7 +11,7 @@ from html import unescape
 from typing import BinaryIO
 
 from veil.addons.docs.formats.common import MAX_PICTURE, Document, Pictures, tidy
-from veil.core.media.picture_worker import Refused
+from veil.core.media.picture_worker import Refused, read_whole
 from veil.core.packed import MAX_PART
 from veil.core.text.blocks import own_text
 from veil.core.text.checked import web_link
@@ -51,9 +51,7 @@ def read_html(text: str) -> Document:
 
 
 def read_text(file: BinaryIO, kind: str) -> Document:
-    data = file.read(MAX_PART + 1)
-    if len(data) > MAX_PART:
-        raise Refused("large")
+    data = read_whole(file, MAX_PART)
     if b"\0" in data[:4096] and not data.startswith((b"\xff\xfe", b"\xfe\xff")):
         raise Refused("broken")
     if kind == "html":

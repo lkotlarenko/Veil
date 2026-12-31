@@ -38,7 +38,7 @@ from veil.core.media.picture_chunks import (
     clean_png,
     clean_webp,
 )
-from veil.core.media.picture_worker import FORMATS, MAX_PIXELS, Refused, open_plain
+from veil.core.media.picture_worker import FORMATS, MAX_PIXELS, Refused, open_plain, read_whole
 from veil.core.xml import BadXml, read_xml
 
 MAX_FILE = 200 * 1024**2
@@ -442,9 +442,7 @@ def save_options(notes: Notes, form: str) -> dict[str, Any]:
 def relabel(path: str, keep: bool, fields: Mapping[str, str]) -> bytes:
     """Return the same picture with other details. Nothing is encoded again, so it looks exactly as before."""
     with open_plain(path) as file:
-        data = file.read(MAX_FILE + 1)
-    if len(data) > MAX_FILE:
-        raise Refused("large")
+        data = read_whole(file, MAX_FILE)
     with opened(path) as image:
         form, size, pictures = image.format or "", image.size, _pictures(image)
         form = "JPEG" if form == "MPO" else form

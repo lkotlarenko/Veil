@@ -300,6 +300,9 @@ def test_a_picture_that_is_repaired_meanwhile_is_not_forgotten(
     veil: Application, browser: Browser, gallery: GalleryAddon, media: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """While Veil still tries to read the broken file, somebody puts a good one in its place."""
+    # Otherwise Veil may read the file before the test does.
+    off = browser.post("/api/settings", {"addon": "gallery", "values": {"previews": False}})
+    assert off.status == 200, off.body
     add(media, "bad.png", b"not a picture")
     open_gallery(browser, veil)
     read = gallery.previews.get

@@ -14,7 +14,7 @@ from typing import Any, BinaryIO
 
 from veil.addons.books.formats.common import MAX_FILE, MAX_TEXT, About, Book, Section, year_of
 from veil.addons.books.formats.packing import Huffman, unpack_palm
-from veil.core.media.picture_worker import Refused
+from veil.core.media.picture_worker import Refused, read_whole
 from veil.core.text.blocks import plain_text
 from veil.core.text.css import Sheet
 from veil.core.text.html_reader import HtmlReader, as_html
@@ -30,9 +30,7 @@ OUTSIDE = ("http://", "https://", "mailto:")
 
 class Mobi:
     def __init__(self, file: BinaryIO) -> None:
-        data = file.read(MAX_FILE + 1)
-        if len(data) > MAX_FILE:
-            raise Refused("large")
+        data = read_whole(file, MAX_FILE)
         if data[:3] == b"TPZ" or data[:8] == b"\xeaDRMION\xee" or data[:4] == b"CONT":
             raise Refused("format")
         if data[60:68] not in {b"BOOKMOBI", b"TEXtREAd"}:

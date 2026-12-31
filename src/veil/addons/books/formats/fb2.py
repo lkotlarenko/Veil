@@ -13,7 +13,7 @@ from xml.etree.ElementTree import Element
 
 from veil.addons.books.formats.common import MAX_FILE, MAX_PICTURE, About, Book, Section, number_of, year_of
 from veil.addons.books.formats.epub import found, local, text_of
-from veil.core.media.picture_worker import Refused
+from veil.core.media.picture_worker import Refused, read_whole
 from veil.core.text.blocks import MAX_DEPTH, Block, Run, plain_text
 from veil.core.xml import BadXml, read_xml
 
@@ -27,7 +27,7 @@ def unpacked(file: BinaryIO) -> bytes:
     head = file.read(4)
     file.seek(0)
     if not head.startswith(b"PK"):
-        data = file.read(MAX_XML + 1)
+        data = read_whole(file, MAX_XML)
     else:
         try:
             with zipfile.ZipFile(file) as archive:

@@ -16,7 +16,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager, nullcontext
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from email.message import Message
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -295,6 +295,10 @@ def finish(engine: JobEngine, job_id: str, seconds: float = PATIENCE) -> Job:
         assert job is not None
         return job
 
+    # Some jobs are forgotten a second after their end, and a slow computer may look later than that.
+    job = current()
+    if job.handler.keep < PATIENCE and (job.addon, job.kind) in engine._handlers:
+        job.handler = engine._handlers[job.addon, job.kind] = replace(job.handler, keep=PATIENCE)
     wait_for(lambda: current().state not in UNFINISHED and job_id not in engine._running, seconds)
     return current()
 

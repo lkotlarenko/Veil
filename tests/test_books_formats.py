@@ -4,9 +4,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import struct
+import tracemalloc
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -283,6 +285,21 @@ def test_a_damaged_mobi_never_does_more_than_fail(prepare: Opened) -> None:
             prepare("mobi", data[:size])
         except (Refused, ValueError, IndexError, struct.error):
             pass
+
+
+def test_a_small_book_needs_little_memory(tmp_path: Path) -> None:
+    """Each look once took the memory of the largest book. Windows really sets it aside, and that takes time."""
+    for kind, data in {"mobi": _old(), "txt": b"Hello", "fb2": b"<FictionBook/>"}.items():
+        path = tmp_path / kind
+        path.write_bytes(data)
+        tracemalloc.start()
+        try:
+            with contextlib.suppress(Refused):
+                book_worker.do({"do": "about", "kind": kind, "path": str(path), "name": "book"})
+            _, most = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        assert most < 8 * 1024**2, kind
 
 
 # --- Texts and pages ---

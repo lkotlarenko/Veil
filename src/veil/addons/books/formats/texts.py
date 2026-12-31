@@ -9,7 +9,7 @@ from pathlib import PurePath
 from typing import BinaryIO
 
 from veil.addons.books.formats.common import MAX_TEXT, About, Book, Section
-from veil.core.media.picture_worker import Refused
+from veil.core.media.picture_worker import Refused, read_whole
 from veil.core.text.blocks import own_text
 from veil.core.text.markdown_reader import MarkdownReader
 from veil.core.text.plain_reader import decode, read_plain
@@ -18,9 +18,7 @@ _FRONT = re.compile(r"\A---[ \t]*\n(.{0,10000}?)\n---[ \t]*\n", re.S)
 
 
 def read_text(file: BinaryIO, kind: str, name: str) -> Book:
-    data = file.read(MAX_TEXT + 1)
-    if len(data) > MAX_TEXT:
-        raise Refused("large")
+    data = read_whole(file, MAX_TEXT)
     if b"\0" in data[:4096] and not data.startswith((b"\xff\xfe", b"\xfe\xff")):
         raise Refused("broken")
     text = decode(data)
