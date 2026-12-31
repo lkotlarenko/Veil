@@ -166,7 +166,8 @@ def test_keys_in_the_page(open_page: OpenPage, filled: Application, site: Site, 
     page.get_by_label("API key or token").fill(KEY)
     assert page.evaluate(CHECK_DESIGN) == [], "add"
     page.get_by_role("dialog").get_by_role("button", name="Add", exact=True).click()
-    expect(page.get_by_text("Added Site Example")).to_be_visible()
+    # The dialog and the message both say it for a moment.
+    expect(page.get_by_text("Added Site Example").first).to_be_visible()
 
     page.get_by_role("button", name="Sources", exact=True).click()
     entry = page.get_by_role("dialog", name="Sources").get_by_role("listitem").filter(has_text="Site Example")

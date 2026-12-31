@@ -36,7 +36,7 @@ the [changelog](../CHANGELOG.md).
 | 2.0 One whole | 2.0.0 | A pass over every screen in every language, a deep search for mistakes, tidy code and documents, a new website | Done |
 | 2.1 In your words | 2.1.0 | Caption: descriptions of pictures on the own computer, together with the Gallery and the search. Lists of sources for Rakuyomi in Folio | Done |
 | 2.1.1 The whole picture | 2.1.1 | Pictures and videos fit the screen, playback speed, Whisper on Windows, files begin with the downloads | Done |
-| 2.2 Said and seen | 2.2.0 | Subtitles that are written and translated on the own computer, a Compressor that checks the quality, richer descriptions, photos in Meds, one search for all sites in Folio, decks to start with in Cards, browser checks that people pass themselves, settings in groups, much faster checks on GitHub | Done |
+| 2.2 Said and seen | 2.2.1 | Subtitles that are written and translated on the own computer, a Compressor that checks the quality, richer descriptions, photos in Meds, one search for all sites in Folio, decks to start with in Cards, browser checks that people pass themselves, settings in groups, much faster checks on GitHub | Done |
 
 ## What the principles mean for each milestone
 

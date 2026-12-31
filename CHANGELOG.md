@@ -1,6 +1,8 @@
 # Changelog
 
-## 2.2.0 — Said and seen
+## 2.2.1 — Said and seen
+
+There is no release 2.2.0. A check of its files failed, so everything that was meant for it is in this version.
 
 ### Added
 - **Subtitles for videos.** Veil listens to a video and writes its subtitles, on your own computer. You find this in Caption, in the details of a video in the Gallery, and in the player under **Subtitles**. Make them for one video, for many at once, or for every video that you open. Correct a line, lock the text, save it as SRT or VTT, or put it next to the video.

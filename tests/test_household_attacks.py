@@ -12,6 +12,7 @@ import itertools
 import json
 import re
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -387,7 +388,10 @@ def test_live_news_go_to_one_person(veil: Application, anna: Person, ben: Person
         finally:
             ben.space.events.forget(subscription)
 
-    assert asyncio.run(reconnect()) == (False, []), "the place in Anna's news means nothing in his"
+    # In a thread of its own, because a browser of another test may still have its loop in this one.
+    with ThreadPoolExecutor(1) as pool:
+        found = pool.submit(lambda: asyncio.run(reconnect())).result()
+    assert found == (False, []), "the place in Anna's news means nothing in his"
 
 
 def test_a_message_of_a_member_never_reaches_the_screen_of_the_computer(

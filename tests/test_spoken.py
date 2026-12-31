@@ -395,6 +395,7 @@ def test_the_real_model_translates_in_place(room: Room) -> None:
     assert set(TARGETS) >= {"en", "es", "pt-BR"}
 
 
+@needs_tools
 def test_the_choice_is_remembered(cinema: Cinema, tongue: Tongue, browser: Browser) -> None:
     options = cinema.browser.get(f"{BASE}subtitles/options").json
     assert options["auto"] is False and {one["id"] for one in options["targets"]} == set(TARGETS)

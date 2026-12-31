@@ -1,6 +1,6 @@
 # How to use Veil
 
-*This describes Veil 2.2.0.*
+*This describes Veil 2.2.1.*
 
 Every tool works by touch, mouse, keyboard and gamepad. Large tools have a short help of their own. Settings, folders and limits are
 in [CONFIGURATION.md](CONFIGURATION.md), and the installation is explained in the [README](../README.md#install).

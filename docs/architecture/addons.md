@@ -1,6 +1,6 @@
 # The tools
 
-*This describes Veil 2.2.0.* How a tool is made, and how each built-in one works. Tools never know each other.
+*This describes Veil 2.2.1.* How a tool is made, and how each built-in one works. Tools never know each other.
 The overview is in [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 - [How to add an addon](#how-to-add-an-addon)

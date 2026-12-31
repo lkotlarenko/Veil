@@ -1,6 +1,6 @@
 # Write an addon for Veil
 
-*This describes Veil 2.2.0.*
+*This describes Veil 2.2.1.*
 
 This is version 1 of the Veil Addon SDK. It explains how to write an addon, try it, and offer it to others
 from a GitHub repository.
@@ -839,4 +839,4 @@ if (host.has('shareFile')) actions.append(button({ label: 'Share', onClick: shar
 | 1.8 | Veil 1.10.0 | The kinds of files `table` for `.xlsx` and `export` for `.xml` and `.zip` |
 | 2.0 | Veil 1.11.0 | `"sdk_version": 2` with `notify`, `remind`, `reminders`, `dates`, `search`, `measures`, `sharing` and `stayAwake`, their permissions, and the fields `notifications`, `dates` and `measures`. Addons with `"sdk_version": 1` work as before |
 | 2.1 | Veil 2.1.1 | `openFiles` |
-| 2.2 | Veil 2.2.0 | `clockText`, `createSplit` |
+| 2.2 | Veil 2.2.1 | `clockText`, `createSplit` |
